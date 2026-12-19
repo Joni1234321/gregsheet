@@ -152,15 +152,6 @@ function portAt(pt) {
     return null;
 }
 
-function bezierPoint(g, t) {
-    const u = 1 - t;
-    const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-    return {
-        x: a * g.p1.x + b * g.cp1.x + c * g.cp2.x + d * g.p2.x,
-        y: a * g.p1.y + b * g.cp1.y + c * g.cp2.y + d * g.p2.y
-    };
-}
-
 function distanceToSegment(pt, a, b) {
     const dx = b.x - a.x, dy = b.y - a.y;
     const lengthSq = dx * dx + dy * dy;
@@ -172,13 +163,10 @@ function wireAt(pt) {
     const limit = WIRE_HIT_DISTANCE / Math.min(1, zoom);
     for (const c of boardData.connections || []) {
         if (c.isInternalFolded || c.fromFoldedFrame || c.toFoldedFrame) continue;
-        const g = wireGeometry(c);
-        if (!g) continue;
-        let prev = g.p1;
-        for (let i = 1; i <= 24; i++) {
-            const next = bezierPoint(g, i / 24);
-            if (distanceToSegment(pt, prev, next) <= limit) return c;
-            prev = next;
+        const pts = wirePath(c);
+        if (!pts) continue;
+        for (let i = 1; i < pts.length; i++) {
+            if (distanceToSegment(pt, pts[i - 1], pts[i]) <= limit) return c;
         }
     }
     return null;

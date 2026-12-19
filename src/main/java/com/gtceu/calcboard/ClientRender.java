@@ -49,12 +49,6 @@ public final class ClientRender {
         buffer.vertex(pose, x0, y1, 0.0f).color(r, g, b, a).endVertex();
     }
 
-    /** Point at t on the cubic Bezier a, c1, c2, b (one axis). */
-    private static float bezier(float t, float a, float c1, float c2, float b) {
-        float it = 1.0f - t;
-        return it * it * it * a + 3 * it * it * t * c1 + 3 * it * t * t * c2 + t * t * t * b;
-    }
-
     /** Draws the board: frames, notes, wires, then cards with selected cards on top. */
     public static class Canvas {
         public void renderCanvasScene(
@@ -215,7 +209,8 @@ public final class ClientRender {
         record IndexedWire(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX) {}
 
         private final Map<Long, List<IndexedWire>> grid = new HashMap<>();
-        private final float[] scratchCp = new float[4];
+        private final float[] path = new float[Connections.PATH_SIZE];
+        private final float[] box = new float[4];
 
         private static long key(int cx, int cy) { return (((long) cx) << 32) | (cy & 0xFFFFFFFFL); }
 
@@ -224,15 +219,10 @@ public final class ClientRender {
         void clear() { grid.clear(); }
 
         void insert(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX) {
-            Connections.computeControlPoints(x1, y1, x2, y2, fromDirX, toDirX, scratchCp);
-            float minX = Math.min(Math.min(x1, x2), Math.min(scratchCp[0], scratchCp[2])) - 8.0f;
-            float maxX = Math.max(Math.max(x1, x2), Math.max(scratchCp[0], scratchCp[2])) + 8.0f;
-            float minY = Math.min(Math.min(y1, y2), Math.min(scratchCp[1], scratchCp[3])) - 8.0f;
-            float maxY = Math.max(Math.max(y1, y2), Math.max(scratchCp[1], scratchCp[3])) + 8.0f;
-
+            Connections.bounds(path, Connections.path(x1, y1, x2, y2, fromDirX, toDirX, path), 8.0f, box);
             IndexedWire indexed = new IndexedWire(edge, x1, y1, x2, y2, fromDirX, toDirX);
-            for (int cx = cell(minX); cx <= cell(maxX); cx++) {
-                for (int cy = cell(minY); cy <= cell(maxY); cy++) {
+            for (int cx = cell(box[0]); cx <= cell(box[2]); cx++) {
+                for (int cy = cell(box[1]); cy <= cell(box[3]); cy++) {
                     grid.computeIfAbsent(key(cx, cy), k -> new ArrayList<>()).add(indexed);
                 }
             }
@@ -728,7 +718,9 @@ public final class ClientRender {
 
         public final WireIndex wireSpatialIndex = new WireIndex();
         private final FloatArrayList visibleWiresBuffer = new FloatArrayList();
-        private final float[] scratchCp = new float[4];
+        private final float[] path = new float[Connections.PATH_SIZE];
+        private final float[] box = new float[4];
+        private final float[] mid = new float[2];
         private boolean spatialDirty = true;
 
         public void markDirty() {
@@ -738,7 +730,7 @@ public final class ClientRender {
 
         public CoreModelGraph.ConnectionEdge findHoveredWire(double canvasMouseX, double canvasMouseY, double maxDist) {
             for (WireIndex.IndexedWire iw : wireSpatialIndex.queryCandidates(canvasMouseX, canvasMouseY, maxDist)) {
-                if (Connections.isPointNearBezier(iw.x1(), iw.y1(), iw.x2(), iw.y2(), iw.fromDirX(), iw.toDirX(), canvasMouseX, canvasMouseY, maxDist)) {
+                if (Connections.isPointNearWire(iw.x1(), iw.y1(), iw.x2(), iw.y2(), iw.fromDirX(), iw.toDirX(), canvasMouseX, canvasMouseY, maxDist)) {
                     return iw.edge();
                 }
             }
@@ -849,20 +841,14 @@ public final class ClientRender {
                 CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
                 CoreModelNode toNode = graph.findNodeById(edge.toNodeId());
 
-                Connections.computeControlPoints(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), scratchCp);
-                float minX = Math.min(Math.min(x1, x2), Math.min(scratchCp[0], scratchCp[2])) - 16.0f;
-                float maxX = Math.max(Math.max(x1, x2), Math.max(scratchCp[0], scratchCp[2])) + 16.0f;
-                float minY = Math.min(Math.min(y1, y2), Math.min(scratchCp[1], scratchCp[3])) - 16.0f;
-                float maxY = Math.max(Math.max(y1, y2), Math.max(scratchCp[1], scratchCp[3])) + 16.0f;
-                if (maxX < screenLeft || minX > screenRight || maxY < screenTop || minY > screenBottom) {
+                int n = Connections.path(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), path);
+                Connections.bounds(path, n, 16.0f, box);
+                if (box[2] < screenLeft || box[0] > screenRight || box[3] < screenTop || box[1] > screenBottom) {
                     continue;
                 }
-
+                Connections.pointAt(path, n, 0.5f, mid);
                 if (showPriority) {
-                    // Midpoint of the curve (t = 0.5).
-                    float mx = (x1 + 3 * scratchCp[0] + 3 * scratchCp[2] + x2) * 0.125f;
-                    float my = (y1 + 3 * scratchCp[1] + 3 * scratchCp[3] + y2) * 0.125f;
-                    priorityBadges.add(new WirePriorityBadge(mx, my, edge.priority()));
+                    priorityBadges.add(new WirePriorityBadge(mid[0], mid[1], edge.priority()));
                 }
 
                 float satRatio = calculateSaturationRatio(graph, toNode, edge.inputIndex());
@@ -882,10 +868,9 @@ public final class ClientRender {
                     // Under-supplied wires shade towards red.
                     color = ClientGui.Colors.getInterpolatedWireColor(Theme.PROBLEM, base, satRatio);
                 }
-                Connections.addBezierToBatch(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), color, thickness);
+                Connections.addPathToBatch(path, n, color, thickness);
                 if ((showRates || hovered) && carried != null) {
-                    float mx = (x1 + 3 * scratchCp[0] + 3 * scratchCp[2] + x2) * 0.125f;
-                    float my = (y1 + 3 * scratchCp[1] + 3 * scratchCp[3] + y2) * 0.125f;
+                    float mx = mid[0], my = mid[1];
                     String rate = ClientGuiFormat.formatRate(ClientWebJson.flowRate(graph, edge, fromNode), carried);
                     // With a priority badge at the midpoint, the rate sits just right of it.
                     float lx = showPriority ? mx + 9 + Minecraft.getInstance().font.width(rate) / 2.0f : mx;
@@ -980,9 +965,9 @@ public final class ClientRender {
             float mx = (float) canvasMouseX;
             float my = (float) canvasMouseY;
             if (isInput) {
-                Connections.addBezierToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness);
+                Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness);
             } else {
-                Connections.addBezierToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness);
+                Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness);
             }
         }
     }
@@ -992,13 +977,19 @@ public final class ClientRender {
         private static BufferBuilder activeBatch = null;
         private static Matrix4f activePose = null;
 
-        private static final float[] SCRATCH_CP = new float[4];
         private static final float[] SCRATCH_RGB = new float[3];
 
         public static void beginBatch(GuiGraphics graphics) {
             activePose = graphics.pose().last().pose();
             activeBatch = beginQuads(graphics);
         }
+
+        /** Room for the longest path: a curve sampled in up to 32 pieces. */
+        public static final int PATH_SIZE = 2 * 33;
+        /** How far a wire runs straight out of its slot before it turns, in Right Angles and Circuit. */
+        private static final float STUB = 12.0f;
+        private static final float[] SCRATCH_PATH = new float[PATH_SIZE];
+        private static final float[] SCRATCH_POINT = new float[2];
 
         /** How far a control point sits from its end: half the span, or a short loop when the wire runs backwards. */
         private static float controlOffset(float proj) {
@@ -1007,61 +998,125 @@ public final class ClientRender {
                     : Math.min(65.0f, Math.max(30.0f, 20.0f + (float) Math.sqrt(-proj) * 2.2f));
         }
 
-        /** With Straight Wires on, the control points sit on the ends, which makes the curve a straight line. */
-        public static void computeControlPoints(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float[] out4) {
-            if (CoreStorage.getInstance().isStraightWires()) {
-                out4[0] = x1;
-                out4[1] = y1;
-                out4[2] = x2;
-                out4[3] = y2;
-                return;
+        /**
+         * Writes the wire from (x1, y1) to (x2, y2) into out as x, y pairs, in the Wire Style setting, and returns the number of points.
+         * dir1X and dir2X are the sides the two slots face: 1 right, -1 left.
+         */
+        public static int path(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float[] out) {
+            var style = CoreStorage.getInstance().getWireStyle();
+            if (style != CoreModelTypes.WireStyle.CURVED) {
+                return corners(x1, y1, x2, y2, dir1X, dir2X, style == CoreModelTypes.WireStyle.CIRCUIT, out);
             }
-            out4[0] = x1 + controlOffset((x2 - x1) * dir1X) * dir1X;
-            out4[1] = y1;
-            out4[2] = x2 + controlOffset((x1 - x2) * dir2X) * dir2X;
-            out4[3] = y2;
+            float cx1 = x1 + controlOffset((x2 - x1) * dir1X) * dir1X;
+            float cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X;
+            // Rough length: the average of the chord and the control polygon.
+            float length = (float) (Math.hypot(x2 - x1, y2 - y1) + Math.abs(cx1 - x1) + Math.hypot(cx2 - cx1, y2 - y1) + Math.abs(x2 - cx2)) * 0.5f;
+            int pieces = Math.max(16, Math.min(32, (int) (length / 16.0f)));
+            for (int i = 0; i <= pieces; i++) {
+                float t = (float) i / pieces, it = 1.0f - t;
+                float a = it * it * it, b = 3 * it * it * t, c = 3 * it * t * t, d = t * t * t;
+                out[2 * i] = a * x1 + b * cx1 + c * cx2 + d * x2;
+                out[2 * i + 1] = (a + b) * y1 + (c + d) * y2;
+            }
+            return pieces + 1;
         }
 
-        /** Rough curve length: the average of the chord and the control polygon. */
-        private static float arcLength(float x1, float y1, float x2, float y2, float[] cp) {
-            float chord = (float) Math.hypot(x2 - x1, y2 - y1);
-            float net = (float) (Math.hypot(cp[0] - x1, cp[1] - y1) + Math.hypot(cp[2] - cp[0], cp[3] - cp[1]) + Math.hypot(x2 - cp[2], y2 - cp[3]));
-            return (chord + net) * 0.5f;
+        /** Straight pieces: across, then up or down at 90 degrees (Right Angles) or 45 (Circuit), then across into the slot. */
+        private static int corners(float x1, float y1, float x2, float y2, float d1, float d2, boolean circuit, float[] o) {
+            float a = x1 + STUB * d1, b = x2 + STUB * d2;
+            int n = put(o, 0, x1, y1);
+            if (d1 == -d2 && (b - a) * d1 >= 0) {
+                // The input lies ahead of the output.
+                float m = (x1 + x2) * 0.5f, dy = Math.abs(y2 - y1), span = (x2 - x1) * d1;
+                if (!circuit) {
+                    n = put(o, n, m, y1);
+                    n = put(o, n, m, y2);
+                } else if (dy <= span) {
+                    n = put(o, n, m - d1 * dy * 0.5f, y1);
+                    n = put(o, n, m + d1 * dy * 0.5f, y2);
+                } else {
+                    // Too steep for one slant: slant, straight down or up, slant.
+                    float h = (b - a) * d1 * 0.5f, sy = Math.signum(y2 - y1);
+                    n = put(o, n, a, y1);
+                    n = put(o, n, m, y1 + sy * h);
+                    n = put(o, n, m, y2 - sy * h);
+                    n = put(o, n, b, y2);
+                }
+            } else if (d1 == d2) {
+                // Both slots face the same way: go round the outer one.
+                float x = d1 > 0 ? Math.max(a, b) : Math.min(a, b);
+                n = put(o, n, x, y1);
+                n = put(o, n, x, y2);
+            } else {
+                // The input lies behind: out, halfway up or down, back across, and in.
+                float ym = (y1 + y2) * 0.5f;
+                n = put(o, n, a, y1);
+                n = put(o, n, a, ym);
+                n = put(o, n, b, ym);
+                n = put(o, n, b, y2);
+            }
+            return put(o, n, x2, y2) / 2;
         }
 
-        public static void addBezierToBatch(float x1, float y1, float x2, float y2, float dir1X, float dir2X, int color, float thickness) {
+        private static int put(float[] o, int n, float x, float y) {
+            o[n] = x;
+            o[n + 1] = y;
+            return n + 2;
+        }
+
+        private static float pieceLength(float[] p, int i) {
+            return (float) Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]);
+        }
+
+        /** The point a fraction f of the way along the path, into out[0] and out[1]. */
+        public static void pointAt(float[] p, int n, float f, float[] out) {
+            float total = 0.0f;
+            for (int i = 1; i < n; i++) total += pieceLength(p, i);
+            float left = f * total;
+            int i = 1;
+            for (; i < n - 1 && left > pieceLength(p, i); i++) left -= pieceLength(p, i);
+            float len = pieceLength(p, i), t = len > 0.0f ? Math.min(1.0f, left / len) : 0.0f;
+            out[0] = p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * t;
+            out[1] = p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * t;
+        }
+
+        /** The path's box grown by pad: min x, min y, max x, max y. */
+        public static void bounds(float[] p, int n, float pad, float[] out4) {
+            out4[0] = out4[2] = p[0];
+            out4[1] = out4[3] = p[1];
+            for (int i = 1; i < n; i++) {
+                out4[0] = Math.min(out4[0], p[2 * i]);
+                out4[1] = Math.min(out4[1], p[2 * i + 1]);
+                out4[2] = Math.max(out4[2], p[2 * i]);
+                out4[3] = Math.max(out4[3], p[2 * i + 1]);
+            }
+            out4[0] -= pad;
+            out4[1] -= pad;
+            out4[2] += pad;
+            out4[3] += pad;
+        }
+
+        public static void addWireToBatch(float x1, float y1, float x2, float y2, float dir1X, float dir2X, int color, float thickness) {
+            addPathToBatch(SCRATCH_PATH, path(x1, y1, x2, y2, dir1X, dir2X, SCRATCH_PATH), color, thickness);
+        }
+
+        /** One quad per piece, each stretched by half the thickness at both ends so corners close. */
+        public static void addPathToBatch(float[] p, int n, int color, float thickness) {
             if (activeBatch == null || activePose == null) return;
-
-            computeControlPoints(x1, y1, x2, y2, dir1X, dir2X, SCRATCH_CP);
-            float cx1 = SCRATCH_CP[0], cy1 = SCRATCH_CP[1], cx2 = SCRATCH_CP[2], cy2 = SCRATCH_CP[3];
-            int numPoints = Math.max(16, Math.min(32, (int) (arcLength(x1, y1, x2, y2, SCRATCH_CP) / 16.0f)));
-            float halfThick = thickness * 0.5f;
+            float half = thickness * 0.5f;
             float a = ((color >> 24) & 0xFF) / 255.0f;
             float r = ((color >> 16) & 0xFF) / 255.0f;
             float g = ((color >> 8) & 0xFF) / 255.0f;
             float b = (color & 0xFF) / 255.0f;
-
-            float prevX = x1;
-            float prevY = y1;
-            for (int i = 1; i <= numPoints; i++) {
-                float t = (float) i / numPoints;
-                float currX = bezier(t, x1, cx1, cx2, x2);
-                float currY = bezier(t, y1, cy1, cy2, y2);
-
-                float segDx = currX - prevX;
-                float segDy = currY - prevY;
-                float len = (float) Math.hypot(segDx, segDy);
-                if (len < 0.001f) len = 1.0f;
-                float nx = -segDy / len * halfThick;
-                float ny = segDx / len * halfThick;
-
-                activeBatch.vertex(activePose, prevX + nx, prevY + ny, 0.0f).color(r, g, b, a).endVertex();
-                activeBatch.vertex(activePose, currX + nx, currY + ny, 0.0f).color(r, g, b, a).endVertex();
-                activeBatch.vertex(activePose, currX - nx, currY - ny, 0.0f).color(r, g, b, a).endVertex();
-                activeBatch.vertex(activePose, prevX - nx, prevY - ny, 0.0f).color(r, g, b, a).endVertex();
-
-                prevX = currX;
-                prevY = currY;
+            for (int i = 1; i < n; i++) {
+                float x0 = p[2 * i - 2], y0 = p[2 * i - 1], x1 = p[2 * i], y1 = p[2 * i + 1];
+                float len = pieceLength(p, i);
+                if (len < 0.001f) continue;
+                float ux = (x1 - x0) / len * half, uy = (y1 - y0) / len * half;
+                activeBatch.vertex(activePose, x0 - ux - uy, y0 - uy + ux, 0.0f).color(r, g, b, a).endVertex();
+                activeBatch.vertex(activePose, x1 + ux - uy, y1 + uy + ux, 0.0f).color(r, g, b, a).endVertex();
+                activeBatch.vertex(activePose, x1 + ux + uy, y1 + uy - ux, 0.0f).color(r, g, b, a).endVertex();
+                activeBatch.vertex(activePose, x0 - ux + uy, y0 - uy - ux, 0.0f).color(r, g, b, a).endVertex();
             }
         }
 
@@ -1071,12 +1126,6 @@ public final class ClientRender {
                 activeBatch = null;
                 activePose = null;
             }
-        }
-
-        public static void renderBezier(GuiGraphics graphics, float x1, float y1, float x2, float y2, int color, float thickness) {
-            beginBatch(graphics);
-            addBezierToBatch(x1, y1, x2, y2, 1.0f, -1.0f, color, thickness);
-            endBatch();
         }
 
         /** Pulse dots for up to 80 wires; wires holds 9 floats per wire as written by Wires.renderWires. */
@@ -1114,9 +1163,9 @@ public final class ClientRender {
                 float pulseTime = computeEffectivePulseTime(wirePulseTime, ratio, mode);
                 if (pulseTime < 0.0f) continue;
 
-                computeControlPoints(x1, y1, x2, y2, wires.getFloat(o + 4), wires.getFloat(o + 5), SCRATCH_CP);
-                float dotX = bezier(pulseTime, x1, SCRATCH_CP[0], SCRATCH_CP[2], x2);
-                float dotY = bezier(pulseTime, y1, SCRATCH_CP[1], SCRATCH_CP[3], y2);
+                pointAt(SCRATCH_PATH, path(x1, y1, x2, y2, wires.getFloat(o + 4), wires.getFloat(o + 5), SCRATCH_PATH), pulseTime, SCRATCH_POINT);
+                float dotX = SCRATCH_POINT[0];
+                float dotY = SCRATCH_POINT[1];
 
                 computePulseRgb(ratio, mode, SCRATCH_RGB);
                 float r = SCRATCH_RGB[0], g = SCRATCH_RGB[1], b = SCRATCH_RGB[2];
@@ -1159,31 +1208,11 @@ public final class ClientRender {
             }
         }
 
-        public static boolean isPointNearBezier(float x1, float y1, float x2, float y2, float dir1X, float dir2X, double px, double py, double maxDist) {
-            computeControlPoints(x1, y1, x2, y2, dir1X, dir2X, SCRATCH_CP);
-            float cx1 = SCRATCH_CP[0], cy1 = SCRATCH_CP[1], cx2 = SCRATCH_CP[2], cy2 = SCRATCH_CP[3];
-
-            float minX = Math.min(Math.min(x1, x2), Math.min(cx1, cx2)) - (float) maxDist - 8f;
-            float maxX = Math.max(Math.max(x1, x2), Math.max(cx1, cx2)) + (float) maxDist + 8f;
-            float minY = Math.min(Math.min(y1, y2), Math.min(cy1, cy2)) - (float) maxDist - 8f;
-            float maxY = Math.max(Math.max(y1, y2), Math.max(cy1, cy2)) + (float) maxDist + 8f;
-            if (px < minX || px > maxX || py < minY || py > maxY) {
-                return false;
-            }
-
-            int steps = Math.max(20, Math.min(64, (int) (arcLength(x1, y1, x2, y2, SCRATCH_CP) / 10.0f)));
-            double maxDistSq = maxDist * maxDist;
-            float prevX = x1;
-            float prevY = y1;
-            for (int i = 1; i <= steps; i++) {
-                float t = (float) i / steps;
-                float bx = bezier(t, x1, cx1, cx2, x2);
-                float by = bezier(t, y1, cy1, cy2, y2);
-                if (distanceToSegmentSquared(px, py, prevX, prevY, bx, by) <= maxDistSq) {
-                    return true;
-                }
-                prevX = bx;
-                prevY = by;
+        public static boolean isPointNearWire(float x1, float y1, float x2, float y2, float dir1X, float dir2X, double px, double py, double maxDist) {
+            int n = path(x1, y1, x2, y2, dir1X, dir2X, SCRATCH_PATH);
+            float[] p = SCRATCH_PATH;
+            for (int i = 1; i < n; i++) {
+                if (distanceToSegmentSquared(px, py, p[2 * i - 2], p[2 * i - 1], p[2 * i], p[2 * i + 1]) <= maxDist * maxDist) return true;
             }
             return false;
         }

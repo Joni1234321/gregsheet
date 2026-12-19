@@ -325,8 +325,8 @@ function drawStickyNotes() {
 
 // ---- Wires ----
 
-/** Where a wire starts and ends, and its two bend points. Null if either end is missing. */
-function wireGeometry(c) {
+/** The wire as a list of points, in the board's Wire Style. Null if either end is missing. */
+function wirePath(c) {
     let p1, fromDirX;
     if (c.fromFoldedFrame) {
         const frame = findFrame(c.fromFoldedFrame);
@@ -353,9 +353,57 @@ function wireGeometry(c) {
         toDirX = node.isFlipped ? 1 : -1;
     }
 
-    // Straight Wires (board setting): bend points on the ends make the curve a straight line.
-    const dx = boardData.straightWires ? 0 : Math.max(40, Math.abs(p2.x - p1.x) * 0.5);
-    return { p1, cp1: { x: p1.x + fromDirX * dx, y: p1.y }, cp2: { x: p2.x + toDirX * dx, y: p2.y }, p2 };
+    return wirePoints(p1, p2, fromDirX, toDirX);
+}
+
+/** A sampled curve, or straight pieces with 90 (RIGHT_ANGLES) or 45 degree (CIRCUIT) bends, like ClientRender.Connections.path. */
+function wirePoints(p1, p2, d1, d2) {
+    const style = boardData.wireStyle || "CURVED";
+    if (style === "CURVED") {
+        const dx = Math.max(40, Math.abs(p2.x - p1.x) * 0.5);
+        const c1 = p1.x + d1 * dx, c2 = p2.x + d2 * dx;
+        const pts = [];
+        for (let i = 0; i <= 24; i++) {
+            const t = i / 24, u = 1 - t;
+            const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            pts.push({ x: a * p1.x + b * c1 + c * c2 + d * p2.x, y: (a + b) * p1.y + (c + d) * p2.y });
+        }
+        return pts;
+    }
+    const STUB = 12, a = p1.x + STUB * d1, b = p2.x + STUB * d2;
+    const pts = [p1];
+    if (d1 === -d2 && (b - a) * d1 >= 0) {
+        const m = (p1.x + p2.x) / 2, dy = Math.abs(p2.y - p1.y), span = (p2.x - p1.x) * d1;
+        if (style !== "CIRCUIT") {
+            pts.push({ x: m, y: p1.y }, { x: m, y: p2.y });
+        } else if (dy <= span) {
+            pts.push({ x: m - d1 * dy / 2, y: p1.y }, { x: m + d1 * dy / 2, y: p2.y });
+        } else {
+            const h = (b - a) * d1 / 2, s = Math.sign(p2.y - p1.y);
+            pts.push({ x: a, y: p1.y }, { x: m, y: p1.y + s * h }, { x: m, y: p2.y - s * h }, { x: b, y: p2.y });
+        }
+    } else if (d1 === d2) {
+        const x = d1 > 0 ? Math.max(a, b) : Math.min(a, b);
+        pts.push({ x, y: p1.y }, { x, y: p2.y });
+    } else {
+        const ym = (p1.y + p2.y) / 2;
+        pts.push({ x: a, y: p1.y }, { x: a, y: ym }, { x: b, y: ym }, { x: b, y: p2.y });
+    }
+    pts.push(p2);
+    return pts;
+}
+
+/** The point a fraction f of the way along a list of points. */
+function pointAlong(pts, f) {
+    const lengths = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
+    let left = f * lengths.reduce((sum, l) => sum + l, 0);
+    for (let i = 0; i < lengths.length; i++) {
+        if (left <= lengths[i] || i === lengths.length - 1) {
+            const t = lengths[i] > 0 ? Math.min(1, left / lengths[i]) : 0;
+            return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * t, y: pts[i].y + (pts[i + 1].y - pts[i].y) * t };
+        }
+        left -= lengths[i];
+    }
 }
 
 function wireType(c) {
@@ -367,23 +415,21 @@ function wireType(c) {
 function drawConnections() {
     for (const c of boardData.connections || []) {
         if (c.isInternalFolded) continue;
-        const g = wireGeometry(c);
-        if (!g) continue;
-        const { p1, cp1, cp2, p2 } = g;
+        const pts = wirePath(c);
+        if (!pts) continue;
         const selected = isWireSelected(c);
         const type = wireType(c);
 
         ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, p2.x, p2.y);
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y);
         ctx.strokeStyle = selected ? SELECTED_COLOR : portColor({ type });
         ctx.lineWidth = selected ? 2.5 : 1.5;
         ctx.stroke();
 
         if (zoom >= WIRE_LABEL_ZOOM || selected) {
-            const midX = 0.125 * p1.x + 0.375 * cp1.x + 0.375 * cp2.x + 0.125 * p2.x;
-            const midY = 0.125 * p1.y + 0.375 * cp1.y + 0.375 * cp2.y + 0.125 * p2.y;
-            drawWireLabel(midX, midY, formatRate(c.flowRate, type), selected);
+            const mid = pointAlong(pts, 0.5);
+            drawWireLabel(mid.x, mid.y, formatRate(c.flowRate, type), selected);
         }
     }
 }

@@ -46,7 +46,8 @@ public final class ClientDialogTools {
                 new Check(() -> tr("show_pulse_anim") + ": " + bm().getWireAnimationMode().getDisplayName(),
                         () -> bm().isShowWirePulseAnimation(), () -> bm().cycleWireAnimationMode()),
                 check("collapse_summary", CoreStorage::isSummaryOverlayCollapsed, CoreStorage::setSummaryOverlayCollapsed),
-                check("straight_wires", CoreStorage::isStraightWires, CoreStorage::setStraightWires),
+                new Check(() -> tr("wire_style") + ": " + bm().getWireStyle().getDisplayName(),
+                        () -> bm().getWireStyle() != CoreModelTypes.WireStyle.CURVED, () -> bm().cycleWireStyle()),
                 check("grid_snap", CoreStorage::isGridSnapEnabled, CoreStorage::setGridSnapEnabled),
                 check("show_debug_info", CoreStorage::isShowDebugInfo, CoreStorage::setShowDebugInfo));
 

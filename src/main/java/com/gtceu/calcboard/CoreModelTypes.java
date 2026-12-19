@@ -503,6 +503,21 @@ public final class CoreModelTypes {
         public WireAnimation next() { return nextOf(this); }
     }
 
+    /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
+    public enum WireStyle {
+        CURVED("gui.gtcalcboard.wire_style.curved"),
+        RIGHT_ANGLES("gui.gtcalcboard.wire_style.right_angles"),
+        CIRCUIT("gui.gtcalcboard.wire_style.circuit");
+
+        private final String translationKey;
+
+        WireStyle(String translationKey) { this.translationKey = translationKey; }
+
+        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
+
+        public WireStyle next() { return nextOf(this); }
+    }
+
     public static final class Ports {
         private Ports() {}
 
