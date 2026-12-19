@@ -126,7 +126,9 @@ public class ClientSearchFilter {
         graphics.drawString(font, "§6⚙ " + Component.translatable("gui.gtcalcboard.filter.title").getString(), x + 8, y + 7, 0xFFFFFFFF, false);
 
         int closeX = x + dialogW - 16;
-        graphics.drawString(font, "✕", closeX, y + 6, in(mouseX, mouseY, closeX, y + 6, 12, 12) ? 0xFFFF5555 : 0xFF94A3B8, false);
+        boolean closeHover = in(mouseX, mouseY, closeX, y + 6, 12, 12);
+        if (closeHover) ClientGui.Theme.hoverBox(graphics, closeX - 2, y + 4, 12, 13);
+        graphics.drawString(font, "✕", closeX, y + 6, closeHover ? 0xFFFF5555 : 0xFF94A3B8, false);
 
         int btnY = y + 26;
         for (int i = 0; i < 3; i++) {
@@ -197,8 +199,9 @@ public class ClientSearchFilter {
         }
 
         int doneX = l.doneX(), doneY = l.doneY();
-        graphics.fill(doneX, doneY, doneX + 60, doneY + 16, in(mouseX, mouseY, doneX, doneY, 60, 16) ? 0xFF2563EB : 0xFF1D4ED8);
-        graphics.renderOutline(doneX, doneY, 60, 16, 0xFF38BDF8);
+        boolean doneHover = in(mouseX, mouseY, doneX, doneY, 60, 16);
+        graphics.fill(doneX, doneY, doneX + 60, doneY + 16, doneHover ? 0xFF2563EB : 0xFF1D4ED8);
+        graphics.renderOutline(doneX, doneY, 60, 16, doneHover ? 0xFFFFFFFF : 0xFF38BDF8);
         graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.filter.done").getString(), doneX + 30, doneY + 4, 0xFFFFFFFF);
 
         graphics.pose().popPose();

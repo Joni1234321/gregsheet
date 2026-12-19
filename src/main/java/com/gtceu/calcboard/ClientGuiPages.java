@@ -371,6 +371,7 @@ public final class ClientGuiPages {
             headerButton(graphics, font, ADD_PAGE_X, btnY, mouseX, mouseY, 0xFF1C3024, 0xFF2A4C36, 0xFF356B48, 0xFF55FF88, "§a+▪", 2);
             headerButton(graphics, font, IMPORT_X, btnY, mouseX, mouseY, 0xFF26241C, 0xFF3D3A2A, 0xFF66582B, 0xFFFFDD55, "§e«", 3);
             boolean closeHover = hit(mouseX, mouseY, CLOSE_X, btnY, 14, 14);
+            if (closeHover) ClientGui.Theme.hoverBox(graphics, CLOSE_X - 1, btnY, 14, 14);
             graphics.drawString(font, "§c✕", CLOSE_X + 2, btnY + 3, closeHover ? 0xFFFF6666 : 0xFFAAAAAA, false);
         }
 
@@ -433,6 +434,7 @@ public final class ClientGuiPages {
             if (border != 0) graphics.renderOutline(listX + 2, y, listW - 4, ITEM_HEIGHT, border);
 
             boolean pinHover = hit(mouseX, mouseY, listX + indent, y + 3, 10, 12);
+            if (pinHover) ClientGui.Theme.hoverBox(graphics, listX + indent - 2, y + 2, 11, 13);
             graphics.drawString(font, page.isPinned ? "§e★" : (pinHover ? "§7★" : "§8·"), listX + indent, y + 5, 0xFFFFFFFF, false);
 
             ItemStack icon = page.getEffectiveRepresentativeIcon();
@@ -509,7 +511,9 @@ public final class ClientGuiPages {
         }
 
         private static void promptButton(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY, int bg, int bgHover, String key) {
-            graphics.fill(x, y, x + 70, y + 16, hit(mouseX, mouseY, x, y, 70, 16) ? bgHover : bg);
+            boolean hover = hit(mouseX, mouseY, x, y, 70, 16);
+            graphics.fill(x, y, x + 70, y + 16, hover ? bgHover : bg);
+            if (hover) graphics.renderOutline(x, y, 70, 16, ClientGui.Theme.HOVER_LINE);
             graphics.drawCenteredString(font, Component.translatable(key).getString(), x + 35, y + 4, 0xFFFFFFFF);
         }
 
@@ -1030,7 +1034,7 @@ public final class ClientGuiPages {
             for (Tab tab : tabs) renderTab(graphics, font, tab, tabs.size(), tabY, virtualMouseX, mouseY, partialTicks);
 
             int addX = endX(tabs);
-            boolean addHover = virtualMouseX >= addX && virtualMouseX <= addX + 18;
+            boolean addHover = virtualMouseX >= addX && virtualMouseX <= addX + 18 && mouseY >= tabY && mouseY <= tabY + TAB_HEIGHT;
             graphics.fill(addX, tabY, addX + 18, tabY + TAB_HEIGHT, addHover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
             graphics.drawCenteredString(font, "+", addX + 9, tabY + 5, addHover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
             graphics.pose().popPose();
@@ -1065,13 +1069,14 @@ public final class ClientGuiPages {
                 }
                 return;
             }
-            graphics.drawString(font, tab.prefix() + tab.name(), x + 4, tabY + 5, tab.active() ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+            graphics.drawString(font, tab.prefix() + tab.name(), x + 4, tabY + 5, tab.active() || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
 
             int bx = badgeX(font, tab, count);
             drawTierBadge(graphics, font, tab.tier(), bx, tabY + 3, badgeWidth(font, tab.tier()), overBadge(font, tab, count, virtualMouseX, mouseY, tabY));
             if (count > 1) {
                 int closeX = x + w - 12;
                 boolean closeHover = hit(virtualMouseX, mouseY, closeX, tabY + 4, 10, 10);
+                if (closeHover) ClientGui.Theme.hoverBox(graphics, closeX - 2, tabY + 2, 11, 12);
                 graphics.drawString(font, "x", closeX + 1, tabY + 4, closeHover ? ClientGui.Theme.PROBLEM : ClientGui.Theme.FAINT, false);
             }
         }
@@ -1364,6 +1369,7 @@ public final class ClientGuiPages {
             String parentText = parentText(activePage);
             int parentW = font.width(parentText);
             boolean parentHover = hit(mouseX, mouseY, curX, tabY, parentW, TAB_HEIGHT);
+            if (parentHover) graphics.fill(curX, tabY + 14, curX + parentW, tabY + 15, 0xFF55FF88);
             graphics.drawString(font, parentText, curX, tabY + 5, parentHover ? 0xFF55FF88 : 0xFFAAAAAA, false);
 
             curX += parentW;

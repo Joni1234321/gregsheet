@@ -172,12 +172,13 @@ public class ClientGuiSummary {
         // Fixed header: title, then power, stress and fusion lines
         int selCount = screen.selectionModel.selectedNodeIds.size();
         String title = Component.translatable("gui.gtcalcboard.summary").getString().toUpperCase(Locale.ROOT);
+        boolean headerHover = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + 20; // a click there folds the panel
+        if (headerHover) Theme.hoverBox(graphics, x + 2, y + 2, w - 4, 18);
         graphics.drawString(font, title, x + 8, y + 8, Theme.MUTED, false);
         if (selCount > 0) {
             graphics.drawString(font, "(" + selCount + ")", x + 12 + font.width(title), y + 8, Theme.SELECTED, false);
         }
-        boolean foldHover = mouseX >= x + w - 18 && mouseX <= x + w - 4 && mouseY >= y + 4 && mouseY <= y + 18;
-        graphics.drawString(font, "«", x + w - 14, y + 8, foldHover ? Theme.TEXT : Theme.MUTED, false);
+        graphics.drawString(font, "«", x + w - 14, y + 8, headerHover ? Theme.TEXT : Theme.MUTED, false);
 
         int curY = y + 24;
         boolean showEU = Math.abs(summary.totalEUt()) > 0.001 || Math.abs(summary.peakEUt()) > 0.001 || (summary.totalSU() == 0 && summary.totalFE() == 0);
@@ -206,6 +207,7 @@ public class ClientGuiSummary {
         hoveredPower = showEU && inX && mouseY >= powerY - 2 && mouseY <= powerY + powerH;
         hoveredStress = showSU && inX && mouseY >= stressY - 2 && mouseY <= stressY + 12;
         hoveredFusion = showFusion && inX && mouseY >= fusionY - 2 && mouseY <= fusionY + 12;
+        if (hoveredPower) graphics.renderOutline(x + 4, powerY - 3, w - 8, powerH + 2, Theme.HOVER_LINE); // a click switches EU/t and amps
 
         int headerBottom = curY + 1;
         graphics.fill(x + 8, headerBottom, x + w - 8, headerBottom + 1, Theme.LINE);
@@ -282,7 +284,7 @@ public class ClientGuiSummary {
         int x = area.x(), panelW = area.width(), mouseX = area.mouseX(), mouseY = area.mouseY();
         boolean inContent = mouseY >= area.top() && mouseY <= area.top() + area.height();
         if (inContent && mouseX >= x + 1 && mouseX <= x + panelW - 2 && mouseY >= y - 1 && mouseY <= y + 16) {
-            graphics.fill(x + 1, y - 1, x + panelW - 2, y + 17, Theme.ROW_HOVER);
+            Theme.hoverBox(graphics, x + 1, y - 1, panelW - 3, 18);
         }
         ClientRender.Ingredients.render(graphics, stack, x + 18, y);
 
@@ -296,7 +298,7 @@ public class ClientGuiSummary {
         if (hasActionButton) {
             int btnX = x + panelW - 22;
             if (inContent && mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= y && mouseY <= y + 15) {
-                graphics.fill(btnX - 1, y + 1, btnX + 14, y + 15, 0x22FFFFFF);
+                Theme.hoverBox(graphics, btnX - 1, y + 1, 15, 14);
                 hoveredActionStack = stack;
                 hoveredActionIsRestore = isVoidSection;
             }
@@ -502,7 +504,10 @@ public class ClientGuiSummary {
         int x = area.x() + 6;
         curY += 4;
         boolean hover = area.hovers(curY, 12);
-        if (hover) hoveredSection = key;
+        if (hover) {
+            hoveredSection = key;
+            Theme.hoverBox(g, area.x() + 1, curY - 2, area.width() - 3, 13);
+        }
         g.drawString(font, foldedSections.contains(key) ? "▶" : "▼", x, curY, Theme.FAINT, false);
         String name = Component.translatable(labelKey).getString().toUpperCase(Locale.ROOT);
         g.drawString(font, name, x + 10, curY, hover ? Theme.TEXT : color, false);
@@ -537,7 +542,7 @@ public class ClientGuiSummary {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 14)) {
                     hoveredProblem = p;
-                    area.graphics().fill(area.x() + 1, curY - 1, area.x() + area.width() - 2, curY + 17, Theme.ROW_HOVER);
+                    Theme.hoverBox(area.graphics(), area.x() + 1, curY - 1, area.width() - 3, 18);
                 }
                 String right = p.stack() != null ? p.percent() + "%" : "";
                 int rightW = font.width(right);
@@ -564,7 +569,7 @@ public class ClientGuiSummary {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 12)) {
                     hoveredMachineName = entry.getKey();
-                    area.graphics().fill(area.x() + 1, curY - 1, area.x() + area.width() - 2, curY + 12, Theme.ROW_HOVER);
+                    Theme.hoverBox(area.graphics(), area.x() + 1, curY - 1, area.width() - 3, 13);
                 }
                 String count = "×" + entry.getValue();
                 int countW = font.width(count);

@@ -275,7 +275,7 @@ input::placeholder {
 }
 
 .page-item:hover {
-    background: #2a2a2e;
+    background: #333339;
 }
 
 .page-item.active {
@@ -406,7 +406,7 @@ input::placeholder {
 }
 
 .ov-row.clickable:hover {
-    background: #2a2a2e;
+    background: #333339;
 }
 
 .ov-row img,
@@ -639,7 +639,7 @@ input::placeholder {
 }
 
 .rs-row:hover {
-    background: #2a2a2e;
+    background: #333339;
 }
 
 .rs-row.active {

@@ -635,7 +635,7 @@ public final class ClientRender {
             for (int i = 0; i < EMPTY_START_KEYS.length; i++) {
                 int rowY = y + i * EMPTY_ROW_H;
                 graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, i == hovered ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.PANEL);
-                graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, ClientGui.Theme.LINE);
+                graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, i == hovered ? ClientGui.Theme.HOVER_LINE : ClientGui.Theme.LINE);
                 graphics.drawString(font, Component.translatable(EMPTY_START_KEYS[i]), x + 10, rowY + 4,
                         i == hovered ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
             }

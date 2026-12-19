@@ -763,6 +763,7 @@ public class ClientTutorial {
 
             String badge = "[" + nudge.shortcut() + "]";
             graphics.drawString(font, badge, x + TOAST_WIDTH - font.width(badge) - 20, y + 6, 0xFF38BDF8, false);
+            if (closeHover) ClientGui.Theme.hoverBox(graphics, x + TOAST_WIDTH - 17, y + 3, 14, 14);
             graphics.drawString(font, "✕", x + TOAST_WIDTH - 14, y + 6, closeHover ? 0xFFFFFFFF : 0xFF888888, false);
 
             List<net.minecraft.util.FormattedCharSequence> lines = font.split(nudge.message(), TOAST_WIDTH - 16);

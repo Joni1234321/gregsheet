@@ -239,11 +239,11 @@ public final class ClientTutorialUi {
 
             // Fast track card: a click anywhere on it starts
             int cx = x + 12, cw = w - 24, cy = y + 30;
-            k.hit(cx, cy, cw, 58, () -> {
+            boolean fastHover = k.hit(cx, cy, cw, 58, () -> {
                 close();
                 ClientTutorial.INSTANCE.startFastTrack(screen);
             });
-            k.box(cx, cy, cw, 58, Theme.CARD, Theme.POWER);
+            k.box(cx, cy, cw, 58, fastHover ? Theme.ROW_HOVER : Theme.CARD, fastHover ? Theme.TEXT : Theme.POWER);
             k.text("⚡ " + text("gui.gtcalcboard.tutorial.fast_track.title"), cx + 8, cy + 8, Theme.POWER);
             wrapped(k, Component.literal(text("gui.gtcalcboard.tutorial.fast_track.desc")), cx + 8, cy + 24, cw - 110, 11, 2, Theme.MUTED);
             k.button("▶ " + text("gui.gtcalcboard.tutorial.launcher.start"), cx + cw - 94, cy + 19, 86, 20, Kit.Style.PRIMARY, null);

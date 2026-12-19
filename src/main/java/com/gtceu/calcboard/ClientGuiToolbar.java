@@ -283,7 +283,7 @@ public class ClientGuiToolbar {
             if (it.label() == null) {
                 graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE);
             } else {
-                if (i == hoveredRow) graphics.fill(menuX + 2, y, menuX + menuW - 2, y + ROW_H, Theme.ROW_HOVER);
+                if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H);
                 graphics.drawString(font, it.label(), menuX + 6, y + 3, it.selected() ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
                 if (it.shortcut() != null) {
                     graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, Theme.FAINT, false);

@@ -81,7 +81,7 @@ public class ClientRenderCard {
         boolean showButtons = isCardHovered || (!exporting && ClientTutorial.INSTANCE.active);
         renderStrip(widget, graphics, font, node, x, y, cardW, textCache, showButtons);
         renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, showButtons);
-        renderMachine(graphics, font, node, bounds, x, cardW);
+        renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
         renderCount(widget, graphics, font, bounds, isCardHovered, activeMouseX, activeMouseY, isOperational);
         if (!bounds.circuitIconBounds.isEmpty()) {
             renderCircuitIcon(graphics, font, node.getCircuitNumber(), bounds.circuitIconBounds, activeMouseX, activeMouseY);
@@ -192,10 +192,11 @@ public class ClientRenderCard {
     }
 
     /** The machine, drawn twice the size of an item. Modules show their symbol. */
-    private static void renderMachine(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW) {
+    private static void renderMachine(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW, int mx, int my) {
         int iconY = bounds.countBoxBounds.y() - 33;
         int iconX = x + (cardW - 32) / 2;
         ItemStack stack = getOrCreateMachineIcon(node.getMachineIcon());
+        if (bounds.machineIconBounds.contains(mx, my)) Theme.hoverBox(graphics, iconX - 2, iconY - 2, 36, 36);
         if (ClientTutorial.INSTANCE.isMachineIconGlowing(node.id)) {
             graphics.renderOutline(iconX - 2, iconY - 2, 36, 36, ClientTutorial.getGlowBorderColor(Theme.SELECTED));
         }
@@ -229,9 +230,7 @@ public class ClientRenderCard {
             }
             return;
         }
-        if (box.contains(mx, my)) {
-            graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), 0xFF303036);
-        }
+        if (box.contains(mx, my)) Theme.hoverBox(graphics, box.x(), box.y(), box.width(), box.height());
         String text = "×" + countEditor.getDisplayText();
         float scale = ClientGuiLayout.COUNT_SCALE;
         graphics.pose().pushPose();
@@ -321,6 +320,7 @@ public class ClientRenderCard {
     private static void renderHiddenPortsBadge(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my) {
         var badge = widget.getLayoutBounds().hiddenPortsBadgeBounds;
         boolean hover = badge.contains(mx, my);
+        if (hover) Theme.hoverBox(graphics, badge.x(), badge.y(), badge.width(), badge.height());
         graphics.drawString(font, "+" + node.portVisibility.getTotalHiddenCount(), badge.x() + 1, badge.y() + 1, hover ? Theme.TEXT : Theme.FAINT, false);
     }
 
@@ -497,6 +497,10 @@ public class ClientRenderCard {
             int textW = font.width(amountStr);
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 200);
+            if (widget.getLayoutBounds().targetBatchBadgeBounds.contains(mouseX, mouseY)) {
+                int shownW = textW > 26 ? (int) (textW * 0.8f) : textW;
+                Theme.hoverBox(graphics, x + 16 - shownW / 2 - 3, y + 19, shownW + 6, 12);
+            }
             if (textW > 26) {
                 graphics.pose().scale(0.8f, 0.8f, 1.0f);
                 graphics.drawString(font, amountStr, (int) ((x + 16) / 0.8f - textW / 2), (int) ((y + 21) / 0.8f), 0xFFFFEE55, true);

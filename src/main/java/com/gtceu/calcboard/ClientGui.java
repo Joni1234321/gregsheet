@@ -182,7 +182,7 @@ public final class ClientGui {
         public static final int PANEL = 0xFF202023;
         public static final int BAR = 0xFF18181A;
         public static final int LINE = 0xFF2E2E33;
-        public static final int ROW_HOVER = 0xFF2A2A2E;
+        public static final int ROW_HOVER = 0xFF333339;
         public static final int CARD = 0xFF26272B;
         public static final int CARD_LINE = 0xFF3A3B41;
         public static final int HOVER_LINE = 0xFF5A5C64;
@@ -202,6 +202,12 @@ public final class ClientGui {
         public static final int WIRE_FLUID = 0xFF5FA8C8;
 
         private Theme() {}
+
+        /** Hover look for anything clickable: a lighter fill with a light outline. Draw it before the thing's text or icon. */
+        public static void hoverBox(GuiGraphics g, int x, int y, int w, int h) {
+            g.fill(x, y, x + w, y + h, ROW_HOVER);
+            g.renderOutline(x, y, w, h, HOVER_LINE);
+        }
 
         /** The same colour with a new alpha, 0 to 255. */
         public static int alpha(int color, int alpha) {

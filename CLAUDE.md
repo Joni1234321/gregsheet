@@ -66,6 +66,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - The board's UI size setting on Auto follows the game's GUI scale (it used to draw one step smaller on big screens). Ctrl+W closes the page tab in use.
 - Clicking a machine selects it and opens the Details panel, which has its tier, overclock and other settings. Click the machine icon to pick another machine (the author's picker, multiblocks included). Scroll on the count to change it.
 - Small card buttons show only while the card is hovered.
+- Anything clickable lights up on hover with a lighter fill and outline (`ClientGui.Theme.hoverBox`; pop-ups get it from the dialog kit). New buttons should too.
 - Settings, hotkeys and the page list each have one button. Max Flow, Web Dashboard and AE2 Link were kept: the user has not decided yet whether to hide them. The author's Report Bug and Discord links are gone from **More**, and menu items and button names have no symbols in front (warning marks stay).
 - The hotkey list starts hidden every time; **H** shows it. An empty page shows three start rows in the middle: Search recipes, Import Blueprint, Tutorial (`ClientRender.Hud.renderEmptyStart`).
 - The manual and tutorial text describe today's screen. When a button moves or is renamed, update `guide.*` and `tutorial.*` in the lang file too.

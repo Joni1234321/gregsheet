@@ -535,6 +535,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
                 int removeBtnX = dockX + EXPANDED_WIDTH - 17;
                 boolean removeHover = !drawerBlocking && !barDragging
                         && mouseX >= removeBtnX && mouseX <= removeBtnX + 10 && mouseY >= rowY + 5 && mouseY <= rowY + 17;
+                if (removeHover) ClientGui.Theme.hoverBox(graphics, removeBtnX - 2, rowY + 4, 12, 13);
                 graphics.drawString(font, "✕", removeBtnX, rowY + 6, removeHover ? 0xFFFF5555 : 0xFF64748B, false);
             }
         }

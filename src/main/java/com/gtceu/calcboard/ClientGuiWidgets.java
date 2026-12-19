@@ -77,7 +77,7 @@ public final class ClientGuiWidgets {
                 int chipX = pauseChipX;
                 boolean hovered = hit(mouseX, mouseY, chipX, y + 2, pauseChipW, BAR_HEIGHT - 4);
                 graphics.fill(chipX, y + 2, chipX + pauseChipW, y + BAR_HEIGHT - 2, hovered ? 0xFF334155 : (isPaused ? 0xFF1E293B : 0xFF0F172A));
-                graphics.renderOutline(chipX, y + 2, pauseChipW, BAR_HEIGHT - 4, isPaused ? 0xFF38BDF8 : 0xFF334155);
+                graphics.renderOutline(chipX, y + 2, pauseChipW, BAR_HEIGHT - 4, hovered ? ClientGui.Theme.HOVER_LINE : isPaused ? 0xFF38BDF8 : 0xFF334155);
                 graphics.drawCenteredString(font, isPaused ? "⏸" : "▶", chipX + pauseChipW / 2, y + 6, isPaused ? 0xFF38BDF8 : 0xFF94A3B8);
             } else {
                 pauseChipW = 0;
@@ -483,6 +483,8 @@ public final class ClientGuiWidgets {
             int tutBtnX = minBtnX - 14;
             boolean minHovered = hit(mouseX, mouseY, minBtnX, panelY + 2, 12, 12);
             boolean tutHovered = hit(mouseX, mouseY, tutBtnX, panelY + 2, 12, 12);
+            if (minHovered) ClientGui.Theme.hoverBox(graphics, minBtnX - 1, panelY + 2, 12, 12);
+            if (tutHovered) ClientGui.Theme.hoverBox(graphics, tutBtnX - 1, panelY + 2, 12, 12);
             graphics.drawString(font, "x", minBtnX + 2, panelY + 4, minHovered ? 0xFFFF5555 : 0xFF64748B, false);
             graphics.drawString(font, "▶", tutBtnX + 2, panelY + 4, tutHovered ? 0xFF00FF88 : 0xFF10B981, false);
 

@@ -606,7 +606,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         graphics.fill(x + 1, y + 1, x + dialogW - 1, y + 24, Theme.BAR);
         graphics.drawString(font, font.plainSubstrByWidth(headerTitle(), dialogW - 36), x + 10, y + 8, Theme.TEXT, false);
         int closeX = x + dialogW - 18;
-        graphics.drawString(font, "x", closeX + 2, y + 7, hit(mouseX, mouseY, closeX, y + 6, 12, 12) ? Theme.PROBLEM : Theme.MUTED, false);
+        boolean closeHover = hit(mouseX, mouseY, closeX, y + 6, 12, 12);
+        if (closeHover) Theme.hoverBox(graphics, closeX - 1, y + 4, 12, 13);
+        graphics.drawString(font, "x", closeX + 2, y + 7, closeHover ? Theme.PROBLEM : Theme.MUTED, false);
 
         // Search box and the help, favorites and filter buttons
         int boxW = dialogW - 24 - TOP_BTN_W * 3 - 9;
@@ -816,6 +818,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         boolean isFav = ClientSearch.Cache.isRecipeFavorite(sr.recipe());
         int favStarX = btnX - 20;
         boolean favStarHover = hit(mouseX, mouseY, favStarX, btnY, 16, 18);
+        if (favStarHover) Theme.hoverBox(graphics, favStarX, btnY, 16, 18);
         if (isFav || favStarHover || highlighted) {
             graphics.drawString(font, isFav ? "★" : "☆", favStarX + 4, btnY + 5, isFav ? Theme.SELECTED : favStarHover ? Theme.TEXT : Theme.FAINT, false);
         }
