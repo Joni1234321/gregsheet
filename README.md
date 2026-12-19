@@ -50,7 +50,7 @@ An in-game node graph calculator and flowchart editor for GregTech CEu Modern, E
 - **Target Batch Quantity & Real-Time ETA**: Define batch goals (e.g. `100x`, `1,000x`, `10 B`) on goal and reroute nodes to compute remaining completion time, total energy (EU), and raw material requirements.
 
 ### 5. Advanced Flow Analytics & Responsive UX
-- **Local Web Dashboard**: Real-time read-only board viewer and page browser for secondary monitors or web browsers (`/gtcalcboard web`), powered by an embedded local daemon with background prewarming and authentic Minecraft slot styling.
+- **Local Web Dashboard**: Real-time board viewer and editor (move, wire, delete, machine count, undo) and page browser for secondary monitors or web browsers (`/gtcalcboard web`), powered by an embedded local daemon with background prewarming and authentic Minecraft slot styling.
 - **Flow Saturation Wire Modulation**: Dynamically modulates wire pulse animation speeds, stalls (duty cycle stutter), and RGB colors (Cyan -> Amber -> Crimson) based on real-time supply saturation ratios ($R = \text{Supply} / \text{Demand}$), with pulsing glow outlines indicating starved bottleneck machines.
 - **Full-Flow PNG Clipboard Export**: One-click clipboard copy (`Share / I/O` menu) of the active canvas page as a clear, high-resolution image regardless of viewport position or zoom level.
 - **Interactive 3-Track Tutorial & Academy**: 45-second starter tutorial, 4 specialized academy chapters (ratio solving, wiring, module subpages, workspace management), and contextual in-game design tips.

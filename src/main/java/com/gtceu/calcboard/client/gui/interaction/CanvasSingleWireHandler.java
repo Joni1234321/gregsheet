@@ -174,7 +174,7 @@ public final class CanvasSingleWireHandler {
         MinecraftForge.EVENT_BUS.post(new FlowGraphEvent.WireConnected(graph, newEdge, shiftDown));
     }
 
-    private static void bindRerouteStacks(RecipeNode fromNode, RecipeNode toNode, int outIdx, int inIdx) {
+    public static void bindRerouteStacks(RecipeNode fromNode, RecipeNode toNode, int outIdx, int inIdx) {
         if (fromNode.isReroute() && inIdx >= 0 && inIdx < toNode.getInputs().size()) {
             fromNode.bindRerouteIngredient(toNode.getInputs().get(inIdx));
         } else if (toNode.isReroute() && outIdx >= 0 && outIdx < fromNode.getOutputs().size()) {
@@ -182,7 +182,7 @@ public final class CanvasSingleWireHandler {
         }
     }
 
-    private static void alignAlternativeFluids(
+    public static void alignAlternativeFluids(
             RecipeNode fromNode,
             RecipeNode toNode,
             int outIdx,

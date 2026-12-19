@@ -457,3 +457,39 @@ body {
     font-size: 11px;
     color: var(--text-secondary);
 }
+
+/* Editing */
+.btn-active {
+    border-color: #f59e0b;
+    color: #fbbf24;
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.edit-message {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    max-width: 70%;
+    padding: 8px 14px;
+    border-radius: 6px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-size: 13px;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.edit-message-error {
+    border-color: #ef4444;
+    color: #fca5a5;
+}
+
+.edit-message.hidden {
+    display: none;
+}

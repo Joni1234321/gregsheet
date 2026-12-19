@@ -66,12 +66,22 @@ class LocalWebServerDaemonTest {
 
     @Test
     void testStaticJsServing() throws Exception {
-        HttpURLConnection conn = openConnection("/app.js");
+        HttpURLConnection conn = openConnection("/js/pages.js");
         assertEquals(200, conn.getResponseCode());
         assertTrue(conn.getContentType().contains("application/javascript"));
 
         String body = readResponseBody(conn);
         assertTrue(body.contains("fetchBoardData"));
+
+        // Every script the page loads must exist.
+        String html = readResponseBody(openConnection("/"));
+        java.util.regex.Matcher scripts = java.util.regex.Pattern.compile("<script src=\"([^\"]+)\"").matcher(html);
+        int count = 0;
+        while (scripts.find()) {
+            count++;
+            assertEquals(200, openConnection("/" + scripts.group(1)).getResponseCode(), scripts.group(1));
+        }
+        assertTrue(count >= 8, "expected the split scripts, found " + count);
     }
 
     @Test

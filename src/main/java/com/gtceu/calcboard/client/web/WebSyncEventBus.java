@@ -37,6 +37,20 @@ public final class WebSyncEventBus {
         broadcast("board_updated", "{\"pageId\":\"" + (pageId != null ? pageId : "default") + "\",\"timestamp\":" + System.currentTimeMillis() + "}");
     }
 
+    /** Tells open web pages that a page changed. The active page's stored copy is refreshed too. */
+    public static void publishPageChanged(String pageId) {
+        BoardPage active = BoardManager.getInstance().getActivePage();
+        if (active != null && active.getId().equals(pageId)) {
+            publishCurrentBoard();
+        } else {
+            broadcast("board_updated", "{\"pageId\":" + quote(pageId) + ",\"timestamp\":" + System.currentTimeMillis() + "}");
+        }
+    }
+
+    private static String quote(String text) {
+        return new com.google.gson.JsonPrimitive(text != null ? text : "").toString();
+    }
+
     public static void publishCurrentBoard() {
         if (!LocalWebServerDaemon.getInstance().isRunning()) {
             return;
@@ -86,7 +100,6 @@ public final class WebSyncEventBus {
         headers.set("Content-Type", "text/event-stream; charset=UTF-8");
         headers.set("Cache-Control", "no-cache, no-transform");
         headers.set("Connection", "keep-alive");
-        headers.set("Access-Control-Allow-Origin", "*");
         headers.set("X-Accel-Buffering", "no");
 
         exchange.sendResponseHeaders(200, 0);

@@ -9,6 +9,7 @@ import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.NodeClipboard;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.history.BoardCommand;
+import com.gtceu.calcboard.api.history.ComponentDeleter;
 import com.gtceu.calcboard.client.gui.tutorial.TutorialManager;
 import net.minecraft.network.chat.Component;
 
@@ -219,94 +220,16 @@ public class BoardSelectionModel {
         if (graph == null) return;
 
         int count = size();
-        List<RecipeNode> removedNodes = new ArrayList<>();
-        List<FlowGraph.ConnectionEdge> removedEdges = new ArrayList<>();
-        List<CanvasStickyNote> removedNotes = new ArrayList<>();
-        List<CanvasGroupFrame> removedFrames = new ArrayList<>();
-
-        Set<String> allTargetNodeIds = new HashSet<>(selectedNodeIds);
-        for (RecipeNode n : graph.getNodes()) {
-            if (selectedNodeIds.contains(n.getId()) && n.isCompoundNode()) {
-                List<RecipeNode> siblings = graph.findCompoundSiblingNodes(n.getCompoundGroupId());
-                for (RecipeNode sib : siblings) {
-                    allTargetNodeIds.add(sib.getId());
-                }
-                CanvasGroupFrame cFrame = graph.findCompoundFrame(n.getCompoundGroupId());
-                if (cFrame != null && !selectedFrameIds.contains(cFrame.getId())) {
-                    removedFrames.add(cFrame);
-                }
-            }
-        }
-        for (CanvasGroupFrame frame : graph.getFrames()) {
-            if (!selectedFrameIds.contains(frame.getId())) {
-                continue;
-            }
-            if (!removedFrames.contains(frame)) {
-                removedFrames.add(frame);
-            }
-            if (frame.isCompoundFrame()) {
-                for (RecipeNode sib : graph.findCompoundSiblingNodes(frame.getCompoundGroupId())) {
-                    allTargetNodeIds.add(sib.getId());
-                }
-            }
-        }
-
-        for (RecipeNode n : graph.getNodes()) {
-            if (allTargetNodeIds.contains(n.getId())) {
-                removedNodes.add(n);
-            }
-        }
-        for (FlowGraph.ConnectionEdge e : graph.getConnections()) {
-            if (allTargetNodeIds.contains(e.fromNodeId()) || allTargetNodeIds.contains(e.toNodeId())) {
-                removedEdges.add(e);
-            }
-        }
-        for (CanvasStickyNote note : graph.getStickyNotes()) {
-            if (selectedNoteIds.contains(note.getId())) {
-                removedNotes.add(note);
-            }
-        }
-
-        for (RecipeNode n : removedNodes) {
-            graph.removeNode(n.getId());
-            if (n.isModule() && n.getSubPageId() != null) {
-                com.gtceu.calcboard.api.solver.FlowGraphModuleHandler.removeModuleSubPageSafely(n.getSubPageId());
-            }
-        }
-        for (FlowGraph.ConnectionEdge e : removedEdges) {
-            graph.removeConnection(e);
-        }
-        for (CanvasStickyNote note : removedNotes) {
-            graph.removeStickyNote(note);
-        }
-        for (CanvasGroupFrame frame : removedFrames) {
-            graph.removeFrame(frame);
-        }
-
-        List<BoardCommand> commands = new ArrayList<>();
-        if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) {
-            commands.add(new BoardCommand.RemoveNodesCommand(removedNodes, removedEdges, "Delete nodes"));
-        }
-        if (!removedNotes.isEmpty()) {
-            commands.add(new BoardCommand.RemoveStickyNotesCommand(removedNotes, "Delete notes"));
-        }
-        if (!removedFrames.isEmpty()) {
-            commands.add(new BoardCommand.RemoveFramesCommand(removedFrames, "Delete frames"));
-        }
-
-        if (!commands.isEmpty()) {
-            if (commands.size() == 1) {
-                screen.recordCommand(commands.get(0));
-            } else {
-                screen.recordCommand(new BoardCommand.CompoundCommand(commands, "Delete " + count + " components"));
-            }
+        ComponentDeleter.Result result = ComponentDeleter.delete(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        if (result.command() != null) {
+            screen.recordCommand(result.command());
         }
 
         clear();
         screen.rebuildBoardWidgets();
         screen.markSummaryDirty();
 
-        for (RecipeNode n : removedNodes) {
+        for (RecipeNode n : result.removedNodes()) {
             TutorialManager.getInstance().onNodeRemoved(n);
         }
 

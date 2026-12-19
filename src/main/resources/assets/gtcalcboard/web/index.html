@@ -46,6 +46,9 @@
         </div>
 
         <div class="header-right">
+            <button id="btnEditMode" class="btn" title="Switch between editing and only viewing">✎ Editing</button>
+            <button id="btnUndo" class="btn btn-icon" title="Undo (Ctrl+Z)">↶</button>
+            <button id="btnRedo" class="btn btn-icon" title="Redo (Ctrl+Y)">↷</button>
             <button id="btnUnitMode" class="btn" title="Toggle Fluid Unit (Auto / Always B / Always mB)">Unit: Auto</button>
             <button id="btnFit" class="btn" title="Fit View (F)">⌖ Fit View</button>
             <button id="btnReset" class="btn" title="Reset View (Home)">↺ Reset</button>
@@ -61,11 +64,15 @@
     <main class="canvas-container">
         <canvas id="boardCanvas"></canvas>
         <div id="tooltip" class="tooltip hidden"></div>
+        <div id="editMessage" class="edit-message hidden"></div>
     </main>
 
     <footer class="app-footer">
         <div class="footer-left">
-            <span class="hint"><kbd>Left Click + Drag</kbd> Pan</span>
+            <span class="hint"><kbd>Drag</kbd> empty space to pan, a machine to move it</span>
+            <span class="hint"><kbd>Drag</kbd> from a slot to wire</span>
+            <span class="hint"><kbd>Del</kbd> Delete</span>
+            <span class="hint"><kbd>Double-Click</kbd> Machine count</span>
             <span class="hint"><kbd>Wheel</kbd> Zoom</span>
             <span class="hint"><kbd>F</kbd> Fit All</span>
             <span class="hint"><kbd>Home</kbd> Reset</span>
@@ -76,6 +83,13 @@
         </div>
     </footer>
 
-    <script src="app.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/draw.js"></script>
+    <script src="js/view.js"></script>
+    <script src="js/tooltip.js"></script>
+    <script src="js/pages.js"></script>
+    <script src="js/edit.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/main.js"></script>
 </body>
 </html>

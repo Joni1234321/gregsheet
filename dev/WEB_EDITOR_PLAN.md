@@ -1,6 +1,8 @@
 # Plan: edit the board in a browser
 
-For any AI picking this up. The user approved this plan on 2026-12-19. **No code has been written yet.**
+For any AI picking this up. The user approved this plan on 2026-12-19.
+
+**Status (2026-12-19):** steps 1 to 3 are done and in `dev`, tested with the sample board but **not yet in the game**. Next: try it in the game with the user, then step 4 (adding recipes).
 Read `CLAUDE.md` first (branch rules, how to work with the user), then `dev/LIVE_UPDATES.md` before any push or install.
 
 ## Goal
@@ -37,21 +39,34 @@ Then make a branch `web-editor` from `dev`. Squash each usable piece into `dev`,
 
 Java paths are under `src/main/java/com/gtceu/calcboard/`. Web files are in `src/main/resources/assets/gtcalcboard/web/`.
 
-### 1. Fast preview
+### 1. Fast preview (done)
+- `node dev/web-preview.mjs --sample` for a made-up board (`dev/web-sample.json`, edits faked), or without `--sample` for the running game. Then open http://localhost:5173/.
+- The page script is split into `web/js/*.js`: plain scripts that share their top-level names, loaded in order by `index.html`.
+
+Original notes:
 - Add `dev/web-preview.mjs`: plain Node (v24 is installed), no packages. It serves the web folder from disk, reloads the page on save, and passes `/api` to the game on port 8080. `/api/events` is a live stream, so do not buffer it.
 - The game tries ports 8080 to 8089, so let the port be set.
 - Add a `--sample` option using recorded answers from `/api/board` and `/api/pages`, so the screen can be tested without the game. Ask before saving the user's real boards into the repo, or make up a sample board.
 - Split `app.js` (2,055 lines, one wrapped function with shared variables) into drawing, mouse and keyboard, game connection, and page list. No framework and no build step.
 
-### 2. Accept edits
+### 2. Accept edits (done)
+- Built as `client/web/BoardEdits.java` (the edits), `GameThread.java` (main thread), and `/api/edit` and `/api/session` in `LocalWebServerDaemon`. Deleting uses `api/history/ComponentDeleter`, shared with the in-game Delete key.
+- The rates are worked out when a board is sent (`BoardJsonSerializer`), so no extra recalculation call was needed.
+
+Original notes:
 - Add `client/web/BoardEditApi.java` and register `POST /api/edit` in `LocalWebServerDaemon.registerHandlers`. A request holds a page id and one action.
 - Run edits on the game's main thread with `Minecraft.submit`, as `WebSyncEventBus.getCurrentSnapshotJson` does.
 - Reuse the commands in `api/history/command`, and record them in that page's `BoardPage.getHistoryManager()`. Undo is then shared with the game.
 - After each edit: recalculate with `FlowGraphSolver.computeSummary`, save with `BoardManager.saveForCurrentContext()`, and call `WebSyncEventBus.publishCurrentBoard()`. If `BoardScreen` is open on that page, also call `rebuildWidgets()` and `markSummaryDirty()`.
 - **Safety:** every answer currently sends `Access-Control-Allow-Origin: *`, so any website the user visits can read their boards. Remove it, including in `WebSyncEventBus.handleSseConnection`. Check the `Host` and `Origin` headers, and require a per-session key for edits. Keep the server on 127.0.0.1. Make sure the preview script still works with these checks.
 
-### 3. First usable version
-Select, drag, wire, unwire, delete, change machine count, undo and redo.
+### 3. First usable version (done)
+Select, drag, wire, unwire, delete, change machine count, undo and redo. In `web/js/edit.js`.
+- Click a machine to select it, Shift+click for more. Drag a machine to move it, drag empty space to pan.
+- Drag from a slot to another machine's slot to wire. Click a wire, then Delete, to unwire.
+- Double-click a machine to type its count. Ctrl+Z and Ctrl+Y undo and redo, shared with the game.
+- The **Editing** button switches to view only, for a second screen.
+- Not yet movable: boxes, notes, and machines inside a shared machine panel.
 
 ### 4. Add recipes
 - Add `GET /api/recipes?q=`, limited to the best 50 results. Recipes come from `RecipeSearchCacheManager.getGlobalRecipes()`. Look at `RecipeSearchQueryEngine.computeSearchResults` first, since it already does the in-game search.
@@ -67,7 +82,7 @@ Read on 2026-12-19, before the code clean-up. Check that they still hold.
 - `HistoryManager.record` only stores a command. It does **not** apply it. Make the change first, then record it.
 - `BoardActionHandler` has the in-game edit logic, but it needs an open `BoardScreen`. Deleting has extra rules there (`removeNode`: grouped machines, their frame, wires, and a module's sub-page). Move such logic into shared code instead of copying it.
 - `BoardActionHandler.undo` and `redo` always use the active page. The browser can show another page, so use the history of the page named in the request.
-- `/api/board?pageId=` builds its answer on the web server's thread, and `BoardJsonSerializer.serializeToJson` moves cards in shared machine panels while doing so (`relayoutEmbeddedCards`). Move this to the main thread before allowing edits.
+- Done: `/api/board?pageId=` now builds its answer on the game's main thread, because `BoardJsonSerializer.serializeToJson` moves cards in shared machine panels (`relayoutEmbeddedCards`).
 - `/api/board` without a page id returns a stored snapshot. In-game `undo` and `redo` do not publish a new one, so check that in-game edits reach the browser.
 - `LocalWebServerDaemonTest.testMethodNotAllowedForPost` expects POST to be refused. Keep that true for the read-only addresses.
 - `docs/adr/ADR_059_LOCAL_WEB_BOARD_DASHBOARD.md` (Korean) and `docs/ARCHITECTURE.md` describe the dashboard as view-only on purpose, for security and thread safety. This plan changes that, so update `ARCHITECTURE.md`.

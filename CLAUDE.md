@@ -41,4 +41,5 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - Clicking a machine only selects it. The Details panel opens from the right-click menu, follows the selection while open, and still opens on click with Slim Cards.
 - Small card buttons show only while the card is hovered.
 - Settings, hotkeys, author links and the page list each have one button. Max Flow, Web Dashboard, AE2 Link and the author's links were kept: the user has not decided yet whether to hide them.
+- The Web Dashboard can edit: move, wire, unwire, delete, machine count, undo and redo (`client/web/BoardEdits`, `web/js/edit.js`). Only this PC can reach it, and edits need a key from `/api/session`. `dev/WEB_EDITOR_PLAN.md` has what is next. Try web page changes with `node dev/web-preview.mjs --sample`, which reloads on save.
 - Removed: team sharing, the update checker, and Greate and TerraFirmaGreg support. `dev/SIMPLIFY.md` lists what is left to clean up and what must stay.

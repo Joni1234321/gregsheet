@@ -18,14 +18,22 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Lightweight embedded HTTP server daemon running on local loopback (127.0.0.1)
- * providing read-only REST and SSE APIs for the board web dashboard.
+ * providing REST and SSE APIs for the board web dashboard.
+ * <p>
+ * Only this PC can connect. Requests must name 127.0.0.1 or localhost as their host, which stops other
+ * websites reaching it through DNS tricks, and no website but our own page may read the answers.
+ * Edits also need the key from {@code /api/session}, which only our own page can read.
  */
 public final class LocalWebServerDaemon {
 
@@ -36,6 +44,11 @@ public final class LocalWebServerDaemon {
     private int boundPort = 0;
     private volatile boolean running = false;
     private ExecutorService executor;
+    /** Needed for edits. Made new each time the server starts. */
+    private volatile String editKey = "";
+
+    static final String EDIT_KEY_HEADER = "X-Edit-Key";
+    private static final int MAX_EDIT_BYTES = 64 * 1024;
 
     private LocalWebServerDaemon() {}
 
@@ -89,6 +102,10 @@ public final class LocalWebServerDaemon {
         });
         this.server.setExecutor(this.executor);
 
+        byte[] keyBytes = new byte[24];
+        new SecureRandom().nextBytes(keyBytes);
+        this.editKey = HexFormat.of().formatHex(keyBytes);
+
         registerHandlers(this.server);
 
         this.server.start();
@@ -138,35 +155,58 @@ public final class LocalWebServerDaemon {
         target.createContext("/api/icon/item", new ItemIconHandler());
         target.createContext("/api/icon/fluid", new FluidIconHandler());
         target.createContext("/api/status", new StatusApiHandler());
+        target.createContext("/api/session", new SessionApiHandler());
+        target.createContext("/api/edit", new EditApiHandler());
     }
 
-    private static boolean handleCorsAndMethodCheck(HttpExchange exchange) throws IOException {
-        String method = exchange.getRequestMethod();
-        if ("OPTIONS".equalsIgnoreCase(method)) {
-            Headers headers = exchange.getResponseHeaders();
-            headers.set("Access-Control-Allow-Origin", "*");
-            headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
-            headers.set("Access-Control-Allow-Headers", "Content-Type");
-            exchange.sendResponseHeaders(204, -1);
-            exchange.close();
+    /** Lets a request through only if it comes for this PC and uses the expected method. */
+    private static boolean checkRequest(HttpExchange exchange, String method) throws IOException {
+        if (!isLocalHost(exchange.getRequestHeaders().getFirst("Host"))) {
+            sendError(exchange, 403, "Forbidden");
             return false;
         }
-        if (!"GET".equalsIgnoreCase(method)) {
-            byte[] msg = "Method Not Allowed".getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(405, msg.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(msg);
-            }
-            exchange.close();
+        if (!method.equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendError(exchange, 405, "Method Not Allowed");
             return false;
         }
         return true;
     }
 
+    static boolean isLocalHost(String host) {
+        if (host == null) return false;
+        String name = host.trim().toLowerCase(Locale.ROOT);
+        if (name.startsWith("[")) {
+            int end = name.indexOf(']');
+            if (end < 0) return false;
+            name = name.substring(0, end + 1);
+        } else if (name.indexOf(':') >= 0) {
+            name = name.substring(0, name.indexOf(':'));
+        }
+        return name.equals("127.0.0.1") || name.equals("localhost") || name.equals("[::1]");
+    }
+
+    /** Browsers name the page that sent a request. Only our own page may edit. */
+    static boolean isOwnPage(String origin) {
+        if (origin == null) return true;
+        String lower = origin.toLowerCase(Locale.ROOT);
+        if (!lower.startsWith("http://")) return false;
+        String host = lower.substring("http://".length());
+        return !host.contains("/") && isLocalHost(host);
+    }
+
+    private static void sendError(HttpExchange exchange, int status, String message) throws IOException {
+        byte[] msg = message.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
+        exchange.sendResponseHeaders(status, msg.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(msg);
+        }
+        exchange.close();
+    }
+
     private static void sendResponse(HttpExchange exchange, int statusCode, String contentType, byte[] data) throws IOException {
         Headers headers = exchange.getResponseHeaders();
         headers.set("Content-Type", contentType);
-        headers.set("Access-Control-Allow-Origin", "*");
         if (data == null || data.length == 0) {
             exchange.sendResponseHeaders(statusCode, -1);
             return;
@@ -198,7 +238,7 @@ public final class LocalWebServerDaemon {
     private static final class StaticAssetHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            if (!handleCorsAndMethodCheck(exchange)) return;
+            if (!checkRequest(exchange, "GET")) return;
 
             String path = exchange.getRequestURI().getPath();
             String resourceName = resolveResourceName(path);
@@ -264,7 +304,7 @@ public final class LocalWebServerDaemon {
     private static final class BoardApiHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            if (!handleCorsAndMethodCheck(exchange)) return;
+            if (!checkRequest(exchange, "GET")) return;
 
             Map<String, String> params = parseQueryParams(exchange.getRequestURI().getQuery());
             String pageId = params.get("pageId");
@@ -276,7 +316,15 @@ public final class LocalWebServerDaemon {
             } else if ("true".equals(params.get("live"))) {
                 page = bm.getActivePage();
             }
-            String json = page != null ? BoardJsonSerializer.serialize(page) : WebSyncEventBus.getCurrentSnapshotJson();
+            BoardPage found = page;
+            String json;
+            try {
+                // Drawing a board moves cards in shared machine panels, so it must not race the game.
+                json = found != null ? GameThread.call(() -> BoardJsonSerializer.serialize(found)) : WebSyncEventBus.getCurrentSnapshotJson();
+            } catch (Exception e) {
+                sendError(exchange, 503, "The game is busy. Try again.");
+                return;
+            }
 
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
             sendResponse(exchange, 200, "application/json; charset=UTF-8", bytes);
@@ -286,7 +334,7 @@ public final class LocalWebServerDaemon {
     private static final class PagesApiHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            if (!handleCorsAndMethodCheck(exchange)) return;
+            if (!checkRequest(exchange, "GET")) return;
 
             BoardManager bm = BoardManager.getInstance();
             BoardPage active = bm.getActivePage();
@@ -317,7 +365,7 @@ public final class LocalWebServerDaemon {
     private static final class EventStreamHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            if (!handleCorsAndMethodCheck(exchange)) return;
+            if (!checkRequest(exchange, "GET")) return;
             WebSyncEventBus.handleSseConnection(exchange);
         }
     }
@@ -325,7 +373,7 @@ public final class LocalWebServerDaemon {
     private static final class ItemIconHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            if (!handleCorsAndMethodCheck(exchange)) return;
+            if (!checkRequest(exchange, "GET")) return;
 
             Map<String, String> params = parseQueryParams(exchange.getRequestURI().getQuery());
             String itemId = params.get("id");
@@ -345,7 +393,7 @@ public final class LocalWebServerDaemon {
     private static final class FluidIconHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            if (!handleCorsAndMethodCheck(exchange)) return;
+            if (!checkRequest(exchange, "GET")) return;
 
             Map<String, String> params = parseQueryParams(exchange.getRequestURI().getQuery());
             String fluidId = params.get("id");
@@ -383,7 +431,7 @@ public final class LocalWebServerDaemon {
     private static final class StatusApiHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            if (!handleCorsAndMethodCheck(exchange)) return;
+            if (!checkRequest(exchange, "GET")) return;
 
             JsonObject status = new JsonObject();
             status.addProperty("status", "online");
@@ -408,6 +456,111 @@ public final class LocalWebServerDaemon {
 
             byte[] bytes = GSON.toJson(status).getBytes(StandardCharsets.UTF_8);
             sendResponse(exchange, 200, "application/json; charset=UTF-8", bytes);
+        }
+    }
+
+    private static final class SessionApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!checkRequest(exchange, "GET")) return;
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            JsonObject session = new JsonObject();
+            session.addProperty("editKey", INSTANCE.editKey);
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", GSON.toJson(session).getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /**
+     * Applies one edit from the web board: {"page": id, "action": ...}. See {@link BoardEdits}.
+     * Answers {"ok": true, "message": ..., "board": ...} or {"ok": false, "message": ...}.
+     */
+    private static final class EditApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!checkRequest(exchange, "POST")) return;
+            Headers headers = exchange.getRequestHeaders();
+            if (!isOwnPage(headers.getFirst("Origin"))) {
+                sendError(exchange, 403, "Forbidden");
+                return;
+            }
+            if (!keyMatches(headers.getFirst(EDIT_KEY_HEADER))) {
+                sendError(exchange, 403, "The edit key is missing or old. Reload the page.");
+                return;
+            }
+
+            JsonObject edit;
+            try (InputStream in = exchange.getRequestBody()) {
+                byte[] body = in.readNBytes(MAX_EDIT_BYTES + 1);
+                if (body.length > MAX_EDIT_BYTES) {
+                    sendError(exchange, 413, "Too much at once.");
+                    return;
+                }
+                edit = com.google.gson.JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (RuntimeException e) {
+                sendJson(exchange, 400, failure("That edit could not be read."));
+                return;
+            }
+
+            JsonObject answer;
+            try {
+                answer = GameThread.call(() -> applyOnGameThread(edit));
+            } catch (Exception e) {
+                GregTechCalcBoard.LOGGER.warn("[GTCalcBoard] Web edit failed", e);
+                sendJson(exchange, 500, failure("The game could not make this change. See the game log."));
+                return;
+            }
+            sendJson(exchange, answer.get("ok").getAsBoolean() ? 200 : 400, answer);
+        }
+
+        private static boolean keyMatches(String given) {
+            String expected = INSTANCE.editKey;
+            if (given == null || expected.isEmpty()) return false;
+            return MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), expected.getBytes(StandardCharsets.UTF_8));
+        }
+
+        private static JsonObject applyOnGameThread(JsonObject edit) {
+            String pageId = edit.has("page") && edit.get("page").isJsonPrimitive() ? edit.get("page").getAsString() : "";
+            BoardPage page = BoardManager.getInstance().getPage(pageId).orElse(null);
+            if (page == null) return failure("That page no longer exists. Reload the page.");
+            String message;
+            try {
+                message = BoardEdits.apply(page, edit);
+            } catch (BoardEdits.EditException e) {
+                return failure(e.getMessage());
+            }
+            afterEdit(page);
+            JsonObject answer = new JsonObject();
+            answer.addProperty("ok", true);
+            answer.addProperty("message", message);
+            answer.add("board", BoardJsonSerializer.serializeToJson(page.getGraph(), page.getId(), page.getName(), page.getPanX(), page.getPanY(), page.getZoom()));
+            return answer;
+        }
+
+        /** Shows the change on the in-game board if it is open, saves, and tells other open web pages. */
+        private static void afterEdit(BoardPage page) {
+            try {
+                net.minecraft.client.Minecraft mc = GameThread.gameOrNull();
+                if (mc != null && mc.screen instanceof com.gtceu.calcboard.client.gui.BoardScreen screen && screen.getGraph() == page.getGraph()) {
+                    screen.rebuildWidgets();
+                    screen.markSummaryDirty();
+                }
+            } catch (Throwable e) {
+                GregTechCalcBoard.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e);
+            }
+            BoardManager.getInstance().saveForCurrentContext();
+            WebSyncEventBus.publishPageChanged(page.getId());
+        }
+
+        private static JsonObject failure(String message) {
+            JsonObject answer = new JsonObject();
+            answer.addProperty("ok", false);
+            answer.addProperty("message", message);
+            return answer;
+        }
+
+        private static void sendJson(HttpExchange exchange, int status, JsonObject body) throws IOException {
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            sendResponse(exchange, status, "application/json; charset=UTF-8", GSON.toJson(body).getBytes(StandardCharsets.UTF_8));
         }
     }
 }

@@ -239,9 +239,10 @@ The Core Domain Engine (`com.gtceu.calcboard.api`) and Common Mod Adapters (`com
 * **Defensive Element Snapshotting**: Canvas container returns defensive copies of child collections to prevent concurrent modification during page transitions and graph mutation.
 * **Modal Hotkey Interception**: Blocks background canvas shortcut routing (Delete, Backspace, Ctrl+Z) while modal dialogs or configuration panels are active.
 
-### 2.32 Embedded Local Web Dashboard & One-Way Real-Time Flow Viewer (ADR-059)
+### 2.32 Embedded Local Web Dashboard & Web Board Editing (ADR-059, extended in our fork)
 * **Embedded HTTP Server**: Provides an independent browser dashboard observing real-time graph topology and supply rates via an embedded lightweight Netty HTTP server.
-* **One-Way Render Pipeline**: Projects in-game canvas states to the browser via JSON streams while preventing web-side graph mutations to ensure security and thread safety.
+* **Render Pipeline**: Projects in-game canvas states to the browser via JSON streams.
+* **Web Edits (our fork)**: `POST /api/edit` applies one edit (move, wire, unwire, delete, machine count, undo, redo) on the game's main thread through the page's own undo history (`BoardEdits`, `GameThread`). Safety: only `127.0.0.1`/`localhost` Host headers, no cross-origin headers, and a per-session edit key from `/api/session`.
 
 ### 2.33 Shared Machine Pool Machine-Centric Workflow & Embedded Recipe Panel (ADR-060)
 * **Machine-First Creation**: Enables direct creation of shared machine panels from the canvas with inline recipe management.
