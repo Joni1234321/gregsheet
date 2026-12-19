@@ -42,7 +42,6 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - The user's Windows writes decimals with a comma. Use `Locale.ROOT` when formatting numbers that get trimmed or read back.
 - Do not use the Gradle daemon in the scripts. It keeps the output open and the script never finishes.
 - `.tools` (JDK) and `libs` (mod jars copied from the Star Technology modpack, needed to compile) are git-ignored. A fresh clone needs both again.
-- `StructuralCoilProtectionTest` fails when the whole suite runs but passes alone. The author's original code does the same.
 - Every lang key must exist in all four files in `assets/gtcalcboard/lang`, or a test fails.
 - The original mod and a backup of the user's boards are in `gtcalcboard-original` inside the Monifactory folder.
 
