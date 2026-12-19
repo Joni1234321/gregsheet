@@ -180,9 +180,7 @@ public final class ClientDialogDetails {
             boolean lit = hov && !locked;
             g.fill(x, y, x + w, y + h, cur || lit ? Theme.CARD_LINE : Theme.CARD);
             g.renderOutline(x, y, w, h, cur ? Theme.SELECTED : lit ? Theme.HOVER_LINE : Theme.CARD_LINE);
-            if (tier == null) {
-                g.drawCenteredString(font, tr("page_settings.tier_auto"), x + w / 2, y + (h - 8) / 2, cur ? Theme.SELECTED : lit ? Theme.TEXT : Theme.MUTED);
-            } else { ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.width(tier)) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2); }
+            ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.width(tier)) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2);
             if (locked && !cur) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170));
         }
         /** Four columns of 16-high tier chips, 4 apart. A null pick locks them. Returns the hovered chip's index, or -1. */

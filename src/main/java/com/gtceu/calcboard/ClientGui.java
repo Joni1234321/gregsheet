@@ -172,7 +172,7 @@ public final class ClientGui {
      * Tier labels that look like the GTNH wiki's: light body with a thin grey border, a shaded stripe of the tier
      * colour on the left, and the name in bold dark text. Each tier's label is drawn once as a picture with Java's
      * own 2D drawing, then shown as plain coloured blocks. Not as text or a texture: the Dark Mode Everywhere mod
-     * recolours both, which turned the dark name white.
+     * recolours both, which turned the dark name white. A null tier is "Auto", striped with every tier's colour.
      */
     public static final class TierLabel {
         public static final int HEIGHT = 10;
@@ -180,7 +180,7 @@ public final class ClientGui {
         private static final int RES = 4;
         private record Run(int y, int x0, int x1, int argb) {}
         private record Picture(int width, List<Run> runs) {}
-        private static final Map<CoreModelTypes.Voltage, Picture> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final Map<String, Picture> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
         private TierLabel() {}
         /** Width in board pixels. */
         public static int width(CoreModelTypes.Voltage tier) { return picture(tier).width(); }
@@ -194,9 +194,9 @@ public final class ClientGui {
             graphics.pose().popPose();
             return picture.width();
         }
-        private static Picture picture(CoreModelTypes.Voltage tier) { return CACHE.computeIfAbsent(tier, TierLabel::make); }
+        private static Picture picture(CoreModelTypes.Voltage tier) { return CACHE.computeIfAbsent(tier == null ? "Auto" : tier.name, n -> make(tier)); }
         private static Picture make(CoreModelTypes.Voltage tier) {
-            String name = tier.name;
+            String name = tier == null ? "Auto" : tier.name;
             java.awt.Font font = new java.awt.Font("Arial", java.awt.Font.BOLD, 8 * RES);
             java.awt.image.BufferedImage probe = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D measure = probe.createGraphics();
@@ -215,11 +215,21 @@ public final class ClientGui {
             java.awt.Shape body = new java.awt.geom.RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, 2.5f * RES, 2.5f * RES);
             g.setColor(new java.awt.Color(0xF8F9FA));
             g.fill(body);
-            // The stripe: the tier colour, darker towards the left edge, clipped to the rounded body.
-            int color = Theme.tier(tier) & 0xFFFFFF;
-            java.awt.Color base = new java.awt.Color(color);
+            // The stripe: the tier colour, darker towards the left edge, clipped to the rounded body. Auto runs through LV to UV top to bottom.
             g.setClip(body);
-            g.setPaint(new java.awt.GradientPaint(0, 0, base.darker(), stripe, 0, base));
+            if (tier == null) {
+                CoreModelTypes.Voltage[] all = CoreModelTypes.Voltage.values();
+                java.awt.Color[] colors = new java.awt.Color[8];
+                float[] stops = new float[colors.length];
+                for (int i = 0; i < colors.length; i++) {
+                    colors[i] = new java.awt.Color(Theme.tier(all[i + 1]) & 0xFFFFFF);
+                    stops[i] = i / (colors.length - 1f);
+                }
+                g.setPaint(new java.awt.LinearGradientPaint(0, 0, 0, h, stops, colors));
+            } else {
+                java.awt.Color base = new java.awt.Color(Theme.tier(tier) & 0xFFFFFF);
+                g.setPaint(new java.awt.GradientPaint(0, 0, base.darker(), stripe, 0, base));
+            }
             g.fillRect(0, 0, stripe, h);
             g.setClip(null);
             g.setStroke(new java.awt.BasicStroke(RES * 0.5f));

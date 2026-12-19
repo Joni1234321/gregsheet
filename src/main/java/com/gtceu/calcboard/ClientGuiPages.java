@@ -15,13 +15,7 @@ public final class ClientGuiPages {
     private static boolean hit(double mouseX, double mouseY, int x, int y, int w, int h) { return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h; }
     private static void click() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
     /** The voltage-tier label on page rows and tabs, in the GTNH wiki style. "Auto" when the page has no tier. */
-    private static void drawTierBadge(GuiGraphics graphics, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, boolean hover) {
-        if (tier == null) {
-            graphics.fill(x, y, x + w, y + 12, hover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
-            graphics.renderOutline(x, y, w, 12, ClientGui.Theme.LINE);
-            graphics.drawString(font, "Auto", x + 4, y + 2, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
-            return;
-        }
+    private static void drawTierBadge(GuiGraphics graphics, CoreModelTypes.Voltage tier, int x, int y, int w, boolean hover) {
         ClientGui.TierLabel.draw(graphics, tier, x, y + 1);
         if (hover) graphics.renderOutline(x - 1, y, w + 2, 12, ClientGui.Theme.HOVER_LINE);
     }
@@ -121,8 +115,7 @@ public final class ClientGuiPages {
         private int searchW() { return w - 12 - 3 * 17; }
         private String searchQuery() { return searchBox.getValue().trim().toLowerCase(Locale.ROOT); }
         private static CoreStoragePages pages() { return CoreStorage.getInstance().pageManager; }
-        private static int badgeWidth(Font font, CoreModelTypes.Voltage tier) { return tier != null ? ClientGui.TierLabel.width(tier) : font.width("Auto") + 8; }
-        private int badgeX(Font font, CoreStoragePages.Page page) { return x + w - 8 - badgeWidth(font, page.defaultVoltageTier); }
+        private int badgeX(Font font, CoreStoragePages.Page page) { return x + w - 8 - ClientGui.TierLabel.width(page.defaultVoltageTier); }
         // ---------------------------------------------------------------- tree
         /** By name, with "Page 10" after "Page 9". */
         private static List<CoreStoragePages.Page> byName(List<CoreStoragePages.Page> list) {
@@ -352,9 +345,9 @@ public final class ClientGuiPages {
             // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
             if (!folder && !row.isModule() && (row.page().defaultVoltageTier != null || hover)) {
                 int badgeX = badgeX(font, row.page());
-                int badgeW = badgeWidth(font, row.page().defaultVoltageTier);
+                int badgeW = ClientGui.TierLabel.width(row.page().defaultVoltageTier);
                 boolean badgeHover = hover && hit(mouseX, mouseY, badgeX, y, badgeW, ROW_H);
-                drawTierBadge(graphics, font, row.page().defaultVoltageTier, badgeX, y + 1, badgeW, badgeHover);
+                drawTierBadge(graphics, row.page().defaultVoltageTier, badgeX, y + 1, badgeW, badgeHover);
                 if (badgeHover) hoveredBadgePage = row.page();
                 right = badgeX - 4;
             }
@@ -703,16 +696,15 @@ public final class ClientGuiPages {
             graphics.drawString(font, cut ? font.plainSubstrByWidth(full, maxX - x - font.width("..")) + ".." : full, x, y, color, false);
             return cut;
         }
-        private static int badgeWidth(Font font, CoreModelTypes.Voltage tier) { return tier != null ? ClientGui.TierLabel.width(tier) : font.width("Auto") + 8; }
         private static int tierSlot(Font font) {
             if (tierSlot == 0) {
-                tierSlot = badgeWidth(font, null);
-                for (CoreModelTypes.Voltage v : CoreModelTypes.Voltage.values()) tierSlot = Math.max(tierSlot, badgeWidth(font, v));
+                tierSlot = ClientGui.TierLabel.width(null);
+                for (CoreModelTypes.Voltage v : CoreModelTypes.Voltage.values()) tierSlot = Math.max(tierSlot, ClientGui.TierLabel.width(v));
             }
             return tierSlot;
         }
         private boolean overBadge(Font font, Tab tab, double virtualMouseX, double mouseY, int tabY) {
-            return editingPageIndex != tab.index() && hit(virtualMouseX, mouseY, tab.x() + 4, tabY + 3, badgeWidth(font, tab.tier()), 12);
+            return editingPageIndex != tab.index() && hit(virtualMouseX, mouseY, tab.x() + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier()), 12);
         }
         /** A module page whose parent is gone is cleaned up instead of being shown. */
         private boolean cleanUpOrphan(CoreStoragePages.Page page) {
@@ -768,7 +760,7 @@ public final class ClientGuiPages {
                 ClientGuiDock.field(graphics, renameBox, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, (int) virtualMouseX, mouseY, partialTicks);
                 return;
             }
-            drawTierBadge(graphics, font, tab.tier(), x + 4, tabY + 3, badgeWidth(font, tab.tier()), overBadge(font, tab, virtualMouseX, mouseY, tabY));
+            drawTierBadge(graphics, tab.tier(), x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier()), overBadge(font, tab, virtualMouseX, mouseY, tabY));
             boolean cut = drawName(graphics, font, tab, x + w - (count > 1 ? 15 : 4), tabY + 5, tab.active() || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
             if (cut && hover) tip = tab.name();
             if (count > 1) {

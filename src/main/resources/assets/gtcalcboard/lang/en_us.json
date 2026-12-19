@@ -1345,7 +1345,6 @@
   "gui.gtcalcboard.tooltip.damped_loop_unfed_hint": "Connect an external supplementary supply line to this slot.",
   "gui.gtcalcboard.tooltip.damped_loop_deficit_note": "Recirculation Loss",
   "gui.gtcalcboard.page_settings.title": "Page Settings",
-  "gui.gtcalcboard.page_settings.tier_auto": "Auto",
   "gui.gtcalcboard.page_settings.pop_out_tooltip": "Open these settings as a pop-up",
   "gui.gtcalcboard.page_settings.pop_out": "Pop Out",
   "gui.gtcalcboard.page_settings.target_voltage": "Target Voltage",
