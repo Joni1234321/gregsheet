@@ -26,7 +26,6 @@ public class ClientGuiCard {
     public final ClientGuiWidgets.HiddenPortsPopup hiddenPortsPopup;
     public final ClientRenderCard.TextCache textCache = new ClientRenderCard.TextCache();
     private long lastHeaderClickTime = 0;
-    private long lastIconClickTime = 0;
 
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
     private record LayoutKey(double x, double y, int cardW, int cardH, boolean flipped, int inCount, int outCount,
@@ -336,16 +335,12 @@ public class ClientGuiCard {
             if (node.isJunction()) {
                 return handleRerouteClick(widget, mouseX, mouseY, button);
             }
-            // The machine fills the middle of the card, so a single click there still selects and drags.
+            // Clicking the machine in the middle of the card picks another machine, as in the author's mod.
             if (button == 0 && parent != null && widget.getLayoutBounds().machineIconBounds.contains(mouseX, mouseY)) {
-                long now = System.currentTimeMillis();
-                boolean doubleClick = now - widget.lastIconClickTime < 400;
-                widget.lastIconClickTime = now;
-                if (doubleClick) {
-                    parent.dialogManager.openMachineSelectorDialog(node);
-                    playClickSound(1.1F);
-                    return true;
-                }
+                parent.selectNode(node.id, false);
+                parent.dialogManager.openMachineSelectorDialog(node);
+                playClickSound(1.1F);
+                return true;
             }
             if (widget.getLayoutBounds().switchBtnBounds.contains(mouseX, mouseY)) {
                 if (parent != null) {

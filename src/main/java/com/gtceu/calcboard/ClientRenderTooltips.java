@@ -202,7 +202,7 @@ public final class ClientRenderTooltips {
             for (CoreModelProps.Badge badge : CoreModelProps.Badges.getBadgesForNode(n, screen.getGraph())) {
                 lines.add(line("§7• §f" + badge.text()));
             }
-            lines.add(line("§7[Double-click]: §f" + tr("gui.gtcalcboard.tooltip.switch_machine_hint")));
+            lines.add(line("§7[Click]: §f" + tr("gui.gtcalcboard.tooltip.switch_machine_hint")));
             if (CoreStorage.getInstance().isShowDebugInfo()) {
                 NodeControls.addDebugLines(lines, n, adapter, true);
             }
