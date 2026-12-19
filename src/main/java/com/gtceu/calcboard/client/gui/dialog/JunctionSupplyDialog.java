@@ -113,7 +113,7 @@ public class JunctionSupplyDialog implements IBoardModal {
         this.bufferSizeEditBox = new EditBox(font, x + DIALOG_WIDTH - 90, y + 84, 75, 14, Component.translatable("gui.gtcalcboard.junction.buffer_size"));
         this.bufferSizeEditBox.setMaxLength(16);
         double curBufSize = node.getJunctionBufferSize();
-        this.bufferSizeEditBox.setValue(curBufSize > 0.0 ? String.format("%.2f", curBufSize) : "500.0");
+        this.bufferSizeEditBox.setValue(curBufSize > 0.0 ? String.format(java.util.Locale.ROOT, "%.2f", curBufSize) : "500.0");
 
         initOutgoingEdges(font, x, y);
         this.linkedSourcePageId = node.getLinkedSourcePageId();

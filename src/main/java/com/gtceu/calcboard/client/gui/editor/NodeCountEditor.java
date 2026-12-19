@@ -115,6 +115,6 @@ public class NodeCountEditor {
     }
 
     public static String formatCount(double count) {
-        return String.format("%.2f", count).replaceAll("\\.?0+$", "");
+        return String.format(java.util.Locale.ROOT, "%.2f", count).replaceAll("\\.?0+$", "");
     }
 }
