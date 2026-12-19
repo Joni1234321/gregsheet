@@ -430,7 +430,7 @@ public class CoreModelNode {
     public int getAutoCardHeight() {
         if (isReroute() || isBoundaryPin()) return 32;
         int rows = Math.max(getVisibleInputIndices().size(), getVisibleOutputIndices().size());
-        return Math.max(64, 18 + rows * 18 + 6 + (getTotalHiddenCount() > 0 ? 12 : 0));
+        return Math.max(74, 18 + rows * 18 + 6 + (getTotalHiddenCount() > 0 ? 12 : 0));
     }
 
     /** How tall the card is drawn: its own height, or taller if it was stretched. */

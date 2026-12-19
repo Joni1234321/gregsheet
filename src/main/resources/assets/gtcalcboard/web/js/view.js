@@ -23,7 +23,7 @@ function resolveNodeDimensions(n) {
     if (n.type === "JUNCTION" || n.type === "PIN") return { w: n.width || 32, h: n.height || 32 };
     const rows = Math.max((n.inputs || []).length, (n.outputs || []).length);
     if (n.isEmbedded) return { w: n.width || 245, h: n.height || Math.max(40, 16 + rows * 16 + 4) };
-    return { w: n.width || CARD.width, h: n.height || Math.max(64, CARD.top + rows * CARD.row + 6) };
+    return { w: n.width || CARD.width, h: n.height || Math.max(74, CARD.top + rows * CARD.row + 6) };
 }
 
 /** Where a wire meets a slot. Inputs sit on the left edge and outputs on the right, swapped when flipped. */

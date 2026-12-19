@@ -914,7 +914,9 @@ public final class ClientRender {
                     float mx = (x1 + 3 * scratchCp[0] + 3 * scratchCp[2] + x2) * 0.125f;
                     float my = (y1 + 3 * scratchCp[1] + 3 * scratchCp[3] + y2) * 0.125f;
                     String rate = ClientGuiFormat.formatRate(ClientWebJson.flowRate(graph, edge, fromNode), carried);
-                    labels.add(new WireLabel(mx, my + (edge.priority() > 0 ? 9 : 0), rate, hovered));
+                    // With a priority badge at the midpoint, the rate sits just right of it.
+                    float lx = edge.priority() > 0 ? mx + 9 + Minecraft.getInstance().font.width(rate) / 2.0f : mx;
+                    labels.add(new WireLabel(lx, my, rate, hovered));
                 }
 
                 // Pulse data per wire: ends, directions, saturation, source speed, badge code (-1 buffer, n>1 batch).

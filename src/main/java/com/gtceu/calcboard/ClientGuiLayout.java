@@ -75,7 +75,7 @@ public final class ClientGuiLayout {
     public static final int STRIP_HEIGHT = 18;
     public static final int ROW_HEIGHT = 18;
     /** The count is drawn this much larger than normal text. */
-    public static final float COUNT_SCALE = 1.5f;
+    public static final float COUNT_SCALE = 2.0f;
 
     /**
      * The compact machine card: a name strip, input slots down the left edge and outputs down the right
@@ -101,16 +101,16 @@ public final class ClientGuiLayout {
         b.targetBtnBounds = new RectBounds(x + cardW - 27, y + 2, 12, 12);
         b.closeBtnBounds = new RectBounds(x + cardW - 14, y + 2, 12, 12);
 
-        int iconY = y + STRIP_HEIGHT + Math.max(1, (h - STRIP_HEIGHT - 4 - 46) / 2);
+        int iconY = y + STRIP_HEIGHT + Math.max(1, (h - STRIP_HEIGHT - 4 - 52) / 2);
         if (!node.isModule() && node.getMachineIcon() != null) {
             b.machineIconBounds = new RectBounds(x + (cardW - 32) / 2, iconY, 32, 32);
         }
         int countBoxW = (int) ((fontCountBoxW + 6) * COUNT_SCALE) + 6;
         int countBoxX = x + (cardW - countBoxW) / 2;
-        int countY = iconY + 34;
-        b.countBoxBounds = new RectBounds(countBoxX, countY, countBoxW, 14);
-        b.countMinusBtnBounds = new RectBounds(countBoxX - 13, countY + 1, 12, 12);
-        b.countPlusBtnBounds = new RectBounds(countBoxX + countBoxW + 1, countY + 1, 12, 12);
+        int countY = iconY + 33;
+        b.countBoxBounds = new RectBounds(countBoxX, countY, countBoxW, 18);
+        b.countMinusBtnBounds = new RectBounds(countBoxX - 13, countY + 3, 12, 12);
+        b.countPlusBtnBounds = new RectBounds(countBoxX + countBoxW + 1, countY + 3, 12, 12);
         if (node.getCircuitNumber() >= 0) {
             b.circuitIconBounds = new RectBounds(x + cardW - 38, y + STRIP_HEIGHT + 1, 16, 16);
         }

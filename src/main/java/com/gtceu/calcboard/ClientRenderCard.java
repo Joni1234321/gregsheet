@@ -77,7 +77,7 @@ public class ClientRenderCard {
         textCache.update(widget, graph, node);
         var bounds = widget.getLayoutBounds();
 
-        renderCardFrame(graphics, node, x, y, cardW, height, isOperational, textCache.starved, isCardHovered);
+        renderCardFrame(graphics, node, x, y, cardW, height, isOperational, isCardHovered);
         boolean showButtons = isCardHovered || (!exporting && ClientTutorial.getInstance().isActive());
         renderStrip(widget, graphics, font, node, x, y, cardW, textCache, showButtons);
         renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, showButtons);
@@ -100,9 +100,9 @@ public class ClientRenderCard {
         }
     }
 
-    /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. */
+    /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. Short supply shows on the slot dots, not the edge. */
     private static void renderCardFrame(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height,
-                                        boolean isOperational, boolean starved, boolean hovered) {
+                                        boolean isOperational, boolean hovered) {
         graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : 0xFF2E2426);
         int accent = node.isBaseNode() ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? 0xFFD07CE6
                 : node.isGenerator() ? Theme.POWER : 0;
@@ -114,8 +114,6 @@ public class ClientRenderCard {
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.SELECTED, 0x88));
         } else if (!isOperational) {
             outline = Theme.PROBLEM;
-        } else if (starved && CoreStorage.getInstance().getWireAnimationMode() == CoreModelTypes.WireAnimation.RATE_MODULATED) {
-            outline = Theme.OUTPUT;
         } else {
             outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE;
         }
@@ -189,7 +187,7 @@ public class ClientRenderCard {
 
     /** The machine, drawn twice the size of an item. Modules show their symbol. */
     private static void renderMachine(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW) {
-        int iconY = bounds.getCountBoxBounds().y() - 34;
+        int iconY = bounds.getCountBoxBounds().y() - 33;
         int iconX = x + (cardW - 32) / 2;
         ItemStack stack = getOrCreateMachineIcon(node.getMachineIcon());
         if (ClientTutorial.getInstance().isMachineIconGlowing(node.getId())) {
@@ -716,7 +714,6 @@ public class ClientRenderCard {
         private boolean dirty = true;
         private String title = "";
         private int titleColor = Theme.MUTED;
-        private boolean starved = false;
         private final Map<Integer, PortView> inputs = new java.util.HashMap<>();
         private final Map<Integer, PortView> outputs = new java.util.HashMap<>();
 
@@ -738,18 +735,6 @@ public class ClientRenderCard {
             outputs.clear();
             for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational));
             for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational));
-
-            if (hasSnapshot) {
-                starved = snapshot.isStarved();
-            } else {
-                starved = false;
-                if (graph != null) {
-                    for (int i = 0; i < node.getInputs().size() && !starved; i++) {
-                        var stats = graph.getInputPortStats(node, i);
-                        starved = stats != null && stats.isInputDeficit();
-                    }
-                }
-            }
             this.dirty = false;
         }
 

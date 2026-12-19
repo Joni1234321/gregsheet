@@ -222,8 +222,8 @@ class BoardJsonSerializerTest {
 
         JsonObject machineObj = nodes.get(0).getAsJsonObject();
         assertEquals(120.0, machineObj.get("width").getAsDouble(), 0.001);
-        // Compact card: at least 64 tall, which fits one slot row (18 + 18 + 6).
-        assertEquals(64.0, machineObj.get("height").getAsDouble(), 0.001);
+        // Compact card: at least 74 tall, room for the machine and its large count.
+        assertEquals(74.0, machineObj.get("height").getAsDouble(), 0.001);
 
         JsonObject pinObj = nodes.get(1).getAsJsonObject();
         assertEquals(32.0, pinObj.get("width").getAsDouble(), 0.001);

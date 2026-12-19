@@ -423,9 +423,9 @@ function drawNodeCard(n) {
 
     // Middle: the machine and how many.
     const middleTop = y + CARD.top;
-    const iconY = middleTop + Math.max(2, (h - CARD.top - 50) / 2);
+    const iconY = middleTop + Math.max(1, (h - CARD.top - 56) / 2);
     drawMachineIcon(n, x + (w - 32) / 2, iconY, 32);
-    drawText(formatCount(count), x + w / 2, iconY + 42, C.text, 14, 700, "center");
+    drawText(formatCount(count), x + w / 2, iconY + 44, C.text, 18, 700, "center");
 
     // Slots on the edges, and tags for the unwired ones.
     const ports = [[n.inputs || [], true], [n.outputs || [], false]];
