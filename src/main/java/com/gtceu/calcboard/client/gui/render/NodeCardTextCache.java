@@ -161,10 +161,6 @@ public class NodeCardTextCache {
         String baseTitle = (!isOperational ? "§c⚠ " : "")
                 + (node.isModule() ? "§d▦ " : (node.isFusion() ? "§d⚛ " : (node.isBaseNode() ? "§6★ " : (node.isGenerator() ? "§a⚡ " : ""))))
                 + node.getName();
-        int maxTitleChars = Math.max(8, (cardW - (titleX - x) - headerBtnMargin) / 6);
-        if (baseTitle.length() > maxTitleChars) {
-            baseTitle = baseTitle.substring(0, Math.max(2, maxTitleChars - 2)) + "...";
-        }
         this.title = baseTitle;
         this.titleColor = !isOperational ? 0xFFFF7777 : (node.isModule() ? 0xFFFFB3FF : (node.isFusion() ? 0xFFFFB3FF : (node.isBaseNode() ? 0xFFFFE066 : (node.isGenerator() ? 0xFF77FFAA : 0xFFE0E0E0))));
     }

@@ -96,7 +96,10 @@ public class NodeCardRenderer {
         int activeMouseY = ExportRenderScope.isActive() ? Integer.MIN_VALUE : (isCardHovered ? mouseY : -9999);
 
         int titleX = (node.getMachineIcon() != null) ? (x + 22) : (x + 6);
-        int headerBtnMargin = node.isModule() ? 76 : 58;
+        boolean showSmallButtons = isCardHovered && !ExportRenderScope.isActive();
+        boolean reserveAllButtons = showSmallButtons || TutorialManager.getInstance().isActive()
+                || (widget.getNameEditor() != null && widget.getNameEditor().isEditing());
+        int headerBtnMargin = reserveAllButtons ? 76 : (node.isBaseNode() ? 40 : 6);
         NodeCardTextCache textCache = widget.getTextCache();
         textCache.update(widget, font, graph, node, cardW, titleX, x, headerBtnMargin);
 
@@ -105,7 +108,6 @@ public class NodeCardRenderer {
 
         renderMachineIcon(graphics, node, x, y);
         renderCardTitle(widget, graphics, font, x, y, cardW, titleX, headerBtnMargin, textCache);
-        boolean showSmallButtons = isCardHovered && !ExportRenderScope.isActive();
         renderHeaderButtons(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY, showSmallButtons);
 
         int ctrlY = y + NodeWidget.HEADER_HEIGHT + 6;
@@ -234,7 +236,13 @@ public class NodeCardRenderer {
                 graphics.drawString(font, editTxt, titleX + 2, y + 6, 0xFF55FFFF, false);
             }
         } else {
-            graphics.drawString(font, textCache.getTitle(), titleX, y + 6, textCache.getTitleColor(), false);
+            String title = textCache.getTitle();
+            int availableW = cardW - (titleX - x) - headerBtnMargin;
+            if (font.width(title) > availableW) {
+                int textW = Math.max(0, availableW - font.width("..."));
+                title = font.getSplitter().formattedHeadByWidth(title, textW, net.minecraft.network.chat.Style.EMPTY) + "...";
+            }
+            graphics.drawString(font, title, titleX, y + 6, textCache.getTitleColor(), false);
         }
     }
 
