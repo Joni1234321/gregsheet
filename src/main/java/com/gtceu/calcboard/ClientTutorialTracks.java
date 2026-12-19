@@ -8,16 +8,12 @@ import java.util.function.Consumer;
 
 /** The fast track and the academy chapters: their steps and the practice board each step starts with. */
 public class ClientTutorialTracks {
-    private static final ClientTutorialTracks INSTANCE = new ClientTutorialTracks();
+    public static final ClientTutorialTracks INSTANCE = new ClientTutorialTracks();
 
-    public static ClientTutorialTracks getInstance() {
-        return INSTANCE;
-    }
-
-    private final Map<String, ClientTutorial.Chapter> chapters = new LinkedHashMap<>();
+    public final Map<String, ClientTutorial.Chapter> chapters = new LinkedHashMap<>();
     private final Map<String, List<ClientTutorial.StepDef>> chapterStepDefs = new LinkedHashMap<>();
-    private final List<ClientTutorial.StepDef> fastTrackSteps = steps("gui.gtcalcboard.tutorial.fast_track",
-            page -> page.getGraph().clear(), this::setupFastTrackStep2, this::setupFastTrackStep3, this::setupFastTrackStep4);
+    public final List<ClientTutorial.StepDef> fastTrackSteps = steps("gui.gtcalcboard.tutorial.fast_track",
+            page -> page.graph.clear(), this::setupFastTrackStep2, this::setupFastTrackStep3, this::setupFastTrackStep4);
 
     private ClientTutorialTracks() {
         chapter("ch1_solver", "gui.gtcalcboard.tutorial.chapter.ch1", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch1.title"),
@@ -38,16 +34,8 @@ public class ClientTutorialTracks {
         return new ArrayList<>(chapters.values());
     }
 
-    public ClientTutorial.Chapter getChapter(String chapterId) {
-        return chapters.get(chapterId);
-    }
-
     public List<ClientTutorial.StepDef> getChapterSteps(String chapterId) {
         return chapterStepDefs.getOrDefault(chapterId, Collections.emptyList());
-    }
-
-    public List<ClientTutorial.StepDef> getFastTrackSteps() {
-        return fastTrackSteps;
     }
 
     @SafeVarargs
@@ -86,34 +74,34 @@ public class ClientTutorialTracks {
 
     /** Empties the page and puts these machines on it. */
     private static CoreModelGraph fresh(CoreStoragePages.Page page, CoreModelNode... nodes) {
-        CoreModelGraph graph = page.getGraph();
+        CoreModelGraph graph = page.graph;
         graph.clear();
         for (CoreModelNode node : nodes) graph.addNode(node);
         return graph;
     }
 
     private static void wire(CoreModelGraph graph, CoreModelNode from, CoreModelNode to) {
-        graph.addConnection(from.getId(), 0, to.getId(), 0);
+        graph.addConnection(from.id, 0, to.id, 0);
     }
 
     // --- Fast track ---
 
     private void setupFastTrackStep2(CoreStoragePages.Page page) {
-        CoreModelNode existingBoiler = page.getGraph().getNodes().stream()
-                .filter(n -> !n.isReroute() && n.getOutputs().stream().anyMatch(o -> o.isFluid() && "Steam".equalsIgnoreCase(o.getDisplayName())))
+        CoreModelNode existingBoiler = page.graph.getNodes().stream()
+                .filter(n -> !n.isJunction() && n.outputs.stream().anyMatch(o -> o.isFluid() && "Steam".equalsIgnoreCase(o.getDisplayName())))
                 .findFirst().orElse(null);
         if (existingBoiler == null) {
             existingBoiler = ClientTutorial.newBoiler(-160, -40);
             fresh(page, existingBoiler);
         }
-        ClientTutorial.getInstance().setBoilerNodeId(existingBoiler.getId());
+        ClientTutorial.INSTANCE.boilerNodeId = existingBoiler.id;
     }
 
     private void setupFastTrackStep3(CoreStoragePages.Page page) {
-        ClientTutorial tutorial = ClientTutorial.getInstance();
-        CoreModelGraph graph = page.getGraph();
-        String bId = tutorial.getBoilerNodeId();
-        String tId = tutorial.getTurbineNodeId();
+        ClientTutorial tutorial = ClientTutorial.INSTANCE;
+        CoreModelGraph graph = page.graph;
+        String bId = tutorial.boilerNodeId;
+        String tId = tutorial.turbineNodeId;
         if (bId != null && tId != null && graph.findNodeById(bId) != null && graph.findNodeById(tId) != null
                 && ClientTutorial.connected(graph, bId, tId)) {
             return;
@@ -122,19 +110,19 @@ public class ClientTutorialTracks {
         CoreModelNode boiler = ClientTutorial.newBoiler(-160, -40);
         CoreModelNode turbine = ClientTutorial.newTurbine(100, -40);
         wire(fresh(page, boiler, turbine), boiler, turbine);
-        tutorial.setBoilerNodeId(boiler.getId());
-        tutorial.setTurbineNodeId(turbine.getId());
+        tutorial.boilerNodeId = boiler.id;
+        tutorial.turbineNodeId = turbine.id;
     }
 
     private void setupFastTrackStep4(CoreStoragePages.Page page) {
-        String tId = ClientTutorial.getInstance().getTurbineNodeId();
-        CoreModelNode turbine = tId != null ? page.getGraph().findNodeById(tId) : null;
+        String tId = ClientTutorial.INSTANCE.turbineNodeId;
+        CoreModelNode turbine = tId != null ? page.graph.findNodeById(tId) : null;
         if (turbine != null && Math.abs(turbine.getMachineCount() - 5.0) < 0.001) return;
 
         setupFastTrackStep3(page);
-        page.getGraph().getNodes().stream().filter(n -> !n.isReroute() && n.isGenerator()).findFirst().ifPresent(t -> {
+        page.graph.getNodes().stream().filter(n -> !n.isJunction() && n.isGenerator()).findFirst().ifPresent(t -> {
             t.setMachineCount(5.0);
-            ClientTutorial.getInstance().setTurbineNodeId(t.getId());
+            ClientTutorial.INSTANCE.turbineNodeId = t.id;
         });
     }
 
@@ -155,9 +143,9 @@ public class ClientTutorialTracks {
     }
 
     private void setupCh1Step2(CoreStoragePages.Page page) {
-        if (ClientTutorial.findNode(page.getGraph(), "Plate Bender") == null) setupCh1Step1(page);
-        CoreModelNode bender = ClientTutorial.findNode(page.getGraph(), "Plate Bender");
-        if (bender != null) bender.setBaseNode(true);
+        if (ClientTutorial.findNode(page.graph, "Plate Bender") == null) setupCh1Step1(page);
+        CoreModelNode bender = ClientTutorial.findNode(page.graph, "Plate Bender");
+        if (bender != null) bender.isBaseNode = true;
     }
 
     private void setupCh1Step3(CoreStoragePages.Page page) {
@@ -170,7 +158,7 @@ public class ClientTutorialTracks {
         assembler.addInput(item("gtceu:copper_single_wire", "Copper Wire", 3.0));
         assembler.addOutput(item("gtceu:copper_single_cable", "Copper Cable", 1.0));
         assembler.setMachineCount(1.0);
-        assembler.setBaseNode(true);
+        assembler.isBaseNode = true;
 
         wire(fresh(page, wiremill, assembler), wiremill, assembler);
     }
@@ -260,33 +248,33 @@ public class ClientTutorialTracks {
     }
 
     private void setupCh3Step2(CoreStoragePages.Page page) {
-        if (!page.getGraph().getFrames().isEmpty()) return;
+        if (!page.graph.getFrames().isEmpty()) return;
         CoreModelNode a = machine("Module Step A", 20.0, 30.0, -120, -40);
         CoreModelNode b = machine("Module Step B", 20.0, 30.0, 120, -40);
         fresh(page, a, b).addFrame(CoreModelBox.createFromNodes("Factory Block", List.of(a, b), CoreModelBox.COLOR_BLUE));
     }
 
     private void setupCh3Step3(CoreStoragePages.Page page) {
-        page.getGraph().clear();
-        CoreStoragePages.Page subPage = CoreStorage.getInstance().getPages().stream()
-                .filter(p -> p.isModuleSubPage() && page.getId().equals(p.getParentPageId()))
+        page.graph.clear();
+        CoreStoragePages.Page subPage = CoreStorage.getInstance().pageManager.getPages().stream()
+                .filter(p -> p.isModuleSubPage() && page.id.equals(p.parentPageId))
                 .findFirst().orElse(null);
         if (subPage == null) {
-            subPage = CoreStorage.getInstance().addPage("Sub Module Page");
+            subPage = CoreStorage.getInstance().pageManager.addPage("Sub Module Page");
             subPage.setPageType(CoreStorage.PageType.MODULE);
-            subPage.setParentPageId(page.getId());
+            subPage.setParentPageId(page.id);
         } else {
-            subPage.getGraph().clear();
+            subPage.graph.clear();
         }
-        subPage.getGraph().addNode(machine("Sub Inner A", 20.0, 30.0, -100, -30));
-        subPage.getGraph().addNode(machine("Sub Inner B", 20.0, 30.0, 100, -30));
+        subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -100, -30));
+        subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 100, -30));
 
         CoreModelNode moduleNode = machine("Compound Module Card", 20.0, 30.0, 0, 0);
         moduleNode.setModule(true);
-        moduleNode.setSubPageId(subPage.getId());
+        moduleNode.setSubPageId(subPage.id);
         moduleNode.setCardWidth(230);
-        subPage.setParentModuleNodeId(moduleNode.getId());
-        page.getGraph().addNode(moduleNode);
+        subPage.setParentModuleNodeId(moduleNode.id);
+        page.graph.addNode(moduleNode);
     }
 
     private void setupCh3Step4(CoreStoragePages.Page page) {
@@ -300,9 +288,9 @@ public class ClientTutorialTracks {
     // --- Chapter 4: workspace ---
 
     private void setupCh4Step1(CoreStoragePages.Page page) {
-        page.getGraph().clear();
-        page.setDefaultVoltageTier(CoreModelTypes.Voltage.LV);
-        page.getGraph().addNode(machine("LV Wiremill", 20.0, 30.0, 0, -40));
+        page.graph.clear();
+        page.defaultVoltageTier = CoreModelTypes.Voltage.LV;
+        page.graph.addNode(machine("LV Wiremill", 20.0, 30.0, 0, -40));
     }
 
     private void setupCh4Step3(CoreStoragePages.Page page) {

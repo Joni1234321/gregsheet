@@ -10,7 +10,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 public class CoreCatalogCapabilities {
 
-    private static final CoreCatalogCapabilities INSTANCE = new CoreCatalogCapabilities();
+    public static final CoreCatalogCapabilities INSTANCE = new CoreCatalogCapabilities();
 
     /** GTRegistries.MACHINES and its get(ResourceLocation), found by reflection because GregTech is optional. */
     private static final Field MACHINES_FIELD;
@@ -31,10 +31,6 @@ public class CoreCatalogCapabilities {
     private final Map<ResourceLocation, Capability> capabilities = new ConcurrentHashMap<>();
     private boolean baked = false;
     private Map<ResourceLocation, CategoryBuilder> currentBuilders = null;
-
-    public static CoreCatalogCapabilities getInstance() {
-        return INSTANCE;
-    }
 
     private CoreCatalogCapabilities() {
         initTestDefaults();

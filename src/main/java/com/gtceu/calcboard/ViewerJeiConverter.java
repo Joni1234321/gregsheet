@@ -67,18 +67,18 @@ public class ViewerJeiConverter {
         boolean isGT = isGT(recipe, catId);
         CoreModelRecipe.Details details = new CoreModelRecipe.Details();
         if (isGT) {
-            CompatGregtechRecipes.Handler.extractGTRecipeDetails(recipe, details);
+            CompatGregtechRecipes.Details.extractGTRecipeDetails(recipe, details);
             CompatGregtechRecipes.Handler.adaptRecipeDetails(null, recipe, details);
-            addAll(inputs, CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "inputs"));
-            addAll(inputs, CompatGregtechRecipes.Handler.extractTickIngredients(recipe, "tickInputs", details.durationTicks));
-            addAll(outputs, CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "outputs"));
-            addAll(outputs, CompatGregtechRecipes.Handler.extractTickIngredients(recipe, "tickOutputs", details.durationTicks));
+            addAll(inputs, CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "inputs"));
+            addAll(inputs, CompatGregtechRecipes.Ingredients.extractTickIngredients(recipe, "tickInputs", details.durationTicks));
+            addAll(outputs, CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "outputs"));
+            addAll(outputs, CompatGregtechRecipes.Ingredients.extractTickIngredients(recipe, "tickOutputs", details.durationTicks));
         }
         if (inputs.isEmpty()) inputs.addAll(collector.extract(false));
         if (outputs.isEmpty()) outputs.addAll(collector.extract(true));
         if (isGT) {
-            syncSlotChances(inputs, CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "inputs"));
-            syncSlotChances(outputs, CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "outputs"));
+            syncSlotChances(inputs, CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "inputs"));
+            syncSlotChances(outputs, CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "outputs"));
         }
         if (inputs.isEmpty() || outputs.isEmpty()) extractVanillaRecipeContents(recipe, inputs, outputs);
 
@@ -125,7 +125,7 @@ public class ViewerJeiConverter {
 
         if (catId != null) {
             node.setRecipeCategoryId(catId);
-            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
             if (cap != null && !cap.availableWorkstations().isEmpty()) {
                 workstations.addAll(cap.availableWorkstations());
                 if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
@@ -135,7 +135,7 @@ public class ViewerJeiConverter {
             }
         }
 
-        IJeiRuntime runtime = ViewerJeiAdapter.getJeiRuntime();
+        IJeiRuntime runtime = ViewerJeiAdapter.jeiRuntime;
         if (runtime != null && category.getRecipeType() != null) {
             for (ItemStack is : catalystItems(runtime, category)) addIfMissing(workstations, ForgeRegistries.ITEMS.getKey(is.getItem()));
         }
@@ -171,11 +171,11 @@ public class ViewerJeiConverter {
             usePreferredMultiblockIcon(node);
         }
 
-        CoreModelProps.Extractors.extractAll(recipe, CompatGregtechRecipes.Handler.extractRecipeDataTag(recipe), catId, node.getProperties());
+        CoreModelProps.Extractors.extractAll(recipe, CompatGregtechRecipes.Details.extractRecipeDataTag(recipe), catId, node.properties);
 
         String modId = ns != null ? ns.toLowerCase(Locale.ROOT) : "";
         boolean isSupported = CoreMods.isCategorySupported(catId) || (!modId.isEmpty() && CoreMods.isRecipeSupported(modId, catId));
-        if (!isSupported) node.getProperties().set(CoreModelProps.IS_GENERIC_UNSUPPORTED, true);
+        if (!isSupported) node.properties.set(CoreModelProps.IS_GENERIC_UNSUPPORTED, true);
         if (details.backingRecipeTemp > 0) node.setRecipeTemperature(details.backingRecipeTemp);
         if (details.circuitNumber >= 0) node.setCircuitNumber(details.circuitNumber);
 
@@ -186,32 +186,32 @@ public class ViewerJeiConverter {
         }
 
         for (CoreModelRecipe.Stack in : inputs) {
-            if (in != null && in.getId() != null && !CoreUtil.RecipeConversion.isIgnoredInput(in.getId(), in.getChance())) node.addInput(in);
+            if (in != null && in.id != null && !CoreUtil.RecipeConversion.isIgnoredInput(in.id, in.chance)) node.addInput(in);
         }
         for (CoreModelRecipe.Stack out : outputs) {
-            if (out != null && out.getId() != null && !CoreUtil.RecipeConversion.isDummyConditionMarker(out.getId())) node.addOutput(out);
+            if (out != null && out.id != null && !CoreUtil.RecipeConversion.isDummyConditionMarker(out.id)) node.addOutput(out);
         }
 
         // Install the heating coil or fusion reflector the recipe needs.
-        int reqTemp = node.getProperties().get(CompatGregtech.Properties.EBF_TEMPERATURE);
+        int reqTemp = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE);
         if (reqTemp <= 0) reqTemp = node.getRecipeTemperature();
         if (reqTemp > 0) {
             var coil = CompatGregtechHardware.Coils.getCoilForTemperature(reqTemp);
             if (coil != null) CompatGregtechHardware.Coils.installCoil(node, coil);
         }
-        int reqReflector = node.getProperties().get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
+        int reqReflector = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
         if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector);
 
-        CoreModelPresets.getInstance().applyPresetIfPresent(node);
+        CoreModelPresets.INSTANCE.applyPresetIfPresent(node);
 
         var adapter = CoreMods.getAdapterForNode(node);
         CoreModelTypes.Voltage effectiveTier = node.getTargetTier() != null ? node.getTargetTier() : (node.getRecipeTier() != null ? node.getRecipeTier() : CoreModelTypes.Voltage.LV);
         if (adapter != null) effectiveTier = adapter.sanitizeTargetTier(node, effectiveTier);
         node.setTargetTier(effectiveTier);
-        List<CoreModelRecipe.Stack> pureInputs = node.getInputs();
+        List<CoreModelRecipe.Stack> pureInputs = node.inputs;
         var projectionProvider = CoreMods.findExtension(node, CoreMods.PortProjection.class).orElse(null);
         if (projectionProvider != null) pureInputs = projectionProvider.sanitizeLegacyCoreInputs(node, pureInputs);
-        node.setBaseSpec(CoreModelRecipe.Spec.of(node.getId(), node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), pureInputs, node.getOutputs()));
+        node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), pureInputs, node.outputs));
         CompatGregtechCombustion.ensureCombustionInputs(node);
         return node;
     }
@@ -273,7 +273,7 @@ public class ViewerJeiConverter {
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(primary.getItem());
         if (id == null) return null;
         var stack = CoreModelRecipe.Stack.item(id, displayName(primary::getHoverName, id), amount);
-        for (int i = 1; i < items.size(); i++) addIfMissing(stack.getAlternatives(), ForgeRegistries.ITEMS.getKey(items.get(i).getItem()));
+        for (int i = 1; i < items.size(); i++) addIfMissing(stack.alternatives, ForgeRegistries.ITEMS.getKey(items.get(i).getItem()));
         return stack;
     }
 
@@ -316,19 +316,19 @@ public class ViewerJeiConverter {
         boolean[] used = new boolean[gtList.size()];
         for (int i = 0; i < targetList.size(); i++) {
             CoreModelRecipe.Stack stack = targetList.get(i);
-            if (stack == null || stack.getId() == null) continue;
-            ResourceLocation id = stack.getId();
+            if (stack == null || stack.id == null) continue;
+            ResourceLocation id = stack.id;
             int index = i;
             int j = sameUnused(gtList, used, index, id) ? index
                     : IntStream.range(0, gtList.size()).filter(k -> sameUnused(gtList, used, k, id)).findFirst().orElse(-1);
             if (j < 0) continue;
-            stack.setChance(gtList.get(j).getChance());
-            stack.setTierChanceBoost(gtList.get(j).getTierChanceBoost());
+            stack.setChance(gtList.get(j).chance);
+            stack.tierChanceBoost = gtList.get(j).tierChanceBoost;
             used[j] = true;
         }
     }
 
     private static boolean sameUnused(List<CoreModelRecipe.Stack> list, boolean[] used, int k, ResourceLocation id) {
-        return k < list.size() && !used[k] && list.get(k) != null && id.equals(list.get(k).getId());
+        return k < list.size() && !used[k] && list.get(k) != null && id.equals(list.get(k).id);
     }
 }

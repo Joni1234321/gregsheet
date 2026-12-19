@@ -9,9 +9,9 @@ import java.util.*;
 public final class CoreSolverStability {
 
     public static final class DivergenceContext {
-        private final Set<String> divergentNodeIds = new LinkedHashSet<>();
+        public final Set<String> divergentNodeIds = new LinkedHashSet<>();
         private final Map<String, String> nodeReasons = new LinkedHashMap<>();
-        private boolean clampedBySafetyLimit = false;
+        public boolean clampedBySafetyLimit = false;
 
         public void recordSuppressedRecirculation(String consumerId, Collection<CoreModelNode> cyclicProducers) {
             recordNodes(consumerId, cyclicProducers, "recirculation_loop");
@@ -63,24 +63,17 @@ public final class CoreSolverStability {
             if (cyclicProducers != null) {
                 for (CoreModelNode p : cyclicProducers) {
                     if (p != null) {
-                        divergentNodeIds.add(p.getId());
-                        nodeReasons.putIfAbsent(p.getId(), reason);
+                        divergentNodeIds.add(p.id);
+                        nodeReasons.putIfAbsent(p.id, reason);
                     }
                 }
             }
-        }
-
-        public Set<String> getDivergentNodeIds() {
-            return divergentNodeIds;
         }
 
         public String getReason(String nodeId) {
             return nodeReasons.getOrDefault(nodeId, clampedBySafetyLimit ? "safety_clamp" : "recirculation_loop");
         }
 
-        public boolean isClampedBySafetyLimit() {
-            return clampedBySafetyLimit;
-        }
     }
 
     private CoreSolverStability() {}
@@ -89,7 +82,7 @@ public final class CoreSolverStability {
         if (graph == null) return Collections.emptySet();
         DivergenceContext ctx = new DivergenceContext();
         detectUnfedDeficitLoops(graph, null, ctx);
-        return Collections.unmodifiableSet(ctx.getDivergentNodeIds());
+        return Collections.unmodifiableSet(ctx.divergentNodeIds);
     }
 
     public static void detectUnfedDeficitLoops(
@@ -121,11 +114,11 @@ public final class CoreSolverStability {
             }
             CoreModelNode src = graph.findNodeById(edge.fromNodeId());
             CoreModelNode dst = graph.findNodeById(edge.toNodeId());
-            if (src == null || dst == null || src.isReroute()) {
+            if (src == null || dst == null || src.isJunction()) {
                 continue;
             }
 
-            List<CoreModelGraph.ConnectionEdge> cycleEdges = findCycleEdges(graph, dst.getId(), src.getId(), edge, sccNodeIds);
+            List<CoreModelGraph.ConnectionEdge> cycleEdges = findCycleEdges(graph, dst.id, src.id, edge, sccNodeIds);
             if (!cycleEdges.isEmpty()) {
                 checkCycleForDeficit(graph, cycleEdges, sccNodeIds, anchor, divergenceContext);
             }
@@ -207,9 +200,9 @@ public final class CoreSolverStability {
         List<CoreModelGraph.ConnectionEdge> deficitEdges = new ArrayList<>();
 
         for (MachineTransition trans : transitions) {
-            double singleRate = trans.producer.calculateSingleMachineOutputRate(trans.producer.getOutputs().get(trans.outputIndex));
+            double singleRate = trans.producer.calculateSingleMachineOutputRate(trans.producer.outputs.get(trans.outputIndex));
             double outRate = singleRate * trans.retentionFactor;
-            double inRate = trans.consumer.calculateSingleMachineInputRate(trans.consumer.getInputs().get(trans.inputIndex));
+            double inRate = trans.consumer.calculateSingleMachineInputRate(trans.consumer.inputs.get(trans.inputIndex));
             if (inRate <= 1e-5) continue;
 
             double stepRatio = outRate / inRate;
@@ -224,7 +217,7 @@ public final class CoreSolverStability {
         if (cycleReturnRatio > 1.0 + 1e-4) {
             if (!hasExternalSink(graph, cycleNodes, cycleEdges, sccNodeIds)) {
                 for (CoreModelNode n : cycleNodes) {
-                    divergenceContext.recordPositiveFeedback(n.getId(), cycleNodes);
+                    divergenceContext.recordPositiveFeedback(n.id, cycleNodes);
                 }
             }
             return;
@@ -238,9 +231,9 @@ public final class CoreSolverStability {
             boolean isCatalystDecay = (cycleReturnRatio >= 0.95);
             for (CoreModelNode n : cycleNodes) {
                 if (isCatalystDecay) {
-                    divergenceContext.recordCatalystDecay(n.getId(), cycleNodes);
+                    divergenceContext.recordCatalystDecay(n.id, cycleNodes);
                 } else {
-                    divergenceContext.recordSuppressedRecirculation(n.getId(), cycleNodes);
+                    divergenceContext.recordSuppressedRecirculation(n.id, cycleNodes);
                 }
             }
         }
@@ -269,18 +262,18 @@ public final class CoreSolverStability {
             CoreModelNode dst = graph.findNodeById(edge.toNodeId());
             if (src == null || dst == null) break;
 
-            if (!src.isReroute()) {
+            if (!src.isJunction()) {
                 currentProducer = src;
                 currentOutputIndex = edge.outputIndex();
-                currentRetention = calculateNodeRetention(graph, src.getId(), edge.outputIndex(), sccNodeIds);
+                currentRetention = calculateNodeRetention(graph, src.id, edge.outputIndex(), sccNodeIds);
             } else {
-                currentRetention *= calculateNodeRetention(graph, src.getId(), edge.outputIndex(), sccNodeIds);
+                currentRetention *= calculateNodeRetention(graph, src.id, edge.outputIndex(), sccNodeIds);
             }
 
-            if (!dst.isReroute()) {
+            if (!dst.isJunction()) {
                 if (currentProducer != null
-                        && currentOutputIndex < currentProducer.getOutputs().size()
-                        && edge.inputIndex() < dst.getInputs().size()) {
+                        && currentOutputIndex < currentProducer.outputs.size()
+                        && edge.inputIndex() < dst.inputs.size()) {
                     transitions.add(new MachineTransition(
                             currentProducer,
                             currentOutputIndex,
@@ -299,7 +292,7 @@ public final class CoreSolverStability {
     private static int findFirstMachineEdgeIndex(CoreModelGraph graph, List<CoreModelGraph.ConnectionEdge> cycleEdges) {
         for (int i = 0; i < cycleEdges.size(); i++) {
             CoreModelNode producer = graph.findNodeById(cycleEdges.get(i).fromNodeId());
-            if (producer != null && !producer.isReroute()) {
+            if (producer != null && !producer.isJunction()) {
                 return i;
             }
         }
@@ -316,7 +309,7 @@ public final class CoreSolverStability {
         Set<CoreModelNode> cycleNodes = new LinkedHashSet<>();
         for (CoreModelGraph.ConnectionEdge edge : cycleEdges) {
             CoreModelNode src = graph.findNodeById(edge.fromNodeId());
-            if (src != null && !src.isReroute()) {
+            if (src != null && !src.isJunction()) {
                 cycleNodes.add(src);
             }
         }
@@ -333,17 +326,17 @@ public final class CoreSolverStability {
         for (CoreModelGraph.ConnectionEdge cEdge : cycleEdges) {
             CoreModelNode src = graph.findNodeById(cEdge.fromNodeId());
             if (src == null) continue;
-            if (src.isReroute()) {
+            if (src.isJunction()) {
                 CoreModelRecipe.Stack rStack = src.getRerouteIngredient();
                 if (rStack != null) cycleResources.add(rStack);
-            } else if (cEdge.outputIndex() < src.getOutputs().size()) {
-                cycleResources.add(src.getOutputs().get(cEdge.outputIndex()));
+            } else if (cEdge.outputIndex() < src.outputs.size()) {
+                cycleResources.add(src.outputs.get(cEdge.outputIndex()));
             }
         }
 
         Set<String> nodesToCheck = new HashSet<>();
         for (CoreModelNode n : cycleNodes) {
-            nodesToCheck.add(n.getId());
+            nodesToCheck.add(n.id);
         }
         for (CoreModelGraph.ConnectionEdge cEdge : cycleEdges) {
             nodesToCheck.add(cEdge.fromNodeId());
@@ -354,14 +347,14 @@ public final class CoreSolverStability {
             CoreModelNode n = graph.findNodeById(nodeId);
             if (n == null) continue;
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (!edge.fromNodeId().equals(n.getId())) continue;
-                CoreModelRecipe.Stack outStack = n.isReroute()
+                if (!edge.fromNodeId().equals(n.id)) continue;
+                CoreModelRecipe.Stack outStack = n.isJunction()
                         ? n.getRerouteIngredient()
-                        : (edge.outputIndex() < n.getOutputs().size() ? n.getOutputs().get(edge.outputIndex()) : null);
+                        : (edge.outputIndex() < n.outputs.size() ? n.outputs.get(edge.outputIndex()) : null);
                 if (outStack == null || !cycleResources.contains(outStack)) continue;
 
                 CoreModelNode target = graph.findNodeById(edge.toNodeId());
-                if (target != null && (target.isVoidSink() || !sccNodeIds.contains(target.getId()))) {
+                if (target != null && (target.isVoidSink() || !sccNodeIds.contains(target.id))) {
                     return true;
                 }
             }
@@ -375,8 +368,8 @@ public final class CoreSolverStability {
             if (consumer == null) continue;
 
             Set<CoreModelNode> feeders = new HashSet<>();
-            CoreSolverTopology.collectFeedingProducers(graph, consumer.getId(), defEdge.inputIndex(), feeders);
-            boolean hasExternalFeed = feeders.stream().anyMatch(f -> !sccNodeIds.contains(f.getId()));
+            CoreSolverTopology.collectFeedingProducers(graph, consumer.id, defEdge.inputIndex(), feeders);
+            boolean hasExternalFeed = feeders.stream().anyMatch(f -> !sccNodeIds.contains(f.id));
             if (!hasExternalFeed) {
                 return true;
             }
@@ -407,8 +400,8 @@ public final class CoreSolverStability {
     }
 
     public static boolean isMicroYieldProducer(CoreModelNode p) {
-        if (p == null || p.getOutputs().isEmpty()) return false;
-        for (CoreModelRecipe.Stack out : p.getOutputs()) {
+        if (p == null || p.outputs.isEmpty()) return false;
+        for (CoreModelRecipe.Stack out : p.outputs) {
             if (p.calculateSingleMachineOutputRate(out) < 1e-4) {
                 return true;
             }
@@ -425,18 +418,18 @@ public final class CoreSolverStability {
         for (Map.Entry<String, Double> entry : initialBaseNodeCounts.entrySet()) {
             CoreModelNode other = graph.findNodeById(entry.getKey());
             if (other == null) continue;
-            if (other.isReroute()) {
+            if (other.isJunction()) {
                 if (other.isFixedDrain() && hasUnmetIncomingDemand(graph, other)) {
-                    divergenceContext.recordAnchorConflict(other.getId());
+                    divergenceContext.recordAnchorConflict(other.id);
                 }
                 continue;
             }
             if (Math.abs(entry.getValue() - other.getMachineCount()) > 1e-3) {
-                divergenceContext.recordAnchorConflict(other.getId());
+                divergenceContext.recordAnchorConflict(other.id);
                 continue;
             }
             if (hasUnmetIncomingDemand(graph, other)) {
-                divergenceContext.recordAnchorConflict(other.getId());
+                divergenceContext.recordAnchorConflict(other.id);
             }
         }
     }
@@ -446,20 +439,20 @@ public final class CoreSolverStability {
     }
 
     public static boolean hasUnmetIncomingDemand(CoreModelGraph graph, CoreModelNode node, double satisfactionThreshold) {
-        if (node.isReroute()) {
+        if (node.isJunction()) {
             if (node.isFixedDrain() && node.getExternalDrainRate() > 0.0) {
-                double supply = CoreSolverBalance.calculateEffectiveIncomingSupply(graph, node, 0, null, true);
+                double supply = CoreSolverBalance.Traverser.calculateEffectiveIncomingSupply(graph, node, 0, null, true);
                 return supply < node.getExternalDrainRate() * satisfactionThreshold - 1e-4;
             }
             return false;
         }
-        for (int inIdx = 0; inIdx < node.getInputs().size(); inIdx++) {
-            if (!hasIncomingConnection(graph, node.getId(), inIdx)) continue;
-            CoreModelRecipe.Stack inStack = node.getInputs().get(inIdx);
+        for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
+            if (!hasIncomingConnection(graph, node.id, inIdx)) continue;
+            CoreModelRecipe.Stack inStack = node.inputs.get(inIdx);
             double singleIn = node.calculateSingleMachineInputRate(inStack);
             double required = singleIn * node.getMachineCount();
             if (required <= 1e-5) continue;
-            double supply = CoreSolverBalance.calculateEffectiveIncomingSupply(graph, node, inIdx, null, true);
+            double supply = CoreSolverBalance.Traverser.calculateEffectiveIncomingSupply(graph, node, inIdx, null, true);
             if (supply < required * satisfactionThreshold - 1e-4) {
                 return true;
             }
@@ -469,7 +462,7 @@ public final class CoreSolverStability {
 
     private static boolean isRerouteInGraph(CoreModelGraph graph, String nodeId) {
         CoreModelNode n = graph.findNodeById(nodeId);
-        return n != null && n.isReroute();
+        return n != null && n.isJunction();
     }
 
     public static void checkUnresolvedLoopBottlenecks(
@@ -496,7 +489,7 @@ public final class CoreSolverStability {
             Set<String> cyclicNodes,
             DivergenceContext divergenceContext
     ) {
-        int inputCount = consumer.isReroute() ? 1 : consumer.getInputs().size();
+        int inputCount = consumer.isJunction() ? 1 : consumer.inputs.size();
         for (int inIdx = 0; inIdx < inputCount; inIdx++) {
             checkPortLoopBottleneck(graph, consumer, inIdx, anchor, downstreamNodes, cyclicNodes, divergenceContext);
         }
@@ -511,7 +504,7 @@ public final class CoreSolverStability {
             Set<String> cyclicNodes,
             DivergenceContext divergenceContext
     ) {
-        if (!hasIncomingConnection(graph, consumer.getId(), inIdx)) {
+        if (!hasIncomingConnection(graph, consumer.id, inIdx)) {
             return;
         }
         double singleInRate = getConsumerPortInputRate(consumer, inIdx);
@@ -520,29 +513,29 @@ public final class CoreSolverStability {
             return;
         }
 
-        double incomingSupply = CoreSolverBalance.calculateEffectiveIncomingSupply(graph, consumer, inIdx, null, true);
+        double incomingSupply = CoreSolverBalance.Traverser.calculateEffectiveIncomingSupply(graph, consumer, inIdx, null, true);
         if (incomingSupply >= requiredDemand - 1e-4) {
             return;
         }
         Set<CoreModelNode> cyclicSuppliers = new LinkedHashSet<>();
         findBottleneckProducers(graph, consumer, inIdx, anchor, downstreamNodes, cyclicNodes, cyclicSuppliers);
         if (!cyclicSuppliers.isEmpty() && !isIntegerRoundingDeficit(consumer, singleInRate, incomingSupply, requiredDemand)) {
-            divergenceContext.recordSuppressedRecirculation(consumer.getId(), cyclicSuppliers);
+            divergenceContext.recordSuppressedRecirculation(consumer.id, cyclicSuppliers);
         }
     }
 
     public static double getConsumerPortInputRate(CoreModelNode consumer, int inIdx) {
         if (consumer == null) return 0.0;
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             return consumer.isFixedDrain() ? consumer.getExternalDrainRate() : 0.0;
         }
-        if (inIdx < 0 || inIdx >= consumer.getInputs().size()) return 0.0;
-        return consumer.calculateSingleMachineInputRate(consumer.getInputs().get(inIdx));
+        if (inIdx < 0 || inIdx >= consumer.inputs.size()) return 0.0;
+        return consumer.calculateSingleMachineInputRate(consumer.inputs.get(inIdx));
     }
 
     public static double getConsumerPortDemand(CoreModelNode consumer, int inIdx) {
         if (consumer == null) return 0.0;
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             return consumer.isFixedDrain() ? consumer.getExternalDrainRate() : 0.0;
         }
         double singleInRate = getConsumerPortInputRate(consumer, inIdx);
@@ -551,7 +544,7 @@ public final class CoreSolverStability {
 
     public static boolean isIntegerRoundingDeficit(CoreModelNode consumer, double singleInRate, double incomingSupply, double requiredDemand) {
         if (consumer == null) return false;
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             return incomingSupply >= requiredDemand * 0.95;
         }
         if (consumer.getMachineCount() <= 0.0) return false;
@@ -563,14 +556,14 @@ public final class CoreSolverStability {
 
     public static boolean isEligibleBottleneckConsumer(CoreModelNode consumer, CoreModelNode anchor, Set<String> upstreamNodes, Set<String> downstreamNodes) {
         if (consumer == null) return false;
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             if (!consumer.isFixedDrain() || consumer.getExternalDrainRate() <= 0.0) {
                 return false;
             }
         }
-        if (consumer.getId().equals(anchor.getId())) return true;
-        if (upstreamNodes != null && upstreamNodes.contains(consumer.getId())) return true;
-        return downstreamNodes != null && downstreamNodes.contains(consumer.getId());
+        if (consumer.id.equals(anchor.id)) return true;
+        if (upstreamNodes != null && upstreamNodes.contains(consumer.id)) return true;
+        return downstreamNodes != null && downstreamNodes.contains(consumer.id);
     }
 
     public static boolean hasIncomingConnection(CoreModelGraph graph, String consumerId, int inIdx) {
@@ -592,18 +585,18 @@ public final class CoreSolverStability {
             Set<CoreModelNode> skippedCyclicProducers
     ) {
         Set<CoreModelNode> feedingProducers = new LinkedHashSet<>();
-        CoreSolverTopology.collectFeedingProducers(graph, consumer.getId(), inIdx, feedingProducers);
+        CoreSolverTopology.collectFeedingProducers(graph, consumer.id, inIdx, feedingProducers);
 
         List<CoreModelNode> validProducers = new ArrayList<>();
         for (CoreModelNode p : feedingProducers) {
-            if (p.isReroute()) continue;
-            boolean isAnchor = p.getId().equals(anchor.getId());
+            if (p.isJunction()) continue;
+            boolean isAnchor = p.id.equals(anchor.id);
             if (isAnchor) {
                 continue;
             }
-            boolean isCyclic = (cyclicNodes != null && cyclicNodes.contains(p.getId()))
-                    || (downstreamNodes != null && downstreamNodes.contains(p.getId()))
-                    || CoreSolverTopology.hasDirectedPath(graph, consumer.getId(), p.getId());
+            boolean isCyclic = (cyclicNodes != null && cyclicNodes.contains(p.id))
+                    || (downstreamNodes != null && downstreamNodes.contains(p.id))
+                    || CoreSolverTopology.hasDirectedPath(graph, consumer.id, p.id);
 
             if (isCyclic) {
                 if (skippedCyclicProducers != null) {
@@ -625,8 +618,8 @@ public final class CoreSolverStability {
         int[] index = {0};
 
         for (CoreModelNode node : graph.getNodes()) {
-            if (!indices.containsKey(node.getId())) {
-                strongConnect(node.getId(), edgeIndex.outEdges(), indices, lowlinks, stack, onStack, index, sccs);
+            if (!indices.containsKey(node.id)) {
+                strongConnect(node.id, edgeIndex.outEdges(), indices, lowlinks, stack, onStack, index, sccs);
             }
         }
         return sccs;
@@ -706,7 +699,7 @@ public final class CoreSolverStability {
     private static boolean isSccSatisfied(CoreModelGraph graph, Set<String> scc, DivergenceContext ctx, boolean integerCounts) {
         for (String nodeId : scc) {
             CoreModelNode node = graph.findNodeById(nodeId);
-            if (node == null || node.isReroute()) continue;
+            if (node == null || node.isJunction()) continue;
             String reason = ctx.getReason(nodeId);
             boolean isCatalyst = "catalyst_decay".equals(reason);
             double threshold = isCatalyst ? (1.0 - 1e-4) : 0.95;
@@ -729,19 +722,19 @@ public final class CoreSolverStability {
     public static void clearDivergenceWarnings(CoreModelGraph graph) {
         if (graph == null) return;
         for (CoreModelNode n : graph.getNodes()) {
-            n.getProperties().remove(CoreModelProps.DIVERGENCE_WARNING);
-            n.getProperties().remove(CoreModelProps.DIVERGENCE_REASON);
-            n.getProperties().remove(CoreModelProps.DIVERGENCE_DETAIL);
+            n.properties.remove(CoreModelProps.DIVERGENCE_WARNING);
+            n.properties.remove(CoreModelProps.DIVERGENCE_REASON);
+            n.properties.remove(CoreModelProps.DIVERGENCE_DETAIL);
         }
     }
 
     public static void applyDivergenceWarnings(CoreModelGraph graph, DivergenceContext ctx) {
         if (graph == null || ctx == null) return;
-        for (String nodeId : ctx.getDivergentNodeIds()) {
+        for (String nodeId : ctx.divergentNodeIds) {
             CoreModelNode node = graph.findNodeById(nodeId);
             if (node != null) {
-                node.getProperties().set(CoreModelProps.DIVERGENCE_WARNING, true);
-                node.getProperties().set(CoreModelProps.DIVERGENCE_REASON, ctx.getReason(nodeId));
+                node.properties.set(CoreModelProps.DIVERGENCE_WARNING, true);
+                node.properties.set(CoreModelProps.DIVERGENCE_REASON, ctx.getReason(nodeId));
             }
         }
     }

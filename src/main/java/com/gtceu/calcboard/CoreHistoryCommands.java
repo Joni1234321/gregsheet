@@ -163,7 +163,7 @@ public final class CoreHistoryCommands {
             super(nodes, edges, description, false);
             for (CoreModelNode n : nodes) {
                 if (n.isModule() && n.getSubPageId() != null) {
-                    CoreStorage.getInstance().getPage(n.getSubPageId()).ifPresent(capturedSubPages::add);
+                    CoreStorage.getInstance().pageManager.getPage(n.getSubPageId()).ifPresent(capturedSubPages::add);
                 }
             }
         }
@@ -172,14 +172,14 @@ public final class CoreHistoryCommands {
         void put(CoreModelGraph graph) {
             super.put(graph);
             for (CoreStoragePages.Page p : capturedSubPages) {
-                if (CoreStorage.getInstance().getPage(p.getId()).isEmpty()) CoreStorage.getInstance().getPageManager().addPage(p);
+                if (CoreStorage.getInstance().pageManager.getPage(p.id).isEmpty()) CoreStorage.getInstance().pageManager.addPage(p);
             }
         }
 
         @Override
         void take(CoreModelGraph graph) {
             super.take(graph);
-            capturedSubPages.forEach(CoreStorage.getInstance()::removePage);
+            capturedSubPages.forEach(CoreStorage.getInstance().pageManager::removePage);
         }
     }
 
@@ -191,12 +191,12 @@ public final class CoreHistoryCommands {
             node.setMachineCount(count);
         }
         edges.forEach(graph::addConnection);
-        if (frame != null && frame.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL) frame.relayoutEmbeddedCards(graph);
+        if (frame != null && frame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL) frame.relayoutEmbeddedCards(graph);
     }
 
     private static void takeOutOfSharedFrame(CoreModelGraph graph, String frameId, CoreModelNode node) {
         CoreModelBox frame = graph.findFrameById(frameId);
-        if (frame != null) frame.removeRecipe(node.getId(), graph);
+        if (frame != null) frame.removeRecipe(node.id, graph);
         else graph.removeNode(node);
     }
 
@@ -231,7 +231,7 @@ public final class CoreHistoryCommands {
 
         public record NodeTierSnapshot(String nodeId, CoreModelTypes.Voltage targetTier, ResourceLocation machineIcon, List<CoreCatalogAddon> addons) {
             public static NodeTierSnapshot of(CoreModelNode node) {
-                return new NodeTierSnapshot(node.getId(), node.getTargetTier(), node.getMachineIcon(), copyEach(node.getAddons(), CoreCatalogAddon::copy));
+                return new NodeTierSnapshot(node.id, node.getTargetTier(), node.getMachineIcon(), copyEach(node.getAddons(), CoreCatalogAddon::copy));
             }
 
             public void applyTo(CoreModelNode node) {
@@ -262,7 +262,7 @@ public final class CoreHistoryCommands {
 
         @Override
         public String getDescription() {
-            return "Batch apply " + (targetTier != null ? targetTier.getName() : "tier") + " to " + newSnapshots.size() + " nodes";
+            return "Batch apply " + (targetTier != null ? targetTier.name : "tier") + " to " + newSnapshots.size() + " nodes";
         }
     }
 
@@ -350,7 +350,7 @@ public final class CoreHistoryCommands {
         }
 
         String subPageId() {
-            return capturedSubPage != null ? capturedSubPage.getId() : moduleNode.getSubPageId();
+            return capturedSubPage != null ? capturedSubPage.id : moduleNode.getSubPageId();
         }
 
         void restoreSubPage() {
@@ -426,8 +426,8 @@ public final class CoreHistoryCommands {
             CoreModelBox frame = graph.findFrameById(frameId);
             if (frame == null) return;
             boolean flipped = redo ? newFlipped : previousFlipped;
-            frame.setFlipped(flipped);
-            for (CoreModelNode sub : frame.getSubNodes(graph)) sub.setFlipped(flipped);
+            frame.isFlipped = flipped;
+            for (CoreModelNode sub : frame.getEnclosedNodes(graph)) sub.isFlipped = flipped;
         }
 
         @Override public String getDescription() { return "Flip Frame " + (newFlipped ? "RTL" : "LTR"); }
@@ -440,14 +440,14 @@ public final class CoreHistoryCommands {
         }
 
         public FlipNodes(CoreModelNode node, boolean previousState, boolean newState) {
-            this(Map.of(node.getId(), previousState), Map.of(node.getId(), newState));
+            this(Map.of(node.id, previousState), Map.of(node.id, newState));
         }
 
         @Override
         public void apply(CoreModelGraph graph, boolean redo) {
             (redo ? newStates : previousStates).forEach((id, flipped) -> {
                 CoreModelNode node = graph.findNodeById(id);
-                if (node != null) node.setFlipped(flipped);
+                if (node != null) node.isFlipped = flipped;
             });
         }
 
@@ -470,34 +470,34 @@ public final class CoreHistoryCommands {
         private final Map<String, NodeBox> nodeBoxes = new LinkedHashMap<>();
 
         private LayoutSnapshot(CoreModelBox frame) {
-            frameId = frame.getId();
-            viewMode = frame.getViewMode();
-            frameX = frame.getPosX();
-            frameY = frame.getPosY();
-            frameWidth = frame.getWidth();
-            frameHeight = frame.getHeight();
-            savedUnfoldedWidth = frame.getSavedUnfoldedWidth();
-            savedUnfoldedHeight = frame.getSavedUnfoldedHeight();
+            frameId = frame.id;
+            viewMode = frame.poolViewMode;
+            frameX = frame.posX;
+            frameY = frame.posY;
+            frameWidth = frame.width;
+            frameHeight = frame.height;
+            savedUnfoldedWidth = frame.savedUnfoldedWidth;
+            savedUnfoldedHeight = frame.savedUnfoldedHeight;
         }
 
         /** The frame plus every machine it owns, either by membership or by sitting inside its bounds. */
         public static LayoutSnapshot capture(CoreModelGraph graph, CoreModelBox frame) {
             LayoutSnapshot snapshot = new LayoutSnapshot(frame);
-            for (String nodeId : frame.getContainedNodeIds()) snapshot.remember(graph.findNodeById(nodeId));
+            for (String nodeId : frame.containedNodeIds) snapshot.remember(graph.findNodeById(nodeId));
             for (CoreModelNode node : frame.getEnclosedNodes(graph.getNodes())) snapshot.remember(node);
             return snapshot;
         }
 
         private void remember(CoreModelNode node) {
-            if (node != null) nodeBoxes.put(node.getId(), new NodeBox(node.getPosX(), node.getPosY(), node.getCardWidth(), node.getCardHeight()));
+            if (node != null) nodeBoxes.put(node.id, new NodeBox(node.posX, node.posY, node.getCardWidth(), node.getCardHeight()));
         }
 
         public void restore(CoreModelGraph graph) {
             nodeBoxes.forEach((id, box) -> {
                 CoreModelNode node = graph.findNodeById(id);
                 if (node == null) return;
-                node.setPosX(box.x());
-                node.setPosY(box.y());
+                node.posX = box.x();
+                node.posY = box.y();
                 node.setCardWidth(box.width());
                 node.setCardHeight(box.height());
             });
@@ -507,8 +507,8 @@ public final class CoreHistoryCommands {
             frame.setPos(frameX, frameY);
             frame.setWidth(frameWidth);
             frame.setHeight(frameHeight);
-            frame.setSavedUnfoldedWidth(savedUnfoldedWidth);
-            frame.setSavedUnfoldedHeight(savedUnfoldedHeight);
+            frame.savedUnfoldedWidth = savedUnfoldedWidth;
+            frame.savedUnfoldedHeight = savedUnfoldedHeight;
         }
     }
 
@@ -524,7 +524,7 @@ public final class CoreHistoryCommands {
             CoreModelBox frame = graph.findFrameById(frameId);
             if (frame == null) return;
             frame.setTitle(redo ? newTitle : oldTitle);
-            frame.setColor(redo ? newColor : oldColor);
+            frame.color = redo ? newColor : oldColor;
             frame.setSharedMachineFrame(redo ? newShared : oldShared);
             frame.setTargetPoolCapacity(redo ? newTargetCapacity : oldTargetCapacity);
         }
@@ -540,7 +540,7 @@ public final class CoreHistoryCommands {
             if (note == null) return;
             note.setTitle(redo ? newTitle : oldTitle);
             note.setContent(redo ? newContent : oldContent);
-            note.setColor(redo ? newColor : oldColor);
+            note.color = redo ? newColor : oldColor;
         }
 
         @Override public String getDescription() { return "Modify Note Properties"; }
@@ -576,8 +576,8 @@ public final class CoreHistoryCommands {
         /** Turning the anchor on takes it off every other node. */
         public static ModifyProperty<Boolean> baseAnchor(String nodeId, boolean oldVal, boolean newVal) {
             return new ModifyProperty<>(nodeId, "base anchor", oldVal, newVal, (g, n, v) -> {
-                if (!v) n.setBaseNode(false);
-                else for (CoreModelNode other : g.getNodes()) other.setBaseNode(other.getId().equals(nodeId));
+                if (!v) n.isBaseNode = false;
+                else for (CoreModelNode other : g.getNodes()) other.isBaseNode = other.id.equals(nodeId);
             });
         }
 
@@ -619,8 +619,8 @@ public final class CoreHistoryCommands {
             nodeDeltas.forEach((id, d) -> {
                 CoreModelNode node = graph.findNodeById(id);
                 if (node == null) return;
-                node.setPosX(node.getPosX() + s * d[0]);
-                node.setPosY(node.getPosY() + s * d[1]);
+                node.posX = node.posX + s * d[0];
+                node.posY = node.posY + s * d[1];
             });
             noteDeltas.forEach((id, d) -> {
                 CoreModelBox.Note note = graph.findStickyNoteById(id);
@@ -644,8 +644,8 @@ public final class CoreHistoryCommands {
         public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelBox frame = graph.findFrameById(frameId);
             if (frame == null) return;
-            frame.setPosX(redo ? newX : oldX);
-            frame.setPosY(redo ? newY : oldY);
+            frame.posX = redo ? newX : oldX;
+            frame.posY = redo ? newY : oldY;
             frame.setWidth(redo ? newW : oldW);
             frame.setHeight(redo ? newH : oldH);
         }
@@ -685,7 +685,7 @@ public final class CoreHistoryCommands {
         public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelNode node = graph.findNodeById(nodeId);
             if (node == null) return;
-            List<CoreModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
+            List<CoreModelRecipe.Stack> list = isInput ? node.inputs : node.outputs;
             if (slotIndex >= 0 && slotIndex < list.size()) list.get(slotIndex).selectAlternative(redo ? newAlternativeId : oldAlternativeId);
         }
 
@@ -714,7 +714,7 @@ public final class CoreHistoryCommands {
         public SetMachineIcon(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon,
                               boolean oldMultiblock, int oldParallel, CoreModelTypes.SteamMode oldSteamMode, CoreModelTypes.Voltage oldTier,
                               String oldName, String newName, List<CoreCatalogAddon> oldAddons) {
-            nodeId = node.getId();
+            nodeId = node.id;
             before = new State(oldIcon, oldMultiblock, oldParallel, oldSteamMode, oldTier, oldName,
                     oldAddons != null ? copyEach(oldAddons, CoreCatalogAddon::copy) : List.of());
             after = new State(newIcon, node.isMultiblock(), node.getParallel(), node.getSteamMode(), node.getTargetTier(), newName,
@@ -734,7 +734,7 @@ public final class CoreHistoryCommands {
             node.setTargetTier(s.tier());
             if (s.name() != null) node.setName(s.name());
             node.markOverclockDirty();
-            node.markOperationalDirty();
+            node.role.markDirty();
             if (node.isCompoundNode()) graph.syncCompoundParameters(node);
         }
 
@@ -754,14 +754,14 @@ public final class CoreHistoryCommands {
 
             static NodeState of(CoreModelNode node) {
                 if (node.isBoundaryPin()) {
-                    return new PinState(node.getRawName(), copyOf(node.asBoundaryPin().getBoundIngredient()),
-                            copyEach(node.getInputs(), CoreModelRecipe.Stack::copy), copyEach(node.getOutputs(), CoreModelRecipe.Stack::copy));
+                    return new PinState(node.getRawName(), copyOf(node.asBoundaryPin().boundIngredient),
+                            copyEach(node.inputs, CoreModelRecipe.Stack::copy), copyEach(node.outputs, CoreModelRecipe.Stack::copy));
                 }
                 if (node.isJunction()) {
                     return new JunctionState(node.getRawName(), copyOf(node.getRerouteIngredient()), node.getTargetBatchAmount());
                 }
                 CoreModelNodeLogic.PortVisibility visibility = new CoreModelNodeLogic.PortVisibility();
-                visibility.copyFrom(node.getPortVisibility());
+                visibility.copyFrom(node.portVisibility);
                 return new MachineState(SwitchRecipe.RecipeSnapshot.of(node), visibility);
             }
         }
@@ -771,9 +771,9 @@ public final class CoreHistoryCommands {
             public void restore(CoreModelNode node) {
                 recipe.applyTo(node);
                 // Ports are rebuilt from the recipe, which forgets which alternative was picked.
-                int count = Math.min(node.getInputs().size(), recipe.inputs().size());
-                for (int i = 0; i < count; i++) node.getInputs().get(i).selectAlternative(recipe.inputs().get(i).getId());
-                node.getPortVisibility().copyFrom(visibility);
+                int count = Math.min(node.inputs.size(), recipe.inputs().size());
+                for (int i = 0; i < count; i++) node.inputs.get(i).selectAlternative(recipe.inputs().get(i).id);
+                node.portVisibility.copyFrom(visibility);
             }
         }
 
@@ -792,8 +792,8 @@ public final class CoreHistoryCommands {
             @Override
             public void restore(CoreModelNode node) {
                 node.asBoundaryPin().setBoundIngredient(ingredient);
-                setPorts(node.getInputs(), inputs);
-                setPorts(node.getOutputs(), outputs);
+                setPorts(node.inputs, inputs);
+                setPorts(node.outputs, outputs);
                 node.setBaseSpecOnly(null);
                 node.setName(name);
             }
@@ -851,11 +851,11 @@ public final class CoreHistoryCommands {
         ) {
             public static RecipeSnapshot of(CoreModelNode node) {
                 return new RecipeSnapshot(node.getRawName(), node.getBaseDurationTicks(), node.getBaseEUt(), node.getRecipeTier(),
-                        node.getRecipeCategoryId(), copyEach(node.getInputs(), CoreModelRecipe.Stack::copy),
-                        copyEach(node.getOutputs(), CoreModelRecipe.Stack::copy), node.getMachineIcon(), node.isMultiblock(),
+                        node.getRecipeCategoryId(), copyEach(node.inputs, CoreModelRecipe.Stack::copy),
+                        copyEach(node.outputs, CoreModelRecipe.Stack::copy), node.getMachineIcon(), node.isMultiblock(),
                         node.getTargetTier(), copyEach(node.getAddons(), CoreCatalogAddon::copy), new ArrayList<>(node.getAvailableWorkstations()),
                         node.getParallel(), node.getCustomParallel(), node.getSteamMode(), node.getOverclockMode(), node.isGenerator(),
-                        node.getProperties().copy(), node.getBaseSpec());
+                        node.properties.copy(), node.getBaseSpec());
             }
 
             public void applyTo(CoreModelNode node) {
@@ -864,8 +864,8 @@ public final class CoreHistoryCommands {
                     node.setBaseSpec(baseSpec);
                 } else {
                     node.setBaseSpecOnly(null);
-                    setPorts(node.getInputs(), inputs);
-                    setPorts(node.getOutputs(), outputs);
+                    setPorts(node.inputs, inputs);
+                    setPorts(node.outputs, outputs);
                     node.markPortsDirty();
                 }
                 node.setName(name);
@@ -884,7 +884,7 @@ public final class CoreHistoryCommands {
                 node.getAvailableWorkstations().clear();
                 node.getAvailableWorkstations().addAll(availableWorkstations);
                 setAddons(node, addons);
-                node.getProperties().copyFrom(properties);
+                node.properties.copyFrom(properties);
 
                 CoreMods.Adapter newAdapter = CoreMods.getAdapterForNode(node);
                 if (oldAdapter != null && oldAdapter != newAdapter) {
@@ -894,7 +894,7 @@ public final class CoreHistoryCommands {
                 if (baseSpec != null) node.syncProjectedPorts();
                 else node.markPortsDirty();
                 node.markOverclockDirty();
-                node.markOperationalDirty();
+                node.role.markDirty();
             }
         }
 

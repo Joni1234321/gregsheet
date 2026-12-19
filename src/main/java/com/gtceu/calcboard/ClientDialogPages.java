@@ -162,7 +162,7 @@ public final class ClientDialogPages {
                 }
                 renderRowContent(graphics, font, item, listX, rowY, listW, current);
             }
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
 
             graphics.drawString(font, "§8[↑/↓] " + Component.translatable(keyPrefix + "nav_hint").getString() + "  [Enter] " + Component.translatable(keyPrefix + "select_hint").getString(), x + 12, y + height - 12, 0xFF777777, false);
         }
@@ -271,13 +271,13 @@ public final class ClientDialogPages {
             show();
 
             allCandidates.clear();
-            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
-            String activeId = active != null ? active.getId() : "";
+            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
+            String activeId = active != null ? active.id : "";
             CoreModelRecipe.Stack targetResource = targetResource();
-            for (CoreStoragePages.Page page : CoreStorage.getInstance().getPages()) {
-                if (page == null || page.getId().equals(activeId) || page.getGraph() == null) continue;
-                for (CoreModelNode node : page.getGraph().getNodes()) {
-                    if (!node.isReroute()) continue;
+            for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
+                if (page == null || page.id.equals(activeId) || page.graph == null) continue;
+                for (CoreModelNode node : page.graph.getNodes()) {
+                    if (!node.isJunction()) continue;
                     CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
                     boolean matches = targetResource != null && rStack != null && targetResource.matches(rStack);
                     double surplus = CoreSolverWorkspace.calculateSourceJunctionMetrics(page, node).availableSurplus();
@@ -306,9 +306,9 @@ public final class ClientDialogPages {
             for (SourceCandidate candidate : allCandidates) {
                 if (hideOthers && !candidate.matchesTargetResource()) continue;
                 if (query.isEmpty()
-                        || contains(candidate.page().getName(), query)
-                        || contains(candidate.page().getFolderPath(), query)
-                        || contains(candidate.junctionNode().getName(), query)
+                        || contains(candidate.page().name, query)
+                        || contains(candidate.page().folderPath, query)
+                        || contains(candidate.junctionNode().name, query)
                         || (candidate.resource() != null && contains(candidate.resource().getDisplayName(), query))) {
                     results.add(candidate);
                 }
@@ -319,7 +319,7 @@ public final class ClientDialogPages {
 
         @Override
         protected boolean isCurrent(SourceCandidate candidate) {
-            return candidate.page().getId().equals(selectedPageId) && candidate.junctionNode().getId().equals(selectedNodeId);
+            return candidate.page().id.equals(selectedPageId) && candidate.junctionNode().id.equals(selectedNodeId);
         }
 
         @Override
@@ -335,8 +335,8 @@ public final class ClientDialogPages {
             graphics.drawString(font, "§f" + font.plainSubstrByWidth(resName, 130), listX + 26, rowY + 3, 0xFFFFFFFF, false);
 
             CoreStoragePages.Page page = candidate.page();
-            String pageName = page.getName() != null && !page.getName().isEmpty() ? page.getName() : page.getId();
-            String jName = candidate.junctionNode().getName() != null ? candidate.junctionNode().getName() : candidate.junctionNode().getId();
+            String pageName = page.name != null && !page.name.isEmpty() ? page.name : page.id;
+            String jName = candidate.junctionNode().name != null ? candidate.junctionNode().name : candidate.junctionNode().id;
             graphics.drawString(font, font.plainSubstrByWidth("§8" + pageName + " §7> §b" + jName, 170), listX + 26, rowY + 13, 0xFFCBD5E1, false);
 
             boolean hasSurplus = candidate.surplus() > 0.0001;
@@ -351,7 +351,7 @@ public final class ClientDialogPages {
         @Override
         protected void onPick(SourceCandidate candidate) {
             if (onSelectCallback != null) {
-                onSelectCallback.accept(candidate.page().getId(), candidate.junctionNode().getId());
+                onSelectCallback.accept(candidate.page().id, candidate.junctionNode().id);
             }
         }
     }
@@ -371,11 +371,11 @@ public final class ClientDialogPages {
 
         @Override
         protected void fillResults(String query) {
-            List<CoreStoragePages.Page> pages = CoreStorage.getInstance().getPages();
+            List<CoreStoragePages.Page> pages = CoreStorage.getInstance().pageManager.getPages();
             for (int i = 0; i < pages.size(); i++) {
                 CoreStoragePages.Page page = pages.get(i);
-                String name = page.getName();
-                String folder = page.getFolderPath();
+                String name = page.name;
+                String folder = page.folderPath;
                 if (query.isEmpty() || name.toLowerCase(Locale.ROOT).contains(query) || folder.toLowerCase(Locale.ROOT).contains(query)) {
                     results.add(new SearchResult(i, page, name, folder));
                 }
@@ -384,7 +384,7 @@ public final class ClientDialogPages {
 
         @Override
         protected boolean isCurrent(SearchResult sr) {
-            return sr.pageIndex == CoreStorage.getInstance().getActivePageIndex();
+            return sr.pageIndex == CoreStorage.getInstance().pageManager.getActivePageIndex();
         }
 
         @Override
@@ -393,10 +393,10 @@ public final class ClientDialogPages {
             if (!icon.isEmpty()) {
                 graphics.renderItem(icon, listX + 6, rowY + 3);
             } else {
-                graphics.drawString(font, sr.page.isPinned() ? "§e★" : "§7▪", listX + 8, rowY + 6, 0xFFFFFFFF, false);
+                graphics.drawString(font, sr.page.isPinned ? "§e★" : "§7▪", listX + 8, rowY + 6, 0xFFFFFFFF, false);
             }
 
-            boolean isAe2 = CompatAe2.Patterns.getInstance().isPageBound(sr.page.getId());
+            boolean isAe2 = CompatAe2.Patterns.getInstance().isPageBound(sr.page.id);
             String title = (current ? "§a" : "§f") + (isAe2 && !sr.displayName.startsWith("[AE2]") ? "§b[AE2] " : "") + sr.displayName;
             if (!sr.folderPath.isEmpty()) {
                 graphics.drawString(font, "§8≡ " + sr.folderPath + " >", listX + 26, rowY + 3, 0xFF888888, false);
@@ -412,7 +412,7 @@ public final class ClientDialogPages {
 
         @Override
         protected void onPick(SearchResult sr) {
-            screen.openPage(sr.page.getId());
+            screen.openPage(sr.page.id);
             ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(Component.translatable("gui.gtcalcboard.toast.switched_to_page", sr.displayName)));
         }
     }
@@ -535,20 +535,20 @@ public final class ClientDialogPages {
             CoreStorage storage = CoreStorage.getInstance();
             if (isMultiple()) {
                 for (String pid : targetMultiplePageIds) {
-                    storage.removePage(pid);
+                    storage.pageManager.removePage(pid);
                 }
-                storage.cleanupOrphanSubpages();
-                storage.switchPage(Math.max(0, Math.min(storage.getActivePageIndex(), storage.getPages().size() - 1)));
+                storage.pageManager.cleanupOrphanSubpages();
+                storage.pageManager.switchPage(Math.max(0, Math.min(storage.pageManager.getActivePageIndex(), storage.pageManager.getPages().size() - 1)));
                 syncCameraToActivePage();
-                parent.getPageBrowserDrawer().onMultiplePagesDeleted(targetMultiplePageIds);
+                parent.pageBrowserDrawer.onMultiplePagesDeleted(targetMultiplePageIds);
                 parent.rebuildWidgets();
             } else if (targetPageIndex >= 0) {
-                List<CoreStoragePages.Page> pages = storage.getPages();
-                String removedId = targetPageIndex < pages.size() ? pages.get(targetPageIndex).getId() : null;
-                storage.removePage(targetPageIndex);
+                List<CoreStoragePages.Page> pages = storage.pageManager.getPages();
+                String removedId = targetPageIndex < pages.size() ? pages.get(targetPageIndex).id : null;
+                storage.pageManager.removePage(targetPageIndex);
                 syncCameraToActivePage();
                 if (removedId != null) {
-                    parent.getPageBrowserDrawer().onPageDeleted(removedId);
+                    parent.pageBrowserDrawer.onPageDeleted(removedId);
                 }
                 parent.rebuildWidgets();
             }
@@ -558,11 +558,11 @@ public final class ClientDialogPages {
 
         /** setPanX and friends also update the remembered view used when the board reopens. */
         private void syncCameraToActivePage() {
-            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
+            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
             if (active != null) {
-                parent.setPanX(active.getPanX());
-                parent.setPanY(active.getPanY());
-                parent.setZoom(active.getZoom());
+                parent.setPanX(active.panX);
+                parent.setPanY(active.panY);
+                parent.setZoom(active.zoom);
             }
         }
 
@@ -601,7 +601,7 @@ public final class ClientDialogPages {
         }
 
         public void open(CoreStoragePages.Page page) {
-            this.targetPage = page != null ? page : parent.getActiveBoardPage();
+            this.targetPage = page != null ? page : CoreStorage.getInstance().pageManager.getActivePage();
             this.visible = true;
             this.pendingTooltip = null;
         }
@@ -660,8 +660,8 @@ public final class ClientDialogPages {
             int infoY = y + 28;
             graphics.fill(innerX, infoY, innerX + innerW, infoY + 26, 0xFF182234);
             graphics.renderOutline(innerX, infoY, innerW, 26, 0xFF334155);
-            graphics.drawString(font, font.plainSubstrByWidth(targetPage.getName(), innerW - 12), innerX + 6, infoY + 4, 0xFFE2E8F0, false);
-            String folder = targetPage.getFolderPath().isEmpty() ? "/" : targetPage.getFolderPath();
+            graphics.drawString(font, font.plainSubstrByWidth(targetPage.name, innerW - 12), innerX + 6, infoY + 4, 0xFFE2E8F0, false);
+            String folder = targetPage.folderPath.isEmpty() ? "/" : targetPage.folderPath;
             graphics.drawString(font, "📁 " + font.plainSubstrByWidth(folder, innerW - 20), innerX + 6, infoY + 15, 0xFF94A3B8, false);
 
             renderVoltageGrid(graphics, font, innerX, y + 68, innerW, mouseX, mouseY);
@@ -677,7 +677,7 @@ public final class ClientDialogPages {
         private void renderVoltageGrid(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
             graphics.drawString(font, Component.translatable("gui.gtcalcboard.page_settings.target_voltage").getString(), x, y - 11, 0xFF94A3B8, false);
             int chipW = chipWidth(w);
-            CoreModelTypes.Voltage currentTier = targetPage.getDefaultVoltageTier();
+            CoreModelTypes.Voltage currentTier = targetPage.defaultVoltageTier;
 
             for (int i = 0; i < 16; i++) {
                 int cx = chipX(x, w, i);
@@ -691,13 +691,13 @@ public final class ClientDialogPages {
                 if (hov) {
                     this.pendingTooltip = tier == null
                             ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto")
-                            : Component.literal(tier.getFormatCode() + tier.getName() + " §7(" + String.format(Locale.ROOT, "%,d", tier.getVoltage()) + " EU/t)");
+                            : Component.literal(tier.formatCode + tier.name + " §7(" + String.format(Locale.ROOT, "%,d", tier.voltage) + " EU/t)");
                 }
             }
         }
 
         private void renderAutoHatchToggle(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
-            boolean autoHatch = targetPage.isAutoEquipEnergyHatches();
+            boolean autoHatch = targetPage.autoEquipEnergyHatches;
             boolean checkHov = inside(mouseX, mouseY, x, y, w, 16);
 
             graphics.fill(x, y + 1, x + 14, y + 15, autoHatch ? 0xFF0284C7 : (checkHov ? 0xFF334155 : 0xFF1E293B));
@@ -712,8 +712,8 @@ public final class ClientDialogPages {
         }
 
         private void renderBatchApplyButton(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
-            int applicableCount = ClientGuiActions.countBatchApplicableNodes(parent.getGraph(), targetPage.getDefaultVoltageTier());
-            boolean canApply = targetPage.getDefaultVoltageTier() != null && applicableCount > 0;
+            int applicableCount = ClientGuiActions.countBatchApplicableNodes(parent.getGraph(), targetPage.defaultVoltageTier);
+            boolean canApply = targetPage.defaultVoltageTier != null && applicableCount > 0;
             boolean btnHov = inside(mouseX, mouseY, x, y, w, 22);
 
             graphics.fill(x, y, x + w, y + 22, canApply ? (btnHov ? 0xFF0369A1 : 0xFF0C4A6E) : 0xFF1E293B);
@@ -746,26 +746,26 @@ public final class ClientDialogPages {
             }
             for (int i = 0; i < 16; i++) {
                 if (inside(mouseX, mouseY, chipX(innerX, innerW, i), chipY(y + 68, i), chipWidth(innerW), CHIP_H)) {
-                    targetPage.setDefaultVoltageTier(chipTier(i));
+                    targetPage.defaultVoltageTier = chipTier(i);
                     CoreStorage.getInstance().saveForCurrentContext();
-                    parent.rebuildBoardWidgets();
-                    ClientTutorial.getInstance().onPageSettingsConfigured();
+                    parent.rebuildWidgets();
+                    ClientTutorial.INSTANCE.onPageSettingsConfigured();
                     playClickSound();
                     return true;
                 }
             }
             if (inside(mouseX, mouseY, innerX, y + 158, innerW, 16)) {
-                targetPage.setAutoEquipEnergyHatches(!targetPage.isAutoEquipEnergyHatches());
+                targetPage.autoEquipEnergyHatches = !targetPage.autoEquipEnergyHatches;
                 CoreStorage.getInstance().saveForCurrentContext();
-                ClientTutorial.getInstance().onPageSettingsConfigured();
+                ClientTutorial.INSTANCE.onPageSettingsConfigured();
                 playClickSound();
                 return true;
             }
             if (inside(mouseX, mouseY, innerX, y + 188, innerW, 22)) {
-                CoreModelTypes.Voltage currentTier = targetPage.getDefaultVoltageTier();
+                CoreModelTypes.Voltage currentTier = targetPage.defaultVoltageTier;
                 if (currentTier != null && ClientGuiActions.countBatchApplicableNodes(parent.getGraph(), currentTier) > 0) {
-                    parent.batchApplyPageTargetVoltage();
-                    ClientTutorial.getInstance().onPageSettingsConfigured();
+                    parent.actionHandler.batchApplyPageTargetVoltage();
+                    ClientTutorial.INSTANCE.onPageSettingsConfigured();
                 }
                 return true;
             }
@@ -799,7 +799,7 @@ public final class ClientDialogPages {
         }
 
         public void open(CoreStoragePages.Page page) {
-            this.targetPage = page != null ? page : CoreStorage.getInstance().getActivePage();
+            this.targetPage = page != null ? page : CoreStorage.getInstance().pageManager.getActivePage();
             this.visible = true;
         }
 
@@ -842,15 +842,15 @@ public final class ClientDialogPages {
             graphics.renderOutline(modalX, modalY, modalW, MODAL_H, 0xFF38BDF8);
             graphics.renderOutline(modalX + 1, modalY + 1, modalW - 2, MODAL_H - 2, 0x6638BDF8);
             graphics.drawString(font, "§b⚡ " + Component.translatable("gui.gtcalcboard.ae2.pattern.bind_title").getString(), modalX + 12, modalY + 10, 0xFFFFFFFF, false);
-            graphics.drawString(font, "§7Page: §f" + targetPage.getName(), modalX + 12, modalY + 28, 0xFFFFFFFF, false);
+            graphics.drawString(font, "§7Page: §f" + targetPage.name, modalX + 12, modalY + 28, 0xFFFFFFFF, false);
 
-            Optional<CompatAe2.Binding> bindingOpt = CompatAe2.Patterns.getInstance().getBindingForPage(targetPage.getId());
+            Optional<CompatAe2.Binding> bindingOpt = CompatAe2.Patterns.getInstance().getBindingForPage(targetPage.id);
             if (bindingOpt.isPresent()) {
                 CompatAe2.Binding entry = bindingOpt.get();
-                graphics.drawString(font, "§a✔ " + Component.translatable("gui.gtcalcboard.ae2.pattern.bound_to", entry.patternId().getDisplayName()).getString(), modalX + 12, modalY + 46, 0xFF55FF88, false);
-                graphics.drawString(font, "§8Key: " + font.plainSubstrByWidth(entry.patternId().getKey(), modalW - 54), modalX + 12, modalY + 62, 0xFFAAAAAA, false);
-                if (!entry.patternId().getOutputIcon().isEmpty()) {
-                    graphics.renderItem(entry.patternId().getOutputIcon(), modalX + modalW - 32, modalY + 42);
+                graphics.drawString(font, "§a✔ " + Component.translatable("gui.gtcalcboard.ae2.pattern.bound_to", entry.patternId().displayName()).getString(), modalX + 12, modalY + 46, 0xFF55FF88, false);
+                graphics.drawString(font, "§8Key: " + font.plainSubstrByWidth(entry.patternId().key(), modalW - 54), modalX + 12, modalY + 62, 0xFFAAAAAA, false);
+                if (!entry.patternId().outputIcon().isEmpty()) {
+                    graphics.renderItem(entry.patternId().outputIcon(), modalX + modalW - 32, modalY + 42);
                 }
             } else {
                 graphics.drawString(font, "§e⚠ " + Component.translatable("gui.gtcalcboard.ae2.pattern.no_page").getString(), modalX + 12, modalY + 46, 0xFFFFAA00, false);
@@ -874,10 +874,10 @@ public final class ClientDialogPages {
             int modalW = Math.min(280, screenW - 24);
             int modalX = (screenW - modalW) / 2;
             int btnY = (screenH - MODAL_H) / 2 + MODAL_H - BTN_H - 10;
-            boolean bound = CompatAe2.Patterns.getInstance().getBindingForPage(targetPage.getId()).isPresent();
+            boolean bound = CompatAe2.Patterns.getInstance().getBindingForPage(targetPage.id).isPresent();
 
             if (bound && inside(mouseX, mouseY, modalX + 12, btnY, BTN_W, BTN_H)) {
-                CompatAe2.Patterns.getInstance().unbindPage(targetPage.getId());
+                CompatAe2.Patterns.getInstance().unbindPage(targetPage.id);
                 playPlayerClick();
                 close();
             } else if (inside(mouseX, mouseY, closeButtonX(bound, modalX, modalW), btnY, BTN_W, BTN_H)) {

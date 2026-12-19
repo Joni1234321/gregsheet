@@ -61,9 +61,9 @@ public class CompatGregtechGuiHeader {
         if (boost != null) {
             if (!in(mouseX, mouseY, bx, by, Math.max(140, font.width(boost.label()) + 12), 16)) return false;
             CoreCatalogAddon addon = boost.on() ? null : CoreCatalogAddon.Catalog.getInstance().getAddon(boost.addonId());
-            if (boost.on() || addon != null) node.getAddons().removeIf(a -> boost.addonId().equals(a.getId()));
+            if (boost.on() || addon != null) node.getAddons().removeIf(a -> boost.addonId().equals(a.id));
             if (addon != null) node.getAddons().add(addon);
-            node.getProperties().set(boost.prop(), !boost.on());
+            node.properties.set(boost.prop(), !boost.on());
             CompatGregtechCombustion.syncCombustionInputs(node);
             return true;
         }
@@ -85,16 +85,16 @@ public class CompatGregtechGuiHeader {
 
     private static void toggleStarTOxidizer(CoreModelNode node) {
         if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
-            node.getAddons().removeIf(CompatGregtechAddons.Compatibility::isOxidizerAddon);
-            node.getProperties().set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
+            node.getAddons().removeIf(CompatGregtechCombustion.Addon::isOxidizerAddon);
+            node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
         } else {
             String addonId = CompatGregtechCombustion.getExpectedOxidizerAddonId(node);
             String oxType = CompatGregtechCombustion.getExpectedOxidizerPropertyType(node);
             if (addonId != null && oxType != null) {
-                node.getAddons().removeIf(CompatGregtechAddons.Compatibility::isOxidizerAddon);
+                node.getAddons().removeIf(CompatGregtechCombustion.Addon::isOxidizerAddon);
                 CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon(addonId);
                 if (addon != null) node.getAddons().add(addon);
-                node.getProperties().set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, oxType);
+                node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, oxType);
             }
         }
         CompatGregtechCombustion.syncCombustionInputs(node);
@@ -103,7 +103,7 @@ public class CompatGregtechGuiHeader {
     /** None, then distilled water, then deionized water, then none again. */
     private static void cycleStarTCoolant(CoreModelNode node) {
         String cur = CompatGregtechCombustion.getMCFCoolantType(node);
-        node.getAddons().removeIf(CompatGregtechAddons.Compatibility::isCoolantAddon);
+        node.getAddons().removeIf(CompatGregtechCombustion.Addon::isCoolantAddon);
         String next = !isSet(cur) ? "distilled_water" : "distilled_water".equalsIgnoreCase(cur) ? "deionized_water" : "none";
         if (!next.equals("none")) {
             CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon("start_core:" + next + "_coolant");
@@ -113,11 +113,11 @@ public class CompatGregtechGuiHeader {
     }
 
     private static void clearCombustionBoosts(CoreModelNode node) {
-        node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
-        node.getProperties().set(CompatGregtech.Properties.OXYGEN_BOOST, false);
-        node.getProperties().set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
-        node.getProperties().set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
-        node.getProperties().set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, "none");
+        node.getAddons().removeIf(a -> a.category == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
+        node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false);
+        node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
+        node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
+        node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, "none");
         node.setParallel(1);
         node.setCustomParallel(0);
         CompatGregtechCombustion.syncCombustionInputs(node);
@@ -167,7 +167,7 @@ public class CompatGregtechGuiHeader {
 
     private static void resetRotorAddons(CoreModelNode node) {
         var adapter = CoreMods.getAdapterForNode(node);
-        node.getAddons().stream().filter(a -> a.getCategory() == CoreCatalogAddon.Category.ROTOR).toList()
+        node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.ROTOR).toList()
                 .forEach(r -> adapter.handleUninstallAddon(node, r));
         node.setRotorEfficiency(100);
         node.setRotorPower(100);
@@ -177,7 +177,7 @@ public class CompatGregtechGuiHeader {
     // ---- boilers and steam ----
 
     private static boolean boilerClick(CoreModelNode node, int x, int y, int dialogW, double mouseX, double mouseY) {
-        if (CoreModelTypes.BoilerTier.getBoilerTier(node).isMultiblock()) {
+        if (CoreModelTypes.BoilerTier.getBoilerTier(node).isMultiblock) {
             int throttle = node.getBoilerThrottle();
             String title = "§e⚡ " + tr("gui.gtcalcboard.boiler_throttle") + ":";
             int minusX = x + dialogW - 250 + Minecraft.getInstance().font.width(title) + 6;
@@ -203,7 +203,7 @@ public class CompatGregtechGuiHeader {
         for (int i = 0; i < tiers.length; i++) {
             if (in(mouseX, mouseY, x + 10 + i * 74, y + 44, 70, 16)) {
                 node.setMachineIcon(tiers[i].getDefaultIcon(node.isLiquidBoilerRecipe()));
-                node.setMultiblock(tiers[i].isMultiblock());
+                node.setMultiblock(tiers[i].isMultiblock);
                 return true;
             }
         }
@@ -267,7 +267,7 @@ public class CompatGregtechGuiHeader {
             if (!inRow || (i = chipAt(widths(font, controllerLabels(ws), fusion ? 68 : 64, 12), x, vMouseX)) < 0) return false;
             if (fusion) {
                 node.setMachineIcon(ws.get(i));
-                CoreModelTypes.Voltage tier = CompatGregtech.extractVoltageTierFromIcon(ws.get(i));
+                CoreModelTypes.Voltage tier = CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(ws.get(i));
                 if (tier != null) node.setTargetTier(tier);
             } else {
                 applyControllerSelection(dialog, node, ws.get(i), parent);
@@ -330,7 +330,7 @@ public class CompatGregtechGuiHeader {
         if (CompatGregtechCombustion.isCombustionEngine(node)) return false;
         if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()
                 && cycleTurbinePart(node, x, y, mouseX, mouseY, delta > 0 ? 1 : -1)) {
-            dialog.getParent().markSummaryDirty();
+            dialog.parent.markSummaryDirty();
             playClick();
             return true;
         }
@@ -366,11 +366,11 @@ public class CompatGregtechGuiHeader {
         node.setMachineIcon(ws);
         node.setThreadingActive(threading);
         if (!supportsParallelHatch(node)) {
-            node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.PARALLEL);
+            node.getAddons().removeIf(a -> a.category == CoreCatalogAddon.Category.PARALLEL);
             node.setParallel(1);
-            if (dialog.getSelectedCategory() == CoreCatalogAddon.Category.PARALLEL) dialog.setSelectedCategory(null);
+            if (dialog.selectedCategory == CoreCatalogAddon.Category.PARALLEL) dialog.setSelectedCategory(null);
         }
-        if (!threading && dialog.getSelectedCategory() == CoreCatalogAddon.Category.THREADING) dialog.setSelectedCategory(null);
+        if (!threading && dialog.selectedCategory == CoreCatalogAddon.Category.THREADING) dialog.setSelectedCategory(null);
         parent.markSummaryDirty();
         playClick();
     }

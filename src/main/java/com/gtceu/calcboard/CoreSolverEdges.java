@@ -39,7 +39,7 @@ public final class CoreSolverEdges {
     ) {
         public double getInputRate(CoreModelNode node, int inIdx) {
             if (node == null || inIdx < 0) return 0.0;
-            double[] rates = inputRates.get(node.getId());
+            double[] rates = inputRates.get(node.id);
             if (rates != null && inIdx < rates.length) {
                 return rates[inIdx];
             }
@@ -48,7 +48,7 @@ public final class CoreSolverEdges {
 
         public double getOutputRate(CoreModelNode node, int outIdx) {
             if (node == null || outIdx < 0) return 0.0;
-            double[] rates = outputRates.get(node.getId());
+            double[] rates = outputRates.get(node.id);
             if (rates != null && outIdx < rates.length) {
                 return rates[outIdx];
             }
@@ -90,8 +90,8 @@ public final class CoreSolverEdges {
         Map<CoreModelGraph.PortKey, List<CoreModelGraph.ConnectionEdge>> inPortEdges = new HashMap<>();
         Map<CoreModelGraph.PortKey, List<CoreModelGraph.ConnectionEdge>> outPortEdges = new HashMap<>();
         for (CoreModelNode n : graph.getNodes()) {
-            inEdges.put(n.getId(), new ArrayList<>());
-            outEdges.put(n.getId(), new ArrayList<>());
+            inEdges.put(n.id, new ArrayList<>());
+            outEdges.put(n.id, new ArrayList<>());
         }
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             List<CoreModelGraph.ConnectionEdge> ins = inEdges.get(edge.toNodeId());
@@ -115,20 +115,20 @@ public final class CoreSolverEdges {
         Map<String, double[]> inRates = new HashMap<>(graph.getNodes().size() * 2);
         Map<String, double[]> outRates = new HashMap<>(graph.getNodes().size() * 2);
         for (CoreModelNode node : graph.getNodes()) {
-            if (node == null || node.isReroute()) continue;
-            int inCount = node.getInputs().size();
+            if (node == null || node.isJunction()) continue;
+            int inCount = node.inputs.size();
             double[] ins = new double[inCount];
             for (int i = 0; i < inCount; i++) {
                 ins[i] = node.getInputSlotRate(i, false);
             }
-            inRates.put(node.getId(), ins);
+            inRates.put(node.id, ins);
 
-            int outCount = node.getOutputs().size();
+            int outCount = node.outputs.size();
             double[] outs = new double[outCount];
             for (int i = 0; i < outCount; i++) {
                 outs[i] = node.getOutputSlotRate(i, false);
             }
-            outRates.put(node.getId(), outs);
+            outRates.put(node.id, outs);
         }
         return new CachedPortRates(inRates, outRates);
     }
@@ -163,7 +163,7 @@ public final class CoreSolverEdges {
 
         List<CoreModelGraph.ConnectionEdge> outEdges = new ArrayList<>();
         if (graph != null) {
-            outEdges.addAll(collectOutgoingEdgesForPort(graph, producer.getId(), outputIndex, context != null ? context.edgeIndex() : null));
+            outEdges.addAll(collectOutgoingEdgesForPort(graph, producer.id, outputIndex, context != null ? context.edgeIndex() : null));
         }
         if (extraEdges != null) {
             outEdges.addAll(extraEdges);
@@ -180,7 +180,7 @@ public final class CoreSolverEdges {
             return allocations;
         }
 
-        CoreModelTypes.SplitMode splitMode = (producer != null && producer.isReroute())
+        CoreModelTypes.SplitMode splitMode = (producer != null && producer.isJunction())
                 ? producer.getJunctionSplitMode()
                 : CoreModelTypes.SplitMode.PROPORTIONAL;
         if (splitMode == null) {
@@ -252,7 +252,7 @@ public final class CoreSolverEdges {
             double demand = Math.max(0.0, entry.getValue());
             double limit = target.hasFixedLimit() ? Math.min(demand, target.fixedLimit()) : 0.0;
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(
-                    producerNode.getId(),
+                    producerNode.id,
                     0,
                     "__cross_page__:" + target.targetPageId(),
                     0,
@@ -907,7 +907,7 @@ public final class CoreSolverEdges {
     private static boolean isFixedCappedConsumer(CoreModelGraph graph, CoreModelNode consumer) {
         if (consumer == null || !consumer.isFixedDrain()) return false;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(consumer.getId())) {
+            if (edge.fromNodeId().equals(consumer.id)) {
                 return false;
             }
         }
@@ -941,7 +941,7 @@ public final class CoreSolverEdges {
     ) {
         if (graph == null || targetEdge == null) return 0.0;
         CoreModelNode producer = graph.findNodeById(targetEdge.fromNodeId());
-        if (producer == null || targetEdge.outputIndex() < 0 || (!producer.isReroute() && targetEdge.outputIndex() >= producer.getOutputs().size())) {
+        if (producer == null || targetEdge.outputIndex() < 0 || (!producer.isJunction() && targetEdge.outputIndex() >= producer.outputs.size())) {
             return 0.0;
         }
         double prodActualRate = getEffectiveProducerOutputRate(graph, producer, targetEdge.outputIndex(), effMap, visited, context);
@@ -951,14 +951,14 @@ public final class CoreSolverEdges {
 
         CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : null;
         List<CoreModelGraph.ConnectionEdge> outEdges = edgeIndex != null
-                ? edgeIndex.getOutPortEdges(producer.getId(), targetEdge.outputIndex())
-                : collectOutgoingEdgesForPort(graph, producer.getId(), targetEdge.outputIndex(), null);
+                ? edgeIndex.getOutPortEdges(producer.id, targetEdge.outputIndex())
+                : collectOutgoingEdgesForPort(graph, producer.id, targetEdge.outputIndex(), null);
 
         String srcPageId = CoreSolverWorkspace.findPageIdForGraph(graph);
-        List<CoreSolverWorkspace.InterPageLink> activeLinks = (srcPageId != null && producer.isReroute())
-                ? CoreSolverWorkspace.getLinksForSource(srcPageId, producer.getId())
+        List<CoreSolverWorkspace.InterPageLink> activeLinks = (srcPageId != null && producer.isJunction())
+                ? CoreSolverWorkspace.getLinksForSource(srcPageId, producer.id)
                 : Collections.emptyList();
-        boolean hasVirtualTargets = producer.isReroute() && (!producer.getExportTargets().isEmpty() || !activeLinks.isEmpty());
+        boolean hasVirtualTargets = producer.isJunction() && (!producer.getExportTargets().isEmpty() || !activeLinks.isEmpty());
         if (outEdges.size() == 1 && !outEdges.get(0).hasFixedLimit() && !hasVirtualTargets) {
             return prodActualRate;
         }
@@ -984,7 +984,7 @@ public final class CoreSolverEdges {
             Map<CoreModelGraph.ConnectionEdge, Double> extraDemands,
             List<CoreSolverWorkspace.InterPageLink> activeLinks
     ) {
-        CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.getLastResult();
+        CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
         String srcPageId = CoreSolverWorkspace.findPageIdForGraph(graph);
         Set<String> processedPages = new HashSet<>();
 
@@ -992,14 +992,14 @@ public final class CoreSolverEdges {
             processedPages.add(target.targetPageId());
             int pri = target.priority();
             CoreStoragePages.Page dstPage = CoreSolverWorkspace.getPage(target.targetPageId());
-            if (dstPage != null && dstPage.getGraph() != null) {
-                CoreModelNode consumer = CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producer.getId());
+            if (dstPage != null && dstPage.graph != null) {
+                CoreModelNode consumer = CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producer.id);
                 if (consumer != null) {
-                    pri = Math.max(pri, CoreSolverWorkspace.getOutgoingMaxPriority(dstPage.getGraph(), consumer));
+                    pri = Math.max(pri, CoreSolverWorkspace.getOutgoingMaxPriority(dstPage.graph, consumer));
                 }
             }
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(
-                    producer.getId(),
+                    producer.id,
                     0,
                     "__cross_page__:" + target.targetPageId(),
                     0,
@@ -1008,16 +1008,16 @@ public final class CoreSolverEdges {
                     1.0
             );
             extraEdges.add(edge);
-            double demand = resolveVirtualTargetDemand(flowResult, srcPageId, producer.getId(), target);
+            double demand = resolveVirtualTargetDemand(flowResult, srcPageId, producer.id, target);
             extraDemands.put(edge, demand);
         }
 
         for (CoreSolverWorkspace.InterPageLink link : activeLinks) {
             if (processedPages.contains(link.targetPageId())) continue;
             processedPages.add(link.targetPageId());
-            double demand = resolveLinkTargetDemand(flowResult, srcPageId, producer.getId(), link);
+            double demand = resolveLinkTargetDemand(flowResult, srcPageId, producer.id, link);
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(
-                    producer.getId(),
+                    producer.id,
                     0,
                     "__cross_page__:" + link.targetPageId(),
                     0,
@@ -1037,15 +1037,15 @@ public final class CoreSolverEdges {
             CoreSolverWorkspace.InterPageLink link
     ) {
         CoreStoragePages.Page dstPage = CoreSolverWorkspace.getPage(link.targetPageId());
-        if (dstPage == null || dstPage.getGraph() == null) return 0.0;
+        if (dstPage == null || dstPage.graph == null) return 0.0;
         CoreModelNode consumer = (link.targetNodeId() != null && !link.targetNodeId().isBlank())
-                ? dstPage.getGraph().findNodeById(link.targetNodeId())
+                ? dstPage.graph.findNodeById(link.targetNodeId())
                 : CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producerId);
         if (consumer == null) return 0.0;
-        if (flowResult != null && flowResult.getDemandRate(consumer.getId()) > 0.0001) {
-            return flowResult.getDemandRate(consumer.getId());
+        if (flowResult != null && flowResult.getDemandRate(consumer.id) > 0.0001) {
+            return flowResult.getDemandRate(consumer.id);
         }
-        return getConnectedConsumerDemand(dstPage.getGraph(), consumer, 0);
+        return getConnectedConsumerDemand(dstPage.graph, consumer, 0);
     }
 
     private static double resolveVirtualTargetDemand(
@@ -1058,10 +1058,10 @@ public final class CoreSolverEdges {
         if (dstPage == null) return target.hasFixedLimit() ? target.fixedLimit() : 0.0;
         CoreModelNode consumer = CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producerId);
         if (consumer == null) return target.hasFixedLimit() ? target.fixedLimit() : 0.0;
-        if (flowResult != null && flowResult.getDemandRate(consumer.getId()) > 0.0001) {
-            return flowResult.getDemandRate(consumer.getId());
+        if (flowResult != null && flowResult.getDemandRate(consumer.id) > 0.0001) {
+            return flowResult.getDemandRate(consumer.id);
         }
-        return getConnectedConsumerDemand(dstPage.getGraph(), consumer, 0);
+        return getConnectedConsumerDemand(dstPage.graph, consumer, 0);
     }
 
     public static double getEffectiveProducerOutputRate(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
@@ -1095,12 +1095,12 @@ public final class CoreSolverEdges {
             Set<String> visited,
             SolverContext context
     ) {
-        if (graph == null || producer == null || outputIndex < 0 || (!producer.isReroute() && outputIndex >= producer.getOutputs().size())) return 0.0;
-        if (!visited.add(producer.getId())) return 0.0;
+        if (graph == null || producer == null || outputIndex < 0 || (!producer.isJunction() && outputIndex >= producer.outputs.size())) return 0.0;
+        if (!visited.add(producer.id)) return 0.0;
 
         try {
-            if (!producer.isReroute()) {
-                double prodEff = effMap != null ? effMap.getOrDefault(producer.getId(), producer.getEfficiency()) : producer.getEfficiency();
+            if (!producer.isJunction()) {
+                double prodEff = effMap != null ? effMap.getOrDefault(producer.id, producer.getEfficiency()) : producer.getEfficiency();
                 double prodNominalRate = context != null ? context.getOutputRate(producer, outputIndex) : producer.getOutputSlotRate(outputIndex, false);
                 return prodNominalRate * prodEff;
             }
@@ -1108,10 +1108,10 @@ public final class CoreSolverEdges {
             boolean hasIncoming = false;
             double incomingSupply = 0.0;
             List<CoreModelGraph.ConnectionEdge> inCandidates = context != null
-                    ? context.getInEdges(producer.getId())
+                    ? context.getInEdges(producer.id)
                     : graph.getConnections();
             for (CoreModelGraph.ConnectionEdge inEdge : inCandidates) {
-                if (inEdge.toNodeId().equals(producer.getId()) && inEdge.inputIndex() == 0) {
+                if (inEdge.toNodeId().equals(producer.id) && inEdge.inputIndex() == 0) {
                     hasIncoming = true;
                     incomingSupply += getEdgeAllocatedFlow(graph, inEdge, effMap, visited, context);
                 }
@@ -1135,7 +1135,7 @@ public final class CoreSolverEdges {
 
             return incomingSupply;
         } finally {
-            visited.remove(producer.getId());
+            visited.remove(producer.id);
         }
     }
 
@@ -1148,10 +1148,10 @@ public final class CoreSolverEdges {
     ) {
         double totalPortDemand = 0.0;
         List<CoreModelGraph.ConnectionEdge> outCandidates = context != null
-                ? context.getOutEdges(producer.getId())
+                ? context.getOutEdges(producer.id)
                 : graph.getConnections();
         for (CoreModelGraph.ConnectionEdge outEdge : outCandidates) {
-            if (outEdge.fromNodeId().equals(producer.getId()) && outEdge.outputIndex() == outputIndex) {
+            if (outEdge.fromNodeId().equals(producer.id) && outEdge.outputIndex() == outputIndex) {
                 CoreModelNode c = graph.findNodeById(outEdge.toNodeId());
                 totalPortDemand += getConnectedConsumerDemand(graph, c, outEdge.inputIndex(), effMap, context);
             }
@@ -1180,23 +1180,23 @@ public final class CoreSolverEdges {
             Set<String> visited
     ) {
         if (consumer == null || consumer.isVoidSink()) return 0.0;
-        if (!visited.add(consumer.getId())) return 0.0;
+        if (!visited.add(consumer.id)) return 0.0;
         try {
-            if (consumer.isReroute()) {
+            if (consumer.isJunction()) {
                 double drain = consumer.isFixedDrain() ? consumer.getExternalDrainRate() : 0.0;
                 double downstream = calculateTotalRerouteOutputDemand(graph, consumer, effMap, context, visited);
                 return drain + downstream;
             }
-            if (inputIndex < consumer.getInputs().size()) {
+            if (inputIndex < consumer.inputs.size()) {
                 double nominalRate = context != null ? context.getInputRate(consumer, inputIndex) : consumer.getInputSlotRate(inputIndex, false);
-                if (effMap != null && effMap.containsKey(consumer.getId())) {
-                    return nominalRate * effMap.get(consumer.getId());
+                if (effMap != null && effMap.containsKey(consumer.id)) {
+                    return nominalRate * effMap.get(consumer.id);
                 }
                 return nominalRate * consumer.getEfficiency();
             }
             return 0.0;
         } finally {
-            visited.remove(consumer.getId());
+            visited.remove(consumer.id);
         }
     }
 
@@ -1209,14 +1209,14 @@ public final class CoreSolverEdges {
     ) {
         double total = 0.0;
         List<CoreModelGraph.ConnectionEdge> outCandidates = context != null
-                ? context.getOutEdges(rerouteNode.getId())
+                ? context.getOutEdges(rerouteNode.id)
                 : graph.getConnections();
         for (CoreModelGraph.ConnectionEdge edge : outCandidates) {
-            if (edge.fromNodeId().equals(rerouteNode.getId()) && edge.outputIndex() == 0) {
+            if (edge.fromNodeId().equals(rerouteNode.id) && edge.outputIndex() == 0) {
                 CoreModelNode target = graph.findNodeById(edge.toNodeId());
                 if (target != null) {
                     double targetDemand = getConnectedConsumerDemand(graph, target, edge.inputIndex(), effMap, context, visited);
-                    int inDegree = countTargetInDegree(graph, target.getId(), edge.inputIndex(), context);
+                    int inDegree = countTargetInDegree(graph, target.id, edge.inputIndex(), context);
                     total += targetDemand / Math.max(1, inDegree);
                 }
             }

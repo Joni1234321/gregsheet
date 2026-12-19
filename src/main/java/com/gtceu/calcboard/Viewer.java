@@ -76,10 +76,10 @@ public final class Viewer {
 
     /** Adds a node from a recipe viewer to the active page at {@code pos}, set up like a node from search. */
     static void addNodeToActivePage(CoreModelNode node, double[] pos) {
-        node.setPosX(pos[0]);
-        node.setPosY(pos[1]);
-        ClientGuiActions.Provisioning.provision(node, CoreStorage.getInstance().getActivePage());
-        CoreStorage.getInstance().getActiveGraph().addNode(node);
+        node.posX = pos[0];
+        node.posY = pos[1];
+        ClientGuiActions.Provisioning.provision(node, CoreStorage.getInstance().pageManager.getActivePage());
+        CoreStorage.getInstance().pageManager.getActiveGraph().addNode(node);
     }
 
     /** "Recipe added" notice and sound; refreshes the board if it is open, else opens it when asked. */
@@ -98,9 +98,9 @@ public final class Viewer {
     /** Search row icon for a recipe already turned into a board node: first input, arrow, outputs. */
     static int renderNodeRowIcon(GuiGraphics graphics, Font font, CoreModelNode rn, int listX, int rowY,
                                  ResourceLocation matchedId, String matchedName) {
-        return renderRowIcon(graphics, font, listX, rowY, rn.getInputs().isEmpty() ? null : rn.getInputs().get(0),
-                rn.isGenerator(), rn.getOutputs(),
-                s -> (matchedId != null && matchedId.equals(s.getId())) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())),
+        return renderRowIcon(graphics, font, listX, rowY, rn.inputs.isEmpty() ? null : rn.inputs.get(0),
+                rn.isGenerator(), rn.outputs,
+                s -> (matchedId != null && matchedId.equals(s.id)) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())),
                 (s, x) -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8));
     }
 
@@ -249,7 +249,7 @@ public final class Viewer {
         public CoreModelNode convertToNode(Object viewerRecipe) {
             if (!(viewerRecipe instanceof CoreModelNode rn)) return null;
             CoreModelNode copy = rn.copy();
-            CoreModelPresets.getInstance().applyPresetIfPresent(copy);
+            CoreModelPresets.INSTANCE.applyPresetIfPresent(copy);
             return copy;
         }
 

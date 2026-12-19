@@ -199,7 +199,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
         } else if (e.isSteam()) {
             badges.add(new MachineBadge("♨ " + tr("gui.gtcalcboard.steam_badge"), 0xFFFFBB66, 0xFF3A2814, 0xFF7A4E1B));
         } else if (e.tier() != null) {
-            badges.add(new MachineBadge(e.tier().getName(), 0, 0, 0, e.tier()));
+            badges.add(new MachineBadge(e.tier().name, 0, 0, 0, e.tier()));
         }
         if (e.isCoil()) badges.add(new MachineBadge("♨ Coil", 0xFFFF9944, 0xFF3D2314, 0xFF8A481B));
         if (e.supportsThroughputBoosting()) badges.add(new MachineBadge("⚡ " + tr("gui.gtcalcboard.throughput_boosting_badge"), 0xFF88FFDD, 0xFF142E28, 0xFF2A7865));
@@ -249,7 +249,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
         g.renderOutline(dialogX + 1, dialogY + 1, DIALOG_WIDTH - 2, DIALOG_HEIGHT - 2, 0xFF1B2332);
 
         g.drawString(font, "§b🏛 " + tr("gui.gtcalcboard.machine_selector.title"), dialogX + 12, dialogY + 10, 0xFFFFFFFF, false);
-        String nodeSub = "§7" + Component.translatable("gui.gtcalcboard.machine_selector.for_node", node.getName()).getString();
+        String nodeSub = "§7" + Component.translatable("gui.gtcalcboard.machine_selector.for_node", node.name).getString();
         g.drawString(font, nodeSub, dialogX + 12, dialogY + 13 + font.lineHeight, 0xFF8FA0BA, false);
 
         int closeX = dialogX + CLOSE_X, closeY = dialogY + CLOSE_Y;
@@ -282,7 +282,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
                     && mouseY >= listY && mouseY <= listY + LIST_H;
             if (hov) hoveredEntry = entry;
 
-            boolean isGlowing = ClientTutorial.getInstance().isMachineSelectorRowGlowing(entry.id());
+            boolean isGlowing = ClientTutorial.INSTANCE.isMachineSelectorRowGlowing(entry.id());
             int bg = isGlowing ? ClientTutorial.getGlowBgColor(entry.isCurrent() ? 0xFF1C3A2A : 0xFF26334D)
                     : (entry.isCurrent() ? 0xFF1C3A2A : (hov ? 0xFF26334D : ((i % 2 == 0) ? 0xFF131A26 : 0xFF101622)));
             int border = isGlowing ? ClientTutorial.getGlowBorderColor(0xFFFFD700)
@@ -321,7 +321,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
         }
 
         g.pose().popPose();
-        ClientGui.Scissor.disableScissor(g);
+        g.disableScissor();
 
         if (maxScrollY > 0) {
             int scrollbarX = listX + LIST_W - 6;
@@ -344,7 +344,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
     }
 
     private void select(MachineEntry selected) {
-        parent.switchMachineWorkstation(node, selected.id(), selected.displayName());
+        parent.actionHandler.switchMachineWorkstation(node, selected.id(), selected.displayName());
         playClick(1.1F);
         close();
     }

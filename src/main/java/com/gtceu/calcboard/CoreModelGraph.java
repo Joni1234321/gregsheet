@@ -19,13 +19,13 @@ public class CoreModelGraph {
     private final Map<String, CoreModelNode> nodeMap = new HashMap<>();
     private final Map<PortKey, CoreSolver.PortFlowStats> portStatsCache = new HashMap<>();
     private final AtomicReference<Snapshot> currentSnapshot = new AtomicReference<>(Snapshot.EMPTY);
-    private CoreSolverSummary.Balance cachedSummary = null;
+    public CoreSolverSummary.Balance cachedSummary = null;
     private boolean summaryDirty = true;
 
     public Snapshot captureSnapshot() {
         Map<String, CoreModelRoles.CalcSnapshot> map = new HashMap<>();
         for (CoreModelNode node : nodes) {
-            if (node.getRole() != null) map.put(node.getId(), node.getRole().captureSnapshot(this));
+            if (node.role != null) map.put(node.id, node.role.captureSnapshot(this));
         }
         Snapshot snapshot = new Snapshot(map, System.currentTimeMillis());
         currentSnapshot.set(snapshot);
@@ -42,7 +42,7 @@ public class CoreModelGraph {
     public void invalidatePortStatsCache() {
         portStatsCache.clear();
         markSummaryDirty();
-        nodes.forEach(CoreModelNode::markOperationalDirty);
+        nodes.forEach(n -> n.role.markDirty());
         frames.forEach(CoreModelBox::invalidateFoldedPortCache);
     }
 
@@ -53,10 +53,6 @@ public class CoreModelGraph {
 
     public boolean isSummaryDirty() {
         return summaryDirty || cachedSummary == null;
-    }
-
-    public CoreSolverSummary.Balance getCachedSummary() {
-        return cachedSummary;
     }
 
     public void setCachedSummary(CoreSolverSummary.Balance cachedSummary) {
@@ -150,7 +146,7 @@ public class CoreModelGraph {
 
     public CoreModelBox.Note findStickyNoteById(String id) {
         for (CoreModelBox.Note n : stickyNotes) {
-            if (n.getId().equals(id)) return n;
+            if (n.id.equals(id)) return n;
         }
         return null;
     }
@@ -161,8 +157,8 @@ public class CoreModelGraph {
 
     public void removeFrame(CoreModelBox frame) {
         if (frame == null) return;
-        if (frame.isCompoundFrame() && frame.getCompoundGroupId() != null && !frame.getCompoundGroupId().isEmpty()) {
-            deleteCompoundGroup(frame.getCompoundGroupId());
+        if (frame.isCompoundFrame && frame.compoundGroupId != null && !frame.compoundGroupId.isEmpty()) {
+            deleteCompoundGroup(frame.compoundGroupId);
         } else {
             frames.remove(frame);
         }
@@ -170,17 +166,17 @@ public class CoreModelGraph {
 
     public CoreModelBox findFrameById(String id) {
         for (CoreModelBox f : frames) {
-            if (f.getId().equals(id)) return f;
+            if (f.id.equals(id)) return f;
         }
         return null;
     }
 
     public CoreModelBox findFrameEnclosingNode(CoreModelNode node) {
         if (node == null) return null;
-        double cx = node.getPosX() + node.getCardWidth() / 2.0;
-        double cy = node.getPosY() + node.getDisplayHeight() / 2.0;
+        double cx = node.posX + node.getCardWidth() / 2.0;
+        double cy = node.posY + node.getDisplayHeight() / 2.0;
         for (CoreModelBox frame : frames) {
-            if (frame.containsNode(node.getId()) || frame.isPointInside(cx, cy)) return frame;
+            if (frame.containsNode(node.id) || frame.isPointInside(cx, cy)) return frame;
         }
         return null;
     }
@@ -202,7 +198,7 @@ public class CoreModelGraph {
     }
 
     public CoreModelBox getEmbeddedFrameForNode(String nodeId) {
-        return frameHolding(nodeId, f -> f.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL);
+        return frameHolding(nodeId, f -> f.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL);
     }
 
     public boolean isNodeInEmbeddedPanel(String nodeId) {
@@ -215,14 +211,14 @@ public class CoreModelGraph {
 
     public boolean isNodeInSharedMachineFrame(CoreModelNode node) {
         CoreModelBox frame = findFrameEnclosingNode(node);
-        return frame != null && frame.isSharedMachineFrame();
+        return frame != null && frame.isSharedMachineFrame;
     }
 
     public void addNode(CoreModelNode node) {
         if (node == null) return;
         node.setParentGraph(this);
         nodes.add(node);
-        nodeMap.put(node.getId(), node);
+        nodeMap.put(node.id, node);
         if (node.isCompoundNode()) findCompoundSiblingNodes(node.getCompoundGroupId()).forEach(CoreModelNode::markOverclockDirty);
         invalidatePortStatsCache();
     }
@@ -238,10 +234,10 @@ public class CoreModelGraph {
             return;
         }
         nodes.remove(node);
-        nodeMap.remove(node.getId());
+        nodeMap.remove(node.id);
         node.setParentGraph(null);
-        connections.removeIf(edge -> edge.fromNodeId.equals(node.getId()) || edge.toNodeId.equals(node.getId()));
-        for (CoreModelBox f : frames) f.removeNode(node.getId());
+        connections.removeIf(edge -> edge.fromNodeId.equals(node.id) || edge.toNodeId.equals(node.id));
+        for (CoreModelBox f : frames) f.removeNode(node.id);
         invalidatePortStatsCache();
     }
 
@@ -264,7 +260,7 @@ public class CoreModelGraph {
     public CoreModelBox findCompoundFrame(String compoundGroupId) {
         if (compoundGroupId == null || compoundGroupId.isEmpty()) return null;
         for (CoreModelBox f : frames) {
-            if (f.isCompoundFrame() && compoundGroupId.equals(f.getCompoundGroupId())) {
+            if (f.isCompoundFrame && compoundGroupId.equals(f.compoundGroupId)) {
                 return f;
             }
         }
@@ -276,15 +272,15 @@ public class CoreModelGraph {
         List<CoreModelNode> siblings = findCompoundSiblingNodes(compoundGroupId);
         Set<String> siblingIds = new HashSet<>();
         for (CoreModelNode n : siblings) {
-            siblingIds.add(n.getId());
+            siblingIds.add(n.id);
             nodes.remove(n);
-            nodeMap.remove(n.getId());
+            nodeMap.remove(n.id);
             n.setParentGraph(null);
         }
 
         connections.removeIf(edge -> siblingIds.contains(edge.fromNodeId) || siblingIds.contains(edge.toNodeId));
 
-        frames.removeIf(f -> f.isCompoundFrame() && compoundGroupId.equals(f.getCompoundGroupId()));
+        frames.removeIf(f -> f.isCompoundFrame && compoundGroupId.equals(f.compoundGroupId));
         for (CoreModelBox f : frames) siblingIds.forEach(f::removeNode);
         invalidatePortStatsCache();
     }
@@ -294,8 +290,8 @@ public class CoreModelGraph {
     public void markCompoundGroupRolesDirty(String compoundGroupId) {
         if (compoundGroupId == null || compoundGroupId.isEmpty()) return;
         for (CoreModelNode n : nodes) {
-            if (compoundGroupId.equals(n.getCompoundGroupId()) && n.getRole() != null) {
-                n.getRole().markDirty();
+            if (compoundGroupId.equals(n.getCompoundGroupId()) && n.role != null) {
+                n.role.markDirty();
             }
         }
     }
@@ -307,11 +303,11 @@ public class CoreModelGraph {
         syncingCompound = true;
         try {
             for (CoreModelNode sibling : siblings) {
-                if (!sibling.getId().equals(sourceNode.getId())) syncSingleCompoundSibling(sourceNode, sibling, groupId);
+                if (!sibling.id.equals(sourceNode.id)) syncSingleCompoundSibling(sourceNode, sibling, groupId);
             }
             for (CoreModelNode sibling : siblings) {
                 sibling.markOverclockDirty();
-                sibling.markOperationalDirty();
+                sibling.role.markDirty();
                 sibling.syncProjectedPorts();
             }
         } finally {
@@ -333,7 +329,7 @@ public class CoreModelGraph {
         for (CoreCatalogAddon addon : sourceNode.getAddons()) {
             if (addon != null) sibling.getAddons().add(addon.copy());
         }
-        sibling.getProperties().copyFrom(sourceNode.getProperties());
+        sibling.properties.copyFrom(sourceNode.properties);
         sibling.setCompoundMetadata(groupId, sibLayerIndex, sibTotalLayers, sibMasterId);
 
         sibling.setMachineCount(sourceNode.getMachineCount());
@@ -350,7 +346,7 @@ public class CoreModelGraph {
         int totalLayers = Math.max(siblings.size(), siblings.get(0).getCompoundTotalLayers());
         int nextIdx = 1;
         for (CoreModelNode sibling : siblings) {
-            int assignedIdx = sibling.getId().equals(masterId) ? 0 : nextIdx++;
+            int assignedIdx = sibling.id.equals(masterId) ? 0 : nextIdx++;
             sibling.setCompoundMetadata(groupId, assignedIdx, totalLayers, masterId);
         }
     }
@@ -369,11 +365,11 @@ public class CoreModelGraph {
     private String resolveCompoundMasterId(List<CoreModelNode> siblings) {
         for (CoreModelNode sibling : siblings) {
             String masterId = sibling.getCompoundMasterNodeId();
-            if (!masterId.isEmpty() && sibling.getId().equals(masterId)) {
+            if (!masterId.isEmpty() && sibling.id.equals(masterId)) {
                 return masterId;
             }
         }
-        return siblings.get(0).getId();
+        return siblings.get(0).id;
     }
 
 
@@ -384,7 +380,7 @@ public class CoreModelGraph {
         if (cached != null) return cached;
         // The map can miss nodes added straight to the list.
         for (CoreModelNode n : nodes) {
-            if (n.getId().equals(id)) {
+            if (n.id.equals(id)) {
                 nodeMap.put(id, n);
                 return n;
             }
@@ -392,20 +388,16 @@ public class CoreModelGraph {
         return null;
     }
 
-    public CoreModelNode getNode(String id) {
-        return findNodeById(id);
-    }
-
     public CoreModelNode findBaseNode() {
         for (CoreModelNode n : nodes) {
-            if (n.isBaseNode()) return n;
+            if (n.isBaseNode) return n;
         }
         return null;
     }
 
     public void setBaseNode(CoreModelNode target) {
         for (CoreModelNode n : nodes) {
-            n.setBaseNode(n == target);
+            n.isBaseNode = n == target;
         }
     }
 
@@ -493,21 +485,21 @@ public class CoreModelGraph {
             CoreModelNode from = findNodeById(edge.fromNodeId());
             CoreModelNode to = findNodeById(edge.toNodeId());
             if (from == null || to == null) return true;
-            if (edge.outputIndex() < 0 || (!from.isReroute() && edge.outputIndex() >= from.getOutputs().size())) return true;
-            if (edge.inputIndex() < 0 || (!to.isReroute() && edge.inputIndex() >= to.getInputs().size())) return true;
+            if (edge.outputIndex() < 0 || (!from.isJunction() && edge.outputIndex() >= from.outputs.size())) return true;
+            if (edge.inputIndex() < 0 || (!to.isJunction() && edge.inputIndex() >= to.inputs.size())) return true;
 
-            CoreModelRecipe.Stack outStack = from.isReroute()
-                    ? (from.getOutputs().isEmpty() ? null : from.getOutputs().get(0))
-                    : from.getOutputs().get(edge.outputIndex());
-            CoreModelRecipe.Stack inStack = to.isReroute()
-                    ? (to.getInputs().isEmpty() ? null : to.getInputs().get(0))
-                    : to.getInputs().get(edge.inputIndex());
+            CoreModelRecipe.Stack outStack = from.isJunction()
+                    ? (from.outputs.isEmpty() ? null : from.outputs.get(0))
+                    : from.outputs.get(edge.outputIndex());
+            CoreModelRecipe.Stack inStack = to.isJunction()
+                    ? (to.inputs.isEmpty() ? null : to.inputs.get(0))
+                    : to.inputs.get(edge.inputIndex());
             // A junction with no ingredient yet keeps its wires.
-            if (outStack == null || inStack == null || outStack.getId() == null || inStack.getId() == null) {
-                return !from.isReroute() && !to.isReroute();
+            if (outStack == null || inStack == null || outStack.id == null || inStack.id == null) {
+                return !from.isJunction() && !to.isJunction();
             }
             if (outStack.isFluid() != inStack.isFluid()) return true;
-            return !(outStack.getId().equals(inStack.getId()) || outStack.matchesOrAlternative(inStack)
+            return !(outStack.id.equals(inStack.id) || outStack.matchesOrAlternative(inStack)
                     || inStack.matchesOrAlternative(outStack) || (outStack.isStressUnit() && inStack.isStressUnit()));
         });
     }
@@ -527,11 +519,9 @@ public class CoreModelGraph {
 
     // ---------------------------------------------------------------- solver calls
 
-    public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor) { return CoreSolver.autoRatioFromAnchor(this, anchor, true); }
-    public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor, boolean integerCounts) { return CoreSolver.autoRatioFromAnchor(this, anchor, integerCounts); }
-    public CoreSolverBalance.Result autoRatioHarmonized(CoreModelNode anchor) { return CoreSolver.autoRatioHarmonized(this, anchor); }
-    public CoreSolverBalance.Result autoRatioFractional(CoreModelNode anchor) { return CoreSolver.autoRatioFractional(this, anchor); }
-    public Map<String, Double> computeNodeEfficiencies() { return CoreSolver.computeNodeEfficiencies(this); }
+    public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor) { return CoreSolverBalance.autoRatioFromAnchor(this, anchor, true); }
+    public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor, boolean integerCounts) { return CoreSolverBalance.autoRatioFromAnchor(this, anchor, integerCounts); }
+    public Map<String, Double> computeNodeEfficiencies() { return CoreSolverEfficiency.computeNodeEfficiencies(this); }
 
     public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) {
         return cachedPortStats(node, true, inputIndex);
@@ -543,30 +533,28 @@ public class CoreModelGraph {
 
     private CoreSolver.PortFlowStats cachedPortStats(CoreModelNode node, boolean input, int index) {
         if (node == null) return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        PortKey key = new PortKey(node.getId(), input, index);
+        PortKey key = new PortKey(node.id, input, index);
         CoreSolver.PortFlowStats stats = portStatsCache.get(key);
         if (stats == null) {
-            stats = input ? CoreSolver.getInputPortStats(this, node, index) : CoreSolver.getOutputPortStats(this, node, index);
+            stats = input ? CoreSolverSummary.getInputPortStats(this, node, index) : CoreSolverSummary.getOutputPortStats(this, node, index);
             portStatsCache.put(key, stats);
         }
         return stats;
     }
 
     public CoreSolver.PortFlowStats getBatchInputPortStats(CoreModelNode node, int inputIndex) {
-        return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, false) : CoreSolver.getBatchInputPortStats(this, node, inputIndex);
+        return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, false) : CoreSolverSummary.getBatchInputPortStats(this, node, inputIndex);
     }
 
     public CoreSolver.PortFlowStats getBatchOutputPortStats(CoreModelNode node, int outputIndex) {
-        return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, false) : CoreSolver.getBatchOutputPortStats(this, node, outputIndex);
+        return node == null ? new CoreSolver.PortFlowStats(0, 0, 0, false) : CoreSolverSummary.getBatchOutputPortStats(this, node, outputIndex);
     }
 
     public CoreSolverSummary.Balance computeSummary() {
-        CoreSolverSummary.Balance summary = CoreSolver.computeSummary(this);
+        CoreSolverSummary.Balance summary = CoreSolverSummary.computeSummary(this);
         setCachedSummary(summary);
         return summary;
     }
-
-    public void optimizeMaxThroughput(boolean preferParallels, boolean integerCounts) { CoreSolver.optimizeMaxThroughput(this, preferParallels, integerCounts); }
 
     // ---------------------------------------------------------------- modules
 
@@ -575,7 +563,6 @@ public class CoreModelGraph {
     public CoreModelNode groupIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame) {
         return CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryFrame);
     }
-    public boolean expandModule(CoreModelNode moduleNode) { return CoreSolverModules.expandModule(this, moduleNode); }
 
     // ---------------------------------------------------------------- saving
 
@@ -630,7 +617,7 @@ public class CoreModelGraph {
             return null;
         }
         CoreModelGraph graph = new CoreModelGraph();
-        for (CoreModelNode n : nodes) graph.addNode(n.copy(n.getId(), visitedGraphs, depth));
+        for (CoreModelNode n : nodes) graph.addNode(n.copy(n.id, visitedGraphs, depth));
         graph.copyWiresAndBoxes(this);
         return graph;
     }
@@ -639,7 +626,7 @@ public class CoreModelGraph {
     public CoreHistoryCommands.SwitchRecipe switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate) {
         if (targetNode == null || newRecipeTemplate == null) return null;
 
-        String nodeId = targetNode.getId();
+        String nodeId = targetNode.id;
         Predicate<ConnectionEdge> touches = e -> e.fromNodeId().equals(nodeId) || e.toNodeId().equals(nodeId);
         var oldSnapshot = CoreHistoryCommands.SwitchRecipe.RecipeSnapshot.of(targetNode);
         List<ConnectionEdge> oldEdges = new ArrayList<>(connections.stream().filter(touches).toList());
@@ -653,12 +640,12 @@ public class CoreModelGraph {
         CoreModelRecipe.Spec incomingSpec = newRecipeTemplate.getBaseSpec();
         if (incomingSpec == null || (incomingSpec.baseInputs().isEmpty() && incomingSpec.baseOutputs().isEmpty())) {
             incomingSpec = CoreModelRecipe.Spec.of(
-                    targetNode.getId(),
+                    targetNode.id,
                     newRecipeTemplate.getRecipeCategoryId(),
                     newRecipeTemplate.getBaseDurationTicks(),
                     newRecipeTemplate.getBaseEUt(),
-                    newRecipeTemplate.getInputs(),
-                    newRecipeTemplate.getOutputs()
+                    newRecipeTemplate.inputs,
+                    newRecipeTemplate.outputs
             );
         }
         targetNode.setBaseSpec(incomingSpec);
@@ -674,7 +661,7 @@ public class CoreModelGraph {
             List<CoreModelRecipe.Stack> oldPorts = incoming ? oldSnapshot.inputs() : oldSnapshot.outputs();
             int oldIdx = incoming ? edge.inputIndex() : edge.outputIndex();
             if (oldIdx < 0 || oldIdx >= oldPorts.size()) continue;
-            int newIdx = findMatchingPortIndex(incoming ? targetNode.getInputs() : targetNode.getOutputs(), oldPorts.get(oldIdx));
+            int newIdx = findMatchingPortIndex(incoming ? targetNode.inputs : targetNode.outputs, oldPorts.get(oldIdx));
             if (newIdx < 0) continue;
             newEdges.add(incoming
                     ? new ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), nodeId, newIdx, edge.fixedFlowLimit(), edge.priority(), edge.weight())
@@ -690,10 +677,10 @@ public class CoreModelGraph {
     }
 
     private static int findMatchingPortIndex(List<CoreModelRecipe.Stack> ports, CoreModelRecipe.Stack target) {
-        if (ports == null || target == null || target.getId() == null) return -1;
+        if (ports == null || target == null || target.id == null) return -1;
         for (int i = 0; i < ports.size(); i++) {
             CoreModelRecipe.Stack p = ports.get(i);
-            if (p != null && p.getId() != null && p.getId().equals(target.getId()) && p.isFluid() == target.isFluid()) {
+            if (p != null && p.id != null && p.id.equals(target.id) && p.isFluid() == target.isFluid()) {
                 return i;
             }
         }
@@ -715,10 +702,6 @@ public class CoreModelGraph {
     public boolean setConnectionProperties(String fromNodeId, int outputIndex, String toNodeId, int inputIndex, double limit, int priority, double weight) {
         return replaceEdge(fromNodeId, outputIndex, toNodeId, inputIndex,
                 e -> new ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, limit, priority, weight));
-    }
-
-    public CoreModelNode findConnectedBufferNode(CoreModelNode consumer, int inputIndex) {
-        return CoreSolver.findConnectedBufferNode(this, consumer, inputIndex);
     }
 
     /** The calculation state of every node on a board. */

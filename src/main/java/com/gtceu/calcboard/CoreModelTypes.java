@@ -62,15 +62,12 @@ public final class CoreModelTypes {
         MANA("Mana/t"),
         NONE("-");             // crafting table, campfire and other unpowered recipes
 
-        private final String unitLabel;
+        public final String unitLabel;
 
         Energy(String unitLabel) {
             this.unitLabel = unitLabel;
         }
 
-        public String getUnitLabel() {
-            return unitLabel;
-        }
     }
 
     /** How a junction splits its flow over its outgoing wires. */
@@ -86,20 +83,12 @@ public final class CoreModelTypes {
         ALWAYS_MB("mB", "gui.gtcalcboard.config.fluid_unit.always_mb"),
         ALWAYS_B("B", "gui.gtcalcboard.config.fluid_unit.always_b");
 
-        private final String label;
-        private final String translationKey;
+        public final String label;
+        public final String translationKey;
 
         FluidUnit(String label, String translationKey) {
             this.label = label;
             this.translationKey = translationKey;
-        }
-
-        public String getLabel() {
-            return label;
-        }
-
-        public String getTranslationKey() {
-            return translationKey;
         }
 
         public FluidUnit next() {
@@ -116,16 +105,16 @@ public final class CoreModelTypes {
         LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, 0xFF55FFFF, ResourceLocation.tryParse("gtceu:titanium_large_boiler"), ResourceLocation.tryParse("gtceu:titanium_large_boiler"), true),
         LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, 0xFF5555FF, ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), true);
 
-        private final String displayName;
-        private final String formatCode;
+        public final String displayName;
+        public final String formatCode;
         private final double speedMultiplierSolid;
         private final double speedMultiplierLiquid;
         private final double steamRatePerSecSolid;
         private final double steamRatePerSecLiquid;
-        private final int color;
+        public final int color;
         private final ResourceLocation defaultSolidIcon;
         private final ResourceLocation defaultLiquidIcon;
-        private final boolean isMultiblock;
+        public final boolean isMultiblock;
 
         BoilerTier(String displayName, String formatCode,
                      double speedMultiplierSolid, double speedMultiplierLiquid,
@@ -141,14 +130,6 @@ public final class CoreModelTypes {
             this.defaultSolidIcon = defaultSolidIcon;
             this.defaultLiquidIcon = defaultLiquidIcon;
             this.isMultiblock = isMultiblock;
-        }
-
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        public String getFormatCode() {
-            return formatCode;
         }
 
         public double getSpeedMultiplier(boolean isLiquid) {
@@ -172,20 +153,12 @@ public final class CoreModelTypes {
             return isLiquid ? steamRatePerSecLiquid : steamRatePerSecSolid;
         }
 
-        public int getColor() {
-            return color;
-        }
-
         public ResourceLocation getDefaultIcon() {
             return defaultSolidIcon != null ? defaultSolidIcon : defaultLiquidIcon;
         }
 
         public ResourceLocation getDefaultIcon(boolean isLiquid) {
             return isLiquid ? defaultLiquidIcon : defaultSolidIcon;
-        }
-
-        public boolean isMultiblock() {
-            return isMultiblock;
         }
 
         private static final java.util.Map<ResourceLocation, BoilerTier> EXACT_MAP = new java.util.HashMap<>();
@@ -251,15 +224,15 @@ public final class CoreModelTypes {
             WEAVING
         }
 
-        private final ResourceLocation id;
-        private final String englishName;
-        private final Voltage tier;
-        private final Category category;
-        private final int general;
-        private final int speed;
-        private final int efficiency;
-        private final int parallels;
-        private final int threading;
+        public final ResourceLocation id;
+        public final String englishName;
+        public final Voltage tier;
+        public final Category category;
+        public final int general;
+        public final int speed;
+        public final int efficiency;
+        public final int parallels;
+        public final int threading;
 
         ThreadingHelix(String id, String englishName, Voltage tier, Category category,
                          int general, int speed, int efficiency, int parallels, int threading) {
@@ -274,48 +247,12 @@ public final class CoreModelTypes {
             this.threading = threading;
         }
 
-        public ResourceLocation getId() {
-            return id;
-        }
-
-        public String getEnglishName() {
-            return englishName;
-        }
-
         public Component getDisplayName() {
             try {
                 net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
                 if (item != null && item != net.minecraft.world.item.Items.AIR) return item.getDescription();
             } catch (Throwable ignored) {} // no registry in tests or without Star Technology
             return Component.translatable("gui.gtcalcboard.threading.helix." + name().toLowerCase(java.util.Locale.ROOT));
-        }
-
-        public Voltage getTier() {
-            return tier;
-        }
-
-        public Category getCategory() {
-            return category;
-        }
-
-        public int getGeneral() {
-            return general;
-        }
-
-        public int getSpeed() {
-            return speed;
-        }
-
-        public int getEfficiency() {
-            return efficiency;
-        }
-
-        public int getParallels() {
-            return parallels;
-        }
-
-        public int getThreading() {
-            return threading;
         }
 
         public static ThreadingHelix fromId(ResourceLocation id) {
@@ -353,32 +290,16 @@ public final class CoreModelTypes {
         OpV("OpV", 536870912L, 0xFF40E0D0, "§3"),
         MAX("MAX", 2147483647L, 0xFFFF0055, "§c");
 
-        private final String name;
-        private final long voltage;
-        private final int color;
-        private final String formatCode;
+        public final String name;
+        public final long voltage;
+        public final int color;
+        public final String formatCode;
 
         Voltage(String name, long voltage, int color, String formatCode) {
             this.name = name;
             this.voltage = voltage;
             this.color = color;
             this.formatCode = formatCode;
-        }
-
-        public String getName() {
-            return name;
-        }
-
-        public long getVoltage() {
-            return voltage;
-        }
-
-        public int getColor() {
-            return color;
-        }
-
-        public String getFormatCode() {
-            return formatCode;
         }
 
         public static Voltage getTierForVoltage(long voltage) {
@@ -420,26 +341,14 @@ public final class CoreModelTypes {
         PERFECT("Perfect (4x EU / 4x Speed)", 4.0, 4.0),
         LOSSLESS("Lossless (2x EU / 2x Speed)", 2.0, 2.0);
 
-        private final String displayName;
-        private final double energyFactor;
-        private final double speedFactor;
+        public final String displayName;
+        public final double energyFactor;
+        public final double speedFactor;
 
         Overclock(String displayName, double energyFactor, double speedFactor) {
             this.displayName = displayName;
             this.energyFactor = energyFactor;
             this.speedFactor = speedFactor;
-        }
-
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        public double getEnergyFactor() {
-            return energyFactor;
-        }
-
-        public double getSpeedFactor() {
-            return speedFactor;
         }
 
         /** Duration and EU/t after overclocking {@code tierDelta} tiers. */
@@ -470,16 +379,12 @@ public final class CoreModelTypes {
         AMPS("Amperes (A)", "gui.gtcalcboard.power_mode.amps"),
         BOTH("Both (EU/t + A)", "gui.gtcalcboard.power_mode.both");
 
-        private final String label;
+        public final String label;
         private final String translatableKey;
 
         PowerDisplay(String label, String translatableKey) {
             this.label = label;
             this.translatableKey = translatableKey;
-        }
-
-        public String getLabel() {
-            return label;
         }
 
         public String getDisplayName() {
@@ -501,13 +406,13 @@ public final class CoreModelTypes {
             }
             double totalEUt = node.getEffectiveTotalEUt();
             Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : Voltage.LV;
-            double amps = totalEUt / (double) tier.getVoltage();
+            double amps = totalEUt / (double) tier.voltage;
             String head = node.isGenerator() ? "§a+" : "§e";
             String eut = CoreUtil.Numbers.formatEUt(totalEUt);
             String ampsText = CoreUtil.Numbers.formatAmps(amps, tier);
             String ampsFull = (Math.abs(amps) >= 10_000.0 || (Math.abs(amps) < 0.0001 && amps != 0.0))
                     ? ampsText
-                    : String.format(java.util.Locale.ROOT, "%.1fA %s", amps, tier.getName());
+                    : String.format(java.util.Locale.ROOT, "%.1fA %s", amps, tier.name);
 
             if (node.isModule()) {
                 String tag = Component.translatable(node.isGenerator() ? "gui.gtcalcboard.gen_tag" : "gui.gtcalcboard.drain_tag").getString();
@@ -518,7 +423,7 @@ public final class CoreModelTypes {
                 };
             }
             return head + switch (this) {
-                case EUT -> eut + " §7(" + tier.getName() + ")";
+                case EUT -> eut + " §7(" + tier.name + ")";
                 case AMPS -> ampsFull;
                 case BOTH -> eut + " §7(" + ampsText + ")";
             };
@@ -530,7 +435,7 @@ public final class CoreModelTypes {
             boolean generates = totalEUt < -0.001;
             double shown = generates ? -totalEUt : totalEUt;
             String eut = CoreUtil.Numbers.formatEUt(shown);
-            String amps = CoreUtil.Numbers.formatAmps(shown / (double) tier.getVoltage(), tier);
+            String amps = CoreUtil.Numbers.formatAmps(shown / (double) tier.voltage, tier);
             if (generates) {
                 String genTag = Component.translatable("gui.gtcalcboard.gen_tag").getString();
                 return this == AMPS ? "§a+" + amps + " §2(" + genTag + ")" : "§a+" + eut + " §7(" + amps + ") §2(" + genTag + ")";
@@ -548,26 +453,14 @@ public final class CoreModelTypes {
         PER_DAY("/d", 86400.0, "gui.gtcalcboard.unit.per_day"),
         PER_RECIPE("1x", 1.0, "gui.gtcalcboard.unit.per_recipe");
 
-        private final String suffix;
-        private final double factor;
-        private final String translationKey;
+        public final String suffix;
+        public final double factor;
+        public final String translationKey;
 
         RateUnit(String suffix, double factor, String translationKey) {
             this.suffix = suffix;
             this.factor = factor;
             this.translationKey = translationKey;
-        }
-
-        public String getSuffix() {
-            return suffix;
-        }
-
-        public double getFactor() {
-            return factor;
-        }
-
-        public String getTranslationKey() {
-            return translationKey;
         }
 
         public boolean isRecipeBatchMode() {
@@ -585,9 +478,9 @@ public final class CoreModelTypes {
         LOW_PRESSURE("LP Steam", "§6", 2.0),
         HIGH_PRESSURE("HP Steam", "§7", 1.0);
 
-        private final String displayName;
-        private final String formatCode;
-        private final double durationMultiplier;
+        public final String displayName;
+        public final String formatCode;
+        public final double durationMultiplier;
 
         SteamMode(String displayName, String formatCode, double durationMultiplier) {
             this.displayName = displayName;
@@ -599,17 +492,6 @@ public final class CoreModelTypes {
             return this != NONE;
         }
 
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        public String getFormatCode() {
-            return formatCode;
-        }
-
-        public double getDurationMultiplier() {
-            return durationMultiplier;
-        }
     }
 
     /** Where a junction gets its supply from, or whether it drains. */
@@ -621,21 +503,14 @@ public final class CoreModelTypes {
         FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", false),
         LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", true);
 
-        private final String translationKey;
-        private final boolean isExternal;
+        public final String translationKey;
+        public final boolean isExternal;
 
         Supply(String translationKey, boolean isExternal) {
             this.translationKey = translationKey;
             this.isExternal = isExternal;
         }
 
-        public String getTranslationKey() {
-            return translationKey;
-        }
-
-        public boolean isExternal() {
-            return isExternal;
-        }
     }
 
     /** Toolbar layout; saved in the settings by name. */

@@ -198,15 +198,15 @@ public final class CompatGregtechHatches {
         }
 
         private static void addIfAbsent(List<CoreCatalogAddon> collector, CoreCatalogAddon addon) {
-            if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.getId())) collector.add(addon);
+            if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
         }
 
         /** From GTCEu's machine registry and the item registry; the default set fills in when inputs or dynamos are missing. */
         public static void discoverGTCEuEnergyHatches(List<CoreCatalogAddon> collector) {
             boolean registrySuccess = scanMachineRegistry(def -> processMachineDefHatch(def, collector));
             registrySuccess |= scanHatchesFromItemRegistry(collector);
-            boolean hasInput = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && !eh.isDynamo());
-            boolean hasDynamo = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isDynamo());
+            boolean hasInput = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && !eh.isDynamo);
+            boolean hasDynamo = collector.stream().anyMatch(a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isDynamo);
             if (!registrySuccess || !hasInput || !hasDynamo) {
                 registerDefaultHatches(collector, false);
                 registerDefaultHatches(collector, true);
@@ -222,7 +222,7 @@ public final class CompatGregtechHatches {
                 ItemStack stack = getItemStackForDef(machineDef, id);
                 CompatGregtechAddons.EnergyHatch addon = hatchAddon(id, stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : formatDisplayName(id), stats);
                 if (stack != null) addon.setItemStackSample(stack);
-                addon.setDiscoverySource("GTCEu Machine Registry [" + id + "]");
+                addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
                 addIfAbsent(collector, addon);
                 return true;
             } catch (ReflectiveOperationException | LinkageError ignored) {
@@ -240,8 +240,8 @@ public final class CompatGregtechHatches {
                 ItemStack stack = new ItemStack(entry.getValue());
                 CompatGregtechAddons.EnergyHatch addon = hatchAddon(id, stack.getHoverName().getString(), stats);
                 addon.setItemStackSample(stack);
-                addon.setDiscoverySource("Item Registry [" + id + "]");
-                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.getId())) {
+                addon.discoverySource = "Item Registry [" + id + "]";
+                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) {
                     collector.add(addon);
                     foundAny = true;
                 }
@@ -266,7 +266,7 @@ public final class CompatGregtechHatches {
         private static String formatHatchDescription(EnergyHatchStats stats) {
             String kind = stats.isDynamo() ? (stats.isLaser() ? "Laser Source Output" : "Dynamo Output Hatch")
                     : (stats.isLaser() ? "Laser Target Input" : "Energy Input Hatch");
-            return String.format(Locale.ROOT, "%s (%s, %,dA)", kind, stats.tier().getName(), stats.amperage());
+            return String.format(Locale.ROOT, "%s (%s, %,dA)", kind, stats.tier().name, stats.amperage());
         }
 
         /** Puts in the tier's plain 2A energy input (or, on a generator, dynamo) hatch in place of the current ones. */
@@ -274,14 +274,14 @@ public final class CompatGregtechHatches {
             if (node == null || targetTier == null || !node.isMultiblock()) return false;
             if (!EnergyCalculator.requiresEnergyHatch(node)) return false;
 
-            node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH);
+            node.getAddons().removeIf(a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH);
             boolean isDynamo = node.isGenerator();
             ResourceLocation hatchId = ResourceLocation.tryParse("gtceu:" + targetTier.name().toLowerCase(Locale.ROOT) + (isDynamo ? "_energy_output_hatch" : "_energy_input_hatch"));
             if (hatchId == null) return false;
 
             EnergyHatchStats stats = getEnergyHatchStats(hatchId, true);
             int amp = stats != null ? stats.amperage() : 2;
-            String name = targetTier.getName() + (isDynamo ? " Dynamo Hatch (" : " Energy Input Hatch (") + amp + "A)";
+            String name = targetTier.name + (isDynamo ? " Dynamo Hatch (" : " Energy Input Hatch (") + amp + "A)";
             CompatGregtechAddons.Lifecycle.onAddonInstalled(node, hatchAddon(hatchId, name, new EnergyHatchStats(targetTier, amp, false, false, isDynamo)));
             node.setTargetTier(targetTier);
             node.markOverclockDirty();
@@ -296,20 +296,20 @@ public final class CompatGregtechHatches {
 
             for (CoreModelTypes.Voltage tier : tiers) {
                 ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_energy_" + dir + "_hatch");
-                addIfAbsent(collector, hatchAddon(id, tier.getName() + " " + labelBase + " (2A)", new EnergyHatchStats(tier, 2, false, false, isDynamo)));
+                addIfAbsent(collector, hatchAddon(id, tier.name + " " + labelBase + " (2A)", new EnergyHatchStats(tier, 2, false, false, isDynamo)));
             }
             for (int amp : new int[] {4, 16}) {
                 for (CoreModelTypes.Voltage tier : tiers) {
                     if (tier.ordinal() < CoreModelTypes.Voltage.EV.ordinal()) continue;
                     ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_energy_" + dir + "_hatch_" + amp + "a");
-                    addIfAbsent(collector, hatchAddon(id, tier.getName() + " " + amp + "A " + labelBase, new EnergyHatchStats(tier, amp, false, false, isDynamo)));
+                    addIfAbsent(collector, hatchAddon(id, tier.name + " " + amp + "A " + labelBase, new EnergyHatchStats(tier, amp, false, false, isDynamo)));
                 }
             }
             String subLabel = isDynamo ? "64A Substation Dynamo Hatch" : "64A Substation Input Hatch";
             for (CoreModelTypes.Voltage tier : tiers) {
                 if (tier.ordinal() < CoreModelTypes.Voltage.IV.ordinal()) continue;
                 ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_substation_" + dir + "_hatch_64a");
-                addIfAbsent(collector, hatchAddon(id, tier.getName() + " " + subLabel, new EnergyHatchStats(tier, 64, false, true, isDynamo)));
+                addIfAbsent(collector, hatchAddon(id, tier.name + " " + subLabel, new EnergyHatchStats(tier, 64, false, true, isDynamo)));
             }
             String kind = isDynamo ? "source" : "target";
             String label = isDynamo ? "Laser Source Hatch" : "Laser Target Hatch";
@@ -317,7 +317,7 @@ public final class CompatGregtechHatches {
                 if (tier.ordinal() < CoreModelTypes.Voltage.IV.ordinal()) continue;
                 String tierLower = tier.name().toLowerCase(Locale.ROOT);
                 for (int amp : new int[] {256, 1024, 4096}) {
-                    String name = String.format(Locale.ROOT, "%s %,dA %s", tier.getName(), amp, label);
+                    String name = String.format(Locale.ROOT, "%s %,dA %s", tier.name, amp, label);
                     EnergyHatchStats stats = new EnergyHatchStats(tier, amp, true, false, isDynamo);
                     addIfAbsent(collector, hatchAddon(ResourceLocation.tryParse("gtceu:" + tierLower + "_laser_" + kind + "_hatch_" + amp + "a"), name, stats));
                     addIfAbsent(collector, hatchAddon(ResourceLocation.tryParse("gtceu:" + tierLower + "_" + amp + "a_laser_" + kind + "_hatch"), name, stats));
@@ -538,13 +538,13 @@ public final class CompatGregtechHatches {
             if (node == null) return null;
             List<CompatGregtechAddons.EnergyHatch> hatches = energyHatches(node);
             if (hatches.isEmpty()) return null;
-            if (hatches.size() == 2 && getMaxAllowedEnergyHatches(node) >= 2 && hatches.get(0).getTier() == hatches.get(1).getTier()) {
-                CoreModelTypes.Voltage base = hatches.get(0).getTier();
+            if (hatches.size() == 2 && getMaxAllowedEnergyHatches(node) >= 2 && hatches.get(0).tier == hatches.get(1).tier) {
+                CoreModelTypes.Voltage base = hatches.get(0).tier;
                 return base.ordinal() < CoreModelTypes.Voltage.MAX.ordinal() ? CoreModelTypes.Voltage.getByIndex(base.ordinal() + 1) : base;
             }
             CoreModelTypes.Voltage maxSingleHatchTier = CoreModelTypes.Voltage.ULV;
             for (var h : hatches) {
-                if (h.getTier().ordinal() > maxSingleHatchTier.ordinal()) maxSingleHatchTier = h.getTier();
+                if (h.tier.ordinal() > maxSingleHatchTier.ordinal()) maxSingleHatchTier = h.tier;
             }
             return maxSingleHatchTier;
         }
@@ -553,7 +553,7 @@ public final class CompatGregtechHatches {
             if (node == null || !node.isMultiblock() || node.isModule()) return false;
             if (node.isTurbine() || CompatGregtechTurbines.isTurbine(node) || node.isFusion() || CompatGregtechHardware.Fusion.isFusion(node)) return false;
             if (node.getEnergyType() != CoreModelTypes.Energy.ELECTRIC_EU) return false;
-            if (CompatGregtechPower.isBoilerRecipe(node) || CompatGregtechCombustion.isCombustionFamily(node)) return false;
+            if (CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechCombustion.isCombustionFamily(node)) return false;
             return !(node.getSteamMode() != null && node.getSteamMode().isSteam()) && !CoreCatalogMultiblocks.isSteamMultiblock(node);
         }
 
@@ -569,8 +569,8 @@ public final class CompatGregtechHatches {
             if (CompatGregtechTurbines.isTurbine(node)) {
                 List<CompatGregtechAddons.EnergyHatch> hatches = energyHatches(node);
                 if (!hatches.isEmpty()) {
-                    CompatGregtechTurbines.setDynamoTier(node, hatches.get(0).getTier());
-                    CompatGregtechTurbines.setDynamoAmperage(node, hatches.stream().mapToInt(CompatGregtechAddons.EnergyHatch::getAmperage).sum());
+                    CompatGregtechTurbines.setDynamoTier(node, hatches.get(0).tier);
+                    CompatGregtechTurbines.setDynamoAmperage(node, hatches.stream().mapToInt(h -> h.amperage).sum());
                 }
             }
         }
@@ -578,7 +578,7 @@ public final class CompatGregtechHatches {
         /** A parallel hatch on a machine set above its recipe tier. */
         private static boolean isParallelOverclocked(CoreModelNode node) {
             boolean hasParallelHatch = node.getAddons().stream().anyMatch(a ->
-                    a instanceof CompatGregtechAddons.ParallelHatch || a.getCategory() == CoreCatalogAddon.Category.PARALLEL);
+                    a instanceof CompatGregtechAddons.ParallelHatch || a.category == CoreCatalogAddon.Category.PARALLEL);
             return hasParallelHatch && node.getRecipeTier() != null && node.getTargetTier().ordinal() > node.getRecipeTier().ordinal();
         }
 
@@ -588,10 +588,10 @@ public final class CompatGregtechHatches {
             List<CompatGregtechAddons.EnergyHatch> hatches = energyHatches(node);
             if (!hatches.isEmpty()) {
                 long total = 0;
-                for (var h : hatches) total += (long) h.getTier().getVoltage() * h.getAmperage();
+                for (var h : hatches) total += (long) h.tier.voltage * h.amperage;
                 return total;
             }
-            if (node.getTargetTier() != null && isParallelOverclocked(node)) return node.getTargetTier().getVoltage() * 16L;
+            if (node.getTargetTier() != null && isParallelOverclocked(node)) return node.getTargetTier().voltage * 16L;
             return Long.MAX_VALUE;
         }
 
@@ -602,14 +602,14 @@ public final class CompatGregtechHatches {
                 long totalInputVoltage = 0;
                 long inputAmperage = 0;
                 for (var h : hatches) {
-                    totalInputVoltage += (long) h.getTier().getVoltage() * h.getAmperage();
-                    inputAmperage += h.getAmperage();
+                    totalInputVoltage += (long) h.tier.voltage * h.amperage;
+                    inputAmperage += h.amperage;
                 }
                 if (totalInputVoltage <= 1 || inputAmperage <= 1) return totalInputVoltage;
                 return calculateEffectiveOverclockVoltage(totalInputVoltage, inputAmperage);
             }
             if (node.isMultiblock() && requiresEnergyHatch(node)) return Long.MAX_VALUE;
-            if (node.isMultiblock() && node.getTargetTier() != null && isParallelOverclocked(node)) return node.getTargetTier().getVoltage();
+            if (node.isMultiblock() && node.getTargetTier() != null && isParallelOverclocked(node)) return node.getTargetTier().voltage;
             return Long.MAX_VALUE;
         }
 
@@ -633,7 +633,7 @@ public final class CompatGregtechHatches {
             }
             if (amperage == 1) {
                 CoreModelTypes.Voltage floorTier = CoreModelTypes.Voltage.getMaxTierProvided(voltage);
-                return floorTier != null ? floorTier.getVoltage() : voltage;
+                return floorTier != null ? floorTier.voltage : voltage;
             }
             return voltage;
         }
@@ -659,7 +659,7 @@ public final class CompatGregtechHatches {
         public static boolean hasEnergyHatch(CoreModelNode node) {
             if (node == null) return false;
             for (CoreCatalogAddon a : node.getAddons()) {
-                if (a instanceof CompatGregtechAddons.EnergyHatch || a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) return true;
+                if (a instanceof CompatGregtechAddons.EnergyHatch || a.category == CoreCatalogAddon.Category.ENERGY_HATCH) return true;
             }
             return false;
         }
@@ -674,7 +674,7 @@ public final class CompatGregtechHatches {
         /** Input/output buses and hatches from GTCEu's machine registry; the default set when none are found. */
         public static void discoverGTCEuHatches(List<CoreCatalogAddon> collector) {
             boolean registrySuccess = scanMachineRegistry(def -> processMachineDefHatch(def, collector));
-            if (!registrySuccess || collector.stream().noneMatch(a -> a.getCategory() == CoreCatalogAddon.Category.HATCH_BUS)) {
+            if (!registrySuccess || collector.stream().noneMatch(a -> a.category == CoreCatalogAddon.Category.HATCH_BUS)) {
                 registerDefaultHatches(collector);
             }
         }
@@ -691,8 +691,8 @@ public final class CompatGregtechHatches {
                         stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME());
                 addon.setAbilities(stats.abilities());
                 addon.setItemStackSample(stack);
-                addon.setDiscoverySource("GTCEu Machine Registry [" + id + "]");
-                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.getId())) collector.add(addon);
+                addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
+                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
                 return true;
             } catch (ReflectiveOperationException | LinkageError ignored) {
                 return false;
@@ -730,7 +730,7 @@ public final class CompatGregtechHatches {
             if (parsed == null) return null;
 
             long baseTank = isSteam ? ((path.contains("hp_") || path.contains("high_pressure")) ? 16000L : 8000L) : calculateTankCapacityMB(tier);
-            long tankCapacityMB = parsed.hatchType.isFluid() ? baseTank * parsed.slotCapacity : 0L;
+            long tankCapacityMB = parsed.hatchType.isFluid ? baseTank * parsed.slotCapacity : 0L;
             GTHatchStats stats = new GTHatchStats(parsed.hatchType, tier, parsed.slotCapacity, tankCapacityMB, parsed.isME, Collections.unmodifiableSet(abilities));
             STATS_CACHE.put(id, stats);
             return stats;
@@ -838,14 +838,14 @@ public final class CompatGregtechHatches {
             Set<String> abilities = stats.abilities();
             if (abilities.contains("STEAM_IMPORT_ITEMS") || abilities.contains("STEAM_EXPORT_ITEMS")
                     || abilities.contains("STEAM_IMPORT_FLUIDS") || abilities.contains("STEAM_EXPORT_FLUIDS")) {
-                return stats.hatchType().isFluid()
+                return stats.hatchType().isFluid
                         ? String.format(Locale.ROOT, "Steam Fluid Hatch (%,d mB)", stats.tankCapacityMB())
                         : String.format(Locale.ROOT, "Steam Item Bus (%d Slots)", stats.slotCapacity());
             }
             if (stats.isME()) return "ME Automation Hatch (" + stats.slotCapacity() + " Slots)";
-            return stats.hatchType().isFluid()
-                    ? String.format(Locale.ROOT, "%s Fluid Hatch (%dx, %,d mB)", stats.tier().getName(), stats.slotCapacity(), stats.tankCapacityMB())
-                    : String.format(Locale.ROOT, "%s Item Bus (%d Slots)", stats.tier().getName(), stats.slotCapacity());
+            return stats.hatchType().isFluid
+                    ? String.format(Locale.ROOT, "%s Fluid Hatch (%dx, %,d mB)", stats.tier().name, stats.slotCapacity(), stats.tankCapacityMB())
+                    : String.format(Locale.ROOT, "%s Item Bus (%d Slots)", stats.tier().name, stats.slotCapacity());
         }
 
         /** GTCEu's steam buses and hatches, every tier's buses and hatches, 4x/9x/16x hatches from EV/IV/LuV, and the ME parts. */
@@ -865,7 +865,7 @@ public final class CompatGregtechHatches {
             int[] multiSlots = {1, 4, 9, 16};
             for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
                 String id = "gtceu:" + tier.name().toLowerCase(Locale.ROOT);
-                String name = tier.getName();
+                String name = tier.name;
                 int busSlots = getBusSlotCount(tier);
                 long tankMB = calculateTankCapacityMB(tier);
                 registerDefaultHatch(collector, id + "_input_bus", name + " Input Bus", name + " Input Bus (" + busSlots + " Slots)", HatchType.ITEM_INPUT, tier, busSlots, 0L, false, "IMPORT_ITEMS");
@@ -909,7 +909,7 @@ public final class CompatGregtechHatches {
             ResourceLocation id = ResourceLocation.tryParse(idStr);
             CompatGregtechAddons.Hatch hatch = new CompatGregtechAddons.Hatch(id.toString(), name, desc, id, hatchType, tier, slotCapacity, tankCapacityMB, isME);
             hatch.setAbilities(List.of(abilities));
-            if (!CompatGregtechAddons.Crawler.containsAddonId(collector, hatch.getId())) collector.add(hatch);
+            if (!CompatGregtechAddons.Crawler.containsAddonId(collector, hatch.id)) collector.add(hatch);
         }
 
         private static ItemStack getItemStackForDef(ResourceLocation id) {

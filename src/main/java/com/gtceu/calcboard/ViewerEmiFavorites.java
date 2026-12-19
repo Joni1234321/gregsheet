@@ -39,7 +39,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     private static final Map<EmiFavorite, List<EmiRecipe>> FAVORITE_RECIPES_CACHE = new WeakHashMap<>();
 
     private final ClientGuiWidgets.FavoritesDock parent;
-    private final ClientGui.ScreenContext screen;
+    private final ClientGuiScreen screen;
 
     /** The favourites list and the flyout each have their own scroll bar. */
     private final Scroll scroll = new Scroll();
@@ -59,7 +59,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     private EmiRecipe activePreviewRecipe = null;
     private int activePreviewRowY = 0;
 
-    public ViewerEmiFavorites(ClientGuiWidgets.FavoritesDock parent, ClientGui.ScreenContext screen) {
+    public ViewerEmiFavorites(ClientGuiWidgets.FavoritesDock parent, ClientGuiScreen screen) {
         this.parent = parent;
         this.screen = screen;
         ClientSearchFilter.Config.getInstance().addChangeListener(this::onFilterConfigChanged);
@@ -72,14 +72,14 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         if (activeFlyoutRecipes.isEmpty()) {
             closeFlyout();
         } else {
-            subScroll.fit(activeFlyoutRecipes.size() * SUB_ROW_HEIGHT, screen.getScreenHeight() - 40 - HEADER_HEIGHT - 4);
+            subScroll.fit(activeFlyoutRecipes.size() * SUB_ROW_HEIGHT, screen.height - 40 - HEADER_HEIGHT - 4);
         }
     }
 
     private int dockX() { return screen.getCanvasLeft(); }
     private int dockY() { return screen.getFavoritesDockY(); }
     private int subX() { return dockX() + EXPANDED_WIDTH + 3; }
-    private int maxH() { return Math.min(240, screen.getScreenHeight() - dockY() - 60); }
+    private int maxH() { return Math.min(240, screen.height - dockY() - 60); }
     private int listY() { return dockY() + HEADER_HEIGHT + 2; }
     private int listH() { return maxH() - HEADER_HEIGHT - 4; }
 
@@ -214,11 +214,11 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     }
 
     private int[] previewBounds(EmiRecipe recipe) {
-        return ClientSearchPreview.calculateEmiPreviewBounds(recipe, previewAnchorX(), previewRowY(), screen.getScreenWidth(), screen.getScreenHeight());
+        return ClientSearchPreview.calculateEmiPreviewBounds(recipe, previewAnchorX(), previewRowY(), screen.width, screen.height);
     }
 
     private Object previewIngredientAt(EmiRecipe recipe, double mouseX, double mouseY) {
-        return ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(), previewRowY(), (int) mouseX, (int) mouseY, screen.getScreenWidth(), screen.getScreenHeight());
+        return ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(), previewRowY(), (int) mouseX, (int) mouseY, screen.width, screen.height);
     }
 
     private static boolean inside(int[] b, double x, double y) {
@@ -239,10 +239,10 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     /** Over the preview card: R / U look up the hovered ingredient, Space / Enter add the recipe. */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!parent.isExpanded()) return false;
+        if (!parent.expanded) return false;
         EmiRecipe preview = previewRecipe();
-        double mouseX = screen.getLastMouseX();
-        double mouseY = screen.getLastMouseY();
+        double mouseX = screen.lastMouseX;
+        double mouseY = screen.lastMouseY;
         if (preview == null || !inside(previewBounds(preview), mouseX, mouseY)) return false;
         if (previewIngredientAt(preview, mouseX, mouseY) instanceof EmiIngredient ing) {
             if (keyCode == GLFW.GLFW_KEY_R) {
@@ -263,7 +263,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!parent.isExpanded()) return false;
+        if (!parent.expanded) return false;
         int dockX = dockX();
         int dockY = dockY();
 
@@ -393,7 +393,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!parent.isExpanded()) return false;
+        if (!parent.expanded) return false;
         int dockY = dockY();
         int maxH = maxH();
         int subX = subX();
@@ -418,11 +418,11 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         List<EmiFavorite> favorites = getFavorites();
         hoveredFavorite = null;
 
-        boolean drawerBlocking = screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen();
-        if (screen.isAnyModalOpen() || drawerBlocking || (activeFlyoutFavorite != null && !favorites.contains(activeFlyoutFavorite))) {
+        boolean drawerBlocking = screen.pageBrowserDrawer != null && screen.pageBrowserDrawer.open;
+        if (screen.dialogManager.isAnyModalOpen() || drawerBlocking || (activeFlyoutFavorite != null && !favorites.contains(activeFlyoutFavorite))) {
             closeFlyout();
         }
-        if (!parent.isExpanded()) return;
+        if (!parent.expanded) return;
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 10);
@@ -538,7 +538,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
                 graphics.drawString(font, "✕", removeBtnX, rowY + 6, removeHover ? 0xFFFF5555 : 0xFF64748B, false);
             }
         }
-        ClientGui.Scissor.disableScissor(graphics);
+        graphics.disableScissor();
 
         int right = dockX + EXPANDED_WIDTH;
         boolean barHover = !drawerBlocking && mouseX >= right - SCROLLBAR_HIT_WIDTH && mouseX <= right && mouseY >= listY && mouseY <= listY + listH;
@@ -600,7 +600,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             graphics.renderOutline(addBtnX, addBtnY, 18, 16, addHover ? 0xFF55AAFF : 0xFF355580);
             graphics.drawCenteredString(font, "➕", addBtnX + 9, addBtnY + 4, 0xFFFFFFFF);
         }
-        ClientGui.Scissor.disableScissor(graphics);
+        graphics.disableScissor();
 
         int right = subX + subW;
         boolean barHover = mouseX >= right - SCROLLBAR_HIT_WIDTH && mouseX <= right && mouseY >= listY && mouseY <= listY + listH;
@@ -609,9 +609,9 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
 
     @Override
     public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        if (!parent.isExpanded() || isDragging) return;
-        int screenW = screen.getScreenWidth();
-        int screenH = screen.getScreenHeight();
+        if (!parent.expanded || isDragging) return;
+        int screenW = screen.width;
+        int screenH = screen.height;
 
         if (activePreviewRecipe != null && activeFlyoutFavorite != null) {
             ClientSearchPreview.renderEmiPreviewDirect(graphics, activePreviewRecipe, subX() + SUB_WIDTH + 6, activePreviewRowY, mouseX, mouseY, 0, screenW, screenH);

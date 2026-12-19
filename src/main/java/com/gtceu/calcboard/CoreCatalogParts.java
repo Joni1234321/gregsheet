@@ -28,18 +28,18 @@ public class CoreCatalogParts {
         Map<String, Integer> sharedMasterCounts = new HashMap<>();
         Set<String> sharedSkipped = new HashSet<>();
         for (CoreModelBox frame : frames) {
-            if (frame == null || !frame.isSharedMachineFrame()) continue;
+            if (frame == null || !frame.isSharedMachineFrame) continue;
             Map<String, List<CoreModelNode>> groups = new LinkedHashMap<>();
             for (CoreModelNode n : frame.getEnclosedNodes(nodes)) {
-                if (n != null && !n.isReroute()) groups.computeIfAbsent(signature(n), k -> new ArrayList<>()).add(n);
+                if (n != null && !n.isJunction()) groups.computeIfAbsent(signature(n), k -> new ArrayList<>()).add(n);
             }
             for (List<CoreModelNode> group : groups.values()) {
                 double totalDuty = 0.0;
                 for (CoreModelNode n : group) {
-                    if (n.isOperational()) totalDuty += n.getMachineCount();
+                    if (n.role.isOperational(null)) totalDuty += n.getMachineCount();
                 }
-                sharedMasterCounts.put(group.get(0).getId(), Math.max(1, (int) Math.ceil(totalDuty - 0.00001)));
-                for (int i = 1; i < group.size(); i++) sharedSkipped.add(group.get(i).getId());
+                sharedMasterCounts.put(group.get(0).id, Math.max(1, (int) Math.ceil(totalDuty - 0.00001)));
+                for (int i = 1; i < group.size(); i++) sharedSkipped.add(group.get(i).id);
             }
         }
 
@@ -49,17 +49,17 @@ public class CoreCatalogParts {
         int totalMultiblocks = 0;
 
         for (CoreModelNode node : nodes) {
-            if (sharedSkipped.contains(node.getId()) || isCoveredByCompoundMaster(node, nodes)) continue;
+            if (sharedSkipped.contains(node.id) || isCoveredByCompoundMaster(node, nodes)) continue;
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             List<StructurePart> resolvedParts = adapter != null ? adapter.resolveStructureParts(node, dualLowerTierEnergyHatches, tierMode) : List.of();
             if (resolvedParts.isEmpty()) continue;
 
-            Integer sharedCount = sharedMasterCounts.get(node.getId());
+            Integer sharedCount = sharedMasterCounts.get(node.id);
             int machineCount = sharedCount != null ? sharedCount : Math.max(1, (int) Math.ceil(node.getMachineCount()));
             totalMultiblocks += adapter.getMultiblockCount(node, machineCount);
 
             ResourceLocation machineId = firstMachineId(node);
-            String machineName = node.getName() != null && !node.getName().isBlank() ? node.getName()
+            String machineName = node.name != null && !node.name.isBlank() ? node.name
                     : machineId != null ? Names.resolve(machineId, "") : "Machine";
             machineContributions.add(new Summary.MachineBOMContribution(node, machineName, machineCount, resolvedParts));
 
@@ -95,7 +95,7 @@ public class CoreCatalogParts {
         if (depth > MAX_MODULE_DEPTH) return;
         if (sourceFrames != null) flatFrames.addAll(sourceFrames);
         for (CoreModelNode node : sourceNodes) {
-            if (node == null || node.isReroute()) continue;
+            if (node == null || node.isJunction()) continue;
             if (node.isModule()) {
                 CoreModelGraph subGraph = node.getSubGraph();
                 if (subGraph != null && visitedGraphs.add(subGraph)) {
@@ -315,7 +315,7 @@ public class CoreCatalogParts {
         private static final Map<ResourceLocation, StructureDef> STRUCTURES = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, List<StructureDef>> STRUCTURE_VARIANTS = new ConcurrentHashMap<>();
         private static final Set<ResourceLocation> NEGATIVE_CACHE = ConcurrentHashMap.newKeySet();
-        private static volatile boolean initialized = false;
+        public static volatile boolean initialized = false;
         private static volatile boolean initializing = false;
 
         public static void clear() {
@@ -329,10 +329,6 @@ public class CoreCatalogParts {
         public static void invalidateTextCaches() {
             clear();
             for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) adapter.invalidateTextCaches();
-        }
-
-        public static boolean isInitialized() {
-            return initialized;
         }
 
         public static void initialize() {

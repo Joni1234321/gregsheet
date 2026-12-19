@@ -12,27 +12,11 @@ import java.util.Set;
  * and bulk operations (delete, copy, cut, paste, duplicate) for ClientGuiScreen.
  */
 public class ClientGuiSelection {
-    private final Set<String> selectedNodeIds = new HashSet<>();
-    private final Set<String> selectedNoteIds = new HashSet<>();
-    private final Set<String> selectedFrameIds = new HashSet<>();
-    private final Set<ClientGui.PortRef> selectedPorts = new HashSet<>();
+    public final Set<String> selectedNodeIds = new HashSet<>();
+    public final Set<String> selectedNoteIds = new HashSet<>();
+    public final Set<String> selectedFrameIds = new HashSet<>();
+    public final Set<ClientGui.PortRef> selectedPorts = new HashSet<>();
     private ClientGui.PortRef lastSelectedPort = null;
-
-    public Set<String> getSelectedNodeIds() {
-        return selectedNodeIds;
-    }
-
-    public Set<String> getSelectedNoteIds() {
-        return selectedNoteIds;
-    }
-
-    public Set<String> getSelectedFrameIds() {
-        return selectedFrameIds;
-    }
-
-    public Set<ClientGui.PortRef> getSelectedPorts() {
-        return selectedPorts;
-    }
 
     public boolean isSelected(String id) {
         return id != null && (selectedNodeIds.contains(id) || selectedNoteIds.contains(id) || selectedFrameIds.contains(id));
@@ -154,20 +138,20 @@ public class ClientGuiSelection {
         lastSelectedPort = null;
     }
 
-    public void selectAll(ClientGui.ScreenContext screen) {
+    public void selectAll(ClientGuiScreen screen) {
         clear();
         CoreModelGraph graph = screen.getGraph();
         if (graph != null) {
             for (CoreModelNode n : graph.getNodes()) {
-                if (!graph.isNodeInFoldedOrEmbeddedFrame(n.getId())) selectedNodeIds.add(n.getId());
+                if (!graph.isNodeInFoldedOrEmbeddedFrame(n.id)) selectedNodeIds.add(n.id);
             }
-            graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.getId()));
-            graph.getFrames().forEach(frame -> selectedFrameIds.add(frame.getId()));
+            graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.id));
+            graph.getFrames().forEach(frame -> selectedFrameIds.add(frame.id));
         }
-        ClientTutorial.getInstance().onSelectAll();
+        ClientTutorial.INSTANCE.onSelectAll();
     }
 
-    public void deleteSelection(ClientGui.ScreenContext screen) {
+    public void deleteSelection(ClientGuiScreen screen) {
         if (isEmpty()) return;
         CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
@@ -177,37 +161,37 @@ public class ClientGuiSelection {
         if (result.command() != null) screen.recordCommand(result.command());
 
         clear();
-        screen.rebuildBoardWidgets();
+        screen.rebuildWidgets();
         screen.markSummaryDirty();
 
-        result.removedNodes().forEach(ClientTutorial.getInstance()::onNodeRemoved);
+        result.removedNodes().forEach(ClientTutorial.INSTANCE::onNodeRemoved);
 
-        screen.showToast(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.deleted_components", String.valueOf(count))));
+        ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.deleted_components", String.valueOf(count))));
     }
 
-    public void copySelection(ClientGui.ScreenContext screen) {
+    public void copySelection(ClientGuiScreen screen) {
         if (isEmpty()) {
-            screen.getToolbarWidget().copyBlueprintToClipboard();
+            screen.toolbarWidget.actionHandler.copyBlueprintToClipboard();
             return;
         }
         CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
         int count = size();
-        CoreStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
-        screen.showToast(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count))));
+        CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count))));
     }
 
-    public void pasteSelection(ClientGui.ScreenContext screen, double canvasX, double canvasY) {
+    public void pasteSelection(ClientGuiScreen screen, double canvasX, double canvasY) {
         CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
-        if (!CoreStorageNodes.Clipboard.getInstance().hasContent()) {
-            screen.getToolbarWidget().importBlueprintFromClipboard();
+        if (!CoreStorageNodes.Clipboard.INSTANCE.hasContent()) {
+            screen.toolbarWidget.actionHandler.importBlueprintFromClipboard();
             return;
         }
 
-        CoreStorageNodes.Clipboard.PasteResult res = CoreStorageNodes.Clipboard.getInstance().paste(graph, canvasX, canvasY);
+        CoreStorageNodes.Clipboard.PasteResult res = CoreStorageNodes.Clipboard.INSTANCE.paste(graph, canvasX, canvasY);
         if (res.isEmpty()) return;
 
         List<CoreHistory.Command> commands = new ArrayList<>();
@@ -224,36 +208,36 @@ public class ClientGuiSelection {
         recordAll(screen, commands, "Paste " + res.size() + " components");
 
         clear();
-        res.nodes().forEach(n -> selectedNodeIds.add(n.getId()));
-        res.notes().forEach(note -> selectedNoteIds.add(note.getId()));
-        res.frames().forEach(frame -> selectedFrameIds.add(frame.getId()));
+        res.nodes().forEach(n -> selectedNodeIds.add(n.id));
+        res.notes().forEach(note -> selectedNoteIds.add(note.id));
+        res.frames().forEach(frame -> selectedFrameIds.add(frame.id));
 
-        screen.rebuildBoardWidgets();
+        screen.rebuildWidgets();
         screen.markSummaryDirty();
-        ClientTutorial.getInstance().onPasted();
+        ClientTutorial.INSTANCE.onPasted();
 
-        screen.showToast(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.pasted_components", String.valueOf(res.size()))));
+        ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.pasted_components", String.valueOf(res.size()))));
     }
 
-    public void cutSelection(ClientGui.ScreenContext screen) {
+    public void cutSelection(ClientGuiScreen screen) {
         if (isEmpty()) return;
         CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
         int count = size();
-        CoreStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
 
         List<CoreModelNode> removedNodes = graph.getNodes().stream()
-                .filter(n -> selectedNodeIds.contains(n.getId())).toList();
+                .filter(n -> selectedNodeIds.contains(n.id)).toList();
         List<CoreModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream()
                 .filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
         List<CoreModelBox.Note> removedNotes = graph.getStickyNotes().stream()
-                .filter(note -> selectedNoteIds.contains(note.getId())).toList();
+                .filter(note -> selectedNoteIds.contains(note.id)).toList();
         List<CoreModelBox> removedFrames = graph.getFrames().stream()
-                .filter(frame -> selectedFrameIds.contains(frame.getId())).toList();
+                .filter(frame -> selectedFrameIds.contains(frame.id)).toList();
 
         for (CoreModelNode n : removedNodes) {
-            graph.removeNode(n.getId());
+            graph.removeNode(n.id);
             if (n.isModule() && n.getSubPageId() != null) {
                 CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId());
             }
@@ -276,23 +260,23 @@ public class ClientGuiSelection {
         recordAll(screen, commands, "Cut " + count + " components");
 
         clear();
-        screen.rebuildBoardWidgets();
+        screen.rebuildWidgets();
         screen.markSummaryDirty();
-        ClientTutorial.getInstance().onCut();
+        ClientTutorial.INSTANCE.onCut();
 
-        screen.showToast(Component.literal("§6✂ ").append(Component.translatable("message.gtcalcboard.cut_components", String.valueOf(count))));
+        ClientGuiWidgets.Notice.show(Component.literal("§6✂ ").append(Component.translatable("message.gtcalcboard.cut_components", String.valueOf(count))));
     }
 
-    public void duplicateSelection(ClientGui.ScreenContext screen, double mouseX, double mouseY) {
+    public void duplicateSelection(ClientGuiScreen screen, double mouseX, double mouseY) {
         if (isEmpty()) return;
         CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
-        CoreStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
         pasteSelection(screen, screen.toCanvasX(mouseX) + 30.0, screen.toCanvasY(mouseY) + 30.0);
     }
 
-    private static void recordAll(ClientGui.ScreenContext screen, List<CoreHistory.Command> commands, String label) {
+    private static void recordAll(ClientGuiScreen screen, List<CoreHistory.Command> commands, String label) {
         if (commands.size() == 1) {
             screen.recordCommand(commands.get(0));
         } else if (!commands.isEmpty()) {

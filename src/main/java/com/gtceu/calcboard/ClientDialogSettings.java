@@ -307,7 +307,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
         @Override
         void render(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
             g.drawString(font, "§d" + tr("gui.gtcalcboard.settings.presets_desc"), x, y, 0xFFFFFFFF, false);
-            var allPresets = CoreModelPresets.getInstance().getAllPresets();
+            var allPresets = CoreModelPresets.INSTANCE.getAllPresets();
             int startY = y + 18;
             if (allPresets.isEmpty()) {
                 g.drawString(font, "§7" + tr("gui.gtcalcboard.settings.no_presets"), x + 4, startY + 10, 0xFF8899AA, false);
@@ -330,7 +330,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
                 }
                 rowY += 26;
             }
-            ClientGui.Scissor.disableScissor(g);
+            g.disableScissor();
         }
 
         private void renderPresetRow(GuiGraphics g, Font font, int x, int rowY, int w, int mouseX, int mouseY,
@@ -339,8 +339,8 @@ public class ClientDialogSettings implements ClientDialog.Modal {
             g.fill(x, rowY, x + w - 4, rowY + 24, rowHover ? 0xFF222836 : 0xFF181C26);
             g.renderOutline(x, rowY, w - 4, 24, rowHover ? 0xFF5B9BD5 : 0xFF35445E);
 
-            if (preset.getMachineIcon() != null) {
-                var item = ForgeRegistries.ITEMS.getValue(preset.getMachineIcon());
+            if (preset.machineIcon != null) {
+                var item = ForgeRegistries.ITEMS.getValue(preset.machineIcon);
                 if (item != null && item != Items.AIR) g.renderItem(new ItemStack(item), x + 4, rowY + 3);
             }
 
@@ -348,10 +348,10 @@ public class ClientDialogSettings implements ClientDialog.Modal {
             if (font.width(catText) > 120) catText = font.plainSubstrByWidth(catText, 110) + "...";
             g.drawString(font, "§f" + catText, x + 26, rowY + 7, 0xFFFFFFFF, false);
 
-            List<String> badges = new ArrayList<>(List.of(preset.isMultiblock() ? "§a[MB]" : "§7[SB]"));
-            if (preset.getTargetTier() != null) badges.add("§e" + preset.getTargetTier().name());
-            if (preset.getParallel() > 1) badges.add("§b⚡" + preset.getParallel() + "x");
-            if (!preset.getAddons().isEmpty()) badges.add("§d▦" + preset.getAddons().size());
+            List<String> badges = new ArrayList<>(List.of(preset.isMultiblock ? "§a[MB]" : "§7[SB]"));
+            if (preset.targetTier != null) badges.add("§e" + preset.targetTier.name());
+            if (preset.parallel > 1) badges.add("§b⚡" + preset.parallel + "x");
+            if (!preset.addons.isEmpty()) badges.add("§d▦" + preset.addons.size());
             int badgeX = x + 155;
             for (String badge : badges) {
                 g.drawString(font, badge, badgeX, rowY + 7, 0xFFFFFFFF, false);
@@ -367,7 +367,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
         @Override
         boolean mouseClicked(double mouseX, double mouseY, int x, int y, int w, int h) {
-            var presetManager = CoreModelPresets.getInstance();
+            var presetManager = CoreModelPresets.INSTANCE;
             var allPresets = presetManager.getAllPresets();
             if (!allPresets.isEmpty() && in(mouseX, mouseY, x + w - 68, y - 2, 64, 16)) {
                 presetManager.clearAll();
@@ -393,7 +393,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
         @Override
         boolean mouseScrolled(double delta) {
-            int maxScroll = Math.max(0, CoreModelPresets.getInstance().getAllPresets().size() * 26 - 180);
+            int maxScroll = Math.max(0, CoreModelPresets.INSTANCE.getAllPresets().size() * 26 - 180);
             presetScrollOffset = (int) Math.max(0, Math.min(maxScroll, presetScrollOffset - delta * 20));
             return true;
         }
@@ -529,19 +529,19 @@ public class ClientDialogSettings implements ClientDialog.Modal {
         private final Cycle[] cycles = {
                 new Cycle("gui.gtcalcboard.settings.time_unit_label", () -> {
                     CoreModelTypes.RateUnit u = bm().getTimeUnit();
-                    return u.getSuffix() + " (" + tr(u.getTranslationKey()) + ") ▼";
+                    return u.suffix + " (" + tr(u.translationKey) + ") ▼";
                 }, 0xFFFFF176, () -> ClientGuiFormat.setActiveTimeUnit(bm().cycleTimeUnit())),
                 new Cycle("gui.gtcalcboard.settings.fluid_unit_label", () -> {
                     CoreModelTypes.FluidUnit u = bm().getFluidUnitMode();
-                    return u.getLabel() + " (" + tr(u.getTranslationKey()) + ") ▼";
+                    return u.label + " (" + tr(u.translationKey) + ") ▼";
                 }, 0xFF66E5FF, () -> ClientGuiFormat.setActiveFluidUnitMode(bm().cycleFluidUnitMode())),
-                new Cycle("gui.gtcalcboard.settings.power_unit_label", () -> bm().getPowerDisplayMode().getLabel() + " ▼",
+                new Cycle("gui.gtcalcboard.settings.power_unit_label", () -> bm().getPowerDisplayMode().label + " ▼",
                         0xFFFFCC66, () -> bm().cyclePowerDisplayMode())
         };
 
         private final Check preserve = new Check(() -> tr("gui.gtcalcboard.settings.preserve_units"),
-                () -> ClientPrefs.getInstance().isPreserveUnitPreferences(), () -> {
-                    ClientPrefs prefs = ClientPrefs.getInstance();
+                () -> ClientPrefs.INSTANCE.isPreserveUnitPreferences(), () -> {
+                    ClientPrefs prefs = ClientPrefs.INSTANCE;
                     boolean cur = prefs.isPreserveUnitPreferences();
                     prefs.setPreserveUnitPreferences(!cur);
                     if (!cur) {
@@ -598,9 +598,9 @@ public class ClientDialogSettings implements ClientDialog.Modal {
             CalcBoard.Config.SPEC.save();
             playClickSound();
             if (wasEnabled) {
-                ClientWeb.getInstance().stop();
+                ClientWeb.INSTANCE.stop();
             } else {
-                ClientWeb.getInstance().start();
+                ClientWeb.INSTANCE.start();
                 ClientWeb.SyncBus.publishCurrentBoard();
             }
             return true;

@@ -29,24 +29,24 @@ public final class ClientRenderPanel {
     static void renderPanel(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double mouseX, double mouseY, boolean isSelected) {
         frame.relayoutEmbeddedCards(graph);
 
-        int x = (int) frame.getPosX();
-        int y = (int) frame.getPosY();
-        int w = (int) frame.getWidth();
-        int h = (int) frame.getHeight();
-        int color = frame.getColor();
+        int x = (int) frame.posX;
+        int y = (int) frame.posY;
+        int w = (int) frame.width;
+        int h = (int) frame.height;
+        int color = frame.color;
         boolean hasWarning = frame.hasOperationalWarnings(graph);
         int borderCol = ClientRenderBox.renderPoolBody(graphics, frame, x, y, w, h, isSelected, hasWarning);
 
         String machineName = frame.getSharedMachineName(graph);
-        if (machineName == null || machineName.isEmpty()) machineName = frame.getTitle();
+        if (machineName == null || machineName.isEmpty()) machineName = frame.title;
         CoreModelTypes.Voltage tier = frame.getSharedVoltageTier(graph);
         String displayTitle = (hasWarning ? "⚠ " : "") + machineName + " " + Component.translatable("gui.gtcalcboard.frame.shared_pool_suffix").getString();
         ClientRenderBox.renderPoolHeader(graphics, font, frame, frame.getSharedMachineIcon(graph), tier, displayTitle, x, y, w, color, isSelected, hasWarning, mouseX, mouseY);
 
         renderSummaryBar(graphics, font, graph, frame, y + (int) CoreModelBox.HEADER_HEIGHT, hasWarning, mouseX, mouseY);
 
-        for (CoreModelNode subNode : frame.getSubNodes(graph)) {
-            if (subNode == null || subNode.isReroute()) continue;
+        for (CoreModelNode subNode : frame.getEnclosedNodes(graph)) {
+            if (subNode == null || subNode.isJunction()) continue;
             renderSubCard(graphics, font, graph, frame, subNode, mouseX, mouseY);
         }
 
@@ -58,8 +58,8 @@ public final class ClientRenderPanel {
     private record Summary(double cap, double duty, String countText, int countBoxX, int countBoxW, int countPlusX,
                            String dutyStr, int dutyX, int syncX, String eutStr, int eutX) {
         static Summary of(CoreModelBox frame, CoreModelGraph graph, Font font) {
-            int x = (int) frame.getPosX();
-            double cap = frame.getTargetPoolCapacity();
+            int x = (int) frame.posX;
+            double cap = frame.targetPoolCapacity;
             String countText = String.format(Locale.ROOT, "%.2f", cap);
             int countBoxX = x + 56;
             int countBoxW = Math.max(30, font.width(countText) + 6);
@@ -69,7 +69,7 @@ public final class ClientRenderPanel {
             int dutyX = countPlusX + 54;
             String eutStr = String.format(Locale.ROOT, "%.1f EU/t", frame.computeSharedTotalEUt(graph));
             return new Summary(cap, duty, countText, countBoxX, countBoxW, countPlusX, dutyStr, dutyX,
-                    dutyX + font.width(dutyStr) + 6, eutStr, x + (int) frame.getWidth() - font.width(eutStr) - 6);
+                    dutyX + font.width(dutyStr) + 6, eutStr, x + (int) frame.width - font.width(eutStr) - 6);
         }
 
         /** Warning badges that fit between the sync button and the EU/t text, as {badge index, x, width}. */
@@ -89,8 +89,8 @@ public final class ClientRenderPanel {
     }
 
     private static void renderSummaryBar(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, int y, boolean hasWarning, double mouseX, double mouseY) {
-        int x = (int) frame.getPosX();
-        int w = (int) frame.getWidth();
+        int x = (int) frame.posX;
+        int w = (int) frame.width;
         Summary s = Summary.of(frame, graph, font);
         graphics.fill(x, y, x + w, y + 20, hasWarning ? 0xFF22161A : 0xFF181F2A);
         graphics.fill(x, y + 19, x + w, y + 20, hasWarning ? 0xFF552228 : 0xFF334155);
@@ -135,11 +135,11 @@ public final class ClientRenderPanel {
     }
 
     private static void renderSubCard(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, CoreModelNode node, double mouseX, double mouseY) {
-        int x = (int) node.getPosX();
-        int y = (int) node.getPosY();
+        int x = (int) node.posX;
+        int y = (int) node.posY;
         int w = node.getCardWidth();
         int h = node.getCardHeight();
-        boolean ok = node.isOperational(graph);
+        boolean ok = node.role.isOperational(graph);
         ClientGuiLayout.SubCardBounds bounds = ClientGuiLayout.SubCard.compute(frame, node);
 
         graphics.fill(x, y, x + w, y + h, ok ? 0xD01E293B : 0xD0251417);
@@ -147,7 +147,7 @@ public final class ClientRenderPanel {
 
         // Header: recipe name, delete, and the machine count editor
         String name = node.getMachineDisplayName();
-        if (name == null || name.isBlank()) name = node.getName();
+        if (name == null || name.isBlank()) name = node.name;
         var nameB = bounds.nameBounds();
         graphics.drawString(font, font.plainSubstrByWidth((ok ? "" : "⚠ ") + name, Math.max(20, nameB.width())), nameB.x(), nameB.y(), ok ? 0xFFE2E8F0 : 0xFFFF8888, false);
 
@@ -165,7 +165,7 @@ public final class ClientRenderPanel {
         var minusB = bounds.minusBtnBounds();
         drawBtn(graphics, font, "-", minusB.x(), minusB.y(), minusB.width(), minusB.height(), mouseX, mouseY, 0xFFFFFFFF);
 
-        boolean flipped = frame.isFlipped();
+        boolean flipped = frame.isFlipped;
         for (var portB : bounds.inputPorts()) {
             renderSubCardPort(graphics, font, node, portB, true, flipped);
         }
@@ -179,7 +179,7 @@ public final class ClientRenderPanel {
 
     private static void renderSubCardPort(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.SubCardBounds.SubCardPortBounds portB, boolean isInput, boolean onRight) {
         int idx = portB.portIndex();
-        CoreModelRecipe.Stack stack = (isInput ? node.getInputs() : node.getOutputs()).get(idx);
+        CoreModelRecipe.Stack stack = (isInput ? node.inputs : node.outputs).get(idx);
         if (stack == null) return;
         String rateStr = isInput
                 ? ClientGuiFormat.formatRate(node.getInputSlotRate(idx, true), stack)
@@ -208,15 +208,15 @@ public final class ClientRenderPanel {
     public static EmbeddedPortHit findHoveredEmbeddedPort(CoreModelGraph graph, double canvasX, double canvasY) {
         if (graph == null) return null;
         for (CoreModelBox frame : graph.getFrames()) {
-            if (frame == null || !frame.isSharedMachineFrame() || frame.getViewMode() != CoreModelTypes.PoolView.EMBEDDED_PANEL
+            if (frame == null || !frame.isSharedMachineFrame || frame.poolViewMode != CoreModelTypes.PoolView.EMBEDDED_PANEL
                     || !frame.isPointInside(canvasX, canvasY)) {
                 continue;
             }
-            for (CoreModelNode subNode : frame.getSubNodes(graph)) {
-                if (subNode == null || subNode.isReroute()) continue;
+            for (CoreModelNode subNode : frame.getEnclosedNodes(graph)) {
+                if (subNode == null || subNode.isJunction()) continue;
                 var portB = ClientGuiLayout.SubCard.compute(frame, subNode).findHoveredPort(canvasX, canvasY);
                 if (portB == null) continue;
-                List<CoreModelRecipe.Stack> stacks = portB.isInput() ? subNode.getInputs() : subNode.getOutputs();
+                List<CoreModelRecipe.Stack> stacks = portB.isInput() ? subNode.inputs : subNode.outputs;
                 CoreModelRecipe.Stack stack = portB.portIndex() < stacks.size() ? stacks.get(portB.portIndex()) : null;
                 if (stack != null) {
                     return new EmbeddedPortHit(frame, subNode, portB.isInput(), portB.portIndex(), stack);
@@ -232,11 +232,11 @@ public final class ClientRenderPanel {
         if (portB != null) {
             return new double[]{portB.anchorX(), portB.anchorY()};
         }
-        return new double[]{subNode.getPosX(), subNode.getPosY()};
+        return new double[]{subNode.posX, subNode.posY};
     }
 
     private static boolean onSummaryRow(CoreModelBox frame, double canvasMouseY) {
-        int y = (int) frame.getPosY() + (int) CoreModelBox.HEADER_HEIGHT;
+        int y = (int) frame.posY + (int) CoreModelBox.HEADER_HEIGHT;
         return canvasMouseY >= y + 3 && canvasMouseY <= y + 17;
     }
 

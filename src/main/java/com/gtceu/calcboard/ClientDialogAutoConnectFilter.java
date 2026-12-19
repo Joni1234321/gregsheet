@@ -62,19 +62,19 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     private static List<ResourceEntry> scanCandidates(CoreModelGraph graph) {
         Map<ResourceLocation, ResourceEntry> byId = new LinkedHashMap<>();
         for (CoreModelNode from : graph.getNodes()) {
-            for (int outIdx = 0; outIdx < from.getOutputs().size(); outIdx++) {
-                CoreModelRecipe.Stack out = from.getOutputs().get(outIdx);
-                boolean fromFeedsReroute = !from.isReroute() && isOutputFeedingReroute(graph, from.getId(), outIdx);
+            for (int outIdx = 0; outIdx < from.outputs.size(); outIdx++) {
+                CoreModelRecipe.Stack out = from.outputs.get(outIdx);
+                boolean fromFeedsReroute = !from.isJunction() && isOutputFeedingReroute(graph, from.id, outIdx);
                 for (CoreModelNode to : graph.getNodes()) {
-                    if (from == to || (fromFeedsReroute && !to.isReroute())) continue;
-                    for (int inIdx = 0; inIdx < to.getInputs().size(); inIdx++) {
-                        CoreModelRecipe.Stack in = to.getInputs().get(inIdx);
-                        if (!canConnectPort(graph, from, out, to, inIdx, in) || isPortConnected(graph, from.getId(), outIdx, to.getId(), inIdx)) continue;
-                        if (!from.isReroute() && !to.isReroute()) {
-                            CoreModelNode feedingReroute = findFeedingRerouteNode(graph, to.getId(), inIdx);
-                            if (feedingReroute != null && isPortConnected(graph, from.getId(), outIdx, feedingReroute.getId(), 0)) continue;
+                    if (from == to || (fromFeedsReroute && !to.isJunction())) continue;
+                    for (int inIdx = 0; inIdx < to.inputs.size(); inIdx++) {
+                        CoreModelRecipe.Stack in = to.inputs.get(inIdx);
+                        if (!canConnectPort(graph, from, out, to, inIdx, in) || isPortConnected(graph, from.id, outIdx, to.id, inIdx)) continue;
+                        if (!from.isJunction() && !to.isJunction()) {
+                            CoreModelNode feedingReroute = findFeedingRerouteNode(graph, to.id, inIdx);
+                            if (feedingReroute != null && isPortConnected(graph, from.id, outIdx, feedingReroute.id, 0)) continue;
                         }
-                        ResourceLocation key = out.getId() != null ? out.getId() : in.getId();
+                        ResourceLocation key = out.id != null ? out.id : in.id;
                         if (key != null) byId.computeIfAbsent(key, k -> new ResourceEntry(out.copy())).wires++;
                     }
                 }
@@ -106,8 +106,8 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     }
 
     private static boolean isReroute(CoreModelGraph graph, String nodeId) {
-        CoreModelNode node = graph.getNode(nodeId);
-        return node != null && node.isReroute();
+        CoreModelNode node = graph.findNodeById(nodeId);
+        return node != null && node.isJunction();
     }
 
     private static boolean isOutputFeedingReroute(CoreModelGraph graph, String fromNodeId, int outIdx) {
@@ -117,7 +117,7 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     private static CoreModelNode findFeedingRerouteNode(CoreModelGraph graph, String toNodeId, int inIdx) {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx && isReroute(graph, edge.fromNodeId())) {
-                return graph.getNode(edge.fromNodeId());
+                return graph.findNodeById(edge.fromNodeId());
             }
         }
         return null;
@@ -139,9 +139,9 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     }
 
     private static boolean canConnectPort(CoreModelGraph graph, CoreModelNode from, CoreModelRecipe.Stack out, CoreModelNode to, int inIdx, CoreModelRecipe.Stack in) {
-        if (out.equals(in) || Objects.equals(out.getId(), in.getId())) return true;
-        boolean inputFed = graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(to.getId()) && e.inputIndex() == inIdx);
-        return !inputFed && in.matchesOrAlternative(out) && !isReachable(graph, to.getId(), from.getId());
+        if (out.equals(in) || Objects.equals(out.id, in.id)) return true;
+        boolean inputFed = graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(to.id) && e.inputIndex() == inIdx);
+        return !inputFed && in.matchesOrAlternative(out) && !isReachable(graph, to.id, from.id);
     }
 
     private void layout(int screenW, int screenH) {
@@ -231,7 +231,7 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
             graphics.renderOutline(badgeX, badgeY, badgeW, 12, sel ? 0xFF55FFFF : 0xFF445060);
             graphics.drawString(font, wireTxt, badgeX + 3, badgeY + 2, sel ? 0xFF88EEFF : 0xFF777777, false);
         }
-        ClientGui.Scissor.disableScissor(graphics);
+        graphics.disableScissor();
 
         if (maxScrollY > 0) {
             int sbX = listX + listW - 5;
@@ -317,9 +317,9 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     private void executeConnect() {
         Set<ResourceLocation> allowedIds = new HashSet<>();
         for (ResourceEntry e : entries) {
-            if (e.selected && e.stack.getId() != null) allowedIds.add(e.stack.getId());
+            if (e.selected && e.stack.id != null) allowedIds.add(e.stack.id);
         }
         close();
-        ClientGuiToolbar.performAutoConnectWithFilter(parent, allowedIds);
+        ClientGuiActions.Toolbar.performAutoConnectWithFilter(parent, allowedIds);
     }
 }

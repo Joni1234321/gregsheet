@@ -40,385 +40,6 @@ import org.lwjgl.opengl.GL30;
 public final class ClientGui {
     private ClientGui() {}
 
-    /**
-     * Dispatcher interface for command execution, modal dialog triggering, and graph actions.
-     */
-    public interface ActionDispatcher {
-
-        void undo();
-
-        void redo();
-
-        void recordCommand(CoreHistory.Command cmd);
-
-        void rebuildBoardWidgets();
-
-        void markSummaryDirty();
-
-        void showToast(Component message);
-
-        boolean isAnyModalOpen();
-
-        void closeScreen();
-
-        void addNode(CoreModelNode node);
-
-        void removeNode(ClientGuiCard widget);
-
-        void flipSelectedNodes();
-
-        void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs);
-
-        void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs, String newMachineDisplayName);
-
-        void switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate);
-
-        default void swapOre(CoreSolverOres.OreSlot slot, CoreSolverOres.OreChoice ore, String oreName) {}
-
-        void createFrameFromSelection();
-
-        void createSharedMachineFrameFromSelection();
-
-        void createFrameAt(double canvasX, double canvasY);
-
-        void createNoteAt(double canvasX, double canvasY);
-
-        void addRerouteNodeAt(double canvasX, double canvasY);
-
-        void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName);
-
-        void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame);
-
-        void collapseFrameIntoModule(CoreModelBox frame);
-
-        void bringNodeToFront(CoreModelNode node);
-
-        void fitToView();
-
-        default void arrangeBoard() {}
-
-        void copyFlowAsPng();
-
-        default void openWebDashboard() {}
-
-        boolean scaleLoopToSteadyState(String targetNodeId);
-
-        void openModuleSubPage(CoreModelNode moduleNode);
-
-        void returnToParentPage();
-
-        /**
-         * Gives every unwired slot on a module sub-page its own module input or output pin.
-         */
-        default void addMissingModulePins() {}
-
-        /**
-         * Opens the right-click menu for a machine slot. Returns false when no menu is available.
-         */
-        default boolean openPortMenu(ClientGuiCard widget, boolean isInput, int portIndex) {
-            return false;
-        }
-
-        void performAutoRatio();
-
-        default void performAutoConnectForSelection() {}
-
-        void performGroupIntoModule();
-
-        void openSettingsDialog();
-
-        void openQuickPageSwitcher();
-
-        void openTemplateCloneDialog(CoreStoragePages.Page page);
-
-        void openDeletePageDialog(int pageIndex, String pageName);
-
-        void openDeleteMultiplePagesDialog(List<String> pageIds);
-
-        void openTutorialExitDialog(int targetPageIndex);
-
-        void openTutorialExitDialogForNewPage();
-
-        void openExportFolderDialog(String folderPath);
-
-        void openImportFolderDialog();
-
-        void openImportFolderDialog(CoreStorageBlueprints.FolderBundle pkg);
-
-        void openJunctionSupplyDialog(CoreModelNode node);
-
-        default void openCrossPageSourceSearchDialog(CoreModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {}
-
-        void openMachineSelectorDialog(CoreModelNode node);
-
-        void openMachineConfigDialog(CoreModelNode node);
-
-        void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory);
-
-        void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory, Runnable onCloseCallback);
-
-        void openAutoConnectDialog();
-
-        void openRecipeSwitchDialog(CoreModelNode node);
-
-        default void openSwapOreDialog(CoreSolverOres.OreSlot slot) {}
-
-        void openSharedFrameConfigDialog(CoreModelBox frame);
-
-        void openFrameEditDialog(CoreModelBox frame);
-
-        void openNoteEditDialog(CoreModelBox.Note note);
-
-        void openTargetOutputRateDialog(CoreModelNode node, int outputIndex);
-
-        void batchApplyPageTargetVoltage();
-
-        default void openRecipeSearchForSharedFrame(CoreModelBox frame) {}
-
-        default void openRecipeSearchForSharedFrameWithWireContext(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, com.gtceu.calcboard.CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {}
-    }
-
-    /**
-     * Composite context interface aggregating viewport access, selection handling,
-     * action dispatching, and component access for board sub-widgets.
-     */
-    public interface ScreenContext extends ViewportAccessor, SelectionHandler, ActionDispatcher {
-
-        CoreModelGraph getGraph();
-
-        CoreSolverSummary.Balance getCachedSummary();
-
-        default CoreSolverSummary.Balance getActiveSummary() {
-            return getCachedSummary();
-        }
-
-        List<ClientGuiCard> getNodeWidgets();
-
-        ClientGuiCard findWidgetForNode(CoreModelNode node);
-
-        ClientGuiCard findWidgetByNodeId(String nodeId);
-
-        void openNodeInspector(ClientGuiCard widget);
-
-        ClientGuiWidgets.FavoritesDock getFavoritesDockWidget();
-
-        ClientGuiPages.Browser getPageBrowserDrawer();
-
-        ClientGuiWidgets.HotkeyHud getHotkeyHudWidget();
-
-        ClientGuiSummary getSummaryOverlay();
-
-        ClientGuiToolbar getToolbarWidget();
-
-        ClientGuiPages.Tabs getPageTabBar();
-
-        ClientGuiWidgets.ActivityBar getLeftActivityBar();
-
-        ClientGuiWidgets.StatusBar getStatusBar();
-
-        ClientGuiWidgets.SelectionBar getSelectionToolbarWidget();
-
-        ClientGuiWidgets.DetailsPanel getNodeInspectorPanel();
-
-        ClientDialog getDialogManager();
-
-        ClientGuiInput getCanvasHandler();
-
-        ClientRender.Wires getWireRenderer();
-
-        ClientSearchDialog getSearchDialog();
-
-        ClientDialogBlueprints.Disk getDiskBlueprintsDialog();
-
-        ClientDialogTotals getGlobalBalanceDialog();
-
-        ClientDialogParts getMultiblockBOMDialog();
-
-        ClientDialogBlueprints.Export getExportBlueprintDialog();
-
-        ClientDialogBlueprints.Import getImportBlueprintDialog();
-
-        ClientDialogPages.PatternBinding getPatternBindingDialog();
-
-        ClientTutorialUi.Guide getGuideDialog();
-
-        ClientDialogMachine getMachineConfigDialog();
-
-        ClientDialogPages.Settings getPageSettingsDialog();
-
-        default CoreStoragePages.Page getActiveBoardPage() {
-            return com.gtceu.calcboard.CoreStorage.getInstance().getActivePage();
-        }
-
-        void openPageSettingsDialog(CoreStoragePages.Page page);
-
-        void openPageSettingsDialog();
-
-        default ClientDialogBatchRun getBatchRunDialog() { return null; }
-
-        default void openBatchRunCalculator(com.gtceu.calcboard.CoreModelRecipe.Stack preselected, boolean isInput) {}
-
-        default void openBatchRunCalculator() {
-            openBatchRunCalculator(null, true);
-        }
-
-        default void openPage(String pageId) {}
-
-        default void openPage(java.util.UUID pageId) {}
-
-        default void openPageAndFocusNode(String pageId, String nodeId) {}
-
-        void openTutorialLauncher();
-
-        void onNodeInspectorOpened();
-
-        void onNodeInspectorClosed();
-
-        void onSummaryOverlayToggled();
-
-        default Set<String> getEffectiveSelectedNodeIds() {
-            return getEffectiveSelectedNodeIds(getGraph());
-        }
-    }
-
-    /**
-     * Handler interface managing element selection states, port selections, and clipboard operations.
-     */
-    public interface SelectionHandler {
-
-        ClientGuiSelection getSelectionModel();
-
-        Set<String> getSelectedNodeIds();
-
-        Set<String> getSelectedNoteIds();
-
-        Set<String> getSelectedFrameIds();
-
-        boolean isNodeSelected(String id);
-
-        boolean isNoteSelected(String id);
-
-        boolean isFrameSelected(String id);
-
-        void selectNode(String id, boolean multi);
-
-        void deselectNode(String id);
-
-        void selectNote(String id, boolean multi);
-
-        void selectFrame(String id, boolean multi);
-
-        void toggleSelectNode(String id);
-
-        void toggleSelectNote(String id);
-
-        void toggleSelectFrame(String id);
-
-        Set<PortRef> getSelectedPorts();
-
-        boolean isPortSelected(String nodeId, boolean isInput, int portIndex);
-
-        boolean isPortSelected(PortRef port);
-
-        boolean hasSelectedPorts();
-
-        void selectPort(String nodeId, boolean isInput, int portIndex, boolean multi);
-
-        void toggleSelectPort(String nodeId, boolean isInput, int portIndex);
-
-        void selectPortRange(String nodeId, boolean isInput, int targetPortIndex);
-
-        void clearPortSelection();
-
-        void clearSelection();
-
-        void selectAll();
-
-        void deleteSelection();
-
-        void copySelection();
-
-        void pasteSelection(double canvasX, double canvasY);
-
-        void cutSelection();
-
-        void duplicateSelection();
-
-        boolean isBoxSelecting();
-
-        default Set<String> getEffectiveSelectedNodeIds(CoreModelGraph graph) {
-            Set<String> result = new LinkedHashSet<>(getSelectedNodeIds());
-            Set<String> frameIds = getSelectedFrameIds();
-            if (graph == null || frameIds == null || frameIds.isEmpty()) {
-                return result;
-            }
-            for (CoreModelBox frame : graph.getFrames()) {
-                if (!frameIds.contains(frame.getId())) {
-                    continue;
-                }
-                for (String nid : frame.getContainedNodeIds()) {
-                    if (graph.getNode(nid) != null) {
-                        result.add(nid);
-                    }
-                }
-            }
-            return result;
-        }
-    }
-
-    /**
-     * Accessor interface for board viewport geometry, panning, zooming, and coordinate transformations.
-     */
-    public interface ViewportAccessor {
-
-        int getScreenWidth();
-
-        int getScreenHeight();
-
-        double getPanX();
-
-        double getPanY();
-
-        void setPanX(double panX);
-
-        void setPanY(double panY);
-
-        double getZoom();
-
-        void setZoom(double zoom);
-
-        double toCanvasX(double screenX);
-
-        double toCanvasY(double screenY);
-
-        double toScreenX(double canvasX);
-
-        double toScreenY(double canvasY);
-
-        double getLastMouseX();
-
-        double getLastMouseY();
-
-        double[] getScreenCenterCanvasPosition();
-
-        int getDynamicLeftMargin();
-
-        int getPageTabY();
-
-        int getToolbarY();
-
-        int getHeaderBottomY();
-
-        int getFavoritesDockY();
-
-        int getSummaryRightOffset();
-
-        /** Where the board starts on the left: after the activity bar and the Overview panel. */
-        int getCanvasLeft();
-
-        ViewportTransform getViewportTransform();
-    }
-
     public static final class Scissor {
 
         private Scissor() {}
@@ -435,10 +56,6 @@ public final class ClientGui {
                 graphics.enableScissor(minX, minY, Math.max(minX, maxX), Math.max(minY, maxY));
             }
         }
-
-        public static void disableScissor(GuiGraphics graphics) {
-            graphics.disableScissor();
-        }
     }
 
     /**
@@ -448,8 +65,8 @@ public final class ClientGui {
     public static class ViewportTransform {
 
         private double scaleRatio = 1.0;
-        private int virtualWidth;
-        private int virtualHeight;
+        public int virtualWidth;
+        public int virtualHeight;
 
         public void update(Minecraft mc) {
             if (mc == null || mc.getWindow() == null) return;
@@ -464,14 +81,6 @@ public final class ClientGui {
 
         public boolean isScaled() {
             return Math.abs(scaleRatio - 1.0) > 1e-4;
-        }
-
-        public int getVirtualWidth() {
-            return virtualWidth;
-        }
-
-        public int getVirtualHeight() {
-            return virtualHeight;
         }
 
         public double toVirtualX(double rawX) {
@@ -553,7 +162,7 @@ public final class ClientGui {
                 if (defaultUnit == null || defaultUnit.isRecipeBatchMode()) {
                     return 1.0;
                 }
-                return defaultUnit.getFactor();
+                return defaultUnit.factor;
             }
             return switch (timeUnitStr) {
                 case "s", "sec", "second" -> 1.0;
@@ -665,7 +274,7 @@ public final class ClientGui {
         }
 
         private static Picture make(CoreModelTypes.Voltage tier) {
-            String name = tier.getName();
+            String name = tier.name;
             java.awt.Font font = new java.awt.Font("Arial", java.awt.Font.BOLD, 8 * RES);
             java.awt.image.BufferedImage probe = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D measure = probe.createGraphics();
@@ -842,11 +451,7 @@ public final class ClientGui {
      */
     public static class Profiler {
 
-        private static final Profiler INSTANCE = new Profiler();
-
-        public static Profiler getInstance() {
-            return INSTANCE;
-        }
+        public static final Profiler INSTANCE = new Profiler();
 
         private final Map<String, SubsystemTimer> timers = new LinkedHashMap<>();
         private long frameStartNano = 0;
@@ -1058,26 +663,26 @@ public final class ClientGui {
                 RenderSystem.assertOnRenderThread();
                 var graph = screen.getGraph();
                 List<ClientGuiCard> nodes = graph.getNodes().stream()
-                        .filter(n -> !graph.isNodeInFoldedOrEmbeddedFrame(n.getId()))
+                        .filter(n -> !graph.isNodeInFoldedOrEmbeddedFrame(n.id))
                         .map(n -> new ClientGuiCard(n, screen)).toList();
-                var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.getNode().getId(), n -> n));
+                var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.node.id, n -> n));
                 ImageBounds bounds = new ImageBounds();
                 for (ClientGuiCard node : nodes) {
-                    bounds.include(node.getNode().getPosX(), node.getNode().getPosY(), node.getWidth(), node.getHeight());
+                    bounds.include(node.node.posX, node.node.posY, node.node.getCardWidth(), node.getHeight());
                 }
                 for (var frame : graph.getFrames()) {
-                    double height = frame.getHeight();
-                    if (frame.isSharedMachineFrame() && frame.isFolded()) {
+                    double height = frame.height;
+                    if (frame.isSharedMachineFrame && frame.isFolded()) {
                         height = 70 + Math.max(1, CoreSolverTopology.aggregateFoldedPorts(graph, frame).maxPortCount()) * 18;
                     }
-                    bounds.include(frame.getPosX(), frame.getPosY(), frame.getWidth(), height);
+                    bounds.include(frame.posX, frame.posY, frame.width, height);
                 }
                 for (var note : graph.getStickyNotes()) {
-                    bounds.include(note.getPosX(), note.getPosY(), note.getWidth(), note.getHeight());
+                    bounds.include(note.posX, note.posY, note.width, note.height);
                 }
                 float[] cp = new float[4];
                 for (var edge : graph.getConnections()) {
-                    var p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, n -> widgets.get(n.getId()), edge);
+                    var p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, n -> widgets.get(n.id), edge);
                     if (p == null || p.isInternalCull()) continue;
                     ClientRender.Connections.computeControlPoints(p.x1(), p.y1(), p.x2(), p.y2(), p.fromDirX(), p.toDirX(), cp);
                     // A Bezier lies inside the convex hull of its endpoints and control points.
@@ -1152,7 +757,7 @@ public final class ClientGui {
                 ClientRenderBox.renderFrames(graphics, graph, mouse, mouse, null, Set.of(), left, right, top, bottom);
                 ClientRender.Notes.renderNotes(graphics, graph, mouse, mouse, Set.of(), left, right, top, bottom);
                 new ClientRender.Wires().renderWires(graphics, screen, graph, mouse, mouse, left, right, top, bottom,
-                        ImageBounds.SCALE, n -> widgets.get(n.getId()));
+                        ImageBounds.SCALE, n -> widgets.get(n.id));
                 for (int i = 0; i < nodes.size(); i++) {
                     graphics.pose().pushPose();
                     graphics.pose().translate(0, 0, 1 + i * Math.min(0.5f, 1000.0f / nodes.size()));

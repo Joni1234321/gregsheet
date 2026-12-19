@@ -25,7 +25,7 @@ public class CoreStoragePages {
 
     private final List<CoreStorage.FolderListener> folderChangeListeners = new CopyOnWriteArrayList<>();
     private final List<CoreStorage.PageListener> pageLifecycleListeners = new CopyOnWriteArrayList<>();
-    private Consumer<Page> pageRemovalListener = null;
+    public Consumer<Page> pageRemovalListener = null;
 
     public CoreStoragePages() {
         resetToDefault();
@@ -36,7 +36,7 @@ public class CoreStoragePages {
         pages.add(Page.createDefault("Page 1"));
         activePageIndex = 0;
         openPageIds.clear();
-        openPageIds.add(pages.get(0).getId());
+        openPageIds.add(pages.get(0).id);
     }
 
     public List<Page> getPages() {
@@ -56,7 +56,7 @@ public class CoreStoragePages {
     }
 
     public CoreModelGraph getActiveGraph() {
-        return getActivePage().getGraph();
+        return getActivePage().graph;
     }
 
     public Page addPage(String name) {
@@ -82,17 +82,9 @@ public class CoreStoragePages {
     }
 
     private void openTab(Page page) {
-        if (openPageIds.contains(page.getId())) return;
-        openPageIds.add(page.getId());
-        firePage(l -> l.onTabOpened(page, page.getId()));
-    }
-
-    public void setActivePageIndex(int index) {
-        switchPage(index);
-    }
-
-    public void setPageRemovalListener(Consumer<Page> listener) {
-        this.pageRemovalListener = listener;
+        if (openPageIds.contains(page.id)) return;
+        openPageIds.add(page.id);
+        firePage(l -> l.onTabOpened(page, page.id));
     }
 
     public boolean removePage(int index) {
@@ -102,16 +94,16 @@ public class CoreStoragePages {
                 cleanupOrphanSubpages();
                 return true;
             }
-            pages.get(0).getGraph().clear();
+            pages.get(0).graph.clear();
             return false;
         }
         Page removed = pages.remove(index);
-        openPageIds.remove(removed.getId());
+        openPageIds.remove(removed.id);
         if (activePageIndex >= pages.size()) activePageIndex = pages.size() - 1;
         if (removed.isModuleSubPage()) {
-            getPage(removed.getParentPageId()).ifPresent(parent -> activePageIndex = pages.indexOf(parent));
+            getPage(removed.parentPageId).ifPresent(parent -> activePageIndex = pages.indexOf(parent));
         }
-        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().getId());
+        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().id);
         notifyRemoved(removed, index);
         cleanupOrphanSubpages();
         return true;
@@ -126,20 +118,20 @@ public class CoreStoragePages {
     public void cleanupOrphanSubpages() {
         Set<String> valid = new HashSet<>();
         for (Page p : pages) {
-            if (!p.isModuleSubPage()) valid.add(p.getId());
+            if (!p.isModuleSubPage()) valid.add(p.id);
         }
         for (boolean grew = true; grew; ) {
             grew = false;
             for (Page p : pages) {
-                String parentId = p.getParentPageId();
-                if (p.isModuleSubPage() && !parentId.isEmpty() && valid.contains(parentId)) grew |= valid.add(p.getId());
+                String parentId = p.parentPageId;
+                if (p.isModuleSubPage() && !parentId.isEmpty() && valid.contains(parentId)) grew |= valid.add(p.id);
             }
         }
         for (Page orphan : new ArrayList<>(pages)) {
-            if (valid.contains(orphan.getId())) continue;
+            if (valid.contains(orphan.id)) continue;
             int idx = pages.indexOf(orphan);
             pages.remove(idx);
-            openPageIds.remove(orphan.getId());
+            openPageIds.remove(orphan.id);
             notifyRemoved(orphan, idx);
         }
         // Without a normal page every subpage is an orphan, so the list is empty here.
@@ -149,7 +141,7 @@ public class CoreStoragePages {
         }
         if (activePageIndex < 0 || activePageIndex >= pages.size()) activePageIndex = 0;
         openPageIds.removeIf(id -> getPage(id).isEmpty());
-        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().getId());
+        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().id);
     }
 
     public boolean removePage(String pageId) {
@@ -179,7 +171,7 @@ public class CoreStoragePages {
 
     public Optional<Page> getPage(String pageId) {
         if (pageId == null || pageId.isEmpty()) return Optional.empty();
-        return pages.stream().filter(p -> p.getId().equals(pageId)).findFirst();
+        return pages.stream().filter(p -> p.id.equals(pageId)).findFirst();
     }
 
     public List<Page> getOpenPages() {
@@ -188,7 +180,7 @@ public class CoreStoragePages {
         if (list.isEmpty()) {
             Page active = getActivePage();
             list.add(active);
-            if (!openPageIds.contains(active.getId())) openPageIds.add(active.getId());
+            if (!openPageIds.contains(active.id)) openPageIds.add(active.id);
         }
         return list;
     }
@@ -203,7 +195,7 @@ public class CoreStoragePages {
     }
 
     public boolean openPage(Page page) {
-        return page != null && openPage(page.getId());
+        return page != null && openPage(page.id);
     }
 
     public void closeTab(String pageId) {
@@ -212,14 +204,14 @@ public class CoreStoragePages {
         openPageIds.remove(idx);
         getPage(pageId).ifPresent(p -> firePage(l -> l.onTabClosed(p, pageId)));
         if (openPageIds.isEmpty()) {
-            if (!pages.isEmpty()) openPage(pages.get(0).getId());
-        } else if (getActivePage().getId().equals(pageId)) {
+            if (!pages.isEmpty()) openPage(pages.get(0).id);
+        } else if (getActivePage().id.equals(pageId)) {
             openPage(openPageIds.get(Math.min(idx, openPageIds.size() - 1)));
         }
     }
 
     public List<String> getAllFolders() {
-        return pages.stream().map(p -> p.getFolderPath().trim()).filter(s -> !s.isEmpty())
+        return pages.stream().map(p -> p.folderPath.trim()).filter(s -> !s.isEmpty())
                 .distinct().sorted().collect(Collectors.toCollection(ArrayList::new));
     }
 
@@ -228,7 +220,7 @@ public class CoreStoragePages {
         String oldP = oldFolderPath.trim();
         String newP = newFolderPath != null ? newFolderPath.trim() : "";
         for (Page page : pages) {
-            String cur = page.getFolderPath().trim();
+            String cur = page.folderPath.trim();
             if (cur.equals(oldP) || cur.startsWith(oldP + "/")) page.setFolderPath(newP + cur.substring(oldP.length()));
         }
         fireFolder(CoreStorage.FolderListener.FolderAction.RENAMED, oldP, newP);
@@ -251,7 +243,7 @@ public class CoreStoragePages {
         if (folderPath == null || folderPath.trim().isEmpty()) return;
         String target = folderPath.trim();
         for (Page page : pages) {
-            String cur = page.getFolderPath().trim();
+            String cur = page.folderPath.trim();
             if (cur.equals(target) || cur.startsWith(target + "/")) page.setFolderPath("");
         }
         fireFolder(CoreStorage.FolderListener.FolderAction.DELETED, target, "");
@@ -298,7 +290,7 @@ public class CoreStoragePages {
         rootTag.put("pages", pageList);
         rootTag.putInt("activePageIndex", getActivePageIndex());
 
-        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().getId());
+        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().id);
         ListTag openTabsList = new ListTag();
         for (String id : openPageIds) {
             CompoundTag tabTag = new CompoundTag();
@@ -320,7 +312,7 @@ public class CoreStoragePages {
             CoreModelGraph loaded = CoreModelGraph.deserializeNBT(rootTag);
             pages.clear();
             Page p = Page.createDefault("Page 1");
-            p.getGraph().copyFrom(loaded);
+            p.graph.copyFrom(loaded);
             if (rootTag.contains("panX")) p.panX = rootTag.getDouble("panX");
             if (rootTag.contains("panY")) p.panY = rootTag.getDouble("panY");
             if (rootTag.contains("zoom")) p.setZoom(rootTag.getDouble("zoom"));
@@ -341,23 +333,23 @@ public class CoreStoragePages {
      * One page on the board: its graph, name, folder, icon and its own view position.
      */
     public static class Page {
-        private final String id;
-        private String name;
-        private String folderPath = "";
-        private ItemStack representativeIcon = ItemStack.EMPTY;
-        private boolean isPinned = true;
+        public final String id;
+        public String name;
+        public String folderPath = "";
+        public ItemStack representativeIcon = ItemStack.EMPTY;
+        public boolean isPinned = true;
         private boolean isFolderCollapsed = false;
         private CoreStorage.PageType pageType = CoreStorage.PageType.STANDARD;
-        private String parentPageId = "";
-        private String parentModuleNodeId = "";
-        private CoreModelTypes.Voltage defaultVoltageTier = null;
-        private boolean autoEquipEnergyHatches = true;
+        public String parentPageId = "";
+        public String parentModuleNodeId = "";
+        public CoreModelTypes.Voltage defaultVoltageTier = null;
+        public boolean autoEquipEnergyHatches = true;
 
-        private final CoreModelGraph graph;
-        private double panX = 40.0;
-        private double panY = 40.0;
-        private double zoom = 1.0;
-        private final CoreHistory historyManager = new CoreHistory();
+        public final CoreModelGraph graph;
+        public double panX = 40.0;
+        public double panY = 40.0;
+        public double zoom = 1.0;
+        public final CoreHistory historyManager = new CoreHistory();
 
         public Page(String id, String name, CoreModelGraph graph) {
             this.id = id != null ? id : UUID.randomUUID().toString();
@@ -373,33 +365,14 @@ public class CoreStoragePages {
             return new Page(name);
         }
 
-        public CoreHistory getHistoryManager() { return historyManager; }
-        public String getId() { return id; }
-        public String getName() { return name; }
         public void setName(String name) { this.name = name != null && !name.isEmpty() ? name : "Page"; }
-        public String getFolderPath() { return folderPath; }
         public void setFolderPath(String folderPath) { this.folderPath = folderPath != null ? folderPath.trim() : ""; }
-        public ItemStack getRepresentativeIcon() { return representativeIcon; }
         public void setRepresentativeIcon(ItemStack icon) { this.representativeIcon = icon != null ? icon : ItemStack.EMPTY; }
-        public boolean isPinned() { return isPinned; }
-        public void setPinned(boolean pinned) { this.isPinned = pinned; }
         public void setPageType(CoreStorage.PageType pageType) { this.pageType = pageType != null ? pageType : CoreStorage.PageType.STANDARD; }
         public boolean isModuleSubPage() { return pageType == CoreStorage.PageType.MODULE; }
-        public String getParentPageId() { return parentPageId; }
         public void setParentPageId(String parentPageId) { this.parentPageId = parentPageId != null ? parentPageId : ""; }
-        public String getParentModuleNodeId() { return parentModuleNodeId; }
         public void setParentModuleNodeId(String id) { this.parentModuleNodeId = id != null ? id : ""; }
-        public CoreModelGraph getGraph() { return graph; }
-        public double getPanX() { return panX; }
-        public void setPanX(double panX) { this.panX = panX; }
-        public double getPanY() { return panY; }
-        public void setPanY(double panY) { this.panY = panY; }
-        public double getZoom() { return zoom; }
         public void setZoom(double zoom) { this.zoom = Math.max(0.2, Math.min(3.0, zoom)); }
-        public CoreModelTypes.Voltage getDefaultVoltageTier() { return defaultVoltageTier; }
-        public void setDefaultVoltageTier(CoreModelTypes.Voltage tier) { this.defaultVoltageTier = tier; }
-        public boolean isAutoEquipEnergyHatches() { return autoEquipEnergyHatches; }
-        public void setAutoEquipEnergyHatches(boolean auto) { this.autoEquipEnergyHatches = auto; }
 
         /** The chosen icon, else the first output of the base machine, else of the first machine. */
         public ItemStack getEffectiveRepresentativeIcon() {
@@ -410,10 +383,10 @@ public class CoreStoragePages {
         }
 
         private static ItemStack firstOutputItem(CoreModelNode node) {
-            if (node == null || node.getOutputs().isEmpty()) return ItemStack.EMPTY;
-            CoreModelRecipe.Stack out = node.getOutputs().get(0);
-            if (out == null || !out.isItem() || out.getId() == null) return ItemStack.EMPTY;
-            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(out.getId());
+            if (node == null || node.outputs.isEmpty()) return ItemStack.EMPTY;
+            CoreModelRecipe.Stack out = node.outputs.get(0);
+            if (out == null || !out.isItem() || out.id == null) return ItemStack.EMPTY;
+            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(out.id);
             return item == null || item == net.minecraft.world.item.Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
         }
 

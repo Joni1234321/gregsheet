@@ -103,11 +103,11 @@ public class ClientDialogParts implements ClientDialog.Modal {
         if (!CoreUtil.ModCompat.isBoMSupported()) return;
         visible = true;
         selectedPageIds.clear();
-        CoreStoragePages.Page curPage = CoreStorage.getInstance().getActivePage();
+        CoreStoragePages.Page curPage = CoreStorage.getInstance().pageManager.getActivePage();
         if (curPage != null) {
-            selectedPageIds.add(curPage.getId());
+            selectedPageIds.add(curPage.id);
         } else {
-            for (CoreStoragePages.Page p : CoreStorage.getInstance().getPages()) selectedPageIds.add(p.getId());
+            for (CoreStoragePages.Page p : CoreStorage.getInstance().pageManager.getPages()) selectedPageIds.add(p.id);
         }
         searchBox.setValue("");
         searchBox.setFocused(false);
@@ -117,7 +117,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
         itemScrollY = 0.0;
         dirty = true;
         hoveredPageEntry = null;
-        ClientTutorial.getInstance().onBOMOpened();
+        ClientTutorial.INSTANCE.onBOMOpened();
     }
 
     public void close() {
@@ -132,9 +132,9 @@ public class ClientDialogParts implements ClientDialog.Modal {
 
     private List<BOMPageEntry> collectPageEntries() {
         List<BOMPageEntry> entries = new ArrayList<>();
-        for (CoreStoragePages.Page page : CoreStorage.getInstance().getPages()) {
-            String name = page.getName();
-            entries.add(new BOMPageEntry(page.getId(), name != null && !name.isBlank() ? name : "Page"));
+        for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
+            String name = page.name;
+            entries.add(new BOMPageEntry(page.id, name != null && !name.isBlank() ? name : "Page"));
         }
         return entries;
     }
@@ -142,9 +142,9 @@ public class ClientDialogParts implements ClientDialog.Modal {
     private void updateSummaryIfNeeded() {
         if (!dirty && cachedSummary != null) return;
         List<CoreCatalogParts.Summary> pageSummaries = new ArrayList<>();
-        for (CoreStoragePages.Page page : CoreStorage.getInstance().getPages()) {
-            if (!selectedPageIds.contains(page.getId())) continue;
-            CoreModelGraph graph = CoreStorage.getInstance().getPage(page.getId()).map(CoreStoragePages.Page::getGraph).orElse(null);
+        for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
+            if (!selectedPageIds.contains(page.id)) continue;
+            CoreModelGraph graph = CoreStorage.getInstance().pageManager.getPage(page.id).map(p -> p.graph).orElse(null);
             if (graph != null && !graph.getNodes().isEmpty()) {
                 pageSummaries.add(CoreCatalogParts.calculateBOM(graph, dualLowerTierEnergyHatches, hatchTierMode));
             }
@@ -318,7 +318,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
             }
             curY += PAGE_ROW_H;
         }
-        ClientGui.Scissor.disableScissor(g);
+        g.disableScissor();
         drawScrollbar(g, x + w - 3, listY, listH, pageScrollY, maxPageScrollY, totalListH, 8);
     }
 
@@ -392,7 +392,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
             }
             curY += ITEM_ROW_H;
         }
-        ClientGui.Scissor.disableScissor(g);
+        g.disableScissor();
         drawScrollbar(g, x + w - 3, tableY, tableH, itemScrollY, maxItemScrollY, totalTableH, 10);
     }
 
@@ -665,12 +665,12 @@ public class ClientDialogParts implements ClientDialog.Modal {
     }
 
     private boolean isAe2PatternTerminalActive() {
-        return CoreUtil.ModCompat.isAe2Loaded() && CompatAe2Gui.PatternTerm.isPatternEncodingScreen(parent.getPreviousScreen());
+        return CoreUtil.ModCompat.isAe2Loaded() && CompatAe2Gui.PatternTerm.isPatternEncodingScreen(parent.previousScreen);
     }
 
     private void exportToAe2PatternTerminal() {
         if (cachedSummary == null) return;
-        Screen prevScreen = parent.getPreviousScreen();
+        Screen prevScreen = parent.previousScreen;
         if (prevScreen == null) return;
 
         if (CompatAe2Gui.Transfer.transferBoMToPatternTerminal(prevScreen, cachedSummary, preparedItemIds)) {

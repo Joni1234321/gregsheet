@@ -57,10 +57,10 @@ public final class CoreModelRoles {
         CalcSnapshot passiveSnapshot() {
             if (owner == null) return CalcSnapshot.EMPTY;
             Map<Integer, Double> inRates = new HashMap<>();
-            for (int i = 0; i < owner.getInputs().size(); i++) inRates.put(i, owner.getInputSlotRate(i, true));
+            for (int i = 0; i < owner.inputs.size(); i++) inRates.put(i, owner.getInputSlotRate(i, true));
             Map<Integer, Double> outRates = new HashMap<>();
-            for (int i = 0; i < owner.getOutputs().size(); i++) outRates.put(i, owner.getOutputSlotRate(i, true));
-            return new CalcSnapshot(owner.getId(), getRoleType(), 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1,
+            for (int i = 0; i < owner.outputs.size(); i++) outRates.put(i, owner.getOutputSlotRate(i, true));
+            return new CalcSnapshot(owner.id, getRoleType(), 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1,
                     CoreModelTypes.Energy.NONE, true, false, List.of(), inRates, outRates, Map.of(), Map.of());
         }
 
@@ -71,17 +71,17 @@ public final class CoreModelRoles {
             List<Component> warnings = owner.getOperationalWarnings(graph);
             Map<Integer, Double> inRates = new HashMap<>();
             Map<Integer, Double> effInChances = new HashMap<>();
-            for (int i = 0; i < owner.getInputs().size(); i++) {
+            for (int i = 0; i < owner.inputs.size(); i++) {
                 inRates.put(i, owner.getInputSlotRate(i, true));
                 effInChances.put(i, owner.getEffectiveInputChance(i));
             }
             Map<Integer, Double> outRates = new HashMap<>();
             Map<Integer, Double> effOutChances = new HashMap<>();
-            for (int i = 0; i < owner.getOutputs().size(); i++) {
+            for (int i = 0; i < owner.outputs.size(); i++) {
                 outRates.put(i, owner.getOutputSlotRate(i, true));
                 effOutChances.put(i, owner.getEffectiveOutputChance(i));
             }
-            return new CalcSnapshot(owner.getId(), getRoleType(), nomCps, effCps, singlePower, totPower, totPower * efficiency,
+            return new CalcSnapshot(owner.id, getRoleType(), nomCps, effCps, singlePower, totPower, totPower * efficiency,
                     durSec, totPar, et, op, effCps < nomCps * 0.999 && op, warnings,
                     inRates, outRates, effInChances, effOutChances);
         }
@@ -113,10 +113,10 @@ public final class CoreModelRoles {
 
     /** A module's boundary input or output pin, binding inner flows to the module's outer slots. */
     public static class BoundaryPin extends Base {
-        private CoreModelPorts.BoundaryPin.PinDirection direction = CoreModelPorts.BoundaryPin.PinDirection.INPUT;
-        private String pinLabel = "";
-        private int targetPortIndex = 0;
-        private CoreModelRecipe.Stack boundIngredient = null;
+        public CoreModelPorts.BoundaryPin.PinDirection direction = CoreModelPorts.BoundaryPin.PinDirection.INPUT;
+        public String pinLabel = "";
+        public int targetPortIndex = 0;
+        public CoreModelRecipe.Stack boundIngredient = null;
 
         public BoundaryPin() {}
 
@@ -132,26 +132,22 @@ public final class CoreModelRoles {
         @Override
         public void attach(CoreModelNode owner) {
             this.owner = owner;
-            if (!pinLabel.isEmpty() && (owner.getName() == null || owner.getName().isEmpty())) {
+            if (!pinLabel.isEmpty() && (owner.name == null || owner.name.isEmpty())) {
                 owner.setName(pinLabel);
             }
         }
 
-        public CoreModelPorts.BoundaryPin.PinDirection getDirection() { return direction; }
         public void setDirection(CoreModelPorts.BoundaryPin.PinDirection direction) {
             this.direction = Objects.requireNonNullElse(direction, CoreModelPorts.BoundaryPin.PinDirection.INPUT);
         }
 
-        public String getPinLabel() { return pinLabel; }
         public void setPinLabel(String pinLabel) {
             this.pinLabel = pinLabel != null ? pinLabel : "";
-            if (owner != null && !Objects.equals(owner.getName(), this.pinLabel)) owner.setName(this.pinLabel);
+            if (owner != null && !Objects.equals(owner.name, this.pinLabel)) owner.setName(this.pinLabel);
         }
 
-        public int getTargetPortIndex() { return targetPortIndex; }
         public void setTargetPortIndex(int targetPortIndex) { this.targetPortIndex = Math.max(0, targetPortIndex); }
 
-        public CoreModelRecipe.Stack getBoundIngredient() { return boundIngredient; }
         public void setBoundIngredient(CoreModelRecipe.Stack boundIngredient) {
             this.boundIngredient = boundIngredient != null ? boundIngredient.copy() : null;
         }
@@ -182,20 +178,20 @@ public final class CoreModelRoles {
 
     /** A junction: splits, buffers or voids flow, and can take or give fixed external rates. */
     public static class Junction extends Base {
-        private CoreModelTypes.Supply supplyMode = CoreModelTypes.Supply.NONE;
+        public CoreModelTypes.Supply supplyMode = CoreModelTypes.Supply.NONE;
         private double externalSupplyRate = 0.0;
-        private double externalDrainRate = 0.0;
+        public double externalDrainRate = 0.0;
         // Kept here until attached; afterwards the owner's properties are the source of truth.
         private boolean isBuffer = false;
         private double bufferSize = 0.0;
         private CoreModelTypes.SplitMode splitMode = CoreModelTypes.SplitMode.PROPORTIONAL;
-        private CoreModelRecipe.Stack boundIngredient = null;
+        public CoreModelRecipe.Stack boundIngredient = null;
 
         private final List<CoreModelPorts.CrossPageTarget> exportTargets = new ArrayList<>();
-        private String linkedSourcePageId = "";
-        private String linkedSourceNodeId = "";
-        private double allocatedInputRate = 0.0;
-        private double allocatedExportRate = 0.0;
+        public String linkedSourcePageId = "";
+        public String linkedSourceNodeId = "";
+        public double allocatedInputRate = 0.0;
+        public double allocatedExportRate = 0.0;
 
         @Override public Type getRoleType() { return Type.JUNCTION; }
 
@@ -203,11 +199,11 @@ public final class CoreModelRoles {
         public void attach(CoreModelNode owner) {
             this.owner = owner;
             if (isBuffer) {
-                owner.getProperties().set(CoreModelProps.JUNCTION_IS_BUFFER, true);
-                owner.getProperties().set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
+                owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, true);
+                owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
             }
             if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) {
-                owner.getProperties().set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode);
+                owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode);
             }
             if (boundIngredient != null) {
                 CoreModelNodeLogic.Junction.bindRerouteIngredient(owner, boundIngredient);
@@ -216,13 +212,12 @@ public final class CoreModelRoles {
             }
         }
 
-        public CoreModelTypes.Supply getSupplyMode() { return supplyMode; }
         public void setSupplyMode(CoreModelTypes.Supply supplyMode) {
             this.supplyMode = Objects.requireNonNullElse(supplyMode, CoreModelTypes.Supply.NONE);
             if (this.supplyMode != CoreModelTypes.Supply.LINKED_JUNCTION) allocatedInputRate = 0.0;
         }
 
-        public boolean isExternalSupply() { return supplyMode.isExternal(); }
+        public boolean isExternalSupply() { return supplyMode.isExternal; }
         public boolean isInfiniteSupply() { return supplyMode == CoreModelTypes.Supply.INFINITE; }
         public boolean isVoidSink() { return supplyMode == CoreModelTypes.Supply.VOID_SINK; }
         public boolean isFixedDrain() { return supplyMode == CoreModelTypes.Supply.FIXED_DRAIN; }
@@ -233,16 +228,12 @@ public final class CoreModelRoles {
         }
         public void setExternalSupplyRate(double rate) { externalSupplyRate = Math.max(0.0, rate); }
 
-        public double getAllocatedInputRate() { return allocatedInputRate; }
         public void setAllocatedInputRate(double rate) { allocatedInputRate = Math.max(0.0, rate); }
 
-        public double getAllocatedExportRate() { return allocatedExportRate; }
         public void setAllocatedExportRate(double rate) { allocatedExportRate = Math.max(0.0, rate); }
 
-        public String getLinkedSourcePageId() { return linkedSourcePageId; }
         public void setLinkedSourcePageId(String pageId) { linkedSourcePageId = pageId != null ? pageId.trim() : ""; }
 
-        public String getLinkedSourceNodeId() { return linkedSourceNodeId; }
         public void setLinkedSourceNodeId(String nodeId) { linkedSourceNodeId = nodeId != null ? nodeId.trim() : ""; }
 
         public void setLinkedSource(String pageId, String nodeId) {
@@ -268,37 +259,34 @@ public final class CoreModelRoles {
             exportTargets.removeIf(t -> t.targetPageId().equals(targetPageId));
         }
 
-        public double getExternalDrainRate() { return externalDrainRate; }
         public void setExternalDrainRate(double rate) { externalDrainRate = Math.max(0.0, rate); }
 
         public boolean isBuffer() {
-            return owner != null ? owner.getProperties().get(CoreModelProps.JUNCTION_IS_BUFFER) : isBuffer;
+            return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_IS_BUFFER) : isBuffer;
         }
 
         public void setBuffer(boolean buffer) {
             isBuffer = buffer;
-            if (owner != null) owner.getProperties().set(CoreModelProps.JUNCTION_IS_BUFFER, buffer);
+            if (owner != null) owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffer);
         }
 
         public double getBufferSize() {
-            return owner != null ? owner.getProperties().get(CoreModelProps.JUNCTION_BUFFER_SIZE) : bufferSize;
+            return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE) : bufferSize;
         }
 
         public void setBufferSize(double size) {
             bufferSize = Math.max(0.0, size);
-            if (owner != null) owner.getProperties().set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
+            if (owner != null) owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
         }
 
         public CoreModelTypes.SplitMode getSplitMode() {
-            return owner != null ? owner.getProperties().get(CoreModelProps.JUNCTION_SPLIT_MODE) : splitMode;
+            return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_SPLIT_MODE) : splitMode;
         }
 
         public void setSplitMode(CoreModelTypes.SplitMode splitMode) {
             this.splitMode = Objects.requireNonNullElse(splitMode, CoreModelTypes.SplitMode.PROPORTIONAL);
-            if (owner != null) owner.getProperties().set(CoreModelProps.JUNCTION_SPLIT_MODE, this.splitMode);
+            if (owner != null) owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, this.splitMode);
         }
-
-        public CoreModelRecipe.Stack getBoundIngredient() { return boundIngredient; }
 
         public void bindIngredient(CoreModelRecipe.Stack stack) {
             boundIngredient = stack != null ? stack.copy() : null;
@@ -386,27 +374,27 @@ public final class CoreModelRoles {
 
     /** A singleblock or multiblock machine: tier, overclock, parallels, addons and machine count. */
     public static class Machine extends Base {
-        private ResourceLocation machineIcon;
-        private ResourceLocation recipeCategoryId;
+        public ResourceLocation machineIcon;
+        public ResourceLocation recipeCategoryId;
         private final List<ResourceLocation> availableWorkstations = new ArrayList<>();
 
-        private double baseDurationTicks;
-        private double baseEUt;
-        private CoreModelTypes.Voltage recipeTier;
-        private CoreModelTypes.Voltage targetTier;
-        private double machineCount = 1.0;
-        private int parallel = 1;
-        private int customParallel = 0;
-        private CoreModelTypes.Overclock overclockMode = CoreModelTypes.Overclock.STANDARD;
+        public double baseDurationTicks;
+        public double baseEUt;
+        public CoreModelTypes.Voltage recipeTier;
+        public CoreModelTypes.Voltage targetTier;
+        public double machineCount = 1.0;
+        public int parallel = 1;
+        public int customParallel = 0;
+        public CoreModelTypes.Overclock overclockMode = CoreModelTypes.Overclock.STANDARD;
         private boolean isGenerator = false;
-        private double efficiency = 1.0;
-        private CoreModelTypes.Energy energyType = null;
-        private boolean isMultiblock = false;
-        private final List<CoreCatalogAddon> addons = new ArrayList<>();
+        public double efficiency = 1.0;
+        public CoreModelTypes.Energy energyType = null;
+        public boolean isMultiblock = false;
+        public final List<CoreCatalogAddon> addons = new ArrayList<>();
 
         private transient CoreModelTypes.Overclock.OverclockResult cachedOverclockResult = null;
         private transient boolean overclockDirty = true;
-        private transient CoreMods.Adapter cachedModAdapter = null;
+        public transient CoreMods.Adapter cachedModAdapter = null;
         private transient int cachedTotalParallel = -1;
         private transient double cachedNominalCps = -1.0;
         private transient double cachedSingleMachinePower = -1.0;
@@ -454,8 +442,6 @@ public final class CoreModelRoles {
         @Override public int getDefaultCardHeight() { return 0; }
         @Override public boolean isFixedSize() { return false; }
 
-        public ResourceLocation getMachineIcon() { return machineIcon; }
-
         public void setMachineIcon(ResourceLocation machineIcon) {
             if (Objects.equals(this.machineIcon, machineIcon)) return;
             cachedModAdapter = null;
@@ -464,8 +450,6 @@ public final class CoreModelRoles {
             if (owner != null) CoreMods.getAdapterForNode(owner).onMachineIconChanged(owner, oldIcon, machineIcon);
             markDirty();
         }
-
-        public ResourceLocation getRecipeCategoryId() { return recipeCategoryId; }
 
         public void setRecipeCategoryId(ResourceLocation recipeCategoryId) {
             if (Objects.equals(this.recipeCategoryId, recipeCategoryId)) return;
@@ -477,7 +461,7 @@ public final class CoreModelRoles {
         /** The machines the recipe category's capability lists, or none without a category. */
         private List<ResourceLocation> capabilityWorkstations() {
             if (recipeCategoryId == null) return List.of();
-            List<ResourceLocation> ws = CoreCatalogCapabilities.getInstance().getCapability(recipeCategoryId).availableWorkstations();
+            List<ResourceLocation> ws = CoreCatalogCapabilities.INSTANCE.getCapability(recipeCategoryId).availableWorkstations();
             return ws != null ? ws : List.of();
         }
 
@@ -495,19 +479,14 @@ public final class CoreModelRoles {
             if (availableWorkstations != null) this.availableWorkstations.addAll(availableWorkstations);
         }
 
-        public double getBaseDurationTicks() { return baseDurationTicks; }
         public void setBaseDurationTicks(double baseDurationTicks) { this.baseDurationTicks = Math.max(0.0, baseDurationTicks); markDirty(); }
 
-        public double getBaseEUt() { return baseEUt; }
         public void setBaseEUt(double baseEUt) { this.baseEUt = Math.abs(baseEUt); markDirty(); }
 
-        public CoreModelTypes.Voltage getRecipeTier() { return recipeTier; }
         public void setRecipeTier(CoreModelTypes.Voltage recipeTier) {
             this.recipeTier = Objects.requireNonNullElse(recipeTier, CoreModelTypes.Voltage.ULV);
             markDirty();
         }
-
-        public CoreModelTypes.Voltage getTargetTier() { return targetTier; }
 
         public void setTargetTier(CoreModelTypes.Voltage targetTier) {
             if (owner != null) {
@@ -528,16 +507,12 @@ public final class CoreModelRoles {
             if (ws != null) setMachineIcon(ws);
         }
 
-        public double getMachineCount() { return machineCount; }
         public void setMachineCount(double machineCount) { this.machineCount = Math.max(0.01, machineCount); markDirty(); }
 
-        public int getParallel() { return parallel; }
         public void setParallel(int parallel) { this.parallel = Math.max(1, parallel); markDirty(); }
 
-        public int getCustomParallel() { return customParallel; }
         public void setCustomParallel(int customParallel) { this.customParallel = Math.max(0, customParallel); markDirty(); }
 
-        public CoreModelTypes.Overclock getOverclockMode() { return overclockMode; }
         public void setOverclockMode(CoreModelTypes.Overclock overclockMode) {
             this.overclockMode = Objects.requireNonNullElse(overclockMode, CoreModelTypes.Overclock.STANDARD);
             markDirty();
@@ -549,7 +524,6 @@ public final class CoreModelRoles {
         }
         public void setGenerator(boolean generator) { isGenerator = generator; markDirty(); }
 
-        public double getEfficiency() { return efficiency; }
         public void setEfficiency(double efficiency) { this.efficiency = Math.max(0.0, Math.min(1.0, efficiency)); }
 
         public CoreModelTypes.Energy getEnergyType() {
@@ -557,10 +531,7 @@ public final class CoreModelRoles {
             return owner != null ? CoreMods.getAdapterForNode(owner).getEnergyType(owner) : CoreModelTypes.Energy.ELECTRIC_EU;
         }
 
-        public CoreModelTypes.Energy getEnergyTypeOverride() { return energyType; }
         public void setEnergyType(CoreModelTypes.Energy energyType) { this.energyType = energyType; markDirty(); }
-
-        public boolean isMultiblock() { return isMultiblock; }
 
         public void setMultiblock(boolean multiblock) {
             if (isMultiblock == multiblock) return;
@@ -568,8 +539,6 @@ public final class CoreModelRoles {
             if (owner != null) CoreModelNodeLogic.Multiblock.configureMultiblock(owner, multiblock);
             markDirty();
         }
-
-        public List<CoreCatalogAddon> getAddons() { return addons; }
 
         public void addAddon(CoreCatalogAddon addon) {
             if (owner != null) {
@@ -590,7 +559,7 @@ public final class CoreModelRoles {
         }
 
         public void removeAddon(String addonId) {
-            addons.removeIf(a -> a.getId().equals(addonId));
+            addons.removeIf(a -> a.id.equals(addonId));
             markDirty();
         }
 
@@ -607,12 +576,10 @@ public final class CoreModelRoles {
         public int getCombinedParallelMultiplier() { return CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(addons); }
         public boolean hasPowerConstantAddon() { return CoreModelNodeLogic.Addons.hasPowerConstantAddon(addons); }
 
-        public CoreMods.Adapter getCachedModAdapter() { return cachedModAdapter; }
-        public void setCachedModAdapter(CoreMods.Adapter adapter) { cachedModAdapter = adapter; }
         public void invalidateModAdapterCache() { cachedModAdapter = null; }
 
         public boolean hasValidReflector() {
-            return owner == null || CoreModelNodeLogic.Reflector.hasValidReflector(owner.getProperties(), addons);
+            return owner == null || CoreModelNodeLogic.Reflector.hasValidReflector(owner.properties, addons);
         }
 
         @Override
@@ -782,19 +749,19 @@ public final class CoreModelRoles {
 
     /** A module: a card that stands for a whole sub-page, with summed power and boundary pins as its slots. */
     public static class SubPage extends Base {
-        private String subPageId = "";
-        private CoreModelGraph subGraph = null;
-        private final List<String> inputPinNodeIds = new ArrayList<>();
-        private final List<String> outputPinNodeIds = new ArrayList<>();
-        private int containedMachineCount = 0;
-        private double scaleMultiplier = 1.0;
-        private double efficiency = 1.0;
-        private double baseEUt = 0.0;
-        private double baseDurationTicks = 20.0;
-        private CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.LV;
-        private boolean isGenerator = false;
-        private CoreModelTypes.Energy energyType = CoreModelTypes.Energy.ELECTRIC_EU;
-        private final CoreModelNodeLogic.PortOrigins portOriginManager = new CoreModelNodeLogic.PortOrigins();
+        public String subPageId = "";
+        public CoreModelGraph subGraph = null;
+        public final List<String> inputPinNodeIds = new ArrayList<>();
+        public final List<String> outputPinNodeIds = new ArrayList<>();
+        public int containedMachineCount = 0;
+        public double scaleMultiplier = 1.0;
+        public double efficiency = 1.0;
+        public double baseEUt = 0.0;
+        public double baseDurationTicks = 20.0;
+        public CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.LV;
+        public boolean isGenerator = false;
+        public CoreModelTypes.Energy energyType = CoreModelTypes.Energy.ELECTRIC_EU;
+        public final CoreModelNodeLogic.PortOrigins portOriginManager = new CoreModelNodeLogic.PortOrigins();
 
         public SubPage() {}
 
@@ -809,39 +776,20 @@ public final class CoreModelRoles {
         @Override public int getDefaultCardHeight() { return 0; }
         @Override public boolean isFixedSize() { return false; }
 
-        public String getSubPageId() { return subPageId; }
         public void setSubPageId(String subPageId) { this.subPageId = subPageId != null ? subPageId : ""; }
 
-        public CoreModelGraph getSubGraph() { return subGraph; }
-        public void setSubGraph(CoreModelGraph subGraph) { this.subGraph = subGraph; }
-
-        public List<String> getInputPinNodeIds() { return inputPinNodeIds; }
-        public List<String> getOutputPinNodeIds() { return outputPinNodeIds; }
-
-        public int getContainedMachineCount() { return containedMachineCount; }
         public void setContainedMachineCount(int count) { containedMachineCount = Math.max(0, count); }
 
-        public double getScaleMultiplier() { return scaleMultiplier; }
         public void setScaleMultiplier(double scale) { scaleMultiplier = Math.max(0.01, scale); }
 
-        public CoreModelNodeLogic.PortOrigins getPortOriginManager() { return portOriginManager; }
-
-        public double getBaseEUt() { return baseEUt; }
         public void setBaseEUt(double baseEUt) { this.baseEUt = Math.max(0.0, baseEUt); }
 
-        public double getBaseDurationTicks() { return baseDurationTicks; }
         public void setBaseDurationTicks(double baseDurationTicks) { this.baseDurationTicks = Math.max(1.0, baseDurationTicks); }
 
-        public double getEfficiency() { return efficiency; }
         public void setEfficiency(double efficiency) { this.efficiency = Math.max(0.0, Math.min(1.0, efficiency)); }
 
-        public CoreModelTypes.Voltage getTargetTier() { return targetTier; }
         public void setTargetTier(CoreModelTypes.Voltage tier) { targetTier = Objects.requireNonNullElse(tier, CoreModelTypes.Voltage.LV); }
 
-        public boolean isGenerator() { return isGenerator; }
-        public void setGenerator(boolean generator) { isGenerator = generator; }
-
-        public CoreModelTypes.Energy getEnergyType() { return energyType; }
         public void setEnergyType(CoreModelTypes.Energy energyType) {
             this.energyType = Objects.requireNonNullElse(energyType, CoreModelTypes.Energy.ELECTRIC_EU);
         }

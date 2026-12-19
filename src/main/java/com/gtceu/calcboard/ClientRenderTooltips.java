@@ -30,7 +30,7 @@ public final class ClientRenderTooltips {
 
     /** "inactive" plus one line per reason, when the machine cannot run. */
     private static void addInactiveLines(List<Component> lines, CoreModelNode n, CoreModelGraph graph) {
-        if (n.isOperational(graph)) return;
+        if (n.role.isOperational(graph)) return;
         lines.add(line("§c⚠ " + tr("gui.gtcalcboard.node_warning.inactive")));
         for (Component w : n.getOperationalWarnings(graph)) {
             lines.add(Component.literal("§c❌ ").append(w));
@@ -103,8 +103,8 @@ public final class ClientRenderTooltips {
             int sh = 600;
             var transform = ClientGuiScreen.getCurrentTransform();
             if (transform != null && transform.isScaled()) {
-                sw = transform.getVirtualWidth();
-                sh = transform.getVirtualHeight();
+                sw = transform.virtualWidth;
+                sh = transform.virtualHeight;
             } else if (graphics != null) {
                 sw = graphics.guiWidth();
                 sh = graphics.guiHeight();
@@ -127,11 +127,11 @@ public final class ClientRenderTooltips {
             double canvasMouseX = screen.toCanvasX(mouseX);
             double canvasMouseY = screen.toCanvasY(mouseY);
             CoreModelGraph graph = screen.getGraph();
-            List<ClientGuiCard> nodeWidgets = screen.getNodeWidgets();
+            List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
 
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
-                if (graph != null && graph.isNodeInFoldedOrEmbeddedFrame(widget.getNode().getId())) continue;
+                if (graph != null && graph.isNodeInFoldedOrEmbeddedFrame(widget.node.id)) continue;
                 if (widget.isPointInside(canvasMouseX, canvasMouseY)
                         && renderWidgetHoverAction(screen, graphics, font, widget, graph, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
                     return;
@@ -141,8 +141,8 @@ public final class ClientRenderTooltips {
                     || renderWireTooltip(screen, graphics, font, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
                 return;
             }
-            if (screen.getSummaryOverlay() != null) {
-                screen.getSummaryOverlay().renderTooltips(graphics, font, mouseX, mouseY);
+            if (screen.summaryOverlay != null) {
+                screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY);
             }
         }
 
@@ -159,41 +159,41 @@ public final class ClientRenderTooltips {
         }
 
         private static boolean renderWidgetHeaderButtons(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
-            if (widget.isCloseButtonHovered(cx, cy)) {
+            if (widget.getLayoutBounds().closeBtnBounds.contains(cx, cy)) {
                 return show(graphics, font, screen, Component.literal("§c✕ ").append(Component.translatable("gui.gtcalcboard.tooltip.remove_node")), mouseX, mouseY);
             }
-            if (widget.isTargetButtonHovered(cx, cy)) {
+            if (widget.getLayoutBounds().targetBtnBounds.contains(cx, cy)) {
                 return show(graphics, font, screen, Component.literal("§6⌖ ").append(Component.translatable("gui.gtcalcboard.tooltip.target_base")), mouseX, mouseY);
             }
-            if (widget.isFlipButtonHovered(cx, cy)) {
-                String flipKey = widget.getNode().isFlipped() ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right";
+            if (widget.getLayoutBounds().flipBtnBounds.contains(cx, cy)) {
+                String flipKey = widget.node.isFlipped ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right";
                 return show(graphics, font, screen, Component.literal("§b⇄ ").append(Component.translatable(flipKey)), mouseX, mouseY);
             }
-            if (widget.isExpandButtonHovered(cx, cy)) {
+            if (widget.getLayoutBounds().expandBtnBounds.contains(cx, cy)) {
                 return show(graphics, font, screen, Component.literal("§d⤢ ").append(Component.translatable("gui.gtcalcboard.tooltip.expand_module")), mouseX, mouseY);
             }
-            if (widget.isSwitchButtonHovered(cx, cy)) {
+            if (widget.getLayoutBounds().switchBtnBounds.contains(cx, cy)) {
                 return show(graphics, font, screen, Component.literal("§e⟲ ").append(Component.translatable("gui.gtcalcboard.switch_recipe.button")), mouseX, mouseY);
             }
             return false;
         }
 
         private static boolean renderInactiveHeaderTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) {
-            if (!widget.isHeaderHovered(cx, cy) || widget.getNode().isOperational(graph)) {
+            if (!widget.getLayoutBounds().isHeaderHovered(cx, cy) || widget.node.role.isOperational(graph)) {
                 return false;
             }
             List<Component> lines = new ArrayList<>();
-            addInactiveLines(lines, widget.getNode(), graph);
+            addInactiveLines(lines, widget.node, graph);
             show(graphics, font, screen, lines, mouseX, mouseY);
             return true;
         }
 
         /** The machine in the middle of the card: its name, power, notes, and how to switch it. */
         private static boolean renderMachineIconTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
-            if (!widget.isMachineIconHovered(cx, cy)) {
+            if (!widget.getLayoutBounds().machineIconBounds.contains(cx, cy)) {
                 return false;
             }
-            CoreModelNode n = widget.getNode();
+            CoreModelNode n = widget.node;
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(n);
             List<Component> lines = new ArrayList<>();
             lines.add(line((n.isMultiblock() ? "§e▦ " : "§b⚡ ") + n.getMachineDisplayName()));
@@ -211,10 +211,10 @@ public final class ClientRenderTooltips {
         }
 
         private static boolean renderCanvasHandlerTooltips(ClientGuiScreen screen, GuiGraphics graphics, Font font, double cx, double cy, int mouseX, int mouseY) {
-            ClientGuiInput canvasHandler = screen.getCanvasHandler();
+            ClientGuiInput canvasHandler = screen.canvasHandler;
             if (canvasHandler == null) return false;
 
-            if (canvasHandler.getWireStartNode() != null) {
+            if (canvasHandler.ctx.wires.wireStartNode != null) {
                 if (!renderSharedFrameWireDragTooltip(screen, graphics, font, cx, cy, mouseX, mouseY)) {
                     String hintKey = Screen.hasShiftDown() ? "gui.gtcalcboard.tooltip.wire_mode_shift" : "gui.gtcalcboard.tooltip.wire_mode_normal";
                     show(graphics, font, screen, Component.translatable(hintKey), mouseX, mouseY);
@@ -223,8 +223,8 @@ public final class ClientRenderTooltips {
             }
 
             if (mouseY >= screen.getHeaderBottomY()) {
-                if (canvasHandler.hasQuickAddMarker() && QuickAdd.renderQuickAddMarkerTooltips(graphics, font, screen, canvasHandler,
-                        canvasHandler.getQuickAddMarkerCanvasX(), canvasHandler.getQuickAddMarkerCanvasY(), cx, cy, mouseX, mouseY)) {
+                if (canvasHandler.ctx.quickAdd.hasQuickAddMarker() && QuickAdd.renderQuickAddMarkerTooltips(graphics, font, screen, canvasHandler,
+                        canvasHandler.ctx.quickAdd.quickAddMarkerCanvasX, canvasHandler.ctx.quickAdd.quickAddMarkerCanvasY, cx, cy, mouseX, mouseY)) {
                     return true;
                 }
                 ClientRenderBox.renderFrameTooltips(graphics, font, screen.getGraph(), cx, cy, mouseX, mouseY);
@@ -240,8 +240,8 @@ public final class ClientRenderTooltips {
 
             for (int i = graph.getFrames().size() - 1; i >= 0; i--) {
                 CoreModelBox f = graph.getFrames().get(i);
-                if (f == null || !f.isSharedMachineFrame() || !f.isPointInside(cx, cy)) continue;
-                if (f.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL && ClientRenderPanel.findHoveredEmbeddedPort(graph, cx, cy) != null) {
+                if (f == null || !f.isSharedMachineFrame || !f.isPointInside(cx, cy)) continue;
+                if (f.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL && ClientRenderPanel.findHoveredEmbeddedPort(graph, cx, cy) != null) {
                     return false;
                 }
                 Component baseText = Component.literal("§a+ ").append(Component.translatable("gui.gtcalcboard.frame.tooltip_add_recipe"));
@@ -259,7 +259,7 @@ public final class ClientRenderTooltips {
             if (mouseY < screen.getHeaderBottomY()) return false;
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
-            CoreModelGraph.ConnectionEdge edge = screen.findHoveredWire(cx, cy, 8.0);
+            CoreModelGraph.ConnectionEdge edge = screen.wireRenderer.findHoveredWire(cx, cy, 8.0);
             if (edge == null) return false;
 
             CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
@@ -271,12 +271,12 @@ public final class ClientRenderTooltips {
 
             // The junction's ingredient, else the wire's output slot, else its input slot.
             CoreModelRecipe.Stack stack;
-            if (fromNode.isReroute() && fromNode.getRerouteIngredient() != null) {
+            if (fromNode.isJunction() && fromNode.getRerouteIngredient() != null) {
                 stack = fromNode.getRerouteIngredient();
-            } else if (edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.getOutputs().size()) {
-                stack = fromNode.getOutputs().get(edge.outputIndex());
-            } else if (edge.inputIndex() >= 0 && edge.inputIndex() < toNode.getInputs().size()) {
-                stack = toNode.getInputs().get(edge.inputIndex());
+            } else if (edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.outputs.size()) {
+                stack = fromNode.outputs.get(edge.outputIndex());
+            } else if (edge.inputIndex() >= 0 && edge.inputIndex() < toNode.inputs.size()) {
+                stack = toNode.inputs.get(edge.inputIndex());
             } else {
                 stack = null;
             }
@@ -301,7 +301,7 @@ public final class ClientRenderTooltips {
                     ? line("§6★ " + tr("gui.gtcalcboard.tooltip.wire_priority", edge.priority()))
                     : line("§7" + tr("gui.gtcalcboard.tooltip.wire_priority_default")));
 
-            if ((fromNode.isReroute() && fromNode.getJunctionSplitMode() == CoreModelTypes.SplitMode.WEIGHTED) || Math.abs(edge.weight() - 1.0) > 0.0001) {
+            if ((fromNode.isJunction() && fromNode.getJunctionSplitMode() == CoreModelTypes.SplitMode.WEIGHTED) || Math.abs(edge.weight() - 1.0) > 0.0001) {
                 lines.add(line("§b⚖ " + tr("gui.gtcalcboard.tooltip.wire_weight", formatWeight(edge.weight()))));
             }
             if (edge.hasFixedLimit()) {
@@ -338,25 +338,25 @@ public final class ClientRenderTooltips {
         private BoundaryPin() {}
 
         static boolean renderBoundaryPinTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, CoreModelGraph graph, int mouseX, int mouseY) {
-            if (!(widget.getNode() instanceof CoreModelPorts.BoundaryPin pin)) {
+            if (!(widget.node instanceof CoreModelPorts.BoundaryPin pin)) {
                 return false;
             }
 
             boolean isInput = pin.getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT;
             CoreModelRecipe.Stack bound = pin.getBoundIngredient();
             if (bound == null) {
-                List<CoreModelRecipe.Stack> stacks = isInput ? pin.getOutputs() : pin.getInputs();
+                List<CoreModelRecipe.Stack> stacks = isInput ? pin.outputs : pin.inputs;
                 bound = !stacks.isEmpty() ? stacks.get(0) : null;
             }
 
             List<Component> lines = new ArrayList<>();
-            String pinTitle = pin.getPinLabel().isEmpty() ? pin.getName() : pin.getPinLabel();
+            String pinTitle = pin.getPinLabel().isEmpty() ? pin.name : pin.getPinLabel();
             lines.add(line((isInput ? "§b[» IN]" : "§6[« OUT]") + " §f" + pinTitle + " §7("
                     + tr(isInput ? "gui.gtcalcboard.boundary_pin.input" : "gui.gtcalcboard.boundary_pin.output") + ")"));
 
             if (bound != null) {
                 lines.add(line((bound.isFluid() ? "§9◆ " : "§e■ ") + "§f" + bound.getDisplayName()));
-                String rateStr = ClientGuiFormat.formatRate(bound.getAmount(), bound);
+                String rateStr = ClientGuiFormat.formatRate(bound.amount, bound);
                 lines.add(line(isInput
                         ? "§7" + tr("gui.gtcalcboard.tooltip.supply") + ": §a+" + rateStr
                         : "§7" + tr("gui.gtcalcboard.tooltip.demand") + ": §c-" + rateStr));
@@ -383,10 +383,10 @@ public final class ClientRenderTooltips {
 
             if (CoreStorage.getInstance().isShowDebugInfo()) {
                 lines.add(line(RULE));
-                lines.add(line("§7[Debug] §8Pin ID: §7" + pin.getId()));
+                lines.add(line("§7[Debug] §8Pin ID: §7" + pin.id));
                 lines.add(line("§7[Debug] §8Direction: §e" + pin.getDirection()));
-                if (bound != null && bound.getId() != null) {
-                    lines.add(line("§7[Debug] §8Bound ID: §b" + bound.getId()));
+                if (bound != null && bound.id != null) {
+                    lines.add(line("§7[Debug] §8Bound ID: §b" + bound.id));
                 }
             }
             show(graphics, font, screen, lines, mouseX, mouseY);
@@ -399,9 +399,9 @@ public final class ClientRenderTooltips {
         private NodeControls() {}
 
         static boolean renderCircuitBadgeTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
-            var circuitBounds = widget.getLayoutBounds().getCircuitIconBounds();
+            var circuitBounds = widget.getLayoutBounds().circuitIconBounds;
             if (circuitBounds.isEmpty() || !circuitBounds.contains(cx, cy)) return false;
-            int circuit = widget.getNode().getCircuitNumber();
+            int circuit = widget.node.getCircuitNumber();
             if (circuit < 0) return false;
             show(graphics, font, screen, List.of(
                     Component.translatable("gui.gtcalcboard.circuit_required", circuit),
@@ -411,7 +411,7 @@ public final class ClientRenderTooltips {
 
         static void addDebugLines(List<Component> lines, CoreModelNode n, CoreMods.Adapter adapter, boolean withCategory) {
             lines.add(line(RULE));
-            lines.add(line("§7[Debug] §8Node ID: §7" + n.getId()));
+            lines.add(line("§7[Debug] §8Node ID: §7" + n.id));
             if (withCategory && n.getRecipeCategoryId() != null) {
                 lines.add(line("§7[Debug] §8Category: §e" + n.getRecipeCategoryId()));
             }
@@ -422,12 +422,12 @@ public final class ClientRenderTooltips {
         }
 
         static boolean renderCountBoxTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
-            if (!widget.getLayoutBounds().getCountBoxBounds().contains(cx, cy)) {
+            if (!widget.getLayoutBounds().countBoxBounds.contains(cx, cy)) {
                 return false;
             }
             show(graphics, font, screen, List.of(
                     line("§6▦ " + tr("gui.gtcalcboard.count")),
-                    line(String.format(Locale.ROOT, "§7Exact Count: §f%,.4f", widget.getNode().getMachineCount()))), mouseX, mouseY);
+                    line(String.format(Locale.ROOT, "§7Exact Count: §f%,.4f", widget.node.getMachineCount()))), mouseX, mouseY);
             return true;
         }
 
@@ -439,8 +439,8 @@ public final class ClientRenderTooltips {
 
         /** Tooltip for a recipe card slot: amounts, how well it is fed or used, chance, and the controls. */
         static boolean renderPortTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, int idx, boolean isInput, int mouseX, int mouseY) {
-            CoreModelNode node = widget.getNode();
-            List<CoreModelRecipe.Stack> stacks = isInput ? node.getInputs() : node.getOutputs();
+            CoreModelNode node = widget.node;
+            List<CoreModelRecipe.Stack> stacks = isInput ? node.inputs : node.outputs;
             if (idx < 0 || idx >= stacks.size()) {
                 return false;
             }
@@ -470,7 +470,7 @@ public final class ClientRenderTooltips {
             } else {
                 lines.add(line("§a[» " + tr("gui.gtcalcboard.output") + "] §f" + stack.getDisplayName()));
             }
-            if (!isInput && node.isOutputPortVoided(idx)) {
+            if (!isInput && node.portVisibility.isOutputPortVoided(idx)) {
                 lines.add(line("§d[∅] §d" + tr("gui.gtcalcboard.tooltip.voided_port")));
             }
 
@@ -484,16 +484,16 @@ public final class ClientRenderTooltips {
             }
             appendChanceInfo(lines, node, stack, idx, isInput);
             if (isInput && stack.hasAlternatives()) {
-                int curIdx = stack.getAlternatives().indexOf(stack.getId()) + 1;
+                int curIdx = stack.alternatives.indexOf(stack.id) + 1;
                 lines.add(line("§6[⟲ " + tr("gui.gtcalcboard.tooltip.scroll_cycle") + "]: §e"
-                        + tr("gui.gtcalcboard.tooltip.tag_alts", String.valueOf(curIdx), String.valueOf(stack.getAlternatives().size()))));
+                        + tr("gui.gtcalcboard.tooltip.tag_alts", String.valueOf(curIdx), String.valueOf(stack.alternatives.size()))));
             }
 
             if (CoreStorage.getInstance().isShowDebugInfo()) {
                 lines.add(line(RULE));
                 lines.add(line("§7[Debug] §8Port: §f" + (isInput ? "Input #" : "Output #") + idx));
-                if (stack.getId() != null) {
-                    lines.add(line("§7[Debug] §8ID: §7" + stack.getId()));
+                if (stack.id != null) {
+                    lines.add(line("§7[Debug] §8ID: §7" + stack.id));
                 }
             }
 
@@ -517,8 +517,8 @@ public final class ClientRenderTooltips {
         /** Chance line, shown only for chanced slots; per-tier boosts show the base and boosted chance. */
         private static void appendChanceInfo(List<Component> lines, CoreModelNode node, CoreModelRecipe.Stack stack, int idx, boolean isInput) {
             double effChance = isInput ? node.getEffectiveInputChance(idx) : node.getEffectiveOutputChance(idx);
-            boolean boosted = Math.abs(stack.getTierChanceBoost()) > 0.00001;
-            if (effChance >= 1.0 && stack.getChance() >= 1.0 && !boosted) {
+            boolean boosted = Math.abs(stack.tierChanceBoost) > 0.00001;
+            if (effChance >= 1.0 && stack.chance >= 1.0 && !boosted) {
                 return;
             }
 
@@ -531,19 +531,19 @@ public final class ClientRenderTooltips {
                     var reqTier = (node.getRecipeTier() != null && node.getRecipeTier().ordinal() > CoreModelTypes.Voltage.HV.ordinal())
                             ? node.getRecipeTier()
                             : CoreModelTypes.Voltage.HV;
-                    reason = " (Requires " + reqTier.getName() + "+)";
+                    reason = " (Requires " + reqTier.name + "+)";
                 }
                 lines.add(line("§c⚠ " + chanceLabel + ": 0%" + reason));
                 return;
             }
 
             if (boosted) {
-                if (node.getTierDelta() > 0 && Math.abs(effChance - stack.getChance()) > 0.0001) {
+                if (node.getTierDelta() > 0 && Math.abs(effChance - stack.chance) > 0.0001) {
                     lines.add(line(String.format(Locale.ROOT, "§e%s: %.1f%% §7(%+.1f%%/Tier §a→ %.1f%%§7)",
-                            chanceLabel, stack.getChance() * 100.0, stack.getTierChanceBoost() * 100.0, effChance * 100.0)));
+                            chanceLabel, stack.chance * 100.0, stack.tierChanceBoost * 100.0, effChance * 100.0)));
                 } else {
                     lines.add(line(String.format(Locale.ROOT, "§e%s: %.1f%% §7(%+.1f%%/Tier)",
-                            chanceLabel, stack.getChance() * 100.0, stack.getTierChanceBoost() * 100.0)));
+                            chanceLabel, stack.chance * 100.0, stack.tierChanceBoost * 100.0)));
                 }
                 return;
             }
@@ -562,7 +562,7 @@ public final class ClientRenderTooltips {
                 return;
             }
 
-            CoreModelNode bufferNode = graph != null ? graph.findConnectedBufferNode(node, inIdx) : null;
+            CoreModelNode bufferNode = graph != null ? CoreSolver.findConnectedBufferNode(graph, node, inIdx) : null;
             boolean isBuffered = bufferNode != null;
             String supDisplay = Board.formatPortRate(stats.connectedRate(), in, showExact, hiddenRef);
             String percentCol = stats.isBalanced() ? "§a"
@@ -591,7 +591,7 @@ public final class ClientRenderTooltips {
                     lines.add(rateLine(supplyKey, percentCol, supDisplay, "§e", stats.getPercent(), "gui.gtcalcboard.tooltip.fulfilled"));
                     lines.add(line("§e⏳ " + tr("gui.gtcalcboard.tooltip.intermittent_duty_cycle", String.format(Locale.ROOT, "%.1f%%", stats.getPercent()))));
                     String chargeStr = String.format(Locale.ROOT, "%.2fs", bufferNode.getJunctionChargeDuration(graph));
-                    String batchStr = ClientGuiFormat.formatCompactNumber(bufferNode.getJunctionBufferSize());
+                    String batchStr = CoreUtil.Numbers.formatCompactNumber(bufferNode.getJunctionBufferSize());
                     lines.add(line("§7   " + tr("gui.gtcalcboard.tooltip.buffer_charge_info", chargeStr, batchStr)));
                 } else {
                     lines.add(rateLine(supplyKey, percentCol, supDisplay, "§c", stats.getPercent(), "gui.gtcalcboard.tooltip.fulfilled"));
@@ -636,7 +636,7 @@ public final class ClientRenderTooltips {
             double targetCount = stats.requiredOrProducedRate() > 0.0001
                     ? Math.round(node.getMachineCount() * (stats.connectedRate() / stats.requiredOrProducedRate()) * 1000.0) / 1000.0
                     : 1.0;
-            lines.add(Component.translatable("gui.gtcalcboard.tooltip.scale_to_steady_state", ClientGuiFormat.formatCompactNumber(targetCount)));
+            lines.add(Component.translatable("gui.gtcalcboard.tooltip.scale_to_steady_state", CoreUtil.Numbers.formatCompactNumber(targetCount)));
         }
 
         private static void appendOutputPortStats(List<Component> lines, CoreSolver.PortFlowStats stats, CoreModelRecipe.Stack out, boolean showExact, boolean[] hiddenRef) {
@@ -673,7 +673,7 @@ public final class ClientRenderTooltips {
         /** The quick-add marker's buttons, and the extra flyout buttons when it came from a dragged wire. */
         static boolean renderQuickAddMarkerTooltips(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiInput canvasHandler,
                                                     double qx, double qy, double cx, double cy, int mouseX, int mouseY) {
-            var markerHandler = canvasHandler.getQuickAddMarkerHandler();
+            var markerHandler = canvasHandler.ctx.quickAdd;
             boolean inJunctionCol = cx >= qx - 21 && cx <= qx - 1;
 
             if (inJunctionCol && markerHandler.hasQuickAddWireContext()) {
@@ -705,11 +705,11 @@ public final class ClientRenderTooltips {
          */
         private static void renderFlyoutTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCanvas.QuickAdd markerHandler,
                                                 boolean inSub1, boolean inSub2, int mouseX, int mouseY) {
-            CoreModelNode srcNode = markerHandler.getQuickAddWireSourceNode();
-            int portIdx = markerHandler.getQuickAddWirePortIdx();
-            boolean isInput = markerHandler.isQuickAddWireInput();
+            CoreModelNode srcNode = markerHandler.quickAddWireSourceNode;
+            int portIdx = markerHandler.quickAddWirePortIdx;
+            boolean isInput = markerHandler.quickAddWireIsInput;
             CoreModelGraph graph = screen.getGraph();
-            CoreModelRecipe.Stack stack = markerHandler.getQuickAddWireStack();
+            CoreModelRecipe.Stack stack = markerHandler.quickAddWireStack;
             String stackName = stack != null ? stack.getDisplayName() : "Ingredient";
             boolean isFluid = stack != null && stack.isFluid();
 
@@ -741,24 +741,24 @@ public final class ClientRenderTooltips {
 
         /** Junction tooltip: flows in and out, buffer, target amount and time, and cross-page links. */
         static boolean renderRerouteTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, CoreModelGraph graph, int mouseX, int mouseY) {
-            CoreModelNode rNode = widget.getNode();
-            if (!rNode.isReroute()) {
+            CoreModelNode rNode = widget.node;
+            if (!rNode.isJunction()) {
                 return false;
             }
 
             List<Component> lines = new ArrayList<>();
-            CoreModelRecipe.Stack rStack = !rNode.getInputs().isEmpty() ? rNode.getInputs().get(0) : null;
+            CoreModelRecipe.Stack rStack = !rNode.inputs.isEmpty() ? rNode.inputs.get(0) : null;
             if (rStack == null) {
-                String name = rNode.hasCustomName() ? rNode.getName() : tr("gui.gtcalcboard.tooltip.reroute_junction");
+                String name = rNode.hasCustomName ? rNode.name : tr("gui.gtcalcboard.tooltip.reroute_junction");
                 lines.add(line("§6↔ §f" + name));
                 show(graphics, font, screen, lines, mouseX, mouseY);
                 return true;
             }
 
-            boolean hasIncoming = graph != null && graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(rNode.getId()) && e.inputIndex() == 0);
+            boolean hasIncoming = graph != null && graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(rNode.id) && e.inputIndex() == 0);
             double upstreamSupply = CoreSolverWorkspace.calculateJunctionProduction(rNode, graph);
-            double downstreamDemand = graph != null ? CoreSolverLinear.Matrix.calculateTotalConnectedPortDemand(graph, rNode, 0, null) : 0.0;
-            double downstreamEffDemand = graph != null ? CoreSolverLinear.Matrix.calculateTotalConnectedPortEffectiveDemand(graph, rNode, 0) : downstreamDemand;
+            double downstreamDemand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, rNode, 0, null) : 0.0;
+            double downstreamEffDemand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, rNode, 0, null, true) : downstreamDemand;
             if (rNode.isFixedDrain()) {
                 downstreamDemand += rNode.getExternalDrainRate();
                 downstreamEffDemand += rNode.getExternalDrainRate();
@@ -771,9 +771,9 @@ public final class ClientRenderTooltips {
             boolean isInputSource = !hasSupply && !rNode.isVoidSink() && !rNode.isFixedDrain() && downstreamDemand > 0.0001;
 
             // Header
-            String mainName = rNode.hasCustomName() ? rNode.getName() : rStack.getDisplayName();
+            String mainName = rNode.hasCustomName ? rNode.name : rStack.getDisplayName();
             if (!rNode.hasTargetBatch()) {
-                String subLabel = rNode.hasCustomName() ? rStack.getDisplayName() : tr("gui.gtcalcboard.tooltip.reroute_junction");
+                String subLabel = rNode.hasCustomName ? rStack.getDisplayName() : tr("gui.gtcalcboard.tooltip.reroute_junction");
                 lines.add(line("§6↔ §f" + mainName + " §7(" + subLabel + ")"));
             } else {
                 lines.add(line((isInputSource ? "§b«" : "§6⌖") + " §f" + tr(isInputSource ? "gui.gtcalcboard.dt.tooltip.title" : "gui.gtcalcboard.eta.tooltip.title") + " §7(" + mainName + "§7)"));
@@ -796,7 +796,7 @@ public final class ClientRenderTooltips {
                 lines.add(line("§6── " + tr("gui.gtcalcboard.junction.export_targets_header") + " ──"));
                 for (CoreModelPorts.CrossPageTarget target : rNode.getExportTargets()) {
                     CoreStoragePages.Page targetPage = CoreStorage.PageRegistry.resolvePage(target.targetPageId());
-                    String pName = targetPage != null && targetPage.getName() != null ? targetPage.getName() : target.targetPageId();
+                    String pName = targetPage != null && targetPage.name != null ? targetPage.name : target.targetPageId();
                     String capStr = target.fixedLimit() > 0 ? String.format(Locale.ROOT, " (Cap: %.1f)", target.fixedLimit()) : "";
                     lines.add(line("§7→ §f" + pName + " §e[P" + target.priority() + "]" + capStr));
                 }
@@ -872,7 +872,7 @@ public final class ClientRenderTooltips {
                 lines.add(line("§7" + tr("gui.gtcalcboard.eta.tooltip.duration") + ": §b" + ClientGuiFormat.formatETA(etaSec)));
                 double totalEU = CoreSolverEta.calculateTotalEnergyForBatch(graph, rNode, targetAmount);
                 if (totalEU > 0) {
-                    lines.add(line("§7" + tr("gui.gtcalcboard.eta.tooltip.total_energy") + ": §e" + ClientGuiFormat.formatCompactNumber(totalEU) + " EU"));
+                    lines.add(line("§7" + tr("gui.gtcalcboard.eta.tooltip.total_energy") + ": §e" + CoreUtil.Numbers.formatCompactNumber(totalEU) + " EU"));
                 }
             }
 
@@ -885,13 +885,13 @@ public final class ClientRenderTooltips {
             String srcPageId = rNode.getLinkedSourcePageId();
             String srcNodeId = rNode.getLinkedSourceNodeId();
             CoreStoragePages.Page srcPage = (srcPageId != null && !srcPageId.isEmpty()) ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
-            CoreModelNode srcNode = (srcPage != null && srcNodeId != null) ? srcPage.getGraph().findNodeById(srcNodeId) : null;
+            CoreModelNode srcNode = (srcPage != null && srcNodeId != null) ? srcPage.graph.findNodeById(srcNodeId) : null;
 
             if (srcPage == null || srcNode == null) {
                 lines.add(line("§c\u26A0 " + tr("gui.gtcalcboard.junction.badge_broken_link")));
             } else {
-                String pageName = srcPage.getName() != null && !srcPage.getName().isEmpty() ? srcPage.getName() : srcPageId;
-                String nodeName = srcNode.getName() != null && !srcNode.getName().isEmpty() ? srcNode.getName() : srcNodeId;
+                String pageName = srcPage.name != null && !srcPage.name.isEmpty() ? srcPage.name : srcPageId;
+                String nodeName = srcNode.name != null && !srcNode.name.isEmpty() ? srcNode.name : srcNodeId;
                 lines.add(line("§b\uD83D\uDD17 " + tr("gui.gtcalcboard.junction.source_page_label") + ": §f" + pageName));
                 lines.add(line("§7   " + tr("gui.gtcalcboard.junction.source_junction_label") + ": §f" + nodeName));
                 int reqPri = CoreSolverWorkspace.getOutgoingMaxPriority(graph, rNode);
@@ -910,8 +910,8 @@ public final class ClientRenderTooltips {
                 lines.add(line("§e   " + tr("gui.gtcalcboard.junction.click_to_jump")));
             }
 
-            CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.getLastResult();
-            if (flowResult != null && flowResult.isCircular(rNode.getId())) {
+            CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
+            if (flowResult != null && flowResult.isCircular(rNode.id)) {
                 lines.add(line("§d\u26A0 " + tr("gui.gtcalcboard.junction.badge_circular_loop")));
             }
         }

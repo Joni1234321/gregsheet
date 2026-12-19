@@ -35,7 +35,7 @@ public class ViewerEmiConverter {
         }
         if (catId != null) {
             node.setRecipeCategoryId(catId);
-            var cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+            var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
             if (cap != null && cap.hasMultiblockOption() && !cap.hasSingleblockOption()) node.setMultiblock(true);
         }
         assignWorkstationsAndIcon(node, recipe, details);
@@ -92,20 +92,20 @@ public class ViewerEmiConverter {
 
     /** Recipe properties: mod-specific values, temperature, RF energy and circuit number. */
     private static void applyRecipeProperties(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details, Object backing, ResourceLocation catId) {
-        CoreModelProps.Extractors.extractAll(backing, Handler.extractRecipeDataTag(backing), catId, node.getProperties());
+        CoreModelProps.Extractors.extractAll(backing, CompatGregtechRecipes.Details.extractRecipeDataTag(backing), catId, node.properties);
 
         boolean isSupported = CoreMods.isCategorySupported(catId)
                 || (recipe.getId() != null && CoreMods.isRecipeSupported(recipe.getId().getNamespace(), catId));
-        if (!isSupported) node.getProperties().set(CoreModelProps.IS_GENERIC_UNSUPPORTED, true);
+        if (!isSupported) node.properties.set(CoreModelProps.IS_GENERIC_UNSUPPORTED, true);
 
         if (details.backingRecipeTemp > 0) node.setRecipeTemperature(details.backingRecipeTemp);
 
         if (details.energyType == CoreModelTypes.Energy.ELECTRIC_FE || (catId != null && (catId.getNamespace().equals("thermal") || catId.getNamespace().equals("systeams")))) {
             long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF > 0) {
-                node.getProperties().set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF);
+                node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF);
             } else if (details.durationTicks > 0 && details.eut > 0) {
-                node.getProperties().set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut);
+                node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut);
             }
         }
 
@@ -117,8 +117,8 @@ public class ViewerEmiConverter {
         List<CoreModelRecipe.Stack> tickInputs = null;
         List<CoreModelRecipe.Stack> tickOutputs = null;
         if (backing != null && Handler.isGTRecipe(backing)) {
-            tickInputs = Handler.extractTickIngredients(backing, "tickInputs", details.durationTicks);
-            tickOutputs = Handler.extractTickIngredients(backing, "tickOutputs", details.durationTicks);
+            tickInputs = CompatGregtechRecipes.Ingredients.extractTickIngredients(backing, "tickInputs", details.durationTicks);
+            tickOutputs = CompatGregtechRecipes.Ingredients.extractTickIngredients(backing, "tickOutputs", details.durationTicks);
         }
 
         List<SlotChance> inputChances = Chances.extractSlotChances(recipe, true);
@@ -129,7 +129,7 @@ public class ViewerEmiConverter {
             Chances.applySlotChance(in, i, inputChances, usedInputChances);
             node.addInput(in);
         }
-        addMissingTickIngredients(tickInputs, node.getInputs(), node::addInput);
+        addMissingTickIngredients(tickInputs, node.inputs, node::addInput);
 
         List<SlotChance> outputChances = Chances.extractSlotChances(recipe, false);
         boolean[] usedOutputChances = new boolean[outputChances.size()];
@@ -137,17 +137,17 @@ public class ViewerEmiConverter {
             EmiStack outStack = recipe.getOutputs().get(i);
             if (outStack == null || outStack.isEmpty() || RecipeConversion.isDummyConditionMarker(outStack.getId())) continue;
             CoreModelRecipe.Stack os = convertEmiStack(outStack, outStack.getAmount(), outStack.getChance());
-            if (os != null && !RecipeConversion.isDummyConditionMarker(os.getId())) {
+            if (os != null && !RecipeConversion.isDummyConditionMarker(os.id)) {
                 os = scaleToTickIngredient(os, tickOutputs);
                 Chances.applySlotChance(os, i, outputChances, usedOutputChances);
                 node.addOutput(os);
             }
         }
-        addMissingTickIngredients(tickOutputs, node.getOutputs(), node::addOutput);
+        addMissingTickIngredients(tickOutputs, node.outputs, node::addOutput);
 
         // Composite recipes from mod adapters (e.g. Systeams water + fuel -> steam)
         if (details.overrideOutputs && !details.customOutputs.isEmpty()) {
-            node.getOutputs().clear();
+            node.outputs.clear();
             details.customOutputs.forEach(s -> node.addOutput(s.copy()));
         }
         details.extraInputs.forEach(s -> node.addInput(s.copy()));
@@ -157,8 +157,8 @@ public class ViewerEmiConverter {
     private static void addMissingTickIngredients(List<CoreModelRecipe.Stack> tick, List<CoreModelRecipe.Stack> existing, Consumer<CoreModelRecipe.Stack> add) {
         if (tick == null) return;
         for (CoreModelRecipe.Stack t : tick) {
-            if (t == null || t.getId() == null) continue;
-            boolean present = existing.stream().anyMatch(s -> s != null && Objects.equals(s.getId(), t.getId()) && s.isFluid() == t.isFluid());
+            if (t == null || t.id == null) continue;
+            boolean present = existing.stream().anyMatch(s -> s != null && Objects.equals(s.id, t.id) && s.isFluid() == t.isFluid());
             if (!present) add.accept(t.copy());
         }
     }
@@ -182,15 +182,15 @@ public class ViewerEmiConverter {
             long amount = reqAmount > 0 ? reqAmount : Math.max(1, stack.getAmount());
             float chance = reqChance > 0 ? reqChance : (stack.getChance() > 0 ? stack.getChance() : 1.0f);
             CoreModelRecipe.Stack is = convertEmiStack(stack, amount, chance);
-            if (is == null || is.getId() == null || RecipeConversion.isIgnoredInput(is.getId(), is.getChance())) continue;
-            if (!altIds.contains(is.getId())) altIds.add(is.getId());
+            if (is == null || is.id == null || RecipeConversion.isIgnoredInput(is.id, is.chance)) continue;
+            if (!altIds.contains(is.id)) altIds.add(is.id);
             if (primary == null) primary = is;
         }
         if (primary == null) return null;
 
         if (primary.isFluid()) {
             try {
-                var tagKey = TagKey.create(Registries.FLUID, primary.getId());
+                var tagKey = TagKey.create(Registries.FLUID, primary.id);
                 if (ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) {
                     for (Fluid fluid : ForgeRegistries.FLUIDS.tags().getTag(tagKey)) {
                         ResourceLocation fId = ForgeRegistries.FLUIDS.getKey(fluid);
@@ -216,7 +216,7 @@ public class ViewerEmiConverter {
     private static void chooseMachineKind(CoreModelNode node, EmiRecipe recipe, ResourceLocation catId) {
         if (catId != null) {
             node.setRecipeCategoryId(catId);
-            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
             if (cap != null && !cap.availableWorkstations().isEmpty()) {
                 node.setAvailableWorkstations(new ArrayList<>(cap.availableWorkstations()));
                 if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
@@ -253,18 +253,18 @@ public class ViewerEmiConverter {
 
     /** Installs the coil, reflector, turbine parallel, default traits and saved preset the recipe needs. */
     private static void applyDefaultEquipment(CoreModelNode node) {
-        int reqTemp = node.getProperties().get(CompatGregtech.Properties.EBF_TEMPERATURE);
+        int reqTemp = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE);
         if (reqTemp <= 0) reqTemp = node.getRecipeTemperature();
         if (reqTemp > 0) {
             var coil = CompatGregtechHardware.Coils.getCoilForTemperature(reqTemp);
             if (coil != null) CompatGregtechHardware.Coils.installCoil(node, coil);
         }
-        int reqReflector = node.getProperties().get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
+        int reqReflector = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
         if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector);
 
         node.autoCalculateTurbineParallel();
         CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.getMachineIcon());
-        CoreModelPresets.getInstance().applyPresetIfPresent(node);
+        CoreModelPresets.INSTANCE.applyPresetIfPresent(node);
     }
 
     private static void finishTierAndSpec(CoreModelNode node) {
@@ -273,10 +273,10 @@ public class ViewerEmiConverter {
                 : node.getRecipeTier() != null ? node.getRecipeTier() : CoreModelTypes.Voltage.LV;
         if (adapter != null) tier = adapter.sanitizeTargetTier(node, tier);
         node.setTargetTier(tier);
-        List<CoreModelRecipe.Stack> pureInputs = node.getInputs();
+        List<CoreModelRecipe.Stack> pureInputs = node.inputs;
         var projection = CoreMods.findExtension(node, CoreMods.PortProjection.class).orElse(null);
         if (projection != null) pureInputs = projection.sanitizeLegacyCoreInputs(node, pureInputs);
-        node.setBaseSpec(CoreModelRecipe.Spec.of(node.getId(), node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), pureInputs, node.getOutputs()));
+        node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), pureInputs, node.outputs));
         CompatGregtechCombustion.ensureCombustionInputs(node);
     }
 
@@ -375,10 +375,10 @@ public class ViewerEmiConverter {
         if (tickList == null || tickList.isEmpty()) return stack;
         CoreModelRecipe.Stack matchingTick = Handler.findMatchingTickIngredient(tickList, stack);
         if (matchingTick == null) return stack;
-        CoreModelRecipe.Stack scaled = stack.withAmount(matchingTick.getAmount());
-        if (matchingTick.getChance() > 0) {
-            scaled.setChance(matchingTick.getChance());
-            scaled.setTierChanceBoost(matchingTick.getTierChanceBoost());
+        CoreModelRecipe.Stack scaled = stack.withAmount(matchingTick.amount);
+        if (matchingTick.chance > 0) {
+            scaled.setChance(matchingTick.chance);
+            scaled.tierChanceBoost = matchingTick.tierChanceBoost;
         }
         return scaled;
     }

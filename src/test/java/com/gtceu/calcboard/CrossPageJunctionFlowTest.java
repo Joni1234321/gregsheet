@@ -12,7 +12,7 @@ public class CrossPageJunctionFlowTest {
 
     private CoreModelNode createJunction(String id, String name) {
         CoreModelNode node = CoreModelNode.create(ResourceLocation.tryParse("gtceu:junction"), name, 20, 0, CoreModelTypes.Voltage.LV);
-        node.setId(id);
+        node.id = id;
         node.setReroute(true);
         node.bindRerouteIngredient(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:oak_log"), "Oak Log", 1));
         return node;
@@ -20,8 +20,8 @@ public class CrossPageJunctionFlowTest {
 
     private CoreModelNode createConsumer(String id, String name, double requiredRate) {
         CoreModelNode node = CoreModelNode.create(ResourceLocation.tryParse("gtceu:consumer"), name, 20, 30, CoreModelTypes.Voltage.LV);
-        node.setId(id);
-        node.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:oak_log"), "Oak Log", requiredRate));
+        node.id = id;
+        node.inputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:oak_log"), "Oak Log", requiredRate));
         return node;
     }
 
@@ -34,7 +34,7 @@ public class CrossPageJunctionFlowTest {
         producerJunction.setExternalSupplyRate(100.0);
         producerJunction.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 2, 0.0));
         producerJunction.addExportTarget(new CoreModelPorts.CrossPageTarget("page_c", 1, 0.0));
-        pageA.getGraph().addNode(producerJunction);
+        pageA.graph.addNode(producerJunction);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Creosote Plant", new CoreModelGraph());
         CoreModelNode consumerB = createJunction("cons_b", "Wood In B");
@@ -42,9 +42,9 @@ public class CrossPageJunctionFlowTest {
         consumerB.setLinkedSourcePageId("page_a");
         consumerB.setLinkedSourceNodeId("prod_junc");
         CoreModelNode machineB = createConsumer("mach_b", "Machine B", 60.0);
-        pageB.getGraph().addNode(consumerB);
-        pageB.getGraph().addNode(machineB);
-        pageB.getGraph().addConnection(new CoreModelGraph.ConnectionEdge(consumerB.getId(), 0, machineB.getId(), 0));
+        pageB.graph.addNode(consumerB);
+        pageB.graph.addNode(machineB);
+        pageB.graph.addConnection(new CoreModelGraph.ConnectionEdge(consumerB.id, 0, machineB.id, 0));
 
         CoreStoragePages.Page pageC = new CoreStoragePages.Page("page_c", "Charcoal Plant", new CoreModelGraph());
         CoreModelNode consumerC = createJunction("cons_c", "Wood In C");
@@ -52,9 +52,9 @@ public class CrossPageJunctionFlowTest {
         consumerC.setLinkedSourcePageId("page_a");
         consumerC.setLinkedSourceNodeId("prod_junc");
         CoreModelNode machineC = createConsumer("mach_c", "Machine C", 60.0);
-        pageC.getGraph().addNode(consumerC);
-        pageC.getGraph().addNode(machineC);
-        pageC.getGraph().addConnection(new CoreModelGraph.ConnectionEdge(consumerC.getId(), 0, machineC.getId(), 0));
+        pageC.graph.addNode(consumerC);
+        pageC.graph.addNode(machineC);
+        pageC.graph.addConnection(new CoreModelGraph.ConnectionEdge(consumerC.id, 0, machineC.id, 0));
 
         CoreSolverWorkspace.WorkspaceFlowResult result = CoreSolverWorkspace.coordinate(List.of(pageA, pageB, pageC));
 
@@ -77,7 +77,7 @@ public class CrossPageJunctionFlowTest {
         producer.setJunctionSplitMode(CoreModelTypes.SplitMode.EQUAL);
         producer.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 0, 0.0));
         producer.addExportTarget(new CoreModelPorts.CrossPageTarget("page_c", 0, 0.0));
-        pageA.getGraph().addNode(producer);
+        pageA.graph.addNode(producer);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Consumer B", new CoreModelGraph());
         CoreModelNode consumerB = createJunction("cons_b", "Wood In B");
@@ -85,9 +85,9 @@ public class CrossPageJunctionFlowTest {
         consumerB.setLinkedSourcePageId("page_a");
         consumerB.setLinkedSourceNodeId("prod_junc");
         CoreModelNode machineB = createConsumer("mach_b", "Machine B", 100.0);
-        pageB.getGraph().addNode(consumerB);
-        pageB.getGraph().addNode(machineB);
-        pageB.getGraph().addConnection(new CoreModelGraph.ConnectionEdge(consumerB.getId(), 0, machineB.getId(), 0));
+        pageB.graph.addNode(consumerB);
+        pageB.graph.addNode(machineB);
+        pageB.graph.addConnection(new CoreModelGraph.ConnectionEdge(consumerB.id, 0, machineB.id, 0));
 
         CoreStoragePages.Page pageC = new CoreStoragePages.Page("page_c", "Consumer C", new CoreModelGraph());
         CoreModelNode consumerC = createJunction("cons_c", "Wood In C");
@@ -95,9 +95,9 @@ public class CrossPageJunctionFlowTest {
         consumerC.setLinkedSourcePageId("page_a");
         consumerC.setLinkedSourceNodeId("prod_junc");
         CoreModelNode machineC = createConsumer("mach_c", "Machine C", 100.0);
-        pageC.getGraph().addNode(consumerC);
-        pageC.getGraph().addNode(machineC);
-        pageC.getGraph().addConnection(new CoreModelGraph.ConnectionEdge(consumerC.getId(), 0, machineC.getId(), 0));
+        pageC.graph.addNode(consumerC);
+        pageC.graph.addNode(machineC);
+        pageC.graph.addConnection(new CoreModelGraph.ConnectionEdge(consumerC.id, 0, machineC.id, 0));
 
         CoreSolverWorkspace.WorkspaceFlowResult result = CoreSolverWorkspace.coordinate(List.of(pageA, pageB, pageC));
 
@@ -114,7 +114,7 @@ public class CrossPageJunctionFlowTest {
         junctionA.setLinkedSourcePageId("page_b");
         junctionA.setLinkedSourceNodeId("junc_b");
         junctionA.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 0, 0.0));
-        pageA.getGraph().addNode(junctionA);
+        pageA.graph.addNode(junctionA);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Page B", new CoreModelGraph());
         CoreModelNode junctionB = createJunction("junc_b", "Junction B");
@@ -122,7 +122,7 @@ public class CrossPageJunctionFlowTest {
         junctionB.setLinkedSourcePageId("page_a");
         junctionB.setLinkedSourceNodeId("junc_a");
         junctionB.addExportTarget(new CoreModelPorts.CrossPageTarget("page_a", 0, 0.0));
-        pageB.getGraph().addNode(junctionB);
+        pageB.graph.addNode(junctionB);
 
         CoreSolverWorkspace.WorkspaceFlowResult result = CoreSolverWorkspace.coordinate(List.of(pageA, pageB));
 
@@ -145,26 +145,26 @@ public class CrossPageJunctionFlowTest {
         producer.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 2, 0.0));
 
         CoreModelNode localMach = createConsumer("local_mach", "Local Machine", 50.0);
-        pageA.getGraph().addNode(producer);
-        pageA.getGraph().addNode(localMach);
-        CoreModelGraph.ConnectionEdge localEdge = new CoreModelGraph.ConnectionEdge(producer.getId(), 0, localMach.getId(), 0, 0.0, 1, 1.0);
-        pageA.getGraph().addConnection(localEdge);
+        pageA.graph.addNode(producer);
+        pageA.graph.addNode(localMach);
+        CoreModelGraph.ConnectionEdge localEdge = new CoreModelGraph.ConnectionEdge(producer.id, 0, localMach.id, 0, 0.0, 1, 1.0);
+        pageA.graph.addConnection(localEdge);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Page B", new CoreModelGraph());
         CoreModelNode consB = createJunction("cons_b", "Remote Consumer");
         consB.setSupplyMode(CoreModelTypes.Supply.LINKED_JUNCTION);
         consB.setLinkedSource("page_a", "prod_junc");
         CoreModelNode remoteMach = createConsumer("remote_mach", "Remote Machine", 80.0);
-        pageB.getGraph().addNode(consB);
-        pageB.getGraph().addNode(remoteMach);
-        pageB.getGraph().addConnection(new CoreModelGraph.ConnectionEdge(consB.getId(), 0, remoteMach.getId(), 0));
+        pageB.graph.addNode(consB);
+        pageB.graph.addNode(remoteMach);
+        pageB.graph.addConnection(new CoreModelGraph.ConnectionEdge(consB.id, 0, remoteMach.id, 0));
 
         CoreSolverWorkspace.WorkspaceFlowResult result = CoreSolverWorkspace.coordinate(List.of(pageA, pageB));
 
         Assertions.assertEquals(80.0, result.getAllocatedRate("cons_b"), 0.001);
         Assertions.assertEquals(80.0, consB.getAllocatedInputRate(), 0.001);
 
-        double localFlow = CoreSolverEdges.getEdgeAllocatedFlow(pageA.getGraph(), localEdge, null);
+        double localFlow = CoreSolverEdges.getEdgeAllocatedFlow(pageA.graph, localEdge, null);
         Assertions.assertEquals(20.0, localFlow, 0.001);
     }
 
@@ -178,16 +178,16 @@ public class CrossPageJunctionFlowTest {
         producerJunc.setSupplyMode(CoreModelTypes.Supply.FIXED_RATE);
         producerJunc.setExternalSupplyRate(4.0);
         producerJunc.bindRerouteIngredient(sandStack.copy());
-        pageA.getGraph().addNode(producerJunc);
+        pageA.graph.addNode(producerJunc);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Consumer Page", new CoreModelGraph());
         CoreModelNode syncJunc = createJunction("sync_junc", "Sync Junction");
         syncJunc.setSupplyMode(CoreModelTypes.Supply.LINKED_JUNCTION);
         syncJunc.setLinkedSource("page_a", "prod_junc");
         CoreModelNode consumerMachine = createConsumer("consumer_mach", "Consumer Machine", 2.0);
-        pageB.getGraph().addNode(syncJunc);
-        pageB.getGraph().addNode(consumerMachine);
-        pageB.getGraph().addConnection(new CoreModelGraph.ConnectionEdge(syncJunc.getId(), 0, consumerMachine.getId(), 0));
+        pageB.graph.addNode(syncJunc);
+        pageB.graph.addNode(consumerMachine);
+        pageB.graph.addConnection(new CoreModelGraph.ConnectionEdge(syncJunc.id, 0, consumerMachine.id, 0));
 
         CoreSolverWorkspace.coordinate(List.of(pageA, pageB));
 
@@ -205,10 +205,10 @@ public class CrossPageJunctionFlowTest {
 
         Assertions.assertNotNull(loadedSync.getRerouteIngredient());
         Assertions.assertEquals("Sand", loadedSync.getRerouteIngredient().getDisplayName());
-        Assertions.assertEquals(1, loadedSync.getInputs().size());
-        Assertions.assertEquals("Sand", loadedSync.getInputs().get(0).getDisplayName());
-        Assertions.assertEquals(1, loadedSync.getOutputs().size());
-        Assertions.assertEquals("Sand", loadedSync.getOutputs().get(0).getDisplayName());
+        Assertions.assertEquals(1, loadedSync.inputs.size());
+        Assertions.assertEquals("Sand", loadedSync.inputs.get(0).getDisplayName());
+        Assertions.assertEquals(1, loadedSync.outputs.size());
+        Assertions.assertEquals("Sand", loadedSync.outputs.get(0).getDisplayName());
     }
 }
 

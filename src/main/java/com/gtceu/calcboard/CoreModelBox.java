@@ -26,28 +26,28 @@ public class CoreModelBox {
     public static final double MIN_HEIGHT = 80.0;
     public static final double DEFAULT_PADDING = 24.0;
 
-    private final String id;
-    private String title;
-    private int color;
-    private double posX;
-    private double posY;
-    private double width;
-    private double height;
-    private String note = "";
-    private final Set<String> containedNodeIds = new LinkedHashSet<>();
-    private boolean isCompoundFrame = false;
-    private String compoundGroupId = "";
-    private boolean isSharedMachineFrame = false;
-    private double targetPoolCapacity = 1.0;
+    public final String id;
+    public String title;
+    public int color;
+    public double posX;
+    public double posY;
+    public double width;
+    public double height;
+    public String note = "";
+    public final Set<String> containedNodeIds = new LinkedHashSet<>();
+    public boolean isCompoundFrame = false;
+    public String compoundGroupId = "";
+    public boolean isSharedMachineFrame = false;
+    public double targetPoolCapacity = 1.0;
     private boolean isFolded = false;
-    private boolean isFlipped = false;
-    private CoreModelTypes.PoolView poolViewMode = CoreModelTypes.PoolView.EXPANDED_FRAME;
-    private ResourceLocation sharedMachineId = null;
-    private ResourceLocation sharedRecipeCategoryId = null;
-    private CoreModelTypes.Voltage sharedTier = null;
-    private double savedUnfoldedWidth = 0.0;
-    private double savedUnfoldedHeight = 0.0;
-    private transient CoreSolverTopology.FoldedPortSummary cachedFoldedPortSummary = null;
+    public boolean isFlipped = false;
+    public CoreModelTypes.PoolView poolViewMode = CoreModelTypes.PoolView.EXPANDED_FRAME;
+    public ResourceLocation sharedMachineId = null;
+    public ResourceLocation sharedRecipeCategoryId = null;
+    public CoreModelTypes.Voltage sharedTier = null;
+    public double savedUnfoldedWidth = 0.0;
+    public double savedUnfoldedHeight = 0.0;
+    public transient CoreSolverTopology.FoldedPortSummary cachedFoldedPortSummary = null;
 
     public CoreModelBox(String id, String title, int color, double posX, double posY, double width, double height) {
         this.id = id != null ? id : UUID.randomUUID().toString();
@@ -79,13 +79,13 @@ public class CoreModelBox {
         double[] bounds = emptyBounds();
         if (nodes != null) {
             for (CoreModelNode n : nodes) {
-                frame.addNode(n.getId());
+                frame.addNode(n.id);
                 frame.initSharedMetadataFromNode(n);
-                grow(bounds, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getDisplayHeight());
+                grow(bounds, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
             }
         }
         if (notes != null) {
-            for (Note note : notes) grow(bounds, note.getPosX(), note.getPosY(), note.getWidth(), note.getHeight());
+            for (Note note : notes) grow(bounds, note.posX, note.posY, note.width, note.height);
         }
         frame.fitAround(bounds, DEFAULT_PADDING);
         return frame;
@@ -112,7 +112,7 @@ public class CoreModelBox {
     }
 
     private void initSharedMetadataFromNode(CoreModelNode node) {
-        if (node == null || node.isReroute()) return;
+        if (node == null || node.isJunction()) return;
         if (sharedRecipeCategoryId == null) sharedRecipeCategoryId = node.getRecipeCategoryId();
         if (sharedMachineId == null) sharedMachineId = node.getMachineIcon();
         if (sharedTier == null) sharedTier = node.getTargetTier();
@@ -122,7 +122,7 @@ public class CoreModelBox {
         List<CoreModelNode> result = new ArrayList<>();
         if (nodes == null) return result;
         for (CoreModelNode n : nodes) {
-            if (n != null && isPointInside(n.getPosX() + n.getCardWidth() / 2.0, n.getPosY() + n.getDisplayHeight() / 2.0)) result.add(n);
+            if (n != null && isPointInside(n.posX + n.getCardWidth() / 2.0, n.posY + n.getDisplayHeight() / 2.0)) result.add(n);
         }
         return result;
     }
@@ -145,7 +145,7 @@ public class CoreModelBox {
         List<Note> result = new ArrayList<>();
         if (graph == null) return result;
         for (Note note : graph.getStickyNotes()) {
-            if (isPointInside(note.getPosX() + note.getWidth() / 2.0, note.getPosY() + note.getHeight() / 2.0)) result.add(note);
+            if (isPointInside(note.posX + note.width / 2.0, note.posY + note.height / 2.0)) result.add(note);
         }
         return result;
     }
@@ -155,7 +155,7 @@ public class CoreModelBox {
         if (nodes == null) return;
         double[] bounds = emptyBounds();
         for (CoreModelNode n : nodes) {
-            if (n != null) grow(bounds, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getDisplayHeight());
+            if (n != null) grow(bounds, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
         }
         fitAround(bounds, padding);
     }
@@ -178,14 +178,14 @@ public class CoreModelBox {
             int w = n.getCardWidth();
             int h = n.getDisplayHeight();
             // Its centre is inside, or it overlaps the box at all.
-            if (isPointInside(n.getPosX() + w / 2.0, n.getPosY() + h / 2.0)
-                    || (n.getPosX() < posX + width && n.getPosX() + w > posX && n.getPosY() < posY + height && n.getPosY() + h > posY)) {
+            if (isPointInside(n.posX + w / 2.0, n.posY + h / 2.0)
+                    || (n.posX < posX + width && n.posX + w > posX && n.posY < posY + height && n.posY + h > posY)) {
                 targets.add(n);
             }
         }
         if (targets.isEmpty()) return false;
         recomputeBounds(targets, padding);
-        for (CoreModelNode n : targets) containedNodeIds.add(n.getId());
+        for (CoreModelNode n : targets) containedNodeIds.add(n.id);
         return true;
     }
 
@@ -214,14 +214,6 @@ public class CoreModelBox {
 
     public void removeNode(String nodeId) {
         if (containedNodeIds.remove(nodeId)) invalidateFoldedPortCache();
-    }
-
-    public CoreSolverTopology.FoldedPortSummary getCachedFoldedPortSummary() {
-        return cachedFoldedPortSummary;
-    }
-
-    public void setCachedFoldedPortSummary(CoreSolverTopology.FoldedPortSummary summary) {
-        cachedFoldedPortSummary = summary;
     }
 
     public void invalidateFoldedPortCache() {
@@ -317,42 +309,22 @@ public class CoreModelBox {
 
     // ---------------------------------------------------------------- getters and setters
 
-    public String getId() { return id; }
-    public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title != null ? title : "Group Frame"; }
-    public int getColor() { return color; }
-    public void setColor(int color) { this.color = color; }
-    public double getPosX() { return posX; }
-    public void setPosX(double posX) { this.posX = posX; }
-    public double getPosY() { return posY; }
-    public void setPosY(double posY) { this.posY = posY; }
     public void setPos(double posX, double posY) {
         this.posX = posX;
         this.posY = posY;
     }
 
-    public double getWidth() { return width; }
     public void setWidth(double width) { this.width = Math.max(isSharedMachineFrame ? MIN_SHARED_FRAME_WIDTH : MIN_WIDTH, width); }
-    public double getHeight() { return height; }
     public void setHeight(double height) { this.height = Math.max(MIN_HEIGHT, height); }
-    public String getNote() { return note; }
     public void setNote(String note) { this.note = note != null ? note : ""; }
-    public Set<String> getContainedNodeIds() { return containedNodeIds; }
-    public boolean isCompoundFrame() { return isCompoundFrame; }
-    public void setCompoundFrame(boolean compoundFrame) { isCompoundFrame = compoundFrame; }
-    public String getCompoundGroupId() { return compoundGroupId; }
     public void setCompoundGroupId(String compoundGroupId) { this.compoundGroupId = compoundGroupId != null ? compoundGroupId : ""; }
-    public boolean isSharedMachineFrame() { return isSharedMachineFrame; }
 
     public void setSharedMachineFrame(boolean sharedMachineFrame) {
         isSharedMachineFrame = sharedMachineFrame;
         if (!sharedMachineFrame) return;
         width = Math.max(width, MIN_SHARED_FRAME_WIDTH);
         if (poolViewMode == CoreModelTypes.PoolView.EXPANDED_FRAME) poolViewMode = CoreModelTypes.PoolView.EMBEDDED_PANEL;
-    }
-
-    public double getTargetPoolCapacity() {
-        return targetPoolCapacity;
     }
 
     public void setTargetPoolCapacity(double targetPoolCapacity) {
@@ -366,7 +338,7 @@ public class CoreModelBox {
         if (nodes == null) return 0.0;
         double total = 0.0;
         for (CoreModelNode node : nodes) {
-            if (node != null && !node.isReroute() && (graph == null || node.isOperational(graph))) total += value.applyAsDouble(node);
+            if (node != null && !node.isJunction() && (graph == null || node.role.isOperational(graph))) total += value.applyAsDouble(node);
         }
         return total;
     }
@@ -375,7 +347,7 @@ public class CoreModelBox {
     private static <T> T firstOf(Collection<CoreModelNode> nodes, Function<CoreModelNode, T> value, T fallback) {
         if (nodes == null) return fallback;
         for (CoreModelNode node : nodes) {
-            if (node == null || node.isReroute()) continue;
+            if (node == null || node.isJunction()) continue;
             T v = value.apply(node);
             if (v != null) return v;
         }
@@ -405,7 +377,7 @@ public class CoreModelBox {
         ResourceLocation firstIcon = null;
         CoreModelTypes.Voltage firstTier = null;
         for (CoreModelNode node : nodes) {
-            if (node.isReroute()) continue;
+            if (node.isJunction()) continue;
             ResourceLocation icon = iconOrWorkstation(node);
             CoreModelTypes.Voltage tier = node.getTargetTier();
             if (firstIcon == null) {
@@ -426,7 +398,7 @@ public class CoreModelBox {
     public CoreModelNode getFirstOperationalNode(CoreModelGraph graph) {
         if (graph == null) return null;
         for (CoreModelNode node : getEnclosedNodes(graph)) {
-            if (!node.isReroute()) return node;
+            if (!node.isJunction()) return node;
         }
         return null;
     }
@@ -437,14 +409,14 @@ public class CoreModelBox {
         if (sourceNode.getMachineIcon() != null) sharedMachineId = sourceNode.getMachineIcon();
         if (sourceNode.getTargetTier() != null) sharedTier = sourceNode.getTargetTier();
         for (CoreModelNode target : getEnclosedNodes(graph)) {
-            if (target.isReroute() || target == sourceNode) continue;
+            if (target.isJunction() || target == sourceNode) continue;
             if (sourceNode.getMachineIcon() != null) target.setMachineIcon(sourceNode.getMachineIcon());
             target.setMultiblock(sourceNode.isMultiblock());
             target.getAddons().clear();
             for (CoreCatalogAddon addon : sourceNode.getAddons()) {
                 if (addon != null) target.getAddons().add(addon.copy());
             }
-            target.getProperties().copyFrom(sourceNode.getProperties());
+            target.properties.copyFrom(sourceNode.properties);
             target.setTargetTier(sourceNode.getTargetTier());
             target.setSteamMode(sourceNode.getSteamMode());
             target.setOverclockMode(sourceNode.getOverclockMode());
@@ -454,7 +426,7 @@ public class CoreModelBox {
             target.setRotorPower(sourceNode.getRotorPower());
             target.setBoilerThrottle(sourceNode.getBoilerThrottle());
             target.markOverclockDirty();
-            target.markOperationalDirty();
+            target.role.markDirty();
         }
     }
 
@@ -474,13 +446,9 @@ public class CoreModelBox {
     public String getSharedMachineName(Collection<CoreModelNode> nodes) {
         if (nodes == null) return "";
         for (CoreModelNode node : nodes) {
-            if (node != null && !node.isReroute()) return node.getMachineDisplayName();
+            if (node != null && !node.isJunction()) return node.getMachineDisplayName();
         }
         return "";
-    }
-
-    public CoreModelTypes.PoolView getViewMode() {
-        return poolViewMode;
     }
 
     public void setViewMode(CoreModelTypes.PoolView mode) {
@@ -518,15 +486,7 @@ public class CoreModelBox {
     /** Makes everything sitting inside the box a member, before it stops being placed by position. */
     private void adoptEnclosed(CoreModelGraph graph) {
         if (graph == null) return;
-        for (CoreModelNode n : getEnclosedNodes(graph.getNodes())) containedNodeIds.add(n.getId());
-    }
-
-    public ResourceLocation getSharedMachineId() {
-        return sharedMachineId;
-    }
-
-    public ResourceLocation getSharedRecipeCategoryId() {
-        return sharedRecipeCategoryId;
+        for (CoreModelNode n : getEnclosedNodes(graph.getNodes())) containedNodeIds.add(n.id);
     }
 
     /** The stored category, else the first recipe's, else the one its machine runs; whatever is found is remembered. */
@@ -534,7 +494,7 @@ public class CoreModelBox {
         if (sharedRecipeCategoryId != null) return sharedRecipeCategoryId;
         if (graph != null) {
             for (CoreModelNode node : getEnclosedNodes(graph)) {
-                if (!node.isReroute() && node.getRecipeCategoryId() != null) return sharedRecipeCategoryId = node.getRecipeCategoryId();
+                if (!node.isJunction() && node.getRecipeCategoryId() != null) return sharedRecipeCategoryId = node.getRecipeCategoryId();
             }
         }
         if (sharedMachineId != null) {
@@ -544,16 +504,8 @@ public class CoreModelBox {
         return null;
     }
 
-    public CoreModelTypes.Voltage getSharedTier() {
-        return sharedTier;
-    }
-
-    public List<CoreModelNode> getSubNodes(CoreModelGraph graph) {
-        return getEnclosedNodes(graph);
-    }
-
     private static double embeddedCardHeight(CoreModelNode node) {
-        int portRows = Math.max(node.getInputs().size(), node.getOutputs().size());
+        int portRows = Math.max(node.inputs.size(), node.outputs.size());
         double portRowsH = portRows > 0 ? portRows * 16.0 + 4.0 : 16.0;
         return Math.max(40.0, 16.0 + portRowsH + 4.0);
     }
@@ -561,7 +513,7 @@ public class CoreModelBox {
     public double computeMinEmbeddedHeight(CoreModelGraph graph) {
         double currentY = posY + HEADER_HEIGHT + 20.0 + 6.0;
         for (CoreModelNode node : getEnclosedNodes(graph)) {
-            if (!node.isReroute()) currentY += embeddedCardHeight(node) + 6.0;
+            if (!node.isJunction()) currentY += embeddedCardHeight(node) + 6.0;
         }
         double addButtonHeight = 22.0;
         return Math.max(MIN_HEIGHT, (currentY + addButtonHeight + 6.0) - posY);
@@ -579,10 +531,10 @@ public class CoreModelBox {
         double cardW = Math.max(200.0, width - 12.0);
         double currentY = posY + HEADER_HEIGHT + 20.0 + 6.0;
         for (CoreModelNode node : nodes) {
-            if (node.isReroute()) continue;
+            if (node.isJunction()) continue;
             double cardH = embeddedCardHeight(node);
-            node.setPosX(posX + 6.0);
-            node.setPosY(currentY);
+            node.posX = posX + 6.0;
+            node.posY = currentY;
             node.setCardWidth((int) cardW);
             node.setCardHeight((int) cardH);
             currentY += cardH + 6.0;
@@ -594,7 +546,7 @@ public class CoreModelBox {
     public void addRecipeInline(CoreModelNode node, CoreModelGraph graph) {
         if (node == null) return;
         double currentDuty = computeTotalMachineDuty(graph);
-        containedNodeIds.add(node.getId());
+        containedNodeIds.add(node.id);
         node.setMachineCount(currentDuty < targetPoolCapacity
                 ? Math.max(0.1, Math.min(1.0, Math.round((targetPoolCapacity - currentDuty) * 100.0) / 100.0))
                 : 0.1);
@@ -621,38 +573,14 @@ public class CoreModelBox {
         relayoutEmbeddedCards(graph);
     }
 
-    public boolean isFlipped() {
-        return isFlipped;
-    }
-
-    public void setFlipped(boolean flipped) {
-        isFlipped = flipped;
-    }
-
     public boolean isFolded() {
         return poolViewMode == CoreModelTypes.PoolView.FOLDED_CARD;
-    }
-
-    public double getSavedUnfoldedWidth() {
-        return savedUnfoldedWidth;
-    }
-
-    public void setSavedUnfoldedWidth(double savedUnfoldedWidth) {
-        this.savedUnfoldedWidth = savedUnfoldedWidth;
-    }
-
-    public double getSavedUnfoldedHeight() {
-        return savedUnfoldedHeight;
-    }
-
-    public void setSavedUnfoldedHeight(double savedUnfoldedHeight) {
-        this.savedUnfoldedHeight = savedUnfoldedHeight;
     }
 
     public void scaleEnclosedNodes(CoreModelGraph graph, double factor) {
         if (graph == null || factor <= 0.0) return;
         for (CoreModelNode node : getEnclosedNodes(graph)) {
-            if (node.isReroute() || !node.isOperational(graph)) continue;
+            if (node.isJunction() || !node.role.isOperational(graph)) continue;
             node.setMachineCount(Math.max(0.0001, Math.round(node.getMachineCount() * factor * 10000.0) / 10000.0));
         }
     }
@@ -685,7 +613,7 @@ public class CoreModelBox {
     public boolean hasOperationalWarnings(CoreModelGraph graph) {
         if (graph == null) return false;
         for (CoreModelNode n : getEnclosedNodes(graph)) {
-            if (!n.isReroute() && (!n.isOperational(graph) || !n.getOperationalWarnings(graph).isEmpty())) return true;
+            if (!n.isJunction() && (!n.role.isOperational(graph) || !n.getOperationalWarnings(graph).isEmpty())) return true;
         }
         return false;
     }
@@ -696,7 +624,7 @@ public class CoreModelBox {
         List<Component> allWarnings = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (CoreModelNode n : getEnclosedNodes(graph)) {
-            if (n.isReroute()) continue;
+            if (n.isJunction()) continue;
             for (Component w : n.getOperationalWarnings(graph)) {
                 if (w != null && seen.add(w.getString())) allWarnings.add(w);
             }
@@ -721,14 +649,14 @@ public class CoreModelBox {
         public static final double MIN_HEIGHT = 60.0;
         public static final double HEADER_HEIGHT = 18.0;
 
-        private final String id;
-        private String title;
-        private String content;
-        private int color;
-        private double posX;
-        private double posY;
-        private double width;
-        private double height;
+        public final String id;
+        public String title;
+        public String content;
+        public int color;
+        public double posX;
+        public double posY;
+        public double width;
+        public double height;
 
         public Note(String id, String title, String content, int color, double posX, double posY, double width, double height) {
             this.id = id != null ? id : UUID.randomUUID().toString();
@@ -785,21 +713,10 @@ public class CoreModelBox {
             return deserializeNBT(serializeNBT());
         }
 
-        public String getId() { return id; }
-        public String getTitle() { return title; }
         public void setTitle(String title) { this.title = title != null ? title : "Note"; }
-        public String getContent() { return content; }
         public void setContent(String content) { this.content = content != null ? content : ""; }
-        public int getColor() { return color; }
-        public void setColor(int color) { this.color = color; }
-        public double getPosX() { return posX; }
-        public void setPosX(double posX) { this.posX = posX; }
-        public double getPosY() { return posY; }
-        public void setPosY(double posY) { this.posY = posY; }
         public void setPos(double posX, double posY) { this.posX = posX; this.posY = posY; }
-        public double getWidth() { return width; }
         public void setWidth(double width) { this.width = Math.max(MIN_WIDTH, width); }
-        public double getHeight() { return height; }
         public void setHeight(double height) { this.height = Math.max(MIN_HEIGHT, height); }
     }
 }

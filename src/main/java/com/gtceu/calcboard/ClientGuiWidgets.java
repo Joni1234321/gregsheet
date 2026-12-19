@@ -24,8 +24,8 @@ public final class ClientGuiWidgets {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F));
     }
 
-    private static void renderTooltip(GuiGraphics graphics, Font font, ClientGui.ScreenContext screen, Component text, int mouseX, int mouseY) {
-        ClientRenderTooltips.Board.renderTooltip(graphics, font, text, mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
+    private static void renderTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, Component text, int mouseX, int mouseY) {
+        ClientRenderTooltips.Board.renderTooltip(graphics, font, text, mouseX, mouseY, screen.width, screen.height);
     }
 
     /** Grows the bounds {minX, minY, maxX, maxY} to hold the rectangle. */
@@ -39,18 +39,18 @@ public final class ClientGuiWidgets {
     public static class StatusBar {
 
         public static final int BAR_HEIGHT = 20;
-        private final ClientGui.ScreenContext screen;
+        private final ClientGuiScreen screen;
 
         private int pauseChipX = 0;
         private int pauseChipW = 0;
 
-        public StatusBar(ClientGui.ScreenContext screen) {
+        public StatusBar(ClientGuiScreen screen) {
             this.screen = screen;
         }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            int width = screen.getScreenWidth();
-            int y = screen.getScreenHeight() - BAR_HEIGHT;
+            int width = screen.width;
+            int y = screen.height - BAR_HEIGHT;
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 320.0f);
@@ -58,7 +58,7 @@ public final class ClientGuiWidgets {
             graphics.fill(0, y, width, y + 1, ClientGui.Theme.LINE);
 
             Font font = Minecraft.getInstance().font;
-            int selectedCount = screen.getSelectedNodeIds().size();
+            int selectedCount = screen.selectionModel.selectedNodeIds.size();
             String text = selectedCount > 0
                     ? Component.translatable("gui.gtcalcboard.statusbar.selected_nodes", selectedCount).getString()
                     : Component.translatable("gui.gtcalcboard.statusbar.total_nodes", screen.getGraph().getNodes().size(), screen.getGraph().getConnections().size()).getString();
@@ -87,17 +87,17 @@ public final class ClientGuiWidgets {
         }
 
         public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            int y = screen.getScreenHeight() - BAR_HEIGHT;
+            int y = screen.height - BAR_HEIGHT;
             if (mouseY < y + 2 || mouseY > y + BAR_HEIGHT - 2 || !overPauseChip(mouseX)) return;
             renderTooltip(graphics, font, screen, Component.translatable("gui.gtcalcboard.tooltip.btn_pause_toggle"), mouseX, mouseY);
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (mouseY < screen.getScreenHeight() - BAR_HEIGHT || mouseY > screen.getScreenHeight() || button != 0) return false;
+            if (mouseY < screen.height - BAR_HEIGHT || mouseY > screen.height || button != 0) return false;
             if (overPauseChip(mouseX)) {
                 boolean nextVal = !CoreStorage.getInstance().isPauseGameInSingleplayer();
                 CoreStorage.getInstance().setPauseGameInSingleplayer(nextVal);
-                screen.rebuildBoardWidgets();
+                screen.rebuildWidgets();
                 screen.markSummaryDirty();
                 Notice.show(Component.literal("§e⚙ ").append(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", nextVal ? "ON" : "OFF")));
             }
@@ -124,7 +124,7 @@ public final class ClientGuiWidgets {
             graphics.pose().translate(0.0D, -this.scrollAmount(), 0.0D);
             this.renderContents(graphics, mouseX, mouseY, partialTicks);
             graphics.pose().popPose();
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
             this.renderDecorations(graphics);
         }
     }
@@ -190,30 +190,26 @@ public final class ClientGuiWidgets {
      */
     public static class FavoritesDock {
 
-        private final ClientGui.ScreenContext screen;
-        private boolean expanded;
+        private final ClientGuiScreen screen;
+        public boolean expanded;
         /** Only set when EMI is loaded. */
         private final FavoritesDockHandler handler;
 
-        public FavoritesDock(ClientGui.ScreenContext screen) {
+        public FavoritesDock(ClientGuiScreen screen) {
             this.screen = screen;
             this.expanded = CoreStorage.getInstance().isFavoritesDockExpanded();
             this.handler = CoreUtil.ModCompat.isEmiLoaded() ? createEmiHandler(screen) : null;
         }
 
-        private FavoritesDockHandler createEmiHandler(ClientGui.ScreenContext screen) {
+        private FavoritesDockHandler createEmiHandler(ClientGuiScreen screen) {
             return new ViewerEmiFavorites(this, screen);
-        }
-
-        public boolean isExpanded() {
-            return expanded;
         }
 
         public void setExpanded(boolean expanded) {
             this.expanded = expanded;
             CoreStorage.getInstance().setFavoritesDockExpanded(expanded);
             if (expanded && isDrawerOpen()) {
-                screen.getPageBrowserDrawer().setOpen(false);
+                screen.pageBrowserDrawer.setOpen(false);
             }
             if (!expanded && handler != null) {
                 handler.closeFlyout();
@@ -273,7 +269,7 @@ public final class ClientGuiWidgets {
         }
 
         private boolean isDrawerOpen() {
-            return screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen();
+            return screen.pageBrowserDrawer != null && screen.pageBrowserDrawer.open;
         }
     }
 
@@ -308,14 +304,10 @@ public final class ClientGuiWidgets {
 
         private static final int WIDTH = 170;
         private final ClientGuiCard widget;
-        private boolean visible = false;
+        public boolean visible = false;
 
         public HiddenPortsPopup(ClientGuiCard widget) {
             this.widget = widget;
-        }
-
-        public boolean isVisible() {
-            return visible;
         }
 
         public void toggle() {
@@ -332,12 +324,12 @@ public final class ClientGuiWidgets {
 
         private List<HiddenPortEntry> hiddenPorts() {
             List<HiddenPortEntry> list = new ArrayList<>();
-            CoreModelNode node = widget.getNode();
-            for (int idx : node.getHiddenInputIndices()) {
-                if (idx >= 0 && idx < node.getInputs().size()) list.add(new HiddenPortEntry(true, idx, node.getInputs().get(idx)));
+            CoreModelNode node = widget.node;
+            for (int idx : node.portVisibility.getHiddenInputIndices()) {
+                if (idx >= 0 && idx < node.inputs.size()) list.add(new HiddenPortEntry(true, idx, node.inputs.get(idx)));
             }
-            for (int idx : node.getHiddenOutputIndices()) {
-                if (idx >= 0 && idx < node.getOutputs().size()) list.add(new HiddenPortEntry(false, idx, node.getOutputs().get(idx)));
+            for (int idx : node.portVisibility.getHiddenOutputIndices()) {
+                if (idx >= 0 && idx < node.outputs.size()) list.add(new HiddenPortEntry(false, idx, node.outputs.get(idx)));
             }
             return list;
         }
@@ -347,11 +339,11 @@ public final class ClientGuiWidgets {
         }
 
         private int popupX() {
-            return (int) widget.getNode().getPosX() + widget.getWidth() - WIDTH - 4;
+            return (int) widget.node.posX + widget.node.getCardWidth() - WIDTH - 4;
         }
 
         private int popupY() {
-            return (int) widget.getNode().getPosY() + widget.getHeight() + 2;
+            return (int) widget.node.posY + widget.getHeight() + 2;
         }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -402,15 +394,15 @@ public final class ClientGuiWidgets {
             for (int i = 0; i < ports.size(); i++) {
                 if (!hit(mouseX, mouseY, px + 2, py + 20 + i * 20, WIDTH - 4, 18)) continue;
                 HiddenPortEntry entry = ports.get(i);
-                CoreModelNode node = widget.getNode();
+                CoreModelNode node = widget.node;
                 if (entry.isInput) {
-                    node.unhideInputPort(entry.portIndex);
+                    node.portVisibility.unhideInputPort(entry.portIndex);
                 } else {
-                    node.unhideOutputPort(entry.portIndex);
+                    node.portVisibility.unhideOutputPort(entry.portIndex);
                 }
                 widget.invalidateCache();
-                if (widget.getParent() != null) widget.getParent().markSummaryDirty();
-                if (node.getTotalHiddenCount() <= 0) visible = false;
+                if (widget.parent != null) widget.parent.markSummaryDirty();
+                if (node.portVisibility.getTotalHiddenCount() <= 0) visible = false;
                 return true;
             }
             return true;
@@ -452,17 +444,13 @@ public final class ClientGuiWidgets {
                 {"Delete", "gui.gtcalcboard.hotkey_hud.delete"},
         };
 
-        private final ClientGui.ScreenContext screen;
-        private boolean expanded;
+        private final ClientGuiScreen screen;
+        public boolean expanded;
         private double scrollY = 0;
 
-        public HotkeyHud(ClientGui.ScreenContext screen) {
+        public HotkeyHud(ClientGuiScreen screen) {
             this.screen = screen;
             this.expanded = CoreStorage.getInstance().isHotkeyHudExpanded();
-        }
-
-        public boolean isExpanded() {
-            return expanded;
         }
 
         public void setExpanded(boolean expanded) {
@@ -475,11 +463,11 @@ public final class ClientGuiWidgets {
         }
 
         private int panelHeight() {
-            return Math.min(EXPANDED_HEIGHT, screen.getScreenHeight() - BOTTOM_OFFSET - 16);
+            return Math.min(EXPANDED_HEIGHT, screen.height - BOTTOM_OFFSET - 16);
         }
 
         private int panelY() {
-            return screen.getScreenHeight() - panelHeight() - BOTTOM_OFFSET;
+            return screen.height - panelHeight() - BOTTOM_OFFSET;
         }
 
         private int maxScroll() {
@@ -513,7 +501,7 @@ public final class ClientGuiWidgets {
                 graphics.drawString(font, desc, panelX() + 6 + EXPANDED_WIDTH - 12 - font.width(desc), curY, 0xFF94A3B8, false);
                 curY += LINE_HEIGHT;
             }
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
 
             if (tutHovered) {
                 renderTooltip(graphics, font, screen, Component.translatable("gui.gtcalcboard.tutorial_btn"), mouseX, mouseY);
@@ -538,7 +526,7 @@ public final class ClientGuiWidgets {
                 setExpanded(false);
             } else if (hit(mouseX, mouseY, minBtnX - 14, panelY + 2, 12, 12)) {
                 setExpanded(false);
-                ClientTutorial.getInstance().startTutorial(screen);
+                ClientTutorial.INSTANCE.startTutorial(screen);
             }
             return true;
         }
@@ -546,7 +534,7 @@ public final class ClientGuiWidgets {
 
     /** Popup from All-Page Totals: how much each page makes and uses of one item or fluid. */
     public static class ContributionPopup {
-        private boolean visible = false;
+        public boolean visible = false;
         private CoreModelRecipe.Stack targetStack = null;
         private List<CoreSolverSummary.GlobalSummary.PageContribution> contributions = null;
         private double netRate = 0.0;
@@ -556,10 +544,6 @@ public final class ClientGuiWidgets {
         private static final int POPUP_WIDTH = 280;
         private static final int POPUP_HEIGHT = 200;
         private static final int ROW_HEIGHT = 22;
-
-        public boolean isVisible() {
-            return visible;
-        }
 
         public void open(CoreModelRecipe.Stack stack, List<CoreSolverSummary.GlobalSummary.PageContribution> contributions, double netRate) {
             this.targetStack = stack;
@@ -620,13 +604,13 @@ public final class ClientGuiWidgets {
                     curY += ROW_HEIGHT;
                 }
             }
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
 
             // Footer: net rate
             int footerY = py + POPUP_HEIGHT - 30;
             graphics.fill(px + 6, footerY, px + POPUP_WIDTH - 6, footerY + 1, 0xFF2D3B55);
             String netLabel = Component.translatable("gui.gtcalcboard.global_balance.net_total").getString();
-            String rateFormatted = (netRate > 0.0001 ? "+" : "") + ClientRenderCard.formatRate(netRate, targetStack.isFluid());
+            String rateFormatted = (netRate > 0.0001 ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack.isFluid());
             graphics.drawString(font, "§e" + netLabel, px + 8, footerY + 8, 0xFFFFFFFF, false);
             graphics.drawString(font, rateFormatted, px + POPUP_WIDTH - 8 - font.width(rateFormatted), footerY + 8, netRate < -0.0001 ? 0xFFFF5555 : 0xFF55FF55, false);
 
@@ -642,8 +626,8 @@ public final class ClientGuiWidgets {
             graphics.drawString(font, "§6▪ " + pageName, px + 10, y + 6, 0xFFFFFFFF, false);
 
             List<String> parts = new ArrayList<>();
-            if (contrib.hasProduction()) parts.add("§a+" + ClientRenderCard.formatRate(contrib.producedRate(), targetStack.isFluid()));
-            if (contrib.hasConsumption()) parts.add("§c-" + ClientRenderCard.formatRate(contrib.consumedRate(), targetStack.isFluid()));
+            if (contrib.hasProduction()) parts.add("§a+" + ClientGuiFormat.formatRate(contrib.producedRate(), targetStack.isFluid()));
+            if (contrib.hasConsumption()) parts.add("§c-" + ClientGuiFormat.formatRate(contrib.consumedRate(), targetStack.isFluid()));
             String rateStr = String.join(" ", parts);
             graphics.drawString(font, rateStr, px + POPUP_WIDTH - 12 - font.width(rateStr), y + 6, 0xFFFFFFFF, false);
         }
@@ -685,40 +669,40 @@ public final class ClientGuiWidgets {
 
         private record Button(String icon, int iconColor, String tooltipKey, BooleanSupplier active, Runnable action) {}
 
-        private final ClientGui.ScreenContext screen;
+        private final ClientGuiScreen screen;
         private final List<Button> buttons;
         private final int[] buttonY = new int[6];
 
-        public ActivityBar(ClientGui.ScreenContext screen) {
+        public ActivityBar(ClientGuiScreen screen) {
             this.screen = screen;
             this.buttons = List.of(
                     new Button("📁", 0xFFFCD34D, "gui.gtcalcboard.activity_bar.pages",
-                            () -> screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen(), this::togglePageBrowser),
+                            () -> screen.pageBrowserDrawer != null && screen.pageBrowserDrawer.open, this::togglePageBrowser),
                     new Button("⭐", 0xFF38BDF8, "gui.gtcalcboard.activity_bar.favorites",
-                            () -> screen.getFavoritesDockWidget() != null && screen.getFavoritesDockWidget().isExpanded(), () -> {
-                                if (screen.getFavoritesDockWidget() != null) screen.getFavoritesDockWidget().toggle();
+                            () -> screen.favoritesDockWidget != null && screen.favoritesDockWidget.expanded, () -> {
+                                if (screen.favoritesDockWidget != null) screen.favoritesDockWidget.toggle();
                             }),
                     new Button("📋", 0xFFF97316, "gui.gtcalcboard.activity_bar.blueprints", () -> false, () -> {
-                        if (screen.getDiskBlueprintsDialog() != null) screen.getDiskBlueprintsDialog().open();
+                        if (screen.dialogManager.diskBlueprintsDialog != null) screen.dialogManager.diskBlueprintsDialog.open();
                     }),
                     new Button("▦", 0xFFFBBF24, "gui.gtcalcboard.activity_bar.bom",
-                            () -> screen.getMultiblockBOMDialog() != null && screen.getMultiblockBOMDialog().isVisible(), () -> {
-                                ClientDialogParts bom = screen.getMultiblockBOMDialog();
+                            () -> screen.dialogManager.multiblockBOMDialog != null && screen.dialogManager.multiblockBOMDialog.isVisible(), () -> {
+                                ClientDialogParts bom = screen.dialogManager.multiblockBOMDialog;
                                 if (bom == null) return;
                                 if (bom.isVisible()) bom.close(); else bom.open();
                             }),
                     new Button("📊", 0xFF38BDF8, "gui.gtcalcboard.activity_bar.balance",
-                            () -> screen.getGlobalBalanceDialog() != null && screen.getGlobalBalanceDialog().isVisible(), () -> {
-                                ClientDialogTotals totals = screen.getGlobalBalanceDialog();
+                            () -> screen.dialogManager.globalBalanceDialog != null && screen.dialogManager.globalBalanceDialog.isVisible(), () -> {
+                                ClientDialogTotals totals = screen.dialogManager.globalBalanceDialog;
                                 if (totals == null) return;
                                 if (totals.isVisible()) totals.close(); else totals.open();
                             }),
-                    new Button("⚙", 0xFFF59E0B, "gui.gtcalcboard.activity_bar.settings", () -> false, screen::openSettingsDialog));
+                    new Button("⚙", 0xFFF59E0B, "gui.gtcalcboard.activity_bar.settings", () -> false, () -> screen.dialogManager.openSettingsDialog()));
         }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
             int topY = screen.getHeaderBottomY();
-            int bottomY = screen.getScreenHeight() - StatusBar.BAR_HEIGHT;
+            int bottomY = screen.height - StatusBar.BAR_HEIGHT;
             if (bottomY - topY <= 40) return;
 
             graphics.pose().pushPose();
@@ -760,8 +744,8 @@ public final class ClientGuiWidgets {
                 return true;
             }
             // Any other click on the bar closes the page browser
-            if (screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen()) {
-                screen.getPageBrowserDrawer().setOpen(false);
+            if (screen.pageBrowserDrawer != null && screen.pageBrowserDrawer.open) {
+                screen.pageBrowserDrawer.setOpen(false);
             }
             for (int i = PAGES + 1; i < buttons.size(); i++) {
                 if (isHovered(mouseX, mouseY, i)) {
@@ -770,15 +754,15 @@ public final class ClientGuiWidgets {
                     return true;
                 }
             }
-            return mouseY >= screen.getHeaderBottomY() && mouseY <= screen.getScreenHeight() - StatusBar.BAR_HEIGHT;
+            return mouseY >= screen.getHeaderBottomY() && mouseY <= screen.height - StatusBar.BAR_HEIGHT;
         }
 
         private void togglePageBrowser() {
-            if (screen.getPageBrowserDrawer() == null) return;
-            if (!screen.getPageBrowserDrawer().isOpen() && screen.getFavoritesDockWidget() != null) {
-                screen.getFavoritesDockWidget().setExpanded(false);
+            if (screen.pageBrowserDrawer == null) return;
+            if (!screen.pageBrowserDrawer.open && screen.favoritesDockWidget != null) {
+                screen.favoritesDockWidget.setExpanded(false);
             }
-            screen.getPageBrowserDrawer().toggle();
+            screen.pageBrowserDrawer.toggle();
         }
 
         public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
@@ -811,7 +795,7 @@ public final class ClientGuiWidgets {
             }
         }
 
-        private final ClientGui.ScreenContext screen;
+        private final ClientGuiScreen screen;
         private final List<ToolbarAction> actions;
         private final List<ButtonSlot> buttonSlots = new ArrayList<>();
 
@@ -821,7 +805,7 @@ public final class ClientGuiWidgets {
         private int badgeWidth = 0;
         private boolean visible = false;
 
-        public SelectionBar(ClientGui.ScreenContext screen) {
+        public SelectionBar(ClientGuiScreen screen) {
             this.screen = screen;
             BooleanSupplier always = () -> true;
             this.actions = List.of(
@@ -829,13 +813,13 @@ public final class ClientGuiWidgets {
                             Component.translatable("gui.gtcalcboard.floating_bar.tooltip.auto_connect"), screen::performAutoConnectForSelection, false,
                             () -> screen.getEffectiveSelectedNodeIds().size() >= 2),
                     new ToolbarAction("▤", Component.translatable("gui.gtcalcboard.floating_bar.frame"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.frame"), screen::createFrameFromSelection, false, always),
+                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.frame"), () -> screen.actionHandler.createFrameFromSelection(), false, always),
                     new ToolbarAction("📦", Component.translatable("gui.gtcalcboard.floating_bar.module"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.module"), screen::performGroupIntoModule, false, always),
+                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.module"), () -> screen.toolbarWidget.actionHandler.performGroupIntoModule(), false, always),
                     new ToolbarAction("⧉", Component.translatable("gui.gtcalcboard.floating_bar.shared_frame"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.shared_frame"), screen::createSharedMachineFrameFromSelection, false, always),
+                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.shared_frame"), () -> screen.actionHandler.createSharedMachineFrameFromSelection(), false, always),
                     new ToolbarAction("⚖", Component.translatable("gui.gtcalcboard.floating_bar.auto_ratio"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.auto_ratio"), screen::performAutoRatio, false, always),
+                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.auto_ratio"), () -> screen.toolbarWidget.actionHandler.performAutoRatio(), false, always),
                     new ToolbarAction("✕", Component.translatable("gui.gtcalcboard.floating_bar.delete"),
                             Component.translatable("gui.gtcalcboard.floating_bar.tooltip.delete"), screen::deleteSelection, true, always));
         }
@@ -870,11 +854,11 @@ public final class ClientGuiWidgets {
 
         /** Places the bar above the selection (below it if there is no room); false when it should not show. */
         private boolean layout(Font font) {
-            if (screen.isAnyModalOpen() || (screen.getSelectedNodeIds().size() < 2 && selectedTotal() < 2) || screen.isBoxSelecting()) return false;
+            if (screen.dialogManager.isAnyModalOpen() || (screen.selectionModel.selectedNodeIds.size() < 2 && selectedTotal() < 2) || screen.canvasHandler.ctx.selection.isBoxSelecting) return false;
             double[] b = selectionBounds();
             if (b == null) return false;
 
-            boolean compact = screen.getScreenWidth() < 540;
+            boolean compact = screen.width < 540;
             badgeWidth = font.width(badgeText()) + 12;
             List<ToolbarAction> shown = actions.stream().filter(a -> a.available().getAsBoolean()).toList();
             List<String> texts = shown.stream().map(a -> compact ? a.icon() : a.icon() + " " + a.label().getString()).toList();
@@ -885,10 +869,10 @@ public final class ClientGuiWidgets {
             int targetX = (int) Math.round(screen.toScreenX((b[0] + b[2]) / 2.0) - barWidth / 2.0);
             int targetY = (int) Math.round(screen.toScreenY(b[1]) - BAR_HEIGHT - 8);
             int minAllowedY = screen.getHeaderBottomY() + 6;
-            int maxAllowedY = screen.getScreenHeight() - StatusBar.BAR_HEIGHT - BAR_HEIGHT - 6;
+            int maxAllowedY = screen.height - StatusBar.BAR_HEIGHT - BAR_HEIGHT - 6;
             if (targetY < minAllowedY) targetY = (int) Math.round(screen.toScreenY(b[3]) + 8);
             barY = Math.max(minAllowedY, Math.min(maxAllowedY, targetY));
-            int maxAllowedX = screen.getScreenWidth() - barWidth - screen.getSummaryRightOffset() - 6;
+            int maxAllowedX = screen.width - barWidth - screen.getSummaryRightOffset() - 6;
             barX = Math.max(screen.getCanvasLeft() + 6, Math.min(maxAllowedX, targetX));
 
             buttonSlots.clear();
@@ -902,7 +886,7 @@ public final class ClientGuiWidgets {
         }
 
         private int selectedTotal() {
-            return screen.getSelectedNodeIds().size() + screen.getSelectedFrameIds().size() + screen.getSelectedNoteIds().size();
+            return screen.selectionModel.selectedNodeIds.size() + screen.selectionModel.selectedFrameIds.size() + screen.selectionModel.selectedNoteIds.size();
         }
 
         private String badgeText() {
@@ -911,20 +895,20 @@ public final class ClientGuiWidgets {
 
         /** Canvas bounds {minX, minY, maxX, maxY} of the selected machines, boxes and notes, or null. */
         private double[] selectionBounds() {
-            Set<String> selNodes = screen.getSelectedNodeIds();
-            Set<String> selFrames = screen.getSelectedFrameIds();
-            Set<String> selNotes = screen.getSelectedNoteIds();
+            Set<String> selNodes = screen.selectionModel.selectedNodeIds;
+            Set<String> selFrames = screen.selectionModel.selectedFrameIds;
+            Set<String> selNotes = screen.selectionModel.selectedNoteIds;
             double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-            for (ClientGuiCard nw : screen.getNodeWidgets()) {
-                CoreModelNode n = nw.getNode();
-                if (selNodes.contains(n.getId())) grow(b, n.getPosX(), n.getPosY(), nw.getWidth(), nw.getHeight());
+            for (ClientGuiCard nw : screen.nodeWidgets) {
+                CoreModelNode n = nw.node;
+                if (selNodes.contains(n.id)) grow(b, n.posX, n.posY, nw.node.getCardWidth(), nw.getHeight());
             }
             if (screen.getGraph() != null) {
                 for (CoreModelBox f : screen.getGraph().getFrames()) {
-                    if (selFrames.contains(f.getId())) grow(b, f.getPosX(), f.getPosY(), f.getWidth(), f.getHeight());
+                    if (selFrames.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height);
                 }
                 for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) {
-                    if (selNotes.contains(note.getId())) grow(b, note.getPosX(), note.getPosY(), note.getWidth(), note.getHeight());
+                    if (selNotes.contains(note.id)) grow(b, note.posX, note.posY, note.width, note.height);
                 }
             }
             return b[0] == Double.MAX_VALUE ? null : b;
@@ -960,8 +944,8 @@ public final class ClientGuiWidgets {
 
         public static final int PANEL_WIDTH = 195;
 
-        private final ClientGui.ScreenContext screen;
-        private ClientGuiCard targetWidget = null;
+        private final ClientGuiScreen screen;
+        public ClientGuiCard targetWidget = null;
         private boolean visible = false;
         private boolean pageSettingsMode = false;
         private Component pendingTooltip = null;
@@ -971,7 +955,7 @@ public final class ClientGuiWidgets {
         private final ClientDialogDetails.BoundaryPin boundaryPinInspector;
         private final ClientDialogDetails.PageSettings pageSettingsInspector;
 
-        public DetailsPanel(ClientGui.ScreenContext screen) {
+        public DetailsPanel(ClientGuiScreen screen) {
             this.screen = screen;
             this.machineInspector = new ClientDialogDetails.Machine(screen);
             this.junctionInspector = new ClientDialogDetails.Junction(screen);
@@ -983,7 +967,7 @@ public final class ClientGuiWidgets {
         public boolean isVisible() {
             if (pageSettingsMode) return visible;
             if (!visible || targetWidget == null) return false;
-            return screen.getGraph() == null || screen.getGraph().findNodeById(targetWidget.getNode().getId()) != null;
+            return screen.getGraph() == null || screen.getGraph().findNodeById(targetWidget.node.id) != null;
         }
 
         public boolean isPageSettingsMode() {
@@ -1032,16 +1016,12 @@ public final class ClientGuiWidgets {
             pageSettingsInspector.bind(null);
         }
 
-        public ClientGuiCard getTargetWidget() {
-            return targetWidget;
-        }
-
         public int getPanelWidth() {
             return isVisible() ? PANEL_WIDTH : 0;
         }
 
         private int panelX() {
-            return screen.getScreenWidth() - PANEL_WIDTH - 6;
+            return screen.width - PANEL_WIDTH - 6;
         }
 
         private int panelY() {
@@ -1058,10 +1038,10 @@ public final class ClientGuiWidgets {
         }
 
         private int getPanelHeight() {
-            int minH = Math.max(160, screen.getScreenHeight() - panelY() - 32);
+            int minH = Math.max(160, screen.height - panelY() - 32);
             if (pageSettingsMode) return Math.max(pageSettingsInspector.getContentHeight(), Math.min(250, minH));
             if (targetWidget == null) return minH;
-            CoreModelNode node = targetWidget.getNode();
+            CoreModelNode node = targetWidget.node;
             if (node.isJunction() || node.isBoundaryPin()) return Math.max(minH, getActiveInspector().getContentHeight());
             return Math.max(minH, machineInspector.calculateContentHeight(node));
         }
@@ -1069,7 +1049,7 @@ public final class ClientGuiWidgets {
         private ClientDialogDetails.SubInspector getActiveInspector() {
             if (pageSettingsMode) return pageSettingsInspector;
             if (targetWidget == null) return null;
-            CoreModelNode node = targetWidget.getNode();
+            CoreModelNode node = targetWidget.node;
             if (node.isJunction()) return junctionInspector;
             if (node.isBoundaryPin()) return boundaryPinInspector;
             return machineInspector;

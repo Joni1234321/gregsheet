@@ -31,7 +31,7 @@ public class CombustionAndGeneratorOverclockTest {
         CompatGregtechAddons.Coil coil = new CompatGregtechAddons.Coil("gtceu:kanthal_coil", "Kanthal Coil", "2700K", null, stats);
         adapter.onAddonInstalled(node, coil);
 
-        Assertions.assertEquals(1, node.getProperties().get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT));
+        Assertions.assertEquals(1, node.properties.get(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT));
 
         CoreModelTypes.Overclock.OverclockResult result = CompatGregtechPower.computeOverclock(node, CoreModelTypes.Voltage.IV, false);
         Assertions.assertTrue(result.durationTicks() <= 30.0);
@@ -53,13 +53,13 @@ public class CombustionAndGeneratorOverclockTest {
         Assertions.assertNotNull(boostAddon);
         adapter.onAddonInstalled(node, boostAddon);
 
-        Assertions.assertTrue(Boolean.TRUE.equals(node.getProperties().get(CompatGregtech.Properties.OXYGEN_BOOST)));
+        Assertions.assertTrue(Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.OXYGEN_BOOST)));
         int boostedParallel = CompatGregtechPower.computeEffectiveParallel(node);
         Assertions.assertEquals(24, boostedParallel);
         Assertions.assertEquals(5760.0, CompatGregtechPower.computeSingleMachinePower(node), 0.001);
 
         adapter.onAddonRemoved(node, boostAddon);
-        Assertions.assertFalse(Boolean.TRUE.equals(node.getProperties().get(CompatGregtech.Properties.OXYGEN_BOOST)));
+        Assertions.assertFalse(Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.OXYGEN_BOOST)));
         Assertions.assertEquals(12, CompatGregtechPower.computeEffectiveParallel(node));
         Assertions.assertEquals(1920.0, CompatGregtechPower.computeSingleMachinePower(node), 0.001);
     }
@@ -80,7 +80,7 @@ public class CombustionAndGeneratorOverclockTest {
         Assertions.assertNotNull(boostAddon);
         adapter.onAddonInstalled(node, boostAddon);
 
-        Assertions.assertTrue(Boolean.TRUE.equals(node.getProperties().get(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST)));
+        Assertions.assertTrue(Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST)));
         int boostedParallel = CompatGregtechPower.computeEffectiveParallel(node);
         Assertions.assertEquals(102, boostedParallel);
         Assertions.assertEquals(32640.0, CompatGregtechPower.computeSingleMachinePower(node), 0.001);
@@ -151,7 +151,7 @@ public class CombustionAndGeneratorOverclockTest {
         CoreModelNode lv = new CoreModelNode("n-lv", "LV Gen", 100.0, -32.0, CoreModelTypes.Voltage.LV);
         lv.setMachineIcon(CompatGregtechCombustion.LV_COMBUSTION_GENERATOR);
         lv.setGenerator(true);
-        lv.getInputs().add(hogInput);
+        lv.inputs.add(hogInput);
         Assertions.assertEquals(1, CompatGregtechPower.computeEffectiveParallel(lv));
         Assertions.assertEquals(32.0, CompatGregtechPower.computeSingleMachinePower(lv), 0.001);
         Assertions.assertEquals(0.01, lv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
@@ -160,7 +160,7 @@ public class CombustionAndGeneratorOverclockTest {
         CoreModelNode mv = new CoreModelNode("n-mv", "MV Gen", 100.0, -32.0, CoreModelTypes.Voltage.MV);
         mv.setMachineIcon(CompatGregtechCombustion.MV_COMBUSTION_GENERATOR);
         mv.setGenerator(true);
-        mv.getInputs().add(hogInput);
+        mv.inputs.add(hogInput);
         Assertions.assertEquals(4, CompatGregtechPower.computeEffectiveParallel(mv));
         Assertions.assertEquals(128.0, CompatGregtechPower.computeSingleMachinePower(mv), 0.001);
         Assertions.assertEquals(0.04, mv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
@@ -169,7 +169,7 @@ public class CombustionAndGeneratorOverclockTest {
         CoreModelNode hv = new CoreModelNode("n-hv", "HV Gen", 100.0, -32.0, CoreModelTypes.Voltage.HV);
         hv.setMachineIcon(CompatGregtechCombustion.HV_COMBUSTION_GENERATOR);
         hv.setGenerator(true);
-        hv.getInputs().add(hogInput);
+        hv.inputs.add(hogInput);
         Assertions.assertEquals(16, CompatGregtechPower.computeEffectiveParallel(hv));
         Assertions.assertEquals(512.0, CompatGregtechPower.computeSingleMachinePower(hv), 0.001);
         Assertions.assertEquals(0.16, hv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
@@ -179,7 +179,7 @@ public class CombustionAndGeneratorOverclockTest {
         ev.setMachineIcon(CompatGregtechCombustion.LARGE_COMBUSTION_ENGINE);
         ev.setGenerator(true);
         ev.setMultiblock(true);
-        ev.getInputs().add(hogInput);
+        ev.inputs.add(hogInput);
         Assertions.assertEquals(64, CompatGregtechPower.computeEffectiveParallel(ev));
         Assertions.assertEquals(2048.0, CompatGregtechPower.computeSingleMachinePower(ev), 0.001);
         Assertions.assertEquals(0.64, ev.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
@@ -189,14 +189,14 @@ public class CombustionAndGeneratorOverclockTest {
         iv.setMachineIcon(CompatGregtechCombustion.EXTREME_COMBUSTION_ENGINE);
         iv.setGenerator(true);
         iv.setMultiblock(true);
-        iv.getInputs().add(hogInput);
+        iv.inputs.add(hogInput);
         Assertions.assertEquals(256, CompatGregtechPower.computeEffectiveParallel(iv));
         Assertions.assertEquals(8192.0, CompatGregtechPower.computeSingleMachinePower(iv), 0.001);
         Assertions.assertEquals(2.56, iv.getInputSlotRate(0, false) / 20.0, 0.0001); // mB/t
 
         // LuV (Unreal Combustion Module)
         CoreModelNode luv = new CoreModelNode("n-luv", "UCM", 100.0, -32.0, CoreModelTypes.Voltage.LuV);
-        luv.getInputs().add(hogInput);
+        luv.inputs.add(hogInput);
         luv.setMachineIcon(CompatGregtechCombustion.START_T1_COMBUSTION);
         luv.setGenerator(true);
         luv.setMultiblock(true);
@@ -206,7 +206,7 @@ public class CombustionAndGeneratorOverclockTest {
 
         // ZPM (Supreme Combustion Module)
         CoreModelNode zpm = new CoreModelNode("n-zpm", "SCM", 100.0, -32.0, CoreModelTypes.Voltage.ZPM);
-        zpm.getInputs().add(hogInput);
+        zpm.inputs.add(hogInput);
         zpm.setMachineIcon(CompatGregtechCombustion.START_T2_COMBUSTION);
         zpm.setGenerator(true);
         zpm.setMultiblock(true);

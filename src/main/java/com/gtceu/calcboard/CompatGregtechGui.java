@@ -151,7 +151,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
                     || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
         }
         return CoreCatalogMultiblocks.isCoilRecipeCategory(node.getRecipeCategoryId()) || node.getRecipeTemperature() > 0
-                || node.getProperties().get(CompatGregtech.Properties.EBF_TEMPERATURE) > 0;
+                || node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE) > 0;
     }
 
     /** Machines whose header has two sideways-scrolling chip rows. */
@@ -169,7 +169,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
     }
 
     static CoreCatalogAddon parallelHatch(CoreModelNode node) {
-        return node.getAddons().stream().filter(a -> a != null && a.getCategory() == CoreCatalogAddon.Category.PARALLEL).findFirst().orElse(null);
+        return node.getAddons().stream().filter(a -> a != null && a.category == CoreCatalogAddon.Category.PARALLEL).findFirst().orElse(null);
     }
 
     static String parSummary(CoreModelNode node) {
@@ -179,12 +179,12 @@ public class CompatGregtechGui implements CompatGui.Handler {
     }
 
     static int requiredCoilTemp(CoreModelNode node) {
-        int req = node.getProperties().get(CompatGregtech.Properties.EBF_TEMPERATURE);
+        int req = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE);
         return req > 0 ? req : node.getRecipeTemperature();
     }
 
     static int coilTemp(CoreCatalogAddon coil) {
-        return coil instanceof CompatGregtechAddons.Coil gt ? gt.getCoilTemperature() : 1800;
+        return coil instanceof CompatGregtechAddons.Coil gt ? gt.coilTemperature : 1800;
     }
 
     static List<String> controllerLabels(List<ResourceLocation> ws) {
@@ -250,7 +250,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             curX += w + 3;
         }
         g.pose().popPose();
-        ClientGui.Scissor.disableScissor(g);
+        g.disableScissor();
         return hovered;
     }
 
@@ -290,7 +290,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         boolean hov = in(mouseX, mouseY, bx, by, bw, bh);
         String text = par == null ? tr("gui.gtcalcboard.config.install_parallel_hatch")
                 : hov ? "✕ " + tr("gui.gtcalcboard.config.remove")
-                : "⚡ " + par.getParallelMultiplier() + "x " + tr("gui.gtcalcboard.addon_cat.parallel");
+                : "⚡ " + par.parallelMultiplier + "x " + tr("gui.gtcalcboard.addon_cat.parallel");
         if (par != null) {
             button(g, font, font.plainSubstrByWidth(text, bw - 4), bx, by, bw, bh, hov ? 0xFF3A1C22 : 0xFF202B38, hov ? 0xFFFF6B6B : 0xFF45B074, hov ? 0xFFFF8888 : 0xFF55FF88);
         } else {
@@ -328,12 +328,12 @@ public class CompatGregtechGui implements CompatGui.Handler {
                                            int x, int y, int dialogW, int mouseX, int mouseY) {
         List<ResourceLocation> ws = workstations(node);
         int curRefl = node.getInstalledReflectorTier();
-        int reqRefl = node.getProperties().get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
-        long startEU = node.getProperties().get(CompatGregtech.Properties.FUSION_START_EU);
+        int reqRefl = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
+        long startEU = node.properties.get(CompatGregtech.Properties.FUSION_START_EU);
         CoreModelTypes.Voltage minTier = node.getMinFusionVoltageTier();
 
         g.drawString(font, "§b⚛ " + tr("gui.gtcalcboard.config.multiblock_controller_title") + " & " + tr("gui.gtcalcboard.config.reflector_tier_title"), x + 10, y + 28, 0xFFFFFFFF, false);
-        drawRight(g, font, startEU > 0 ? "§e⚡ " + ClientGuiFormat.formatCompactNumber(startEU) + " EU Start" : "§7⚡ " + node.getTotalParallel() + "x Par", x + dialogW - 10, y + 28);
+        drawRight(g, font, startEU > 0 ? "§e⚡ " + CoreUtil.Numbers.formatCompactNumber(startEU) + " EU Start" : "§7⚡ " + node.getTotalParallel() + "x Par", x + dialogW - 10, y + 28);
 
         String[] locks = ws.stream().map(w -> fusionLock(w, minTier)).toArray(String[]::new);
         List<String> labels = controllerLabels(ws);
@@ -353,7 +353,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         drawArrows(g, font, state, 2, x, y, dialogW - 20);
 
         if (hc >= 0) {
-            dialog.setDeferredTooltip(controllerTooltip(node, ws.get(hc), locks[hc]));
+            dialog.deferredTooltip = controllerTooltip(node, ws.get(hc), locks[hc]);
         } else if (hr >= 0) {
             int t = tiers.get(hr);
             List<Component> tt = new ArrayList<>();
@@ -372,7 +372,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             if (!ok.test(hr)) tt.add(lit("§c❌ " + tr("gui.gtcalcboard.config.reflector_req_tooltip", reqRefl)));
             else if (t == curRefl) tt.add(lit("§a✔ " + tr("gui.gtcalcboard.reflector_met")));
             else tt.add(lit("§7").append(Component.translatable("gui.gtcalcboard.action.click_to_equip")));
-            dialog.setDeferredTooltip(tt);
+            dialog.deferredTooltip = tt;
         }
     }
 
@@ -388,7 +388,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             case UHV -> 4;
             default -> 5;
         };
-        return mk < need ? "Requires Fusion MK" + need + " (" + minTier.getName() + "+)" : null;
+        return mk < need ? "Requires Fusion MK" + need + " (" + minTier.name + "+)" : null;
     }
 
     // ---- coils ----
@@ -410,16 +410,16 @@ public class CompatGregtechGui implements CompatGui.Handler {
         drawArrows(g, font, state, 2, x, y, dialogW - 20);
 
         if (hc != null) {
-            dialog.setDeferredTooltip(controllerTooltip(node, hc, null));
+            dialog.deferredTooltip = controllerTooltip(node, hc, null);
         } else if (hk >= 0) {
             CoreCatalogAddon coil = coils.get(hk);
             List<Component> tt = new ArrayList<>();
             tt.add(lit("§6♨ " + coil.getName()));
             for (String line : coil.getDescription().split("\n")) tt.add(lit("§7" + line));
             if (!ok.test(hk)) tt.add(lit("§c❌ " + tr("gui.gtcalcboard.config.coil_req_tooltip", reqTemp)));
-            else if (coil instanceof CompatGregtechAddons.Coil gt && gt.getCoilTemperature() == curTemp) tt.add(lit("§a✔ " + tr("gui.gtcalcboard.coil_met")));
+            else if (coil instanceof CompatGregtechAddons.Coil gt && gt.coilTemperature == curTemp) tt.add(lit("§a✔ " + tr("gui.gtcalcboard.coil_met")));
             else tt.add(lit("§7").append(Component.translatable("gui.gtcalcboard.action.click_to_equip")));
-            dialog.setDeferredTooltip(tt);
+            dialog.deferredTooltip = tt;
         }
     }
 
@@ -451,7 +451,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
     }
 
     static String oxidizerLabel(CoreModelNode node) {
-        String ox = node.getProperties().get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE);
+        String ox = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE);
         return "💨 " + (isSet(ox) ? "§b" + CompatGregtechCombustion.getOxidizerDisplayName(ox) + " §a(2x Fuel, Amp Boost)" : "§7Oxidizer: None");
     }
 
@@ -464,10 +464,10 @@ public class CompatGregtechGui implements CompatGui.Handler {
                                                int x, int y, int dialogW, int mouseX, int mouseY) {
         double totEUt = node.getEffectiveTotalEUt();
         CoreModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : CoreModelTypes.Voltage.EV;
-        double amps = totEUt / (double) Math.max(1L, tier.getVoltage());
-        String name = node.getName() != null && !node.getName().isEmpty() ? node.getName() : "Combustion Engine";
+        double amps = totEUt / (double) Math.max(1L, tier.voltage);
+        String name = node.name != null && !node.name.isEmpty() ? node.name : "Combustion Engine";
         drawResetButton(g, font, x + dialogW - 10, y, mouseX, mouseY);
-        g.drawString(font, String.format(Locale.ROOT, "§6⚙ §f%s §7| §a⚡ +%,.1f EU/t §7(§e%.2fA %s§7)", name, totEUt, amps, tier.getName()), x + 10, y + 31, 0xFFFFFFFF, false);
+        g.drawString(font, String.format(Locale.ROOT, "§6⚙ §f%s §7| §a⚡ +%,.1f EU/t §7(§e%.2fA %s§7)", name, totEUt, amps, tier.name), x + 10, y + 31, 0xFFFFFFFF, false);
 
         int bx = x + 10;
         int by = y + 46;
@@ -484,7 +484,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             if (hov) tt = List.of(lit("§b💨 " + tr(boost.key())), lit("§7" + tr(boost.key() + ".desc")), lit(clickToggle));
         } else if (isStarTCombustion(node)) {
             if (CompatGregtechCombustion.isStarTModule(node)) {
-                boolean on = isSet(node.getProperties().get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE));
+                boolean on = isSet(node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE));
                 String label = oxidizerLabel(node);
                 int w = Math.max(120, font.width(label) + 12);
                 boolean hov = in(mouseX, mouseY, bx, by, w, 16);
@@ -501,7 +501,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
                 if (hov && tt.isEmpty()) tt = List.of(lit("§b❄ " + tr("gui.gtcalcboard.tooltip.coolant_boost")), lit(clickToggle));
             }
         }
-        if (!tt.isEmpty()) dialog.setDeferredTooltip(tt);
+        if (!tt.isEmpty()) dialog.deferredTooltip = tt;
     }
 
     // ---- boilers and steam ----
@@ -514,7 +514,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         CoreModelTypes.BoilerTier curTier = CoreModelTypes.BoilerTier.getBoilerTier(node);
         int throttle = node.getBoilerThrottle();
 
-        if (curTier.isMultiblock()) {
+        if (curTier.isMultiblock) {
             String title = "§e⚡ " + tr("gui.gtcalcboard.boiler_throttle") + ":";
             g.drawString(font, title, x + dialogW - 250, y + 30, 0xFFFFFFFF, false);
             int minusX = x + dialogW - 250 + font.width(title) + 6;
@@ -543,18 +543,18 @@ public class CompatGregtechGui implements CompatGui.Handler {
             boolean hov = in(mouseX, mouseY, bx, y + 44, 70, 16);
             if (hov) hovered = bt;
             String speed = String.format(Locale.ROOT, "%.1fx", bt.getSpeedMultiplier(liquid)).replace(".0x", "x");
-            String label = (bt.isMultiblock() ? "▦ " : "♨ ") + BOILER_SHORT[Math.min(i, 5)] + (i < 2 ? " (" + speed + ")" : "");
-            button(g, font, label, bx, y + 44, 70, 16, active ? 0xFF5D3E1A : hov ? 0xFF3D4558 : 0xFF282D3B, active ? bt.getColor() : 0xFF3F4658, active ? bt.getColor() : 0xFFB0B8C8);
+            String label = (bt.isMultiblock ? "▦ " : "♨ ") + BOILER_SHORT[Math.min(i, 5)] + (i < 2 ? " (" + speed + ")" : "");
+            button(g, font, label, bx, y + 44, 70, 16, active ? 0xFF5D3E1A : hov ? 0xFF3D4558 : 0xFF282D3B, active ? bt.color : 0xFF3F4658, active ? bt.color : 0xFFB0B8C8);
         }
         if (hovered != null) {
-            double thrMult = hovered.isMultiblock() ? throttle / 100.0 : 1.0;
+            double thrMult = hovered.isMultiblock ? throttle / 100.0 : 1.0;
             double speed = hovered.getSpeedMultiplier(liquid) * thrMult;
             double steamRate = hovered.getSteamRatePerSec(liquid) * thrMult;
-            String thrSuffix = hovered.isMultiblock() && throttle < 100 ? " §8(" + throttle + "% Throttle)" : "";
-            dialog.setDeferredTooltip(List.of(
-                    lit((hovered.isMultiblock() ? "§6▦ " : "§6♨ ") + hovered.getDisplayName()),
+            String thrSuffix = hovered.isMultiblock && throttle < 100 ? " §8(" + throttle + "% Throttle)" : "";
+            dialog.deferredTooltip = List.of(
+                    lit((hovered.isMultiblock ? "§6▦ " : "§6♨ ") + hovered.displayName),
                     lit("§7").append(Component.translatable("gui.gtcalcboard.summary.fuel_burn_speed", String.format(Locale.ROOT, "§e%.2f", speed), thrSuffix)),
-                    lit("§7").append(Component.translatable("gui.gtcalcboard.summary.steam_output", String.format(Locale.ROOT, "§b%,.0f", steamRate), String.format(Locale.ROOT, "%,.0f", steamRate / 20.0)))));
+                    lit("§7").append(Component.translatable("gui.gtcalcboard.summary.steam_output", String.format(Locale.ROOT, "§b%,.0f", steamRate), String.format(Locale.ROOT, "%,.0f", steamRate / 20.0))));
         }
     }
 
@@ -625,7 +625,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         if (p.nav()) drawNavButton(g, font, "▶", bx, y, mouseX, mouseY, start < p.maxScroll());
         if (p.parW() > 0) drawParallelButton(g, font, node, x + dialogW - 10 - p.parW(), y + 44, p.parW(), 16, mouseX, mouseY);
-        if (hovered != null) dialog.setDeferredTooltip(controllerTooltip(node, hovered, null));
+        if (hovered != null) dialog.deferredTooltip = controllerTooltip(node, hovered, null);
     }
 
     private static void drawNavButton(GuiGraphics g, Font font, String arrow, int bx, int y, int mouseX, int mouseY, boolean enabled) {
@@ -723,11 +723,11 @@ public class CompatGregtechGui implements CompatGui.Handler {
         int by = y + 46;
         int bx = x + 10;
         boolean holderHover = in(mouseX, mouseY, bx, by, 100, 16);
-        button(g, font, tr("gui.gtcalcboard.config.turbine_holder_tier", holderTier.getFormatCode() + holderTier.getName()), bx, by, 100, 16,
+        button(g, font, tr("gui.gtcalcboard.config.turbine_holder_tier", holderTier.formatCode + holderTier.name), bx, by, 100, 16,
                 holderHover ? 0xFF2A3548 : 0xFF1E2430, warnBorder(false, holderHover), 0xFFFFFFFF);
         bx += 104;
         boolean dynamoHover = in(mouseX, mouseY, bx, by, 100, 16);
-        button(g, font, tr("gui.gtcalcboard.config.turbine_dynamo_tier", dynamoTier.getFormatCode() + dynamoTier.getName()), bx, by, 100, 16,
+        button(g, font, tr("gui.gtcalcboard.config.turbine_dynamo_tier", dynamoTier.formatCode + dynamoTier.name), bx, by, 100, 16,
                 dynamoHover ? 0xFF2A3548 : 0xFF1E2430, warnBorder(bottleneck, dynamoHover), 0xFFFFFFFF);
         bx += 104;
         boolean ampsHover = in(mouseX, mouseY, bx, by, 70, 16);
@@ -751,16 +751,16 @@ public class CompatGregtechGui implements CompatGui.Handler {
             tt.add(lit("§6⚡ " + tr("gui.gtcalcboard.config.pmax_title") + ": §f" + pmax + "x"));
             if (bottleneck) {
                 tt.add(lit("§c" + tr("gui.gtcalcboard.tooltip.pmax_dynamo_limited")));
-                tt.add(lit(String.format(Locale.ROOT, "§7" + tr("gui.gtcalcboard.tooltip.pmax_holder_cap"), ClientGuiFormat.formatCompactNumber(CompatGregtechTurbines.getRotorHolderCapacity(node)), CompatGregtechTurbines.getRotorHolderMaxParallel(node))));
-                tt.add(lit(String.format(Locale.ROOT, "§7" + tr("gui.gtcalcboard.tooltip.pmax_dynamo_cap"), ClientGuiFormat.formatCompactNumber(CompatGregtechTurbines.getDynamoMaxCapacity(node)), pmax)));
+                tt.add(lit(String.format(Locale.ROOT, "§7" + tr("gui.gtcalcboard.tooltip.pmax_holder_cap"), CoreUtil.Numbers.formatCompactNumber(CompatGregtechTurbines.getRotorHolderCapacity(node)), CompatGregtechTurbines.getRotorHolderMaxParallel(node))));
+                tt.add(lit(String.format(Locale.ROOT, "§7" + tr("gui.gtcalcboard.tooltip.pmax_dynamo_cap"), CoreUtil.Numbers.formatCompactNumber(CompatGregtechTurbines.getDynamoMaxCapacity(node)), pmax)));
                 tt.add(lit("§a" + tr("gui.gtcalcboard.tooltip.pmax_dynamo_tip")));
             } else {
                 tt.add(lit("§a" + tr("gui.gtcalcboard.tooltip.pmax_fully_utilized")));
-                tt.add(lit(String.format(Locale.ROOT, "§7" + tr("gui.gtcalcboard.tooltip.pmax_max_cap"), ClientGuiFormat.formatCompactNumber(CompatGregtechTurbines.getGeneratorMaxEUt(node)))));
+                tt.add(lit(String.format(Locale.ROOT, "§7" + tr("gui.gtcalcboard.tooltip.pmax_max_cap"), CoreUtil.Numbers.formatCompactNumber(CompatGregtechTurbines.getGeneratorMaxEUt(node)))));
             }
         } else if ((dynamoHover || ampsHover) && bottleneck) {
             tt.add(lit(String.format(Locale.ROOT, "§c" + tr("gui.gtcalcboard.tooltip.pmax_dynamo_bottleneck_hatch"),
-                    ClientGuiFormat.formatCompactNumber(CompatGregtechTurbines.getDynamoMaxCapacity(node)), ClientGuiFormat.formatCompactNumber(CompatGregtechTurbines.getRotorHolderCapacity(node)))));
+                    CoreUtil.Numbers.formatCompactNumber(CompatGregtechTurbines.getDynamoMaxCapacity(node)), CoreUtil.Numbers.formatCompactNumber(CompatGregtechTurbines.getRotorHolderCapacity(node)))));
         } else if (infoHover) {
             tt.add(lit("§6~ §f" + rName));
             tt.add(lit(String.format(Locale.ROOT, "§7" + tr("gui.gtcalcboard.addon.rotor.efficiency"), eff + "%")));
@@ -770,7 +770,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         } else if (boostHover) {
             adapter.buildBoosterTooltip(node, tt);
         }
-        if (!tt.isEmpty()) dialog.setDeferredTooltip(tt);
+        if (!tt.isEmpty()) dialog.deferredTooltip = tt;
     }
 
     private static String formatRotorLifespan(CoreModelNode node, boolean compact) {

@@ -104,119 +104,12 @@ public final class CoreSolver {
     }
 
     /**
-     * Propagates machine counts across the graph starting from the anchor node.
-     */
-    public static CoreSolverBalance.Result autoRatioFromAnchor(CoreModelGraph graph, CoreModelNode anchor, boolean integerCounts) {
-        return CoreSolverLinear.Matrix.autoRatioFromAnchor(graph, anchor, integerCounts);
-    }
-
-    public static CoreSolverBalance.Result autoRatioFractional(CoreModelGraph graph, CoreModelNode anchor) {
-        return CoreSolverLinear.Matrix.autoRatioFromAnchor(graph, anchor, false);
-    }
-
-    public static int autoRatioFromSharedPool(CoreModelGraph graph, CoreModelBox poolFrame, double targetMachines, CoreSolverBalance.Mode mode) {
-        return CoreSolverLinear.Matrix.autoRatioFromSharedPool(graph, poolFrame, targetMachines, mode);
-    }
-
-    public static int syncSharedPoolToDemand(CoreModelGraph graph, CoreModelBox poolFrame) {
-        return CoreSolverLinear.Matrix.syncSharedPoolToDemand(graph, poolFrame);
-    }
-
-    public static int autoRatioFromGroupFrame(CoreModelGraph graph, CoreModelBox frame, CoreSolverBalance.Mode mode) {
-        return CoreSolverBalance.Group.executeGroupAutoRatio(graph, frame, mode);
-    }
-
-    /**
-     * Computes the bottleneck-constrained operating efficiency for every node in the graph.
-     */
-    public static Map<String, Double> computeNodeEfficiencies(CoreModelGraph graph) {
-        return CoreSolverLinear.Matrix.computeNodeEfficiencies(graph);
-    }
-
-    /**
-     * Obtains input port flow statistics.
-     */
-    public static PortFlowStats getInputPortStats(CoreModelGraph graph, CoreModelNode node, int inputIndex) {
-        return CoreSolverSummary.getInputPortStats(graph, node, inputIndex);
-    }
-
-    public static PortFlowStats getOutputPortStats(CoreModelGraph graph, CoreModelNode node, int outputIndex) {
-        return CoreSolverSummary.getOutputPortStats(graph, node, outputIndex);
-    }
-
-    public static PortFlowStats getBatchInputPortStats(CoreModelGraph graph, CoreModelNode node, int inputIndex) {
-        return CoreSolverSummary.getBatchInputPortStats(graph, node, inputIndex);
-    }
-
-    public static PortFlowStats getBatchOutputPortStats(CoreModelGraph graph, CoreModelNode node, int outputIndex) {
-        return CoreSolverSummary.getBatchOutputPortStats(graph, node, outputIndex);
-    }
-
-    /**
-     * Solves the overall graph and computes total power, raw ingredients, net outputs, and byproducts.
-     */
-    public static CoreSolverSummary.Balance computeSummary(CoreModelGraph graph) {
-        return CoreSolverSummary.computeSummary(graph);
-    }
-
-    /**
-     * Computes the balance summary using existing node efficiencies and port states without re-evaluating efficiencies.
-     */
-    public static CoreSolverSummary.Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) {
-        return CoreSolverSummary.computeSummaryPreservingEfficiencies(graph);
-    }
-
-    public static CoreSolverSummary.Balance computeSubsetSummary(CoreModelGraph graph, Set<String> nodeIds) {
-        return CoreSolverSummary.computeSubsetSummary(graph, nodeIds);
-    }
-
-    /**
-     * Optimizes all node tiers and machine counts for maximum throughput.
-     */
-    public static void optimizeMaxThroughput(CoreModelGraph graph, boolean preferParallels, boolean integerCounts) {
-        CoreSolverLinear.Matrix.optimizeMaxThroughput(graph, preferParallels, integerCounts);
-    }
-
-    /**
-     * Calculates the optimal consumer machine count for Shift-Drag connection (Floor matching).
-     */
-    public static double calculateConsumerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
-        return CoreSolverLinear.Matrix.calculateConsumerMatchCount(graph, producer, outPortIdx, consumer, inPortIdx);
-    }
-
-    /**
-     * Calculates the optimal producer machine count for Shift-Drag connection (Ceil matching).
-     */
-    public static double calculateProducerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
-        return CoreSolverLinear.Matrix.calculateProducerMatchCount(graph, producer, outPortIdx, consumer, inPortIdx);
-    }
-
-    /**
-     * Finds a practical, compact anchor machine count (capped at 16x) that minimizes rounding inefficiency.
-     */
-    public static double findPerfectHarmonizedAnchorCount(CoreModelGraph graph, CoreModelNode anchor) {
-        return CoreSolverLinear.Matrix.findPerfectHarmonizedAnchorCount(graph, anchor);
-    }
-
-    /**
-     * Executes Harmonized Auto-Ratio: scales the anchor and all upstream/downstream machines
-     * to the minimal clean integer ratio with zero waste/bottleneck.
-     */
-    public static CoreSolverBalance.Result autoRatioHarmonized(CoreModelGraph graph, CoreModelNode anchor) {
-        return CoreSolverLinear.Matrix.autoRatioHarmonized(graph, anchor);
-    }
-
-    public static Set<String> findUnfedDeficitLoopNodeIds(CoreModelGraph graph) {
-        return CoreSolverLinear.Matrix.findUnfedDeficitLoopNodeIds(graph);
-    }
-
-    /**
      * Finds any connected upstream buffer node for a specific consumer input port.
      */
     public static CoreModelNode findConnectedBufferNode(CoreModelGraph graph, CoreModelNode consumer, int inputIndex) {
         if (graph == null || consumer == null) return null;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(consumer.getId()) && edge.inputIndex() == inputIndex) {
+            if (edge.toNodeId().equals(consumer.id) && edge.inputIndex() == inputIndex) {
                 CoreModelNode p = graph.findNodeById(edge.fromNodeId());
                 if (p != null && p.isJunctionBuffer()) {
                     return p;

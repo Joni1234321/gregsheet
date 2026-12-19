@@ -23,7 +23,7 @@ public class CoreStorage {
     private static final CoreStorage INSTANCE = new CoreStorage();
 
     private final CoreStorageSettings settings = new CoreStorageSettings();
-    private final CoreStoragePages pageManager = new CoreStoragePages();
+    public final CoreStoragePages pageManager = new CoreStoragePages();
 
     private final Map<String, Extension> storageExtensions = new ConcurrentHashMap<>();
     private final Map<String, CompoundTag> pendingExtensionTags = new ConcurrentHashMap<>();
@@ -54,10 +54,6 @@ public class CoreStorage {
         return INSTANCE;
     }
 
-    public CoreStoragePages getPageManager() {
-        return pageManager;
-    }
-
     public void registerStorageExtension(String key, Extension extension) {
         if (key == null || extension == null) return;
         storageExtensions.put(key, extension);
@@ -75,7 +71,7 @@ public class CoreStorage {
     public void resetToDefault() {
         pageManager.resetToDefault();
         settings.resetToDefault();
-        CoreModelPresets.getInstance().clearAll();
+        CoreModelPresets.INSTANCE.clearAll();
         for (Extension ext : storageExtensions.values()) ext.onReset();
         autoLoaded = true;
     }
@@ -168,43 +164,12 @@ public class CoreStorage {
     public boolean isAddonCatalogListView() { return settings.addonCatalogListView; }
     public void setAddonCatalogListView(boolean listView) { settings.addonCatalogListView = listView; }
 
-    // Pages
-    public List<CoreStoragePages.Page> getPages() { return pageManager.getPages(); }
-    public int getActivePageIndex() { return pageManager.getActivePageIndex(); }
-    public void setActivePageIndex(int index) { pageManager.setActivePageIndex(index); }
-    public CoreStoragePages.Page getActivePage() { return pageManager.getActivePage(); }
-    public CoreModelGraph getActiveGraph() { return pageManager.getActiveGraph(); }
-
-    public CoreStoragePages.Page addPage(String name) { return pageManager.addPage(name); }
-    public CoreStoragePages.Page addPage(String name, String folderPath) { return pageManager.addPage(name, folderPath); }
-    public void addPage(CoreStoragePages.Page page) { pageManager.addPage(page); }
-    public boolean removePage(int index) { return pageManager.removePage(index); }
-    public boolean removePage(CoreStoragePages.Page page) { return pageManager.removePage(page); }
-    public boolean removePage(String pageId) { return pageManager.removePage(pageId); }
-    public void switchPage(int index) { pageManager.switchPage(index); }
-    public void renamePage(int index, String newName) { pageManager.renamePage(index, newName); }
-    public void setFolderPath(int index, String folderPath) { pageManager.setFolderPath(index, folderPath); }
-    public Optional<CoreStoragePages.Page> getPage(String pageId) { return pageManager.getPage(pageId); }
-
-    public List<CoreStoragePages.Page> getOpenPages() { return pageManager.getOpenPages(); }
-    public boolean openPage(String pageId) { return pageManager.openPage(pageId); }
-    public boolean openPage(CoreStoragePages.Page page) { return pageManager.openPage(page); }
-    public void closeTab(String pageId) { pageManager.closeTab(pageId); }
-
-    public List<String> getAllFolders() { return pageManager.getAllFolders(); }
-    public void renameFolder(String oldPath, String newPath) { pageManager.renameFolder(oldPath, newPath); }
-    public boolean moveFolder(String srcPath, String destPath) { return pageManager.moveFolder(srcPath, destPath); }
-    public void deleteFolder(String folderPath) { pageManager.deleteFolder(folderPath); }
-
-    public void addPageLifecycleListener(PageListener listener) { pageManager.addPageLifecycleListener(listener); }
-    public void setPageRemovalListener(Consumer<CoreStoragePages.Page> listener) { pageManager.setPageRemovalListener(listener); }
-    public void notifyFolderCreated(String folderPath) { pageManager.notifyFolderCreated(folderPath); }
-    public void cleanupOrphanSubpages() { pageManager.cleanupOrphanSubpages(); }
+    public void setPageRemovalListener(Consumer<CoreStoragePages.Page> listener) { pageManager.pageRemovalListener = listener; }
 
     // Saving and loading
     public boolean saveToFile(File file) {
-        CoreStoragePages.Page active = getActivePage();
-        return saveToFile(file, active.getPanX(), active.getPanY(), active.getZoom());
+        CoreStoragePages.Page active = pageManager.getActivePage();
+        return saveToFile(file, active.panX, active.panY, active.zoom);
     }
 
     public boolean saveToFile(File file, double panX, double panY, double zoom) {
@@ -213,15 +178,15 @@ public class CoreStorage {
             File parent = file.getParentFile();
             if (parent != null && !parent.exists()) parent.mkdirs();
 
-            CoreStoragePages.Page active = getActivePage();
-            active.setPanX(panX);
-            active.setPanY(panY);
+            CoreStoragePages.Page active = pageManager.getActivePage();
+            active.panX = panX;
+            active.panY = panY;
             active.setZoom(zoom);
 
             CompoundTag rootTag = new CompoundTag();
             settings.serializeNBT(rootTag);
             pageManager.serializeNBT(rootTag);
-            rootTag.put("categoryPresets", CoreModelPresets.getInstance().serializeNBT());
+            rootTag.put("categoryPresets", CoreModelPresets.INSTANCE.serializeNBT());
             for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
                 CompoundTag extTag = entry.getValue().serialize();
                 if (extTag != null) rootTag.put(entry.getKey(), extTag);
@@ -248,9 +213,9 @@ public class CoreStorage {
             CompoundTag rootTag = NbtIo.readCompressed(file);
             settings.deserializeNBT(rootTag);
             if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) {
-                CoreModelPresets.getInstance().deserializeNBT(rootTag.getCompound("categoryPresets"));
+                CoreModelPresets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets"));
             } else {
-                CoreModelPresets.getInstance().clearAll();
+                CoreModelPresets.INSTANCE.clearAll();
             }
             for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
                 if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) {
@@ -281,10 +246,6 @@ public class CoreStorage {
         File dir = new File(gameDir, "gtcalcboard");
         if (!dir.exists()) dir.mkdirs();
         return dir;
-    }
-
-    public File getBlueprintsDirectory() {
-        return CoreStorageBlueprints.Disk.getBlueprintsDirectory();
     }
 
     public static void setCustomSaveDirectoryProvider(Function<File, File> provider) {
@@ -345,14 +306,14 @@ public class CoreStorage {
 
         /** @return the page with this ID, or null if there is none */
         public static CoreStoragePages.Page resolvePage(String pageId) {
-            return CoreStorage.getInstance().getPage(pageId).orElse(null);
+            return CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null);
         }
 
         /** @return the page that owns the graph, or the active page if none does */
         public static CoreStoragePages.Page findPageForGraph(CoreModelGraph graph) {
             if (graph == null) return null;
             CoreStorage bm = CoreStorage.getInstance();
-            return bm.getPages().stream().filter(p -> p.getGraph() == graph).findFirst().orElse(bm.getActivePage());
+            return bm.pageManager.getPages().stream().filter(p -> p.graph == graph).findFirst().orElse(bm.pageManager.getActivePage());
         }
 
         public static void addModuleSubPage(String subPageId, String title, CoreModelGraph subGraph, String parentPageId, String parentModuleNodeId) {
@@ -360,17 +321,17 @@ public class CoreStorage {
             subPage.setPageType(PageType.MODULE);
             subPage.setParentPageId(parentPageId);
             subPage.setParentModuleNodeId(parentModuleNodeId);
-            CoreStorage.getInstance().addPage(subPage);
+            CoreStorage.getInstance().pageManager.addPage(subPage);
         }
 
         public static void removeModuleSubPage(String subPageId) {
-            CoreStorage.getInstance().removePage(subPageId);
+            CoreStorage.getInstance().pageManager.removePage(subPageId);
         }
 
         /** Puts a removed subpage back, for undo. */
         public static void restoreModuleSubPage(CoreStoragePages.Page page) {
-            if (page != null && CoreStorage.getInstance().getPage(page.getId()).isEmpty()) {
-                CoreStorage.getInstance().addPage(page);
+            if (page != null && CoreStorage.getInstance().pageManager.getPage(page.id).isEmpty()) {
+                CoreStorage.getInstance().pageManager.addPage(page);
             }
         }
     }

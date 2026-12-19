@@ -26,8 +26,8 @@ public class ClientGuiSummary {
     private static final int TOP = 44;
     private static final int TAB_W = 14;
 
-    private final ClientGui.ScreenContext screen;
-    private boolean collapsed = false;
+    private final ClientGuiScreen screen;
+    public boolean collapsed = false;
     private double scrollY = 0;
     private double maxScrollY = 0;
 
@@ -44,12 +44,8 @@ public class ClientGuiSummary {
     private boolean hoveredStackIsVoid = false;
     private CoreSolverSummary.Balance lastSummary = null;
 
-    public ClientGuiSummary(ClientGui.ScreenContext screen) {
+    public ClientGuiSummary(ClientGuiScreen screen) {
         this.screen = screen;
-    }
-
-    public boolean isCollapsed() {
-        return collapsed;
     }
 
     public void setCollapsed(boolean collapsed) {
@@ -117,7 +113,7 @@ public class ClientGuiSummary {
         graphics.fill(x + w - 1, y, x + w, y + height, Theme.LINE);
 
         // Fixed header: title, then power, stress and fusion lines
-        int selCount = screen.getSelectedNodeIds().size();
+        int selCount = screen.selectionModel.selectedNodeIds.size();
         String title = Component.translatable("gui.gtcalcboard.summary").getString().toUpperCase(Locale.ROOT);
         graphics.drawString(font, title, x + 8, y + 8, Theme.MUTED, false);
         if (selCount > 0) {
@@ -146,7 +142,7 @@ public class ClientGuiSummary {
         int fusionY = curY;
         if (showFusion) {
             curY = renderLabelValue(graphics, font, x, curY, "§d⚛ " + Component.translatable("gui.gtcalcboard.fusion_start_buffer").getString(),
-                    "§f" + ClientGuiFormat.formatCompactNumber(summary.totalFusionStartupEU()) + " EU");
+                    "§f" + CoreUtil.Numbers.formatCompactNumber(summary.totalFusionStartupEU()) + " EU");
         }
 
         boolean inX = mouseX >= x + 8 && mouseX <= x + w - 8;
@@ -176,7 +172,7 @@ public class ClientGuiSummary {
         }
         curY = renderMachinesSection(area, curY, summary);
 
-        ClientGui.Scissor.disableScissor(graphics);
+        graphics.disableScissor();
 
         int totalContentH = curY + (int) scrollY - area.top;
         maxScrollY = Math.max(0, totalContentH - area.height);
@@ -260,7 +256,7 @@ public class ClientGuiSummary {
         List<Component> tooltip = new ArrayList<>();
         if (hoveredPower && lastSummary != null) {
             tooltip.add(Component.literal("§6⚡ " + Component.translatable("gui.gtcalcboard.power_summary").getString()));
-            int selCount = screen.getSelectedNodeIds().size();
+            int selCount = screen.selectionModel.selectedNodeIds.size();
             if (selCount > 0) {
                 tooltip.add(Component.literal("§bℹ " + Component.translatable("gui.gtcalcboard.tooltip.selection_summary_hint", selCount).getString()));
             }
@@ -268,9 +264,9 @@ public class ClientGuiSummary {
             if (tier == null) tier = CoreModelTypes.Voltage.LV;
             for (boolean peak : new boolean[]{false, true}) {
                 double eut = peak ? lastSummary.peakEUt() : lastSummary.totalEUt();
-                double amps = Math.abs(eut) / (double) tier.getVoltage();
+                double amps = Math.abs(eut) / (double) tier.voltage;
                 tooltip.add(Component.literal("§e" + powerLabel(eut, peak)));
-                tooltip.add(Component.literal(String.format(Locale.ROOT, "  §7EU/t: §f%,.2f EU/t §7| Current: §f%,.4fA %s", eut, amps, tier.getName())));
+                tooltip.add(Component.literal(String.format(Locale.ROOT, "  §7EU/t: §f%,.2f EU/t §7| Current: §f%,.4fA %s", eut, amps, tier.name)));
             }
             tooltip.add(Component.literal("§8" + Component.translatable("gui.gtcalcboard.tooltip.power_mode_hint").getString()));
         } else if (hoveredStress && lastSummary != null) {
@@ -286,12 +282,12 @@ public class ClientGuiSummary {
         } else if (hoveredFusion && lastSummary != null && lastSummary.totalFusionStartupEU() > 0) {
             tooltip.add(Component.literal("§d⚛ " + Component.translatable("gui.gtcalcboard.fusion_start_buffer_title").getString()));
             tooltip.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.badge.required_ignition_energy", String.format(Locale.ROOT, "§e%,d", lastSummary.totalFusionStartupEU()))));
-            tooltip.add(Component.literal(String.format(Locale.ROOT, "§7Formatted: §f%s EU", ClientGuiFormat.formatCompactNumber(lastSummary.totalFusionStartupEU()))));
+            tooltip.add(Component.literal(String.format(Locale.ROOT, "§7Formatted: §f%s EU", CoreUtil.Numbers.formatCompactNumber(lastSummary.totalFusionStartupEU()))));
             tooltip.add(Component.literal("§8§m------------------------"));
             tooltip.add(Component.literal("§b" + Component.translatable("gui.gtcalcboard.fusion_breakdown_title").getString()));
             String unit = Component.translatable("gui.gtcalcboard.machine_unit").getString();
             lastSummary.fusionTierCounts().forEach((fTier, count) -> tooltip.add(Component.literal(String.format(Locale.ROOT, "§7• Fusion Mk%d: §f%d%s §7(%s EU)",
-                    fTier, count, unit, ClientGuiFormat.formatCompactNumber(lastSummary.fusionTierStartupEU().getOrDefault(fTier, 0L))))));
+                    fTier, count, unit, CoreUtil.Numbers.formatCompactNumber(lastSummary.fusionTierStartupEU().getOrDefault(fTier, 0L))))));
             tooltip.add(Component.literal("§8§m------------------------"));
             tooltip.add(Component.literal("§e" + Component.translatable("gui.gtcalcboard.fusion_start_buffer_desc").getString()));
         } else if (hoveredActionStack != null) {
@@ -360,7 +356,7 @@ public class ClientGuiSummary {
 
         // Ingredient row click opens the batch run calculator
         if (hoveredStack != null && !hoveredStackIsVoid && button == 0) {
-            screen.openBatchRunCalculator(hoveredStack, hoveredStackIsInput);
+            screen.dialogManager.openBatchRunCalculator(hoveredStack, hoveredStackIsInput);
             click(1.0F);
             return true;
         }
@@ -375,7 +371,7 @@ public class ClientGuiSummary {
         var adapter = Viewer.getActiveAdapter();
         if (adapter == null) return false;
         boolean success = keyCode == GLFW.GLFW_KEY_R ? adapter.displayRecipes(hoveredStack) : adapter.displayUses(hoveredStack);
-        if (success) ClientTutorial.getInstance().onRecipeLookup();
+        if (success) ClientTutorial.INSTANCE.onRecipeLookup();
         return success;
     }
 
@@ -383,10 +379,10 @@ public class ClientGuiSummary {
     private static boolean setVoided(CoreModelGraph graph, CoreModelRecipe.Stack stack, boolean voided) {
         boolean changed = false;
         for (CoreModelNode node : graph.getNodes()) {
-            if (node == null || node.isReroute()) continue;
-            for (int i = 0; i < node.getOutputs().size(); i++) {
-                CoreModelRecipe.Stack out = node.getOutputs().get(i);
-                if (out != null && out.equals(stack) && node.isOutputPortVoided(i) != voided) {
+            if (node == null || node.isJunction()) continue;
+            for (int i = 0; i < node.outputs.size(); i++) {
+                CoreModelRecipe.Stack out = node.outputs.get(i);
+                if (out != null && out.equals(stack) && node.portVisibility.isOutputPortVoided(i) != voided) {
                     node.setOutputPortVoided(i, voided);
                     changed = true;
                 }
@@ -409,7 +405,7 @@ public class ClientGuiSummary {
 
     /** A rate with the time unit taken off, since each section heading shows it. */
     private static String withoutTimeUnit(String rate) {
-        String suffix = ClientGuiFormat.getActiveTimeUnit().getSuffix();
+        String suffix = ClientGuiFormat.getActiveTimeUnit().suffix;
         return rate.endsWith(suffix) ? rate.substring(0, rate.length() - suffix.length()) : rate;
     }
 
@@ -432,7 +428,7 @@ public class ClientGuiSummary {
     private int renderStackSection(Area area, int curY, String key, String labelKey, String emptyKey,
                                    Map<CoreModelRecipe.Stack, Double> stacks, double sign, int rateColor,
                                    boolean noBatchRun, boolean hasActionButton, boolean isInput) {
-        curY = renderSectionHeader(area, curY, key, rateColor, labelKey, stacks.size(), ClientGuiFormat.getActiveTimeUnit().getSuffix());
+        curY = renderSectionHeader(area, curY, key, rateColor, labelKey, stacks.size(), ClientGuiFormat.getActiveTimeUnit().suffix);
         if (foldedSections.contains(key)) return curY;
         if (stacks.isEmpty() && emptyKey != null) {
             area.graphics().drawString(area.font(), Component.translatable(emptyKey).getString(), area.x() + 18, curY + 2, Theme.FAINT, false);
@@ -448,7 +444,7 @@ public class ClientGuiSummary {
     }
 
     private int renderMachinesSection(Area area, int curY, CoreSolverSummary.Balance summary) {
-        String power = ClientGuiFormat.formatCompactNumber(Math.abs(summary.totalEUt())) + " EU/t";
+        String power = CoreUtil.Numbers.formatCompactNumber(Math.abs(summary.totalEUt())) + " EU/t";
         curY = renderSectionHeader(area, curY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount(), power);
         if (foldedSections.contains("machines")) return curY;
         Font font = area.font();

@@ -26,9 +26,11 @@ public final class CompatGui {
     private static final Handler FALLBACK_HANDLER = new Generic();
 
     static {
-        for (Handler h : new Handler[]{new CompatCreateGui(), new CompatDieselGui(), new CompatNewAgeGui(), new CompatSteamGui(), new CompatThermalGui(), new Vanilla()}) {
+        // Diesel Generators machines have no extra controls; Systeams boilers share Thermal's header.
+        for (Handler h : new Handler[]{new CompatCreateGui(), () -> "createdieselgenerators", new CompatNewAgeGui(), new CompatThermalGui(), new Vanilla()}) {
             HANDLERS.put(h.getModId(), h);
         }
+        HANDLERS.put("systeams", HANDLERS.get("thermal"));
         Handler gt = new CompatGregtechGui();
         for (String modId : new String[]{"gtceu", "start_core", "gtceu_start", "start", "star_technology"}) {
             HANDLERS.put(modId, gt);
@@ -46,44 +48,14 @@ public final class CompatGui {
         return node.getMachineIcon() != null ? HANDLERS.getOrDefault(node.getMachineIcon().getNamespace(), FALLBACK_HANDLER) : FALLBACK_HANDLER;
     }
 
-    /**
-     * Client side of a mod's machines. Only the dialog header methods are still called; the card control
-     * methods stay so the other mods' handlers keep compiling.
-     */
+    /** Client side of a mod's machines: the header of the machine settings dialog. */
     @OnlyIn(Dist.CLIENT)
     public interface Handler {
 
         String getModId();
 
-        default void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {}
-
-        default boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
-            return false;
-        }
-
-        default boolean handleControlScroll(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, double delta) {
-            return false;
-        }
-
-        default boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
-            return false;
-        }
-
-        default boolean isSecondaryControlHovered(CoreModelNode node, double mouseX, double mouseY) {
-            return false;
-        }
-
-        default boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
-            return false;
-        }
-
         /** Draws the machine's own controls at the top of the machine settings dialog. */
         default void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
-                                        int mouseX, int mouseY, float partialTicks, EditBox parallelBox, ClientGuiScreen parent) {
-            renderDialogHeader(graphics, font, node, x, y, dialogW, mouseX, mouseY, partialTicks, parallelBox, parent);
-        }
-
-        default void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
                                         int mouseX, int mouseY, float partialTicks, EditBox parallelBox, ClientGuiScreen parent) {}
 
         default boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
@@ -123,7 +95,7 @@ public final class CompatGui {
         }
 
         @Override
-        public void renderDialogHeader(GuiGraphics g, Font font, CoreModelNode node, int x, int y, int dialogW,
+        public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics g, Font font, CoreModelNode node, int x, int y, int dialogW,
                                        int mouseX, int mouseY, float partialTicks, EditBox parallelBox, ClientGuiScreen parent) {
             if (fixedParallel(node)) {
                 CompatGregtechGui.drawSingleblockNote(g, font, x, y);
@@ -184,7 +156,7 @@ public final class CompatGui {
         }
 
         @Override
-        public void renderDialogHeader(GuiGraphics g, Font font, CoreModelNode node, int x, int y, int dialogW,
+        public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics g, Font font, CoreModelNode node, int x, int y, int dialogW,
                                        int mouseX, int mouseY, float partialTicks, EditBox parallelBox, ClientGuiScreen parent) {
             CompatGregtechGui.drawSingleblockNote(g, font, x, y);
         }

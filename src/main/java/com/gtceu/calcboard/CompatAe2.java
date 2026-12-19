@@ -50,7 +50,7 @@ public final class CompatAe2 {
             for (PatternId pid : patternCounts.keySet()) {
                 registry.getDirectBoundPage(pid).ifPresent(page -> {
                     for (ResourceLocation outId : Patterns.extractAllPageOutputs(page).keySet()) {
-                        if (!Objects.equals(outId, pid.getPrimaryOutputId())) secondaryByproducts.add(outId);
+                        if (!Objects.equals(outId, pid.primaryOutputId())) secondaryByproducts.add(outId);
                     }
                 });
             }
@@ -59,7 +59,7 @@ public final class CompatAe2 {
             for (Map.Entry<PatternId, Long> e : patternCounts.entrySet()) {
                 if (e.getKey() != null && e.getValue() != null && e.getValue() > 0) sortedEntries.add(e);
             }
-            sortedEntries.sort(Comparator.comparing(e -> secondaryByproducts.contains(e.getKey().getPrimaryOutputId())));
+            sortedEntries.sort(Comparator.comparing(e -> secondaryByproducts.contains(e.getKey().primaryOutputId())));
 
             // Directly linked pages first: their byproducts pay for the rest.
             Map<ResourceLocation, Double> byproductPool = new HashMap<>();
@@ -67,10 +67,10 @@ public final class CompatAe2 {
                 PatternId pid = entry.getKey();
                 Optional<CoreStoragePages.Page> direct = registry.getDirectBoundPage(pid);
                 if (direct.isEmpty()) continue;
-                ResourceLocation outId = pid.getPrimaryOutputId();
+                ResourceLocation outId = pid.primaryOutputId();
                 double netNeeded = netNeeded(entry.getValue(), outId, byproductPool);
                 if (netNeeded > 0.0) {
-                    long batches = addDemand(demandMap, direct.get().getId(), direct.get(), pid, netNeeded,
+                    long batches = addDemand(demandMap, direct.get().id, direct.get(), pid, netNeeded,
                             Patterns.findPageBatchOutputAmount(direct.get(), outId));
                     for (Map.Entry<ResourceLocation, Double> po : Patterns.extractPageOutputsForPrimary(direct.get(), outId).entrySet()) {
                         if (!Objects.equals(po.getKey(), outId)) byproductPool.merge(po.getKey(), batches * po.getValue(), Double::sum);
@@ -81,18 +81,18 @@ public final class CompatAe2 {
             for (Map.Entry<PatternId, Long> entry : sortedEntries) {
                 PatternId pid = entry.getKey();
                 if (registry.getDirectBoundPage(pid).isPresent()) continue;
-                ResourceLocation outId = pid.getPrimaryOutputId();
+                ResourceLocation outId = pid.primaryOutputId();
                 double netNeeded = netNeeded(entry.getValue(), outId, byproductPool);
                 if (netNeeded <= 0.0) continue;
 
                 Optional<CoreStoragePages.Page> secondary = registry.getBoundPage(pid);
                 if (secondary.isPresent()) {
-                    addDemand(demandMap, secondary.get().getId(), secondary.get(), pid, netNeeded,
+                    addDemand(demandMap, secondary.get().id, secondary.get(), pid, netNeeded,
                             Patterns.findPageBatchOutputAmount(secondary.get(), outId));
                 } else {
                     // An unlinked pattern: big counts are assumed to run in batches of 1000.
                     long count = (long) Math.ceil(netNeeded);
-                    PagePlanDemand demand = demandMap.computeIfAbsent("fallback:" + pid.getKey(), k -> new PagePlanDemand(null, pid));
+                    PagePlanDemand demand = demandMap.computeIfAbsent("fallback:" + pid.key(), k -> new PagePlanDemand(null, pid));
                     demand.maxBatches += count >= 100 ? (long) Math.ceil(count / 1000.0) : count;
                     demand.totalCount += count;
                 }
@@ -104,7 +104,7 @@ public final class CompatAe2 {
                 if (demand.maxBatches <= 0) continue;
                 ProcessingSpec spec = demand.page != null
                         ? PageDuration.evaluate(demand.page)
-                        : new ProcessingSpec(20.0, 1, "", "Standard Crafting", demand.patternId.getDisplayName());
+                        : new ProcessingSpec(20.0, 1, "", "Standard Crafting", demand.patternId.displayName());
                 int batches = (int) Math.ceil((double) demand.maxBatches / spec.effectiveParallel());
                 demands.add(demand);
                 steps.add(new PlanStep(spec.primaryOutputName(), demand.totalCount, spec.unitDurationTicks(),
@@ -204,7 +204,7 @@ public final class CompatAe2 {
         private static boolean demandProducesInput(PagePlanDemand demand, ResourceLocation reqIn) {
             return demand.page != null
                     ? Patterns.pageProducesOutput(demand.page, reqIn)
-                    : Objects.equals(demand.patternId.getPrimaryOutputId(), reqIn);
+                    : Objects.equals(demand.patternId.primaryOutputId(), reqIn);
         }
     }
 
@@ -214,14 +214,14 @@ public final class CompatAe2 {
         private PageDuration() {}
 
         public static ProcessingSpec evaluate(CoreStoragePages.Page page) {
-            if (page == null || page.getGraph() == null || page.getGraph().getNodes().isEmpty()) {
+            if (page == null || page.graph == null || page.graph.getNodes().isEmpty()) {
                 return new ProcessingSpec(20.0, 1, "", "Standard Crafting", "Item");
             }
 
             CoreModelNode criticalNode = null;
             double maxTimePerBatch = 0.0;
-            for (CoreModelNode node : page.getGraph().getNodes()) {
-                if (node == null || node.isReroute()) continue;
+            for (CoreModelNode node : page.graph.getNodes()) {
+                if (node == null || node.isJunction()) continue;
                 double timePerBatch = unitTicks(node) / parallel(node);
                 if (criticalNode == null || timePerBatch > maxTimePerBatch) {
                     maxTimePerBatch = timePerBatch;
@@ -229,12 +229,12 @@ public final class CompatAe2 {
                 }
             }
             if (criticalNode == null) {
-                return new ProcessingSpec(20.0, 1, page.getId(), page.getName(), page.getName());
+                return new ProcessingSpec(20.0, 1, page.id, page.name, page.name);
             }
-            String outputName = !criticalNode.getOutputs().isEmpty()
-                    ? criticalNode.getOutputs().get(0).getDisplayName()
+            String outputName = !criticalNode.outputs.isEmpty()
+                    ? criticalNode.outputs.get(0).getDisplayName()
                     : criticalNode.getMachineDisplayName();
-            return new ProcessingSpec(unitTicks(criticalNode), parallel(criticalNode), page.getId(), page.getName(), outputName);
+            return new ProcessingSpec(unitTicks(criticalNode), parallel(criticalNode), page.id, page.name, outputName);
         }
 
         private static double unitTicks(CoreModelNode node) {
@@ -326,30 +326,30 @@ public final class CompatAe2 {
         }
 
         private static CoreStoragePages.Page buildAndRegisterPage(PatternId patternId, List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs) {
-            String name = patternId.getDisplayName();
+            String name = patternId.displayName();
             if (name.isEmpty() || name.equals("AE2 Pattern")) {
                 name = !outputs.isEmpty() ? outputs.get(0).getDisplayName() : "Pattern";
             }
 
             CoreStoragePages.Page page = CoreStoragePages.Page.createDefault("[AE2] " + name);
             page.setFolderPath("ae2");
-            if (!patternId.getOutputIcon().isEmpty()) {
-                page.setRepresentativeIcon(patternId.getOutputIcon());
+            if (!patternId.outputIcon().isEmpty()) {
+                page.setRepresentativeIcon(patternId.outputIcon());
             }
 
             // Input slots down the left, output slots down the right.
-            CoreModelGraph graph = page.getGraph();
+            CoreModelGraph graph = page.graph;
             for (int i = 0; i < inputs.size() + outputs.size(); i++) {
                 boolean isOutput = i >= inputs.size();
                 CoreModelRecipe.Stack stack = isOutput ? outputs.get(i - inputs.size()) : inputs.get(i);
                 CoreModelNode junction = CoreModelNode.createReroute(isOutput ? 560.0 : 60.0, 60.0 + (isOutput ? i - inputs.size() : i) * 45.0);
                 junction.bindRerouteIngredient(stack.copy());
                 if (isOutput) junction.setOutputPort(true);
-                junction.setTargetBatchAmount(stack.getAmount());
+                junction.setTargetBatchAmount(stack.amount);
                 graph.addNode(junction);
             }
 
-            CoreStorage.getInstance().addPage(page);
+            CoreStorage.getInstance().pageManager.addPage(page);
             Patterns.getInstance().bind(patternId, page);
             return page;
         }
@@ -437,17 +437,11 @@ public final class CompatAe2 {
     }
 
     /** Identifies a pattern by what it makes from what. Two ids are equal when their keys are. */
-    public static final class PatternId {
-        private final String key;
-        private final String displayName;
-        private final ItemStack outputIcon;
-        private final ResourceLocation primaryOutputId;
-
-        public PatternId(String key, String displayName, ItemStack outputIcon, ResourceLocation primaryOutputId) {
-            this.key = Objects.requireNonNull(key, "Pattern key cannot be null");
-            this.displayName = displayName != null ? displayName : "AE2 Pattern";
-            this.outputIcon = outputIcon != null ? outputIcon.copy() : ItemStack.EMPTY;
-            this.primaryOutputId = primaryOutputId;
+    public record PatternId(String key, String displayName, ItemStack outputIcon, ResourceLocation primaryOutputId) {
+        public PatternId {
+            Objects.requireNonNull(key, "Pattern key cannot be null");
+            if (displayName == null) displayName = "AE2 Pattern";
+            outputIcon = outputIcon != null ? outputIcon.copy() : ItemStack.EMPTY;
         }
 
         public static PatternId ofKey(String key, String displayName, ItemStack outputIcon) {
@@ -500,13 +494,13 @@ public final class CompatAe2 {
             StringBuilder sb = new StringBuilder();
             appendStacks(sb, "out:", outputs);
             appendStacks(sb, "in:", inputs);
-            ResourceLocation primaryOutputId = !outputs.isEmpty() && outputs.get(0) != null ? outputs.get(0).getId() : null;
+            ResourceLocation primaryOutputId = !outputs.isEmpty() && outputs.get(0) != null ? outputs.get(0).id : null;
             return new PatternId(sb.length() > 0 ? sb.toString() : "empty", displayName, representative, primaryOutputId);
         }
 
         private static void appendStacks(StringBuilder sb, String prefix, List<CoreModelRecipe.Stack> stacks) {
             for (CoreModelRecipe.Stack s : stacks) {
-                if (s != null && s.getId() != null) sb.append(prefix).append(s.getId()).append("x").append((long) s.getAmount()).append(";");
+                if (s != null && s.id != null) sb.append(prefix).append(s.id).append("x").append((long) s.amount).append(";");
             }
         }
 
@@ -540,20 +534,9 @@ public final class CompatAe2 {
             return null;
         }
 
-        public String getKey() {
-            return key;
-        }
-
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        public ItemStack getOutputIcon() {
+        @Override
+        public ItemStack outputIcon() {
             return outputIcon.copy();
-        }
-
-        public ResourceLocation getPrimaryOutputId() {
-            return primaryOutputId;
         }
 
         public CompoundTag serializeNBT() {
@@ -595,10 +578,10 @@ public final class CompatAe2 {
         private final Map<String, String> pageIdToPatternKey = new ConcurrentHashMap<>();
 
         private Patterns() {
-            CoreStorage.getInstance().addPageLifecycleListener(new CoreStorage.PageListener() {
+            CoreStorage.getInstance().pageManager.addPageLifecycleListener(new CoreStorage.PageListener() {
                 @Override
                 public void onPageRemoved(CoreStoragePages.Page page, int index) {
-                    if (page != null) unbindPage(page.getId());
+                    if (page != null) unbindPage(page.id);
                 }
             });
             CoreStorage.getInstance().registerStorageExtension("ae2Bindings", new CoreStorage.Extension() {
@@ -623,8 +606,8 @@ public final class CompatAe2 {
                     ListTag list = tag.getList("bindings", Tag.TAG_COMPOUND);
                     for (int i = 0; i < list.size(); i++) {
                         Binding entry = Binding.deserializeNBT(list.getCompound(i));
-                        bindingsByPatternKey.put(entry.patternId().getKey(), entry);
-                        pageIdToPatternKey.put(entry.pageId(), entry.patternId().getKey());
+                        bindingsByPatternKey.put(entry.patternId().key(), entry);
+                        pageIdToPatternKey.put(entry.pageId(), entry.patternId().key());
                     }
                 }
             });
@@ -636,15 +619,15 @@ public final class CompatAe2 {
 
         /** Links the pattern to the page, dropping any older link of either. */
         public void bind(PatternId patternId, CoreStoragePages.Page page) {
-            if (patternId == null || page == null || page.getId() == null || page.getId().isEmpty()) return;
-            String pageId = page.getId();
-            Binding existingForPattern = bindingsByPatternKey.get(patternId.getKey());
+            if (patternId == null || page == null || page.id == null || page.id.isEmpty()) return;
+            String pageId = page.id;
+            Binding existingForPattern = bindingsByPatternKey.get(patternId.key());
             if (existingForPattern != null) pageIdToPatternKey.remove(existingForPattern.pageId());
             String existingPatternKey = pageIdToPatternKey.get(pageId);
             if (existingPatternKey != null) bindingsByPatternKey.remove(existingPatternKey);
 
-            bindingsByPatternKey.put(patternId.getKey(), new Binding(patternId, pageId, page.getName(), System.currentTimeMillis()));
-            pageIdToPatternKey.put(pageId, patternId.getKey());
+            bindingsByPatternKey.put(patternId.key(), new Binding(patternId, pageId, page.name, System.currentTimeMillis()));
+            pageIdToPatternKey.put(pageId, patternId.key());
         }
 
         public void unbindPage(String pageId) {
@@ -656,12 +639,12 @@ public final class CompatAe2 {
         /** The page linked to this pattern, or else to another pattern with the same main output. */
         public Optional<CoreStoragePages.Page> getDirectBoundPage(PatternId patternId) {
             if (patternId == null) return Optional.empty();
-            Binding entry = bindingsByPatternKey.get(patternId.getKey());
-            if (entry != null) return CoreStorage.getInstance().getPage(entry.pageId());
-            if (patternId.getPrimaryOutputId() != null) {
+            Binding entry = bindingsByPatternKey.get(patternId.key());
+            if (entry != null) return CoreStorage.getInstance().pageManager.getPage(entry.pageId());
+            if (patternId.primaryOutputId() != null) {
                 for (Binding candidate : bindingsByPatternKey.values()) {
-                    if (Objects.equals(candidate.patternId().getPrimaryOutputId(), patternId.getPrimaryOutputId())) {
-                        return CoreStorage.getInstance().getPage(candidate.pageId());
+                    if (Objects.equals(candidate.patternId().primaryOutputId(), patternId.primaryOutputId())) {
+                        return CoreStorage.getInstance().pageManager.getPage(candidate.pageId());
                     }
                 }
             }
@@ -671,10 +654,10 @@ public final class CompatAe2 {
         /** As {@link #getDirectBoundPage}, or else any linked page that makes the main output. */
         public Optional<CoreStoragePages.Page> getBoundPage(PatternId patternId) {
             Optional<CoreStoragePages.Page> direct = getDirectBoundPage(patternId);
-            if (direct.isPresent() || patternId == null || patternId.getPrimaryOutputId() == null) return direct;
+            if (direct.isPresent() || patternId == null || patternId.primaryOutputId() == null) return direct;
             for (Binding candidate : bindingsByPatternKey.values()) {
-                Optional<CoreStoragePages.Page> pageOpt = CoreStorage.getInstance().getPage(candidate.pageId());
-                if (pageOpt.isPresent() && pageProducesOutput(pageOpt.get(), patternId.getPrimaryOutputId())) return pageOpt;
+                Optional<CoreStoragePages.Page> pageOpt = CoreStorage.getInstance().pageManager.getPage(candidate.pageId());
+                if (pageOpt.isPresent() && pageProducesOutput(pageOpt.get(), patternId.primaryOutputId())) return pageOpt;
             }
             return Optional.empty();
         }
@@ -701,39 +684,39 @@ public final class CompatAe2 {
 
         /** A slot with wires coming in and none going out: an output of the page. */
         private static boolean isOutputJunction(CoreModelGraph graph, CoreModelNode node) {
-            if (!node.isReroute()) return false;
+            if (!node.isJunction()) return false;
             boolean hasIncoming = false;
             boolean hasOutgoing = false;
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (edge.toNodeId().equals(node.getId())) hasIncoming = true;
-                if (edge.fromNodeId().equals(node.getId())) hasOutgoing = true;
+                if (edge.toNodeId().equals(node.id)) hasIncoming = true;
+                if (edge.fromNodeId().equals(node.id)) hasOutgoing = true;
             }
             return hasIncoming && !hasOutgoing;
         }
 
         private static boolean isOutputSlotFor(CoreModelGraph graph, CoreModelNode node, ResourceLocation outputId) {
-            return node.isReroute() && node.getRerouteIngredient() != null
-                    && outputId.equals(node.getRerouteIngredient().getId()) && isOutputJunction(graph, node);
+            return node.isJunction() && node.getRerouteIngredient() != null
+                    && outputId.equals(node.getRerouteIngredient().id) && isOutputJunction(graph, node);
         }
 
         private static double machineOutputAmount(CoreModelNode node, ResourceLocation outputId) {
-            if (node.isReroute()) return 0.0;
-            for (CoreModelRecipe.Stack out : node.getOutputs()) {
-                if (out != null && outputId.equals(out.getId()) && out.getAmount() > 0) return out.getAmount();
+            if (node.isJunction()) return 0.0;
+            for (CoreModelRecipe.Stack out : node.outputs) {
+                if (out != null && outputId.equals(out.id) && out.amount > 0) return out.amount;
             }
             return 0.0;
         }
 
         private static List<CoreModelNode> nodes(CoreStoragePages.Page page) {
-            if (page == null || page.getGraph() == null) return List.of();
-            return page.getGraph().getNodes().stream().filter(Objects::nonNull).toList();
+            if (page == null || page.graph == null) return List.of();
+            return page.graph.getNodes().stream().filter(Objects::nonNull).toList();
         }
 
         public static boolean pageProducesOutput(CoreStoragePages.Page page, ResourceLocation outputId) {
             if (outputId == null) return false;
             for (CoreModelNode node : nodes(page)) {
-                if (node.isReroute() ? isOutputSlotFor(page.getGraph(), node, outputId)
-                        : node.getOutputs().stream().anyMatch(out -> out != null && outputId.equals(out.getId()))) {
+                if (node.isJunction() ? isOutputSlotFor(page.graph, node, outputId)
+                        : node.outputs.stream().anyMatch(out -> out != null && outputId.equals(out.id))) {
                     return true;
                 }
             }
@@ -744,8 +727,8 @@ public final class CompatAe2 {
         public static double findPageBatchOutputAmount(CoreStoragePages.Page page, ResourceLocation outputId) {
             if (outputId == null) return 1.0;
             for (CoreModelNode node : nodes(page)) {
-                if (isOutputSlotFor(page.getGraph(), node, outputId)) {
-                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(0.0, node.getRerouteIngredient().getAmount());
+                if (isOutputSlotFor(page.graph, node, outputId)) {
+                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(0.0, node.getRerouteIngredient().amount);
                     if (amount > 0.0) return amount;
                 }
             }
@@ -761,15 +744,15 @@ public final class CompatAe2 {
             Map<ResourceLocation, Double> junctionOutputs = new HashMap<>();
             Map<ResourceLocation, Double> machineOutputs = new HashMap<>();
             for (CoreModelNode node : nodes(page)) {
-                if (node.isReroute()) {
-                    if (node.getRerouteIngredient() == null || !isOutputJunction(page.getGraph(), node)) continue;
-                    ResourceLocation id = node.getRerouteIngredient().getId();
+                if (node.isJunction()) {
+                    if (node.getRerouteIngredient() == null || !isOutputJunction(page.graph, node)) continue;
+                    ResourceLocation id = node.getRerouteIngredient().id;
                     if (id == null) continue;
-                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(1.0, node.getRerouteIngredient().getAmount());
+                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(1.0, node.getRerouteIngredient().amount);
                     junctionOutputs.merge(id, amount, Double::sum);
                 } else {
-                    for (CoreModelRecipe.Stack out : node.getOutputs()) {
-                        if (out != null && out.getId() != null) machineOutputs.merge(out.getId(), Math.max(1.0, out.getAmount()), Double::sum);
+                    for (CoreModelRecipe.Stack out : node.outputs) {
+                        if (out != null && out.id != null) machineOutputs.merge(out.id, Math.max(1.0, out.amount), Double::sum);
                     }
                 }
             }
@@ -779,10 +762,10 @@ public final class CompatAe2 {
         /** Everything the machine making this output makes, or the whole page's outputs. */
         public static Map<ResourceLocation, Double> extractPageOutputsForPrimary(CoreStoragePages.Page page, ResourceLocation primaryId) {
             for (CoreModelNode node : nodes(page)) {
-                if (node.isReroute() || node.getOutputs().stream().noneMatch(out -> out != null && Objects.equals(out.getId(), primaryId))) continue;
+                if (node.isJunction() || node.outputs.stream().noneMatch(out -> out != null && Objects.equals(out.id, primaryId))) continue;
                 Map<ResourceLocation, Double> outputs = new HashMap<>();
-                for (CoreModelRecipe.Stack out : node.getOutputs()) {
-                    if (out != null && out.getId() != null) outputs.put(out.getId(), Math.max(1.0, out.getAmount()));
+                for (CoreModelRecipe.Stack out : node.outputs) {
+                    if (out != null && out.id != null) outputs.put(out.id, Math.max(1.0, out.amount));
                 }
                 return outputs;
             }
@@ -793,13 +776,13 @@ public final class CompatAe2 {
         public static Set<ResourceLocation> extractAllPageInputs(CoreStoragePages.Page page) {
             Set<ResourceLocation> inputs = new HashSet<>();
             for (CoreModelNode node : nodes(page)) {
-                if (node.isReroute()) {
-                    if (node.getRerouteIngredient() != null && !isOutputJunction(page.getGraph(), node) && node.getRerouteIngredient().getId() != null) {
-                        inputs.add(node.getRerouteIngredient().getId());
+                if (node.isJunction()) {
+                    if (node.getRerouteIngredient() != null && !isOutputJunction(page.graph, node) && node.getRerouteIngredient().id != null) {
+                        inputs.add(node.getRerouteIngredient().id);
                     }
                 } else {
-                    for (CoreModelRecipe.Stack in : node.getInputs()) {
-                        if (in != null && in.getId() != null) inputs.add(in.getId());
+                    for (CoreModelRecipe.Stack in : node.inputs) {
+                        if (in != null && in.id != null) inputs.add(in.id);
                     }
                 }
             }

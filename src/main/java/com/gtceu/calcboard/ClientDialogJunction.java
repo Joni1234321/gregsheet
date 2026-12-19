@@ -78,7 +78,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
 
     /** Factor from per-second rates to the rate unit shown on screen. */
     private static double timeFactor(CoreModelTypes.RateUnit unit) {
-        return unit != null && !unit.isRecipeBatchMode() ? unit.getFactor() : 1.0;
+        return unit != null && !unit.isRecipeBatchMode() ? unit.factor : 1.0;
     }
 
     private static String nameOr(String name, String fallback) {
@@ -96,12 +96,12 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     }
 
     public void open(CoreModelNode node) {
-        if (node == null || !node.isReroute()) return;
+        if (node == null || !node.isJunction()) return;
         targetNode = node;
         selectedMode = node.getSupplyMode();
         splitMode = node.getJunctionSplitMode();
         isBuffer = node.isJunctionBuffer();
-        isAnchor = node.isBaseNode();
+        isAnchor = node.isBaseNode;
         activeTab = 0;
         outgoingScrollOffset = 0;
         visible = true;
@@ -110,7 +110,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         int y = top();
         nameEditBox = new EditBox(Minecraft.getInstance().font, x + 32, y + 24, DIALOG_WIDTH - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"));
         nameEditBox.setMaxLength(48);
-        nameEditBox.setValue(node.hasCustomName() ? node.getName() : "");
+        nameEditBox.setValue(node.hasCustomName ? node.name : "");
         updateNameHintFromBound();
 
         double curRate = selectedMode == CoreModelTypes.Supply.FIXED_DRAIN ? node.getExternalDrainRate() : node.getExternalSupplyRate();
@@ -147,7 +147,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         if (graph == null) return;
 
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.fromNodeId().equals(targetNode.getId())) continue;
+            if (!edge.fromNodeId().equals(targetNode.id)) continue;
             outgoingEdges.add(edge);
             String limit = edge.hasFixedLimit() ? String.format(Locale.ROOT, "%.2f", edge.fixedFlowLimit()) : "0.0";
             edgeLimitEditBoxes.put(edge, newBox(x + 226, -1000, DIALOG_WIDTH - 240, 16, "fixed_limit", limit));
@@ -268,7 +268,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
             int radioY = optY + 2;
             graphics.fill(radioX, radioY, radioX + 10, radioY + 10, isSelected ? 0xFF38BDF8 : (isHover ? 0xFF35445C : 0xFF232B3A));
             graphics.renderOutline(radioX, radioY, 10, 10, isSelected ? 0xFF7DD3FC : 0xFF475569);
-            graphics.drawString(font, Component.translatable(mode.getTranslationKey()).getString(), x + 30, optY + 3,
+            graphics.drawString(font, Component.translatable(mode.translationKey).getString(), x + 30, optY + 3,
                     isSelected ? 0xFFFFFFFF : (isHover ? 0xFFCBD5E1 : 0xFF94A3B8), false);
 
             if (isRateMode(mode) && isSelected) {
@@ -314,7 +314,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     private String getRateUnitLabel() {
         CoreModelRecipe.Stack stack = targetNode.getRerouteIngredient();
         if (stack != null && stack.isStressUnit()) return "SU";
-        String suffix = ClientGuiFormat.getActiveTimeUnit().getSuffix();
+        String suffix = ClientGuiFormat.getActiveTimeUnit().suffix;
         if (stack != null && stack.isFluid()) {
             return (ClientGuiFormat.getActiveFluidUnitMode() == CoreModelTypes.FluidUnit.ALWAYS_B ? "B" : "mB") + suffix;
         }
@@ -345,7 +345,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         int boxW = rightX - (leftX + 16) - 4;
 
         int row1Y = startY + 2;
-        String pageName = curPage != null ? nameOr(curPage.getName(), curPage.getId()) : "None";
+        String pageName = curPage != null ? nameOr(curPage.name, curPage.id) : "None";
         renderSelectorRow(graphics, font, x, row1Y, tr("junction.source_page_label") + ":", pageName, leftX, rightX, boxW, mouseX, mouseY);
 
         int searchX = rightX + 18;
@@ -357,7 +357,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         graphics.drawCenteredString(font, searchLabel, searchX + searchW / 2, row1Y + 3, searchHover ? 0xFFFFFFFF : 0xFF94A3B8);
 
         int row2Y = startY + 20;
-        String junctionName = curJunction != null ? nameOr(curJunction.getName(), curJunction.getId()) : "None";
+        String junctionName = curJunction != null ? nameOr(curJunction.name, curJunction.id) : "None";
         renderSelectorRow(graphics, font, x, row2Y, tr("junction.source_junction_label") + ":", junctionName, leftX, rightX, boxW, mouseX, mouseY);
         renderSourceJunctionStatus(graphics, font, rightX + 18, row2Y + 3, curPage, curJunction, mouseX, mouseY);
     }
@@ -381,7 +381,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     }
 
     private void renderSourceJunctionStatus(GuiGraphics graphics, Font font, int sx, int sy, CoreStoragePages.Page page, CoreModelNode junction, int mouseX, int mouseY) {
-        if (page == null || junction == null || page.getGraph() == null) {
+        if (page == null || junction == null || page.graph == null) {
             graphics.drawString(font, "§7--", sx, sy, 0xFF94A3B8, false);
             return;
         }
@@ -414,7 +414,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
             String usageStr = "-" + ClientGuiFormat.formatRate(metrics.totalUsage(), rStack);
             String surplusStr = metrics.availableSurplus() > 0.0001 ? "§a+" + ClientGuiFormat.formatRate(metrics.availableSurplus(), rStack) : "§70/s";
             List<Component> tipLines = List.of(
-                    Component.literal("§6" + nameOr(junction.getName(), junction.getId())),
+                    Component.literal("§6" + nameOr(junction.name, junction.id)),
                     Component.literal("§7" + tr("junction.source_total_production", "§a" + prodStr)),
                     Component.literal("§7" + tr("junction.source_total_usage", "§c" + usageStr)),
                     Component.literal("§7" + tr("junction.source_available_surplus", surplusStr)));
@@ -425,35 +425,35 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     /** Pages a linked junction can draw from: every page except the active one. */
     private List<CoreStoragePages.Page> getCandidatePages() {
         CoreStorage storage = CoreStorage.getInstance();
-        CoreStoragePages.Page active = storage.getActivePage();
-        String activeId = active != null ? active.getId() : "";
-        return storage.getPages().stream().filter(p -> !p.getId().equals(activeId)).toList();
+        CoreStoragePages.Page active = storage.pageManager.getActivePage();
+        String activeId = active != null ? active.id : "";
+        return storage.pageManager.getPages().stream().filter(p -> !p.id.equals(activeId)).toList();
     }
 
     /** Junctions on the page that carry the same ingredient (or any junction if either side is unbound). */
     private List<CoreModelNode> getCandidateJunctions(CoreStoragePages.Page page) {
-        if (page == null || page.getGraph() == null) return List.of();
+        if (page == null || page.graph == null) return List.of();
         CoreModelRecipe.Stack bound = targetNode != null ? targetNode.getRerouteIngredient() : null;
-        return page.getGraph().getNodes().stream()
-                .filter(n -> n.isReroute() && (bound == null || n.getRerouteIngredient() == null || bound.matches(n.getRerouteIngredient())))
+        return page.graph.getNodes().stream()
+                .filter(n -> n.isJunction() && (bound == null || n.getRerouteIngredient() == null || bound.matches(n.getRerouteIngredient())))
                 .toList();
     }
 
     private CoreStoragePages.Page findCurrentSelectedPage(List<CoreStoragePages.Page> pages) {
         if (pages.isEmpty()) return null;
         for (CoreStoragePages.Page p : pages) {
-            if (p.getId().equals(linkedSourcePageId)) return p;
+            if (p.id.equals(linkedSourcePageId)) return p;
         }
-        linkedSourcePageId = pages.get(0).getId();
+        linkedSourcePageId = pages.get(0).id;
         return pages.get(0);
     }
 
     private CoreModelNode findCurrentSelectedJunction(List<CoreModelNode> junctions) {
         if (junctions.isEmpty()) return null;
         for (CoreModelNode n : junctions) {
-            if (n.getId().equals(linkedSourceNodeId)) return n;
+            if (n.id.equals(linkedSourceNodeId)) return n;
         }
-        linkedSourceNodeId = junctions.get(0).getId();
+        linkedSourceNodeId = junctions.get(0).id;
         return junctions.get(0);
     }
 
@@ -475,19 +475,19 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     private void cycleSourcePage(int dir) {
         List<CoreStoragePages.Page> pages = getCandidatePages();
         if (pages.isEmpty()) return;
-        int idx = indexOfId(pages.stream().map(CoreStoragePages.Page::getId).toList(), linkedSourcePageId);
+        int idx = indexOfId(pages.stream().map(p -> p.id).toList(), linkedSourcePageId);
         CoreStoragePages.Page next = pages.get((idx + dir + pages.size()) % pages.size());
-        linkedSourcePageId = next.getId();
+        linkedSourcePageId = next.id;
         List<CoreModelNode> junctions = getCandidateJunctions(next);
-        linkedSourceNodeId = !junctions.isEmpty() ? junctions.get(0).getId() : null;
+        linkedSourceNodeId = !junctions.isEmpty() ? junctions.get(0).id : null;
         ClientDialog.clickSound(1.0F);
     }
 
     private void cycleSourceJunction(int dir) {
         List<CoreModelNode> junctions = getCandidateJunctions(findCurrentSelectedPage(getCandidatePages()));
         if (junctions.isEmpty()) return;
-        int idx = indexOfId(junctions.stream().map(CoreModelNode::getId).toList(), linkedSourceNodeId);
-        linkedSourceNodeId = junctions.get((idx + dir + junctions.size()) % junctions.size()).getId();
+        int idx = indexOfId(junctions.stream().map(n -> n.id).toList(), linkedSourceNodeId);
+        linkedSourceNodeId = junctions.get((idx + dir + junctions.size()) % junctions.size()).id;
         ClientDialog.clickSound(1.0F);
     }
 
@@ -510,7 +510,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
                 return true;
             }
             if ((mouseX >= boxX && mouseX <= boxX + boxW) || (mouseX >= searchX && mouseX <= searchX + searchW)) {
-                parent.openCrossPageSourceSearchDialog(targetNode, linkedSourcePageId, linkedSourceNodeId, (pageId, nodeId) -> {
+                parent.dialogManager.openCrossPageSourceSearchDialog(targetNode, linkedSourcePageId, linkedSourceNodeId, (pageId, nodeId) -> {
                     linkedSourcePageId = pageId;
                     linkedSourceNodeId = nodeId;
                     syncBoundIngredientFromLinkedSource();
@@ -536,7 +536,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
 
     private void renderAllocationTab(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
         CoreModelGraph graph = parent.getGraph();
-        double inflow = graph != null ? CoreSolverLinear.Matrix.getEffectiveProducerOutputRate(graph, targetNode, 0) : 0.0;
+        double inflow = graph != null ? CoreSolverEdges.getEffectiveProducerOutputRate(graph, targetNode, 0) : 0.0;
         CoreModelRecipe.Stack rStack = targetNode.getRerouteIngredient();
         graphics.drawString(font, "§7" + tr("junction.total_inflow", "§b" + ClientGuiFormat.formatRate(inflow, rStack)), x + 14, y + 68, 0xFFE2E8F0, false);
 
@@ -626,7 +626,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
 
     private void renderEdgeRow(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, int x, int rowY, boolean isWeighted, int mouseX, int mouseY) {
         CoreModelNode toNode = graph != null ? graph.findNodeById(edge.toNodeId()) : null;
-        String toName = toNode != null && toNode.getName() != null && !toNode.getName().isBlank() ? toNode.getName() : edge.toNodeId();
+        String toName = toNode != null && toNode.name != null && !toNode.name.isBlank() ? toNode.name : edge.toNodeId();
         String portLabel = String.format("#%d → %s", edge.outputIndex() + 1, toName);
         EditBox ebLimit = edgeLimitEditBoxes.get(edge);
         EditBox ebPri = edgePriorityEditBoxes.get(edge);
@@ -650,7 +650,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
 
     private void renderExportTargetRow(GuiGraphics graphics, Font font, int x, int rowY, CoreModelPorts.CrossPageTarget target, int mouseX, int mouseY) {
         CoreStoragePages.Page targetPage = CoreStorage.PageRegistry.resolvePage(target.targetPageId());
-        String pageName = targetPage != null ? nameOr(targetPage.getName(), target.targetPageId()) : target.targetPageId();
+        String pageName = targetPage != null ? nameOr(targetPage.name, target.targetPageId()) : target.targetPageId();
         boolean labelHover = ClientDialog.inside(mouseX, mouseY, x + 14, rowY, 85, 14);
         graphics.drawString(font, font.plainSubstrByWidth("\uD83D\uDD17 " + pageName, 85), x + 14, rowY + 3, labelHover ? 0xFF7DD3FC : 0xFF38BDF8, false);
 
@@ -671,8 +671,8 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         Set<String> existing = new HashSet<>();
         exportTargets.forEach(t -> existing.add(t.targetPageId()));
         for (CoreStoragePages.Page p : getCandidatePages()) {
-            if (existing.contains(p.getId())) continue;
-            exportTargets.add(new CoreModelPorts.CrossPageTarget(p.getId(), 0, 0.0));
+            if (existing.contains(p.id)) continue;
+            exportTargets.add(new CoreModelPorts.CrossPageTarget(p.id, 0, 0.0));
             initExportTargets(x);
             ClientDialog.clickSound(1.0F);
             return;
@@ -690,10 +690,10 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         for (int i = 0; i < exportTargets.size(); i++) {
             if (i != targetIdx) otherExisting.add(exportTargets.get(i).targetPageId());
         }
-        int curIdx = pages.stream().map(CoreStoragePages.Page::getId).toList().indexOf(current.targetPageId());
+        int curIdx = pages.stream().map(p -> p.id).toList().indexOf(current.targetPageId());
 
         for (int step = 1; step <= pages.size(); step++) {
-            String candidateId = pages.get((curIdx + step) % pages.size()).getId();
+            String candidateId = pages.get((curIdx + step) % pages.size()).id;
             if (otherExisting.contains(candidateId)) continue;
             EditBox ebPri = targetPriorityEditBoxes.remove(current);
             EditBox ebLimit = targetLimitEditBoxes.remove(current);
@@ -838,13 +838,13 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         if (graph == null || targetNode == null) return 0.0;
         double totalDeficit = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.fromNodeId().equals(targetNode.getId()) || edge.outputIndex() != 0) continue;
+            if (!edge.fromNodeId().equals(targetNode.id) || edge.outputIndex() != 0) continue;
             CoreModelNode consumer = graph.findNodeById(edge.toNodeId());
             if (consumer == null) continue;
             double demand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, edge.inputIndex());
             double otherSupply = 0.0;
             for (CoreModelGraph.ConnectionEdge other : graph.getConnections()) {
-                if (other.toNodeId().equals(consumer.getId()) && other.inputIndex() == edge.inputIndex() && !other.fromNodeId().equals(targetNode.getId())) {
+                if (other.toNodeId().equals(consumer.id) && other.inputIndex() == edge.inputIndex() && !other.fromNodeId().equals(targetNode.id)) {
                     otherSupply += CoreSolverEdges.getEdgeAllocatedFlow(graph, other, null);
                 }
             }
@@ -859,13 +859,13 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         if (graph == null || targetNode == null) return 0.0;
         double totalAvailable = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.toNodeId().equals(targetNode.getId()) || edge.inputIndex() != 0) continue;
+            if (!edge.toNodeId().equals(targetNode.id) || edge.inputIndex() != 0) continue;
             CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
             if (producer == null) continue;
             double prodRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, edge.outputIndex());
             double otherDemand = 0.0;
             for (CoreModelGraph.ConnectionEdge other : graph.getConnections()) {
-                if (!other.fromNodeId().equals(producer.getId()) || other.outputIndex() != edge.outputIndex() || other.toNodeId().equals(targetNode.getId())) continue;
+                if (!other.fromNodeId().equals(producer.id) || other.outputIndex() != edge.outputIndex() || other.toNodeId().equals(targetNode.id)) continue;
                 CoreModelNode consumer = graph.findNodeById(other.toNodeId());
                 if (consumer != null) {
                     otherDemand += CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, other.inputIndex());
@@ -916,15 +916,15 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         targetNode.setJunctionSplitMode(splitMode);
         if (nameEditBox != null) {
             String entered = nameEditBox.getValue().trim();
-            String oldName = targetNode.getName();
+            String oldName = targetNode.name;
             if (entered.isEmpty()) {
-                targetNode.setHasCustomName(false);
+                targetNode.hasCustomName = false;
                 CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
                 targetNode.setName(bound != null ? bound.getDisplayName() : "Reroute");
             } else if (!entered.equals(oldName)) {
                 targetNode.setName(entered);
-                targetNode.setHasCustomName(true);
-                parent.recordCommand(CoreHistoryCommands.ModifyProperty.customName(targetNode.getId(), oldName, entered));
+                targetNode.hasCustomName = true;
+                parent.recordCommand(CoreHistoryCommands.ModifyProperty.customName(targetNode.id, oldName, entered));
             }
         }
         if (selectedMode == CoreModelTypes.Supply.FIXED_RATE) {
@@ -955,7 +955,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         if (graph != null) {
             if (isAnchor && isRateMode(selectedMode)) {
                 graph.setBaseNode(targetNode);
-            } else if (targetNode.isBaseNode()) {
+            } else if (targetNode.isBaseNode) {
                 graph.setBaseNode(null);
             }
 
@@ -971,7 +971,7 @@ public class ClientDialogJunction implements ClientDialog.Modal {
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.JunctionConfigured(graph, targetNode, selectedMode));
         }
 
-        List<CoreStoragePages.Page> pages = CoreStorage.getInstance().getPages();
+        List<CoreStoragePages.Page> pages = CoreStorage.getInstance().pageManager.getPages();
         if (!pages.isEmpty()) {
             CoreSolverWorkspace.coordinate(pages);
         }

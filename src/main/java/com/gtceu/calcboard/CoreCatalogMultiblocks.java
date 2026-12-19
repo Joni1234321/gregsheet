@@ -223,7 +223,7 @@ public class CoreCatalogMultiblocks {
         if (node == null || !node.isMultiblock()) return false;
         if (node.getAddons() != null) {
             for (CoreCatalogAddon addon : node.getAddons()) {
-                if (addon != null && addon.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) return false;
+                if (addon != null && addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) return false;
             }
         }
         if (node.getMachineIcon() != null) return isSteamMultiblock(node.getMachineIcon());

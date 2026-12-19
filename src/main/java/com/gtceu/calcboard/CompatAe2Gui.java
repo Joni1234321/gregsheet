@@ -116,8 +116,8 @@ public final class CompatAe2Gui {
 
             event.setCanceled(true);
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || b.pageId().isEmpty() || CoreStorage.getInstance().getPage(b.pageId()).isEmpty()) return;
-            if (CoreStorage.getInstance().openPage(b.pageId())) {
+            if (mc.player == null || b.pageId().isEmpty() || CoreStorage.getInstance().pageManager.getPage(b.pageId()).isEmpty()) return;
+            if (CoreStorage.getInstance().pageManager.openPage(b.pageId())) {
                 playClick();
                 ClientGuiScreen.openScreen(mc.screen);
             }
@@ -134,7 +134,7 @@ public final class CompatAe2Gui {
             }
             Optional<CoreStoragePages.Page> bound = CompatAe2.Patterns.getInstance().getDirectBoundPage(CompatAe2.PatternId.of(stack));
             event.getToolTip().add(bound.isPresent()
-                    ? Component.literal("§b⚡ " + Component.translatable("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().getName()).getString())
+                    ? Component.literal("§b⚡ " + Component.translatable("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().name).getString())
                     : Component.literal("§8• " + Component.translatable("gui.gtcalcboard.ae2.tooltip.create_hint").getString()));
         }
 
@@ -239,7 +239,7 @@ public final class CompatAe2Gui {
             int btnX = panelX + 4;
 
             Optional<CoreStoragePages.Page> page = eta.hasBottleneckPage() && CompatAe2.Patterns.getInstance().isPageBound(eta.bottleneckPageId())
-                    ? CoreStorage.getInstance().getPage(eta.bottleneckPageId()) : Optional.empty();
+                    ? CoreStorage.getInstance().pageManager.getPage(eta.bottleneckPageId()) : Optional.empty();
             if (page.isEmpty()) {
                 graphics.drawString(font, "§7↔ " + displayBName, btnX + 3, btnY, 0xFFAAAAAA, false);
                 bottleneckBadge = null;
@@ -253,7 +253,7 @@ public final class CompatAe2Gui {
                 graphics.fill(btnX, btnY - 1, btnX + btnW, btnY + btnH, 0x4438BDF8);
                 graphics.renderOutline(btnX, btnY - 1, btnW, btnH + 1, 0xFF38BDF8);
                 graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("§b⚡ " + page.get().getName()),
+                        Component.literal("§b⚡ " + page.get().name),
                         Component.literal("§7" + Component.translatable("gui.gtcalcboard.ae2.eta.bottleneck.click").getString())), mouseX, mouseY);
             }
             graphics.drawString(font, fullStr, btnX + 3, btnY, 0xFFFFFFFF, false);
@@ -299,15 +299,15 @@ public final class CompatAe2Gui {
         private static void openNewPage(CoreStoragePages.Page page, Screen screen) {
             Minecraft mc = Minecraft.getInstance();
             playClick();
-            if (mc.player != null) mc.player.sendSystemMessage(Component.translatable("gui.gtcalcboard.ae2.pattern_page_created", page.getName()));
+            if (mc.player != null) mc.player.sendSystemMessage(Component.translatable("gui.gtcalcboard.ae2.pattern_page_created", page.name));
             ClientGuiScreen.openScreen(screen);
         }
 
         private static void switchToPage(CoreStoragePages.Page page, Screen screen) {
-            CoreStorage.getInstance().openPage(page.getId());
+            CoreStorage.getInstance().pageManager.openPage(page.id);
             Minecraft mc = Minecraft.getInstance();
             playClick();
-            if (mc.player != null) mc.player.sendSystemMessage(Component.translatable("gui.gtcalcboard.toast.switched_to_page", page.getName()));
+            if (mc.player != null) mc.player.sendSystemMessage(Component.translatable("gui.gtcalcboard.toast.switched_to_page", page.name));
             ClientGuiScreen.openScreen(screen);
         }
 

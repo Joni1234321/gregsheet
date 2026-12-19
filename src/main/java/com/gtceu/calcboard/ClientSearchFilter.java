@@ -37,28 +37,20 @@ public class ClientSearchFilter {
     private static final Component[] PRESETS = {Component.translatable("gui.gtcalcboard.filter.all"),
             Component.translatable("gui.gtcalcboard.filter.none"), Component.translatable("gui.gtcalcboard.filter.defaults")};
     private static final int ROW_HEIGHT = 18;
-    private static Map<String, ClientSearch.CategoryInfo> LAST_DISCOVERED = null;
+    public static Map<String, ClientSearch.CategoryInfo> LAST_DISCOVERED = null;
 
-    private boolean visible = false;
-    private final EditBox searchBox;
+    public boolean visible = false;
+    public final EditBox searchBox;
     private final List<CategoryEntry> allCategories = new ArrayList<>();
     private final List<CategoryEntry> filteredCategories = new ArrayList<>();
     private int scrollOffset = 0;
-    private Runnable onFilterChanged;
+    public Runnable onFilterChanged;
 
     public ClientSearchFilter() {
         searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, 100, 14, Component.translatable("gui.gtcalcboard.search"));
         searchBox.setMaxLength(256);
         searchBox.setResponder(this::applyFilter);
         searchBox.setHint(Component.translatable("gui.gtcalcboard.filter.search_hint"));
-    }
-
-    public boolean isVisible() {
-        return visible;
-    }
-
-    public static void updateDiscoveredCategories(Map<String, ClientSearch.CategoryInfo> discovered) {
-        LAST_DISCOVERED = discovered;
     }
 
     public void setVisible(boolean visible) {
@@ -70,10 +62,6 @@ public class ClientSearchFilter {
             if (LAST_DISCOVERED != null) updateCategories(LAST_DISCOVERED);
             applyFilter("");
         }
-    }
-
-    public void setOnFilterChanged(Runnable onFilterChanged) {
-        this.onFilterChanged = onFilterChanged;
     }
 
     public void updateCategories(Map<String, ClientSearch.CategoryInfo> discovered) {
@@ -199,7 +187,7 @@ public class ClientSearchFilter {
             graphics.fill(listX, unsuppY, listX + listW, unsuppY + 14, 0xFF1E293B);
             graphics.renderOutline(listX, unsuppY, listW, 14, 0xFF38BDF8);
         }
-        boolean incUnsupp = config.isIncludeUnsupported();
+        boolean incUnsupp = config.includeUnsupported;
         graphics.drawString(font, incUnsupp ? "§e[✔]" : "§8[  ]", listX + 4, unsuppY + 3, 0xFFFFFFFF, false);
         graphics.drawString(font, (incUnsupp ? "§f" : "§7") + Component.translatable("gui.gtcalcboard.filter.include_unsupported").getString(),
                 listX + 26, unsuppY + 3, incUnsupp ? 0xFFFFFFFF : 0xFFAAAAAA, false);
@@ -264,7 +252,7 @@ public class ClientSearchFilter {
         }
 
         if (in(mouseX, mouseY, l.listX(), l.unsuppY(), l.listW(), 14)) {
-            config.setIncludeUnsupported(!config.isIncludeUnsupported());
+            config.setIncludeUnsupported(!config.includeUnsupported);
             changed();
             return true;
         }
@@ -294,10 +282,6 @@ public class ClientSearchFilter {
         return visible && searchBox.charTyped(codePoint, modifiers);
     }
 
-    public EditBox getSearchBox() {
-        return searchBox;
-    }
-
     /** Which recipe categories are hidden, saved to a JSON file in the config folder. */
     public static class Config {
         private static final Set<String> DEFAULT_EXCLUSIONS = Set.of(
@@ -310,7 +294,7 @@ public class ClientSearchFilter {
 
         private final Set<String> excludedCategories = new HashSet<>(DEFAULT_EXCLUSIONS);
         private final List<Runnable> changeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-        private boolean includeUnsupported = false;
+        public boolean includeUnsupported = false;
         private boolean initialized = false;
 
         public static Config getInstance() {
@@ -332,10 +316,6 @@ public class ClientSearchFilter {
                 } catch (Throwable ignored) {}
             }
             save();
-        }
-
-        public boolean isIncludeUnsupported() {
-            return includeUnsupported;
         }
 
         void setIncludeUnsupported(boolean include) {

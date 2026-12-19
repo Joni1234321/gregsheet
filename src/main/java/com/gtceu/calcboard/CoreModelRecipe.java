@@ -63,13 +63,13 @@ public final class CoreModelRecipe {
             FLUID
         }
 
-        private final Type type;
-        private ResourceLocation id;
+        public final Type type;
+        public ResourceLocation id;
         private final String displayName;
-        private final double amount;
-        private double chance; // 0.0 ~ 1.0 (1.0 = 100%)
-        private double tierChanceBoost = 0.0;
-        private final List<ResourceLocation> alternatives = new ArrayList<>();
+        public final double amount;
+        public double chance; // 0.0 ~ 1.0 (1.0 = 100%)
+        public double tierChanceBoost = 0.0;
+        public final List<ResourceLocation> alternatives = new ArrayList<>();
         private int selectedAltIndex = 0;
 
         public Stack(Type type, ResourceLocation id, String displayName, double amount, double chance) {
@@ -104,10 +104,6 @@ public final class CoreModelRecipe {
         public boolean isStressUnit() {
             return id != null && id.getPath().equals("stress_units");
         }
-
-        public Type getType() { return type; }
-        public ResourceLocation getId() { return id; }
-        public List<ResourceLocation> getAlternatives() { return alternatives; }
 
         public void setAlternatives(List<ResourceLocation> alts) {
             alternatives.clear();
@@ -195,11 +191,6 @@ public final class CoreModelRecipe {
                 return null;
             }
         }
-
-        public double getAmount() { return amount; }
-        public double getChance() { return chance; }
-        public double getTierChanceBoost() { return tierChanceBoost; }
-        public void setTierChanceBoost(double tierChanceBoost) { this.tierChanceBoost = tierChanceBoost; }
 
         public void setChance(double chance) {
             this.chance = Math.max(0.0, Math.min(1.0, chance));
@@ -414,7 +405,7 @@ public final class CoreModelRecipe {
                         spec.durationTicks > 0.0 ? spec.durationTicks : baseDurationTicks,
                         spec.eut > 0.0 ? spec.eut : baseEUt,
                         recipeTier);
-                if (i == 0) masterId = node.getId();
+                if (i == 0) masterId = node.id;
                 node.setCompoundMetadata(groupId, i, totalLayers, masterId);
                 node.setPos(startX + i * LAYER_SPACING_X, startY);
                 if (spec.inputs != null) spec.inputs.forEach(in -> node.addInput(in.copy()));
@@ -423,7 +414,7 @@ public final class CoreModelRecipe {
             }
 
             CoreModelBox frame = CoreModelBox.createFromNodes("▦ " + baseMachineName + " (" + totalLayers + "-Layer)", createdNodes, CoreModelBox.COLOR_PURPLE);
-            frame.setCompoundFrame(true);
+            frame.isCompoundFrame = true;
             frame.setCompoundGroupId(groupId);
             return new CompoundCluster(createdNodes, frame, new ArrayList<>());
         }

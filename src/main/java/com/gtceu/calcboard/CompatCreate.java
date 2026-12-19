@@ -16,7 +16,7 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /** Create (and Create Crafts & Additions): kinetic generators, processing machines, steam boilers and sequenced assembly. */
-public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddons, CoreMods.PartsProvider {
+public class CompatCreate extends Compat.KineticAdapter implements CoreMods.HardwareAddons, CoreMods.PartsProvider {
 
     public static final String MOD_ID = "create";
     public static final String MOD_ID_ADDITION = "createaddition";
@@ -117,7 +117,7 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
         if (!isAddonCompatible(node, addon)) return false;
         if (!(addon instanceof HeaterAddon heater)) return true;
         long currentBurners = node.getAddons().stream().filter(a -> a instanceof HeaterAddon).count();
-        return currentBurners < 9 && Properties.calculateTotalHeatFromAddons(node) + heater.getHeatLevel() <= 18;
+        return currentBurners < 9 && Properties.calculateTotalHeatFromAddons(node) + heater.heatLevel <= 18;
     }
 
     @Override
@@ -153,13 +153,13 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
     public void populateExtraBOMParts(CoreModelNode node, List<CoreCatalogParts.StructurePart> parts) {
         if (!Properties.isCreateBoiler(node)) return;
 
-        int sizeBlocks = node.getProperties().get(Properties.BOILER_SIZE_BLOCKS);
+        int sizeBlocks = node.properties.get(Properties.BOILER_SIZE_BLOCKS);
         if (sizeBlocks > 0) {
             parts.add(new CoreCatalogParts.StructurePart(ITEM_FLUID_TANK, CoreCatalogParts.Names.resolve(ITEM_FLUID_TANK, "Fluid Tank"),
                     sizeBlocks, CoreCatalogParts.Category.CASING));
         }
 
-        int requiredEngines = node.getProperties().get(Properties.BOILER_LEVEL);
+        int requiredEngines = node.properties.get(Properties.BOILER_LEVEL);
         if (requiredEngines <= 1) return;
         for (int i = 0; i < parts.size(); i++) {
             CoreCatalogParts.StructurePart p = parts.get(i);
@@ -182,7 +182,7 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
         if (node == null) return;
         for (var key : List.of(Properties.IS_CREATE_BOILER, Properties.BOILER_HEAT_LEVEL, Properties.BOILER_SIZE_BLOCKS,
                 Properties.BOILER_WATER_MB_TICK, Properties.BOILER_LEVEL)) {
-            node.getProperties().remove(key);
+            node.properties.remove(key);
         }
     }
 
@@ -210,7 +210,7 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
 
         public static boolean isCreateBoiler(CoreModelNode node) {
             if (node == null || !node.isGenerator() || node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU) return false;
-            return Boolean.TRUE.equals(node.getProperties().get(IS_CREATE_BOILER)) || Stress.isSteamEngine(Stress.findBlock(node.getMachineIcon()));
+            return Boolean.TRUE.equals(node.properties.get(IS_CREATE_BOILER)) || Stress.isSteamEngine(Stress.findBlock(node.getMachineIcon()));
         }
 
         public static int getSizeLevel(int sizeBlocks) {
@@ -243,60 +243,60 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
         }
 
         private static void recalculateAndApplyBoiler(CoreModelNode node) {
-            int eff = calculateEffectiveLevel(node.getProperties().get(BOILER_SIZE_BLOCKS),
-                    node.getProperties().get(BOILER_HEAT_LEVEL), node.getProperties().get(BOILER_WATER_MB_TICK));
+            int eff = calculateEffectiveLevel(node.properties.get(BOILER_SIZE_BLOCKS),
+                    node.properties.get(BOILER_HEAT_LEVEL), node.properties.get(BOILER_WATER_MB_TICK));
             boolean inactive = eff < 0;
             double totalSu = inactive ? 0.0 : eff == 0 ? 2048.0 : eff * 16384.0;
             int rpm = inactive ? 0 : eff == 0 ? 16 : 64;
 
-            node.getProperties().set(BOILER_LEVEL, Math.max(0, eff));
+            node.properties.set(BOILER_LEVEL, Math.max(0, eff));
             node.setBaseEUt(totalSu);
             node.setRpm(rpm);
-            node.getProperties().set(BASE_GENERATOR_RPM, rpm);
+            node.properties.set(BASE_GENERATOR_RPM, rpm);
 
             CoreModelRecipe.Stack su = CoreModelRecipe.Stack.stressUnit(totalSu);
-            if (node.getOutputs().isEmpty()) node.addOutput(su);
-            else node.getOutputs().set(0, su);
+            if (node.outputs.isEmpty()) node.addOutput(su);
+            else node.outputs.set(0, su);
 
             int level = Math.max(0, eff);
             CoreModelRecipe.Stack water = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", level == 0 ? 200.0 : level * 200.0, 1.0);
-            if (node.getInputs().isEmpty()) node.addInput(water);
-            else node.getInputs().set(0, water);
+            if (node.inputs.isEmpty()) node.addInput(water);
+            else node.inputs.set(0, water);
         }
 
         public static void applyBoilerLevel(CoreModelNode node, int level) {
             if (node == null) return;
             int clamped = Math.max(0, Math.min(18, level));
-            node.getProperties().set(BOILER_SIZE_BLOCKS, Math.max(1, clamped) * 4);
-            node.getProperties().set(BOILER_HEAT_LEVEL, clamped);
-            node.getProperties().set(BOILER_WATER_MB_TICK, Math.max(1, clamped) * 10);
+            node.properties.set(BOILER_SIZE_BLOCKS, Math.max(1, clamped) * 4);
+            node.properties.set(BOILER_HEAT_LEVEL, clamped);
+            node.properties.set(BOILER_WATER_MB_TICK, Math.max(1, clamped) * 10);
             recalculateAndApplyBoiler(node);
         }
 
         public static void setBoilerSize(CoreModelNode node, int sizeBlocks) {
-            node.getProperties().set(BOILER_SIZE_BLOCKS, Math.max(4, Math.min(72, sizeBlocks)));
+            node.properties.set(BOILER_SIZE_BLOCKS, Math.max(4, Math.min(72, sizeBlocks)));
             recalculateAndApplyBoiler(node);
         }
 
         public static void setBoilerHeat(CoreModelNode node, int heatLevel) {
-            node.getProperties().set(BOILER_HEAT_LEVEL, Math.max(0, Math.min(18, heatLevel)));
+            node.properties.set(BOILER_HEAT_LEVEL, Math.max(0, Math.min(18, heatLevel)));
             recalculateAndApplyBoiler(node);
         }
 
         public static void setBoilerWater(CoreModelNode node, int waterMbTick) {
-            node.getProperties().set(BOILER_WATER_MB_TICK, Math.max(10, Math.min(180, waterMbTick)));
+            node.properties.set(BOILER_WATER_MB_TICK, Math.max(10, Math.min(180, waterMbTick)));
             recalculateAndApplyBoiler(node);
         }
 
         /** Steps the boiler level, wrapping between 0 and 18. */
         public static void cycleBoilerLevel(CoreModelNode node, int direction) {
-            applyBoilerLevel(node, Math.floorMod(node.getProperties().get(BOILER_LEVEL) + direction, 19));
+            applyBoilerLevel(node, Math.floorMod(node.properties.get(BOILER_LEVEL) + direction, 19));
         }
 
         public static int calculateTotalHeatFromAddons(CoreModelNode node) {
             int heat = 0;
             for (CoreCatalogAddon addon : node.getAddons()) {
-                if (addon instanceof HeaterAddon heater) heat += heater.getHeatLevel();
+                if (addon instanceof HeaterAddon heater) heat += heater.heatLevel;
             }
             return Math.min(18, heat);
         }
@@ -317,19 +317,19 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
 
         public static boolean isWindmill(CoreModelNode node) {
             if (node == null || !node.isGenerator()) return false;
-            return node.getProperties().has(WINDMILL_SAILS)
+            return node.properties.has(WINDMILL_SAILS)
                     || (node.getMachineIcon() != null && "create".equals(node.getMachineIcon().getNamespace())
                         && "windmill_bearing".equals(node.getMachineIcon().getPath()));
         }
 
         public static void applyWindmillSails(CoreModelNode node, int sails) {
             int clamped = Math.max(8, Math.min(128, sails));
-            node.getProperties().set(WINDMILL_SAILS, clamped);
+            node.properties.set(WINDMILL_SAILS, clamped);
             Stress.KineticStats stats = Stress.calculateWindmillStats(clamped);
             node.setRpm(stats.rpm());
-            node.getProperties().set(BASE_GENERATOR_RPM, stats.rpm());
+            node.properties.set(BASE_GENERATOR_RPM, stats.rpm());
             node.setBaseEUt(stats.totalSu());
-            node.getOutputs().clear();
+            node.outputs.clear();
             node.addOutput(CoreModelRecipe.Stack.stressUnit(stats.totalSu()));
         }
     }
@@ -341,36 +341,24 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
         MOTOR("electric_motor"),
         ALTERNATOR("kinetic_alternator");
 
-        private final String langKey;
-        private final ResourceLocation categoryId;
+        public final String langKey;
+        public final ResourceLocation categoryId;
 
         Kinetic(String id) {
             this.langKey = "category.gtcalcboard." + id;
             this.categoryId = ResourceLocation.tryParse("gtcalcboard:" + id);
-        }
-
-        public String getLangKey() {
-            return langKey;
-        }
-
-        public ResourceLocation getCategoryId() {
-            return categoryId;
         }
     }
 
     /** A blaze burner heating a Create steam boiler. */
     public static class HeaterAddon extends CoreCatalogAddon {
 
-        private final int heatLevel;
+        public final int heatLevel;
 
         public HeaterAddon(String id, String name, String description, ResourceLocation itemIcon, int heatLevel) {
             super(id, name, CoreCatalogAddon.Category.HEATER, description, itemIcon);
-            setModId("create");
+            modId = "create";
             this.heatLevel = heatLevel;
-        }
-
-        public int getHeatLevel() {
-            return heatLevel;
         }
 
         public boolean isSuperheated() {
@@ -379,20 +367,20 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
 
         @Override
         public CoreCatalogAddon forMachine(CoreModelNode node) {
-            HeaterAddon cp = new HeaterAddon(getId(), getName(), getRawDescription(), getItemIcon(), heatLevel);
-            cp.setModId(getModId());
+            HeaterAddon cp = new HeaterAddon(id, getName(), description, itemIcon, heatLevel);
+            cp.modId = getModId();
             cp.setItemStackSample(getItemStackSample() != null ? getItemStackSample().copy() : null);
-            cp.setDiscoverySource(getDiscoverySource());
+            cp.discoverySource = discoverySource;
             return cp;
         }
 
         @Override
         public CoreCatalogAddon copy() {
             CoreCatalogAddon cp = forMachine((CoreModelNode) null);
-            cp.setDurationMultiplier(getDurationMultiplier());
-            cp.setEutMultiplier(getEutMultiplier());
-            cp.setParallelMultiplier(getParallelMultiplier());
-            cp.setPowerConstant(isPowerConstant());
+            cp.setDurationMultiplier(durationMultiplier);
+            cp.setEutMultiplier(eutMultiplier);
+            cp.setParallelMultiplier(parallelMultiplier);
+            cp.powerConstant = powerConstant;
             return cp;
         }
 
@@ -622,13 +610,13 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
             node.addOutput(CoreModelRecipe.Stack.stressUnit(totalSu));
             if (isSteam) {
                 rpm = 16;
-                node.getProperties().set(Properties.IS_CREATE_BOILER, true);
-                node.getProperties().set(Properties.BOILER_LEVEL, 0);
-                node.getProperties().set(Properties.BOILER_WATER_MODE, true);
+                node.properties.set(Properties.IS_CREATE_BOILER, true);
+                node.properties.set(Properties.BOILER_LEVEL, 0);
+                node.properties.set(Properties.BOILER_WATER_MODE, true);
                 node.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 200.0, 1.0));
             }
             node.setRpm(rpm);
-            node.getProperties().set(Properties.BASE_GENERATOR_RPM, rpm);
+            node.properties.set(Properties.BASE_GENERATOR_RPM, rpm);
             return node;
         }
 
@@ -714,8 +702,8 @@ public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddo
             String finalName = name;
             CoreModelNode templateNode = factory.apply(itemId, finalName);
             if (templateNode == null) return;
-            collector.add(CoreCatalog.NativeSearch.createRecipe(templateNode, itemId, category.getCategoryId().toString(),
-                    Component.translatable(category.getLangKey()).getString(), () -> factory.apply(itemId, finalName)));
+            collector.add(CoreCatalog.NativeSearch.createRecipe(templateNode, itemId, category.categoryId.toString(),
+                    Component.translatable(category.langKey).getString(), () -> factory.apply(itemId, finalName)));
         }
 
         public static boolean isRealModLoaded(String modId) {

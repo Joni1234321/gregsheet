@@ -61,14 +61,14 @@ public class CalcBoardEvents {
 
     private static void openBoardLater() {
         Minecraft.getInstance().tell(() -> {
-            ClientPrefs.getInstance().markWelcomeMessageSeen();
+            ClientPrefs.INSTANCE.markWelcomeMessageSeen();
             ClientGuiScreen.openScreen(null);
         });
     }
 
     private static void openBoard(Screen parent) {
         welcomeMessageDelayTicks = -1;
-        ClientPrefs.getInstance().markWelcomeMessageSeen();
+        ClientPrefs.INSTANCE.markWelcomeMessageSeen();
         ClientGuiScreen.openScreen(parent);
     }
 
@@ -78,9 +78,9 @@ public class CalcBoardEvents {
         CoreStorage.getInstance().reloadForCurrentContext();
         try { ClientWeb.SyncBus.publishCurrentBoard(); } catch (Throwable ignored) {}
 
-        ClientPrefs.getInstance().ensureLoaded();
-        ClientPrefs.getInstance().applyPreferencesTo(CoreStorage.getInstance());
-        welcomeMessageDelayTicks = CalcBoard.Config.SHOW_WELCOME_CHAT_MESSAGE.get() && !ClientPrefs.getInstance().isWelcomeMessageSeen()
+        ClientPrefs.INSTANCE.ensureLoaded();
+        ClientPrefs.INSTANCE.applyPreferencesTo(CoreStorage.getInstance());
+        welcomeMessageDelayTicks = CalcBoard.Config.SHOW_WELCOME_CHAT_MESSAGE.get() && !ClientPrefs.INSTANCE.isWelcomeMessageSeen()
                 ? 50 // ~2.5 s after logging in
                 : -1;
 
@@ -93,9 +93,9 @@ public class CalcBoardEvents {
 
     private static void cacheRecipesWhenViewerReady() {
         if (CoreUtil.ModCompat.isEmiLoaded()) {
-            ViewerEmi.Lifecycle.runWhenEmiReady(() -> ClientSearchDialog.ensureGlobalRecipesCachedAsync(null));
+            ViewerEmi.Lifecycle.runWhenEmiReady(() -> ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null));
         } else {
-            ClientSearchDialog.ensureGlobalRecipesCachedAsync(null);
+            ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null);
         }
     }
 
@@ -121,7 +121,7 @@ public class CalcBoardEvents {
     @SubscribeEvent
     public static void onRecipesReady(CoreModelEvents.CatalogLifecycle.RecipesReady event) {
         CalcBoard.LOGGER.info("[GTCalcBoard] [Lifecycle] RecipesReady event received ({} recipes in {}ms). Triggering multiblock & addon deep scan...",
-                event.getRecipeCount(), event.getElapsedMs());
+                event.recipeCount, event.elapsedMs);
         rescanCatalogs();
     }
 
@@ -135,9 +135,9 @@ public class CalcBoardEvents {
     public static void onScreenOpening(ScreenEvent.Opening event) {
         if (event.getNewScreen() instanceof ClientGuiScreen) {
             welcomeMessageDelayTicks = -1;
-            ClientPrefs.getInstance().markWelcomeMessageSeen();
-            ClientSearchDialog.notifyFavoritesChanged();
-            ClientSearchDialog.ensureGlobalRecipesCachedAsync(null);
+            ClientPrefs.INSTANCE.markWelcomeMessageSeen();
+            ClientSearch.Cache.notifyFavoritesChanged();
+            ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null);
             CompatGui.InventoryProfiles.ensureIntegrationHintInstalled();
         }
     }
@@ -229,7 +229,7 @@ public class CalcBoardEvents {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        ClientWebIcons.Prewarmer.getInstance().tick();
+        ClientWebIcons.Prewarmer.INSTANCE.tick();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             while (CalcBoard.Keys.OPEN_BOARD.consumeClick()) {} // drop presses made outside a world
@@ -242,8 +242,8 @@ public class CalcBoardEvents {
     }
 
     private static void sendWelcomeChatMessage(Minecraft mc) {
-        if (mc.player == null || !CalcBoard.Config.SHOW_WELCOME_CHAT_MESSAGE.get() || ClientPrefs.getInstance().isWelcomeMessageSeen()) return;
-        ClientPrefs.getInstance().markWelcomeMessageSeen();
+        if (mc.player == null || !CalcBoard.Config.SHOW_WELCOME_CHAT_MESSAGE.get() || ClientPrefs.INSTANCE.isWelcomeMessageSeen()) return;
+        ClientPrefs.INSTANCE.markWelcomeMessageSeen();
 
         var prefix = Component.translatable("gtcalcboard.chat.welcome.prefix").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         var keyComponent = Component.keybind("key.gtcalcboard.open_board").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);

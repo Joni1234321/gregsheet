@@ -114,9 +114,9 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     private String getDefaultAmountString(CoreModelRecipe.Stack stack) {
         if (stack == null) return "100";
         if (stack.isFluid()) {
-            return stack.getAmount() >= 1000.0 ? ClientGuiFormat.formatEditAmount(stack.getAmount(), true) : "10000mB";
+            return stack.amount >= 1000.0 ? ClientGuiFormat.formatEditAmount(stack.amount, true) : "10000mB";
         }
-        return stack.getAmount() > 1.0 ? ClientGuiFormat.formatEditAmount(stack.getAmount(), false) : "64";
+        return stack.amount > 1.0 ? ClientGuiFormat.formatEditAmount(stack.amount, false) : "64";
     }
 
     private void recalculate() {
@@ -300,7 +300,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
 
     private static void appendEnergy(StringBuilder sb, double value, boolean gain, String gainPrefix, String lossPrefix, String unit) {
         if (Math.abs(value) > 0.01) {
-            sb.append(gain ? gainPrefix : lossPrefix).append(ClientGuiFormat.formatCompactNumber(Math.abs(value))).append(unit);
+            sb.append(gain ? gainPrefix : lossPrefix).append(CoreUtil.Numbers.formatCompactNumber(Math.abs(value))).append(unit);
         }
     }
 
@@ -339,7 +339,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
             }
             itemY += ROW_HEIGHT;
         }
-        ClientGui.Scissor.disableScissor(g);
+        g.disableScissor();
 
         if (maxScrollY[col] > 0) {
             int sx = cx + cw - 4;
@@ -502,7 +502,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     }
 
     private CoreSolverSummary.Balance getEffectiveSummary() {
-        CoreSolverSummary.Balance cached = parent.getCachedSummary();
+        CoreSolverSummary.Balance cached = parent.cachedSummary;
         if (cached != null) return cached;
         return parent.getGraph() != null ? CoreSolverSummary.computeSummary(parent.getGraph()) : null;
     }

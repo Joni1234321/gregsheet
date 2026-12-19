@@ -53,7 +53,7 @@ public final class CoreModelProps {
     private CoreModelProps() {}
 
     public static <T> Key<T> register(Key<T> key) {
-        REGISTRY.put(key.getId(), key);
+        REGISTRY.put(key.id, key);
         return key;
     }
 
@@ -64,9 +64,9 @@ public final class CoreModelProps {
     /** A typed property: its id (also the NBT key), default value, and how it is written and read. */
     public static final class Key<T> {
 
-        private final String id;
+        public final String id;
         private final Class<T> type;
-        private final T defaultValue;
+        public final T defaultValue;
         private final BiConsumer<CompoundTag, T> serializer;
         private final Function<CompoundTag, T> deserializer;
         private final Predicate<CompoundTag> presenceChecker;
@@ -83,14 +83,6 @@ public final class CoreModelProps {
             this.serializer = serializer != null ? serializer : (tag, val) -> {};
             this.deserializer = deserializer != null ? deserializer : tag -> defaultValue;
             this.presenceChecker = presenceChecker != null ? presenceChecker : tag -> tag != null && tag.contains(id);
-        }
-
-        public String getId() {
-            return id;
-        }
-
-        public T getDefaultValue() {
-            return defaultValue;
         }
 
         public T readFromNBT(CompoundTag tag) {
@@ -159,11 +151,7 @@ public final class CoreModelProps {
     public static class Store {
 
         private final Map<Key<?>, Object> values = new LinkedHashMap<>();
-        private Runnable changeListener;
-
-        public void setChangeListener(Runnable changeListener) {
-            this.changeListener = changeListener;
-        }
+        public Runnable changeListener;
 
         private void notifyChanged() {
             if (changeListener != null) changeListener.run();
@@ -171,12 +159,12 @@ public final class CoreModelProps {
 
         @SuppressWarnings("unchecked")
         public <T> T get(Key<T> key) {
-            return (T) values.getOrDefault(key, key.getDefaultValue());
+            return (T) values.getOrDefault(key, key.defaultValue);
         }
 
         /** Setting null or the default removes the entry. */
         public <T> void set(Key<T> key, T value) {
-            if (value == null || Objects.equals(value, key.getDefaultValue())) values.remove(key);
+            if (value == null || Objects.equals(value, key.defaultValue)) values.remove(key);
             else values.put(key, value);
             notifyChanged();
         }
@@ -230,7 +218,7 @@ public final class CoreModelProps {
 
         private <T> void readAndPutKey(CompoundTag tag, Key<T> key) {
             T val = key.readFromNBT(tag);
-            if (!Objects.equals(val, key.getDefaultValue())) values.put(key, val);
+            if (!Objects.equals(val, key.defaultValue)) values.put(key, val);
         }
 
         public Store copy() {
@@ -299,7 +287,7 @@ public final class CoreModelProps {
 
         private static final String KEY = "gui.gtcalcboard.node_badge.";
         private static final List<BadgeProvider> PROVIDERS = new ArrayList<>();
-        private static Consumer<CoreModelNode> loopScaledListener = null;
+        public static Consumer<CoreModelNode> loopScaledListener = null;
 
         static {
             register((node, store) -> !store.get(IS_GENERIC_UNSUPPORTED) ? List.of()
@@ -355,16 +343,16 @@ public final class CoreModelProps {
         }
 
         private static boolean hasUnfedDampedLoop(CoreModelGraph graph, CoreModelNode node) {
-            if (node.isReroute()) return false;
-            return IntStream.range(0, node.getInputs().size()).anyMatch(i -> {
+            if (node.isJunction()) return false;
+            return IntStream.range(0, node.inputs.size()).anyMatch(i -> {
                 CoreSolver.PortFlowStats stats = graph.getInputPortStats(node, i);
                 return stats != null && stats.isUnfedDampedLoop();
             });
         }
 
         private static boolean hasSteadyStateRecirculatingLoop(CoreModelGraph graph, CoreModelNode node) {
-            if (node.isReroute()) return false;
-            var meta = CoreSolverLinear.Matrix.findDampedLoopMetaForNode(graph, node);
+            if (node.isJunction()) return false;
+            var meta = CoreSolverEfficiency.findDampedLoopMetaForNode(graph, node);
             if (meta == null) return false;
             double targetEff = meta.computeSteadyStateEfficiency(graph, null, null);
             return targetEff > 0.0001 && targetEff < 0.9999;
@@ -372,7 +360,7 @@ public final class CoreModelProps {
 
         /** The Balance loop warnings; clicking one makes the machine the anchor, unless it already is. */
         private static Badge divergenceBadge(CoreModelNode node, Store store, String name, String color, int text, int bg, int outline) {
-            boolean anchored = node.isBaseNode();
+            boolean anchored = node.isBaseNode;
             return new Badge(tr(name), text, bg, outline, List.of(
                     Component.literal(color + "§l[⚠ " + tr(name + "_title") + "]"),
                     line("§7", name + "_desc"),
@@ -393,7 +381,7 @@ public final class CoreModelProps {
         }
 
         private static void clearWarning(CoreModelNode node, Store store, boolean anchor) {
-            node.setBaseNode(anchor);
+            node.isBaseNode = anchor;
             store.set(DIVERGENCE_WARNING, false);
             store.set(DIVERGENCE_REASON, "");
         }
@@ -414,13 +402,9 @@ public final class CoreModelProps {
                     line("§7", "steady_state_loop_desc"),
                     Component.literal("§b§n[" + tr("steady_state_loop_action") + "]")
             ), false, () -> {
-                CoreSolverLinear.Matrix.scaleLoopToSteadyState(graph, node.getId());
+                CoreSolverLinear.Matrix.scaleLoopToSteadyState(graph, node.id);
                 if (loopScaledListener != null) loopScaledListener.accept(node);
             });
-        }
-
-        public static void setLoopScaledListener(Consumer<CoreModelNode> listener) {
-            loopScaledListener = listener;
         }
 
         public static synchronized void register(BadgeProvider provider) {
@@ -434,11 +418,11 @@ public final class CoreModelProps {
         /** All badges for the node; a null graph means the node's own page. A failing provider is skipped. */
         public static List<Badge> getBadgesForNode(CoreModelNode node, CoreModelGraph graph) {
             if (node == null) return List.of();
-            CoreModelGraph effectiveGraph = graph != null ? graph : node.getParentGraph();
+            CoreModelGraph effectiveGraph = graph != null ? graph : node.parentGraph;
             List<Badge> list = new ArrayList<>();
             for (BadgeProvider provider : PROVIDERS) {
                 try {
-                    List<Badge> badges = provider.createBadges(node, node.getProperties(), effectiveGraph);
+                    List<Badge> badges = provider.createBadges(node, node.properties, effectiveGraph);
                     if (badges != null) list.addAll(badges);
                 } catch (Throwable ignored) {}
             }
@@ -460,7 +444,7 @@ public final class CoreModelProps {
     public interface GraphBadgeProvider extends BadgeProvider {
         @Override
         default List<Badge> createBadges(CoreModelNode node, Store store) {
-            return createBadges(node, store, node != null ? node.getParentGraph() : null);
+            return createBadges(node, store, node != null ? node.parentGraph : null);
         }
 
         @Override

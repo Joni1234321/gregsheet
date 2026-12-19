@@ -65,7 +65,7 @@ public class ViewerEmi implements EmiPlugin {
             } catch (Throwable ignored) {}
         }
         CoreCatalogAddon.Catalog.getInstance().markDirty();
-        ClientSearchDialog.invalidateCache();
+        ClientSearch.Cache.clearGlobalCache();
     }
 
     /** Adds the recipe (or the multi-step cluster it starts) to the active page. */
@@ -74,9 +74,9 @@ public class ViewerEmi implements EmiPlugin {
         double[] pos = ClientGuiScreen.getNextNodeCenterPosition();
         var cluster = StepDetector.tryDetectAndBuild(recipe, null, pos[0], pos[1]);
         if (cluster != null) {
-            var graph = CoreStorage.getInstance().getActiveGraph();
+            var graph = CoreStorage.getInstance().pageManager.getActiveGraph();
             for (CoreModelNode n : cluster.nodes()) {
-                ClientGuiActions.Provisioning.provision(n, CoreStorage.getInstance().getActivePage());
+                ClientGuiActions.Provisioning.provision(n, CoreStorage.getInstance().pageManager.getActivePage());
                 graph.addNode(n);
             }
             if (cluster.frame() != null) graph.addFrame(cluster.frame());
@@ -103,12 +103,12 @@ public class ViewerEmi implements EmiPlugin {
             if (itemStack == null || itemStack.isEmpty()) return false;
             CoreModelNode node = CompatCreate.createKineticGeneratorNode(itemStack);
             if (node == null) return false;
-            node.setPosX(screen.toCanvasX(x));
-            node.setPosY(screen.toCanvasY(y));
-            CoreStorage.getInstance().getActiveGraph().addNode(node);
+            node.posX = screen.toCanvasX(x);
+            node.posY = screen.toCanvasY(y);
+            CoreStorage.getInstance().pageManager.getActiveGraph().addNode(node);
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-            ClientGuiWidgets.Notice.show(Component.literal("§6⚙ ").append(Component.translatable("message.gtcalcboard.recipe_added", node.getName())));
+            ClientGuiWidgets.Notice.show(Component.literal("§6⚙ ").append(Component.translatable("message.gtcalcboard.recipe_added", node.name)));
             playPickupSound();
             return true;
         }
@@ -245,7 +245,7 @@ public class ViewerEmi implements EmiPlugin {
 
         public static ResourceLocation resolveContextualDefaultRecipeId(CoreModelRecipe.Stack sourceStack, boolean targetIsFluid) {
             try {
-                ResourceLocation id = sourceStack.getId();
+                ResourceLocation id = sourceStack.id;
                 if (id == null) return null;
                 EmiStack stack;
                 if (targetIsFluid) {
@@ -305,8 +305,8 @@ public class ViewerEmi implements EmiPlugin {
 
         /** EMI stack for a board stack; Create stress units show as a cogwheel. */
         public static EmiStack toEmiStack(CoreModelRecipe.Stack ingredient) {
-            if (ingredient == null || ingredient.getId() == null) return EmiStack.EMPTY;
-            ResourceLocation id = ingredient.getId();
+            if (ingredient == null || ingredient.id == null) return EmiStack.EMPTY;
+            ResourceLocation id = ingredient.id;
             if (ingredient.isFluid()) {
                 EmiStack cached = FLUID_EMI_CACHE.get(id);
                 if (cached != null) return cached;
@@ -317,7 +317,7 @@ public class ViewerEmi implements EmiPlugin {
                     fluid = ForgeRegistries.FLUIDS.getValue(ResourceLocation.tryParse(ns + ":" + id.getPath()));
                 }
                 if (fluid == null || fluid == Fluids.EMPTY) return EmiStack.EMPTY;
-                EmiStack stack = EmiStack.of(fluid, Math.max(1, (long) ingredient.getAmount()));
+                EmiStack stack = EmiStack.of(fluid, Math.max(1, (long) ingredient.amount));
                 FLUID_EMI_CACHE.put(id, stack);
                 return stack;
             }
@@ -330,7 +330,7 @@ public class ViewerEmi implements EmiPlugin {
                 if (cached != null) return cached;
                 var item = ForgeRegistries.ITEMS.getValue(id);
                 if (item != null && item != Items.AIR) {
-                    EmiStack stack = EmiStack.of(item, Math.max(1, (long) Math.round(ingredient.getAmount())));
+                    EmiStack stack = EmiStack.of(item, Math.max(1, (long) Math.round(ingredient.amount)));
                     ITEM_EMI_CACHE.put(id, stack);
                     return stack;
                 }
@@ -525,37 +525,37 @@ public class ViewerEmi implements EmiPlugin {
     /** Adding favourites from the favourites dock. */
     public static final class FavoritesSpawner {
 
-        public static void spawnFavoriteNode(ClientGui.ScreenContext screen, EmiFavorite fav, double canvasX, double canvasY) {
+        public static void spawnFavoriteNode(ClientGuiScreen screen, EmiFavorite fav, double canvasX, double canvasY) {
             CoreModelNode node = resolveRecipeNode(fav);
-            node.setPosX(canvasX);
-            node.setPosY(canvasY);
-            screen.addNode(node);
+            node.posX = canvasX;
+            node.posY = canvasY;
+            screen.actionHandler.addNode(node);
             screen.recordCommand(new CoreHistoryCommands.AddNodes(node, "Add from Favorites Dock"));
             announce(screen, extractFavoriteName(fav));
         }
 
-        public static void spawnRecipeNode(ClientGui.ScreenContext screen, EmiRecipe recipe, double canvasX, double canvasY) {
+        public static void spawnRecipeNode(ClientGuiScreen screen, EmiRecipe recipe, double canvasX, double canvasY) {
             var cluster = StepDetector.tryDetectAndBuild(recipe, null, canvasX, canvasY);
             if (cluster != null) {
-                cluster.nodes().forEach(screen::addNode);
+                cluster.nodes().forEach(screen.actionHandler::addNode);
                 if (cluster.frame() != null) screen.getGraph().addFrame(cluster.frame());
                 for (CoreModelGraph.ConnectionEdge edge : cluster.internalEdges()) {
                     screen.getGraph().addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex());
                 }
             } else {
                 CoreModelNode node = ViewerEmiConverter.convert(recipe);
-                node.setPosX(canvasX);
-                node.setPosY(canvasY);
-                screen.addNode(node);
+                node.posX = canvasX;
+                node.posY = canvasY;
+                screen.actionHandler.addNode(node);
                 screen.recordCommand(new CoreHistoryCommands.AddNodes(node, "Add from Favorites Flyout"));
             }
             announce(screen, extractRecipeDisplayName(recipe));
         }
 
-        private static void announce(ClientGui.ScreenContext screen, String name) {
+        private static void announce(ClientGuiScreen screen, String name) {
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.recipe_added", name)));
             playPickupSound();
-            screen.rebuildBoardWidgets();
+            screen.rebuildWidgets();
             screen.markSummaryDirty();
         }
 
@@ -589,7 +589,7 @@ public class ViewerEmi implements EmiPlugin {
                 ItemStack is = fav.getEmiStacks().get(0).getItemStack();
                 if (is != null && !is.isEmpty()) {
                     var id = ForgeRegistries.ITEMS.getKey(is.getItem());
-                    if (id != null) fallback.getOutputs().add(CoreModelRecipe.Stack.item(id, name, 1.0));
+                    if (id != null) fallback.outputs.add(CoreModelRecipe.Stack.item(id, name, 1.0));
                 }
             }
             return fallback;
@@ -627,7 +627,7 @@ public class ViewerEmi implements EmiPlugin {
                 CoreMods.Adapter adapter = CoreMods.getAdapterForCategory(catId);
                 if (!adapter.adaptRecipeDetails(recipe, backing, details) && backing != null) {
                     if (CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
-                        CompatGregtechRecipes.Handler.extractGTRecipeDetails(backing, details);
+                        CompatGregtechRecipes.Details.extractGTRecipeDetails(backing, details);
                     } else {
                         boolean handled = false;
                         for (CoreMods.Adapter a : CoreMods.getAllLoadedAdapters()) {
@@ -748,15 +748,15 @@ public class ViewerEmi implements EmiPlugin {
 
         /** Gives the stack the unused chance for its slot index, else the first unused chance with the same ID. */
         public static void applySlotChance(CoreModelRecipe.Stack stack, int index, List<SlotChance> chances, boolean[] used) {
-            if (stack == null || stack.getId() == null) return;
-            ResourceLocation id = stack.getId();
+            if (stack == null || stack.id == null) return;
+            ResourceLocation id = stack.id;
             int match = index < chances.size() && !used[index] && id.equals(chances.get(index).id()) ? index : -1;
             for (int j = 0; match < 0 && j < chances.size(); j++) {
                 if (!used[j] && id.equals(chances.get(j).id())) match = j;
             }
             if (match < 0) return;
             stack.setChance(chances.get(match).chance());
-            stack.setTierChanceBoost(chances.get(match).tierChanceBoost());
+            stack.tierChanceBoost = chances.get(match).tierChanceBoost();
             used[match] = true;
         }
 
@@ -769,10 +769,10 @@ public class ViewerEmi implements EmiPlugin {
 
             if (CoreUtil.ModCompat.isGTLoaded() && CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
                 for (String k : new String[]{key, isInput ? "tickInputs" : "tickOutputs"}) {
-                    List<CoreModelRecipe.Stack> stacks = CompatGregtechRecipes.Handler.extractGTRecipeContents(backing, k);
+                    List<CoreModelRecipe.Stack> stacks = CompatGregtechRecipes.Ingredients.extractGTRecipeContents(backing, k);
                     if (stacks == null) continue;
                     for (CoreModelRecipe.Stack is : stacks) {
-                        if (is != null && is.getId() != null) list.add(new SlotChance(is.getId(), is.getChance(), is.getTierChanceBoost()));
+                        if (is != null && is.id != null) list.add(new SlotChance(is.id, is.chance, is.tierChanceBoost));
                     }
                 }
                 if (!list.isEmpty()) return list;
@@ -1021,14 +1021,14 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         private static void indexBoardStack(CoreModelRecipe.Stack stack, StringBuilder sb, List<ResourceLocation> ids, List<String> names) {
-            if (stack == null || stack.getId() == null) return;
-            ids.add(stack.getId());
+            if (stack == null || stack.id == null) return;
+            ids.add(stack.id);
             if (stack.getDisplayName() != null) {
                 names.add(stack.getDisplayName());
                 sb.append(' ').append(stack.getDisplayName().toLowerCase(Locale.ROOT));
             }
-            sb.append(' ').append(stack.getId().toString().toLowerCase(Locale.ROOT));
-            sb.append(' ').append(stack.getId().getPath().toLowerCase(Locale.ROOT));
+            sb.append(' ').append(stack.id.toString().toLowerCase(Locale.ROOT));
+            sb.append(' ').append(stack.id.getPath().toLowerCase(Locale.ROOT));
         }
 
         private static String stackName(EmiStack stack) {

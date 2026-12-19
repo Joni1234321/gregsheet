@@ -44,15 +44,15 @@ public final class CoreCatalog {
                 String categoryName,
                 Supplier<CoreModelNode> nodeSupplier
         ) {
-            String displayName = templateNode.getName();
+            String displayName = templateNode.name;
 
             List<String> inputNames = new ArrayList<>();
             List<ResourceLocation> inputIds = new ArrayList<>();
-            populateStackMetadata(templateNode.getInputs(), inputNames, inputIds);
+            populateStackMetadata(templateNode.inputs, inputNames, inputIds);
 
             List<String> outputNames = new ArrayList<>();
             List<ResourceLocation> outputIds = new ArrayList<>();
-            populateStackMetadata(templateNode.getOutputs(), outputNames, outputIds);
+            populateStackMetadata(templateNode.outputs, outputNames, outputIds);
             if (itemId != null) {
                 outputIds.add(itemId);
                 outputNames.add(displayName.toLowerCase(Locale.ROOT));
@@ -89,7 +89,7 @@ public final class CoreCatalog {
         private static void populateStackMetadata(List<CoreModelRecipe.Stack> stacks, List<String> names, List<ResourceLocation> ids) {
             for (CoreModelRecipe.Stack stack : stacks) {
                 if (stack == null) continue;
-                if (stack.getId() != null) ids.add(stack.getId());
+                if (stack.id != null) ids.add(stack.id);
                 if (stack.getDisplayName() != null && !stack.getDisplayName().isEmpty()) {
                     names.add(stack.getDisplayName().toLowerCase(Locale.ROOT));
                 }
@@ -203,7 +203,7 @@ public final class CoreCatalog {
             Double prod = lookup(TURBINE_BASE_PRODUCTIONS, id);
             if (prod != null) return prod;
             CoreModelTypes.Voltage tier = getTurbineBaseTier(id);
-            return tier != null ? (double) (tier.getVoltage() * 2L) : null;
+            return tier != null ? (double) (tier.voltage * 2L) : null;
         }
 
         /** Tries the machine, the recipe type, then each workstation; HV if none is known. */
@@ -231,7 +231,7 @@ public final class CoreCatalog {
                 Double p = getTurbineBaseProduction(id);
                 return p != null && p > 0 ? p : null;
             });
-            return prod != null ? prod : (double) (getTurbineBaseTier(node).getVoltage() * 2L);
+            return prod != null ? prod : (double) (getTurbineBaseTier(node).voltage * 2L);
         }
 
         public static boolean requiresMinimumBaseTier(ResourceLocation turbineId) {
@@ -242,7 +242,7 @@ public final class CoreCatalog {
 
     /** A machine's hardware setup (tier, overclock, parallel, addons...), copied onto other recipes. */
     public static class Template {
-        private final String displayName;
+        public final String displayName;
         private final ResourceLocation machineId;
         private final CoreModelTypes.Voltage voltageTier;
         private final CoreModelTypes.Overclock overclockMode;
@@ -268,7 +268,7 @@ public final class CoreCatalog {
         public static Template fromNode(CoreModelNode node) {
             Template template = new Template(null, node.getMachineDisplayName(), node.getMachineIcon(), node.getTargetTier(),
                     node.getOverclockMode(), node.getParallel(), node.getSteamMode(), node.isMultiblock());
-            template.properties.copyFrom(node.getProperties());
+            template.properties.copyFrom(node.properties);
             template.addons.addAll(node.getAddons());
             return template;
         }
@@ -276,23 +276,19 @@ public final class CoreCatalog {
         public CoreModelNode applyToRecipe(CoreModelNode recipeTemplateNode, double posX, double posY) {
             if (recipeTemplateNode == null) return null;
             CoreModelNode node = recipeTemplateNode.copy();
-            node.setId(UUID.randomUUID().toString());
-            node.setPosX(posX);
-            node.setPosY(posY);
+            node.id = UUID.randomUUID().toString();
+            node.posX = posX;
+            node.posY = posY;
             if (machineId != null) node.setMachineIcon(machineId);
             node.setTargetTier(voltageTier);
             node.setOverclockMode(overclockMode);
             node.setParallel(parallelLimit);
             node.setSteamMode(steamMode);
             node.setMultiblock(isMultiblock);
-            node.getProperties().copyFrom(properties);
+            node.properties.copyFrom(properties);
             node.getAddons().clear();
             node.getAddons().addAll(addons);
             return node;
-        }
-
-        public String getDisplayName() {
-            return displayName;
         }
 
         public String getHardwareSummary() {
@@ -303,7 +299,7 @@ public final class CoreCatalog {
             if (isMultiblock) parts.add("Multiblock");
             if (steamMode != CoreModelTypes.SteamMode.NONE) parts.add(steamMode.name());
             for (CoreCatalogAddon addon : addons) {
-                if (addon != null && addon.getCategory() == CoreCatalogAddon.Category.COIL) parts.add(addon.getName());
+                if (addon != null && addon.category == CoreCatalogAddon.Category.COIL) parts.add(addon.getName());
             }
             return String.join(" / ", parts);
         }

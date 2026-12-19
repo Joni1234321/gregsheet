@@ -36,20 +36,20 @@ public final class ClientGuiPages {
         if (hover) graphics.renderOutline(x - 1, y, w + 2, 12, ClientGui.Theme.HOVER_LINE);
     }
 
-    private static void renderTierTooltip(GuiGraphics graphics, Font font, CoreStoragePages.Page page, int mouseX, int mouseY, ClientGui.ScreenContext screen) {
-        CoreModelTypes.Voltage tier = page.getDefaultVoltageTier();
-        String tierText = tier != null ? tier.getFormatCode() + tier.getName() : "§bAuto";
+    private static void renderTierTooltip(GuiGraphics graphics, Font font, CoreStoragePages.Page page, int mouseX, int mouseY, ClientGuiScreen screen) {
+        CoreModelTypes.Voltage tier = page.defaultVoltageTier;
+        String tierText = tier != null ? tier.formatCode + tier.name : "§bAuto";
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, List.of(
                 Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_title", tierText),
                 Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_cycle"),
                 Component.translatable("gui.gtcalcboard.page_settings.badge_tooltip_settings")),
-                mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
+                mouseX, mouseY, screen.width, screen.height);
     }
 
-    private static void cycleTier(ClientGui.ScreenContext screen, CoreStoragePages.Page page, boolean forward) {
+    private static void cycleTier(ClientGuiScreen screen, CoreStoragePages.Page page, boolean forward) {
         page.cycleVoltageTier(forward);
         CoreStorage.getInstance().saveForCurrentContext();
-        screen.rebuildBoardWidgets();
+        screen.rebuildWidgets();
     }
 
     /** The page list drawer: a folder tree with search, multi-select, drag and drop, and a right-click menu. */
@@ -103,11 +103,11 @@ public final class ClientGuiPages {
             }
         }
 
-        private final ClientGui.ScreenContext screen;
+        private final ClientGuiScreen screen;
         private final Set<String> collapsedFolders;
         private final Set<String> selectedPageIds = new LinkedHashSet<>();
         private final Set<String> selectedFolderPaths = new LinkedHashSet<>();
-        private boolean open = false;
+        public boolean open = false;
         private EditBox searchBox;
         private double scrollY = 0;
         private double maxScrollY = 0;
@@ -132,18 +132,14 @@ public final class ClientGuiPages {
         private boolean isDragging = false;
         private CoreStoragePages.Page hoveredBadgePage = null;
 
-        public Browser(ClientGui.ScreenContext screen) {
+        public Browser(ClientGuiScreen screen) {
             this.screen = screen;
             this.collapsedFolders = CoreStorage.getInstance().getCollapsedFolders();
         }
 
-        public boolean isOpen() {
-            return open;
-        }
-
         public boolean isMouseOver(double mouseX, double mouseY) {
             int topY = screen.getHeaderBottomY();
-            return open && hit(mouseX, mouseY, DRAWER_X, topY, DRAWER_WIDTH, screen.getScreenHeight() - topY - 4);
+            return open && hit(mouseX, mouseY, DRAWER_X, topY, DRAWER_WIDTH, screen.height - topY - 4);
         }
 
         public void setOpen(boolean open) {
@@ -156,9 +152,9 @@ public final class ClientGuiPages {
                 searchBox.setHint(hint);
                 searchBox.setMaxLength(64);
                 searchBox.setResponder(query -> scrollY = 0);
-                screen.getFavoritesDockWidget().setExpanded(false);
-                screen.getFavoritesDockWidget().closeFlyout();
-                ClientTutorial.getInstance().onFolderBrowserOpened();
+                screen.favoritesDockWidget.setExpanded(false);
+                screen.favoritesDockWidget.closeFlyout();
+                ClientTutorial.INSTANCE.onFolderBrowserOpened();
             } else {
                 searchBox = null;
                 promptBox = null;
@@ -188,7 +184,7 @@ public final class ClientGuiPages {
         public void onPageDeleted(String pageId) {
             if (pageId == null) return;
             selectedPageIds.remove(pageId);
-            if (contextPage != null && pageId.equals(contextPage.getId())) {
+            if (contextPage != null && pageId.equals(contextPage.id)) {
                 contextPage = null;
                 contextPageIndex = -1;
             }
@@ -221,7 +217,7 @@ public final class ClientGuiPages {
         }
 
         private int promptY() {
-            return (screen.getScreenHeight() - 70) / 2;
+            return (screen.height - 70) / 2;
         }
 
         private int menuX() {
@@ -229,7 +225,7 @@ public final class ClientGuiPages {
         }
 
         private int menuY(int menuH) {
-            return Math.min(contextMenuY, screen.getScreenHeight() - menuH - 10);
+            return Math.min(contextMenuY, screen.height - menuH - 10);
         }
 
         private static int pageBadgeWidth(Font font, CoreModelTypes.Voltage tier) {
@@ -240,13 +236,13 @@ public final class ClientGuiPages {
 
         private static FolderTreeNode buildFolderTree(String query) {
             FolderTreeNode root = new FolderTreeNode("", "", 0);
-            List<CoreStoragePages.Page> pages = CoreStorage.getInstance().getPages();
+            List<CoreStoragePages.Page> pages = CoreStorage.getInstance().pageManager.getPages();
             for (int i = 0; i < pages.size(); i++) {
                 CoreStoragePages.Page p = pages.get(i);
                 String f = p.isModuleSubPage()
                         ? "📦 " + Component.translatable("gui.gtcalcboard.subpage.module_section").getString()
-                        : (p.getFolderPath() != null ? p.getFolderPath().trim() : "");
-                if (!query.isEmpty() && !p.getName().toLowerCase().contains(query) && !f.toLowerCase().contains(query)) continue;
+                        : (p.folderPath != null ? p.folderPath.trim() : "");
+                if (!query.isEmpty() && !p.name.toLowerCase().contains(query) && !f.toLowerCase().contains(query)) continue;
                 FolderTreeNode node = root;
                 if (!f.isEmpty()) {
                     String path = "";
@@ -295,7 +291,7 @@ public final class ClientGuiPages {
         }
 
         private static TreeItemRef ref(Row row) {
-            return row.page() == null ? new TreeItemRef(true, row.node().folderPath) : new TreeItemRef(false, row.page().page().getId());
+            return row.page() == null ? new TreeItemRef(true, row.node().folderPath) : new TreeItemRef(false, row.page().page().id);
         }
 
         private void addToSelection(TreeItemRef ref) {
@@ -325,14 +321,14 @@ public final class ClientGuiPages {
         }
 
         private List<CoreStoragePages.Page> selectedPages() {
-            return CoreStorage.getInstance().getPages().stream().filter(p -> selectedPageIds.contains(p.getId())).toList();
+            return CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> selectedPageIds.contains(p.id)).toList();
         }
 
         /** Pins all selected pages, or unpins them all if any is pinned. */
         private void togglePinOfSelection() {
             List<CoreStoragePages.Page> pages = selectedPages();
-            boolean pin = pages.stream().noneMatch(CoreStoragePages.Page::isPinned);
-            pages.forEach(p -> p.setPinned(pin));
+            boolean pin = pages.stream().noneMatch(p -> p.isPinned);
+            pages.forEach(p -> p.isPinned = pin);
         }
 
         // ---------------------------------------------------------------- rendering
@@ -343,7 +339,7 @@ public final class ClientGuiPages {
 
             Font font = Minecraft.getInstance().font;
             int topY = top();
-            int drawerH = screen.getScreenHeight() - topY - 4;
+            int drawerH = screen.height - topY - 4;
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 400.0f);
@@ -396,8 +392,8 @@ public final class ClientGuiPages {
             graphics.renderOutline(listX, listY, listW, listH, 0xFF222733);
             ClientGui.Scissor.enableScissor(graphics, listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
 
-            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
-            String activePageId = active != null ? active.getId() : "";
+            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
+            String activePageId = active != null ? active.id : "";
             String query = searchQuery();
             List<Row> rows = new ArrayList<>();
             int contentH = addRows(buildFolderTree(query), query, rows, 0);
@@ -410,7 +406,7 @@ public final class ClientGuiPages {
                 }
             }
             maxScrollY = Math.max(0, contentH + 4 - listH);
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
         }
 
         private void renderFolderRow(GuiGraphics graphics, Font font, FolderTreeNode node, int listX, int listW, int y, int mouseX, int mouseY) {
@@ -426,8 +422,8 @@ public final class ClientGuiPages {
 
         private void renderPageRow(GuiGraphics graphics, Font font, CoreStoragePages.Page page, int depth, String activePageId,
                                    int listX, int listW, int y, int mouseX, int mouseY) {
-            boolean isActive = activePageId != null && activePageId.equals(page.getId());
-            boolean selected = selectedPageIds.contains(page.getId());
+            boolean isActive = activePageId != null && activePageId.equals(page.id);
+            boolean selected = selectedPageIds.contains(page.id);
             int indent = depth * 10 + 6;
 
             boolean hover = hit(mouseX, mouseY, listX + 2, y, listW - 4, ITEM_HEIGHT);
@@ -437,7 +433,7 @@ public final class ClientGuiPages {
             if (border != 0) graphics.renderOutline(listX + 2, y, listW - 4, ITEM_HEIGHT, border);
 
             boolean pinHover = hit(mouseX, mouseY, listX + indent, y + 3, 10, 12);
-            graphics.drawString(font, page.isPinned() ? "§e★" : (pinHover ? "§7★" : "§8·"), listX + indent, y + 5, 0xFFFFFFFF, false);
+            graphics.drawString(font, page.isPinned ? "§e★" : (pinHover ? "§7★" : "§8·"), listX + indent, y + 5, 0xFFFFFFFF, false);
 
             ItemStack icon = page.getEffectiveRepresentativeIcon();
             if (!icon.isEmpty()) {
@@ -446,18 +442,18 @@ public final class ClientGuiPages {
                 graphics.drawString(font, "§7▪", listX + indent + 12, y + 5, 0xFFFFFFFF, false);
             }
 
-            CoreModelTypes.Voltage tier = page.getDefaultVoltageTier();
+            CoreModelTypes.Voltage tier = page.defaultVoltageTier;
             int badgeW = pageBadgeWidth(font, tier);
             int badgeX = listX + listW - 6 - badgeW;
             boolean badgeHover = hit(mouseX, mouseY, badgeX, y + 4, badgeW, 12);
             drawTierBadge(graphics, font, tier, badgeX, y + 4, badgeW, badgeHover);
             if (badgeHover) hoveredBadgePage = page;
 
-            boolean isAe2 = CompatAe2.Patterns.getInstance().isPageBound(page.getId());
+            boolean isAe2 = CompatAe2.Patterns.getInstance().isPageBound(page.id);
             String nameColor = selected ? "§b" : (isActive ? "§a" : (isAe2 ? "§b" : "§f"));
             int nameX = listX + indent + 30;
-            String prefixTag = isAe2 && !page.getName().startsWith("[AE2]") ? "§b[AE2] " : "";
-            String trimmedName = font.plainSubstrByWidth(prefixTag + page.getName(), Math.max(10, badgeX - nameX - 4));
+            String prefixTag = isAe2 && !page.name.startsWith("[AE2]") ? "§b[AE2] " : "";
+            String trimmedName = font.plainSubstrByWidth(prefixTag + page.name, Math.max(10, badgeX - nameX - 4));
             graphics.drawString(font, nameColor + trimmedName, nameX, y + 6, 0xFFFFFFFF, false);
         }
 
@@ -465,8 +461,8 @@ public final class ClientGuiPages {
             if (!isDragging || (draggingPage == null && draggingFolder == null)) return;
             int total = selectedFolderPaths.size() + selectedPageIds.size();
             boolean folder = draggingFolder != null;
-            String name = folder ? draggingFolder.substring(draggingFolder.lastIndexOf('/') + 1) : draggingPage.getName();
-            boolean multi = total > 1 && (folder ? selectedFolderPaths.contains(draggingFolder) : selectedPageIds.contains(draggingPage.getId()));
+            String name = folder ? draggingFolder.substring(draggingFolder.lastIndexOf('/') + 1) : draggingPage.name;
+            boolean multi = total > 1 && (folder ? selectedFolderPaths.contains(draggingFolder) : selectedPageIds.contains(draggingPage.id));
             String ghostText = multi
                     ? (folder ? "§b≡ " : "§b▪ ") + Component.translatable("gui.gtcalcboard.browser.drag_multiple_ghost",
                             name, String.valueOf(total - 1), String.valueOf(total)).getString()
@@ -495,7 +491,7 @@ public final class ClientGuiPages {
 
         private void renderPrompt(GuiGraphics graphics, Font font, int mouseX, int mouseY, float partialTicks) {
             if (promptMode == PromptMode.NONE) return;
-            graphics.fill(DRAWER_X, top(), DRAWER_X + DRAWER_WIDTH, screen.getScreenHeight() - 4, 0xAA000000);
+            graphics.fill(DRAWER_X, top(), DRAWER_X + DRAWER_WIDTH, screen.height - 4, 0xAA000000);
 
             int px = promptX();
             int py = promptY();
@@ -538,36 +534,36 @@ public final class ClientGuiPages {
             if (totalSelected > 1) {
                 if (!selectedPageIds.isEmpty()) {
                     List<CoreStoragePages.Page> pages = selectedPages();
-                    boolean anyPinned = pages.stream().anyMatch(CoreStoragePages.Page::isPinned);
+                    boolean anyPinned = pages.stream().anyMatch(p -> p.isPinned);
                     addItem(items, label("§e★ ", anyPinned ? "gui.gtcalcboard.browser.unpin_multiple_pages" : "gui.gtcalcboard.browser.pin_multiple_pages",
                             String.valueOf(pages.size())), this::togglePinOfSelection);
                 }
                 addItem(items, label("§c✕ ", "gui.gtcalcboard.browser.delete_multiple_pages", String.valueOf(totalSelected)), this::deleteSelectedItems);
             } else if (contextPage != null) {
-                addItem(items, label("§e★ ", contextPage.isPinned() ? "gui.gtcalcboard.browser.unpin" : "gui.gtcalcboard.browser.pin"),
-                        () -> contextPage.setPinned(!contextPage.isPinned()));
+                addItem(items, label("§e★ ", contextPage.isPinned ? "gui.gtcalcboard.browser.unpin" : "gui.gtcalcboard.browser.pin"),
+                        () -> contextPage.isPinned = !contextPage.isPinned);
                 addItem(items, label("§f✎ ", "gui.gtcalcboard.browser.rename_page"), () -> {
                     promptTargetPage = contextPage;
-                    openPrompt(PromptMode.RENAME_PAGE, contextPage.getName());
+                    openPrompt(PromptMode.RENAME_PAGE, contextPage.name);
                 });
                 addItem(items, label("§b⚡ ", "gui.gtcalcboard.browser.clone_recipe"), () -> {
-                    screen.openTemplateCloneDialog(contextPage);
+                    screen.dialogManager.openTemplateCloneDialog(contextPage);
                     setOpen(false);
                 });
                 addItem(items, label("§6⚙ ", "gui.gtcalcboard.browser.page_settings"), () -> {
-                    screen.openPage(contextPage.getId());
-                    screen.openPageSettingsDialog(contextPage);
+                    screen.openPage(contextPage.id);
+                    screen.dialogManager.openPageSettingsDialog(contextPage);
                     setOpen(false);
                 });
                 addItem(items, label("§c✕ ", "gui.gtcalcboard.browser.delete_page"),
-                        () -> screen.openDeletePageDialog(contextPageIndex, contextPage.getName()));
+                        () -> screen.dialogManager.openDeletePageDialog(contextPageIndex, contextPage.name));
             } else if (contextFolder != null && !contextFolder.isEmpty()) {
                 addItem(items, label("§e≡ ", "gui.gtcalcboard.browser.new_subfolder"), () -> {
                     promptTargetFolder = contextFolder;
                     openPrompt(PromptMode.NEW_SUBFOLDER, "New Subfolder");
                 });
                 addItem(items, label("§6» ", "gui.gtcalcboard.browser.export_folder"), () -> {
-                    screen.openExportFolderDialog(contextFolder);
+                    screen.dialogManager.openExportFolderDialog(contextFolder);
                     setOpen(false);
                 });
                 addItem(items, label("§f✎ ", "gui.gtcalcboard.browser.rename_folder"), () -> {
@@ -575,7 +571,7 @@ public final class ClientGuiPages {
                     openPrompt(PromptMode.RENAME_FOLDER, contextFolder);
                 });
                 addItem(items, label("§c✕ ", "gui.gtcalcboard.browser.delete_folder"), () -> {
-                    CoreStorage.getInstance().deleteFolder(contextFolder);
+                    CoreStorage.getInstance().pageManager.deleteFolder(contextFolder);
                     selectedFolderPaths.remove(contextFolder);
                 });
             }
@@ -583,9 +579,9 @@ public final class ClientGuiPages {
         }
 
         private void deleteSelectedItems() {
-            for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().deleteFolder(f);
+            for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().pageManager.deleteFolder(f);
             if (!selectedPageIds.isEmpty()) {
-                screen.openDeleteMultiplePagesDialog(new ArrayList<>(selectedPageIds));
+                screen.dialogManager.openDeleteMultiplePagesDialog(new ArrayList<>(selectedPageIds));
                 selectedPageIds.clear();
             }
             selectedFolderPaths.clear();
@@ -620,7 +616,7 @@ public final class ClientGuiPages {
                 switch (promptMode) {
                     case NEW_FOLDER -> createFolder(val);
                     case NEW_SUBFOLDER -> createFolder(promptTargetFolder.isEmpty() ? val : promptTargetFolder + "/" + val);
-                    case RENAME_FOLDER -> CoreStorage.getInstance().renameFolder(promptTargetFolder, val);
+                    case RENAME_FOLDER -> CoreStorage.getInstance().pageManager.renameFolder(promptTargetFolder, val);
                     case RENAME_PAGE -> {
                         if (promptTargetPage != null) promptTargetPage.setName(val);
                     }
@@ -634,9 +630,9 @@ public final class ClientGuiPages {
         /** A folder only exists while it holds a page, so a new folder starts with one. */
         private void createFolder(String folderName) {
             CoreStorage storage = CoreStorage.getInstance();
-            storage.notifyFolderCreated(folderName);
-            storage.addPage("Page " + (storage.getPages().size() + 1), folderName);
-            screen.rebuildBoardWidgets();
+            storage.pageManager.notifyFolderCreated(folderName);
+            storage.pageManager.addPage("Page " + (storage.pageManager.getPages().size() + 1), folderName);
+            screen.rebuildWidgets();
         }
 
         // ---------------------------------------------------------------- mouse and keys
@@ -692,7 +688,7 @@ public final class ClientGuiPages {
             }
 
             int listX = DRAWER_X + 6;
-            if (hit(mouseX, mouseY, listX, top() + 44, DRAWER_WIDTH - 12, screen.getScreenHeight() - top() - 54)) {
+            if (hit(mouseX, mouseY, listX, top() + 44, DRAWER_WIDTH - 12, screen.height - top() - 54)) {
                 Row row = rowAt(mouseY);
                 if (row != null && row.page() == null) {
                     handleFolderClick(row.node(), listX, mouseX, mouseY, button);
@@ -709,12 +705,12 @@ public final class ClientGuiPages {
             if (hit(mouseX, mouseY, CLOSE_X, btnY, 14, 14)) {
                 setOpen(false);
             } else if (hit(mouseX, mouseY, IMPORT_X, btnY, 20, 14)) {
-                screen.openImportFolderDialog();
+                screen.dialogManager.openImportFolderDialog();
                 setOpen(false);
                 click();
             } else if (hit(mouseX, mouseY, ADD_PAGE_X, btnY, 20, 14)) {
-                CoreStorage.getInstance().addPage("Page " + (CoreStorage.getInstance().getPages().size() + 1));
-                screen.rebuildBoardWidgets();
+                CoreStorage.getInstance().pageManager.addPage("Page " + (CoreStorage.getInstance().pageManager.getPages().size() + 1));
+                screen.rebuildWidgets();
                 click();
             } else if (hit(mouseX, mouseY, ADD_FOLDER_X, btnY, 20, 14)) {
                 openPrompt(PromptMode.NEW_FOLDER, "New Folder");
@@ -763,25 +759,25 @@ public final class ClientGuiPages {
 
         private void handlePageClick(IndexedPage ip, int depth, int listX, double mouseX, double mouseY, int button) {
             CoreStoragePages.Page page = ip.page();
-            String pageId = page.getId();
+            String pageId = page.id;
             int indent = depth * 10 + 6;
             if (button == 0 && mouseX >= listX + indent && mouseX <= listX + indent + 10) {
                 if (selectedPageIds.contains(pageId) && selectedPageIds.size() > 1) {
                     togglePinOfSelection();
                 } else {
-                    page.setPinned(!page.isPinned());
+                    page.isPinned = !page.isPinned;
                 }
                 click();
                 return;
             }
 
-            int badgeW = pageBadgeWidth(Minecraft.getInstance().font, page.getDefaultVoltageTier());
+            int badgeW = pageBadgeWidth(Minecraft.getInstance().font, page.defaultVoltageTier);
             int badgeX = listX + DRAWER_WIDTH - 18 - badgeW;
             if (mouseX >= badgeX && mouseX <= badgeX + badgeW && (button == 0 || button == 1)) {
                 if (button == 0) {
                     cycleTier(screen, page, true);
                 } else {
-                    screen.openPageSettingsDialog(page);
+                    screen.dialogManager.openPageSettingsDialog(page);
                 }
                 click();
                 return;
@@ -828,19 +824,19 @@ public final class ClientGuiPages {
             if (wasInteracting && isDragging) {
                 Row row = rowAt(mouseY);
                 String target = row != null ? row.node().folderPath : "";
-                boolean draggingSelection = draggingFolder != null ? selectedFolderPaths.contains(draggingFolder) : selectedPageIds.contains(draggingPage.getId());
+                boolean draggingSelection = draggingFolder != null ? selectedFolderPaths.contains(draggingFolder) : selectedPageIds.contains(draggingPage.id);
                 if (totalSelected > 1 && draggingSelection) {
-                    for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().moveFolder(f, target);
+                    for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().pageManager.moveFolder(f, target);
                     selectedPages().forEach(p -> p.setFolderPath(target));
                 } else if (draggingFolder != null) {
-                    CoreStorage.getInstance().moveFolder(draggingFolder, target);
+                    CoreStorage.getInstance().pageManager.moveFolder(draggingFolder, target);
                 } else {
                     draggingPage.setFolderPath(target);
                 }
                 click();
             } else if (wasInteracting && totalSelected > 1 && !Screen.hasControlDown() && !Screen.hasShiftDown()) {
                 // A plain click on part of a multi-selection selects just that item once the mouse is released.
-                selectOnly(draggingFolder != null ? new TreeItemRef(true, draggingFolder) : new TreeItemRef(false, draggingPage.getId()));
+                selectOnly(draggingFolder != null ? new TreeItemRef(true, draggingFolder) : new TreeItemRef(false, draggingPage.id));
             }
             draggingFolder = null;
             draggingPage = null;
@@ -850,7 +846,7 @@ public final class ClientGuiPages {
 
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!open || mouseX < DRAWER_X || mouseX > DRAWER_X + DRAWER_WIDTH) return false;
-            if (mouseY < screen.getHeaderBottomY() || mouseY > screen.getScreenHeight() - 4) return false;
+            if (mouseY < screen.getHeaderBottomY() || mouseY > screen.height - 4) return false;
             if (hoveredBadgePage != null) {
                 cycleTier(screen, hoveredBadgePage, delta > 0);
                 click();
@@ -920,12 +916,12 @@ public final class ClientGuiPages {
         /** One tab as laid out this frame; x is before horizontal scrolling. */
         private record Tab(int index, String name, String prefix, CoreModelTypes.Voltage tier, boolean active, int x, int w) {}
 
-        private final ClientGui.ScreenContext screen;
+        private final ClientGuiScreen screen;
         private int addPinsButtonX = 0;
         private int addPinsButtonWidth = 0;
 
         private int editingPageIndex = -1;
-        private EditBox renameBox = null;
+        public EditBox renameBox = null;
 
         private double scrollX = 0;
         private double maxScrollX = 0;
@@ -936,32 +932,32 @@ public final class ClientGuiPages {
         private long lastClickTime = 0;
         private int lastClickedTabIdx = -1;
 
-        public Tabs(ClientGui.ScreenContext screen) {
+        public Tabs(ClientGuiScreen screen) {
             this.screen = screen;
         }
 
         private int activeIndex() {
-            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
+            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
             if (active == null) return 0;
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().getOpenPages();
+            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             for (int i = 0; i < open.size(); i++) {
-                if (open.get(i).getId().equals(active.getId())) return i;
+                if (open.get(i).id.equals(active.id)) return i;
             }
             return 0;
         }
 
         /** With no open pages a single placeholder tab "Page 1" is shown. */
         private List<Tab> layoutTabs(Font font) {
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().getOpenPages();
+            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             int activeIdx = activeIndex();
             int count = Math.max(1, open.size());
             List<Tab> tabs = new ArrayList<>();
             int x = screen.getDynamicLeftMargin();
             for (int i = 0; i < count; i++) {
                 CoreStoragePages.Page page = i < open.size() ? open.get(i) : null;
-                String name = page != null ? page.getName() : "Page 1";
+                String name = page != null ? page.name : "Page 1";
                 String prefix = page != null ? tabPrefix(page, i == activeIdx) : "";
-                CoreModelTypes.Voltage tier = page != null ? page.getDefaultVoltageTier() : null;
+                CoreModelTypes.Voltage tier = page != null ? page.defaultVoltageTier : null;
                 int w = font.width(prefix + name) + badgeWidth(font, tier) + 4 + (count > 1 ? 26 : 16);
                 tabs.add(new Tab(i, name, prefix, tier, i == activeIdx, x, w));
                 x += w + 3;
@@ -976,13 +972,13 @@ public final class ClientGuiPages {
         }
 
         private void updateScroll(List<Tab> tabs) {
-            maxScrollX = Math.max(0, endX(tabs) + 16 - screen.getScreenWidth());
+            maxScrollX = Math.max(0, endX(tabs) + 16 - screen.width);
             scrollX = Math.max(0, Math.min(maxScrollX, scrollX));
         }
 
         private static String tabPrefix(CoreStoragePages.Page page, boolean active) {
-            if (CompatAe2.Patterns.getInstance().isPageBound(page.getId())) return page.isPinned() ? "§b⚡§e★ " : "§b⚡ ";
-            if (page.isPinned()) return active ? "§a★ " : "§e★ ";
+            if (CompatAe2.Patterns.getInstance().isPageBound(page.id)) return page.isPinned ? "§b⚡§e★ " : "§b⚡ ";
+            if (page.isPinned) return active ? "§a★ " : "§e★ ";
             return "";
         }
 
@@ -1000,9 +996,9 @@ public final class ClientGuiPages {
 
         /** A module page whose parent is gone is cleaned up instead of being shown. */
         private boolean cleanUpOrphan(CoreStoragePages.Page page) {
-            if (!page.getParentPageId().isEmpty() && CoreStorage.PageRegistry.resolvePage(page.getParentPageId()) != null) return false;
-            CoreStorage.getInstance().cleanupOrphanSubpages();
-            screen.rebuildBoardWidgets();
+            if (!page.parentPageId.isEmpty() && CoreStorage.PageRegistry.resolvePage(page.parentPageId) != null) return false;
+            CoreStorage.getInstance().pageManager.cleanupOrphanSubpages();
+            screen.rebuildWidgets();
             return true;
         }
 
@@ -1010,7 +1006,7 @@ public final class ClientGuiPages {
             Font font = Minecraft.getInstance().font;
             int tabY = screen.getPageTabY();
 
-            CoreStoragePages.Page activePage = CoreStorage.getInstance().getActivePage();
+            CoreStoragePages.Page activePage = CoreStorage.getInstance().pageManager.getActivePage();
             if (activePage != null && activePage.isModuleSubPage()) {
                 if (!cleanUpOrphan(activePage)) renderBreadcrumbBar(graphics, font, activePage, mouseX, mouseY, tabY);
                 return;
@@ -1026,7 +1022,7 @@ public final class ClientGuiPages {
             graphics.pose().translate(0, 0, 300.0f);
             RenderSystem.disableDepthTest();
             ClientGui.Scissor.enableScissor(graphics, hasLeftBtn ? leftMargin + NAV_W + 2 : leftMargin - 2, tabY - 2,
-                    hasRightBtn ? screen.getScreenWidth() - NAV_W - 2 : screen.getScreenWidth(), tabY + TAB_HEIGHT + 4);
+                    hasRightBtn ? screen.width - NAV_W - 2 : screen.width, tabY + TAB_HEIGHT + 4);
 
             graphics.pose().pushPose();
             graphics.pose().translate((float) -scrollX, 0, 0);
@@ -1038,10 +1034,10 @@ public final class ClientGuiPages {
             graphics.fill(addX, tabY, addX + 18, tabY + TAB_HEIGHT, addHover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
             graphics.drawCenteredString(font, "+", addX + 9, tabY + 5, addHover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
             graphics.pose().popPose();
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
 
             if (hasLeftBtn) renderNavButton(graphics, font, leftMargin, tabY, mouseX, mouseY, "«");
-            if (hasRightBtn) renderNavButton(graphics, font, screen.getScreenWidth() - NAV_W - 2, tabY, mouseX, mouseY, "»");
+            if (hasRightBtn) renderNavButton(graphics, font, screen.width - NAV_W - 2, tabY, mouseX, mouseY, "»");
             graphics.pose().popPose();
         }
 
@@ -1094,7 +1090,7 @@ public final class ClientGuiPages {
                 return false;
             }
 
-            CoreStoragePages.Page activePage = CoreStorage.getInstance().getActivePage();
+            CoreStoragePages.Page activePage = CoreStorage.getInstance().pageManager.getActivePage();
             if (activePage != null && activePage.isModuleSubPage()) {
                 return cleanUpOrphan(activePage) || handleBreadcrumbClick(activePage, mouseX, mouseY, button, tabY);
             }
@@ -1106,7 +1102,7 @@ public final class ClientGuiPages {
 
             if (button == 0 && maxScrollX > 0) {
                 boolean left = scrollX > 1 && mouseX <= leftMargin + NAV_W + 2;
-                boolean right = scrollX < maxScrollX - 1 && mouseX >= screen.getScreenWidth() - NAV_W - 4 && mouseX <= screen.getScreenWidth();
+                boolean right = scrollX < maxScrollX - 1 && mouseX >= screen.width - NAV_W - 4 && mouseX <= screen.width;
                 if (left || right) {
                     commitRename();
                     scrollX = left ? Math.max(0, scrollX - 80) : Math.min(maxScrollX, scrollX + 80);
@@ -1140,7 +1136,7 @@ public final class ClientGuiPages {
 
         private boolean handleTabClick(Font font, Tab tab, int count, int button, double virtualMouseX, double mouseY, int tabY) {
             int index = tab.index();
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().getOpenPages();
+            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             boolean closeClicked = open.size() > 1 && button == 0
                     && virtualMouseX >= tab.x() + tab.w() - 14 && virtualMouseX <= tab.x() + tab.w() - 2;
             if (closeClicked || button == 2) return handleCloseTabClick(index, tab.name());
@@ -1152,7 +1148,7 @@ public final class ClientGuiPages {
                     cycleTier(screen, page, true);
                 } else {
                     performTabSwitch(index);
-                    screen.openPageSettingsDialog(page);
+                    screen.dialogManager.openPageSettingsDialog(page);
                 }
                 click();
                 return true;
@@ -1160,11 +1156,11 @@ public final class ClientGuiPages {
 
             if (button == 1 && page != null) {
                 if (Screen.hasShiftDown()) {
-                    screen.openTemplateCloneDialog(page);
+                    screen.dialogManager.openTemplateCloneDialog(page);
                     return true;
                 }
                 performTabSwitch(index);
-                screen.openPageSettingsDialog(page);
+                screen.dialogManager.openPageSettingsDialog(page);
                 click();
                 return true;
             }
@@ -1186,57 +1182,57 @@ public final class ClientGuiPages {
         /** Closes the page tab in use, as its x does (Ctrl+W). The last open tab stays. */
         public boolean closeActiveTab() {
             CoreStorage bm = CoreStorage.getInstance();
-            List<CoreStoragePages.Page> open = bm.getOpenPages();
-            int index = open.indexOf(bm.getActivePage());
+            List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
+            int index = open.indexOf(bm.pageManager.getActivePage());
             if (index < 0 || open.size() < 2) return false;
-            return handleCloseTabClick(index, open.get(index).getName());
+            return handleCloseTabClick(index, open.get(index).name);
         }
 
         private boolean handleCloseTabClick(int index, String pageName) {
             commitRename();
             CoreStorage bm = CoreStorage.getInstance();
-            List<CoreStoragePages.Page> open = bm.getOpenPages();
+            List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
             if (index >= open.size()) return false;
             CoreStoragePages.Page target = open.get(index);
 
             if (Screen.hasShiftDown()) {
-                int actualPageIndex = bm.getPages().indexOf(target);
-                if (actualPageIndex >= 0) screen.openDeletePageDialog(actualPageIndex, pageName);
+                int actualPageIndex = bm.pageManager.getPages().indexOf(target);
+                if (actualPageIndex >= 0) screen.dialogManager.openDeletePageDialog(actualPageIndex, pageName);
                 return true;
             }
 
             resetCanvasInteraction();
-            bm.closeTab(target.getId());
-            applyView(bm.getActivePage());
-            screen.rebuildBoardWidgets();
+            bm.pageManager.closeTab(target.id);
+            applyView(bm.pageManager.getActivePage());
+            screen.rebuildWidgets();
             click();
             return true;
         }
 
         private void applyView(CoreStoragePages.Page page) {
             if (page == null) return;
-            screen.setPanX(page.getPanX());
-            screen.setPanY(page.getPanY());
-            screen.setZoom(page.getZoom());
+            screen.setPanX(page.panX);
+            screen.setPanY(page.panY);
+            screen.setZoom(page.zoom);
         }
 
         private void resetCanvasInteraction() {
-            screen.getCanvasHandler().getStateMachine().returnToIdle();
-            screen.getCanvasHandler().getWireHandler().cancelWireDrag();
+            screen.canvasHandler.stateMachine.returnToIdle();
+            screen.canvasHandler.ctx.wires.cancelWireDrag();
         }
 
         private boolean performTabSwitch(int index) {
             resetCanvasInteraction();
-            if (ClientTutorial.getInstance().isActive() && index != activeIndex()) {
-                screen.openTutorialExitDialog(index);
+            if (ClientTutorial.INSTANCE.active && index != activeIndex()) {
+                screen.dialogManager.openTutorialExitDialog(index);
                 return true;
             }
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().getOpenPages();
+            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             if (index < open.size()) {
                 CoreStoragePages.Page target = open.get(index);
-                CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
-                if (active == null || !target.getId().equals(active.getId())) {
-                    screen.openPage(target.getId());
+                CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
+                if (active == null || !target.id.equals(active.id)) {
+                    screen.openPage(target.id);
                     click();
                 }
             }
@@ -1247,15 +1243,15 @@ public final class ClientGuiPages {
             commitRename();
             resetCanvasInteraction();
             CoreStorage bm = CoreStorage.getInstance();
-            CoreStoragePages.Page cur = bm.getActivePage();
+            CoreStoragePages.Page cur = bm.pageManager.getActivePage();
             if (cur != null) {
-                cur.setPanX(screen.getPanX());
-                cur.setPanY(screen.getPanY());
-                cur.setZoom(screen.getZoom());
+                cur.panX = screen.panX;
+                cur.panY = screen.panY;
+                cur.setZoom(screen.zoom);
             }
-            bm.addPage("Page " + (bm.getPages().size() + 1));
-            applyView(bm.getActivePage());
-            screen.rebuildBoardWidgets();
+            bm.pageManager.addPage("Page " + (bm.pageManager.getPages().size() + 1));
+            applyView(bm.pageManager.getActivePage());
+            screen.rebuildWidgets();
             click();
             return true;
         }
@@ -1293,10 +1289,6 @@ public final class ClientGuiPages {
             return editingPageIndex >= 0 && renameBox != null;
         }
 
-        public EditBox getRenameBox() {
-            return renameBox;
-        }
-
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!isEditing()) return false;
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
@@ -1315,7 +1307,7 @@ public final class ClientGuiPages {
         }
 
         private void startRename(int index, String currentName, int x, int y, int width) {
-            screen.getPageBrowserDrawer().clearSearchFocus();
+            screen.pageBrowserDrawer.clearSearchFocus();
             editingPageIndex = index;
             renameBox = new EditBox(Minecraft.getInstance().font, x, y, Math.max(width, 70), 16, Component.literal(""));
             renameBox.setValue(currentName);
@@ -1331,13 +1323,13 @@ public final class ClientGuiPages {
 
             if (!newName.isEmpty()) {
                 CoreStorage bm = CoreStorage.getInstance();
-                List<CoreStoragePages.Page> open = bm.getOpenPages();
+                List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
                 if (pageIdx < open.size()) {
-                    int actualIndex = bm.getPages().indexOf(open.get(pageIdx));
-                    if (actualIndex >= 0) bm.renamePage(actualIndex, newName);
+                    int actualIndex = bm.pageManager.getPages().indexOf(open.get(pageIdx));
+                    if (actualIndex >= 0) bm.pageManager.renamePage(actualIndex, newName);
                 }
             }
-            screen.rebuildBoardWidgets();
+            screen.rebuildWidgets();
         }
 
         // ---------------------------------------------------------------- module page bar
@@ -1348,9 +1340,9 @@ public final class ClientGuiPages {
 
         private static String parentText(CoreStoragePages.Page activePage) {
             String name = "";
-            if (!activePage.getParentPageId().isEmpty()) {
-                CoreStoragePages.Page parent = CoreStorage.PageRegistry.resolvePage(activePage.getParentPageId());
-                if (parent != null) name = parent.getName();
+            if (!activePage.parentPageId.isEmpty()) {
+                CoreStoragePages.Page parent = CoreStorage.PageRegistry.resolvePage(activePage.parentPageId);
+                if (parent != null) name = parent.name;
             }
             return (name.isEmpty() ? "Main" : name) + "  >  ";
         }
@@ -1375,7 +1367,7 @@ public final class ClientGuiPages {
             graphics.drawString(font, parentText, curX, tabY + 5, parentHover ? 0xFF55FF88 : 0xFFAAAAAA, false);
 
             curX += parentW;
-            String modName = "📦 " + activePage.getName();
+            String modName = "📦 " + activePage.name;
             graphics.drawString(font, modName, curX, tabY + 5, 0xFFE0E7FF, false);
 
             String label = "⇄ " + Component.translatable("gui.gtcalcboard.menu.add_module_pins").getString();
@@ -1397,7 +1389,7 @@ public final class ClientGuiPages {
         private boolean handleBreadcrumbClick(CoreStoragePages.Page activePage, double mouseX, double mouseY, int button, int tabY) {
             if (button != 0) return false;
             if (isAddPinsButtonHovered(mouseX, mouseY, tabY)) {
-                screen.addMissingModulePins();
+                screen.actionHandler.addMissingModulePins();
                 click();
                 return true;
             }
@@ -1419,7 +1411,7 @@ public final class ClientGuiPages {
             if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return null;
             Font font = Minecraft.getInstance().font;
             List<Tab> tabs = layoutTabs(font);
-            List<CoreStoragePages.Page> open = CoreStorage.getInstance().getOpenPages();
+            List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             for (Tab tab : tabs) {
                 if (overBadge(font, tab, tabs.size(), mouseX + scrollX, mouseY, tabY)) {
                     return tab.index() < open.size() ? open.get(tab.index()) : null;

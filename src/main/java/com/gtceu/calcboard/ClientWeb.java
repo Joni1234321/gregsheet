@@ -46,13 +46,13 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class ClientWeb {
 
-    private static final ClientWeb INSTANCE = new ClientWeb();
+    public static final ClientWeb INSTANCE = new ClientWeb();
     private static final Gson GSON = new Gson();
     private static final String JSON = "application/json; charset=UTF-8";
 
     private HttpServer server;
-    private int boundPort = 0;
-    private volatile boolean running = false;
+    public int boundPort = 0;
+    public volatile boolean running = false;
     private ExecutorService executor;
     /** Needed for edits. Made new each time the server starts. */
     private volatile String editKey = "";
@@ -61,10 +61,6 @@ public final class ClientWeb {
     private static final int MAX_EDIT_BYTES = 64 * 1024;
 
     private ClientWeb() {}
-
-    public static ClientWeb getInstance() {
-        return INSTANCE;
-    }
 
     public synchronized void start() {
         int port = 8080;
@@ -109,11 +105,11 @@ public final class ClientWeb {
         server.createContext("/api/events", get(SyncBus::handleSseConnection));
         server.createContext("/api/icon/item", get(ex -> {
             Map<String, String> params = queryParams(ex);
-            sendIcon(ex, ClientWebIcons.DiskCache.getInstance().getOrRenderItemIconResult(params.get("id"), params.get("nbt")));
+            sendIcon(ex, ClientWebIcons.DiskCache.INSTANCE.getOrRenderItemIconResult(params.get("id"), params.get("nbt")));
         }));
         server.createContext("/api/icon/fluid", get(ex -> {
             Map<String, String> params = queryParams(ex);
-            sendIcon(ex, ClientWebIcons.DiskCache.getInstance().getOrRenderFluidIconResult(params.get("id"), parseTint(params.get("tint"))));
+            sendIcon(ex, ClientWebIcons.DiskCache.INSTANCE.getOrRenderFluidIconResult(params.get("id"), parseTint(params.get("tint"))));
         }));
         server.createContext("/api/status", get(ClientWeb::serveStatus));
         server.createContext("/api/session", get(ex -> {
@@ -145,14 +141,6 @@ public final class ClientWeb {
         }
         boundPort = 0;
         CalcBoard.LOGGER.info("[GTCalcBoard] Local Web Server stopped.");
-    }
-
-    public boolean isRunning() {
-        return running;
-    }
-
-    public int getPort() {
-        return boundPort;
     }
 
     public String getUrl() {
@@ -280,8 +268,8 @@ public final class ClientWeb {
         Map<String, String> params = queryParams(exchange);
         String pageId = params.get("pageId");
         CoreStorage bm = CoreStorage.getInstance();
-        CoreStoragePages.Page found = pageId != null && !pageId.isEmpty() ? bm.getPage(pageId).orElse(null)
-                : "true".equals(params.get("live")) ? bm.getActivePage() : null;
+        CoreStoragePages.Page found = pageId != null && !pageId.isEmpty() ? bm.pageManager.getPage(pageId).orElse(null)
+                : "true".equals(params.get("live")) ? bm.pageManager.getActivePage() : null;
         String json;
         try {
             // Drawing a board moves cards in shared machine panels, so it must not race the game.
@@ -295,18 +283,18 @@ public final class ClientWeb {
 
     private static void servePages(HttpExchange exchange) throws IOException {
         CoreStorage bm = CoreStorage.getInstance();
-        CoreStoragePages.Page active = bm.getActivePage();
-        String activeId = active != null ? active.getId() : "default";
+        CoreStoragePages.Page active = bm.pageManager.getActivePage();
+        String activeId = active != null ? active.id : "default";
 
         JsonArray pages = new JsonArray();
-        for (CoreStoragePages.Page p : bm.getPages()) {
+        for (CoreStoragePages.Page p : bm.pageManager.getPages()) {
             JsonObject o = new JsonObject();
-            o.addProperty("id", p.getId());
-            o.addProperty("title", p.getName());
-            o.addProperty("folder", p.getFolderPath());
-            o.addProperty("nodeCount", p.getGraph().getNodes().size());
-            o.addProperty("isActive", p.getId().equals(activeId));
-            o.addProperty("isPinned", p.isPinned());
+            o.addProperty("id", p.id);
+            o.addProperty("title", p.name);
+            o.addProperty("folder", p.folderPath);
+            o.addProperty("nodeCount", p.graph.getNodes().size());
+            o.addProperty("isActive", p.id.equals(activeId));
+            o.addProperty("isPinned", p.isPinned);
             o.addProperty("isModule", p.isModuleSubPage());
             pages.add(o);
         }
@@ -319,21 +307,21 @@ public final class ClientWeb {
     private static void serveStatus(HttpExchange exchange) throws IOException {
         JsonObject status = new JsonObject();
         status.addProperty("status", "online");
-        status.addProperty("serverPort", INSTANCE.getPort());
+        status.addProperty("serverPort", INSTANCE.boundPort);
         status.addProperty("serverUrl", INSTANCE.getUrl());
         status.addProperty("activeClients", SyncBus.clients.size());
         status.addProperty("timestamp", System.currentTimeMillis());
 
-        CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
-        status.addProperty("activePageId", active != null ? active.getId() : "default");
-        status.addProperty("activePageTitle", active != null ? active.getName() : "Untitled Page");
+        CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
+        status.addProperty("activePageId", active != null ? active.id : "default");
+        status.addProperty("activePageTitle", active != null ? active.name : "Untitled Page");
 
         JsonArray pages = new JsonArray();
-        for (CoreStoragePages.Page p : CoreStorage.getInstance().getPages()) {
+        for (CoreStoragePages.Page p : CoreStorage.getInstance().pageManager.getPages()) {
             JsonObject o = new JsonObject();
-            o.addProperty("id", p.getId());
-            o.addProperty("title", p.getName());
-            o.addProperty("nodeCount", p.getGraph().getNodes().size());
+            o.addProperty("id", p.id);
+            o.addProperty("title", p.name);
+            o.addProperty("nodeCount", p.graph.getNodes().size());
             pages.add(o);
         }
         status.add("pages", pages);
@@ -413,7 +401,7 @@ public final class ClientWeb {
 
     private static JsonObject applyEdit(JsonObject edit) {
         String pageId = edit.has("page") && edit.get("page").isJsonPrimitive() ? edit.get("page").getAsString() : "";
-        CoreStoragePages.Page page = CoreStorage.getInstance().getPage(pageId).orElse(null);
+        CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null);
         if (page == null) return editAnswer(false, "That page no longer exists. Reload the page.");
         String message;
         try {
@@ -424,7 +412,7 @@ public final class ClientWeb {
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
         try {
             Minecraft mc = GameThread.gameOrNull();
-            if (mc != null && mc.screen instanceof ClientGuiScreen screen && screen.getGraph() == page.getGraph()) {
+            if (mc != null && mc.screen instanceof ClientGuiScreen screen && screen.getGraph() == page.graph) {
                 screen.rebuildWidgets();
                 screen.markSummaryDirty();
             }
@@ -432,10 +420,10 @@ public final class ClientWeb {
             CalcBoard.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e);
         }
         CoreStorage.getInstance().saveForCurrentContext();
-        SyncBus.publishPageChanged(page.getId());
+        SyncBus.publishPageChanged(page.id);
 
         JsonObject answer = editAnswer(true, message);
-        answer.add("board", ClientWebJson.serializeToJson(page.getGraph(), page.getId(), page.getName(), page.getPanX(), page.getPanY(), page.getZoom()));
+        answer.add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom));
         return answer;
     }
 
@@ -466,8 +454,8 @@ public final class ClientWeb {
 
         /** Returns what was done, for example "Move 2 components". */
         public static String apply(CoreStoragePages.Page page, JsonObject edit) throws EditException {
-            CoreModelGraph graph = page.getGraph();
-            CoreHistory history = page.getHistoryManager();
+            CoreModelGraph graph = page.graph;
+            CoreHistory history = page.historyManager;
             String action = text(edit, "action");
             if (action.equals("undo") || action.equals("redo")) {
                 boolean undo = action.equals("undo");
@@ -496,13 +484,13 @@ public final class ClientWeb {
                 if (xy == null || xy.size() != 2) throw new EditException("A move needs [x, y] for each machine.");
                 double dx = finite(xy.get(0));
                 double dy = finite(xy.get(1));
-                if (dx != 0 || dy != 0) deltas.put(node.getId(), new double[]{dx, dy});
+                if (dx != 0 || dy != 0) deltas.put(node.id, new double[]{dx, dy});
             }
             if (deltas.isEmpty()) throw new EditException("Nothing moved.");
             deltas.forEach((id, d) -> {
                 CoreModelNode node = graph.findNodeById(id);
-                node.setPosX(node.getPosX() + d[0]);
-                node.setPosY(node.getPosY() + d[1]);
+                node.posX = node.posX + d[0];
+                node.posY = node.posY + d[1];
             });
             return new CoreHistoryCommands.MoveComponents(deltas);
         }
@@ -528,7 +516,7 @@ public final class ClientWeb {
         private static CoreHistory.Command delete(CoreModelGraph graph, JsonObject edit) throws EditException {
             Set<String> ids = new LinkedHashSet<>();
             for (JsonElement id : field(edit, "nodes", JsonElement::isJsonArray).getAsJsonArray()) {
-                ids.add(node(graph, id.isJsonPrimitive() ? id.getAsString() : "").getId());
+                ids.add(node(graph, id.isJsonPrimitive() ? id.getAsString() : "").id);
             }
             CoreHistory.Command command = ids.isEmpty() ? null : CoreHistory.Deleter.delete(graph, ids, Set.of(), Set.of()).command();
             if (command == null) throw new EditException("Nothing to delete.");
@@ -543,7 +531,7 @@ public final class ClientWeb {
             double old = node.getMachineCount();
             if (old == count) throw new EditException("The count is already " + count + ".");
             node.setMachineCount(count);
-            return CoreHistoryCommands.ModifyProperty.machineCount(node.getId(), old, count);
+            return CoreHistoryCommands.ModifyProperty.machineCount(node.id, old, count);
         }
 
         private static CoreHistory.Command arrange(CoreModelGraph graph) throws EditException {
@@ -556,10 +544,10 @@ public final class ClientWeb {
         private static CoreModelGraph.ConnectionEdge wire(CoreModelGraph graph, JsonObject edit) throws EditException {
             CoreModelNode from = node(graph, text(edit, "from"));
             CoreModelNode to = node(graph, text(edit, "to"));
-            int out = index(edit, "out", from.getOutputs().size());
-            int in = index(edit, "in", to.getInputs().size());
+            int out = index(edit, "out", from.outputs.size());
+            int in = index(edit, "in", to.inputs.size());
             if (from == to) throw new EditException("A machine cannot be wired to itself.");
-            return new CoreModelGraph.ConnectionEdge(from.getId(), out, to.getId(), in);
+            return new CoreModelGraph.ConnectionEdge(from.id, out, to.id, in);
         }
 
         private static CoreModelGraph.ConnectionEdge findWire(CoreModelGraph graph, CoreModelGraph.ConnectionEdge wanted) {
@@ -663,14 +651,14 @@ public final class ClientWeb {
 
         public static void publishSnapshot(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
             currentSnapshot.set(ClientWebJson.serialize(graph, pageId, pageTitle, panX, panY, zoom));
-            ClientWebIcons.Prewarmer.getInstance().enqueue(graph);
+            ClientWebIcons.Prewarmer.INSTANCE.enqueue(graph);
             broadcastPageUpdated(pageId != null ? pageId : "default");
         }
 
         /** Tells open web pages that a page changed. The active page's stored copy is refreshed too. */
         public static void publishPageChanged(String pageId) {
-            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
-            if (active != null && active.getId().equals(pageId)) {
+            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
+            if (active != null && active.id.equals(pageId)) {
                 publishCurrentBoard();
             } else {
                 broadcastPageUpdated(pageId != null ? pageId : "");
@@ -682,20 +670,20 @@ public final class ClientWeb {
         }
 
         public static void publishCurrentBoard() {
-            if (!ClientWeb.getInstance().isRunning()) return;
+            if (!ClientWeb.INSTANCE.running) return;
 
-            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
+            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
             try {
                 Minecraft mc = GameThread.gameOrNull();
                 if (mc != null && mc.screen instanceof ClientGuiScreen bs) {
-                    publishSnapshot(bs.getGraph(), active != null ? active.getId() : "default",
-                            active != null ? active.getName() : "Untitled Page", bs.getPanX(), bs.getPanY(), bs.getZoom());
+                    publishSnapshot(bs.getGraph(), active != null ? active.id : "default",
+                            active != null ? active.name : "Untitled Page", bs.panX, bs.panY, bs.zoom);
                     return;
                 }
             } catch (Throwable ignored) {}
 
             if (active != null) {
-                publishSnapshot(active.getGraph(), active.getId(), active.getName(), active.getPanX(), active.getPanY(), active.getZoom());
+                publishSnapshot(active.graph, active.id, active.name, active.panX, active.panY, active.zoom);
             } else {
                 publishSnapshot(new CoreModelGraph(), "default", "Untitled Page", 40.0, 40.0, 1.0);
             }
@@ -761,7 +749,7 @@ public final class ClientWeb {
             }
             clients.clear();
             currentSnapshot.set("{}");
-            ClientWebIcons.Prewarmer.getInstance().clear();
+            ClientWebIcons.Prewarmer.INSTANCE.clear();
             ClientWebIcons.Renderer.releaseSharedTarget();
         }
     }

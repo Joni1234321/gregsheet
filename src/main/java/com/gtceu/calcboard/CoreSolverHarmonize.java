@@ -33,7 +33,7 @@ public final class CoreSolverHarmonize {
 
         if (preferParallels || integerCounts) {
             for (CoreModelNode n : graph.getNodes()) {
-                if (n == anchor && anchor.isBaseNode()) continue;
+                if (n == anchor && anchor.isBaseNode) continue;
                 applyParallelOptimization(graph, n, preferParallels, integerCounts);
             }
         }
@@ -65,24 +65,24 @@ public final class CoreSolverHarmonize {
 
     public static double calculateConsumerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
         if (graph == null || producer == null || consumer == null) return 1.0;
-        if (consumer.isReroute() || consumer.isBoundaryPin()) return 1.0;
-        if (outPortIdx < 0 || outPortIdx >= producer.getOutputs().size() || inPortIdx < 0 || inPortIdx >= consumer.getInputs().size()) return 1.0;
+        if (consumer.isJunction() || consumer.isBoundaryPin()) return 1.0;
+        if (outPortIdx < 0 || outPortIdx >= producer.outputs.size() || inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 1.0;
 
         double producedRate;
-        if (producer.isReroute()) {
+        if (producer.isJunction()) {
             producedRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outPortIdx, null);
         } else {
-            CoreModelRecipe.Stack outStack = producer.getOutputs().get(outPortIdx);
+            CoreModelRecipe.Stack outStack = producer.outputs.get(outPortIdx);
             double prodEff = producer.getEfficiency();
             double effFactor = (prodEff > 0.00001) ? prodEff : 1.0;
             producedRate = producer.calculateSingleMachineOutputRate(outStack) * producer.getMachineCount() * effFactor;
         }
 
-        CoreModelRecipe.Stack inStack = consumer.getInputs().get(inPortIdx);
+        CoreModelRecipe.Stack inStack = consumer.inputs.get(inPortIdx);
         double singleInRate = consumer.calculateSingleMachineInputRate(inStack);
         if (singleInRate <= 0.0001) return 1.0;
 
-        double existingSupply = calculateAlternateIncomingSupply(graph, consumer, inPortIdx, producer.getId());
+        double existingSupply = calculateAlternateIncomingSupply(graph, consumer, inPortIdx, producer.id);
         double totalAvailableSupply = producedRate + existingSupply;
         boolean isShared = (graph != null && graph.isNodeInSharedMachineFrame(consumer));
         return CoreSolverBalance.quantizeMachineCount(graph, consumer, totalAvailableSupply / singleInRate, CoreSolverLinear.Matrix.CountRoundingMode.FLOOR, !isShared);
@@ -90,20 +90,20 @@ public final class CoreSolverHarmonize {
 
     public static double calculateProducerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
         if (graph == null || producer == null || consumer == null) return 1.0;
-        if (producer.isReroute() || producer.isBoundaryPin()) return 1.0;
-        if (outPortIdx < 0 || outPortIdx >= producer.getOutputs().size() || inPortIdx < 0 || inPortIdx >= consumer.getInputs().size()) return 1.0;
+        if (producer.isJunction() || producer.isBoundaryPin()) return 1.0;
+        if (outPortIdx < 0 || outPortIdx >= producer.outputs.size() || inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 1.0;
 
         double totalDemand;
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             totalDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inPortIdx);
         } else {
-            CoreModelRecipe.Stack inStack = consumer.getInputs().get(inPortIdx);
+            CoreModelRecipe.Stack inStack = consumer.inputs.get(inPortIdx);
             totalDemand = consumer.calculateSingleMachineInputRate(inStack) * consumer.getMachineCount();
         }
 
-        double existingSupply = calculateAlternateIncomingSupply(graph, consumer, inPortIdx, producer.getId());
+        double existingSupply = calculateAlternateIncomingSupply(graph, consumer, inPortIdx, producer.id);
         double remainingDemand = Math.max(0.0, totalDemand - existingSupply);
-        CoreModelRecipe.Stack outStack = producer.getOutputs().get(outPortIdx);
+        CoreModelRecipe.Stack outStack = producer.outputs.get(outPortIdx);
         double prodEff = (producer.getEfficiency() > 0.00001) ? producer.getEfficiency() : 1.0;
         double singleOutRate = producer.calculateSingleMachineOutputRate(outStack) * prodEff;
         if (singleOutRate <= 0.0001) return 1.0;
@@ -115,14 +115,14 @@ public final class CoreSolverHarmonize {
     private static double calculateAlternateIncomingSupply(CoreModelGraph graph, CoreModelNode consumer, int inPortIdx, String excludedProducerId) {
         double existingSupply = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.toNodeId().equals(consumer.getId()) || edge.inputIndex() != inPortIdx) continue;
+            if (!edge.toNodeId().equals(consumer.id) || edge.inputIndex() != inPortIdx) continue;
             if (edge.fromNodeId().equals(excludedProducerId)) continue;
 
             CoreModelNode otherProd = graph.findNodeById(edge.fromNodeId());
-            if (otherProd == null || edge.outputIndex() < 0 || edge.outputIndex() >= otherProd.getOutputs().size()) continue;
+            if (otherProd == null || edge.outputIndex() < 0 || edge.outputIndex() >= otherProd.outputs.size()) continue;
 
             double pRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, otherProd, edge.outputIndex(), null);
-            int outDegree = countPortOutDegree(graph, otherProd.getId(), edge.outputIndex());
+            int outDegree = countPortOutDegree(graph, otherProd.id, edge.outputIndex());
             existingSupply += pRate / Math.max(1, outDegree);
         }
         return existingSupply;
@@ -143,7 +143,7 @@ public final class CoreSolverHarmonize {
 
         Map<String, Double> originalCounts = new HashMap<>();
         for (CoreModelNode n : graph.getNodes()) {
-            originalCounts.put(n.getId(), n.getMachineCount());
+            originalCounts.put(n.id, n.getMachineCount());
         }
 
         anchor.setMachineCount(1.0);
@@ -151,8 +151,8 @@ public final class CoreSolverHarmonize {
 
         Map<String, Double> baseRatios = new HashMap<>();
         for (CoreModelNode n : graph.getNodes()) {
-            if (!n.isReroute()) {
-                baseRatios.put(n.getId(), n.getMachineCount());
+            if (!n.isJunction()) {
+                baseRatios.put(n.id, n.getMachineCount());
             }
         }
 
@@ -243,7 +243,7 @@ public final class CoreSolverHarmonize {
 
     public static int autoRatioFromSharedPool(CoreModelGraph graph, CoreModelBox poolFrame, double targetMachines, CoreSolverBalance.Mode mode) {
         if (graph == null || poolFrame == null || graph.getNodes().isEmpty()) return 0;
-        if (!poolFrame.isSharedMachineFrame()) return 0;
+        if (!poolFrame.isSharedMachineFrame) return 0;
 
         List<CoreModelNode> poolNodes = getOperationalPoolNodes(graph, poolFrame);
         if (poolNodes.isEmpty()) return 0;
@@ -254,7 +254,7 @@ public final class CoreSolverHarmonize {
         double target = Math.max(0.01, targetMachines);
         double scale = target / currentDuty;
 
-        List<String> poolNodeIds = poolNodes.stream().map(CoreModelNode::getId).toList();
+        List<String> poolNodeIds = poolNodes.stream().map(n -> n.id).toList();
         Set<String> connectedIds = CoreSolverTopology.findConnectedComponent(graph, poolNodeIds);
         if (connectedIds.isEmpty()) return 0;
 
@@ -277,14 +277,14 @@ public final class CoreSolverHarmonize {
      */
     public static int syncSharedPoolToDemand(CoreModelGraph graph, CoreModelBox poolFrame) {
         if (graph == null || poolFrame == null || graph.getNodes().isEmpty()) return 0;
-        if (!poolFrame.isSharedMachineFrame()) return 0;
+        if (!poolFrame.isSharedMachineFrame) return 0;
 
-        List<CoreModelNode> subNodes = poolFrame.getSubNodes(graph);
+        List<CoreModelNode> subNodes = poolFrame.getEnclosedNodes(graph);
         if (subNodes.isEmpty()) return 0;
 
         int changed = 0;
         for (CoreModelNode sub : subNodes) {
-            if (sub == null || sub.isReroute() || !sub.isOperational(graph)) continue;
+            if (sub == null || sub.isJunction() || !sub.role.isOperational(graph)) continue;
             double target = computeSubNodeDemandMatch(graph, poolFrame, sub);
             if (target > 0.0 && Math.abs(sub.getMachineCount() - target) > 0.0001) {
                 sub.setMachineCount(target);
@@ -303,9 +303,9 @@ public final class CoreSolverHarmonize {
         List<CoreModelGraph.ConnectionEdge> externalInEdges = new ArrayList<>();
 
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(sub.getId()) && !poolFrame.containsNode(edge.toNodeId())) {
+            if (edge.fromNodeId().equals(sub.id) && !poolFrame.containsNode(edge.toNodeId())) {
                 externalOutEdges.add(edge);
-            } else if (edge.toNodeId().equals(sub.getId()) && !poolFrame.containsNode(edge.fromNodeId())) {
+            } else if (edge.toNodeId().equals(sub.id) && !poolFrame.containsNode(edge.fromNodeId())) {
                 externalInEdges.add(edge);
             }
         }
@@ -326,7 +326,7 @@ public final class CoreSolverHarmonize {
             CoreModelNode consumer = graph.findNodeById(edge.toNodeId());
             if (consumer == null) continue;
 
-            double remaining = calculateConsumerRemainingDemand(graph, sub.getId(), consumer, edge.inputIndex());
+            double remaining = calculateConsumerRemainingDemand(graph, sub.id, consumer, edge.inputIndex());
             portRemainingDemands.merge(outIdx, remaining, Double::sum);
         }
 
@@ -335,9 +335,9 @@ public final class CoreSolverHarmonize {
 
         for (Map.Entry<Integer, Double> entry : portRemainingDemands.entrySet()) {
             int outIdx = entry.getKey();
-            if (outIdx < 0 || outIdx >= sub.getOutputs().size()) continue;
+            if (outIdx < 0 || outIdx >= sub.outputs.size()) continue;
 
-            CoreModelRecipe.Stack outStack = sub.getOutputs().get(outIdx);
+            CoreModelRecipe.Stack outStack = sub.outputs.get(outIdx);
             double singleOutRate = sub.calculateSingleMachineOutputRate(outStack) * prodEff;
             if (singleOutRate <= 0.0001) continue;
 
@@ -351,11 +351,11 @@ public final class CoreSolverHarmonize {
 
     private static double calculateConsumerRemainingDemand(CoreModelGraph graph, String producerId, CoreModelNode consumer, int inPortIdx) {
         double totalDemand;
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             totalDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inPortIdx);
         } else {
-            if (inPortIdx < 0 || inPortIdx >= consumer.getInputs().size()) return 0.0;
-            CoreModelRecipe.Stack inStack = consumer.getInputs().get(inPortIdx);
+            if (inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 0.0;
+            CoreModelRecipe.Stack inStack = consumer.inputs.get(inPortIdx);
             totalDemand = consumer.calculateSingleMachineInputRate(inStack) * consumer.getMachineCount();
         }
 
@@ -371,16 +371,16 @@ public final class CoreSolverHarmonize {
             if (producer == null) continue;
 
             double rate = calculateIncomingSupplyRate(graph, producer, edge.outputIndex());
-            int outDegree = countPortOutDegree(graph, producer.getId(), edge.outputIndex());
+            int outDegree = countPortOutDegree(graph, producer.id, edge.outputIndex());
             portSupplies.merge(inIdx, rate / Math.max(1, outDegree), Double::sum);
         }
 
         double maxCount = 0.0;
         for (Map.Entry<Integer, Double> entry : portSupplies.entrySet()) {
             int inIdx = entry.getKey();
-            if (inIdx < 0 || inIdx >= sub.getInputs().size()) continue;
+            if (inIdx < 0 || inIdx >= sub.inputs.size()) continue;
 
-            CoreModelRecipe.Stack inStack = sub.getInputs().get(inIdx);
+            CoreModelRecipe.Stack inStack = sub.inputs.get(inIdx);
             double singleInRate = sub.calculateSingleMachineInputRate(inStack);
             if (singleInRate <= 0.0001) continue;
 
@@ -393,11 +393,11 @@ public final class CoreSolverHarmonize {
     }
 
     private static double calculateIncomingSupplyRate(CoreModelGraph graph, CoreModelNode producer, int outIdx) {
-        if (producer.isReroute()) {
+        if (producer.isJunction()) {
             return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outIdx, null);
         }
-        if (outIdx < 0 || outIdx >= producer.getOutputs().size()) return 0.0;
-        CoreModelRecipe.Stack outStack = producer.getOutputs().get(outIdx);
+        if (outIdx < 0 || outIdx >= producer.outputs.size()) return 0.0;
+        CoreModelRecipe.Stack outStack = producer.outputs.get(outIdx);
         double prodEff = producer.getEfficiency() > 0.00001 ? producer.getEfficiency() : 1.0;
         return producer.calculateSingleMachineOutputRate(outStack) * producer.getMachineCount() * prodEff;
     }
@@ -406,7 +406,7 @@ public final class CoreSolverHarmonize {
         List<CoreModelNode> enclosed = poolFrame.getEnclosedNodes(graph);
         List<CoreModelNode> operational = new ArrayList<>();
         for (CoreModelNode n : enclosed) {
-            if (n != null && !n.isReroute() && n.isOperational(graph)) {
+            if (n != null && !n.isJunction() && n.role.isOperational(graph)) {
                 operational.add(n);
             }
         }
@@ -433,7 +433,7 @@ public final class CoreSolverHarmonize {
         int changed = 0;
         for (String id : connectedIds) {
             CoreModelNode n = graph.findNodeById(id);
-            if (n != null && !n.isReroute() && updateNodeCount(n, roundFractional(n.getMachineCount() * scale))) {
+            if (n != null && !n.isJunction() && updateNodeCount(n, roundFractional(n.getMachineCount() * scale))) {
                 changed++;
             }
         }
@@ -444,7 +444,7 @@ public final class CoreSolverHarmonize {
         int changed = 0;
         for (String id : connectedIds) {
             CoreModelNode n = graph.findNodeById(id);
-            if (n == null || n.isReroute()) continue;
+            if (n == null || n.isJunction()) continue;
 
             double targetCount = isNodeInPool(poolFrame, n)
                     ? roundFractional(n.getMachineCount() * scale)
@@ -464,7 +464,7 @@ public final class CoreSolverHarmonize {
         int changed = 0;
         for (String id : connectedIds) {
             CoreModelNode n = graph.findNodeById(id);
-            if (n == null || n.isReroute()) continue;
+            if (n == null || n.isJunction()) continue;
 
             double targetCount = isNodeInPool(poolFrame, n)
                     ? roundFractional(n.getMachineCount() * effectiveScale)
@@ -478,7 +478,7 @@ public final class CoreSolverHarmonize {
     }
 
     private static boolean isNodeInPool(CoreModelBox poolFrame, CoreModelNode node) {
-        return poolFrame.containsNode(node.getId()) || poolFrame.isPointInside(node.getPosX(), node.getPosY());
+        return poolFrame.containsNode(node.id) || poolFrame.isPointInside(node.posX, node.posY);
     }
 
     private static double roundFractional(double value) {
@@ -517,7 +517,7 @@ public final class CoreSolverHarmonize {
         List<CoreModelNode> external = new ArrayList<>();
         for (String id : connectedIds) {
             CoreModelNode n = graph.findNodeById(id);
-            if (n != null && !n.isReroute() && !isNodeInPool(poolFrame, n)) {
+            if (n != null && !n.isJunction() && !isNodeInPool(poolFrame, n)) {
                 external.add(n);
             }
         }

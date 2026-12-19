@@ -26,8 +26,8 @@ public final class CoreModelEvents {
          */
         public static class RecipesReady extends CatalogLifecycle {
             private static ListenerList LISTENER_LIST = new ListenerList(CatalogLifecycle.LISTENER_LIST);
-            private final int recipeCount;
-            private final long elapsedMs;
+            public final int recipeCount;
+            public final long elapsedMs;
 
             public RecipesReady() { this(0, 0); }
 
@@ -35,10 +35,6 @@ public final class CoreModelEvents {
                 this.recipeCount = recipeCount;
                 this.elapsedMs = elapsedMs;
             }
-
-            public int getRecipeCount() { return recipeCount; }
-
-            public long getElapsedMs() { return elapsedMs; }
 
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
@@ -48,13 +44,11 @@ public final class CoreModelEvents {
          */
         public static class AddonsReady extends CatalogLifecycle {
             private static ListenerList LISTENER_LIST = new ListenerList(CatalogLifecycle.LISTENER_LIST);
-            private final int addonCount;
+            public final int addonCount;
 
             public AddonsReady() { this(0); }
 
             public AddonsReady(int addonCount) { this.addonCount = addonCount; }
-
-            public int getAddonCount() { return addonCount; }
 
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
@@ -64,13 +58,11 @@ public final class CoreModelEvents {
          */
         public static class MultiblocksReady extends CatalogLifecycle {
             private static ListenerList LISTENER_LIST = new ListenerList(CatalogLifecycle.LISTENER_LIST);
-            private final int structureCount;
+            public final int structureCount;
 
             public MultiblocksReady() { this(0); }
 
             public MultiblocksReady(int structureCount) { this.structureCount = structureCount; }
-
-            public int getStructureCount() { return structureCount; }
 
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
@@ -81,13 +73,11 @@ public final class CoreModelEvents {
      */
     public abstract static class Graph extends Event {
         private static ListenerList LISTENER_LIST = new ListenerList();
-        private final CoreModelGraph graph;
+        public final CoreModelGraph graph;
 
         public Graph() { this(null); }
 
         public Graph(CoreModelGraph graph) { this.graph = graph; }
-
-        public CoreModelGraph getGraph() { return graph; }
 
         @Override public ListenerList getListenerList() { return LISTENER_LIST; }
 
@@ -122,8 +112,8 @@ public final class CoreModelEvents {
          */
         public static class WireConnected extends Graph {
             private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
-            private final CoreModelGraph.ConnectionEdge edge;
-            private final boolean shiftDown;
+            public final CoreModelGraph.ConnectionEdge edge;
+            public final boolean shiftDown;
 
             public WireConnected() { this(null, null, false); }
 
@@ -133,10 +123,6 @@ public final class CoreModelEvents {
                 this.shiftDown = shiftDown;
             }
 
-            public CoreModelGraph.ConnectionEdge getEdge() { return edge; }
-
-            public boolean isShiftDown() { return shiftDown; }
-
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
 
@@ -145,7 +131,7 @@ public final class CoreModelEvents {
          */
         public static class WireDisconnected extends Graph {
             private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
-            private final CoreModelGraph.ConnectionEdge edge;
+            public final CoreModelGraph.ConnectionEdge edge;
 
             public WireDisconnected() { this(null, null); }
 
@@ -153,8 +139,6 @@ public final class CoreModelEvents {
                 super(graph);
                 this.edge = edge;
             }
-
-            public CoreModelGraph.ConnectionEdge getEdge() { return edge; }
 
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
@@ -164,8 +148,8 @@ public final class CoreModelEvents {
          */
         public static class JunctionInserted extends Graph {
             private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
-            private final CoreModelGraph.ConnectionEdge originalEdge;
-            private final CoreModelNode junction;
+            public final CoreModelGraph.ConnectionEdge originalEdge;
+            public final CoreModelNode junction;
 
             public JunctionInserted() { this(null, null, null); }
 
@@ -175,10 +159,6 @@ public final class CoreModelEvents {
                 this.junction = junction;
             }
 
-            public CoreModelGraph.ConnectionEdge getOriginalEdge() { return originalEdge; }
-
-            public CoreModelNode getJunction() { return junction; }
-
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
 
@@ -187,8 +167,8 @@ public final class CoreModelEvents {
          */
         public static class JunctionConfigured extends Graph {
             private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
-            private final CoreModelNode junction;
-            private final CoreModelTypes.Supply mode;
+            public final CoreModelNode junction;
+            public final CoreModelTypes.Supply mode;
 
             public JunctionConfigured() { this(null, null, null); }
 
@@ -197,10 +177,6 @@ public final class CoreModelEvents {
                 this.junction = junction;
                 this.mode = mode;
             }
-
-            public CoreModelNode getJunction() { return junction; }
-
-            public CoreModelTypes.Supply getMode() { return mode; }
 
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
@@ -257,13 +233,11 @@ public final class CoreModelEvents {
      */
     public abstract static class Node extends Event {
         private static ListenerList LISTENER_LIST = new ListenerList();
-        private final CoreModelNode node;
+        public final CoreModelNode node;
 
         public Node() { this(null); }
 
         public Node(CoreModelNode node) { this.node = node; }
-
-        public CoreModelNode getNode() { return node; }
 
         @Override public ListenerList getListenerList() { return LISTENER_LIST; }
 
@@ -299,8 +273,8 @@ public final class CoreModelEvents {
          */
         public static class PostCalculation extends Node {
             private static ListenerList LISTENER_LIST = new ListenerList(Node.LISTENER_LIST);
-            private final Map<CoreModelRecipe.Stack, Double> inputRates;
-            private final Map<CoreModelRecipe.Stack, Double> outputRates;
+            public final Map<CoreModelRecipe.Stack, Double> inputRates;
+            public final Map<CoreModelRecipe.Stack, Double> outputRates;
 
             public PostCalculation() { this(null, Collections.emptyMap(), Collections.emptyMap()); }
 
@@ -309,10 +283,6 @@ public final class CoreModelEvents {
                 this.inputRates = inputRates;
                 this.outputRates = outputRates;
             }
-
-            public Map<CoreModelRecipe.Stack, Double> getInputRates() { return inputRates; }
-
-            public Map<CoreModelRecipe.Stack, Double> getOutputRates() { return outputRates; }
 
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }

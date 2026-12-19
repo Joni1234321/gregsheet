@@ -179,7 +179,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
             }
             if (existing != null) EmiFavorites.removeFavorite(existing);
             else EmiFavorites.addFavorite(stack, recipe);
-            ClientSearchDialog.notifyFavoritesChanged();
+            ClientSearch.Cache.notifyFavoritesChanged();
         } catch (Throwable ignored) {}
     }
 

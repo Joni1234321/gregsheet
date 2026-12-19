@@ -204,7 +204,7 @@ public final class CompatGregtechReflection {
             tier = path.contains("gas_turbine") || path.contains("gas_large") || path.contains("large_gas") ? Voltage.EV
                     : path.contains("plasma") ? Voltage.IV : Voltage.HV;
         }
-        if (base <= 0.0) base = tier.getVoltage() * 2L;
+        if (base <= 0.0) base = tier.voltage * 2L;
         return new TurbineSpecs(tier, base);
     }
 

@@ -19,33 +19,33 @@ public class ClientDialog {
     private final Deque<Modal> active = new ArrayDeque<>();
     private final List<Modal> allModals = new ArrayList<>();
 
-    private final ClientTutorialUi.Welcome welcomeDialog = new ClientTutorialUi.Welcome();
+    public final ClientTutorialUi.Welcome welcomeDialog = new ClientTutorialUi.Welcome();
     private final ClientTutorialUi.Launcher tutorialLauncherDialog = new ClientTutorialUi.Launcher();
-    private ClientDialogPages.QuickSwitcher quickPageSwitcherDialog;
-    private ClientDialogBlueprints.TemplateClone templateCloneDialog;
-    private ClientSearchDialog searchDialog;
-    private ClientDialogMachine machineConfigDialog;
-    private ClientDialogMachinePicker machineSelectorDialog;
-    private ClientTutorialUi.Guide guideDialog;
-    private ClientDialogPages.DeleteConfirm deletePageDialog;
-    private ClientTutorialUi.ExitConfirm tutorialExitDialog;
-    private ClientDialogTotals globalBalanceDialog;
-    private ClientDialogParts multiblockBOMDialog;
-    private ClientDialogBlueprints.Export exportBlueprintDialog;
-    private ClientDialogBlueprints.Import importBlueprintDialog;
-    private ClientDialogBlueprints.ExportFolder exportFolderDialog;
-    private ClientDialogBlueprints.ImportFolder importFolderDialog;
-    private ClientDialogBlueprints.Disk diskBlueprintsDialog;
-    private ClientDialogEdit.Box frameEditDialog;
-    private ClientDialogEdit.Note noteEditDialog;
-    private ClientDialogSettings settingsDialog;
-    private ClientDialogAutoConnectFilter autoConnectDialog;
-    private ClientDialogPages.PatternBinding patternBindingDialog;
-    private ClientDialogJunction junctionSupplyDialog;
+    public ClientDialogPages.QuickSwitcher quickPageSwitcherDialog;
+    public ClientDialogBlueprints.TemplateClone templateCloneDialog;
+    public ClientSearchDialog searchDialog;
+    public ClientDialogMachine machineConfigDialog;
+    public ClientDialogMachinePicker machineSelectorDialog;
+    public ClientTutorialUi.Guide guideDialog;
+    public ClientDialogPages.DeleteConfirm deletePageDialog;
+    public ClientTutorialUi.ExitConfirm tutorialExitDialog;
+    public ClientDialogTotals globalBalanceDialog;
+    public ClientDialogParts multiblockBOMDialog;
+    public ClientDialogBlueprints.Export exportBlueprintDialog;
+    public ClientDialogBlueprints.Import importBlueprintDialog;
+    public ClientDialogBlueprints.ExportFolder exportFolderDialog;
+    public ClientDialogBlueprints.ImportFolder importFolderDialog;
+    public ClientDialogBlueprints.Disk diskBlueprintsDialog;
+    public ClientDialogEdit.Box frameEditDialog;
+    public ClientDialogEdit.Note noteEditDialog;
+    public ClientDialogSettings settingsDialog;
+    public ClientDialogAutoConnectFilter autoConnectDialog;
+    public ClientDialogPages.PatternBinding patternBindingDialog;
+    public ClientDialogJunction junctionSupplyDialog;
     private ClientDialogPages.SourceSearch crossPageSourceSearchDialog;
     private ClientDialogEdit.TargetRate targetOutputRateDialog;
-    private ClientDialogPages.Settings pageSettingsDialog;
-    private ClientDialogBatchRun batchRunDialog;
+    public ClientDialogPages.Settings pageSettingsDialog;
+    public ClientDialogBatchRun batchRunDialog;
     private ClientDialogEdit.SwapOre swapOreDialog;
 
     public ClientDialog(ClientGuiScreen screen) {
@@ -78,8 +78,8 @@ public class ClientDialog {
         if (pageSettingsDialog == null) pageSettingsDialog = new ClientDialogPages.Settings(screen);
         if (batchRunDialog == null) batchRunDialog = new ClientDialogBatchRun(screen);
         if (swapOreDialog == null) swapOreDialog = new ClientDialogEdit.SwapOre(screen);
-        welcomeDialog.setScreen(screen);
-        tutorialLauncherDialog.setScreen(screen);
+        welcomeDialog.screen = screen;
+        tutorialLauncherDialog.screen = screen;
 
         allModals.clear();
         for (Modal modal : new Modal[] {quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog,
@@ -301,13 +301,13 @@ public class ClientDialog {
             machineConfigDialog = new ClientDialogMachine(screen);
             trackModal(machineConfigDialog);
         }
-        ClientTutorial.getInstance().onMachineConfigOpened();
+        ClientTutorial.INSTANCE.onMachineConfigOpened();
         CoreModelGraph graph = screen.getGraph();
         CoreModelBox frame = graph != null ? graph.findFrameEnclosingNode(node) : null;
         machineConfigDialog.open(node, initialCategory, () -> {
-            if (frame != null && frame.isSharedMachineFrame()) frame.syncHardwareConfig(node, graph);
+            if (frame != null && frame.isSharedMachineFrame) frame.syncHardwareConfig(node, graph);
             screen.markSummaryDirty();
-            screen.rebuildBoardWidgets();
+            screen.rebuildWidgets();
             if (onCloseCallback != null) onCloseCallback.run();
         });
         push(machineConfigDialog);
@@ -321,7 +321,7 @@ public class ClientDialog {
             openMachineConfigDialog(master, null, () -> {
                 frame.syncHardwareConfig(master, graph);
                 screen.markSummaryDirty();
-                screen.rebuildBoardWidgets();
+                screen.rebuildWidgets();
             });
         }
     }
@@ -357,31 +357,6 @@ public class ClientDialog {
     public void openCrossPageSourceSearchDialog(CoreModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
         crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, () -> new ClientDialogPages.SourceSearch(screen), d -> d.open(consumerNode, initialPageId, initialNodeId, onSelect));
     }
-
-    public ClientTutorialUi.Welcome getWelcomeDialog() { return welcomeDialog; }
-    public ClientDialogPages.QuickSwitcher getQuickPageSwitcherDialog() { return quickPageSwitcherDialog; }
-    public ClientDialogBlueprints.TemplateClone getTemplateCloneDialog() { return templateCloneDialog; }
-    public ClientSearchDialog getSearchDialog() { return searchDialog; }
-    public ClientDialogMachine getMachineConfigDialog() { return machineConfigDialog; }
-    public ClientDialogMachinePicker getMachineSelectorDialog() { return machineSelectorDialog; }
-    public ClientTutorialUi.Guide getGuideDialog() { return guideDialog; }
-    public ClientDialogPages.DeleteConfirm getDeletePageDialog() { return deletePageDialog; }
-    public ClientTutorialUi.ExitConfirm getTutorialExitDialog() { return tutorialExitDialog; }
-    public ClientDialogTotals getGlobalBalanceDialog() { return globalBalanceDialog; }
-    public ClientDialogParts getMultiblockBOMDialog() { return multiblockBOMDialog; }
-    public ClientDialogBlueprints.Export getExportBlueprintDialog() { return exportBlueprintDialog; }
-    public ClientDialogBlueprints.Import getImportBlueprintDialog() { return importBlueprintDialog; }
-    public ClientDialogBlueprints.ExportFolder getExportFolderDialog() { return exportFolderDialog; }
-    public ClientDialogBlueprints.ImportFolder getImportFolderDialog() { return importFolderDialog; }
-    public ClientDialogBlueprints.Disk getDiskBlueprintsDialog() { return diskBlueprintsDialog; }
-    public ClientDialogEdit.Box getFrameEditDialog() { return frameEditDialog; }
-    public ClientDialogEdit.Note getNoteEditDialog() { return noteEditDialog; }
-    public ClientDialogSettings getSettingsDialog() { return settingsDialog; }
-    public ClientDialogAutoConnectFilter getAutoConnectDialog() { return autoConnectDialog; }
-    public ClientDialogPages.PatternBinding getPatternBindingDialog() { return patternBindingDialog; }
-    public ClientDialogJunction getJunctionSupplyDialog() { return junctionSupplyDialog; }
-    public ClientDialogPages.Settings getPageSettingsDialog() { return pageSettingsDialog; }
-    public ClientDialogBatchRun getBatchRunDialog() { return batchRunDialog; }
 
     /** True if the point is inside the box, edges included. */
     static boolean inside(double mx, double my, int x, int y, int w, int h) {

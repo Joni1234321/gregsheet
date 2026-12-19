@@ -18,32 +18,32 @@ public class SharedPoolRatioTest {
         ResourceLocation itemId = ResourceLocation.tryParse("gtceu:quartz_geode");
 
         CoreModelNode supplier = CoreModelNode.create(ResourceLocation.tryParse("gtceu:miner"), "Miner", 20, 30, CoreModelTypes.Voltage.LV);
-        supplier.setPosX(0);
-        supplier.setPosY(0);
-        supplier.getOutputs().add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
+        supplier.posX = 0;
+        supplier.posY = 0;
+        supplier.outputs.add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
         supplier.setMachineCount(1.0);
         graph.addNode(supplier);
 
         CoreModelNode node1 = CoreModelNode.create(cutterIcon, "Geode A", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        node1.setPosX(300);
-        node1.setPosY(0);
+        node1.posX = 300;
+        node1.posY = 0;
         node1.setMachineCount(0.15);
-        node1.getInputs().add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
+        node1.inputs.add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
         graph.addNode(node1);
 
         CoreModelNode node2 = CoreModelNode.create(cutterIcon, "Geode B", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        node2.setPosX(500);
-        node2.setPosY(0);
+        node2.posX = 500;
+        node2.posY = 0;
         node2.setMachineCount(0.20);
         graph.addNode(node2);
 
         CoreModelNode node3 = CoreModelNode.create(cutterIcon, "Geode C", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        node3.setPosX(700);
-        node3.setPosY(0);
+        node3.posX = 700;
+        node3.posY = 0;
         node3.setMachineCount(0.10);
         graph.addNode(node3);
 
-        graph.addConnection(supplier.getId(), 0, node1.getId(), 0);
+        graph.addConnection(supplier.id, 0, node1.id, 0);
 
         CoreModelBox frame = CoreModelBox.createFromNodes("Cutter Pool", List.of(node1, node2, node3), CoreModelBox.COLOR_EMERALD);
         frame.setSharedMachineFrame(true);
@@ -53,7 +53,7 @@ public class SharedPoolRatioTest {
         double origDuty = frame.computeTotalMachineDuty(graph);
         Assertions.assertEquals(0.45, origDuty, 0.0001);
 
-        int changed = CoreSolver.autoRatioFromSharedPool(graph, frame, 1.0, CoreSolverBalance.Mode.FRACTIONAL);
+        int changed = CoreSolverHarmonize.autoRatioFromSharedPool(graph, frame, 1.0, CoreSolverBalance.Mode.FRACTIONAL);
         Assertions.assertTrue(changed >= 3);
 
         double newDuty = frame.computeTotalMachineDuty(graph);
@@ -73,33 +73,33 @@ public class SharedPoolRatioTest {
         ResourceLocation itemId = ResourceLocation.tryParse("gtceu:quartz_geode");
 
         CoreModelNode supplier = CoreModelNode.create(ResourceLocation.tryParse("gtceu:miner"), "Miner", 20, 30, CoreModelTypes.Voltage.LV);
-        supplier.setPosX(0);
-        supplier.setPosY(0);
-        supplier.getOutputs().add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
+        supplier.posX = 0;
+        supplier.posY = 0;
+        supplier.outputs.add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
         supplier.setMachineCount(1.0);
         graph.addNode(supplier);
 
         CoreModelNode node1 = CoreModelNode.create(cutterIcon, "Geode A", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        node1.setPosX(300);
-        node1.setPosY(0);
+        node1.posX = 300;
+        node1.posY = 0;
         node1.setMachineCount(0.30);
-        node1.getInputs().add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
+        node1.inputs.add(CoreModelRecipe.Stack.item(itemId, "Quartz Geode", 1.0));
         graph.addNode(node1);
 
         CoreModelNode node2 = CoreModelNode.create(cutterIcon, "Geode B", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        node2.setPosX(500);
-        node2.setPosY(0);
+        node2.posX = 500;
+        node2.posY = 0;
         node2.setMachineCount(0.20);
         graph.addNode(node2);
 
-        graph.addConnection(supplier.getId(), 0, node1.getId(), 0);
+        graph.addConnection(supplier.id, 0, node1.id, 0);
 
         CoreModelBox frame = CoreModelBox.createFromNodes("Cutter Pool", List.of(node1, node2), CoreModelBox.COLOR_EMERALD);
         frame.setSharedMachineFrame(true);
         frame.setTargetPoolCapacity(1.0);
         graph.addFrame(frame);
 
-        int changed = CoreSolver.autoRatioFromSharedPool(graph, frame, 1.0, CoreSolverBalance.Mode.INTEGER_CEIL);
+        int changed = CoreSolverHarmonize.autoRatioFromSharedPool(graph, frame, 1.0, CoreSolverBalance.Mode.INTEGER_CEIL);
         Assertions.assertEquals(3, changed);
 
         Assertions.assertEquals(0.60, node1.getMachineCount(), 0.001);
@@ -118,11 +118,11 @@ public class SharedPoolRatioTest {
         CompoundTag tag = frame.serializeNBT();
         CoreModelBox deserialized = CoreModelBox.deserializeNBT(tag);
 
-        Assertions.assertTrue(deserialized.isSharedMachineFrame());
-        Assertions.assertEquals(3.5, deserialized.getTargetPoolCapacity(), 0.0001);
+        Assertions.assertTrue(deserialized.isSharedMachineFrame);
+        Assertions.assertEquals(3.5, deserialized.targetPoolCapacity, 0.0001);
 
         CoreModelBox copied = frame.copy();
-        Assertions.assertTrue(copied.isSharedMachineFrame());
-        Assertions.assertEquals(3.5, copied.getTargetPoolCapacity(), 0.0001);
+        Assertions.assertTrue(copied.isSharedMachineFrame);
+        Assertions.assertEquals(3.5, copied.targetPoolCapacity, 0.0001);
     }
 }

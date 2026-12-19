@@ -15,16 +15,16 @@ public final class CoreSolverEta {
      */
     public static double calculateNetInflowRate(CoreModelGraph graph, CoreModelNode targetNode, int inputPortIndex) {
         if (graph == null || targetNode == null) return 0.0;
-        if (targetNode.isReroute() && targetNode.isInfiniteSupply()) {
+        if (targetNode.isJunction() && targetNode.isInfiniteSupply()) {
             return Double.POSITIVE_INFINITY;
         }
 
-        double totalIncomingSupply = targetNode.isReroute() && targetNode.isExternalSupply()
+        double totalIncomingSupply = targetNode.isJunction() && targetNode.isExternalSupply()
                 ? targetNode.getExternalSupplyRate()
                 : 0.0;
 
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.toNodeId().equals(targetNode.getId()) || edge.inputIndex() != inputPortIndex) {
+            if (!edge.toNodeId().equals(targetNode.id) || edge.inputIndex() != inputPortIndex) {
                 continue;
             }
             CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
@@ -38,11 +38,11 @@ public final class CoreSolverEta {
     }
 
     private static boolean isInfiniteProducer(CoreModelGraph graph, CoreModelNode producer, Set<String> visited) {
-        if (producer == null || !visited.add(producer.getId())) return false;
+        if (producer == null || !visited.add(producer.id)) return false;
         if (producer.isInfiniteSupply()) return true;
-        if (!producer.isReroute()) return false;
+        if (!producer.isJunction()) return false;
         for (CoreModelGraph.ConnectionEdge inEdge : graph.getConnections()) {
-            if (!inEdge.toNodeId().equals(producer.getId()) || inEdge.inputIndex() != 0) continue;
+            if (!inEdge.toNodeId().equals(producer.id) || inEdge.inputIndex() != 0) continue;
             CoreModelNode upstream = graph.findNodeById(inEdge.fromNodeId());
             if (isInfiniteProducer(graph, upstream, visited)) return true;
         }
@@ -98,8 +98,8 @@ public final class CoreSolverEta {
 
         Queue<String> queue = new ArrayDeque<>();
         Set<String> visited = new HashSet<>();
-        queue.add(targetNode.getId());
-        visited.add(targetNode.getId());
+        queue.add(targetNode.id);
+        visited.add(targetNode.id);
 
         double maxDuration = 0.0;
 
@@ -115,12 +115,12 @@ public final class CoreSolverEta {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (!edge.toNodeId().equals(currentId)) continue;
             CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
-            if (fromNode == null || !visited.add(fromNode.getId())) continue;
+            if (fromNode == null || !visited.add(fromNode.id)) continue;
 
-            if (fromNode.isReroute()) {
-                queue.add(fromNode.getId());
+            if (fromNode.isJunction()) {
+                queue.add(fromNode.id);
             } else {
-                maxDuration = Math.max(maxDuration, fromNode.getEffectiveDurationSeconds());
+                maxDuration = Math.max(maxDuration, fromNode.role.getEffectiveDurationSeconds());
             }
         }
         return maxDuration;
@@ -131,8 +131,8 @@ public final class CoreSolverEta {
 
         Queue<String> queue = new ArrayDeque<>();
         Set<String> visited = new HashSet<>();
-        queue.add(sourceNode.getId());
-        visited.add(sourceNode.getId());
+        queue.add(sourceNode.id);
+        visited.add(sourceNode.id);
 
         double maxDuration = 0.0;
 
@@ -148,12 +148,12 @@ public final class CoreSolverEta {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (!edge.fromNodeId().equals(currentId)) continue;
             CoreModelNode toNode = graph.findNodeById(edge.toNodeId());
-            if (toNode == null || !visited.add(toNode.getId())) continue;
+            if (toNode == null || !visited.add(toNode.id)) continue;
 
-            if (toNode.isReroute()) {
-                queue.add(toNode.getId());
+            if (toNode.isJunction()) {
+                queue.add(toNode.id);
             } else {
-                maxDuration = Math.max(maxDuration, toNode.getEffectiveDurationSeconds());
+                maxDuration = Math.max(maxDuration, toNode.role.getEffectiveDurationSeconds());
             }
         }
         return maxDuration;
@@ -167,8 +167,8 @@ public final class CoreSolverEta {
         Queue<ConsumerHop> queue = new ArrayDeque<>();
         Set<String> visited = new HashSet<>();
 
-        queue.add(new ConsumerHop(sourceNode.getId(), 1.0));
-        visited.add(sourceNode.getId());
+        queue.add(new ConsumerHop(sourceNode.id, 1.0));
+        visited.add(sourceNode.id);
 
         double totalOutflow = (sourceNode.isFixedDrain() ? sourceNode.getExternalDrainRate() : 0.0);
 
@@ -188,20 +188,20 @@ public final class CoreSolverEta {
         CoreModelNode consumer = graph.findNodeById(edge.toNodeId());
         if (consumer == null) return 0.0;
 
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             double drain = consumer.isFixedDrain() ? consumer.getExternalDrainRate() * hop.weight : 0.0;
-            if (visited.add(consumer.getId())) {
-                queue.add(new ConsumerHop(consumer.getId(), hop.weight));
+            if (visited.add(consumer.id)) {
+                queue.add(new ConsumerHop(consumer.id, hop.weight));
             }
             return drain;
         }
-        if (edge.inputIndex() >= consumer.getInputs().size() || !consumer.isOperational(graph)) {
+        if (edge.inputIndex() >= consumer.inputs.size() || !consumer.role.isOperational(graph)) {
             return 0.0;
         }
 
-        CoreModelRecipe.Stack inStack = consumer.getInputs().get(edge.inputIndex());
+        CoreModelRecipe.Stack inStack = consumer.inputs.get(edge.inputIndex());
         double cRate = consumer.calculateSingleMachineInputRate(inStack) * consumer.getMachineCount() * consumer.getEfficiency();
-        int inDegree = countConsumerPortInDegree(graph, consumer.getId(), edge.inputIndex());
+        int inDegree = countConsumerPortInDegree(graph, consumer.id, edge.inputIndex());
         return (cRate * hop.weight) / Math.max(1, inDegree);
     }
 
@@ -224,8 +224,8 @@ public final class CoreSolverEta {
 
         Queue<String> queue = new ArrayDeque<>();
         Set<String> visited = new HashSet<>();
-        queue.add(targetNode.getId());
-        visited.add(targetNode.getId());
+        queue.add(targetNode.id);
+        visited.add(targetNode.id);
 
         while (!queue.isEmpty()) {
             String currentId = queue.poll();
@@ -244,9 +244,9 @@ public final class CoreSolverEta {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (!edge.toNodeId().equals(currentId)) continue;
             CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
-            if (fromNode != null && visited.add(fromNode.getId())) {
+            if (fromNode != null && visited.add(fromNode.id)) {
                 result.add(fromNode);
-                queue.add(fromNode.getId());
+                queue.add(fromNode.id);
             }
         }
     }
@@ -270,8 +270,8 @@ public final class CoreSolverEta {
         Set<CoreModelNode> upstreams = collectUpstreamNodes(graph, targetNode);
         double totalEUt = 0.0;
         for (CoreModelNode n : upstreams) {
-            if (n.isReroute() || n.isGenerator() || !n.isOperational(graph)) continue;
-            totalEUt += n.getTotalEUt() * n.getEfficiency();
+            if (n.isJunction() || n.isGenerator() || !n.role.isOperational(graph)) continue;
+            totalEUt += n.role.getTotalPower() * n.getEfficiency();
         }
 
         return totalEUt * 20.0 * etaSec;
@@ -296,7 +296,7 @@ public final class CoreSolverEta {
 
         Set<CoreModelNode> upstreams = collectUpstreamNodes(graph, targetNode);
         for (CoreModelNode n : upstreams) {
-            if (n.isReroute()) continue;
+            if (n.isJunction()) continue;
             processNodeRawMaterialDemands(graph, n, etaSec, result);
         }
         return result;
@@ -308,11 +308,11 @@ public final class CoreSolverEta {
             double etaSec,
             Map<CoreModelRecipe.Stack, Double> result
     ) {
-        for (int i = 0; i < node.getInputs().size(); i++) {
-            CoreModelRecipe.Stack inStack = node.getInputs().get(i);
-            if (inStack == null || hasIncomingEdge(graph, node.getId(), i)) continue;
+        for (int i = 0; i < node.inputs.size(); i++) {
+            CoreModelRecipe.Stack inStack = node.inputs.get(i);
+            if (inStack == null || hasIncomingEdge(graph, node.id, i)) continue;
 
-            double inputRatePerSec = inStack.getAmount() * node.getNominalCyclesPerSecond();
+            double inputRatePerSec = inStack.amount * node.getNominalCyclesPerSecond();
 
             accumulateRawMaterialDemand(result, inStack, inputRatePerSec * etaSec);
         }

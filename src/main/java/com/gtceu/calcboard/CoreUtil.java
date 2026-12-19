@@ -144,7 +144,7 @@ public final class CoreUtil {
         }
 
         public static String formatAmps(double amps, CoreModelTypes.Voltage tier) {
-            String tierName = tier != null ? tier.getName() : "";
+            String tierName = tier != null ? tier.name : "";
             double abs = Math.abs(amps);
             if (abs >= 10_000.0) {
                 return (formatCompactNumber(amps) + "A " + tierName).trim();

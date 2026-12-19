@@ -159,7 +159,7 @@ public final class CompatGregtechHardware {
         private static CompatGregtechAddons.Coil coilAddon(ResourceLocation id, String name, CoilStats stats, ItemStack sample) {
             CompatGregtechAddons.Coil addon = new CompatGregtechAddons.Coil(id.toString(), name, formatCoilDescription(stats), id, stats);
             if (sample != null) addon.setItemStackSample(sample);
-            addon.setDiscoverySource("GTCEu ICoilType Block API [" + id + "]");
+            addon.discoverySource = "GTCEu ICoilType Block API [" + id + "]";
             return addon;
         }
 
@@ -174,7 +174,7 @@ public final class CompatGregtechHardware {
         private static String formatCoilDescription(CoilStats stats) {
             String desc = String.format(Locale.ROOT, "Heat: %d K\nSmelter: %dx Par\nPyrolyse: %d%% Spd\nCracking: %d%% Energy",
                     stats.temperature(), stats.smelterParallel(), stats.pyrolyseSpeedPercent(), stats.crackingEnergyPercent());
-            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.isStarTLoaded()) {
+            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED) {
                 desc += String.format(Locale.ROOT, "\nChemical Reactor: %d%% Spd, %d%% Energy", stats.chemicalSpeedPercent(), stats.chemicalEnergyPercent());
             }
             return desc;
@@ -191,14 +191,14 @@ public final class CompatGregtechHardware {
                 ItemStack stack = new ItemStack(block.asItem());
                 String displayName = !stack.isEmpty() ? stack.getHoverName().getString() : block.getName().getString();
                 CompatGregtechAddons.Coil addon = coilAddon(id, displayName, stats, stack.isEmpty() ? null : stack);
-                if (!CompatGregtechAddons.Crawler.containsAddonId(list, addon.getId())) list.add(addon);
+                if (!CompatGregtechAddons.Crawler.containsAddonId(list, addon.id)) list.add(addon);
             }
         }
 
         public static CoreCatalogAddon tailorCoilAddon(CoreCatalogAddon source, CoreModelNode node) {
             if (source == null) return null;
             CoreCatalogAddon cp = source.copy();
-            if (source.getCategory() == CoreCatalogAddon.Category.COIL && node != null) CoilModifiers.applyCoilModifiers(node, cp);
+            if (source.category == CoreCatalogAddon.Category.COIL && node != null) CoilModifiers.applyCoilModifiers(node, cp);
             return cp;
         }
 
@@ -207,14 +207,14 @@ public final class CompatGregtechHardware {
             for (String[] coil : STANDARD_COILS) {
                 CoilStats stats = STATS_CACHE.getOrDefault(coil[0], CoilStats.DEFAULT);
                 CompatGregtechAddons.Coil addon = new CompatGregtechAddons.Coil(coil[0], coil[1], formatCoilDescription(stats), ResourceLocation.tryParse(coil[0]), stats);
-                addon.setDiscoverySource("GTCEu Standard Coil Specification");
+                addon.discoverySource = "GTCEu Standard Coil Specification";
                 list.add(addon);
             }
             return list;
         }
 
         private static int coilTemperature(CoreCatalogAddon coil) {
-            return coil instanceof CompatGregtechAddons.Coil c ? c.getCoilTemperature() : getCoilStats(coil.getId()).temperature();
+            return coil instanceof CompatGregtechAddons.Coil c ? c.coilTemperature : getCoilStats(coil.id).temperature();
         }
 
         /** Catalog coils plus the standard ones, coolest first; an unknown temperature counts as 1800K. */
@@ -223,10 +223,10 @@ public final class CompatGregtechHardware {
             List<CoreCatalogAddon> catalogCoils = CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.COIL);
             if (catalogCoils != null) {
                 for (CoreCatalogAddon c : catalogCoils) {
-                    if (c != null && c.getId() != null) map.putIfAbsent(c.getId(), c);
+                    if (c != null && c.id != null) map.putIfAbsent(c.id, c);
                 }
             }
-            for (CoreCatalogAddon std : getStandardCoils()) map.putIfAbsent(std.getId(), std);
+            for (CoreCatalogAddon std : getStandardCoils()) map.putIfAbsent(std.id, std);
 
             List<CoreCatalogAddon> list = new ArrayList<>(map.values());
             list.sort(Comparator.<CoreCatalogAddon>comparingInt(c -> {
@@ -243,7 +243,7 @@ public final class CompatGregtechHardware {
 
             String name = coil.getName();
             if (name == null || name.isBlank()) {
-                name = coil.getId();
+                name = coil.id;
                 if (name.contains(":")) name = name.substring(name.indexOf(':') + 1);
             }
             name = name.replace(" Coil Block", "").replace(" Alloy", "").replace(" Coil", "").replace(" Block", "").trim();
@@ -263,7 +263,7 @@ public final class CompatGregtechHardware {
 
         private static CoreCatalogAddon getInstalledCoil(CoreModelNode node) {
             for (CoreCatalogAddon a : node.getAddons()) {
-                if (a != null && a.getCategory() == CoreCatalogAddon.Category.COIL) return a;
+                if (a != null && a.category == CoreCatalogAddon.Category.COIL) return a;
             }
             return null;
         }
@@ -272,9 +272,9 @@ public final class CompatGregtechHardware {
         public static int getInstalledCoilTemperature(CoreModelNode node) {
             if (node == null || CompatStarTech.HellForge.isHellForge(node)) return 0;
             CoreCatalogAddon installed = getInstalledCoil(node);
-            if (installed instanceof CompatGregtechAddons.Coil c) return c.getCoilTemperature();
+            if (installed instanceof CompatGregtechAddons.Coil c) return c.coilTemperature;
             if (installed != null) {
-                CoilStats stats = getCoilStats(installed.getId());
+                CoilStats stats = getCoilStats(installed.id);
                 if (stats != null && stats.temperature() > 0) return stats.temperature();
             }
             boolean isCoilMb = node.isMultiblock() && (node.getMachineIcon() != null ? CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon())
@@ -287,7 +287,7 @@ public final class CompatGregtechHardware {
             if (node == null) return 16;
             if (CompatStarTech.HellForge.isHellForge(node)) return 0;
             CoreCatalogAddon installed = getInstalledCoil(node);
-            CoilStats stats = installed != null ? getCoilStats(installed.getId()) : null;
+            CoilStats stats = installed != null ? getCoilStats(installed.id) : null;
             return stats != null && stats.smelterParallel() > 0 ? stats.smelterParallel() : 16;
         }
 
@@ -306,7 +306,7 @@ public final class CompatGregtechHardware {
                 CompatStarTech.HellForge.ensureDefaultHeat(node);
                 return;
             }
-            node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.COIL);
+            node.getAddons().removeIf(a -> a.category == CoreCatalogAddon.Category.COIL);
             if (coilAddon != null) node.getAddons().add(tailorCoilAddon(coilAddon, node));
             node.markOverclockDirty();
         }
@@ -384,7 +384,7 @@ public final class CompatGregtechHardware {
 
         /** Chemical reactors get coil bonuses on Star Technology, or when GTCEu's lcrCoilBenefits config is on. */
         public static boolean isStarTCoilReactor() {
-            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.isStarTLoaded()) return true;
+            if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED) return true;
             if (LCR_COIL_BENEFITS_FIELD == null || MACHINES_CONFIG_FIELD == null || CONFIG_HOLDER_INSTANCE_FIELD == null) return false;
             try {
                 Object instance = CONFIG_HOLDER_INSTANCE_FIELD.get(null);
@@ -548,16 +548,16 @@ public final class CompatGregtechHardware {
             ResourceLocation targetId = node.getMachineIcon();
             if (targetId == null) targetId = node.getMultiblockWorkstation();
             if (targetId == null && node.getRecipeCategoryId() != null) {
-                var cap = CoreCatalogCapabilities.getInstance().getCapability(node.getRecipeCategoryId());
+                var cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId());
                 targetId = cap != null && cap.defaultWorkstation() != null ? cap.defaultWorkstation() : node.getRecipeCategoryId();
             }
             if (targetId == null) return;
 
             CoilMachineSpec spec = getCoilMachineSpec(targetId);
             int reqTemp = node.getRecipeTemperature();
-            int coilTemp = coilAddon.getCoilTemperature();
+            int coilTemp = coilAddon.coilTemperature;
             // Only the blast furnace gets perfect overclocks from its coil; it sets the count itself below.
-            node.getProperties().set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, 0);
+            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, 0);
             double duration = 1.0;
             double eut = 1.0;
             int parallel = 1;
@@ -568,23 +568,23 @@ public final class CompatGregtechHardware {
                     return;
                 }
                 case PYROLYSE_OVEN, LIQUEFACTION_TOWER -> {
-                    int pyroSpeed = coilAddon.getPyrolyseSpeedPercent();
+                    int pyroSpeed = coilAddon.pyrolyseSpeedPercent;
                     double speedMult;
                     if (pyroSpeed > 0 && (pyroSpeed != 100 || coilTemp >= 2700)) speedMult = pyroSpeed / 100.0;
                     else if (coilTemp < 2700) speedMult = 0.75;
                     else speedMult = 1.0 + (0.50 * Math.max(0, (coilTemp - 2700) / 900));
                     duration = 1.0 / Math.max(0.01, speedMult);
                 }
-                case CRACKING_UNIT -> eut = coilAddon.getCrackingEnergyPercent() / 100.0;
+                case CRACKING_UNIT -> eut = coilAddon.crackingEnergyPercent / 100.0;
                 case CHEMICAL_REACTOR -> {
-                    int chemSpeed = coilAddon.getChemicalSpeedPercent();
-                    int chemEnergy = coilAddon.getChemicalEnergyPercent();
+                    int chemSpeed = coilAddon.chemicalSpeedPercent;
+                    int chemEnergy = coilAddon.chemicalEnergyPercent;
                     int effectiveChemSpeed = chemSpeed > 0 ? chemSpeed : (75 + Math.max(0, (coilTemp - 1800) / 900) * 25);
                     int effectiveChemEnergy = chemEnergy > 0 ? chemEnergy : Math.max(50, 100 - (Math.max(0, (coilTemp - 1800) / 900) * 5));
                     duration = 100.0 / Math.max(1, effectiveChemSpeed);
                     eut = effectiveChemEnergy / 100.0;
                 }
-                case MULTI_SMELTER -> parallel = Math.max(1, coilAddon.getSmelterParallel());
+                case MULTI_SMELTER -> parallel = Math.max(1, coilAddon.smelterParallel);
                 case CUSTOM_COIL_MULTIBLOCK -> {
                     CustomCoilMultiplier cm = spec.customMultiplier();
                     int coilLevel = Math.max(1, (coilTemp - 1800) / 900);
@@ -609,12 +609,12 @@ public final class CompatGregtechHardware {
             coilAddon.setParallelMultiplier(1);
             if (reqTemp <= 0 || totalMachineTemp <= reqTemp) {
                 coilAddon.setEutMultiplier(1.0);
-                node.getProperties().set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, 0);
+                node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, 0);
                 return;
             }
             int discountAmount = (totalMachineTemp - reqTemp) / 900;
             coilAddon.setEutMultiplier(Math.pow(0.95, discountAmount));
-            node.getProperties().set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, isBlastFurnace ? (discountAmount / 2) : 0);
+            node.properties.set(CompatGregtech.Properties.EBF_PERFECT_OC_COUNT, isBlastFurnace ? (discountAmount / 2) : 0);
         }
     }
 
@@ -687,7 +687,7 @@ public final class CompatGregtechHardware {
             String desc = Component.translatable("gui.gtcalcboard.addon.reflector_desc", tier).getString();
             CompatGregtechAddons.Reflector addon = new CompatGregtechAddons.Reflector(id.toString(), name.isEmpty() ? id.toString() : name, desc, id, tier);
             addon.setItemStackSample(stack);
-            addon.setDiscoverySource("GTCEu / Star Technology Reflector Item [" + id + "]");
+            addon.discoverySource = "GTCEu / Star Technology Reflector Item [" + id + "]";
             return addon;
         }
 
@@ -698,16 +698,16 @@ public final class CompatGregtechHardware {
                 for (Item item : ForgeRegistries.ITEMS) {
                     ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
                     CompatGregtechAddons.Reflector addon = id != null ? parseReflectorItem(new ItemStack(item), id) : null;
-                    if (addon != null && !CompatGregtechAddons.Crawler.containsAddonId(collector, addon.getId())) {
+                    if (addon != null && !CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) {
                         collector.add(addon);
-                        discoveredTiers.add(addon.getReflectorTier());
+                        discoveredTiers.add(addon.reflectorTier);
                     }
                 }
             }
             for (int t = 1; t <= 5; t++) {
                 if (discoveredTiers.contains(t)) continue;
                 CoreCatalogAddon addon = standardReflector(t, "GTCEu Built-in Reflector Specification");
-                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.getId())) collector.add(addon);
+                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
             }
         }
 
@@ -716,12 +716,12 @@ public final class CompatGregtechHardware {
             String desc = Component.translatable("gui.gtcalcboard.addon.reflector_desc", tier).getString();
             CompatGregtechAddons.Reflector addon = new CompatGregtechAddons.Reflector(SYNTHETIC_PREFIX + tier, name, desc,
                     ResourceLocation.tryParse("gtceu:fusion_reflector_t" + tier), tier);
-            addon.setDiscoverySource(source);
+            addon.discoverySource = source;
             return addon;
         }
 
         private static int tierOf(CoreCatalogAddon a) {
-            return a instanceof CompatGregtechAddons.Reflector r ? r.getReflectorTier() : 0;
+            return a instanceof CompatGregtechAddons.Reflector r ? r.reflectorTier : 0;
         }
 
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
@@ -735,12 +735,12 @@ public final class CompatGregtechHardware {
 
             Set<Integer> realTiers = new HashSet<>();
             for (CoreCatalogAddon a : list) {
-                if (!a.getId().startsWith(SYNTHETIC_PREFIX) && a instanceof CompatGregtechAddons.Reflector ra) realTiers.add(ra.getReflectorTier());
+                if (!a.id.startsWith(SYNTHETIC_PREFIX) && a instanceof CompatGregtechAddons.Reflector ra) realTiers.add(ra.reflectorTier);
             }
-            list.removeIf(a -> a.getId().startsWith(SYNTHETIC_PREFIX) && a instanceof CompatGregtechAddons.Reflector ra && realTiers.contains(ra.getReflectorTier()));
+            list.removeIf(a -> a.id.startsWith(SYNTHETIC_PREFIX) && a instanceof CompatGregtechAddons.Reflector ra && realTiers.contains(ra.reflectorTier));
 
             list.sort(Comparator.comparingInt(Reflectors::tierOf)
-                    .thenComparing(a -> a.getId().startsWith(SYNTHETIC_PREFIX))
+                    .thenComparing(a -> a.id.startsWith(SYNTHETIC_PREFIX))
                     .thenComparing(CoreCatalogAddon::getName, String::compareToIgnoreCase));
             return list;
         }
@@ -762,8 +762,8 @@ public final class CompatGregtechHardware {
             if (tier <= 0) return null;
             CoreCatalogAddon fallback = null;
             for (CoreCatalogAddon a : getAllReflectors()) {
-                if (a instanceof CompatGregtechAddons.Reflector ra && ra.getReflectorTier() == tier) {
-                    if (!a.getId().startsWith(SYNTHETIC_PREFIX)) return a;
+                if (a instanceof CompatGregtechAddons.Reflector ra && ra.reflectorTier == tier) {
+                    if (!a.id.startsWith(SYNTHETIC_PREFIX)) return a;
                     if (fallback == null) fallback = a;
                 }
             }
@@ -772,7 +772,7 @@ public final class CompatGregtechHardware {
 
         public static void installReflector(CoreModelNode node, int tier) {
             if (node == null) return;
-            node.getAddons().removeIf(a -> a instanceof CompatGregtechAddons.Reflector || a.getCategory() == CoreCatalogAddon.Category.REFLECTOR);
+            node.getAddons().removeIf(a -> a instanceof CompatGregtechAddons.Reflector || a.category == CoreCatalogAddon.Category.REFLECTOR);
             CoreCatalogAddon addon = getReflectorForTier(tier);
             if (addon != null) node.getAddons().add(addon.copy());
             node.markOverclockDirty();
@@ -890,14 +890,14 @@ public final class CompatGregtechHardware {
                     String.valueOf(stats.maxParallel())).getString();
             CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), name, desc, id, stats.maxParallel(), stats.isAbsolute());
             if (sample != null) addon.setItemStackSample(sample);
-            addon.setDiscoverySource(source);
+            addon.discoverySource = source;
             return addon;
         }
 
         /** Parallel hatches from the GTCEu machine registry, or the default GTCEu set when none are found. */
         public static void discoverGTCEuParallelHatches(List<CoreCatalogAddon> collector) {
             boolean registrySuccess = CompatGregtechHatches.scanMachineRegistry(def -> processParallelMachineDefinition(def, collector));
-            if (!registrySuccess || collector.stream().noneMatch(a -> a.getCategory() == CoreCatalogAddon.Category.PARALLEL)) {
+            if (!registrySuccess || collector.stream().noneMatch(a -> a.category == CoreCatalogAddon.Category.PARALLEL)) {
                 registerDefaultParallelHatches(collector);
             }
         }
@@ -913,7 +913,7 @@ public final class CompatGregtechHardware {
                 ItemStack stack = getItemStackForDef(machineDef, id);
                 String name = stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : CompatGregtechHatches.formatDisplayName(id);
                 CompatGregtechAddons.ParallelHatch addon = parallelAddon(id, name, stats, stack, "GTCEu Machine Registry [" + id + "]");
-                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.getId())) collector.add(addon);
+                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
                 return true;
             } catch (ReflectiveOperationException ignored) {
                 return false;
@@ -928,7 +928,7 @@ public final class CompatGregtechHardware {
                 ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tiers[i].toLowerCase(Locale.ROOT) + "_parallel_hatch");
                 String desc = Component.translatable("gui.gtcalcboard.addon.parallel_hatch_desc", String.valueOf(parallels[i])).getString();
                 CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), tiers[i] + " Parallel Control Hatch", desc, id, parallels[i], false);
-                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.getId())) collector.add(addon);
+                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
             }
         }
 

@@ -25,308 +25,10 @@ public final class CoreSolverLinear {
             ROUND
         }
 
-        public static final class DivergenceContext {
-            private final CoreSolverStability.DivergenceContext delegate = new CoreSolverStability.DivergenceContext();
-
-            public void recordSuppressedRecirculation(String consumerId, Collection<CoreModelNode> cyclicProducers) {
-                delegate.recordSuppressedRecirculation(consumerId, cyclicProducers);
-            }
-
-            public void recordPositiveFeedback(String consumerId, Collection<CoreModelNode> cyclicProducers) {
-                delegate.recordPositiveFeedback(consumerId, cyclicProducers);
-            }
-
-            public void recordCatalystDecay(String consumerId, Collection<CoreModelNode> cyclicProducers) {
-                delegate.recordCatalystDecay(consumerId, cyclicProducers);
-            }
-
-            public void recordAnchorConflict(String nodeId) {
-                delegate.recordAnchorConflict(nodeId);
-            }
-
-            public void clearNodeDivergence(String nodeId) {
-                delegate.clearNodeDivergence(nodeId);
-            }
-
-            public void recordSafetyClamp(String nodeId) {
-                delegate.recordSafetyClamp(nodeId);
-            }
-
-            public void recordMicroYieldClamp(String nodeId) {
-                delegate.recordMicroYieldClamp(nodeId);
-            }
-
-            public Set<String> getDivergentNodeIds() {
-                return delegate.getDivergentNodeIds();
-            }
-
-            public String getReason(String nodeId) {
-                return delegate.getReason(nodeId);
-            }
-
-            public boolean isClampedBySafetyLimit() {
-                return delegate.isClampedBySafetyLimit();
-            }
-
-            public CoreSolverStability.DivergenceContext getInternalDelegate() {
-                return delegate;
-            }
-        }
-
         public static final double MAX_SINGLE_SCALE_RATIO = CoreSolverBalance.MAX_SINGLE_SCALE_RATIO;
         public static final double MAX_AUTO_RATIO_MACHINE_COUNT = CoreSolverBalance.MAX_AUTO_RATIO_MACHINE_COUNT;
 
         private Matrix() {}
-
-        public static double quantizeMachineCount(
-                CoreModelGraph graph,
-                CoreModelNode node,
-                double rawCount,
-                CountRoundingMode mode,
-                boolean integerCounts
-        ) {
-            return CoreSolverBalance.quantizeMachineCount(graph, node, rawCount, mode, integerCounts);
-        }
-
-        public static CoreSolverBalance.Result autoRatioFromAnchor(CoreModelGraph graph, CoreModelNode anchor, boolean integerCounts) {
-            return CoreSolverBalance.autoRatioFromAnchor(graph, anchor, integerCounts);
-        }
-
-        public static void solveUpstreamPassRestricted(CoreModelGraph graph, CoreModelNode anchor, Map<String, Double> countsMap, Set<String> allowedUpstreamNodes, boolean integerCounts) {
-            CoreSolverBalance.solveUpstreamPassRestricted(graph, anchor, countsMap, allowedUpstreamNodes, integerCounts);
-        }
-
-        public static void solveUpstreamPassRestricted(CoreModelGraph graph, CoreModelNode anchor, Map<String, Double> countsMap, Set<String> allowedUpstreamNodes, Set<String> downstreamNodes, boolean integerCounts) {
-            CoreSolverBalance.solveUpstreamPassRestricted(graph, anchor, countsMap, allowedUpstreamNodes, downstreamNodes, integerCounts);
-        }
-
-        public static void solveUpstreamPassRestricted(
-                CoreModelGraph graph,
-                CoreModelNode anchor,
-                Map<String, Double> countsMap,
-                Set<String> allowedUpstreamNodes,
-                Set<String> downstreamNodes,
-                boolean integerCounts,
-                DivergenceContext divergenceContext
-        ) {
-            CoreSolverBalance.solveUpstreamPassRestricted(
-                    graph,
-                    anchor,
-                    countsMap,
-                    allowedUpstreamNodes,
-                    downstreamNodes,
-                    integerCounts,
-                    divergenceContext != null ? divergenceContext.getInternalDelegate() : null
-            );
-        }
-
-        public static double calculateTotalConnectedPortDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
-            return CoreSolverBalance.calculateTotalConnectedPortDemand(graph, producer, outputIndex);
-        }
-
-        public static double calculateTotalConnectedPortDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex, Map<String, Double> countsMap) {
-            return CoreSolverBalance.calculateTotalConnectedPortDemand(graph, producer, outputIndex, countsMap);
-        }
-
-        public static double calculateTotalConnectedPortEffectiveDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
-            return CoreSolverBalance.calculateTotalConnectedPortEffectiveDemand(graph, producer, outputIndex);
-        }
-
-        public static double calculateEffectiveIncomingSupply(CoreModelGraph graph, CoreModelNode consumer, int inIdx, Map<String, Double> countsMap) {
-            return CoreSolverBalance.calculateEffectiveIncomingSupply(graph, consumer, inIdx, countsMap);
-        }
-
-        public static double calculateEffectiveIncomingSupply(CoreModelGraph graph, CoreModelNode consumer, int inIdx, Map<String, Double> countsMap, boolean demandProportional) {
-            return CoreSolverBalance.calculateEffectiveIncomingSupply(graph, consumer, inIdx, countsMap, demandProportional);
-        }
-
-        public static boolean isPortDrivenByDownstreamChain(CoreModelGraph graph, String consumerId, int inIdx, String anchorId, Map<String, Double> countsMap) {
-            return CoreSolverBalance.isPortDrivenByDownstreamChain(graph, consumerId, inIdx, anchorId, countsMap);
-        }
-
-        public static void solveDownstreamPassRestricted(CoreModelGraph graph, CoreModelNode anchor, Map<String, Double> countsMap, Set<String> allowedDownstreamNodes, boolean integerCounts) {
-            CoreSolverBalance.solveDownstreamPassRestricted(graph, anchor, countsMap, allowedDownstreamNodes, integerCounts);
-        }
-
-        public static void resolveBottlenecksPass(CoreModelGraph graph, CoreModelNode anchor, Set<String> upstreamNodes, Set<String> downstreamNodes, boolean integerCounts) {
-            CoreSolverBalance.resolveBottlenecksPass(graph, anchor, upstreamNodes, downstreamNodes, integerCounts);
-        }
-
-        public static void resolveBottlenecksPass(
-                CoreModelGraph graph,
-                CoreModelNode anchor,
-                Set<String> upstreamNodes,
-                Set<String> downstreamNodes,
-                boolean integerCounts,
-                DivergenceContext divergenceContext
-        ) {
-            CoreSolverBalance.resolveBottlenecksPass(
-                    graph,
-                    anchor,
-                    upstreamNodes,
-                    downstreamNodes,
-                    integerCounts,
-                    divergenceContext != null ? divergenceContext.getInternalDelegate() : null
-            );
-        }
-
-        public static Set<String> findUnfedDeficitLoopNodeIds(CoreModelGraph graph) {
-            return CoreSolverStability.findUnfedDeficitLoopNodeIds(graph);
-        }
-
-        public static void detectUnfedDeficitLoops(
-                CoreModelGraph graph,
-                CoreModelNode anchor,
-                DivergenceContext divergenceContext
-        ) {
-            CoreSolverStability.detectUnfedDeficitLoops(
-                    graph,
-                    anchor,
-                    divergenceContext != null ? divergenceContext.getInternalDelegate() : null
-            );
-        }
-
-        public static double getEffectiveProducerOutputRate(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
-            return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outputIndex);
-        }
-
-        public static Map<CoreModelGraph.ConnectionEdge, Double> calculateOutgoingEdgeAllocations(
-                CoreModelGraph graph, CoreModelNode producer, int outputIndex, double totalProducerRate) {
-            return CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, producer, outputIndex, totalProducerRate);
-        }
-
-        public static Map<CoreModelGraph.ConnectionEdge, Double> calculateOutgoingEdgeAllocations(
-                CoreModelGraph graph, CoreModelNode producer, int outputIndex, double totalProducerRate, Map<String, Double> effMap) {
-            return CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, producer, outputIndex, totalProducerRate, effMap);
-        }
-
-        public static Map<CoreModelGraph.ConnectionEdge, Double> calculateOutgoingEdgeAllocations(
-                CoreModelGraph graph, CoreModelNode producer, int outputIndex, double totalProducerRate, Map<String, Double> effMap, CoreSolverEdges.CachedEdgeIndex edgeIndex) {
-            return CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, producer, outputIndex, totalProducerRate, effMap, edgeIndex);
-        }
-
-        public static Map<CoreModelGraph.ConnectionEdge, Double> calculateOutgoingEdgeAllocations(
-                CoreModelGraph graph, CoreModelNode producer, int outputIndex, double totalProducerRate, Map<String, Double> effMap, CoreSolverEdges.SolverContext context) {
-            return CoreSolverEdges.calculateOutgoingEdgeAllocations(graph, producer, outputIndex, totalProducerRate, effMap, context);
-        }
-
-        public static double getEdgeAllocatedFlow(CoreModelGraph graph, CoreModelGraph.ConnectionEdge targetEdge, Map<String, Double> effMap) {
-            return CoreSolverEdges.getEdgeAllocatedFlow(graph, targetEdge, effMap);
-        }
-
-        public static double getEdgeAllocatedFlow(CoreModelGraph graph, CoreModelGraph.ConnectionEdge targetEdge, Map<String, Double> effMap, Set<String> visited) {
-            return CoreSolverEdges.getEdgeAllocatedFlow(graph, targetEdge, effMap, visited);
-        }
-
-        public static double getEdgeAllocatedFlow(
-                CoreModelGraph graph,
-                CoreModelGraph.ConnectionEdge targetEdge,
-                Map<String, Double> effMap,
-                Set<String> visited,
-                CoreSolverEdges.CachedEdgeIndex edgeIndex
-        ) {
-            return CoreSolverEdges.getEdgeAllocatedFlow(graph, targetEdge, effMap, visited, edgeIndex);
-        }
-
-        public static double getEdgeAllocatedFlow(
-                CoreModelGraph graph,
-                CoreModelGraph.ConnectionEdge targetEdge,
-                Map<String, Double> effMap,
-                Set<String> visited,
-                CoreSolverEdges.SolverContext context
-        ) {
-            return CoreSolverEdges.getEdgeAllocatedFlow(graph, targetEdge, effMap, visited, context);
-        }
-
-        public static double getEffectiveProducerOutputRate(CoreModelGraph graph, CoreModelNode producer, int outputIndex, Map<String, Double> effMap) {
-            return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outputIndex, effMap);
-        }
-
-        public static double getEffectiveProducerOutputRate(CoreModelGraph graph, CoreModelNode producer, int outputIndex, Map<String, Double> effMap, Set<String> visited) {
-            return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outputIndex, effMap, visited);
-        }
-
-        public static double getEffectiveProducerOutputRate(
-                CoreModelGraph graph,
-                CoreModelNode producer,
-                int outputIndex,
-                Map<String, Double> effMap,
-                Set<String> visited,
-                CoreSolverEdges.CachedEdgeIndex edgeIndex
-        ) {
-            return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outputIndex, effMap, visited, edgeIndex);
-        }
-
-        public static double getEffectiveProducerOutputRate(
-                CoreModelGraph graph,
-                CoreModelNode producer,
-                int outputIndex,
-                Map<String, Double> effMap,
-                Set<String> visited,
-                CoreSolverEdges.SolverContext context
-        ) {
-            return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outputIndex, effMap, visited, context);
-        }
-
-        public static double getConnectedConsumerDemand(CoreModelGraph graph, CoreModelNode consumer, int inputIndex) {
-            return CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inputIndex);
-        }
-
-        public static double getConnectedConsumerDemand(CoreModelGraph graph, CoreModelNode consumer, int inputIndex, Map<String, Double> effMap) {
-            return CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inputIndex, effMap);
-        }
-
-        public static double getConnectedConsumerDemand(CoreModelGraph graph, CoreModelNode consumer, int inputIndex, Map<String, Double> effMap, CoreSolverEdges.SolverContext context) {
-            return CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inputIndex, effMap, context);
-        }
-
-        public static CoreSolverEdges.CachedEdgeIndex buildEdgeIndex(CoreModelGraph graph) {
-            return CoreSolverEdges.buildEdgeIndex(graph);
-        }
-
-        public static CoreSolverEdges.CachedPortRates buildPortRates(CoreModelGraph graph) {
-            return CoreSolverEdges.buildPortRates(graph);
-        }
-
-        public static Map<String, Double> computeNodeEfficiencies(CoreModelGraph graph) {
-            return CoreSolverEfficiency.computeNodeEfficiencies(graph);
-        }
-
-        public static void optimizeMaxThroughput(CoreModelGraph graph, boolean preferParallels, boolean integerCounts) {
-            CoreSolverHarmonize.optimizeMaxThroughput(graph, preferParallels, integerCounts);
-        }
-
-        public static double calculateConsumerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
-            return CoreSolverHarmonize.calculateConsumerMatchCount(graph, producer, outPortIdx, consumer, inPortIdx);
-        }
-
-        public static double calculateProducerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
-            return CoreSolverHarmonize.calculateProducerMatchCount(graph, producer, outPortIdx, consumer, inPortIdx);
-        }
-
-        public static double findPerfectHarmonizedAnchorCount(CoreModelGraph graph, CoreModelNode anchor) {
-            return CoreSolverHarmonize.findPerfectHarmonizedAnchorCount(graph, anchor);
-        }
-
-        public static CoreSolverBalance.Result autoRatioHarmonized(CoreModelGraph graph, CoreModelNode anchor) {
-            return CoreSolverHarmonize.autoRatioHarmonized(graph, anchor);
-        }
-
-        public static int autoRatioFromSharedPool(CoreModelGraph graph, CoreModelBox poolFrame, double targetMachines, CoreSolverBalance.Mode mode) {
-            return CoreSolverHarmonize.autoRatioFromSharedPool(graph, poolFrame, targetMachines, mode);
-        }
-
-        public static int syncSharedPoolToDemand(CoreModelGraph graph, CoreModelBox poolFrame) {
-            return CoreSolverHarmonize.syncSharedPoolToDemand(graph, poolFrame);
-        }
-
-        public static CoreSolverEfficiency.PrecomputedDampedLoopMeta findDampedLoopMeta(CoreModelGraph graph, CoreModelNode node, int inputIndex) {
-            return CoreSolverEfficiency.findDampedLoopMeta(graph, node, inputIndex);
-        }
-
-        public static CoreSolverEfficiency.PrecomputedDampedLoopMeta findDampedLoopMetaForNode(CoreModelGraph graph, CoreModelNode node) {
-            return CoreSolverEfficiency.findDampedLoopMetaForNode(graph, node);
-        }
 
         public static int scaleLoopToSteadyState(CoreModelGraph graph, String targetNodeId) {
             if (graph == null || targetNodeId == null) return 0;
@@ -342,7 +44,7 @@ public final class CoreSolverLinear {
             int changedCount = 0;
             for (String nodeId : meta.scc()) {
                 CoreModelNode n = graph.findNodeById(nodeId);
-                if (n == null || n.isReroute()) continue;
+                if (n == null || n.isJunction()) continue;
                 double oldCount = n.getMachineCount();
                 double newCount = Math.max(0.001, oldCount * targetEfficiency);
                 if (Math.abs(oldCount - newCount) > 0.0001) {
@@ -382,18 +84,18 @@ public final class CoreSolverLinear {
             List<CoreModelNode> activeNodes = new ArrayList<>();
             Map<String, Integer> nodeIndices = new HashMap<>();
             for (CoreModelNode node : graph.getNodes()) {
-                if (!node.isReroute()) {
-                    nodeIndices.put(node.getId(), activeNodes.size());
+                if (!node.isJunction()) {
+                    nodeIndices.put(node.id, activeNodes.size());
                     activeNodes.add(node);
                 }
             }
 
             int n = activeNodes.size();
-            if (n == 0 || !nodeIndices.containsKey(anchor.getId())) {
+            if (n == 0 || !nodeIndices.containsKey(anchor.id)) {
                 return null;
             }
 
-            int anchorIdx = nodeIndices.get(anchor.getId());
+            int anchorIdx = nodeIndices.get(anchor.id);
 
             // 2. Identify unique connected internal materials across connections
             // Material Key -> List of connected (producer/consumer) rate contributions
@@ -408,9 +110,9 @@ public final class CoreSolverLinear {
                 // Resolve real producer/consumer across reroutes
                 List<ResolvedEdge> resolvedList = resolveReroutes(graph, edge);
                 for (ResolvedEdge re : resolvedList) {
-                    if (re.producer.isReroute() || re.consumer.isReroute()) continue;
-                    if (re.outputIndex >= 0 && re.outputIndex < re.producer.getOutputs().size() && re.inputIndex >= 0 && re.inputIndex < re.consumer.getInputs().size()) {
-                        CoreModelRecipe.Stack outStack = re.producer.getOutputs().get(re.outputIndex);
+                    if (re.producer.isJunction() || re.consumer.isJunction()) continue;
+                    if (re.outputIndex >= 0 && re.outputIndex < re.producer.outputs.size() && re.inputIndex >= 0 && re.inputIndex < re.consumer.inputs.size()) {
+                        CoreModelRecipe.Stack outStack = re.producer.outputs.get(re.outputIndex);
                         String matKey = getMaterialKey(outStack);
                         connectedMaterialKeys.add(matKey);
                         materialEdges.computeIfAbsent(matKey, k -> new ArrayList<>()).add(edge);
@@ -477,7 +179,7 @@ public final class CoreSolverLinear {
 
             Map<String, Double> resultMap = new LinkedHashMap<>();
             for (int j = 0; j < n; j++) {
-                resultMap.put(activeNodes.get(j).getId(), x[j]);
+                resultMap.put(activeNodes.get(j).id, x[j]);
             }
 
             return resultMap;
@@ -528,8 +230,8 @@ public final class CoreSolverLinear {
         }
 
         private static String getMaterialKey(CoreModelRecipe.Stack stack) {
-            if (stack == null || stack.getId() == null) return "unknown";
-            return (stack.isFluid() ? "fluid:" : "item:") + stack.getId().toString();
+            if (stack == null || stack.id == null) return "unknown";
+            return (stack.isFluid() ? "fluid:" : "item:") + stack.id.toString();
         }
 
         private static boolean isPortConnected(CoreModelGraph graph, String nodeId, int portIndex, boolean isOutput) {
@@ -557,8 +259,8 @@ public final class CoreSolverLinear {
 
             List<CoreModelNode> actualProducers = new ArrayList<>();
             List<Integer> actualOutIndices = new ArrayList<>();
-            if (from.isReroute()) {
-                findUpstreamProducers(graph, from.getId(), actualProducers, actualOutIndices);
+            if (from.isJunction()) {
+                findUpstreamProducers(graph, from.id, actualProducers, actualOutIndices);
             } else {
                 actualProducers.add(from);
                 actualOutIndices.add(edge.outputIndex());
@@ -566,8 +268,8 @@ public final class CoreSolverLinear {
 
             List<CoreModelNode> actualConsumers = new ArrayList<>();
             List<Integer> actualInIndices = new ArrayList<>();
-            if (to.isReroute()) {
-                findDownstreamConsumers(graph, to.getId(), actualConsumers, actualInIndices);
+            if (to.isJunction()) {
+                findDownstreamConsumers(graph, to.id, actualConsumers, actualInIndices);
             } else {
                 actualConsumers.add(to);
                 actualInIndices.add(edge.inputIndex());
@@ -593,9 +295,9 @@ public final class CoreSolverLinear {
                     if (!edge.toNodeId().equals(currId)) continue;
                     CoreModelNode src = graph.findNodeById(edge.fromNodeId());
                     if (src == null) continue;
-                    if (src.isReroute() && visited.add(src.getId())) {
-                        queue.add(src.getId());
-                    } else if (!src.isReroute()) {
+                    if (src.isJunction() && visited.add(src.id)) {
+                        queue.add(src.id);
+                    } else if (!src.isJunction()) {
                         producers.add(src);
                         outIndices.add(edge.outputIndex());
                     }
@@ -615,9 +317,9 @@ public final class CoreSolverLinear {
                     if (!edge.fromNodeId().equals(currId)) continue;
                     CoreModelNode dst = graph.findNodeById(edge.toNodeId());
                     if (dst == null) continue;
-                    if (dst.isReroute() && visited.add(dst.getId())) {
-                        queue.add(dst.getId());
-                    } else if (!dst.isReroute()) {
+                    if (dst.isJunction() && visited.add(dst.id)) {
+                        queue.add(dst.id);
+                    } else if (!dst.isJunction()) {
                         consumers.add(dst);
                         inIndices.add(edge.inputIndex());
                     }
@@ -627,9 +329,9 @@ public final class CoreSolverLinear {
 
         private static double calculateProductionContribution(CoreModelGraph graph, CoreModelNode node, String matKey) {
             double prodRate = 0.0;
-            for (int oIdx = 0; oIdx < node.getOutputs().size(); oIdx++) {
-                CoreModelRecipe.Stack out = node.getOutputs().get(oIdx);
-                if (getMaterialKey(out).equals(matKey) && isPortConnected(graph, node.getId(), oIdx, true)) {
+            for (int oIdx = 0; oIdx < node.outputs.size(); oIdx++) {
+                CoreModelRecipe.Stack out = node.outputs.get(oIdx);
+                if (getMaterialKey(out).equals(matKey) && isPortConnected(graph, node.id, oIdx, true)) {
                     prodRate += node.calculateSingleMachineOutputRate(out);
                 }
             }
@@ -638,9 +340,9 @@ public final class CoreSolverLinear {
 
         private static double calculateConsumptionContribution(CoreModelGraph graph, CoreModelNode node, String matKey) {
             double consRate = 0.0;
-            for (int iIdx = 0; iIdx < node.getInputs().size(); iIdx++) {
-                CoreModelRecipe.Stack in = node.getInputs().get(iIdx);
-                if (getMaterialKey(in).equals(matKey) && isPortConnected(graph, node.getId(), iIdx, false)) {
+            for (int iIdx = 0; iIdx < node.inputs.size(); iIdx++) {
+                CoreModelRecipe.Stack in = node.inputs.get(iIdx);
+                if (getMaterialKey(in).equals(matKey) && isPortConnected(graph, node.id, iIdx, false)) {
                     consRate += node.calculateSingleMachineInputRate(in);
                 }
             }
@@ -896,19 +598,19 @@ public final class CoreSolverLinear {
             Set<String> orderedNodeIds = new LinkedHashSet<>();
             if (anchor != null) {
                 if (anchor.isMachine() || anchor.isModule()) {
-                    orderedNodeIds.add(anchor.getId());
+                    orderedNodeIds.add(anchor.id);
                 }
-                Set<String> directSuppliers = com.gtceu.calcboard.CoreSolverTopology.getDirectSuppliers(graph, anchor.getId());
-                Set<String> down = com.gtceu.calcboard.CoreSolverTopology.findDownstreamNodes(graph, anchor.getId(), directSuppliers);
+                Set<String> directSuppliers = com.gtceu.calcboard.CoreSolverTopology.getDirectSuppliers(graph, anchor.id);
+                Set<String> down = com.gtceu.calcboard.CoreSolverTopology.findDownstreamNodes(graph, anchor.id, directSuppliers);
                 if (down != null) orderedNodeIds.addAll(down);
-                Set<String> up = com.gtceu.calcboard.CoreSolverTopology.findUpstreamNodes(graph, anchor.getId(), down);
+                Set<String> up = com.gtceu.calcboard.CoreSolverTopology.findUpstreamNodes(graph, anchor.id, down);
                 if (up != null) orderedNodeIds.addAll(up);
                 includeCompoundSiblings(graph, orderedNodeIds);
                 includeIntersectingSharedPools(graph, orderedNodeIds);
             } else {
                 for (CoreModelNode node : graph.getNodes()) {
                     if (node == null || (!node.isMachine() && !node.isModule())) continue;
-                    orderedNodeIds.add(node.getId());
+                    orderedNodeIds.add(node.id);
                 }
             }
 
@@ -931,7 +633,7 @@ public final class CoreSolverLinear {
         private void includeIntersectingSharedPools(CoreModelGraph graph, Set<String> orderedNodeIds) {
             if (graph.getFrames() == null) return;
             for (CoreModelBox frame : graph.getFrames()) {
-                if (!frame.isSharedMachineFrame()) continue;
+                if (!frame.isSharedMachineFrame) continue;
                 if (frameIntersectsNodes(frame, orderedNodeIds)) {
                     addFrameMachines(graph, frame, orderedNodeIds);
                 }
@@ -947,8 +649,8 @@ public final class CoreSolverLinear {
 
         private void addFrameMachines(CoreModelGraph graph, CoreModelBox frame, Set<String> orderedNodeIds) {
             for (CoreModelNode n : graph.getNodes()) {
-                if (frame.containsNode(n.getId()) && (n.isMachine() || n.isModule())) {
-                    orderedNodeIds.add(n.getId());
+                if (frame.containsNode(n.id) && (n.isMachine() || n.isModule())) {
+                    orderedNodeIds.add(n.id);
                 }
             }
         }
@@ -1119,18 +821,18 @@ public final class CoreSolverLinear {
 
                 for (ProducerPort pp : net.producers) {
                     CoreModelNode p = graph.findNodeById(pp.nodeId);
-                    if (p == null || pp.outputIndex < 0 || pp.outputIndex >= p.getOutputs().size()) continue;
-                    CoreModelRecipe.Stack outStack = p.getOutputs().get(pp.outputIndex);
+                    if (p == null || pp.outputIndex < 0 || pp.outputIndex >= p.outputs.size()) continue;
+                    CoreModelRecipe.Stack outStack = p.outputs.get(pp.outputIndex);
                     double singleRate = p.calculateSingleMachineOutputRate(outStack);
-                    coeffs.merge(p.getId(), singleRate, Double::sum);
+                    coeffs.merge(p.id, singleRate, Double::sum);
                 }
 
                 for (ConsumerPort cp : net.consumers) {
                     CoreModelNode c = graph.findNodeById(cp.nodeId);
-                    if (c == null || cp.inputIndex < 0 || cp.inputIndex >= c.getInputs().size()) continue;
-                    CoreModelRecipe.Stack inStack = c.getInputs().get(cp.inputIndex);
+                    if (c == null || cp.inputIndex < 0 || cp.inputIndex >= c.inputs.size()) continue;
+                    CoreModelRecipe.Stack inStack = c.inputs.get(cp.inputIndex);
                     double singleRate = c.calculateSingleMachineInputRate(inStack);
-                    coeffs.merge(c.getId(), -singleRate, Double::sum);
+                    coeffs.merge(c.id, -singleRate, Double::sum);
                 }
 
                 for (CoreModelNode reroute : net.reroutes) {
@@ -1146,8 +848,8 @@ public final class CoreSolverLinear {
         private static double calculateRerouteNetConstant(CoreModelNode reroute) {
             if (reroute == null || !reroute.isJunction()) return 0.0;
             var junction = reroute.asJunction();
-            if (junction.isFixedDrain() && junction.getExternalDrainRate() > 0.0) {
-                return junction.getExternalDrainRate();
+            if (junction.isFixedDrain() && junction.externalDrainRate > 0.0) {
+                return junction.externalDrainRate;
             }
             if (junction.isExternalSupply() && junction.getExternalSupplyRate() > 0.0) {
                 return -junction.getExternalSupplyRate();
@@ -1158,22 +860,22 @@ public final class CoreSolverLinear {
         private static void buildAnchorEquation(CoreModelGraph graph, CoreModelNode anchor, Equations system) {
             if (anchor.isMachine() || anchor.isModule()) {
                 double target = anchor.getMachineCount() > 0.0001 ? anchor.getMachineCount() : 1.0;
-                system.addFixedAnchorEquation(anchor.getId(), target);
+                system.addFixedAnchorEquation(anchor.id, target);
             }
         }
 
         private static void buildSharedPoolEquations(CoreModelGraph graph, Equations system) {
             if (graph.getFrames() == null) return;
             for (CoreModelBox frame : graph.getFrames()) {
-                if (!frame.isSharedMachineFrame()) continue;
+                if (!frame.isSharedMachineFrame) continue;
                 List<String> poolNodeIds = new ArrayList<>();
                 for (CoreModelNode n : graph.getNodes()) {
-                    if (frame.containsNode(n.getId()) && !n.isReroute()) {
-                        poolNodeIds.add(n.getId());
+                    if (frame.containsNode(n.id) && !n.isJunction()) {
+                        poolNodeIds.add(n.id);
                     }
                 }
                 if (!poolNodeIds.isEmpty()) {
-                    system.addSharedPoolCapacityEquation(poolNodeIds, frame.getTargetPoolCapacity());
+                    system.addSharedPoolCapacityEquation(poolNodeIds, frame.targetPoolCapacity);
                 }
             }
         }
@@ -1211,13 +913,7 @@ public final class CoreSolverLinear {
                 if (node == null) continue;
                 double count = entry.getValue();
 
-                double finalCount = Matrix.quantizeMachineCount(
-                        graph,
-                        node,
-                        count,
-                        Matrix.CountRoundingMode.CEIL,
-                        integerCounts
-                );
+                double finalCount = CoreSolverBalance.quantizeMachineCount(graph, node, count, Matrix.CountRoundingMode.CEIL, integerCounts);
                 quantized.put(entry.getKey(), finalCount);
             }
             return quantized;
@@ -1269,9 +965,9 @@ public final class CoreSolverLinear {
             }
 
             for (CoreModelNode node : graph.getNodes()) {
-                if (node.isReroute()) {
-                    PortRef inPort = new PortRef(node.getId(), false, 0);
-                    PortRef outPort = new PortRef(node.getId(), true, 0);
+                if (node.isJunction()) {
+                    PortRef inPort = new PortRef(node.id, false, 0);
+                    PortRef outPort = new PortRef(node.id, true, 0);
                     dsu.union(inPort, outPort);
                 }
             }
@@ -1299,23 +995,23 @@ public final class CoreSolverLinear {
         }
 
         private static void registerPortInNet(CoreModelNode node, boolean isOutput, int portIndex, ResourceNet net) {
-            if (node.isReroute()) {
+            if (node.isJunction()) {
                 net.reroutes.add(node);
             } else if (isOutput) {
-                net.producers.add(new ProducerPort(node.getId(), portIndex));
+                net.producers.add(new ProducerPort(node.id, portIndex));
             } else {
-                net.consumers.add(new ConsumerPort(node.getId(), portIndex));
+                net.consumers.add(new ConsumerPort(node.id, portIndex));
             }
         }
 
         private static String resolveEdgeResourceKey(CoreModelNode src, int outIdx, CoreModelNode dst, int inIdx) {
-            if (!src.isReroute() && outIdx >= 0 && outIdx < src.getOutputs().size()) {
-                CoreModelRecipe.Stack stack = src.getOutputs().get(outIdx);
-                return stack.getType() + ":" + stack.getId();
+            if (!src.isJunction() && outIdx >= 0 && outIdx < src.outputs.size()) {
+                CoreModelRecipe.Stack stack = src.outputs.get(outIdx);
+                return stack.type + ":" + stack.id;
             }
-            if (!dst.isReroute() && inIdx >= 0 && inIdx < dst.getInputs().size()) {
-                CoreModelRecipe.Stack stack = dst.getInputs().get(inIdx);
-                return stack.getType() + ":" + stack.getId();
+            if (!dst.isJunction() && inIdx >= 0 && inIdx < dst.inputs.size()) {
+                CoreModelRecipe.Stack stack = dst.inputs.get(inIdx);
+                return stack.type + ":" + stack.id;
             }
             return null;
         }

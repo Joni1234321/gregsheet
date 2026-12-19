@@ -46,7 +46,7 @@ public final class CompatGregtechMachines {
                 node.setCustomParallel(0);
             }
 
-            int req = node.getProperties().get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
+            int req = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
             int inst = node.getInstalledReflectorTier();
             if (req > 0 && inst < req) {
                 addWarning(warnings, Component.translatable("gui.gtcalcboard.reflector_required_warning", req, inst > 0 ? ("T" + inst) : Component.translatable("gui.gtcalcboard.none_plain")));
@@ -55,14 +55,14 @@ public final class CompatGregtechMachines {
 
             if (!validateRequiredTemperature(node, warnings)) valid = false;
 
-            if (CompatGregtechAddons.Compatibility.requiresEnergyHatch(node)) {
+            if (CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) {
                 if (!validateRequiredEnergyOrDynamoHatch(node, warnings)) valid = false;
             } else if (!node.isMultiblock() && !node.isGenerator() && !node.isModule()
                     && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && !isSteamMode(node)) {
                 Voltage curTier = node.getTargetTier();
                 Voltage reqTier = getRequiredRecipeTier(node);
                 if (curTier != null && reqTier != null && curTier.ordinal() < reqTier.ordinal()) {
-                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.voltage_tier_deficit", reqTier.getName(), curTier.getName()));
+                    addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.voltage_tier_deficit", reqTier.name, curTier.name));
                     valid = false;
                 }
             }
@@ -75,9 +75,9 @@ public final class CompatGregtechMachines {
             long maxOutputTankCapacityMB = 0;
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (!(addon instanceof CompatGregtechAddons.Hatch h)) continue;
-                int cap = h.getSlotCapacity();
-                long tankPerSlot = h.getTankCapacityMB() / Math.max(1, cap);
-                switch (h.getHatchType()) {
+                int cap = h.slotCapacity;
+                long tankPerSlot = h.tankCapacityMB / Math.max(1, cap);
+                switch (h.hatchType) {
                     case ITEM_INPUT -> equip(equipped, custom, cap, ITEM_IN);
                     case ITEM_OUTPUT -> equip(equipped, custom, cap, ITEM_OUT);
                     case FLUID_INPUT -> equip(equipped, custom, cap, FLUID_IN);
@@ -96,16 +96,16 @@ public final class CompatGregtechMachines {
             }
 
             int[] required = new int[4];
-            for (int i = 0; i < node.getOutputs().size(); i++) {
-                CoreModelRecipe.Stack out = node.getOutputs().get(i);
+            for (int i = 0; i < node.outputs.size(); i++) {
+                CoreModelRecipe.Stack out = node.outputs.get(i);
                 if (out.isItem() && node.getEffectiveOutputChance(i) > 0.0) required[ITEM_OUT]++;
             }
-            required[ITEM_IN] = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
-            for (int i = 0; i < node.getOutputs().size(); i++) {
-                CoreModelRecipe.Stack out = node.getOutputs().get(i);
+            required[ITEM_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
+            for (int i = 0; i < node.outputs.size(); i++) {
+                CoreModelRecipe.Stack out = node.outputs.get(i);
                 if (out.isFluid() && node.getEffectiveOutputChance(i) > 0.0) required[FLUID_OUT]++;
             }
-            required[FLUID_IN] = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+            required[FLUID_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
             for (int kind = 0; kind < 4; kind++) {
                 if (custom[kind] && required[kind] > equipped[kind]) {
                     addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning." + SLOT_DEFICIT_KEYS[kind], required[kind], equipped[kind]));
@@ -129,10 +129,10 @@ public final class CompatGregtechMachines {
         private static boolean validateTurbineFlow(CoreModelNode node, CoreModelGraph graph, List<Component> warnings) {
             if (graph == null || !CompatGregtechTurbines.isTurbine(node)) return true;
             boolean valid = true;
-            for (int inIdx = 0; inIdx < node.getInputs().size(); inIdx++) {
+            for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
                 CoreSolver.PortFlowStats stats = graph.getInputPortStats(node, inIdx);
                 if (stats != null && stats.isConnected() && stats.isNominalDeficit()) {
-                    CoreModelRecipe.Stack inStack = node.getInputs().get(inIdx);
+                    CoreModelRecipe.Stack inStack = node.inputs.get(inIdx);
                     addWarning(warnings, Component.translatable("gui.gtcalcboard.turbine_flow_deficit_warning",
                             inStack != null ? inStack.getDisplayName() : "Fluid", (int) Math.round(stats.getPercent())));
                     valid = false;
@@ -143,9 +143,9 @@ public final class CompatGregtechMachines {
 
         private static boolean validateTankCapacityOverflow(CoreModelNode node, long maxOutputTankCapacityMB, List<Component> warnings) {
             boolean valid = true;
-            for (CoreModelRecipe.Stack out : node.getOutputs()) {
+            for (CoreModelRecipe.Stack out : node.outputs) {
                 if (out == null || !out.isFluid()) continue;
-                double batchMB = out.getAmount() * node.getTotalParallel();
+                double batchMB = out.amount * node.getTotalParallel();
                 if (batchMB > maxOutputTankCapacityMB) {
                     addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.tank_capacity_overflow",
                             out.getDisplayName(), (int) Math.round(batchMB), maxOutputTankCapacityMB));
@@ -159,12 +159,12 @@ public final class CompatGregtechMachines {
         private static boolean validateDistillationTower(CoreModelNode node, List<Component> warnings) {
             if (!CompatGregtechAddons.Compatibility.isDistillationTower(node)) return true;
             boolean valid = true;
-            int reqFluidOutDT = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+            int reqFluidOutDT = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
             int installedFluidOutHatches = 0;
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (!(addon instanceof CompatGregtechAddons.Hatch h)) continue;
-                if (h.getHatchType() != CompatGregtechAddons.Hatch.HatchType.FLUID_OUTPUT && h.getHatchType() != CompatGregtechAddons.Hatch.HatchType.DUAL_OUTPUT) continue;
-                if (h.getSlotCapacity() > 1) {
+                if (h.hatchType != CompatGregtechAddons.Hatch.HatchType.FLUID_OUTPUT && h.hatchType != CompatGregtechAddons.Hatch.HatchType.DUAL_OUTPUT) continue;
+                if (h.slotCapacity > 1) {
                     addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.dt_multi_fluid_unsupported", h.getName()));
                     valid = false;
                 }
@@ -181,9 +181,9 @@ public final class CompatGregtechMachines {
             if (!node.isFusion()) return true;
             boolean valid = true;
             for (CoreCatalogAddon addon : node.getAddons()) {
-                if (addon instanceof CompatGregtechAddons.EnergyHatch eh && eh.getTier() != node.getTargetTier()) {
+                if (addon instanceof CompatGregtechAddons.EnergyHatch eh && eh.tier != node.getTargetTier()) {
                     addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.fusion_energy_hatch_tier_mismatch",
-                            node.getTargetTier().getName(), eh.getTier().getName()));
+                            node.getTargetTier().name, eh.tier.name));
                     valid = false;
                 }
             }
@@ -195,28 +195,28 @@ public final class CompatGregtechMachines {
         }
 
         private static boolean validateRequiredEnergyOrDynamoHatch(CoreModelNode node, List<Component> warnings) {
-            if (!CompatGregtechAddons.Compatibility.hasEnergyHatch(node)) {
+            if (!CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) {
                 addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_missing"));
                 return false;
             }
             if (node.isGenerator() && isGeneratorDynamoCapacitySufficient(node)) return true;
-            Voltage hatchTier = CompatGregtechAddons.Compatibility.getPrimaryEnergyHatchTier(node);
+            Voltage hatchTier = CompatGregtechHatches.EnergyCalculator.getPrimaryEnergyHatchTier(node);
             Voltage reqTier = getRequiredRecipeTier(node);
             if (node.isGenerator()) {
                 addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit",
-                        reqTier != null ? reqTier.getName() : "?", hatchTier != null ? hatchTier.getName() : "?"));
+                        reqTier != null ? reqTier.name : "?", hatchTier != null ? hatchTier.name : "?"));
                 return false;
             }
             if (hatchTier != null && reqTier != null && hatchTier.ordinal() < reqTier.ordinal()) {
-                addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", reqTier.getName(), hatchTier.getName()));
+                addWarning(warnings, Component.translatable("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", reqTier.name, hatchTier.name));
                 return false;
             }
             return true;
         }
 
         private static boolean isGeneratorDynamoCapacitySufficient(CoreModelNode node) {
-            if (!node.isMultiblock() || !CompatGregtechAddons.Compatibility.requiresEnergyHatch(node)) return true;
-            if (!CompatGregtechAddons.Compatibility.hasEnergyHatch(node)) return false;
+            if (!node.isMultiblock() || !CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) return true;
+            if (!CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) return false;
             long reqOutEUt = (long) Math.ceil(node.getBaseEUt() * node.getCombinedEutMultiplier());
             return CompatGregtechHatches.EnergyCalculator.getMaxEUtCapacity(node) >= reqOutEUt;
         }
@@ -228,7 +228,7 @@ public final class CompatGregtechMachines {
         }
 
         private static boolean validateRequiredTemperature(CoreModelNode node, List<Component> warnings) {
-            int reqTemp = node.getProperties().get(CompatGregtech.Properties.EBF_TEMPERATURE);
+            int reqTemp = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE);
             if (reqTemp <= 0) reqTemp = node.getRecipeTemperature();
             if (reqTemp <= 0) return true;
             boolean hellForge = CompatStarTech.HellForge.isHellForge(node);
@@ -294,13 +294,13 @@ public final class CompatGregtechMachines {
         private static ResourceLocation selectFusionWorkstation(CoreModelNode node, List<ResourceLocation> availableWorkstations) {
             Voltage minTier = CompatGregtechHardware.Fusion.getMinFusionVoltageTier(node);
             for (ResourceLocation ws : availableWorkstations) {
-                if (ws != null && CompatGregtech.extractVoltageTierFromIcon(ws) == minTier) return ws;
+                if (ws != null && Workstations.extractVoltageTierFromIcon(ws) == minTier) return ws;
             }
             ResourceLocation bestHigher = null;
             Voltage bestTier = null;
             for (ResourceLocation ws : availableWorkstations) {
                 if (ws == null) continue;
-                Voltage wsTier = CompatGregtech.extractVoltageTierFromIcon(ws);
+                Voltage wsTier = Workstations.extractVoltageTierFromIcon(ws);
                 if (wsTier != null && wsTier.ordinal() >= minTier.ordinal() && (bestTier == null || wsTier.ordinal() < bestTier.ordinal())) {
                     bestTier = wsTier;
                     bestHigher = ws;
@@ -323,9 +323,9 @@ public final class CompatGregtechMachines {
                 .collect(Collectors.toCollection(() -> new java.util.HashSet<>(Set.of("gtceu:muffler_hatch"))));
 
         public static boolean isMufflerAddon(CoreCatalogAddon addon) {
-            if (addon == null || addon.getId() == null) return false;
-            return MUFFLER_ADDON_IDS.contains(addon.getId())
-                    || (addon.getItemIcon() != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, addon.getItemIcon()));
+            if (addon == null || addon.id == null) return false;
+            return MUFFLER_ADDON_IDS.contains(addon.id)
+                    || (addon.itemIcon != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, addon.itemIcon));
         }
 
         private static boolean supportsMuffler(CoreCatalogParts.StructureDef def, ResourceLocation mbId) {
@@ -513,63 +513,63 @@ public final class CompatGregtechMachines {
 
         private static void purgeIncompatibleAddons(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
             if (oldIcon != null && CoreCatalogMultiblocks.isMultiblock(oldIcon) && !CoreCatalogMultiblocks.isMultiblock(newIcon)) {
-                removeAddons(node, a -> a.getCategory() == CoreCatalogAddon.Category.MAINTENANCE
-                        || a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH
-                        || a.getCategory() == CoreCatalogAddon.Category.HATCH_BUS
-                        || a.getCategory() == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
+                removeAddons(node, a -> a.category == CoreCatalogAddon.Category.MAINTENANCE
+                        || a.category == CoreCatalogAddon.Category.ENERGY_HATCH
+                        || a.category == CoreCatalogAddon.Category.HATCH_BUS
+                        || a.category == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
             }
-            if (CoreCatalogMultiblocks.isSteamMultiblock(newIcon)) removeAddons(node, a -> a.getCategory() != CoreCatalogAddon.Category.CUSTOM);
+            if (CoreCatalogMultiblocks.isSteamMultiblock(newIcon)) removeAddons(node, a -> a.category != CoreCatalogAddon.Category.CUSTOM);
             if (!CoreCatalogMultiblocks.isCoilMultiblock(newIcon) && !node.canUseCoils()) {
-                removeAddons(node, a -> a.getCategory() == CoreCatalogAddon.Category.COIL);
+                removeAddons(node, a -> a.category == CoreCatalogAddon.Category.COIL);
             }
             if (!CoreCatalogMultiblocks.supportsParallelHatch(newIcon, null, null)) {
-                boolean hadParAddon = node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.PARALLEL);
+                boolean hadParAddon = node.getAddons().removeIf(a -> a.category == CoreCatalogAddon.Category.PARALLEL);
                 if (hadParAddon || CompatGregtechCombustion.isCombustionEngine(newIcon)) {
                     node.setParallel(Math.max(1, CoreCatalogMultiblocks.getDefaultParallel(newIcon)));
                     node.setCustomParallel(0);
                 }
             }
             if (!CoreCatalogMultiblocks.supportsTurbineRotor(newIcon, null) && !CoreCatalogMultiblocks.isTurbineMachine(newIcon)) {
-                removeAddons(node, a -> a.getCategory() == CoreCatalogAddon.Category.ROTOR);
+                removeAddons(node, a -> a.category == CoreCatalogAddon.Category.ROTOR);
                 node.setRotorEfficiency(100);
                 node.setRotorPower(100);
                 node.setRotorName(null);
             }
             if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) {
-                removeAddons(node, a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isLaser());
+                removeAddons(node, a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isLaser);
             }
             if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) {
                 CompatStarTech.Threading.setThreadingConfig(node, null);
             } else {
-                CompatStarTech.ThreadingConfig cfg = node.getProperties().get(CompatStarTech.Properties.THREADING_CONFIG);
+                CompatStarTech.ThreadingConfig cfg = node.properties.get(CompatStarTech.Properties.THREADING_CONFIG);
                 if (cfg != null) cfg.setMaxHelixCapacity(CoreCatalogMultiblocks.getMaxHelixCount(newIcon));
             }
             if (!node.isFusion() && node.getRequiredReflectorTier() <= 0) {
-                removeAddons(node, a -> a.getCategory() == CoreCatalogAddon.Category.REFLECTOR);
+                removeAddons(node, a -> a.category == CoreCatalogAddon.Category.REFLECTOR);
             }
-            if (!CoreCatalogMultiblocks.supportsThroughputBoosting(newIcon)) removeAddons(node, a -> "gtceu:throughput_boosting".equals(a.getId()));
+            if (!CoreCatalogMultiblocks.supportsThroughputBoosting(newIcon)) removeAddons(node, a -> "gtceu:throughput_boosting".equals(a.id));
             if (!CoreCatalogMultiblocks.supportsBulkProcessing(newIcon)) removeAddons(node, CompatGregtechAddons.Compatibility::isBulkProcessingAddon);
-            if (!CoreCatalogMultiblocks.supportsOverpressure(newIcon)) removeAddons(node, a -> "gtceu:overpressure_autoclave".equals(a.getId()));
+            if (!CoreCatalogMultiblocks.supportsOverpressure(newIcon)) removeAddons(node, a -> "gtceu:overpressure_autoclave".equals(a.id));
             if (!CompatGregtechCombustion.isLargeCombustionEngine(node)) {
-                node.getProperties().set(CompatGregtech.Properties.OXYGEN_BOOST, false);
-                removeAddons(node, a -> "gtceu:oxygen_boost".equals(a.getId()));
+                node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false);
+                removeAddons(node, a -> "gtceu:oxygen_boost".equals(a.id));
             }
             if (!CompatGregtechCombustion.isExtremeCombustionEngine(node)) {
-                node.getProperties().set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
-                removeAddons(node, a -> "gtceu:liquid_oxygen_boost".equals(a.getId()));
+                node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
+                removeAddons(node, a -> "gtceu:liquid_oxygen_boost".equals(a.id));
             }
             if (!CompatGregtechCombustion.isStarTCombustionModule(node) && !CompatGregtechCombustion.isStarTRocketModule(node)) {
-                node.getProperties().set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
-                removeAddons(node, CompatGregtechAddons.Compatibility::isOxidizerAddon);
+                node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
+                removeAddons(node, CompatGregtechCombustion.Addon::isOxidizerAddon);
             }
             if (!CompatGregtechCombustion.isModularCombustionFrame(newIcon)) {
-                node.getProperties().set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, "none");
-                node.getProperties().set(CompatGregtech.Properties.MCF_COOLANT_TYPE, "none");
-                node.getProperties().set(CompatGregtech.Properties.MCF_SLOTS_DATA, "[]");
-                removeAddons(node, CompatGregtechAddons.Compatibility::isCoolantAddon);
+                node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, "none");
+                node.properties.set(CompatGregtech.Properties.MCF_COOLANT_TYPE, "none");
+                node.properties.set(CompatGregtech.Properties.MCF_SLOTS_DATA, "[]");
+                removeAddons(node, CompatGregtechCombustion.Addon::isCoolantAddon);
             }
             if (!CompatGregtechCombustion.isCombustionEngine(node) || !node.isMultiblock()) {
-                removeAddons(node, CompatGregtechAddons.Compatibility::isCombustionBoostAddon);
+                removeAddons(node, CompatGregtechCombustion.Addon::isCombustionBoostAddon);
             }
         }
 
@@ -606,8 +606,8 @@ public final class CompatGregtechMachines {
                 Voltage effectiveTier = Workstations.sanitizeTargetTier(node, iconTier);
                 node.setTargetTier(effectiveTier);
                 if (node.isFusion()) {
-                    removeAddons(node, a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH
-                            && a instanceof CompatGregtechAddons.EnergyHatch eh && eh.getTier() != effectiveTier);
+                    removeAddons(node, a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH
+                            && a instanceof CompatGregtechAddons.EnergyHatch eh && eh.tier != effectiveTier);
                 }
             }
 
@@ -631,7 +631,7 @@ public final class CompatGregtechMachines {
         }
 
         private static void configureTurbineParallel(CoreModelNode node, ResourceLocation oldIcon, int defPar) {
-            if (node.getProperties().has(CompatGregtech.Properties.DYNAMO_AMPERAGE)) {
+            if (node.properties.has(CompatGregtech.Properties.DYNAMO_AMPERAGE)) {
                 CompatGregtechTurbines.setDynamoAmperage(node, CompatGregtechTurbines.getDynamoAmperage(node));
             }
             if (oldIcon != null && CoreCatalogMultiblocks.isTurbineMachine(oldIcon)) {
@@ -652,7 +652,7 @@ public final class CompatGregtechMachines {
         }
 
         private static void ensureAddonIfSupported(CoreModelNode node, String addonId, boolean isSupported) {
-            if (!isSupported || node.getAddons().stream().anyMatch(a -> addonId.equals(a.getId()))) return;
+            if (!isSupported || node.getAddons().stream().anyMatch(a -> addonId.equals(a.id))) return;
             CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon(addonId);
             if (addon != null) node.addAddon(addon);
         }
@@ -668,7 +668,7 @@ public final class CompatGregtechMachines {
             if (newMode != null && newMode.isSteam()) {
                 if (!node.isMultiblock() && !CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) && node.getRecipeCategoryId() != null) {
                     ResourceLocation catId = node.getRecipeCategoryId();
-                    CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+                    CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                     boolean cooking = CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(catId);
                     ResourceLocation icon = null;
                     if (newMode == CoreModelTypes.SteamMode.LOW_PRESSURE) {
@@ -688,18 +688,10 @@ public final class CompatGregtechMachines {
             node.syncProjectedPorts();
         }
 
-        public static double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-            return ingredientRate(node, stack, isInput, defaultRate, true);
-        }
-
-        public static double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-            return ingredientRate(node, stack, isInput, defaultRate, false);
-        }
-
         /** Steam and combustion boost fluid input rates, which do not come from the recipe; for all machines or for one. */
-        private static double ingredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate, boolean allMachines) {
-            if (!isInput || stack == null || !stack.isFluid() || stack.getId() == null) return defaultRate;
-            if (node != null && isSteamMode(node) && "gtceu:steam".equals(stack.getId().toString())) {
+        static double ingredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate, boolean allMachines) {
+            if (!isInput || stack == null || !stack.isFluid() || stack.id == null) return defaultRate;
+            if (node != null && isSteamMode(node) && "gtceu:steam".equals(stack.id.toString())) {
                 // GregTech steam machines burn 2 mB of steam per EU.
                 double perMachine = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon())
                         ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), node.getSteamMode()) * 20.0
@@ -707,10 +699,10 @@ public final class CompatGregtechMachines {
                 double steamRate = allMachines ? perMachine * node.getMachineCount() : perMachine;
                 if (steamRate >= 0.0) return steamRate;
             }
-            if (!CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS.contains(stack.getId())) return defaultRate;
-            double boostRate = CompatGregtechCombustion.getCombustionAuxiliaryRate(node, stack.getId());
+            if (!CompatGregtechCombustion.COMBUSTION_AUXILIARY_FLUIDS.contains(stack.id)) return defaultRate;
+            double boostRate = CompatGregtechCombustion.getCombustionAuxiliaryRate(node, stack.id);
             if (boostRate <= 0.0) return defaultRate;
-            if (!node.isOperational()) return 0.0;
+            if (!node.role.isOperational(null)) return 0.0;
             return allMachines ? boostRate * node.getMachineCount() : boostRate;
         }
     }
@@ -784,7 +776,7 @@ public final class CompatGregtechMachines {
             ResourceLocation catId = node.getRecipeCategoryId();
             if (catId != null) {
                 DEDUCTED_MULTIBLOCK_WORKSTATIONS.computeIfAbsent(catId, Workstations::deductMultiblocksFromGTRegistries).forEach(mb -> addUnique(result, mb));
-                CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+                CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                 if (cap != null && cap.availableWorkstations() != null) {
                     for (ResourceLocation ws : cap.availableWorkstations()) {
                         if (ws != null && CoreCatalogMultiblocks.isMultiblock(ws)) addUnique(result, ws);
@@ -837,9 +829,9 @@ public final class CompatGregtechMachines {
         public static ResourceLocation getWorkstationForTier(CoreModelNode node, Voltage tier) {
             if (node == null || tier == null || CoreModelNodeLogic.Workstations.isMultiblockOnly(node)) return null;
             ResourceLocation catId = node.getRecipeCategoryId();
-            CoreCatalogCapabilities.Capability cap = catId != null ? CoreCatalogCapabilities.getInstance().getCapability(catId) : null;
+            CoreCatalogCapabilities.Capability cap = catId != null ? CoreCatalogCapabilities.INSTANCE.getCapability(catId) : null;
             if (cap != null && !cap.hasSingleblockOption()) return null;
-            if (isSteamMode(node) || CompatGregtechPower.isBoilerRecipe(node) || CompatGregtechPower.isLiquidBoilerRecipe(node)) return null;
+            if (isSteamMode(node) || CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)) return null;
 
             if (CompatGregtechCombustion.isCombustionFamily(node)) {
                 ResourceLocation combustionWs = CompatGregtechCombustion.getCombustionMachineForTier(tier);
@@ -918,7 +910,7 @@ public final class CompatGregtechMachines {
             ResourceLocation catId = node.getRecipeCategoryId();
             List<ResourceLocation> workstations = node.getAvailableWorkstations();
             if ((workstations == null || workstations.isEmpty()) && catId != null) {
-                CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+                CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                 if (cap != null && cap.availableWorkstations() != null) workstations = cap.availableWorkstations();
             }
             Voltage minTier = null;
@@ -934,8 +926,8 @@ public final class CompatGregtechMachines {
         }
 
         public static Voltage sanitizeTargetTier(CoreModelNode node, Voltage requestedTier) {
-            if (node != null && CompatGregtechAddons.Compatibility.hasEnergyHatch(node)) {
-                Voltage hatchTier = CompatGregtechAddons.Compatibility.getPrimaryEnergyHatchTier(node);
+            if (node != null && CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) {
+                Voltage hatchTier = CompatGregtechHatches.EnergyCalculator.getPrimaryEnergyHatchTier(node);
                 if (hatchTier != null) return hatchTier;
             }
             Voltage tier = requestedTier != null ? requestedTier : (node != null ? node.getRecipeTier() : Voltage.ULV);
@@ -1082,10 +1074,6 @@ public final class CompatGregtechMachines {
         private static final ResourceLocation LCR_ID = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
 
         private Overclock() {}
-
-        public static boolean hasNativePerfectOverclock(ResourceLocation machineId) {
-            return hasNativePerfectOverclock(machineId, null);
-        }
 
         public static boolean hasNativePerfectOverclock(ResourceLocation id, Object def) {
             // The Large Chemical Reactor overclocks perfectly, unless StarT turns it into a coil reactor.

@@ -23,19 +23,15 @@ public final class CompatGregtechMcf {
         MONOMETHYLHYDRAZINE("Monomethylhydrazine", "monomethylhydrazine", 12800.0),
         SORBITOL_HYPERGOLIC_FUEL("Sorbitol Hypergolic Fuel", "sorbitol_hypergolic_fuel", 20480.0);
 
-        private final String displayName;
-        private final ResourceLocation fluidId;
-        private final double energyPerMb;
+        public final String displayName;
+        public final ResourceLocation fluidId;
+        public final double energyPerMb;
 
         Fuel(String displayName, String fluid, double energyPerMb) {
             this.displayName = displayName;
             this.fluidId = ResourceLocation.tryParse("gtceu:" + fluid);
             this.energyPerMb = energyPerMb;
         }
-
-        public String getDisplayName() { return displayName; }
-        public ResourceLocation getFluidId() { return fluidId; }
-        public double getEnergyPerMb() { return energyPerMb; }
 
         public static Fuel fromFluidId(ResourceLocation id) {
             for (Fuel f : values()) if (f.fluidId.equals(id)) return f;
@@ -53,10 +49,10 @@ public final class CompatGregtechMcf {
     /** One docked module slot of the Modular Combustion Frame. */
     public static class Slot {
         private final int slotIndex;
-        private boolean enabled;
-        private ModuleType moduleType;
-        private Fuel fuel;
-        private boolean oxidizerBoosted;
+        public boolean enabled;
+        public ModuleType moduleType;
+        public Fuel fuel;
+        public boolean oxidizerBoosted;
 
         Slot(int slotIndex, boolean enabled, ModuleType moduleType, Fuel fuel, boolean oxidizerBoosted) {
             this.slotIndex = slotIndex;
@@ -65,13 +61,6 @@ public final class CompatGregtechMcf {
             setFuel(fuel);
             this.oxidizerBoosted = oxidizerBoosted;
         }
-
-        public boolean isEnabled() { return enabled; }
-        public void setEnabled(boolean enabled) { this.enabled = enabled; }
-        public ModuleType getModuleType() { return moduleType; }
-        public Fuel getFuel() { return fuel; }
-        public boolean isOxidizerBoosted() { return oxidizerBoosted; }
-        public void setOxidizerBoosted(boolean oxidizerBoosted) { this.oxidizerBoosted = oxidizerBoosted; }
 
         public void setModuleType(ModuleType moduleType) {
             this.moduleType = moduleType != null ? moduleType : ModuleType.UCM;
@@ -116,15 +105,15 @@ public final class CompatGregtechMcf {
         private static final List<Fuel> COMBUSTION_FUELS = List.of(Fuel.CETANE_DIESEL, Fuel.HIGH_OCTANE_GASOLINE, Fuel.GASOLINE, Fuel.DIESEL, Fuel.BIO_DIESEL);
         private static final List<Fuel> ROCKET_FUELS = List.of(Fuel.ROCKET_FUEL, Fuel.RP_1, Fuel.MONOMETHYLHYDRAZINE, Fuel.SORBITOL_HYPERGOLIC_FUEL);
 
-        private final String displayName;
-        private final ResourceLocation machineId;
-        private final CoreModelTypes.Voltage tier;
-        private final int baseAmps;
-        private final int boostAmps;
-        private final ResourceLocation lubricantFluid;
-        private final double lubricantMbPerPeriod;
-        private final ResourceLocation oxidizerFluid;
-        private final double oxidizerMbPerPeriod;
+        public final String displayName;
+        public final ResourceLocation machineId;
+        public final CoreModelTypes.Voltage tier;
+        public final int baseAmps;
+        public final int boostAmps;
+        public final ResourceLocation lubricantFluid;
+        public final double lubricantMbPerPeriod;
+        public final ResourceLocation oxidizerFluid;
+        public final double oxidizerMbPerPeriod;
 
         ModuleType(String displayName, ResourceLocation machineId, CoreModelTypes.Voltage tier, int baseAmps, int boostAmps,
                    ResourceLocation lubricantFluid, double lubricantMbPerPeriod, ResourceLocation oxidizerFluid, double oxidizerMbPerPeriod) {
@@ -139,16 +128,6 @@ public final class CompatGregtechMcf {
             this.oxidizerMbPerPeriod = oxidizerMbPerPeriod;
         }
 
-        public String getDisplayName() { return displayName; }
-        public ResourceLocation getMachineId() { return machineId; }
-        public CoreModelTypes.Voltage getTier() { return tier; }
-        public int getBaseAmps() { return baseAmps; }
-        public int getBoostAmps() { return boostAmps; }
-        public ResourceLocation getLubricantFluid() { return lubricantFluid; }
-        public double getLubricantMbPerPeriod() { return lubricantMbPerPeriod; }
-        public ResourceLocation getOxidizerFluid() { return oxidizerFluid; }
-        public double getOxidizerMbPerPeriod() { return oxidizerMbPerPeriod; }
-
         /** The addon that turns on this module's oxidizer boost: t1 for UCM up to t4 for NRM. */
         public String getOxidizerAddonId() { return "start_core:t" + (ordinal() + 1) + "_oxidizer_boost"; }
 
@@ -158,11 +137,7 @@ public final class CompatGregtechMcf {
 
         Fuel getDefaultFuel() { return getAvailableFuels().get(0); }
 
-        public Fuel getNextFuel(Fuel current) { return stepFuel(current, 1); }
-
-        public Fuel getPreviousFuel(Fuel current) { return stepFuel(current, -1); }
-
-        private Fuel stepFuel(Fuel current, int step) {
+        public Fuel stepFuel(Fuel current, int step) {
             List<Fuel> fuels = getAvailableFuels();
             int idx = fuels.indexOf(current);
             return idx < 0 ? getDefaultFuel() : fuels.get((idx + step + fuels.size()) % fuels.size());
@@ -200,11 +175,7 @@ public final class CompatGregtechMcf {
             return Collections.unmodifiableList(list);
         }
 
-        public void applyPreset8xUCM() { fillAll(ModuleType.UCM); }
-
-        public void applyPreset8xSCM() { fillAll(ModuleType.SCM); }
-
-        private void fillAll(ModuleType type) {
+        public void fillAll(ModuleType type) {
             for (Slot slot : slots) {
                 slot.enabled = true;
                 slot.setModuleType(type);
@@ -220,7 +191,7 @@ public final class CompatGregtechMcf {
         public static SlotConfig readFromNode(CoreModelNode node) {
             try {
                 SlotConfig config = new SlotConfig();
-                for (JsonElement elem : JsonParser.parseString(node.getProperties().get(CompatGregtech.Properties.MCF_SLOTS_DATA)).getAsJsonArray()) {
+                for (JsonElement elem : JsonParser.parseString(node.properties.get(CompatGregtech.Properties.MCF_SLOTS_DATA)).getAsJsonArray()) {
                     if (!elem.isJsonObject()) continue;
                     Slot slot = Slot.fromJson(elem.getAsJsonObject());
                     if (slot.slotIndex >= 0 && slot.slotIndex < MAX_SLOTS) config.slots[slot.slotIndex] = slot;
@@ -234,7 +205,7 @@ public final class CompatGregtechMcf {
         public void saveToNode(CoreModelNode node) {
             com.google.gson.JsonArray array = new com.google.gson.JsonArray();
             for (Slot slot : slots) array.add(slot.toJson());
-            node.getProperties().set(CompatGregtech.Properties.MCF_SLOTS_DATA, array.toString());
+            node.properties.set(CompatGregtech.Properties.MCF_SLOTS_DATA, array.toString());
         }
     }
 }

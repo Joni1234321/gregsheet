@@ -37,10 +37,10 @@ public final class CoreSolverTopology {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (!edge.toNodeId().equals(currId)) continue;
             CoreModelNode src = graph.findNodeById(edge.fromNodeId());
-            if (src == null || !visited.add(src.getId())) continue;
+            if (src == null || !visited.add(src.id)) continue;
 
-            if (src.isReroute()) {
-                queue.add(src.getId());
+            if (src.isJunction()) {
+                queue.add(src.id);
             } else {
                 addDirectSupplierAndSiblings(graph, src, visited, directSuppliers);
             }
@@ -53,11 +53,11 @@ public final class CoreSolverTopology {
             Set<String> visited,
             Set<String> directSuppliers
     ) {
-        directSuppliers.add(src.getId());
+        directSuppliers.add(src.id);
         if (!src.isCompoundNode()) return;
         for (CoreModelNode sibling : graph.findCompoundSiblingNodes(src.getCompoundGroupId())) {
-            visited.add(sibling.getId());
-            directSuppliers.add(sibling.getId());
+            visited.add(sibling.id);
+            directSuppliers.add(sibling.id);
         }
     }
 
@@ -163,7 +163,7 @@ public final class CoreSolverTopology {
         Set<String> ids = new LinkedHashSet<>();
         ids.add(nodeId);
         for (CoreModelNode sibling : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
-            ids.add(sibling.getId());
+            ids.add(sibling.id);
         }
         return ids;
     }
@@ -200,15 +200,15 @@ public final class CoreSolverTopology {
         CoreModelNode src = graph.findNodeById(edge.fromNodeId());
         if (src == null) return;
 
-        if (!src.isReroute()) {
+        if (!src.isJunction()) {
             result.add(src);
             return;
         }
 
-        if (src.isExternalSupply() || src.isInfiniteSupply() || src.isBaseNode()) {
+        if (src.isExternalSupply() || src.isInfiniteSupply() || src.isBaseNode) {
             result.add(src);
         }
-        String nextKey = src.getId() + ":0";
+        String nextKey = src.id + ":0";
         if (visited.add(nextKey)) {
             queue.add(nextKey);
         }
@@ -278,9 +278,9 @@ public final class CoreSolverTopology {
 
     public static List<CoreModelGraph.ConnectionEdge> findExternalBoundaryEdges(CoreModelGraph graph, CoreModelBox frame) {
         if (graph == null || frame == null) return Collections.emptyList();
-        Set<String> enclosedIds = new HashSet<>(frame.getContainedNodeIds());
+        Set<String> enclosedIds = new HashSet<>(frame.containedNodeIds);
         for (CoreModelNode n : frame.getEnclosedNodes(graph)) {
-            enclosedIds.add(n.getId());
+            enclosedIds.add(n.id);
         }
         List<CoreModelGraph.ConnectionEdge> boundaryEdges = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -304,7 +304,7 @@ public final class CoreSolverTopology {
         if (graph == null || frame == null) {
             return new FoldedPortSummary(Collections.emptyList(), Collections.emptyList());
         }
-        FoldedPortSummary cached = frame.getCachedFoldedPortSummary();
+        FoldedPortSummary cached = frame.cachedFoldedPortSummary;
         if (cached != null) {
             return cached;
         }
@@ -313,26 +313,26 @@ public final class CoreSolverTopology {
         Map<String, AggregatedFoldedPortBuilder> outputBuilders = new LinkedHashMap<>();
 
         for (CoreModelNode node : frame.getEnclosedNodes(graph)) {
-            if (node == null || node.isReroute() || !node.isOperational(graph)) continue;
+            if (node == null || node.isJunction() || !node.role.isOperational(graph)) continue;
 
-            for (int i = 0; i < node.getInputs().size(); i++) {
-                CoreModelRecipe.Stack stack = node.getInputs().get(i);
-                if (stack == null || stack.getAmount() <= 0.0) continue;
-                String key = (stack.isFluid() ? "F:" : "I:") + (stack.getId() != null ? stack.getId().toString() : "null");
+            for (int i = 0; i < node.inputs.size(); i++) {
+                CoreModelRecipe.Stack stack = node.inputs.get(i);
+                if (stack == null || stack.amount <= 0.0) continue;
+                String key = (stack.isFluid() ? "F:" : "I:") + (stack.id != null ? stack.id.toString() : "null");
                 double nominal = node.getInputSlotRate(i, false);
                 double actual = node.getInputSlotRate(i, true);
                 inputBuilders.computeIfAbsent(key, k -> new AggregatedFoldedPortBuilder(stack, true))
-                        .add(nominal, actual, new CoreModelNode.PortOrigin(node.getId(), i));
+                        .add(nominal, actual, new CoreModelNode.PortOrigin(node.id, i));
             }
 
-            for (int i = 0; i < node.getOutputs().size(); i++) {
-                CoreModelRecipe.Stack stack = node.getOutputs().get(i);
-                if (stack == null || stack.getAmount() <= 0.0) continue;
-                String key = (stack.isFluid() ? "F:" : "I:") + (stack.getId() != null ? stack.getId().toString() : "null");
+            for (int i = 0; i < node.outputs.size(); i++) {
+                CoreModelRecipe.Stack stack = node.outputs.get(i);
+                if (stack == null || stack.amount <= 0.0) continue;
+                String key = (stack.isFluid() ? "F:" : "I:") + (stack.id != null ? stack.id.toString() : "null");
                 double nominal = node.getOutputSlotRate(i, false);
                 double actual = node.getOutputSlotRate(i, true);
                 outputBuilders.computeIfAbsent(key, k -> new AggregatedFoldedPortBuilder(stack, false))
-                        .add(nominal, actual, new CoreModelNode.PortOrigin(node.getId(), i));
+                        .add(nominal, actual, new CoreModelNode.PortOrigin(node.id, i));
             }
         }
 
@@ -347,7 +347,7 @@ public final class CoreSolverTopology {
         }
 
         FoldedPortSummary summary = new FoldedPortSummary(inputs, outputs);
-        frame.setCachedFoldedPortSummary(summary);
+        frame.cachedFoldedPortSummary = summary;
         return summary;
     }
 
@@ -455,7 +455,7 @@ public final class CoreSolverTopology {
             Map<String, Color> colors = initColorMap(graph.getNodes());
 
             for (CoreModelNode startNode : graph.getNodes()) {
-                if (colors.get(startNode.getId()) == Color.WHITE && traverseComponent(startNode.getId(), adj, colors)) {
+                if (colors.get(startNode.id) == Color.WHITE && traverseComponent(startNode.id, adj, colors)) {
                     return true;
                 }
             }
@@ -465,7 +465,7 @@ public final class CoreSolverTopology {
         private static Map<String, List<String>> buildAdjacencyMap(CoreModelGraph graph) {
             Map<String, List<String>> adj = new HashMap<>();
             for (CoreModelNode node : graph.getNodes()) {
-                adj.put(node.getId(), new ArrayList<>());
+                adj.put(node.id, new ArrayList<>());
             }
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 List<String> neighbors = adj.get(edge.fromNodeId());
@@ -479,7 +479,7 @@ public final class CoreSolverTopology {
         private static Map<String, Color> initColorMap(List<CoreModelNode> nodes) {
             Map<String, Color> colors = new HashMap<>();
             for (CoreModelNode node : nodes) {
-                colors.put(node.getId(), Color.WHITE);
+                colors.put(node.id, Color.WHITE);
             }
             return colors;
         }

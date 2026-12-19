@@ -41,7 +41,7 @@ public final class CompatGregtechParts {
     }
 
     private static StructurePart addonPart(CoreCatalogAddon addon, int amount) {
-        return new StructurePart(addon.getItemIcon(), addon.getName(), amount, Category.HATCH_BUS);
+        return new StructurePart(addon.itemIcon, addon.getName(), amount, Category.HATCH_BUS);
     }
 
     private static StructurePart steamInputHatch() {
@@ -53,7 +53,7 @@ public final class CompatGregtechParts {
     }
 
     private static StructurePart maintenancePart(CoreCatalogAddon equippedMaint, int amount) {
-        return equippedMaint != null && equippedMaint.getItemIcon() != null
+        return equippedMaint != null && equippedMaint.itemIcon != null
                 ? addonPart(equippedMaint, amount)
                 : new StructurePart(MAINTENANCE_HATCH_ID, CoreCatalogParts.Names.resolve(MAINTENANCE_HATCH_ID, "Maintenance Hatch"), amount, Category.HATCH_BUS);
     }
@@ -82,15 +82,15 @@ public final class CompatGregtechParts {
 
         // Hatches the player equipped lower how many slots the matching structure must offer.
         int[] req = {
-                (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count(),
-                (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isItem).count(),
-                (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isFluid).count(),
-                (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isItem).count()};
+                (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count(),
+                (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isItem).count(),
+                (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count(),
+                (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count()};
         boolean isDT = CompatGregtechAddons.Compatibility.DISTILLATION_TOWER_ID.equals(machineId);
         for (CoreCatalogAddon addon : node.getAddons()) {
             if (!(addon instanceof CompatGregtechAddons.Hatch gh)) continue;
-            int cap = gh.getSlotCapacity();
-            switch (gh.getHatchType()) {
+            int cap = gh.slotCapacity;
+            switch (gh.hatchType) {
                 case FLUID_OUTPUT -> reduceRequirement(req, 0, cap, isDT);
                 case ITEM_OUTPUT -> reduceRequirement(req, 1, cap, false);
                 case FLUID_INPUT -> reduceRequirement(req, 2, cap, false);
@@ -174,7 +174,7 @@ public final class CompatGregtechParts {
             list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), dualLowerTierEnergyHatches ? 2 : 1));
         }
         for (CoreCatalogAddon addon : node.getAddons()) {
-            if (addon != null && addon.getItemIcon() != null) list.add(addonPart(addon, 1));
+            if (addon != null && addon.itemIcon != null) list.add(addonPart(addon, 1));
         }
         return list;
     }
@@ -244,39 +244,39 @@ public final class CompatGregtechParts {
             this.isSteam = isSteam;
             this.dualLowerTierEnergyHatches = dualLowerTierEnergyHatches;
             this.tierMode = tierMode;
-            recipeCount[ITEM_IN] = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
-            recipeCount[ITEM_OUT] = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
-            recipeCount[FLUID_IN] = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
-            recipeCount[FLUID_OUT] = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+            recipeCount[ITEM_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
+            recipeCount[ITEM_OUT] = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
+            recipeCount[FLUID_IN] = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
+            recipeCount[FLUID_OUT] = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
             System.arraycopy(recipeCount, 0, needed, 0, 4);
 
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (addon == null) continue;
-                if (addon.getCategory() == CoreCatalogAddon.Category.COIL && equippedCoil == null) equippedCoil = addon;
-                if (addon.getCategory() == CoreCatalogAddon.Category.MAINTENANCE) {
-                    if (addon.getId() != null && addon.getId().toLowerCase(Locale.ROOT).contains("muffler")) {
+                if (addon.category == CoreCatalogAddon.Category.COIL && equippedCoil == null) equippedCoil = addon;
+                if (addon.category == CoreCatalogAddon.Category.MAINTENANCE) {
+                    if (addon.id != null && addon.id.toLowerCase(Locale.ROOT).contains("muffler")) {
                         equippedMuffler = addon;
                     } else if (equippedMaint == null) {
                         equippedMaint = addon;
                     }
                 }
-                if (addon.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) equippedEnergyHatches.add(addon);
-                if (addon.getCategory() == CoreCatalogAddon.Category.PARALLEL && equippedParallel == null) equippedParallel = addon;
+                if (addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) equippedEnergyHatches.add(addon);
+                if (addon.category == CoreCatalogAddon.Category.PARALLEL && equippedParallel == null) equippedParallel = addon;
             }
             if (node.hasThreading() && CompatStarTech.Threading.getThreadingConfig(node).getTotalHelixCount() > 0) {
-                equippedHelixes = CompatStarTech.Threading.getThreadingConfig(node).getHelixCounts();
+                equippedHelixes = CompatStarTech.Threading.getThreadingConfig(node).helixCounts;
             }
 
             for (CoreCatalogAddon addon : node.getAddons()) {
                 CompatGregtechAddons.Hatch h;
                 if (addon instanceof CompatGregtechAddons.Hatch gh) {
                     h = gh;
-                } else if (addon != null && addon.getCategory() == CoreCatalogAddon.Category.HATCH_BUS) {
-                    var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.getItemIcon());
+                } else if (addon != null && addon.category == CoreCatalogAddon.Category.HATCH_BUS) {
+                    var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.itemIcon);
                     h = stats != null
-                            ? new CompatGregtechAddons.Hatch(addon.getId(), addon.getName(), addon.getDescription(), addon.getItemIcon(),
+                            ? new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon,
                                     stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME())
-                            : new CompatGregtechAddons.Hatch(addon.getId(), addon.getName(), addon.getDescription(), addon.getItemIcon());
+                            : new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon);
                 } else {
                     continue;
                 }
@@ -287,8 +287,8 @@ public final class CompatGregtechParts {
         /** Counts a hatch the player added, and lowers how many standard hatches are still needed. */
         private void applyCustomHatch(CompatGregtechAddons.Hatch h) {
             customHatches.add(h);
-            int cap = h.getSlotCapacity();
-            switch (h.getHatchType()) {
+            int cap = h.slotCapacity;
+            switch (h.hatchType) {
                 case ITEM_INPUT -> useCustom(ITEM_IN, cap);
                 case ITEM_OUTPUT -> useCustom(ITEM_OUT, cap);
                 case FLUID_INPUT -> useCustom(FLUID_IN, cap);
@@ -319,12 +319,12 @@ public final class CompatGregtechParts {
             String path = part.itemId() != null ? part.itemId().getPath().toLowerCase(Locale.ROOT) : "";
 
             if (path.contains("parallel")) {
-                if (equippedParallel != null && equippedParallel.getItemIcon() != null) {
+                if (equippedParallel != null && equippedParallel.itemIcon != null) {
                     handledParallel = true;
                     list.add(addonPart(equippedParallel, part.amount()));
                 }
             } else if (path.contains("data_access") || path.contains("computing_data") || path.contains("optical_data") || path.contains("object_holder")) {
-                if (part.itemId() != null && node.getAddons().stream().anyMatch(a -> a != null && part.itemId().equals(a.getItemIcon()))) {
+                if (part.itemId() != null && node.getAddons().stream().anyMatch(a -> a != null && part.itemId().equals(a.itemIcon))) {
                     list.add(part);
                 }
             } else if (path.contains("helix")) {
@@ -333,8 +333,8 @@ public final class CompatGregtechParts {
                     appendHelixParts(part);
                 }
             } else if (part.category() == Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(part.itemId())) {
-                if (equippedCoil != null && equippedCoil.getItemIcon() != null && def.coilSlotCount() > 0) {
-                    list.add(new StructurePart(equippedCoil.getItemIcon(), equippedCoil.getName(), part.amount(), Category.COIL));
+                if (equippedCoil != null && equippedCoil.itemIcon != null && def.coilSlotCount() > 0) {
+                    list.add(new StructurePart(equippedCoil.itemIcon, equippedCoil.getName(), part.amount(), Category.COIL));
                 } else {
                     list.add(part);
                 }
@@ -356,7 +356,7 @@ public final class CompatGregtechParts {
                 handledMaint = true;
                 if (!isSteam) list.add(maintenancePart(equippedMaint, part.amount()));
             } else if (path.contains("muffler")) {
-                if (equippedMuffler != null && equippedMuffler.getItemIcon() != null) {
+                if (equippedMuffler != null && equippedMuffler.itemIcon != null) {
                     list.add(addonPart(equippedMuffler, part.amount()));
                 } else {
                     Voltage mufflerTier = tier.ordinal() < Voltage.LV.ordinal() ? Voltage.LV : tier;
@@ -422,7 +422,7 @@ public final class CompatGregtechParts {
             for (var entry : equippedHelixes.entrySet()) {
                 if (entry.getValue() > 0) {
                     total += entry.getValue();
-                    list.add(new StructurePart(entry.getKey().getId(), entry.getKey().getEnglishName(), entry.getValue(), Category.COIL));
+                    list.add(new StructurePart(entry.getKey().id, entry.getKey().englishName, entry.getValue(), Category.COIL));
                 }
             }
             return total;
@@ -431,7 +431,7 @@ public final class CompatGregtechParts {
         /** Helixes and parallel hatches the player equipped that the structure has no slot for. */
         void addLeftoverHelixesAndParallel() {
             if (!handledHelixes && equippedHelixes != null) appendHelixes();
-            if (!handledParallel && equippedParallel != null && equippedParallel.getItemIcon() != null) {
+            if (!handledParallel && equippedParallel != null && equippedParallel.itemIcon != null) {
                 list.add(addonPart(equippedParallel, 1));
             }
         }
@@ -446,7 +446,7 @@ public final class CompatGregtechParts {
                 if (!handled[kind] && needed[kind] > 0 && !custom[kind]) addIoPart(kind, null);
             }
             if (!handledMaint && !isSteam) {
-                if (equippedMaint != null && equippedMaint.getItemIcon() != null) {
+                if (equippedMaint != null && equippedMaint.itemIcon != null) {
                     list.add(addonPart(equippedMaint, 1));
                 } else if (baseHatchCount == 0 && node.getEnergyType() != CoreModelTypes.Energy.NONE) {
                     list.add(maintenancePart(null, 1));
@@ -460,9 +460,9 @@ public final class CompatGregtechParts {
         Map<ResourceLocation, Integer> counts = new LinkedHashMap<>();
         Map<ResourceLocation, String> names = new HashMap<>();
         for (CoreCatalogAddon h : addons) {
-            if (h.getItemIcon() != null) {
-                counts.merge(h.getItemIcon(), 1, Integer::sum);
-                names.put(h.getItemIcon(), h.getName());
+            if (h.itemIcon != null) {
+                counts.merge(h.itemIcon, 1, Integer::sum);
+                names.put(h.itemIcon, h.getName());
             }
         }
         counts.forEach((id, count) -> list.add(new StructurePart(id, names.get(id), count, Category.HATCH_BUS)));
@@ -477,18 +477,18 @@ public final class CompatGregtechParts {
         Voltage laserTier = CompatGregtechCombustion.getLaserHatchRecommendation(CompatGregtechCombustion.computeMCFTotalPower(node)).tier();
         result.add(new StructurePart(tieredId(laserTier, "_laser_source_hatch"), laserTier.name() + " Laser Source Hatch", 1, Category.HATCH_BUS));
 
-        for (CompatGregtechMcf.Slot slot : CompatGregtechCombustion.getMCFConfiguration(node).getActiveSlots()) {
-            CompatGregtechMcf.ModuleType type = slot.getModuleType();
+        for (CompatGregtechMcf.Slot slot : CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlots()) {
+            CompatGregtechMcf.ModuleType type = slot.moduleType;
             if (type == null) continue;
-            StructureDef moduleDef = CoreCatalogParts.Structures.getStructure(type.getMachineId());
+            StructureDef moduleDef = CoreCatalogParts.Structures.getStructure(type.machineId);
             if (moduleDef != null) {
                 appendModuleDefParts(result, moduleDef, type);
                 continue;
             }
-            result.add(new StructurePart(type.getMachineId(), type.getDisplayName() + " Controller", 1, Category.CONTROLLER));
-            StructurePart inputHatch = named(tieredId(type.getTier(), "_input_hatch"), 2);
+            result.add(new StructurePart(type.machineId, type.displayName + " Controller", 1, Category.CONTROLLER));
+            StructurePart inputHatch = named(tieredId(type.tier, "_input_hatch"), 2);
             result.add(inputHatch);
-            if (slot.isOxidizerBoosted()) {
+            if (slot.oxidizerBoosted) {
                 result.add(new StructurePart(inputHatch.itemId(), inputHatch.displayName(), 1, Category.HATCH_BUS));
             }
         }
@@ -506,15 +506,15 @@ public final class CompatGregtechParts {
         }
         if (!hasController) {
             result.add(0, new StructurePart(
-                    moduleDef.controllerId() != null ? moduleDef.controllerId() : type.getMachineId(),
-                    moduleDef.controllerName() != null ? moduleDef.controllerName() : type.getDisplayName(),
+                    moduleDef.controllerId() != null ? moduleDef.controllerId() : type.machineId,
+                    moduleDef.controllerName() != null ? moduleDef.controllerName() : type.displayName,
                     1, Category.CONTROLLER));
         }
     }
 
     /** The GTCEu item {@code <tier><suffix>}, e.g. {@code gtceu:hv_input_bus}; no tier means LV. */
     private static ResourceLocation tieredId(Voltage tier, String suffix) {
-        return ResourceLocation.tryParse("gtceu:" + (tier != null ? tier : Voltage.LV).getName().toLowerCase(Locale.ROOT) + suffix);
+        return ResourceLocation.tryParse("gtceu:" + (tier != null ? tier : Voltage.LV).name.toLowerCase(Locale.ROOT) + suffix);
     }
 
     private static ResourceLocation resolveEnergyHatchId(Voltage tier, boolean dualLowerTier) {

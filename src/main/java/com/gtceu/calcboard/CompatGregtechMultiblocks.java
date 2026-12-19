@@ -637,10 +637,6 @@ public final class CompatGregtechMultiblocks {
 
         private PartsResolver() {}
 
-        public static StructureDef scanMultiblockStructure(ResourceLocation machineId) {
-            return StructureScanner.scanSingle(machineId);
-        }
-
         private static boolean containsAny(String path, String... parts) {
             for (String p : parts) {
                 if (path.contains(p)) return true;

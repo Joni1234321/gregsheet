@@ -32,16 +32,16 @@ class TwoStageLinearFlowSolverTest {
         nodeC.setMachineCount(2.0);
         graph.addNode(nodeC);
 
-        graph.addConnection(nodeA.getId(), 0, nodeB.getId(), 0);
-        graph.addConnection(nodeB.getId(), 0, nodeC.getId(), 0);
+        graph.addConnection(nodeA.id, 0, nodeB.id, 0);
+        graph.addConnection(nodeB.id, 0, nodeC.id, 0);
 
         CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, nodeC, true);
 
         assertTrue(result.successful());
         Map<String, Double> counts = result.machineCounts();
-        assertEquals(2.0, counts.get(nodeA.getId()), 1e-4);
-        assertEquals(4.0, counts.get(nodeB.getId()), 1e-4);
-        assertEquals(2.0, counts.get(nodeC.getId()), 1e-4);
+        assertEquals(2.0, counts.get(nodeA.id), 1e-4);
+        assertEquals(4.0, counts.get(nodeB.id), 1e-4);
+        assertEquals(2.0, counts.get(nodeC.id), 1e-4);
     }
 
     @Test
@@ -63,15 +63,15 @@ class TwoStageLinearFlowSolverTest {
         nodeB.setMachineCount(1.0);
         graph.addNode(nodeB);
 
-        graph.addConnection(nodeA.getId(), 0, nodeB.getId(), 0);
-        graph.addConnection(nodeB.getId(), 1, nodeA.getId(), 1);
+        graph.addConnection(nodeA.id, 0, nodeB.id, 0);
+        graph.addConnection(nodeB.id, 1, nodeA.id, 1);
 
         CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, nodeA, true);
 
         assertTrue(result.successful());
         Map<String, Double> counts = result.machineCounts();
-        assertEquals(2.0, counts.get(nodeA.getId()), 1e-4);
-        assertEquals(2.0, counts.get(nodeB.getId()), 1e-4);
+        assertEquals(2.0, counts.get(nodeA.id), 1e-4);
+        assertEquals(2.0, counts.get(nodeB.id), 1e-4);
     }
 
     @Test
@@ -129,14 +129,14 @@ class TwoStageLinearFlowSolverTest {
         drainJunction.setExternalDrainRate(1.0);
         graph.addNode(drainJunction);
 
-        graph.addConnection(polarizer.getId(), 0, auto1.getId(), 0);
-        graph.addConnection(polarizer.getId(), 0, auto2.getId(), 0);
-        graph.addConnection(auto1.getId(), 0, press.getId(), 0);
-        graph.addConnection(auto2.getId(), 0, press.getId(), 1);
-        graph.addConnection(press.getId(), 0, comp.getId(), 0);
-        graph.addConnection(comp.getId(), 0, drainJunction.getId(), 0);
-        graph.addConnection(comp.getId(), 0, hammer.getId(), 0);
-        graph.addConnection(hammer.getId(), 0, polarizer.getId(), 0);
+        graph.addConnection(polarizer.id, 0, auto1.id, 0);
+        graph.addConnection(polarizer.id, 0, auto2.id, 0);
+        graph.addConnection(auto1.id, 0, press.id, 0);
+        graph.addConnection(auto2.id, 0, press.id, 1);
+        graph.addConnection(press.id, 0, comp.id, 0);
+        graph.addConnection(comp.id, 0, drainJunction.id, 0);
+        graph.addConnection(comp.id, 0, hammer.id, 0);
+        graph.addConnection(hammer.id, 0, polarizer.id, 0);
 
         CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, drainJunction, false);
         assertFalse(result.successful(), "Deficit recirculation loop must be marked infeasible instead of clamping to 0");

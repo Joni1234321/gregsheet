@@ -129,12 +129,12 @@ public final class ClientDialogEdit {
         public void open(CoreModelBox frame) {
             if (frame == null) return;
             this.targetFrame = frame;
-            this.selectedColor = frame.getColor();
-            this.sharedMachineMode = frame.isSharedMachineFrame();
-            this.initialTitle = frame.getTitle() != null ? frame.getTitle() : "";
-            this.initialColor = frame.getColor();
-            this.initialSharedMode = frame.isSharedMachineFrame();
-            this.initialTargetCapacity = frame.getTargetPoolCapacity();
+            this.selectedColor = frame.color;
+            this.sharedMachineMode = frame.isSharedMachineFrame;
+            this.initialTitle = frame.title != null ? frame.title : "";
+            this.initialColor = frame.color;
+            this.initialSharedMode = frame.isSharedMachineFrame;
+            this.initialTargetCapacity = frame.targetPoolCapacity;
             this.visible = true;
 
             Font font = Minecraft.getInstance().font;
@@ -149,7 +149,7 @@ public final class ClientDialogEdit {
             this.targetCapacityInput = new EditBox(font, x + 120, y + 124, 45, 16, Component.literal("Capacity"));
             this.targetCapacityInput.setMaxLength(8);
             this.targetCapacityInput.setCanLoseFocus(true);
-            this.targetCapacityInput.setValue(String.format(Locale.ROOT, "%.1f", frame.getTargetPoolCapacity()));
+            this.targetCapacityInput.setValue(String.format(Locale.ROOT, "%.1f", frame.targetPoolCapacity));
             switchFocus(this.titleInput);
         }
 
@@ -336,11 +336,11 @@ public final class ClientDialogEdit {
                 if (changed) {
                     CoreHistoryCommands.LayoutSnapshot layoutBefore = CoreHistoryCommands.LayoutSnapshot.capture(parent.getGraph(), targetFrame);
                     targetFrame.setTitle(newTitle);
-                    targetFrame.setColor(selectedColor);
+                    targetFrame.color = selectedColor;
                     targetFrame.setSharedMachineFrame(sharedMachineMode);
                     targetFrame.setTargetPoolCapacity(newCapacity);
                     CoreHistory.Command command = new CoreHistoryCommands.ModifyFrame(
-                            targetFrame.getId(),
+                            targetFrame.id,
                             initialTitle, newTitle,
                             initialColor, selectedColor,
                             initialSharedMode, sharedMachineMode,
@@ -372,14 +372,14 @@ public final class ClientDialogEdit {
 
             Map<String, Double> oldCounts = new HashMap<>();
             for (CoreModelNode n : graph.getNodes()) {
-                oldCounts.put(n.getId(), n.getMachineCount());
+                oldCounts.put(n.id, n.getMachineCount());
             }
 
             CoreSolverBalance.Mode mode = Screen.hasAltDown() ? CoreSolverBalance.Mode.FRACTIONAL
                     : (Screen.hasShiftDown() ? CoreSolverBalance.Mode.HARMONIZED
                     : (CoreStorage.getInstance().isAutoRatioFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL));
 
-            int changed = CoreSolver.autoRatioFromSharedPool(graph, targetFrame, targetCapacity, mode);
+            int changed = CoreSolverHarmonize.autoRatioFromSharedPool(graph, targetFrame, targetCapacity, mode);
             if (changed <= 0) {
                 ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable("message.gtcalcboard.pool_auto_ratio_empty")));
                 playClick(0.8F);
@@ -388,18 +388,18 @@ public final class ClientDialogEdit {
 
             List<CoreHistory.Command> subCmds = new ArrayList<>();
             for (CoreModelNode n : graph.getNodes()) {
-                double oldC = oldCounts.getOrDefault(n.getId(), 1.0);
+                double oldC = oldCounts.getOrDefault(n.id, 1.0);
                 double newC = n.getMachineCount();
                 if (Math.abs(oldC - newC) > 0.0001) {
-                    subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.getId(), oldC, newC));
+                    subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.id, oldC, newC));
                 }
             }
             if (!subCmds.isEmpty()) {
-                parent.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Pool Auto Ratio: " + targetFrame.getTitle()));
+                parent.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Pool Auto Ratio: " + targetFrame.title));
             }
 
             String capStr = String.format(Locale.ROOT, "%.1f", targetCapacity);
-            ClientGuiWidgets.Notice.show(Component.literal("§a⚖ ").append(Component.translatable("message.gtcalcboard.pool_auto_ratio_success", changed, targetFrame.getTitle(), capStr)));
+            ClientGuiWidgets.Notice.show(Component.literal("§a⚖ ").append(Component.translatable("message.gtcalcboard.pool_auto_ratio_success", changed, targetFrame.title, capStr)));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             parent.rebuildWidgets();
         }
@@ -430,10 +430,10 @@ public final class ClientDialogEdit {
         public void open(CoreModelBox.Note note) {
             if (note == null) return;
             this.targetNote = note;
-            this.selectedColor = note.getColor();
-            this.initialTitle = note.getTitle() != null ? note.getTitle() : "";
-            this.initialContent = note.getContent() != null ? note.getContent() : "";
-            this.initialColor = note.getColor();
+            this.selectedColor = note.color;
+            this.initialTitle = note.title != null ? note.title : "";
+            this.initialContent = note.content != null ? note.content : "";
+            this.initialColor = note.color;
             this.visible = true;
 
             Font font = Minecraft.getInstance().font;
@@ -608,9 +608,9 @@ public final class ClientDialogEdit {
                 if (changed) {
                     targetNote.setTitle(newTitle);
                     targetNote.setContent(newContent);
-                    targetNote.setColor(selectedColor);
+                    targetNote.color = selectedColor;
                     parent.recordCommand(new CoreHistoryCommands.ModifyNote(
-                            targetNote.getId(),
+                            targetNote.id,
                             initialTitle, newTitle,
                             initialContent, newContent,
                             initialColor, selectedColor
@@ -670,7 +670,7 @@ public final class ClientDialogEdit {
         }
 
         private void loadWhenReady() {
-            if (!ClientSearch.Cache.isGlobalCached()) {
+            if (!ClientSearch.Cache.GLOBAL_CACHED) {
                 updateResults();
                 return;
             }
@@ -755,7 +755,7 @@ public final class ClientDialogEdit {
                 if (!row.icon().isEmpty()) graphics.renderItem(row.icon(), x + 5, rowY + 1);
                 graphics.drawString(font, row.name(), x + 26, rowY + 6, 0xFFFFFFFF, false);
             }
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
 
             if (results.size() > VISIBLE_ROWS) {
                 int track = LIST_HEIGHT - 4;
@@ -834,7 +834,7 @@ public final class ClientDialogEdit {
             OreSlot target = slot;
             close();
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-            screen.swapOre(target, row.choice(), row.name());
+            screen.actionHandler.swapOre(target, row.choice(), row.name());
         }
     }
 
@@ -859,7 +859,7 @@ public final class ClientDialogEdit {
         }
 
         public void open(CoreModelNode node, int outputIndex) {
-            if (node == null || outputIndex < 0 || outputIndex >= node.getOutputs().size()) return;
+            if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size()) return;
             this.targetNode = node;
             this.outputIndex = outputIndex;
             this.visible = true;
@@ -871,7 +871,7 @@ public final class ClientDialogEdit {
             this.rateEditBox.setMaxLength(32);
             this.rateEditBox.setFocused(true);
 
-            CoreModelRecipe.Stack outStack = node.getOutputs().get(outputIndex);
+            CoreModelRecipe.Stack outStack = node.outputs.get(outputIndex);
             double currentRate = singleMachineRate(node, outStack) * node.getMachineCount();
             this.rateEditBox.setValue(currentRate <= 0.0001 ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack).replace("§r", "").trim());
         }
@@ -886,7 +886,7 @@ public final class ClientDialogEdit {
 
         private static double singleMachineRate(CoreModelNode node, CoreModelRecipe.Stack stack) {
             double singleCps = node.getEffectiveCyclesPerSecond() / Math.max(0.0001, node.getMachineCount());
-            return stack.getAmount() * stack.getChance() * singleCps;
+            return stack.amount * stack.chance * singleCps;
         }
 
         /** Machine count that gives the typed rate, rounded to 4 decimals; empty when the text is not a rate. */
@@ -914,7 +914,7 @@ public final class ClientDialogEdit {
             graphics.renderOutline(x, y, DIALOG_WIDTH, 20, 0xFF35445E);
             graphics.drawString(font, "§e🎯 " + Component.translatable("gui.gtcalcboard.editor.target_rate_title").getString(), x + 8, y + 6, 0xFFFFFFFF, false);
 
-            CoreModelRecipe.Stack stack = targetNode.getOutputs().get(outputIndex);
+            CoreModelRecipe.Stack stack = targetNode.outputs.get(outputIndex);
             ClientRender.Ingredients.render(graphics, stack, x + 16, y + 26);
             graphics.drawString(font, stack.getDisplayName(), x + 38, y + 30, 0xFFFFFFFF, false);
             String singleStr = ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack);
@@ -984,22 +984,22 @@ public final class ClientDialogEdit {
         }
 
         private void apply() {
-            OptionalDouble count = requiredCount(targetNode.getOutputs().get(outputIndex));
+            OptionalDouble count = requiredCount(targetNode.outputs.get(outputIndex));
             if (count.isEmpty()) return;
             double finalCount = count.getAsDouble();
 
             double oldC = targetNode.getMachineCount();
             targetNode.setMachineCount(finalCount);
-            targetNode.setBaseNode(true);
+            targetNode.isBaseNode = true;
             if (targetNode.isCompoundNode() && parent.getGraph() != null) {
                 parent.getGraph().syncCompoundParameters(targetNode);
             }
-            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(targetNode.getId(), oldC, finalCount));
+            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(targetNode.id, oldC, finalCount));
             parent.markSummaryDirty();
 
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             String msg = Component.translatable("gui.gtcalcboard.editor.target_rate_applied",
-                    targetNode.getName(), String.format(Locale.ROOT, "%.4f", finalCount)).getString();
+                    targetNode.name, String.format(Locale.ROOT, "%.4f", finalCount)).getString();
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ " + msg));
             close();
         }

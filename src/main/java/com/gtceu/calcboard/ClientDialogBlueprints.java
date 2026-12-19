@@ -145,7 +145,7 @@ public final class ClientDialogBlueprints {
             }
             curY += 20;
         }
-        ClientGui.Scissor.disableScissor(g);
+        g.disableScissor();
         return 3 + pages.size() * 20;
     }
 
@@ -215,7 +215,7 @@ public final class ClientDialogBlueprints {
                 g.renderOutline(ix - 1, iy - 1, 18, 18, 0xFF445566);
                 ClientRender.Ingredients.render(g, stack, ix, iy);
                 if (ClientDialog.inside(mouseX, mouseY, ix, iy, 16, 16)) {
-                    Component tip = Component.literal(stack.getDisplayName() + String.format(" (%,.2f/s)", stack.getAmount()));
+                    Component tip = Component.literal(stack.getDisplayName() + String.format(" (%,.2f/s)", stack.amount));
                     ClientRenderTooltips.Board.renderTooltip(g, font, tip, mouseX, mouseY, screenW(), screenH());
                 }
             }
@@ -223,8 +223,8 @@ public final class ClientDialogBlueprints {
 
         void openDiskDialog() {
             close();
-            if (screen.getDiskBlueprintsDialog() != null) {
-                screen.getDiskBlueprintsDialog().open();
+            if (screen.dialogManager.diskBlueprintsDialog != null) {
+                screen.dialogManager.diskBlueprintsDialog.open();
             }
         }
     }
@@ -274,7 +274,7 @@ public final class ClientDialogBlueprints {
         private void updateFilter() {
             String query = searchInput != null ? searchInput.getValue().trim().toLowerCase(Locale.ROOT) : "";
             filteredEntries = allEntries.stream().filter(entry -> {
-                String title = entry.metadata() != null && entry.metadata().getTitle() != null ? entry.metadata().getTitle().toLowerCase(Locale.ROOT) : "";
+                String title = entry.metadata() != null && entry.metadata().title != null ? entry.metadata().title.toLowerCase(Locale.ROOT) : "";
                 return query.isEmpty() || title.contains(query) || entry.fileName().toLowerCase(Locale.ROOT).contains(query);
             }).toList();
             scrollOffset = Math.min(scrollOffset, Math.max(0, filteredEntries.size() - VISIBLE_ITEMS));
@@ -325,11 +325,11 @@ public final class ClientDialogBlueprints {
             graphics.renderOutline(x + 12, itemY, dialogW - 24, ITEM_H, 0xFF353C4D);
 
             CoreStorageBlueprints.Metadata meta = entry.metadata();
-            String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : entry.fileName();
+            String title = meta != null && meta.title != null && !meta.title.isEmpty() ? meta.title : entry.fileName();
             graphics.drawString(font, "§f" + font.plainSubstrByWidth(title, 170), x + 16, itemY + 4, 0xFFFFFFFF, false);
             graphics.drawString(font, "§8" + DATE_FORMAT.format(new Date(entry.lastModified())), x + 16, itemY + 16, 0xFF888888, false);
 
-            int nodeCount = meta != null ? meta.getNodeCount() : 0;
+            int nodeCount = meta != null ? meta.nodeCount : 0;
             int machineCount = meta != null ? meta.getMachineCount() : 0;
             String stats = machineCount > 0 && machineCount != nodeCount
                     ? String.format(Locale.ROOT, "⚙ %d (%d)", nodeCount, machineCount)
@@ -397,8 +397,8 @@ public final class ClientDialogBlueprints {
             int btmY = y + dialogH - 24;
             if (ClientDialog.inside(mouseX, mouseY, x + 12, btmY, 150, 18)) {
                 close();
-                if (screen.getExportBlueprintDialog() != null) {
-                    screen.getExportBlueprintDialog().open();
+                if (screen.dialogManager.exportBlueprintDialog != null) {
+                    screen.dialogManager.exportBlueprintDialog.open();
                 }
                 return true;
             }
@@ -436,7 +436,7 @@ public final class ClientDialogBlueprints {
             CoreStorageBlueprints.FolderBundle folderPkg = CoreStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
             if (folderPkg != null) {
                 close();
-                screen.openImportFolderDialog(folderPkg);
+                screen.dialogManager.openImportFolderDialog(folderPkg);
                 return;
             }
             CoreStorageBlueprints.Bundle pkg = CoreStorageBlueprints.Disk.loadBlueprint(entry.file());
@@ -445,8 +445,8 @@ public final class ClientDialogBlueprints {
                 return;
             }
             close();
-            if (screen.getImportBlueprintDialog() != null) {
-                screen.getImportBlueprintDialog().open(pkg);
+            if (screen.dialogManager.importBlueprintDialog != null) {
+                screen.dialogManager.importBlueprintDialog.open(pkg);
             }
         }
 
@@ -458,11 +458,11 @@ public final class ClientDialogBlueprints {
             }
             CoreStorageBlueprints.Bundle pkg = CoreStorageBlueprints.Disk.loadBlueprint(entry.file());
             if (pkg != null) {
-                CoreStorageBlueprints.Metadata meta = pkg.getMetadata();
-                String title = meta != null ? meta.getTitle() : entry.fileName();
-                String desc = meta != null ? meta.getDescription() : "";
-                String author = meta != null ? meta.getAuthor() : "";
-                copiedToClipboard(CoreStorageBlueprints.Codec.exportToString(pkg.getGraph(), title, desc, author, pkg.getPanX(), pkg.getPanY(), pkg.getZoom()));
+                CoreStorageBlueprints.Metadata meta = pkg.metadata;
+                String title = meta != null ? meta.title : entry.fileName();
+                String desc = meta != null ? meta.description : "";
+                String author = meta != null ? meta.author : "";
+                copiedToClipboard(CoreStorageBlueprints.Codec.exportToString(pkg.graph, title, desc, author, pkg.panX, pkg.panY, pkg.zoom));
             }
         }
     }
@@ -484,8 +484,8 @@ public final class ClientDialogBlueprints {
             visible = true;
             layout();
             Font font = Minecraft.getInstance().font;
-            CoreStoragePages.Page page = CoreStorage.getInstance().getActivePage();
-            String defaultTitle = page != null && page.getName() != null && !page.getName().isEmpty() ? page.getName() : "Factory Blueprint";
+            CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
+            String defaultTitle = page != null && page.name != null && !page.name.isEmpty() ? page.name : "Factory Blueprint";
             previewMeta = CoreStorageBlueprints.Metadata.fromGraph(screen.getGraph(), defaultTitle, "", author());
 
             titleInput = new EditBox(font, x + 14, y + 38, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
@@ -524,9 +524,9 @@ public final class ClientDialogBlueprints {
             graphics.fill(x + 14, panelY, x + dialogW - 14, panelY + 74, 0x6610141D);
             graphics.renderOutline(x + 14, panelY, dialogW - 28, 74, 0xFF353E50);
             if (previewMeta != null) {
-                String stats = statsLine(previewMeta.getNodeCount(), previewMeta.getMachineCount(), previewMeta.getConnectionCount());
+                String stats = statsLine(previewMeta.nodeCount, previewMeta.getMachineCount(), previewMeta.connectionCount);
                 graphics.drawString(font, "§f" + stats, x + 20, panelY + 6, 0xFFFFFFFF, false);
-                drawPower(graphics, font, x + 20, panelY + 18, previewMeta.getNetEuPerTick(), previewMeta.getNetFePerTick(), previewMeta.getNetSuPerTick());
+                drawPower(graphics, font, x + 20, panelY + 18, previewMeta.netEuPerTick, previewMeta.netFePerTick, previewMeta.netSuPerTick);
 
                 List<CoreModelRecipe.Stack> outputs = previewMeta.getPrimaryOutputs();
                 graphics.drawString(font, "§7" + dlg("bp_outputs") + ":", x + 20, panelY + 32, 0xFFAAAAAA, false);
@@ -594,14 +594,14 @@ public final class ClientDialogBlueprints {
         }
 
         private void commitExportClipboard() {
-            copiedToClipboard(CoreStorageBlueprints.Codec.exportToString(screen.getGraph(), title(), trimmed(descInput), author(), screen.getPanX(), screen.getPanY(), screen.getZoom()));
+            copiedToClipboard(CoreStorageBlueprints.Codec.exportToString(screen.getGraph(), title(), trimmed(descInput), author(), screen.panX, screen.panY, screen.zoom));
             close();
         }
 
         private void commitExportDisk() {
             String title = title();
             CoreStorageBlueprints.Metadata meta = CoreStorageBlueprints.Metadata.fromGraph(screen.getGraph(), title, trimmed(descInput), author());
-            CoreStorageBlueprints.Bundle pkg = new CoreStorageBlueprints.Bundle(meta, screen.getGraph(), screen.getPanX(), screen.getPanY(), screen.getZoom());
+            CoreStorageBlueprints.Bundle pkg = new CoreStorageBlueprints.Bundle(meta, screen.getGraph(), screen.panX, screen.panY, screen.zoom);
             File savedFile = CoreStorageBlueprints.Disk.saveBlueprint(title, pkg);
             if (savedFile != null) {
                 ClientGuiWidgets.Notice.show(Component.literal("§a✓ ").append(Component.translatable("message.gtcalcboard.disk_save_success", savedFile.getName())));
@@ -645,15 +645,15 @@ public final class ClientDialogBlueprints {
             drawFrame(graphics, font, "« " + dlg("import_bp_title"), mouseX, mouseY);
             button(graphics, font, "≡ " + dlg("btn_disk_files"), x + dialogW - 90, y + 3, 70, 16, mouseX, mouseY, BLUE);
 
-            CoreStorageBlueprints.Metadata meta = currentPackage.getMetadata();
-            String bpTitle = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : "Factory Blueprint";
+            CoreStorageBlueprints.Metadata meta = currentPackage.metadata;
+            String bpTitle = meta != null && meta.title != null && !meta.title.isEmpty() ? meta.title : "Factory Blueprint";
             graphics.drawString(font, "§e★ §l" + bpTitle, x + 14, y + 28, 0xFFFFFFFF, false);
-            String author = meta != null ? meta.getAuthor() : "";
+            String author = meta != null ? meta.author : "";
             if (author != null && !author.isEmpty()) {
                 String authorStr = "§7by §f" + author;
                 graphics.drawString(font, authorStr, x + dialogW - 14 - font.width(authorStr), y + 28, 0xFFAAAAAA, false);
             }
-            String desc = meta != null ? meta.getDescription() : "";
+            String desc = meta != null ? meta.description : "";
             if (desc != null && !desc.isEmpty()) {
                 graphics.drawString(font, "§8\"" + desc + "\"", x + 14, y + 40, 0xFF99AABB, false);
             }
@@ -662,13 +662,13 @@ public final class ClientDialogBlueprints {
             graphics.fill(x + 14, cardY, x + dialogW - 14, cardY + 92, 0x6610141D);
             graphics.renderOutline(x + 14, cardY, dialogW - 28, 92, 0xFF353E50);
 
-            CoreModelGraph graph = currentPackage.getGraph();
-            int nodeCount = meta != null ? meta.getNodeCount() : graph.getNodes().size();
+            CoreModelGraph graph = currentPackage.graph;
+            int nodeCount = meta != null ? meta.nodeCount : graph.getNodes().size();
             int machineCount = meta != null ? meta.getMachineCount() : graph.getNodes().size();
-            int connCount = meta != null ? meta.getConnectionCount() : graph.getConnections().size();
+            int connCount = meta != null ? meta.connectionCount : graph.getConnections().size();
             graphics.drawString(font, "§f" + statsLine(nodeCount, machineCount, connCount), x + 20, cardY + 6, 0xFFFFFFFF, false);
             drawPower(graphics, font, x + 20, cardY + 18,
-                    meta != null ? meta.getNetEuPerTick() : 0.0, meta != null ? meta.getNetFePerTick() : 0.0, meta != null ? meta.getNetSuPerTick() : 0.0);
+                    meta != null ? meta.netEuPerTick : 0.0, meta != null ? meta.netFePerTick : 0.0, meta != null ? meta.netSuPerTick : 0.0);
 
             graphics.drawString(font, "§7" + dlg("bp_inputs") + ":", x + 20, cardY + 36, 0xFFAAAAAA, false);
             drawIcons(graphics, font, meta != null ? meta.getPrimaryInputs() : List.of(), x + 72, cardY + 32, mouseX, mouseY);
@@ -720,33 +720,33 @@ public final class ClientDialogBlueprints {
                 close();
                 return;
             }
-            CoreStorageBlueprints.Metadata meta = currentPackage.getMetadata();
-            String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : "Imported Factory";
+            CoreStorageBlueprints.Metadata meta = currentPackage.metadata;
+            String title = meta != null && meta.title != null && !meta.title.isEmpty() ? meta.title : "Imported Factory";
 
             if (asNewPage) {
                 CoreStorage storage = CoreStorage.getInstance();
                 CoreStoragePages.Page newPage = new CoreStoragePages.Page(title);
-                newPage.getGraph().copyFrom(currentPackage.getGraph());
-                newPage.setPanX(currentPackage.getPanX());
-                newPage.setPanY(currentPackage.getPanY());
-                newPage.setZoom(currentPackage.getZoom());
-                storage.addPage(newPage);
-                storage.setActivePageIndex(storage.getPages().size() - 1);
+                newPage.graph.copyFrom(currentPackage.graph);
+                newPage.panX = currentPackage.panX;
+                newPage.panY = currentPackage.panY;
+                newPage.setZoom(currentPackage.zoom);
+                storage.pageManager.addPage(newPage);
+                storage.pageManager.switchPage(storage.pageManager.getPages().size() - 1);
             } else {
-                screen.getGraph().copyFrom(currentPackage.getGraph());
+                screen.getGraph().copyFrom(currentPackage.graph);
             }
-            screen.setPanX(currentPackage.getPanX());
-            screen.setPanY(currentPackage.getPanY());
-            screen.setZoom(currentPackage.getZoom());
+            screen.setPanX(currentPackage.panX);
+            screen.setPanY(currentPackage.panY);
+            screen.setZoom(currentPackage.zoom);
             if (!asNewPage) {
-                ClientGuiScreen.lastPanX = screen.getPanX();
-                ClientGuiScreen.lastPanY = screen.getPanY();
-                ClientGuiScreen.lastZoom = screen.getZoom();
+                ClientGuiScreen.lastPanX = screen.panX;
+                ClientGuiScreen.lastPanY = screen.panY;
+                ClientGuiScreen.lastZoom = screen.zoom;
             }
 
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-            String nodeCount = String.valueOf(currentPackage.getGraph().getNodes().size());
+            String nodeCount = String.valueOf(currentPackage.graph.getNodes().size());
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.import_success", nodeCount)));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.1F));
             close();
@@ -775,7 +775,7 @@ public final class ClientDialogBlueprints {
 
             titleInput = new EditBox(font, x + 14, y + 30, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
             titleInput.setMaxLength(64);
-            titleInput.setValue(currentPackage.getRootFolderName());
+            titleInput.setValue(currentPackage.rootFolderName);
             titleInput.setFocused(true);
 
             descInput = new EditBox(font, x + 14, y + 52, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_desc_label"));
@@ -805,7 +805,7 @@ public final class ClientDialogBlueprints {
             if (descInput != null) descInput.render(graphics, mouseX, mouseY, context.partialTicks());
 
             int listH = 138;
-            int totalH = drawPageList(graphics, font, currentPackage.getPages(), x + 14, y + 74, dialogW - 28, listH, scrollY, true, mouseX, mouseY);
+            int totalH = drawPageList(graphics, font, currentPackage.pages, x + 14, y + 74, dialogW - 28, listH, scrollY, true, mouseX, mouseY);
             maxScrollY = Math.max(0, totalH - listH);
 
             int btnY = y + dialogH - 28;
@@ -856,7 +856,7 @@ public final class ClientDialogBlueprints {
 
         private void exportToFile() {
             syncPackageMeta();
-            File saved = CoreStorageBlueprints.Disk.saveFolderBlueprint(currentPackage.getRootFolderName(), currentPackage);
+            File saved = CoreStorageBlueprints.Disk.saveFolderBlueprint(currentPackage.rootFolderName, currentPackage);
             if (saved != null) {
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_save_disk_success", saved.getName()));
             }
@@ -941,11 +941,11 @@ public final class ClientDialogBlueprints {
                 button(graphics, font, "» " + dlg("btn_paste_from_clipboard"), pasteX, y + 120, 140, 22, mouseX, mouseY, SKY);
                 button(graphics, font, "≡ " + dlg("btn_disk_files"), pasteX + 152, y + 120, 140, 22, mouseX, mouseY, BLUE_BRIGHT);
             } else {
-                List<CoreStorageBlueprints.FolderBundle.FolderPageEntry> pages = currentPackage.getPages();
+                List<CoreStorageBlueprints.FolderBundle.FolderPageEntry> pages = currentPackage.pages;
                 int totalNodes = pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();
                 int totalWires = pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getConnections().size() : 0).sum();
-                graphics.drawString(font, "§e≡ §l" + currentPackage.getRootFolderName(), x + 14, y + 28, 0xFFFFFFFF, false);
-                String info = "§7" + dlg("bp_author") + ": §f" + currentPackage.getAuthor() + "  §8•  §e⚡ " + totalNodes + " §b~ " + totalWires;
+                graphics.drawString(font, "§e≡ §l" + currentPackage.rootFolderName, x + 14, y + 28, 0xFFFFFFFF, false);
+                String info = "§7" + dlg("bp_author") + ": §f" + currentPackage.author + "  §8•  §e⚡ " + totalNodes + " §b~ " + totalWires;
                 graphics.drawString(font, info, x + 14, y + 42, 0xFFFFFFFF, false);
 
                 int listH = 125;
@@ -988,9 +988,9 @@ public final class ClientDialogBlueprints {
             if (currentPackage == null) return;
             int targetIdx = CoreStorageBlueprints.FolderCodec.importFolderToBoardManager(currentPackage, "");
             if (targetIdx >= 0) {
-                CoreStorage.getInstance().switchPage(targetIdx);
-                String pageCount = String.valueOf(currentPackage.getPages().size());
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_import_success", currentPackage.getRootFolderName(), pageCount));
+                CoreStorage.getInstance().pageManager.switchPage(targetIdx);
+                String pageCount = String.valueOf(currentPackage.pages.size());
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_import_success", currentPackage.rootFolderName, pageCount));
                 screen.rebuildWidgets();
             }
             ClientDialog.clickSound(1.0F);
@@ -1035,12 +1035,12 @@ public final class ClientDialogBlueprints {
 
         /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
         public void open(CoreStoragePages.Page page) {
-            basePage = page != null ? page : CoreStorage.getInstance().getActivePage();
+            basePage = page != null ? page : CoreStorage.getInstance().pageManager.getActivePage();
             CoreModelNode baseNode = null;
-            if (basePage != null && basePage.getGraph() != null) {
-                baseNode = basePage.getGraph().findBaseNode();
-                if (baseNode == null && !basePage.getGraph().getNodes().isEmpty()) {
-                    baseNode = basePage.getGraph().getNodes().get(0);
+            if (basePage != null && basePage.graph != null) {
+                baseNode = basePage.graph.findBaseNode();
+                if (baseNode == null && !basePage.graph.getNodes().isEmpty()) {
+                    baseNode = basePage.graph.getNodes().get(0);
                 }
             }
             CoreCatalog.Template fromNode = baseNode != null ? CoreCatalog.Template.fromNode(baseNode) : null;
@@ -1058,7 +1058,7 @@ public final class ClientDialogBlueprints {
 
             folderBox = new EditBox(font, x + 16, y + dialogH - 64, dialogW / 2 - 20, 16, Component.translatable("gui.gtcalcboard.template_clone.folder_hint"));
             folderBox.setMaxLength(64);
-            folderBox.setValue(basePage != null ? basePage.getFolderPath() : "");
+            folderBox.setValue(basePage != null ? basePage.folderPath : "");
 
             pageNameBox = new EditBox(font, x + dialogW / 2 + 4, y + dialogH - 64, dialogW / 2 - 20, 16, Component.translatable("gui.gtcalcboard.template_clone.name_hint"));
             pageNameBox.setMaxLength(64);
@@ -1108,7 +1108,7 @@ public final class ClientDialogBlueprints {
 
             graphics.fill(x + 14, y + 24, x + dialogW - 14, y + 46, 0xFF222B3D);
             graphics.renderOutline(x + 14, y + 24, dialogW - 28, 22, 0xFF354460);
-            graphics.drawString(font, "§b⚙ " + template.getDisplayName() + " §7(" + template.getHardwareSummary() + ")", x + 20, y + 31, 0xFFE0E0E0, false);
+            graphics.drawString(font, "§b⚙ " + template.displayName + " §7(" + template.getHardwareSummary() + ")", x + 20, y + 31, 0xFFE0E0E0, false);
 
             drawInput(recipeSearchBox, x + 16, y + 54, graphics, mouseX, mouseY, partialTick);
             renderSearchResultsList(graphics, font, mouseX, mouseY);
@@ -1170,7 +1170,7 @@ public final class ClientDialogBlueprints {
                 graphics.drawString(font, (isSelected ? "§a" : "§f") + r.displayName(), listX + 24, rowY + 3, 0xFFFFFFFF, false);
                 graphics.drawString(font, "§8" + (r.categoryName() != null ? r.categoryName() : r.modId()), listX + 24, rowY + 12, 0xFF888888, false);
             }
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
         }
 
         @Override
@@ -1253,26 +1253,26 @@ public final class ClientDialogBlueprints {
             }
 
             CoreStorage storage = CoreStorage.getInstance();
-            CoreStoragePages.Page cur = storage.getActivePage();
+            CoreStoragePages.Page cur = storage.pageManager.getActivePage();
             if (cur != null) {
-                cur.setPanX(screen.getPanX());
-                cur.setPanY(screen.getPanY());
-                cur.setZoom(screen.getZoom());
+                cur.panX = screen.panX;
+                cur.panY = screen.panY;
+                cur.setZoom(screen.zoom);
             }
 
-            CoreStoragePages.Page newPage = storage.addPage(pageName, trimmed(folderBox));
+            CoreStoragePages.Page newPage = storage.pageManager.addPage(pageName, trimmed(folderBox));
             CoreModelNode templateNode = Viewer.getActiveAdapter().convertToNode(selectedRecipe.recipe());
             if (newPage != null && templateNode != null) {
                 CoreModelNode appliedNode = template.applyToRecipe(templateNode, 40.0, 40.0);
                 if (appliedNode != null) {
-                    newPage.getGraph().addNode(appliedNode);
+                    newPage.graph.addNode(appliedNode);
                 }
-                screen.setPanX(newPage.getPanX());
-                screen.setPanY(newPage.getPanY());
-                screen.setZoom(newPage.getZoom());
-                ClientGuiScreen.lastPanX = newPage.getPanX();
-                ClientGuiScreen.lastPanY = newPage.getPanY();
-                ClientGuiScreen.lastZoom = newPage.getZoom();
+                screen.setPanX(newPage.panX);
+                screen.setPanY(newPage.panY);
+                screen.setZoom(newPage.zoom);
+                ClientGuiScreen.lastPanX = newPage.panX;
+                ClientGuiScreen.lastPanY = newPage.panY;
+                ClientGuiScreen.lastZoom = newPage.zoom;
             }
 
             screen.rebuildWidgets();

@@ -13,7 +13,7 @@ public final class ClientGuiLayout {
     private ClientGuiLayout() {}
 
     public static Bounds compute(CoreModelNode node, int fontCountBoxW, boolean targetBatchEditing) {
-        if (node.isReroute()) {
+        if (node.isJunction()) {
             return computeRerouteLayout(node, targetBatchEditing);
         }
         if (node.isBoundaryPin()) {
@@ -40,15 +40,15 @@ public final class ClientGuiLayout {
     }
 
     private static Bounds computeBoundaryPinLayout(CoreModelPorts.BoundaryPin pin) {
-        int x = (int) pin.getPosX();
-        int y = (int) pin.getPosY();
+        int x = (int) pin.posX;
+        int y = (int) pin.posY;
         Bounds b = smallSquare(x, y, 32);
         boolean portOnRight;
         if (pin.getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT) {
-            portOnRight = !pin.isFlipped();
+            portOnRight = !pin.isFlipped;
             b.outputPorts = sidePort(false, x, y, portOnRight);
         } else {
-            portOnRight = pin.isFlipped();
+            portOnRight = pin.isFlipped;
             b.inputPorts = sidePort(true, x, y, portOnRight);
         }
         b.closeBtnBounds = new RectBounds(portOnRight ? x + 2 : x + 21, y + 2, 9, 9);
@@ -56,9 +56,9 @@ public final class ClientGuiLayout {
     }
 
     private static Bounds computeRerouteLayout(CoreModelNode node, boolean targetBatchEditing) {
-        int x = (int) node.getPosX();
-        int y = (int) node.getPosY();
-        boolean isFlipped = node.isFlipped();
+        int x = (int) node.posX;
+        int y = (int) node.posY;
+        boolean isFlipped = node.isFlipped;
         Bounds b = smallSquare(x, y, REROUTE_SIZE);
         if (node.hasTargetBatch() || targetBatchEditing) {
             b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28);
@@ -82,8 +82,8 @@ public final class ClientGuiLayout {
      * (swapped when flipped), and the machine with its count in the middle. Small buttons show on hover.
      */
     private static Bounds computeStandardLayout(CoreModelNode node, int fontCountBoxW) {
-        int x = (int) node.getPosX();
-        int y = (int) node.getPosY();
+        int x = (int) node.posX;
+        int y = (int) node.posY;
         int cardW = node.getCardWidth();
         Bounds b = new Bounds();
         b.autoHeight = node.getAutoCardHeight();
@@ -119,12 +119,12 @@ public final class ClientGuiLayout {
         b.contentStartY = y + STRIP_HEIGHT;
         List<Integer> visInputs = node.getVisibleInputIndices();
         List<Integer> visOutputs = node.getVisibleOutputIndices();
-        b.inputPorts = cardPorts(visInputs, true, node.isFlipped(), x, cardW, b.contentStartY);
-        b.outputPorts = cardPorts(visOutputs, false, !node.isFlipped(), x, cardW, b.contentStartY);
+        b.inputPorts = cardPorts(visInputs, true, node.isFlipped, x, cardW, b.contentStartY);
+        b.outputPorts = cardPorts(visOutputs, false, !node.isFlipped, x, cardW, b.contentStartY);
 
         b.cardBounds = new RectBounds(x, y, cardW, h);
         b.resizeHandleBounds = new RectBounds(x + cardW - 8, y + h - 8, 8, 8);
-        if (node.getTotalHiddenCount() > 0) {
+        if (node.portVisibility.getTotalHiddenCount() > 0) {
             int rows = Math.max(visInputs.size(), visOutputs.size());
             b.hiddenPortsBadgeBounds = new RectBounds(x + 3, b.contentStartY + rows * ROW_HEIGHT + 1, 18, 10);
         }
@@ -168,7 +168,7 @@ public final class ClientGuiLayout {
                 float anchorY
         ) {}
 
-        private RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY,
+        public RectBounds cardBounds = RectBounds.EMPTY, headerBounds = RectBounds.EMPTY,
                 machineIconBounds = RectBounds.EMPTY, countMinusBtnBounds = RectBounds.EMPTY,
                 countBoxBounds = RectBounds.EMPTY, countPlusBtnBounds = RectBounds.EMPTY,
                 switchBtnBounds = RectBounds.EMPTY, expandBtnBounds = RectBounds.EMPTY,
@@ -176,25 +176,10 @@ public final class ClientGuiLayout {
                 closeBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY,
                 circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY,
                 hiddenPortsBadgeBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY;
-        private int separatorY, contentStartY, autoHeight, cardHeight;
+        public int separatorY, contentStartY, autoHeight, cardHeight;
         private List<PortBounds> inputPorts = List.of(), outputPorts = List.of();
 
         private Bounds() {}
-
-        public RectBounds getCountMinusBtnBounds() { return countMinusBtnBounds; }
-        public RectBounds getCountBoxBounds() { return countBoxBounds; }
-        public RectBounds getCountPlusBtnBounds() { return countPlusBtnBounds; }
-        public RectBounds getCircuitIconBounds() { return circuitIconBounds; }
-        public RectBounds getHiddenPortsBadgeBounds() { return hiddenPortsBadgeBounds; }
-        public RectBounds getSwitchBtnBounds() { return switchBtnBounds; }
-        public RectBounds getExpandBtnBounds() { return expandBtnBounds; }
-        public RectBounds getFlipBtnBounds() { return flipBtnBounds; }
-        public RectBounds getTargetBtnBounds() { return targetBtnBounds; }
-        public RectBounds getCloseBtnBounds() { return closeBtnBounds; }
-        public int getSeparatorY() { return separatorY; }
-        public int getContentStartY() { return contentStartY; }
-        public int getAutoHeight() { return autoHeight; }
-        public int getCardHeight() { return cardHeight; }
 
         private static PortBounds hovered(List<PortBounds> ports, double mouseX, double mouseY) {
             for (PortBounds port : ports) {
@@ -243,17 +228,6 @@ public final class ClientGuiLayout {
                     && !closeBtnBounds.contains(mouseX, mouseY)
                     && headerBounds.contains(mouseX, mouseY);
         }
-
-        public boolean isMachineIconHovered(double mouseX, double mouseY) { return machineIconBounds.contains(mouseX, mouseY); }
-        public boolean isSwitchButtonHovered(double mouseX, double mouseY) { return switchBtnBounds.contains(mouseX, mouseY); }
-        public boolean isExpandButtonHovered(double mouseX, double mouseY) { return expandBtnBounds.contains(mouseX, mouseY); }
-        public boolean isFlipButtonHovered(double mouseX, double mouseY) { return flipBtnBounds.contains(mouseX, mouseY); }
-        public boolean isTargetButtonHovered(double mouseX, double mouseY) { return targetBtnBounds.contains(mouseX, mouseY); }
-        public boolean isCloseButtonHovered(double mouseX, double mouseY) { return closeBtnBounds.contains(mouseX, mouseY); }
-        public boolean isResizeHandleHovered(double mouseX, double mouseY) { return resizeHandleBounds.contains(mouseX, mouseY); }
-        public boolean isHiddenPortsBadgeHovered(double mouseX, double mouseY) { return hiddenPortsBadgeBounds.contains(mouseX, mouseY); }
-        public boolean isTargetBatchBadgeHovered(double mouseX, double mouseY) { return targetBatchBadgeBounds.contains(mouseX, mouseY); }
-        public boolean isLinkedBadgeHovered(double mouseX, double mouseY) { return linkedBadgeBounds.contains(mouseX, mouseY); }
     }
 
     /** Bounds of a machine card shown inside a shared machine frame. */
@@ -311,11 +285,11 @@ public final class ClientGuiLayout {
         private SubCard() {}
 
         public static SubCardBounds compute(CoreModelBox frame, CoreModelNode subNode) {
-            int cardX = (int) subNode.getPosX();
-            int cardY = (int) subNode.getPosY();
+            int cardX = (int) subNode.posX;
+            int cardY = (int) subNode.posY;
             int cardW = subNode.getCardWidth() > 0
                     ? subNode.getCardWidth()
-                    : (int) Math.max(200.0, (frame != null ? frame.getWidth() - 12.0 : 200.0));
+                    : (int) Math.max(200.0, (frame != null ? frame.width - 12.0 : 200.0));
             int cardH = subNode.getCardHeight() > 0 ? subNode.getCardHeight() : 56;
 
             int curX = cardX + cardW - 16;
@@ -329,9 +303,9 @@ public final class ClientGuiLayout {
             RectBounds minusBtnBounds = new RectBounds(curX, cardY + 2, BTN_SIZE, BTN_SIZE);
             RectBounds nameBounds = new RectBounds(cardX + 6, cardY + 4, Math.max(20, curX - cardX - 10), 10);
 
-            boolean flipped = frame != null && frame.isFlipped();
-            int inCount = subNode.getInputs().size();
-            int outCount = subNode.getOutputs().size();
+            boolean flipped = frame != null && frame.isFlipped;
+            int inCount = subNode.inputs.size();
+            int outCount = subNode.outputs.size();
             int maxPorts = Math.max(inCount, outCount);
             int midY = cardY + HEADER_HEIGHT + (maxPorts > 0 ? (maxPorts * PORT_ROW_HEIGHT) / 2 - 4 : 0);
 

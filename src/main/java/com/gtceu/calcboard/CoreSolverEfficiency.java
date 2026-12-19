@@ -16,7 +16,7 @@ public final class CoreSolverEfficiency {
     ) {
         public boolean matches(CoreModelRecipe.Stack stack) {
             if (stack == null) return false;
-            return stack.getType() == type && Objects.equals(stack.getId(), id);
+            return stack.type == type && Objects.equals(stack.id, id);
         }
     }
 
@@ -27,7 +27,7 @@ public final class CoreSolverEfficiency {
             double externalFeedEfficiency
     ) {
         public boolean matches(CoreModelNode node, CoreModelRecipe.Stack stack) {
-            return node != null && nodeIds.contains(node.getId()) && resource.matches(stack);
+            return node != null && nodeIds.contains(node.id) && resource.matches(stack);
         }
     }
 
@@ -76,7 +76,7 @@ public final class CoreSolverEfficiency {
         }
 
         public boolean matches(CoreModelNode node, CoreModelRecipe.Stack stack) {
-            return node != null && scc.contains(node.getId()) && resource.matches(stack);
+            return node != null && scc.contains(node.id) && resource.matches(stack);
         }
     }
 
@@ -86,7 +86,7 @@ public final class CoreSolverEfficiency {
         graph.cleanupInvalidConnections();
 
         for (CoreModelNode node : graph.getNodes()) {
-            effMap.put(node.getId(), 1.0);
+            effMap.put(node.id, 1.0);
         }
 
         CoreSolverEdges.SolverContext context = CoreSolverEdges.SolverContext.create(graph);
@@ -99,9 +99,9 @@ public final class CoreSolverEfficiency {
 
             for (CoreModelNode consumer : graph.getNodes()) {
                 double calculatedEff = computeConsumerEfficiency(graph, consumer, loops, dampedLoopMetas, effMap, context);
-                double oldEff = effMap.get(consumer.getId());
+                double oldEff = effMap.get(consumer.id);
                 if (Math.abs(oldEff - calculatedEff) > 0.0001) {
-                    effMap.put(consumer.getId(), calculatedEff);
+                    effMap.put(consumer.id, calculatedEff);
                     changed = true;
                 }
             }
@@ -114,7 +114,7 @@ public final class CoreSolverEfficiency {
         }
 
         for (CoreModelNode node : graph.getNodes()) {
-            Double finalEff = effMap.get(node.getId());
+            Double finalEff = effMap.get(node.id);
             if (finalEff != null) {
                 node.setEfficiency(finalEff);
             }
@@ -141,10 +141,10 @@ public final class CoreSolverEfficiency {
                 }
             }
             if (prevLayer != null) {
-                double prevEff = effMap.getOrDefault(prevLayer.getId(), 1.0);
-                double currentEff = effMap.getOrDefault(node.getId(), 1.0);
+                double prevEff = effMap.getOrDefault(prevLayer.id, 1.0);
+                double currentEff = effMap.getOrDefault(node.id, 1.0);
                 if (prevEff < currentEff - 0.0001) {
-                    effMap.put(node.getId(), prevEff);
+                    effMap.put(node.id, prevEff);
                     node.setEfficiency(prevEff);
                     changed = true;
                 }
@@ -196,7 +196,7 @@ public final class CoreSolverEfficiency {
         double minRatio = 1.0;
         boolean hasConnectedInput = false;
 
-        for (int inIdx = 0; inIdx < consumer.getInputs().size(); inIdx++) {
+        for (int inIdx = 0; inIdx < consumer.inputs.size(); inIdx++) {
             double portRatio = computePortRatio(graph, consumer, inIdx, loops, dampedLoopMetas, effMap, context);
             if (portRatio < 0.0) {
                 continue;
@@ -218,11 +218,11 @@ public final class CoreSolverEfficiency {
             CoreSolverEdges.SolverContext context
     ) {
         CoreSolverEdges.CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : null;
-        List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, consumer.getId(), inIdx, edgeIndex);
+        List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, consumer.id, inIdx, edgeIndex);
         if (inEdges.isEmpty()) {
             return -1.0;
         }
-        CoreModelRecipe.Stack inStack = consumer.getInputs().get(inIdx);
+        CoreModelRecipe.Stack inStack = consumer.inputs.get(inIdx);
         double nominalInRate = context != null ? context.getInputRate(consumer, inIdx) : consumer.getInputSlotRate(inIdx, false);
         if (nominalInRate <= 0.00001) {
             return -1.0;
@@ -306,7 +306,7 @@ public final class CoreSolverEfficiency {
         for (CoreModelGraph.ConnectionEdge edge : inEdges) {
             CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
             if (producer == null) continue;
-            if (!producer.isReroute() && edge.outputIndex() >= producer.getOutputs().size()) continue;
+            if (!producer.isJunction() && edge.outputIndex() >= producer.outputs.size()) continue;
             totalIncomingSupply += CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, effMap, new HashSet<>(), context);
         }
         return totalIncomingSupply;
@@ -467,7 +467,7 @@ public final class CoreSolverEfficiency {
         for (String nodeId : scc) {
             CoreModelNode node = graph.findNodeById(nodeId);
             if (node == null) continue;
-            if (node.isReroute()) {
+            if (node.isJunction()) {
                 collectExternalEdgesForJunction(graph, node, scc, res, edgeIndex, extEdges);
                 continue;
             }
@@ -485,13 +485,13 @@ public final class CoreSolverEfficiency {
             List<CoreModelGraph.ConnectionEdge> extEdges
     ) {
         CoreModelRecipe.Stack rStack = junction.getRerouteIngredient();
-        if (rStack == null && !junction.getInputs().isEmpty()) {
-            rStack = junction.getInputs().get(0);
+        if (rStack == null && !junction.inputs.isEmpty()) {
+            rStack = junction.inputs.get(0);
         }
         if (rStack == null || !res.matches(rStack)) {
             return;
         }
-        List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, junction.getId(), 0, edgeIndex);
+        List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, junction.id, 0, edgeIndex);
         for (CoreModelGraph.ConnectionEdge edge : inEdges) {
             if (!scc.contains(edge.fromNodeId())) {
                 extEdges.add(edge);
@@ -507,10 +507,10 @@ public final class CoreSolverEfficiency {
             CoreSolverEdges.CachedEdgeIndex edgeIndex,
             List<CoreModelGraph.ConnectionEdge> extEdges
     ) {
-        for (int inIdx = 0; inIdx < node.getInputs().size(); inIdx++) {
-            CoreModelRecipe.Stack inStack = node.getInputs().get(inIdx);
+        for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
+            CoreModelRecipe.Stack inStack = node.inputs.get(inIdx);
             if (!res.matches(inStack)) continue;
-            List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, node.getId(), inIdx, edgeIndex);
+            List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, node.id, inIdx, edgeIndex);
             for (CoreModelGraph.ConnectionEdge edge : inEdges) {
                 if (!scc.contains(edge.fromNodeId())) {
                     extEdges.add(edge);
@@ -520,10 +520,10 @@ public final class CoreSolverEfficiency {
     }
 
     public static PrecomputedDampedLoopMeta findDampedLoopMeta(CoreModelGraph graph, CoreModelNode node, int inIdx) {
-        if (graph == null || node == null || node.isReroute() || inIdx < 0 || inIdx >= node.getInputs().size()) {
+        if (graph == null || node == null || node.isJunction() || inIdx < 0 || inIdx >= node.inputs.size()) {
             return null;
         }
-        CoreModelRecipe.Stack stack = node.getInputs().get(inIdx);
+        CoreModelRecipe.Stack stack = node.inputs.get(inIdx);
         List<PrecomputedDampedLoopMeta> metas = precomputeDampedLoopMetas(graph, null);
         for (PrecomputedDampedLoopMeta meta : metas) {
             if (meta.matches(node, stack)) {
@@ -534,12 +534,12 @@ public final class CoreSolverEfficiency {
     }
 
     public static PrecomputedDampedLoopMeta findDampedLoopMetaForNode(CoreModelGraph graph, CoreModelNode node) {
-        if (graph == null || node == null || node.isReroute()) {
+        if (graph == null || node == null || node.isJunction()) {
             return null;
         }
         List<PrecomputedDampedLoopMeta> metas = precomputeDampedLoopMetas(graph, null);
         for (PrecomputedDampedLoopMeta meta : metas) {
-            if (meta.scc().contains(node.getId())) {
+            if (meta.scc().contains(node.id)) {
                 return meta;
             }
         }
@@ -556,10 +556,10 @@ public final class CoreSolverEfficiency {
         CoreSolverEdges.CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : null;
         for (String nodeId : scc) {
             CoreModelNode node = graph.findNodeById(nodeId);
-            if (node == null || node.isReroute()) continue;
+            if (node == null || node.isJunction()) continue;
 
-            for (int inIdx = 0; inIdx < node.getInputs().size(); inIdx++) {
-                CoreModelRecipe.Stack inStack = node.getInputs().get(inIdx);
+            for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
+                CoreModelRecipe.Stack inStack = node.inputs.get(inIdx);
                 if (recirculatedRes.matches(inStack)) {
                     continue;
                 }
@@ -604,9 +604,9 @@ public final class CoreSolverEfficiency {
             for (CoreModelGraph.ConnectionEdge edge : outEdges) {
                 if (!scc.contains(edge.toNodeId())) continue;
                 CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
-                if (producer != null && edge.outputIndex() < producer.getOutputs().size()) {
-                    CoreModelRecipe.Stack outStack = producer.getOutputs().get(edge.outputIndex());
-                    SelfSustainingResource res = new SelfSustainingResource(outStack.getType(), outStack.getId());
+                if (producer != null && edge.outputIndex() < producer.outputs.size()) {
+                    CoreModelRecipe.Stack outStack = producer.outputs.get(edge.outputIndex());
+                    SelfSustainingResource res = new SelfSustainingResource(outStack.type, outStack.id);
                     prodTotals.putIfAbsent(res, 0.0);
                     demTotals.putIfAbsent(res, 0.0);
                 }
@@ -615,7 +615,7 @@ public final class CoreSolverEfficiency {
 
         for (String nodeId : scc) {
             CoreModelNode node = graph.findNodeById(nodeId);
-            if (node == null || node.isReroute()) continue;
+            if (node == null || node.isJunction()) continue;
             accumulatePortTotals(node, prodTotals, demTotals, context);
         }
     }
@@ -626,17 +626,17 @@ public final class CoreSolverEfficiency {
             Map<SelfSustainingResource, Double> demTotals,
             CoreSolverEdges.SolverContext context
     ) {
-        for (int outIdx = 0; outIdx < node.getOutputs().size(); outIdx++) {
-            CoreModelRecipe.Stack out = node.getOutputs().get(outIdx);
-            SelfSustainingResource res = new SelfSustainingResource(out.getType(), out.getId());
+        for (int outIdx = 0; outIdx < node.outputs.size(); outIdx++) {
+            CoreModelRecipe.Stack out = node.outputs.get(outIdx);
+            SelfSustainingResource res = new SelfSustainingResource(out.type, out.id);
             if (prodTotals.containsKey(res)) {
                 double rate = context != null ? context.getOutputRate(node, outIdx) : node.getOutputSlotRate(outIdx, false);
                 prodTotals.put(res, prodTotals.get(res) + rate);
             }
         }
-        for (int inIdx = 0; inIdx < node.getInputs().size(); inIdx++) {
-            CoreModelRecipe.Stack in = node.getInputs().get(inIdx);
-            SelfSustainingResource res = new SelfSustainingResource(in.getType(), in.getId());
+        for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
+            CoreModelRecipe.Stack in = node.inputs.get(inIdx);
+            SelfSustainingResource res = new SelfSustainingResource(in.type, in.id);
             if (demTotals.containsKey(res)) {
                 double rate = context != null ? context.getInputRate(node, inIdx) : node.getInputSlotRate(inIdx, false);
                 demTotals.put(res, demTotals.get(res) + rate);

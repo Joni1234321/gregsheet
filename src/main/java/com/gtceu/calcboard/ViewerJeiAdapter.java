@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Created by {@link Viewer} only when JEI is loaded. */
 public class ViewerJeiAdapter implements Viewer.Adapter {
 
-    private static volatile IJeiRuntime jeiRuntime = null;
+    public static volatile IJeiRuntime jeiRuntime = null;
     private static final List<Runnable> READY_CALLBACKS = new ArrayList<>();
     private static final Set<ResourceLocation> FAVORITE_RECIPES = ConcurrentHashMap.newKeySet();
     private static final Class<?> RECIPES_GUI_CLASS;
@@ -63,10 +63,6 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             }
             READY_CALLBACKS.clear();
         }
-    }
-
-    public static IJeiRuntime getJeiRuntime() {
-        return jeiRuntime;
     }
 
     @Override
@@ -174,14 +170,14 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         try {
             var focusFactory = runtime.getJeiHelpers().getFocusFactory();
             if (ingredient.isFluid()) {
-                var fluid = ForgeRegistries.FLUIDS.getValue(ingredient.getId());
+                var fluid = ForgeRegistries.FLUIDS.getValue(ingredient.id);
                 if (fluid == null || fluid == Fluids.EMPTY) return false;
-                FluidStack fs = new FluidStack(fluid, (int) Math.max(1, ingredient.getAmount()));
+                FluidStack fs = new FluidStack(fluid, (int) Math.max(1, ingredient.amount));
                 runtime.getRecipesGui().show(List.of(focusFactory.createFocus(role, ForgeTypes.FLUID_STACK, fs)));
             } else {
-                var item = ForgeRegistries.ITEMS.getValue(ingredient.getId());
+                var item = ForgeRegistries.ITEMS.getValue(ingredient.id);
                 if (item == null || item == Items.AIR) return false;
-                ItemStack is = new ItemStack(item, (int) Math.max(1, Math.round(ingredient.getAmount())));
+                ItemStack is = new ItemStack(item, (int) Math.max(1, Math.round(ingredient.amount)));
                 runtime.getRecipesGui().show(List.of(focusFactory.createFocus(role, VanillaTypes.ITEM_STACK, is)));
             }
             return true;
@@ -319,7 +315,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             CoreModelNode node = ViewerJeiConverter.convert(wrapper);
             if (node == null) return false;
             Viewer.addNodeToActivePage(node, ClientGuiScreen.getNextNodeCenterPosition());
-            String name = node.getName();
+            String name = node.name;
             Viewer.announceRecipeAdded(name == null || name.isEmpty() ? category.getTitle().getString() : name, false);
             return true;
         } catch (Throwable ignored) {

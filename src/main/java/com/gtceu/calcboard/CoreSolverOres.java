@@ -40,7 +40,7 @@ public final class CoreSolverOres {
     /** A slot that takes an ore. */
     public record OreSlot(CoreModelNode machine, int inputIndex) {
         private OreItem ore() {
-            return Items.parse(machine.getInputs().get(inputIndex).getId());
+            return Items.parse(machine.inputs.get(inputIndex).id);
         }
     }
 
@@ -78,7 +78,7 @@ public final class CoreSolverOres {
      */
     public static OreSlot findOreSlot(CoreModelGraph graph, CoreModelNode node, boolean isInput, int portIndex) {
         if (!isPlainMachine(node)) return null;
-        List<CoreModelRecipe.Stack> ports = isInput ? node.getInputs() : node.getOutputs();
+        List<CoreModelRecipe.Stack> ports = isInput ? node.inputs : node.outputs;
         if (portIndex < 0 || portIndex >= ports.size()) return null;
         OreItem ore = oreOf(ports.get(portIndex));
         if (ore == null) return null;
@@ -159,9 +159,9 @@ public final class CoreSolverOres {
         for (String id : members) {
             CoreModelNode node = graph.findNodeById(id);
             if (node == null || !canFollow(node, material)) continue;
-            int slots = isRelay(node) ? 1 : node.getInputs().size();
+            int slots = isRelay(node) ? 1 : node.inputs.size();
             for (int i = 0; i < slots; i++) {
-                boolean takesOre = isRelay(node) || isOre(node.getInputs().get(i), material);
+                boolean takesOre = isRelay(node) || isOre(node.inputs.get(i), material);
                 if (takesOre && !isFedByMember(node, i, members, material)) roots.add(new OreSlot(node, i));
             }
         }
@@ -171,16 +171,16 @@ public final class CoreSolverOres {
     private Set<String> findMembers(OreSlot clicked, String material) {
         Set<String> members = new LinkedHashSet<>();
         Deque<CoreModelNode> queue = new ArrayDeque<>();
-        members.add(clicked.machine().getId());
+        members.add(clicked.machine().id);
         queue.add(clicked.machine());
         while (!queue.isEmpty()) {
             CoreModelNode node = queue.poll();
             for (ConnectionEdge edge : graph.getConnections()) {
-                boolean leaves = edge.fromNodeId().equals(node.getId());
-                if (!leaves && !edge.toNodeId().equals(node.getId())) continue;
+                boolean leaves = edge.fromNodeId().equals(node.id);
+                if (!leaves && !edge.toNodeId().equals(node.id)) continue;
                 if (!carriesOre(edge, material)) continue;
                 CoreModelNode other = graph.findNodeById(leaves ? edge.toNodeId() : edge.fromNodeId());
-                if (other != null && members.add(other.getId()) && canFollow(other, material)) queue.add(other);
+                if (other != null && members.add(other.id) && canFollow(other, material)) queue.add(other);
             }
         }
         return members;
@@ -188,9 +188,9 @@ public final class CoreSolverOres {
 
     private boolean isFedByMember(CoreModelNode node, int inputIndex, Set<String> members, String material) {
         for (ConnectionEdge edge : graph.getConnections()) {
-            if (!entersSlot(edge, node, inputIndex) || edge.fromNodeId().equals(node.getId())) continue;
+            if (!entersSlot(edge, node, inputIndex) || edge.fromNodeId().equals(node.id)) continue;
             CoreModelNode feeder = graph.findNodeById(edge.fromNodeId());
-            if (feeder != null && members.contains(feeder.getId()) && carriesOre(edge, material) && canFollow(feeder, material)) return true;
+            if (feeder != null && members.contains(feeder.id) && carriesOre(edge, material) && canFollow(feeder, material)) return true;
         }
         return false;
     }
@@ -224,16 +224,16 @@ public final class CoreSolverOres {
         Set<String> seen = new HashSet<>();
         Deque<CoreModelNode> queue = new ArrayDeque<>();
         queue.add(source);
-        seen.add(source.getId());
+        seen.add(source.id);
         while (!queue.isEmpty()) {
             CoreModelNode node = queue.poll();
             for (ConnectionEdge edge : graph.getConnections()) {
-                if (!edge.fromNodeId().equals(node.getId())) continue;
+                if (!edge.fromNodeId().equals(node.id)) continue;
                 if (node == source && !isRelay(node) && edge.outputIndex() != outputIndex) continue;
                 CoreModelNode target = graph.findNodeById(edge.toNodeId());
                 if (target == null) continue;
                 if (isRelay(target)) {
-                    if (seen.add(target.getId())) queue.add(target);
+                    if (seen.add(target.id)) queue.add(target);
                 } else if (isPlainMachine(target) && isOre(stackAt(target, true, edge.inputIndex()), material)) {
                     return new OreSlot(target, edge.inputIndex());
                 }
@@ -246,7 +246,7 @@ public final class CoreSolverOres {
         Set<String> found = new HashSet<>();
         Deque<String> queue = new ArrayDeque<>();
         for (Change root : roots) {
-            if (found.add(root.node().getId())) queue.add(root.node().getId());
+            if (found.add(root.node().id)) queue.add(root.node().id);
         }
         while (!queue.isEmpty()) {
             String id = queue.poll();
@@ -292,7 +292,7 @@ public final class CoreSolverOres {
 
     private void apply(Change change) {
         CoreModelNode node = change.node();
-        if (changed.containsKey(node.getId())) return;
+        if (changed.containsKey(node.id)) return;
         if (isRelay(node)) {
             if (!node.isLinkedJunction()) relabel(change);
         } else if (isPlainMachine(node)) {
@@ -305,12 +305,12 @@ public final class CoreSolverOres {
         remember(node);
         CoreModelRecipe.Stack own = stackAt(node, true, 0);
         CoreModelRecipe.Stack from = own != null ? own.copy() : change.from();
-        CoreModelRecipe.Stack bound = createStack(change.to().getId(), from);
+        CoreModelRecipe.Stack bound = createStack(change.to().id, from);
         if (node.isBoundaryPin()) {
             boolean autoNamed = from.getDisplayName().equals(node.getRawName());
             node.asBoundaryPin().setBoundIngredient(bound);
-            node.getInputs().replaceAll(ignored -> bound.copy());
-            node.getOutputs().replaceAll(ignored -> bound.copy());
+            node.inputs.replaceAll(ignored -> bound.copy());
+            node.outputs.replaceAll(ignored -> bound.copy());
             node.setBaseSpecOnly(null);
             if (autoNamed) node.setName(bound.getDisplayName());
         } else {
@@ -318,27 +318,27 @@ public final class CoreSolverOres {
             node.bindRerouteIngredient(bound);
             node.setTargetBatchAmount(targetBatch);
         }
-        changed.put(node.getId(), new SlotMoves(sameSlots(1), sameSlots(1)));
+        changed.put(node.id, new SlotMoves(sameSlots(1), sameSlots(1)));
         for (ConnectionEdge edge : oldEdges) {
-            if (edge.fromNodeId().equals(node.getId())) enqueue(edge, from, bound);
+            if (edge.fromNodeId().equals(node.id)) enqueue(edge, from, bound);
         }
     }
 
     private void switchMachine(Change change) {
         CoreModelNode node = change.node();
-        if (node.isCompoundNode() || change.inputIndex() >= node.getInputs().size()) return;
-        ResourceLocation newId = change.to().getId();
-        List<CoreModelRecipe.Stack> oldInputs = copyOf(node.getInputs());
-        List<CoreModelRecipe.Stack> oldOutputs = copyOf(node.getOutputs());
+        if (node.isCompoundNode() || change.inputIndex() >= node.inputs.size()) return;
+        ResourceLocation newId = change.to().id;
+        List<CoreModelRecipe.Stack> oldInputs = copyOf(node.inputs);
+        List<CoreModelRecipe.Stack> oldOutputs = copyOf(node.outputs);
 
-        if (oldInputs.get(change.inputIndex()).getAlternatives().contains(newId)) {
+        if (oldInputs.get(change.inputIndex()).alternatives.contains(newId)) {
             remember(node);
-            node.getInputs().get(change.inputIndex()).selectAlternative(newId);
-            changed.put(node.getId(), new SlotMoves(sameSlots(oldInputs.size()), sameSlots(oldOutputs.size())));
+            node.inputs.get(change.inputIndex()).selectAlternative(newId);
+            changed.put(node.id, new SlotMoves(sameSlots(oldInputs.size()), sameSlots(oldOutputs.size())));
             return;
         }
 
-        MaterialChange material = Items.changeBetween(change.from().getId(), newId);
+        MaterialChange material = Items.changeBetween(change.from().id, newId);
         CoreModelNode recipe = chooseRecipe(node, change.inputIndex(), newId, material);
         if (recipe == null) return;
 
@@ -347,37 +347,37 @@ public final class CoreSolverOres {
         node.setCircuitNumber(recipe.getCircuitNumber());
         node.setRecipeTemperature(recipe.getRecipeTemperature());
         graph.switchNodeRecipe(node, withSelected(recipe, newId));
-        if (node.hasCustomName()) node.setName(name);
+        if (node.hasCustomName) node.setName(name);
 
-        int[] inputs = matchSlots(oldInputs, node.getInputs(), material);
-        inputs[change.inputIndex()] = indexOf(node.getInputs(), newId);
-        int[] outputs = matchSlots(oldOutputs, node.getOutputs(), material);
-        changed.put(node.getId(), new SlotMoves(inputs, outputs));
+        int[] inputs = matchSlots(oldInputs, node.inputs, material);
+        inputs[change.inputIndex()] = indexOf(node.inputs, newId);
+        int[] outputs = matchSlots(oldOutputs, node.outputs, material);
+        changed.put(node.id, new SlotMoves(inputs, outputs));
         moveVisibility(node, inputs, outputs);
 
         for (ConnectionEdge edge : oldEdges) {
-            if (!edge.fromNodeId().equals(node.getId())) continue;
+            if (!edge.fromNodeId().equals(node.id)) continue;
             int output = slotAfter(outputs, edge.outputIndex());
-            if (output >= 0) enqueue(edge, oldOutputs.get(edge.outputIndex()), node.getOutputs().get(output));
+            if (output >= 0) enqueue(edge, oldOutputs.get(edge.outputIndex()), node.outputs.get(output));
         }
     }
 
     private void enqueue(ConnectionEdge edge, CoreModelRecipe.Stack from, CoreModelRecipe.Stack to) {
         CoreModelNode target = graph.findNodeById(edge.toNodeId());
-        if (target != null && !Objects.equals(from.getId(), to.getId())) {
+        if (target != null && !Objects.equals(from.id, to.id)) {
             pending.add(new Change(target, edge.inputIndex(), from.copy(), to.copy()));
         }
     }
 
     private void remember(CoreModelNode node) {
-        before.computeIfAbsent(node.getId(), id -> NodeState.of(node));
+        before.computeIfAbsent(node.id, id -> NodeState.of(node));
     }
 
     private static void moveVisibility(CoreModelNode node, int[] inputs, int[] outputs) {
         CoreModelNodeLogic.PortVisibility old = new CoreModelNodeLogic.PortVisibility();
-        old.copyFrom(node.getPortVisibility());
-        node.unhideAllPorts();
-        node.clearVoidedOutputPorts();
+        old.copyFrom(node.portVisibility);
+        node.portVisibility.unhideAllPorts();
+        node.portVisibility.clearVoidedOutputPorts();
         for (int i = 0; i < inputs.length; i++) {
             if (inputs[i] >= 0 && old.isInputPortHidden(i)) node.hideInputPort(inputs[i]);
         }
@@ -391,20 +391,20 @@ public final class CoreSolverOres {
     // ---------------------------------------------------------------- choosing a recipe
 
     private CoreModelNode chooseRecipe(CoreModelNode node, int inputIndex, ResourceLocation newId, MaterialChange material) {
-        List<CoreModelRecipe.Stack> otherInputs = new ArrayList<>(node.getInputs());
+        List<CoreModelRecipe.Stack> otherInputs = new ArrayList<>(node.inputs);
         otherInputs.remove(inputIndex);
 
         List<CoreModelRecipe.Searchable> matches = new ArrayList<>();
         for (CoreModelRecipe.Searchable recipe : recipes.inCategory(node.getRecipeCategoryId())) {
             if (recipe.isSupported() && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) matches.add(recipe);
         }
-        matches.sort(Comparator.comparingLong(recipe -> -otherInputs.stream().filter(in -> recipe.hasExactInput(in.getId())).count()));
+        matches.sort(Comparator.comparingLong(recipe -> -otherInputs.stream().filter(in -> recipe.hasExactInput(in.id)).count()));
 
         List<Candidate> candidates = new ArrayList<>();
         for (CoreModelRecipe.Searchable match : matches.subList(0, Math.min(matches.size(), MAX_BUILT_CANDIDATES))) {
             CoreModelNode recipe = recipes.build(match);
             boolean sameMachine = recipe != null && node.getRecipeCategoryId().equals(recipe.getRecipeCategoryId());
-            if (sameMachine && indexOf(recipe.getInputs(), newId) >= 0) {
+            if (sameMachine && indexOf(recipe.inputs, newId) >= 0) {
                 candidates.add(rate(node, inputIndex, otherInputs, recipe, newId, material));
             }
         }
@@ -424,7 +424,7 @@ public final class CoreSolverOres {
     }
 
     private static Candidate rate(CoreModelNode node, int inputIndex, List<CoreModelRecipe.Stack> otherInputs, CoreModelNode recipe, ResourceLocation newId, MaterialChange material) {
-        List<CoreModelRecipe.Stack> unmatched = new ArrayList<>(recipe.getInputs());
+        List<CoreModelRecipe.Stack> unmatched = new ArrayList<>(recipe.inputs);
         CoreModelRecipe.Stack newInput = unmatched.remove(indexOf(unmatched, newId));
         int missing = 0;
         for (CoreModelRecipe.Stack old : otherInputs) {
@@ -435,11 +435,11 @@ public final class CoreSolverOres {
             if (match >= 0) unmatched.remove(match);
             else missing++;
         }
-        int[] outputs = matchNamedSlots(node.getOutputs(), recipe.getOutputs(), material);
+        int[] outputs = matchNamedSlots(node.outputs, recipe.outputs, material);
         int kept = (int) Arrays.stream(outputs).filter(index -> index >= 0).count();
         double distance = ratio(node.getBaseDurationTicks(), recipe.getBaseDurationTicks())
                 + ratio(node.getBaseEUt(), recipe.getBaseEUt())
-                + ratio(node.getInputs().get(inputIndex).getAmount(), newInput.getAmount());
+                + ratio(node.inputs.get(inputIndex).amount, newInput.amount);
         return new Candidate(recipe, missing + unmatched.size(), node.getCircuitNumber() == recipe.getCircuitNumber(), kept, distance);
     }
 
@@ -453,20 +453,20 @@ public final class CoreSolverOres {
      */
     private static boolean keepsAnOutput(CoreModelNode node, CoreModelRecipe.Searchable recipe, MaterialChange material) {
         if (!namesItsOutputs(node, material)) return true;
-        for (CoreModelRecipe.Stack output : node.getOutputs()) {
-            if (!Items.mentions(output.getId(), material.from())) continue;
-            if (recipe.hasExactOutput(output.getId()) || recipe.hasOutputPath(Items.rename(output.getId().getPath(), material))) return true;
+        for (CoreModelRecipe.Stack output : node.outputs) {
+            if (!Items.mentions(output.id, material.from())) continue;
+            if (recipe.hasExactOutput(output.id) || recipe.hasOutputPath(Items.rename(output.id.getPath(), material))) return true;
         }
         return false;
     }
 
     private static boolean namesItsOutputs(CoreModelNode node, MaterialChange material) {
-        return node.getOutputs().stream().anyMatch(output -> Items.mentions(output.getId(), material.from()));
+        return node.outputs.stream().anyMatch(output -> Items.mentions(output.id, material.from()));
     }
 
     private static Set<ResourceLocation> outputIds(CoreModelNode node) {
         Set<ResourceLocation> ids = new HashSet<>();
-        for (CoreModelRecipe.Stack output : node.getOutputs()) ids.add(output.getId());
+        for (CoreModelRecipe.Stack output : node.outputs) ids.add(output.id);
         return ids;
     }
 
@@ -503,15 +503,15 @@ public final class CoreSolverOres {
         CoreModelRecipe.Stack item = stackAt(source, false, output);
         if (!accepts(target, input, item)) {
             input = -1;
-            for (int i = 0; to != null && i < target.getInputs().size() && input < 0; i++) {
+            for (int i = 0; to != null && i < target.inputs.size() && input < 0; i++) {
                 if (accepts(target, i, item)) input = i;
             }
         }
         if (input < 0) return null;
         CoreModelRecipe.Stack slot = stackAt(target, true, input);
-        if (item != null && slot != null && !Objects.equals(slot.getId(), item.getId()) && slot.getAlternatives().contains(item.getId())) {
+        if (item != null && slot != null && !Objects.equals(slot.id, item.id) && slot.alternatives.contains(item.id)) {
             remember(target);
-            slot.selectAlternative(item.getId());
+            slot.selectAlternative(item.id);
         }
         return new ConnectionEdge(edge.fromNodeId(), output, edge.toNodeId(), input, edge.fixedFlowLimit(), edge.priority(), edge.weight());
     }
@@ -536,7 +536,7 @@ public final class CoreSolverOres {
         for (int index : moves) used.add(index);
         for (int i = 0; i < moves.length; i++) {
             for (int j = 0; j < after.size() && moves[i] < 0; j++) {
-                if (after.get(j).getType() == before.get(i).getType() && used.add(j)) moves[i] = j;
+                if (after.get(j).type == before.get(i).type && used.add(j)) moves[i] = j;
             }
         }
         return moves;
@@ -562,9 +562,9 @@ public final class CoreSolverOres {
     }
 
     private static boolean isRenamed(CoreModelRecipe.Stack before, CoreModelRecipe.Stack after, MaterialChange material) {
-        return before.getType() == after.getType() && after.getId() != null
-                && Items.mentions(before.getId(), material.from())
-                && Items.rename(before.getId().getPath(), material).equals(after.getId().getPath());
+        return before.type == after.type && after.id != null
+                && Items.mentions(before.id, material.from())
+                && Items.rename(before.id.getPath(), material).equals(after.id.getPath());
     }
 
     private static int[] sameSlots(int count) {
@@ -575,7 +575,7 @@ public final class CoreSolverOres {
 
     private static int indexOf(List<CoreModelRecipe.Stack> stacks, ResourceLocation id) {
         for (int i = 0; i < stacks.size(); i++) {
-            if (id.equals(stacks.get(i).getId()) || stacks.get(i).getAlternatives().contains(id)) return i;
+            if (id.equals(stacks.get(i).id) || stacks.get(i).alternatives.contains(id)) return i;
         }
         return -1;
     }
@@ -583,20 +583,20 @@ public final class CoreSolverOres {
     private static CoreModelRecipe.Stack stackAt(CoreModelNode node, boolean isInput, int index) {
         if (node == null) return null;
         if (node.isJunction()) return node.getRerouteIngredient();
-        if (node.isBoundaryPin()) return node.asBoundaryPin().getBoundIngredient();
-        List<CoreModelRecipe.Stack> ports = isInput ? node.getInputs() : node.getOutputs();
+        if (node.isBoundaryPin()) return node.asBoundaryPin().boundIngredient;
+        List<CoreModelRecipe.Stack> ports = isInput ? node.inputs : node.outputs;
         return index >= 0 && index < ports.size() ? ports.get(index) : null;
     }
 
     private static boolean entersSlot(ConnectionEdge edge, CoreModelNode node, int inputIndex) {
-        return edge.toNodeId().equals(node.getId()) && (isRelay(node) || edge.inputIndex() == inputIndex);
+        return edge.toNodeId().equals(node.id) && (isRelay(node) || edge.inputIndex() == inputIndex);
     }
 
     private static CoreModelRecipe.Stack createStack(ResourceLocation id, CoreModelRecipe.Stack like) {
         String name = id.getPath().replace('_', ' ');
         return like.isFluid()
-                ? CoreModelRecipe.Stack.fluid(id, name, like.getAmount(), like.getChance())
-                : CoreModelRecipe.Stack.item(id, name, like.getAmount(), like.getChance());
+                ? CoreModelRecipe.Stack.fluid(id, name, like.amount, like.chance)
+                : CoreModelRecipe.Stack.item(id, name, like.amount, like.chance);
     }
 
     private static List<CoreModelRecipe.Stack> copyOf(List<CoreModelRecipe.Stack> stacks) {
@@ -617,8 +617,8 @@ public final class CoreSolverOres {
     }
 
     private static int findOreInput(CoreModelNode node, String material) {
-        for (int i = 0; i < node.getInputs().size(); i++) {
-            if (isOre(node.getInputs().get(i), material)) return i;
+        for (int i = 0; i < node.inputs.size(); i++) {
+            if (isOre(node.inputs.get(i), material)) return i;
         }
         return -1;
     }
@@ -629,7 +629,7 @@ public final class CoreSolverOres {
     }
 
     private static OreItem oreOf(CoreModelRecipe.Stack stack) {
-        return stack != null && stack.isItem() ? Items.parse(stack.getId()) : null;
+        return stack != null && stack.isItem() ? Items.parse(stack.id) : null;
     }
 
     /** Junctions and module pins pass an item on without changing it. */

@@ -33,12 +33,12 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
 
     @Override
     public boolean isRecipeBakingComplete() {
-        return ViewerJeiAdapter.getJeiRuntime() != null;
+        return ViewerJeiAdapter.jeiRuntime != null;
     }
 
     @Override
     public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
-        IJeiRuntime runtime = isAvailable() ? ViewerJeiAdapter.getJeiRuntime() : null;
+        IJeiRuntime runtime = isAvailable() ? ViewerJeiAdapter.jeiRuntime : null;
         if (runtime == null) return;
         try {
             IRecipeManager recipeManager = runtime.getRecipeManager();

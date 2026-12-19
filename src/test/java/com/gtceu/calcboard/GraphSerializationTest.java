@@ -28,7 +28,7 @@ public class GraphSerializationTest {
         node2.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:molten_iron"), "Molten Iron", 144, 1.0));
         graph.addNode(node2);
 
-        graph.addConnection(node1.getId(), 0, node2.getId(), 0);
+        graph.addConnection(node1.id, 0, node2.id, 0);
 
         // Serialize
         CompoundTag tag = graph.serializeNBT(120.0, 80.0, 1.5);
@@ -39,14 +39,14 @@ public class GraphSerializationTest {
         Assertions.assertEquals(2, loaded.getNodes().size());
         Assertions.assertEquals(1, loaded.getConnections().size());
 
-        CoreModelNode loadedNode1 = loaded.findNodeById(node1.getId());
+        CoreModelNode loadedNode1 = loaded.findNodeById(node1.id);
         Assertions.assertNotNull(loadedNode1);
         Assertions.assertEquals(2.5, loadedNode1.getMachineCount(), 0.001);
         Assertions.assertEquals(CoreModelTypes.Voltage.HV, loadedNode1.getTargetTier());
         Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, loadedNode1.getOverclockMode());
         Assertions.assertEquals(4, loadedNode1.getParallel());
-        Assertions.assertEquals(1, loadedNode1.getInputs().size());
-        Assertions.assertEquals(1, loadedNode1.getOutputs().size());
+        Assertions.assertEquals(1, loadedNode1.inputs.size());
+        Assertions.assertEquals(1, loadedNode1.outputs.size());
 
         Assertions.assertEquals(120.0, tag.getDouble("panX"), 0.001);
         Assertions.assertEquals(80.0, tag.getDouble("panY"), 0.001);
@@ -61,7 +61,7 @@ public class GraphSerializationTest {
         macerator.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ore"), "Iron Ore", 1, 1.0));
         macerator.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2, 1.0));
         macerator.setMachineCount(3.5);
-        macerator.setBaseNode(true);
+        macerator.isBaseNode = true;
         graph.addNode(macerator);
 
         CoreModelNode furnace = CoreModelNode.create("Electric Furnace", 60.0, 32.0, CoreModelTypes.Voltage.LV);
@@ -69,7 +69,7 @@ public class GraphSerializationTest {
         furnace.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 1, 1.0));
         graph.addNode(furnace);
 
-        graph.addConnection(macerator.getId(), 0, furnace.getId(), 0);
+        graph.addConnection(macerator.id, 0, furnace.id, 0);
 
         String code = CoreStorageBlueprints.Codec.exportToString(graph, 120.0, 80.0, 1.25);
         Assertions.assertNotNull(code);
@@ -88,9 +88,9 @@ public class GraphSerializationTest {
         Assertions.assertEquals(1.25, viewport[2], 0.001);
 
         CoreModelNode loadedMacerator = imported.getNodes().get(0);
-        Assertions.assertEquals("Macerator", loadedMacerator.getName());
+        Assertions.assertEquals("Macerator", loadedMacerator.name);
         Assertions.assertEquals(3.5, loadedMacerator.getMachineCount(), 0.001);
-        Assertions.assertTrue(loadedMacerator.isBaseNode());
+        Assertions.assertTrue(loadedMacerator.isBaseNode);
     }
 
     @Test
@@ -111,7 +111,7 @@ public class GraphSerializationTest {
         plantB.setPos(300, 100);
         graph.addNode(plantB);
 
-        graph.addConnection(plantA.getId(), 0, plantB.getId(), 0);
+        graph.addConnection(plantA.id, 0, plantB.id, 0);
 
         CoreModelNode moduleNode = graph.groupIntoModule("Sulfuric Acid Line");
         Assertions.assertNotNull(moduleNode);
@@ -119,13 +119,13 @@ public class GraphSerializationTest {
         Assertions.assertEquals(1, graph.getNodes().size());
         Assertions.assertEquals(4, moduleNode.getContainedMachineCount());
 
-        Assertions.assertEquals(1, moduleNode.getInputs().size());
-        Assertions.assertEquals("Sulfur Trioxide", moduleNode.getInputs().get(0).getDisplayName());
+        Assertions.assertEquals(1, moduleNode.inputs.size());
+        Assertions.assertEquals("Sulfur Trioxide", moduleNode.inputs.get(0).getDisplayName());
 
-        Assertions.assertEquals(1, moduleNode.getOutputs().size());
-        Assertions.assertEquals("Sulfuric Acid", moduleNode.getOutputs().get(0).getDisplayName());
+        Assertions.assertEquals(1, moduleNode.outputs.size());
+        Assertions.assertEquals("Sulfuric Acid", moduleNode.outputs.get(0).getDisplayName());
 
-        boolean expanded = graph.expandModule(moduleNode);
+        boolean expanded = CoreSolverModules.expandModule(graph, moduleNode);
         Assertions.assertTrue(expanded);
         Assertions.assertEquals(2, graph.getNodes().size());
         Assertions.assertEquals(1, graph.getConnections().size());
@@ -135,23 +135,23 @@ public class GraphSerializationTest {
     public void testMultiPagePresetSerialization() {
         CoreStoragePages.Page page1 = CoreStoragePages.Page.createDefault("Sulfuric Acid Line");
         CoreModelNode node1 = CoreModelNode.create("Distillation", 100.0, 120.0, CoreModelTypes.Voltage.MV);
-        page1.getGraph().addNode(node1);
+        page1.graph.addNode(node1);
 
         CoreStoragePages.Page page2 = CoreStoragePages.Page.createDefault("Polyethylene Line");
         CoreModelNode node2 = CoreModelNode.create("Polymerization", 200.0, 480.0, CoreModelTypes.Voltage.HV);
-        page2.getGraph().addNode(node2);
+        page2.graph.addNode(node2);
 
         CompoundTag tag1 = page1.serializeNBT();
         CoreStoragePages.Page loaded1 = CoreStoragePages.Page.deserializeNBT(tag1);
-        Assertions.assertEquals("Sulfuric Acid Line", loaded1.getName());
-        Assertions.assertEquals(1, loaded1.getGraph().getNodes().size());
-        Assertions.assertEquals("Distillation", loaded1.getGraph().getNodes().get(0).getName());
+        Assertions.assertEquals("Sulfuric Acid Line", loaded1.name);
+        Assertions.assertEquals(1, loaded1.graph.getNodes().size());
+        Assertions.assertEquals("Distillation", loaded1.graph.getNodes().get(0).name);
 
         CompoundTag tag2 = page2.serializeNBT();
         CoreStoragePages.Page loaded2 = CoreStoragePages.Page.deserializeNBT(tag2);
-        Assertions.assertEquals("Polyethylene Line", loaded2.getName());
-        Assertions.assertEquals(1, loaded2.getGraph().getNodes().size());
-        Assertions.assertEquals("Polymerization", loaded2.getGraph().getNodes().get(0).getName());
+        Assertions.assertEquals("Polyethylene Line", loaded2.name);
+        Assertions.assertEquals(1, loaded2.graph.getNodes().size());
+        Assertions.assertEquals("Polymerization", loaded2.graph.getNodes().get(0).name);
     }
 
     @Test
@@ -161,7 +161,7 @@ public class GraphSerializationTest {
         cracker.setMachineCount(1.0);
         CoreModelRecipe.Stack ethylene = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:ethylene"), "Ethylene", 500.0, 1.0);
         cracker.addOutput(ethylene);
-        page1.getGraph().addNode(cracker);
+        page1.graph.addNode(cracker);
 
         CoreStoragePages.Page page2 = CoreStoragePages.Page.createDefault("Plastics Plant");
         CoreModelNode poly = CoreModelNode.create("Polymerizer", 20.0, 5000.0, CoreModelTypes.Voltage.EV);
@@ -169,14 +169,14 @@ public class GraphSerializationTest {
         poly.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:ethylene"), "Ethylene", 300.0, 1.0));
         CoreModelRecipe.Stack polyethylene = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:polyethylene_plate"), "Polyethylene Plate", 100.0, 1.0);
         poly.addOutput(polyethylene);
-        page2.getGraph().addNode(poly);
+        page2.graph.addNode(poly);
 
         CoreStoragePages.Page page3 = CoreStoragePages.Page.createDefault("Turbine Power Station");
         CoreModelNode turbine = CoreModelNode.create("Large Gas Turbine", 20.0, 30000.0, CoreModelTypes.Voltage.EV);
         turbine.setMultiblock(true);
         turbine.setGenerator(true);
         turbine.setMachineCount(1.0);
-        page3.getGraph().addNode(turbine);
+        page3.graph.addNode(turbine);
 
         List<CoreStoragePages.Page> selectedPages = List.of(page1, page2, page3);
         CoreSolverSummary.GlobalSummary summary = CoreSolverSummary.Global.compute(selectedPages);
@@ -222,7 +222,7 @@ public class GraphSerializationTest {
         furnace.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 2.0));
         graph.addNode(furnace);
 
-        graph.addConnection(macerator.getId(), 0, furnace.getId(), 0);
+        graph.addConnection(macerator.id, 0, furnace.id, 0);
 
         // Serialize to NBT and export to Blueprint string
         CompoundTag tag = graph.serializeNBT(100.0, 200.0, 1.25);
@@ -243,7 +243,7 @@ public class GraphSerializationTest {
         Assertions.assertEquals(1, imported.getConnections().size());
 
         CoreModelNode importedMacerator = imported.getNodes().get(0);
-        Assertions.assertEquals("Macerator", importedMacerator.getName());
+        Assertions.assertEquals("Macerator", importedMacerator.name);
         Assertions.assertEquals(CoreModelTypes.Voltage.LV, importedMacerator.getRecipeTier());
         Assertions.assertEquals(CoreModelTypes.Voltage.LV, importedMacerator.getTargetTier());
         Assertions.assertEquals(1.0, importedMacerator.getMachineCount(), 0.001);
@@ -251,7 +251,7 @@ public class GraphSerializationTest {
         Assertions.assertFalse(importedMacerator.isMultiblock());
 
         CoreModelNode importedFurnace = imported.getNodes().get(1);
-        Assertions.assertEquals("Furnace", importedFurnace.getName());
+        Assertions.assertEquals("Furnace", importedFurnace.name);
         Assertions.assertEquals(CoreModelTypes.Voltage.MV, importedFurnace.getRecipeTier());
         Assertions.assertEquals(8, importedFurnace.getParallel());
         Assertions.assertTrue(importedFurnace.isMultiblock());

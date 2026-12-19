@@ -19,23 +19,23 @@ public final class CoreModelPorts {
         }
 
         public PinDirection getDirection() {
-            return asBoundaryPin().getDirection();
+            return asBoundaryPin().direction;
         }
 
         @Override
         public void setName(String name) {
             super.setName(name);
-            if (!Objects.equals(asBoundaryPin().getPinLabel(), name)) {
+            if (!Objects.equals(asBoundaryPin().pinLabel, name)) {
                 asBoundaryPin().setPinLabel(name != null ? name : "");
             }
         }
 
         public String getPinLabel() {
-            return asBoundaryPin().getPinLabel();
+            return asBoundaryPin().pinLabel;
         }
 
         public CoreModelRecipe.Stack getBoundIngredient() {
-            return asBoundaryPin().getBoundIngredient();
+            return asBoundaryPin().boundIngredient;
         }
 
         public void setTargetPortIndex(int targetPortIndex) {

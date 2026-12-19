@@ -37,7 +37,7 @@ public final class ClientGuiFormat {
             CoreStorage.getInstance().setTimeUnit(unit);
         } catch (Throwable ignored) {}
         try {
-            ClientPrefs.getInstance().onTimeUnitChanged(unit);
+            ClientPrefs.INSTANCE.onTimeUnitChanged(unit);
         } catch (Throwable ignored) {}
     }
 
@@ -56,17 +56,13 @@ public final class ClientGuiFormat {
             CoreStorage.getInstance().setFluidUnitMode(mode);
         } catch (Throwable ignored) {}
         try {
-            ClientPrefs.getInstance().onFluidUnitModeChanged(mode);
+            ClientPrefs.INSTANCE.onFluidUnitModeChanged(mode);
         } catch (Throwable ignored) {}
-    }
-
-    public static String formatCompactNumber(double val) {
-        return CoreUtil.Numbers.formatCompactNumber(val);
     }
 
     public static String formatRate(double rate, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) {
-            return formatCompactNumber(rate) + " SU";
+            return CoreUtil.Numbers.formatCompactNumber(rate) + " SU";
         }
         if (getActiveTimeUnit().isRecipeBatchMode()) {
             return formatRecipeBatchAmount(rate, stack);
@@ -79,8 +75,8 @@ public final class ClientGuiFormat {
         if (timeUnit.isRecipeBatchMode()) {
             return formatRecipeBatchAmount(rate, isFluid);
         }
-        double scaled = rate * timeUnit.getFactor();
-        String suffix = timeUnit.getSuffix();
+        double scaled = rate * timeUnit.factor;
+        String suffix = timeUnit.suffix;
         FluidUnit fluidMode = getActiveFluidUnitMode();
         if (scaled == 0.0) {
             return (isFluid ? (fluidMode == FluidUnit.ALWAYS_B ? "0 B" : "0 mB") : "0") + suffix;
@@ -90,7 +86,7 @@ public final class ClientGuiFormat {
         if (fluidMode == FluidUnit.ALWAYS_B) return formatScaled(scaled / 1000.0, " B", suffix, true);
         double abs = Math.abs(scaled);
         if (abs >= 1000.0) {
-            return formatCompactNumber(scaled / 1000.0) + " B" + suffix;
+            return CoreUtil.Numbers.formatCompactNumber(scaled / 1000.0) + " B" + suffix;
         } else if (abs >= 10.0) {
             return String.format(Locale.ROOT, "%.0f mB%s", scaled, suffix);
         } else if (abs >= 1.0) {
@@ -100,14 +96,14 @@ public final class ClientGuiFormat {
         } else if (abs >= 0.0001) {
             return formatWithTrimmedZeros(scaled, 4, " mB", suffix);
         }
-        return formatCompactNumber(scaled) + " mB" + suffix;
+        return CoreUtil.Numbers.formatCompactNumber(scaled) + " mB" + suffix;
     }
 
     /** Compact above 10k (and below 0.0001 when tinyCompact), otherwise fewer decimals the bigger the value. */
     private static String formatScaled(double value, String unit, String suffix, boolean tinyCompact) {
         double abs = Math.abs(value);
         if (abs >= 10_000.0 || (tinyCompact && !(abs >= 0.0001))) {
-            return formatCompactNumber(value) + unit + suffix;
+            return CoreUtil.Numbers.formatCompactNumber(value) + unit + suffix;
         }
         return formatWithTrimmedZeros(value, selectBatchDecimals(abs), unit, suffix);
     }
@@ -131,17 +127,17 @@ public final class ClientGuiFormat {
     private static String[] scaledPair(double a, double b, boolean isFluid) {
         RateUnit timeUnit = getActiveTimeUnit();
         FluidUnit fluidMode = getActiveFluidUnitMode();
-        double sa = a * timeUnit.getFactor();
-        double sb = b * timeUnit.getFactor();
-        String suffix = timeUnit.getSuffix();
+        double sa = a * timeUnit.factor;
+        double sb = b * timeUnit.factor;
+        String suffix = timeUnit.suffix;
         if (!isFluid) {
-            return new String[] {formatCompactNumber(sa), formatCompactNumber(sb), suffix};
+            return new String[] {CoreUtil.Numbers.formatCompactNumber(sa), CoreUtil.Numbers.formatCompactNumber(sb), suffix};
         }
         boolean buckets = fluidMode == FluidUnit.ALWAYS_B
                 || (fluidMode != FluidUnit.ALWAYS_MB && (Math.abs(sa) >= 1000.0 || Math.abs(sb) >= 1000.0));
         return buckets
-                ? new String[] {formatCompactNumber(sa / 1000.0), formatCompactNumber(sb / 1000.0), " B" + suffix}
-                : new String[] {formatCompactNumber(sa), formatCompactNumber(sb), " mB" + suffix};
+                ? new String[] {CoreUtil.Numbers.formatCompactNumber(sa / 1000.0), CoreUtil.Numbers.formatCompactNumber(sb / 1000.0), " B" + suffix}
+                : new String[] {CoreUtil.Numbers.formatCompactNumber(sa), CoreUtil.Numbers.formatCompactNumber(sb), " mB" + suffix};
     }
 
     private static String connectedInputText(String sup, String req, String unit, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
@@ -159,7 +155,7 @@ public final class ClientGuiFormat {
 
     public static String formatConnectedInput(double supplied, double required, CoreModelRecipe.Stack stack, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
         if (stack != null && stack.isStressUnit()) {
-            return connectedInputText(formatCompactNumber(supplied), formatCompactNumber(required), " SU", isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
+            return connectedInputText(CoreUtil.Numbers.formatCompactNumber(supplied), CoreUtil.Numbers.formatCompactNumber(required), " SU", isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
         }
         return formatConnectedInput(supplied, required, stack != null && stack.isFluid(), isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
     }
@@ -171,8 +167,8 @@ public final class ClientGuiFormat {
 
     public static String formatConnectedOutput(double produced, double demanded, CoreModelRecipe.Stack stack, boolean isDeficit) {
         if (stack != null && stack.isStressUnit()) {
-            String prodStr = formatCompactNumber(produced);
-            String demStr = formatCompactNumber(demanded);
+            String prodStr = CoreUtil.Numbers.formatCompactNumber(produced);
+            String demStr = CoreUtil.Numbers.formatCompactNumber(demanded);
             return isDeficit
                     ? "§a+" + prodStr + " §c-" + demStr + " SU §c⚠"
                     : "§a+" + prodStr + " §b-" + demStr + " SU §a+";
@@ -189,7 +185,7 @@ public final class ClientGuiFormat {
 
     public static String formatRecipeBatchAmount(double rawAmount, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) {
-            return formatCompactNumber(rawAmount) + " SU";
+            return CoreUtil.Numbers.formatCompactNumber(rawAmount) + " SU";
         }
         return formatRecipeBatchAmount(rawAmount, stack != null && stack.isFluid());
     }
@@ -202,7 +198,7 @@ public final class ClientGuiFormat {
         if (rawAmount == 0.0) return zeroAmount(isFluid);
         double abs = Math.abs(rawAmount);
         if (!isFluid) {
-            if (abs >= 10_000.0) return formatCompactNumber(rawAmount);
+            if (abs >= 10_000.0) return CoreUtil.Numbers.formatCompactNumber(rawAmount);
             if (isWhole(rawAmount)) return String.format(Locale.ROOT, "%.0f", rawAmount);
             return formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), "", "");
         }
@@ -230,10 +226,6 @@ public final class ClientGuiFormat {
         return formatConnectedInput(connected, required, isFluid, isDeficit, false, false, false);
     }
 
-    public static String formatEUt(double eut) {
-        return CoreUtil.Numbers.formatEUt(eut);
-    }
-
     public static String formatExactRate(double rate, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) {
             return formatExactStress(rate);
@@ -254,8 +246,8 @@ public final class ClientGuiFormat {
         if (timeUnit.isRecipeBatchMode()) {
             return formatExactBatchAmount(rate, isFluid);
         }
-        double scaled = rate * timeUnit.getFactor();
-        String suffix = timeUnit.getSuffix();
+        double scaled = rate * timeUnit.factor;
+        String suffix = timeUnit.suffix;
         FluidUnit fluidMode = getActiveFluidUnitMode();
         if (!isFluid) {
             return String.format(Locale.ROOT, "%,.4f%s", scaled, suffix).replaceAll("\\.?0+" + suffix, suffix);
@@ -333,13 +325,13 @@ public final class ClientGuiFormat {
         if (amount <= 0.0) return "0";
         if (isFluid) {
             return usesBuckets(amount)
-                    ? formatCompactNumber(amount / 1000.0) + " B"
-                    : formatCompactNumber(amount) + " mB";
+                    ? CoreUtil.Numbers.formatCompactNumber(amount / 1000.0) + " B"
+                    : CoreUtil.Numbers.formatCompactNumber(amount) + " mB";
         }
         if (amount < 1_000_000.0 && amount == (long) amount) {
             return formatExactNumber(amount) + "x";
         }
-        return formatCompactNumber(amount) + "x";
+        return CoreUtil.Numbers.formatCompactNumber(amount) + "x";
     }
 
     private static boolean usesBuckets(double amount) {

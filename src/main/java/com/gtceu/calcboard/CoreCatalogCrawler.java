@@ -32,7 +32,7 @@ public class CoreCatalogCrawler {
         RECIPE_TYPES_FIELD = rtField;
     }
 
-    private static volatile CoreCatalog.LevelRecipes levelRecipeProvider = new CoreCatalog.LevelRecipes() {
+    public static volatile CoreCatalog.LevelRecipes levelRecipeProvider = new CoreCatalog.LevelRecipes() {
         @Override
         public boolean isRecipeBakingComplete() {
             return true;
@@ -62,10 +62,6 @@ public class CoreCatalogCrawler {
 
     public static void setLevelRecipeProvider(CoreCatalog.LevelRecipes provider) {
         if (provider != null) levelRecipeProvider = provider;
-    }
-
-    public static CoreCatalog.LevelRecipes getLevelRecipeProvider() {
-        return levelRecipeProvider;
     }
 
     public static List<CoreCatalogAddon> getBuiltinTraits() {
@@ -211,7 +207,7 @@ public class CoreCatalogCrawler {
     public static List<CoreCatalogAddon> deduplicateAddons(List<CoreCatalogAddon> sourceList) {
         Map<String, CoreCatalogAddon> unique = new LinkedHashMap<>();
         for (CoreCatalogAddon a : sourceList) {
-            if (a != null && a.getId() != null) unique.putIfAbsent(a.getId(), a);
+            if (a != null && a.id != null) unique.putIfAbsent(a.id, a);
         }
         return new ArrayList<>(unique.values());
     }

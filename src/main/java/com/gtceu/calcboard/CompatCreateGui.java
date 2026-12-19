@@ -38,9 +38,9 @@ public class CompatCreateGui implements CompatGui.Handler {
 
     private static Properties.BoilerBottleneck bottleneck(CoreModelNode node) {
         return Properties.getBottleneck(
-                node.getProperties().get(Properties.BOILER_SIZE_BLOCKS),
-                node.getProperties().get(Properties.BOILER_HEAT_LEVEL),
-                node.getProperties().get(Properties.BOILER_WATER_MB_TICK));
+                node.properties.get(Properties.BOILER_SIZE_BLOCKS),
+                node.properties.get(Properties.BOILER_HEAT_LEVEL),
+                node.properties.get(Properties.BOILER_WATER_MB_TICK));
     }
 
     private static void playClickSound() {
@@ -63,14 +63,14 @@ public class CompatCreateGui implements CompatGui.Handler {
     private record Preset(String label, int width, boolean active, Runnable action) {}
 
     private static int windmillSails(CoreModelNode node) {
-        int sails = node.getProperties().get(Properties.WINDMILL_SAILS);
+        int sails = node.properties.get(Properties.WINDMILL_SAILS);
         return sails <= 0 ? 8 : sails;
     }
 
     private static List<Preset> headerPresets(Font font, CoreModelNode node) {
         List<Preset> row = new ArrayList<>();
         if (Properties.isCreateBoiler(node)) {
-            int cur = node.getProperties().get(Properties.BOILER_LEVEL);
+            int cur = node.properties.get(Properties.BOILER_LEVEL);
             for (int lvl : BOILER_LEVEL_PRESETS) {
                 String label = lvl == 0 ? boilerLevelName(0) : "Lv." + lvl;
                 row.add(new Preset(label, lvl == 0 ? Math.max(44, font.width(label) + 8) : 32, cur == lvl, () -> Properties.applyBoilerLevel(node, lvl)));
@@ -103,7 +103,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             };
             return String.format(Locale.ROOT, "§6♨ %s: §e%s §7(+%,.0f SU)%s",
                     Component.translatable("gui.gtcalcboard.create.boiler_title").getString(),
-                    boilerLevelName(node.getProperties().get(Properties.BOILER_LEVEL)), node.getBaseEUt(), bnStr);
+                    boilerLevelName(node.properties.get(Properties.BOILER_LEVEL)), node.getBaseEUt(), bnStr);
         }
         if (Properties.isWindmill(node)) {
             return String.format(Locale.ROOT, "§a🌀 %s: §e+%,.0f SU §7(%d Sails, %d RPM)",
@@ -118,7 +118,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
+    public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
                                    int mouseX, int mouseY, float partialTicks, EditBox parallelBox, ClientGuiScreen parent) {
         if (CompatCreate.isFanProcessingRecipe(node)) {
             graphics.drawString(font, "§6⚙ " + Component.translatable("gui.gtcalcboard.encased_fan").getString(), x + 10, y + 32, 0xFFFFFFFF, false);
@@ -185,7 +185,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         }
 
         private static List<Row> rows(Font font, CoreModelNode node) {
-            var props = node.getProperties();
+            var props = node.properties;
             int size = props.get(Properties.BOILER_SIZE_BLOCKS);
             int heat = props.get(Properties.BOILER_HEAT_LEVEL);
             int water = props.get(Properties.BOILER_WATER_MB_TICK);
@@ -273,9 +273,9 @@ public class CompatCreateGui implements CompatGui.Handler {
         }
 
         private void renderHeaderSummary(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int w) {
-            int size = node.getProperties().get(Properties.BOILER_SIZE_BLOCKS);
-            int heat = node.getProperties().get(Properties.BOILER_HEAT_LEVEL);
-            int water = node.getProperties().get(Properties.BOILER_WATER_MB_TICK);
+            int size = node.properties.get(Properties.BOILER_SIZE_BLOCKS);
+            int heat = node.properties.get(Properties.BOILER_HEAT_LEVEL);
+            int water = node.properties.get(Properties.BOILER_WATER_MB_TICK);
             int eff = Properties.calculateEffectiveLevel(size, heat, water);
 
             graphics.fill(x, y, x + w, y + 34, 0xFF14161E);
@@ -330,7 +330,7 @@ public class CompatCreateGui implements CompatGui.Handler {
                         if (mouseX >= bx && mouseX <= bx + b.width() && mouseY >= y + 5 && mouseY <= y + 21) {
                             if (!b.action().getAsBoolean()) return false;
                             if (parent != null) parent.markSummaryDirty();
-                            dialog.invalidateFilteredCatalog();
+                            dialog.addonCatalogView.invalidateCache();
                             playClickSound();
                             return true;
                         }

@@ -22,13 +22,13 @@ public final class CompatGregtechAddons {
 
     /** Copies the fields every GTCEu addon copy() shares; the multipliers only for the addons that keep them. */
     private static <T extends CoreCatalogAddon> T copyCommon(CoreCatalogAddon from, T cp, boolean multipliers) {
-        cp.setModId(from.getModId());
+        cp.modId = from.getModId();
         if (multipliers) {
-            cp.setDurationMultiplier(from.getDurationMultiplier());
-            cp.setEutMultiplier(from.getEutMultiplier());
-            cp.setParallelMultiplier(from.getParallelMultiplier());
+            cp.setDurationMultiplier(from.durationMultiplier);
+            cp.setEutMultiplier(from.eutMultiplier);
+            cp.setParallelMultiplier(from.parallelMultiplier);
         }
-        cp.setDiscoverySource(from.getDiscoverySource());
+        cp.discoverySource = from.discoverySource;
         cp.setItemStackSample(from.getItemStackSample());
         return cp;
     }
@@ -47,29 +47,29 @@ public final class CompatGregtechAddons {
         public Coil(String id, String name, String description, ResourceLocation itemIcon, CompatGregtechHardware.Coils.CoilStats stats) {
             this(id, name, description, itemIcon);
             if (stats != null) {
-                setCoilTemperature(stats.temperature());
-                setPyrolyseSpeedPercent(stats.pyrolyseSpeedPercent());
-                setCrackingEnergyPercent(stats.crackingEnergyPercent());
-                setChemicalSpeedPercent(stats.chemicalSpeedPercent());
-                setChemicalEnergyPercent(stats.chemicalEnergyPercent());
-                setSmelterParallel(stats.smelterParallel());
+                coilTemperature = stats.temperature();
+                pyrolyseSpeedPercent = stats.pyrolyseSpeedPercent();
+                crackingEnergyPercent = stats.crackingEnergyPercent();
+                chemicalSpeedPercent = stats.chemicalSpeedPercent();
+                chemicalEnergyPercent = stats.chemicalEnergyPercent();
+                smelterParallel = stats.smelterParallel();
             }
         }
 
         public Coil(String id, String name, String description, ResourceLocation itemIcon) {
             super(id, name, Category.COIL, description, itemIcon);
-            setModId("gtceu");
+            modId = "gtceu";
         }
 
         @Override
         public CoreCatalogAddon copy() {
-            Coil cp = copyCommon(this, new Coil(getId(), getName(), getDescription(), getItemIcon()), true);
-            cp.setCoilTemperature(getCoilTemperature());
-            cp.setPyrolyseSpeedPercent(getPyrolyseSpeedPercent());
-            cp.setCrackingEnergyPercent(getCrackingEnergyPercent());
-            cp.setChemicalSpeedPercent(getChemicalSpeedPercent());
-            cp.setChemicalEnergyPercent(getChemicalEnergyPercent());
-            cp.setSmelterParallel(getSmelterParallel());
+            Coil cp = copyCommon(this, new Coil(id, getName(), getDescription(), itemIcon), true);
+            cp.coilTemperature = coilTemperature;
+            cp.pyrolyseSpeedPercent = pyrolyseSpeedPercent;
+            cp.crackingEnergyPercent = crackingEnergyPercent;
+            cp.chemicalSpeedPercent = chemicalSpeedPercent;
+            cp.chemicalEnergyPercent = chemicalEnergyPercent;
+            cp.smelterParallel = smelterParallel;
             return cp;
         }
     }
@@ -77,12 +77,12 @@ public final class CompatGregtechAddons {
     /** GTCEu energy input hatch, laser target hatch, substation hatch or dynamo hatch. */
     public static class EnergyHatch extends CoreCatalogAddon {
 
-        private CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.LV;
-        private int amperage = 1;
-        private boolean isLaser;
-        private boolean isSubstation;
-        private boolean isDualLowerTier;
-        private boolean isDynamo;
+        public CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.LV;
+        public int amperage = 1;
+        public boolean isLaser;
+        public boolean isSubstation;
+        public boolean isDualLowerTier;
+        public boolean isDynamo;
 
         public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon,
                            CoreModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation, boolean isDualLowerTier, boolean isDynamo) {
@@ -106,20 +106,14 @@ public final class CompatGregtechAddons {
 
         public EnergyHatch(String id, String name, String description, ResourceLocation itemIcon) {
             super(id, name, Category.ENERGY_HATCH, description, itemIcon);
-            setModId("gtceu");
+            modId = "gtceu";
         }
 
-        public CoreModelTypes.Voltage getTier() { return tier; }
         public void setTier(CoreModelTypes.Voltage tier) { this.tier = tier != null ? tier : CoreModelTypes.Voltage.LV; }
-        public int getAmperage() { return amperage; }
-        public boolean isLaser() { return isLaser; }
-        public boolean isSubstation() { return isSubstation; }
-        public boolean isDualLowerTier() { return isDualLowerTier; }
-        public boolean isDynamo() { return isDynamo; }
 
         @Override
         public CoreCatalogAddon copy() {
-            return copyCommon(this, new EnergyHatch(getId(), getName(), getDescription(), getItemIcon(),
+            return copyCommon(this, new EnergyHatch(id, getName(), getDescription(), itemIcon,
                     tier, amperage, isLaser, isSubstation, isDualLowerTier, isDynamo), false);
         }
 
@@ -160,19 +154,15 @@ public final class CompatGregtechAddons {
             ME_PATTERN_PROVIDER("me_pattern_provider", true, true),
             GENERIC_HATCH("generic_hatch", false, false);
 
-            private final String id;
-            private final boolean isInput;
-            private final boolean isFluid;
+            public final String id;
+            public final boolean isInput;
+            public final boolean isFluid;
 
             HatchType(String id, boolean isInput, boolean isFluid) {
                 this.id = id;
                 this.isInput = isInput;
                 this.isFluid = isFluid;
             }
-
-            public String getId() { return id; }
-            public boolean isInput() { return isInput; }
-            public boolean isFluid() { return isFluid; }
 
             public static HatchType fromString(String str) {
                 for (HatchType t : values()) {
@@ -182,11 +172,11 @@ public final class CompatGregtechAddons {
             }
         }
 
-        private HatchType hatchType = HatchType.GENERIC_HATCH;
-        private CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.LV;
-        private int slotCapacity = 1;
-        private long tankCapacityMB = 16000L;
-        private boolean isME;
+        public HatchType hatchType = HatchType.GENERIC_HATCH;
+        public CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.LV;
+        public int slotCapacity = 1;
+        public long tankCapacityMB = 16000L;
+        public boolean isME;
         private final Set<String> abilities = new LinkedHashSet<>();
 
         public Hatch(String id, String name, String description, ResourceLocation itemIcon,
@@ -201,15 +191,10 @@ public final class CompatGregtechAddons {
 
         public Hatch(String id, String name, String description, ResourceLocation itemIcon) {
             super(id, name, CoreCatalogAddon.Category.HATCH_BUS, description, itemIcon);
-            setModId("gtceu");
+            modId = "gtceu";
         }
 
-        public HatchType getHatchType() { return hatchType; }
-        public CoreModelTypes.Voltage getTier() { return tier; }
         public void setTier(CoreModelTypes.Voltage tier) { this.tier = tier != null ? tier : CoreModelTypes.Voltage.LV; }
-        public int getSlotCapacity() { return slotCapacity; }
-        public long getTankCapacityMB() { return tankCapacityMB; }
-        public boolean isME() { return isME; }
         public Set<String> getAbilities() { return java.util.Collections.unmodifiableSet(abilities); }
 
         public void setAbilities(java.util.Collection<String> newAbilities) {
@@ -223,7 +208,7 @@ public final class CompatGregtechAddons {
 
         @Override
         public CoreCatalogAddon copy() {
-            Hatch cp = copyCommon(this, new Hatch(getId(), getName(), getDescription(), getItemIcon(), hatchType, tier, slotCapacity, tankCapacityMB, isME), false);
+            Hatch cp = copyCommon(this, new Hatch(id, getName(), getDescription(), itemIcon, hatchType, tier, slotCapacity, tankCapacityMB, isME), false);
             cp.setAbilities(abilities);
             return cp;
         }
@@ -257,25 +242,23 @@ public final class CompatGregtechAddons {
     /** GTCEu parallel control hatch. */
     public static class ParallelHatch extends CoreCatalogAddon {
 
-        private boolean isAbsolute;
+        public boolean isAbsolute;
 
         public ParallelHatch(String id, String name, String description, ResourceLocation itemIcon, int parallel, boolean isAbsolute) {
             this(id, name, description, itemIcon);
             this.isAbsolute = isAbsolute;
             setParallelMultiplier(parallel);
-            setPowerConstant(isAbsolute);
+            powerConstant = isAbsolute;
         }
 
         public ParallelHatch(String id, String name, String description, ResourceLocation itemIcon) {
             super(id, name, Category.PARALLEL, description, itemIcon);
-            setModId("gtceu");
+            modId = "gtceu";
         }
-
-        public boolean isAbsolute() { return isAbsolute; }
 
         @Override
         public CoreCatalogAddon copy() {
-            return copyCommon(this, new ParallelHatch(getId(), getName(), getDescription(), getItemIcon(), getParallelMultiplier(), isAbsolute), true);
+            return copyCommon(this, new ParallelHatch(id, getName(), getDescription(), itemIcon, parallelMultiplier, isAbsolute), true);
         }
 
         @Override
@@ -290,7 +273,7 @@ public final class CompatGregtechAddons {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("isAbsolute")) {
                 isAbsolute = tag.getBoolean("isAbsolute");
-                setPowerConstant(isAbsolute);
+                powerConstant = isAbsolute;
             }
         }
     }
@@ -300,25 +283,25 @@ public final class CompatGregtechAddons {
 
         public Reflector(String id, String name, String description, ResourceLocation itemIcon, int reflectorTier) {
             this(id, name, description, itemIcon);
-            setReflectorTier(reflectorTier);
+            this.reflectorTier = reflectorTier;
         }
 
         public Reflector(String id, String name, String description, ResourceLocation itemIcon) {
             super(id, name, Category.REFLECTOR, description, itemIcon);
-            setModId("gtceu");
-            setReflectorTier(1);
+            modId = "gtceu";
+            reflectorTier = 1;
         }
 
         @Override
         public CoreCatalogAddon copy() {
-            return copyCommon(this, new Reflector(getId(), getName(), getDescription(), getItemIcon(), getReflectorTier()), true);
+            return copyCommon(this, new Reflector(id, getName(), getDescription(), itemIcon, reflectorTier), true);
         }
 
         /** Always written, even 0, unlike the base class. */
         @Override
         public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
-            tag.putInt("reflectorTier", getReflectorTier());
+            tag.putInt("reflectorTier", reflectorTier);
             return tag;
         }
     }
@@ -328,29 +311,29 @@ public final class CompatGregtechAddons {
 
         public Rotor(String id, String name, String description, ResourceLocation itemIcon, int efficiency, int power, double maxEUt) {
             this(id, name, description, itemIcon);
-            setRotorEfficiency(efficiency);
-            setRotorPower(power);
-            setRotorMaxEUt(maxEUt);
+            rotorEfficiency = efficiency;
+            rotorPower = power;
+            rotorMaxEUt = maxEUt;
             setDurationMultiplier(efficiency / 100.0);
         }
 
         public Rotor(String id, String name, String description, ResourceLocation itemIcon) {
             super(id, name, Category.ROTOR, description, itemIcon);
-            setModId("gtceu");
+            modId = "gtceu";
         }
 
         @Override
         public CoreCatalogAddon copy() {
-            return copyCommon(this, new Rotor(getId(), getName(), getDescription(), getItemIcon(), getRotorEfficiency(), getRotorPower(), getRotorMaxEUt()), true);
+            return copyCommon(this, new Rotor(id, getName(), getDescription(), itemIcon, rotorEfficiency, rotorPower, rotorMaxEUt), true);
         }
 
         /** Always written, even 0, unlike the base class. */
         @Override
         public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
-            tag.putInt("rotorEfficiency", getRotorEfficiency());
-            tag.putInt("rotorPower", getRotorPower());
-            tag.putDouble("rotorMaxEUt", getRotorMaxEUt());
+            tag.putInt("rotorEfficiency", rotorEfficiency);
+            tag.putInt("rotorPower", rotorPower);
+            tag.putDouble("rotorMaxEUt", rotorMaxEUt);
             return tag;
         }
 
@@ -360,7 +343,7 @@ public final class CompatGregtechAddons {
             ItemStack sample = super.getItemStackSample();
             if (sample != null && !sample.isEmpty() && sample.hasTag() && sample.getTag().contains("GT.PartStats")) return sample;
             try {
-                String matName = getId();
+                String matName = id;
                 if (matName != null && matName.startsWith("gtceu:rotor_")) matName = matName.substring("gtceu:rotor_".length());
                 if (matName != null && !matName.isEmpty()) {
                     Item rotorItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("gtceu:turbine_rotor"));
@@ -393,14 +376,14 @@ public final class CompatGregtechAddons {
                 CompatGregtechHardware.Reflectors::parseReflectorItem);
 
         private static boolean addNew(List<CoreCatalogAddon> collector, Set<String> seenIds, CoreCatalogAddon addon) {
-            if (addon == null || !seenIds.add(addon.getId())) return false;
+            if (addon == null || !seenIds.add(addon.id)) return false;
             collector.add(addon);
             return true;
         }
 
         private static void addKnownIds(List<CoreCatalogAddon> collector, Set<String> seenIds) {
             for (CoreCatalogAddon a : collector) {
-                if (a != null && a.getId() != null) seenIds.add(a.getId());
+                if (a != null && a.id != null) seenIds.add(a.id);
             }
         }
 
@@ -462,7 +445,7 @@ public final class CompatGregtechAddons {
 
         public static boolean containsAddonId(List<CoreCatalogAddon> list, String id) {
             for (CoreCatalogAddon a : list) {
-                if (a != null && a.getId() != null && a.getId().equals(id)) return true;
+                if (a != null && a.id != null && a.id.equals(id)) return true;
             }
             return false;
         }
@@ -474,8 +457,8 @@ public final class CompatGregtechAddons {
             addon.setParallelMultiplier(parallel);
             addon.setDurationMultiplier(duration);
             addon.setEutMultiplier(eut);
-            addon.setPowerConstant(powerConstant);
-            addon.setDiscoverySource(source);
+            addon.powerConstant = powerConstant;
+            addon.discoverySource = source;
             addNew(list, seenIds, addon);
         }
 
@@ -510,13 +493,13 @@ public final class CompatGregtechAddons {
             // Muffler hatches LV and up. Checked against the list only, so they are not marked as seen.
             for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
                 if (tier.ordinal() < CoreModelTypes.Voltage.LV.ordinal()) continue;
-                ResourceLocation mId = ResourceLocation.tryParse("gtceu:" + tier.getName().toLowerCase(Locale.ROOT) + "_muffler_hatch");
-                CoreCatalogAddon muffler = new CoreCatalogAddon(mId.toString(), tier.getName() + " Muffler Hatch", maint, "gui.gtcalcboard.addon.muffler_hatch_desc", mId);
-                muffler.setDiscoverySource("GTCEu Muffler Hatch Specification [" + tier.getName() + "]");
-                if (!containsAddonId(list, muffler.getId())) list.add(muffler);
+                ResourceLocation mId = ResourceLocation.tryParse("gtceu:" + tier.name.toLowerCase(Locale.ROOT) + "_muffler_hatch");
+                CoreCatalogAddon muffler = new CoreCatalogAddon(mId.toString(), tier.name + " Muffler Hatch", maint, "gui.gtcalcboard.addon.muffler_hatch_desc", mId);
+                muffler.discoverySource = "GTCEu Muffler Hatch Specification [" + tier.name + "]";
+                if (!containsAddonId(list, muffler.id)) list.add(muffler);
             }
 
-            CompatStarTech.Crawler.addBuiltinStarTTraits(list);
+            CompatStarTech.Crawler.addBuiltinStarTTraits(list, null);
         }
 
         private static Class<?> machineClassOf(Item item) {
@@ -539,7 +522,7 @@ public final class CompatGregtechAddons {
             CoreCatalogAddon addon = new CoreCatalogAddon(id, name, CoreCatalogAddon.Category.MAINTENANCE, desc, icon);
             addon.setDurationMultiplier(duration);
             addon.setItemStackSample(stack);
-            addon.setDiscoverySource(source);
+            addon.discoverySource = source;
             return addon;
         }
 
@@ -575,8 +558,8 @@ public final class CompatGregtechAddons {
         }
 
         public static boolean isBulkProcessingAddon(CoreCatalogAddon addon) {
-            if (addon == null || addon.getId() == null) return false;
-            return addon.getId().equals("gtceu:bulk_processing") || addon.getId().startsWith("gtceu:bulk_processing_");
+            if (addon == null || addon.id == null) return false;
+            return addon.id.equals("gtceu:bulk_processing") || addon.id.startsWith("gtceu:bulk_processing_");
         }
 
         public static boolean isDistillationTower(ResourceLocation id) {
@@ -590,7 +573,7 @@ public final class CompatGregtechAddons {
 
         public static boolean supportsAddons(CoreModelNode node) {
             if (node == null || node.getEnergyType() == CoreModelTypes.Energy.NONE) return false;
-            if (CompatGregtechCombustion.isCombustionFamily(node) || CompatGregtechPower.isBoilerRecipe(node) || node.isTurbine()) return node.isMultiblock();
+            if (CompatGregtechCombustion.isCombustionFamily(node) || CompatGregtechPower.Boilers.isBoilerRecipe(node) || node.isTurbine()) return node.isMultiblock();
             return node.isMultiblock() || node.hasMultiblockOption() || node.canUseCoils() || node.isFusion() || node.getRequiredReflectorTier() > 0;
         }
 
@@ -606,7 +589,7 @@ public final class CompatGregtechAddons {
                 return mutable(CompatGregtechCombustion.isModularCombustionFrame(node) ? CoreCatalogAddon.Category.MCF_MODULE : CoreCatalogAddon.Category.MULTIBLOCK_TRAIT,
                         CoreCatalogAddon.Category.MAINTENANCE, CoreCatalogAddon.Category.HATCH_BUS, CoreCatalogAddon.Category.CUSTOM);
             }
-            if (CompatGregtechPower.isBoilerRecipe(node)) {
+            if (CompatGregtechPower.Boilers.isBoilerRecipe(node)) {
                 return node.isMultiblock() ? mutable(CoreCatalogAddon.Category.MAINTENANCE, CoreCatalogAddon.Category.HATCH_BUS, CoreCatalogAddon.Category.CUSTOM) : List.of();
             }
 
@@ -623,7 +606,7 @@ public final class CompatGregtechAddons {
                         CoreCatalogAddon.Category.MAINTENANCE, CoreCatalogAddon.Category.CUSTOM);
             }
             if (node.getRecipeCategoryId() != null) {
-                CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(node.getRecipeCategoryId());
+                CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId());
                 if (cap != null && cap != CoreCatalogCapabilities.Capability.DEFAULT) return cap.getActiveCategoriesForNode(node);
             }
             if (node.isMultiblock() || node.hasMultiblockOption()) return resolveMultiblockApplicableCategories(node);
@@ -642,7 +625,7 @@ public final class CompatGregtechAddons {
             List<CoreCatalogAddon.Category> cats = new ArrayList<>();
             if (supportsMultiblockEnergyOrDynamoHatch(node, def)) cats.add(CoreCatalogAddon.Category.ENERGY_HATCH);
             if (def == null || !def.allowedAbilities().isEmpty() || def.inputBusSlotCount() > 0 || def.outputBusSlotCount() > 0 || def.inputHatchSlotCount() > 0
-                    || def.outputHatchSlotCount() > 0 || !node.getInputs().isEmpty() || !node.getOutputs().isEmpty() || node.isMultiblock()) {
+                    || def.outputHatchSlotCount() > 0 || !node.inputs.isEmpty() || !node.outputs.isEmpty() || node.isMultiblock()) {
                 cats.add(CoreCatalogAddon.Category.HATCH_BUS);
             }
             if (!node.isGenerator() && !CompatStarTech.HellForge.isHellForge(node) && (CoreCatalogMultiblocks.isCoilMultiblock(mbId)
@@ -667,11 +650,11 @@ public final class CompatGregtechAddons {
 
         public static boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return false;
-            CoreCatalogAddon.Category cat = addon.getCategory();
+            CoreCatalogAddon.Category cat = addon.category;
             if (cat.equals(CoreCatalogAddon.Category.CUSTOM)) return true;
             if (CoreCatalogMultiblocks.isSteamMultiblock(node)) return cat == CoreCatalogAddon.Category.HATCH_BUS && isHatchBusCompatible(node, addon);
 
-            if (CompatGregtechPower.isBoilerRecipe(node)) {
+            if (CompatGregtechPower.Boilers.isBoilerRecipe(node)) {
                 return node.isMultiblock() && (cat == CoreCatalogAddon.Category.MAINTENANCE || cat == CoreCatalogAddon.Category.HATCH_BUS);
             }
             if (CompatGregtechCombustion.isCombustionFamily(node)) {
@@ -723,7 +706,7 @@ public final class CompatGregtechAddons {
         private static boolean isEnergyHatchCompatible(CoreModelNode node, CoreCatalogAddon addon, boolean isGen, boolean isFusion) {
             if (!node.isMultiblock() && !isFusion) return false;
             if (isGen && (node.isTurbine() || CompatGregtechCombustion.isCombustionFamily(node))) return false;
-            if (addon instanceof EnergyHatch eh && (eh.isDynamo() != isGen || (isFusion && eh.getTier() != node.getTargetTier()))) return false;
+            if (addon instanceof EnergyHatch eh && (eh.isDynamo != isGen || (isFusion && eh.tier != node.getTargetTier()))) return false;
             ResourceLocation mbId = mbId(node);
             if (mbId == null) return true;
             CoreCatalogParts.StructureDef def = CoreCatalogParts.Structures.getStructure(mbId);
@@ -735,12 +718,12 @@ public final class CompatGregtechAddons {
         private static boolean matchesEnergyHatchAbilities(CoreCatalogParts.StructureDef def, CoreCatalogAddon addon, CoreModelNode node, ResourceLocation mbId, boolean isGen) {
             if (addon instanceof EnergyHatch eh) {
                 if (isGen) {
-                    if (eh.isLaser()) return def.supportsAbility("OUTPUT_LASER") || def.supportsAbility("LASER_SOURCE_HATCH") || def.allowedAbilities().isEmpty();
-                    if (eh.isSubstation()) return def.supportsAbility("SUBSTATION_OUTPUT_ENERGY") || def.allowedAbilities().isEmpty();
+                    if (eh.isLaser) return def.supportsAbility("OUTPUT_LASER") || def.supportsAbility("LASER_SOURCE_HATCH") || def.allowedAbilities().isEmpty();
+                    if (eh.isSubstation) return def.supportsAbility("SUBSTATION_OUTPUT_ENERGY") || def.allowedAbilities().isEmpty();
                     return def.supportsAbility("OUTPUT_ENERGY") || def.energyHatchSlotCount() > 0 || def.allowedAbilities().isEmpty();
                 }
-                if (eh.isLaser()) return def.supportsAbility("INPUT_LASER") || def.allowedAbilities().isEmpty();
-                if (eh.isSubstation()) return def.supportsAbility("SUBSTATION_INPUT_ENERGY") || def.allowedAbilities().isEmpty();
+                if (eh.isLaser) return def.supportsAbility("INPUT_LASER") || def.allowedAbilities().isEmpty();
+                if (eh.isSubstation) return def.supportsAbility("SUBSTATION_INPUT_ENERGY") || def.allowedAbilities().isEmpty();
                 if (def.supportsAbility("INPUT_ENERGY") || def.energyHatchSlotCount() > 0 || def.allowedAbilities().isEmpty()) return true;
                 boolean isSteam = (node.getSteamMode() != null && node.getSteamMode().isSteam()) || CoreCatalogMultiblocks.isSteamMultiblock(mbId);
                 return !isSteam && node.getEnergyType() != CoreModelTypes.Energy.NONE && node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU;
@@ -764,7 +747,7 @@ public final class CompatGregtechAddons {
         private static boolean matchesHatchStructure(ResourceLocation mbId, CoreCatalogAddon addon) {
             CoreCatalogParts.StructureDef def = CoreCatalogParts.Structures.getStructure(mbId);
             if (def == null) return true;
-            if (addon.getItemIcon() != null && def.isCandidateBlock(addon.getItemIcon())) return true;
+            if (addon.itemIcon != null && def.isCandidateBlock(addon.itemIcon)) return true;
             if (def.allowedAbilities() == null || def.allowedAbilities().isEmpty()) return true;
             if (addon instanceof Hatch gh && !gh.getAbilities().isEmpty()) return gh.getAbilities().stream().allMatch(def::supportsAbility);
             return switch (resolveHatchType(addon)) {
@@ -779,12 +762,12 @@ public final class CompatGregtechAddons {
         }
 
         private static boolean isFluidOutput(CoreCatalogAddon addon) {
-            return addon instanceof Hatch h && (h.getHatchType() == Hatch.HatchType.FLUID_OUTPUT || h.getHatchType() == Hatch.HatchType.DUAL_OUTPUT);
+            return addon instanceof Hatch h && (h.hatchType == Hatch.HatchType.FLUID_OUTPUT || h.hatchType == Hatch.HatchType.DUAL_OUTPUT);
         }
 
         /** By id, for hatches that are not a {@link Hatch}: a multi-fluid output hatch. */
         private static boolean isMultiFluidOutputId(CoreCatalogAddon addon) {
-            String path = addon.getId().toLowerCase(Locale.ROOT);
+            String path = addon.id.toLowerCase(Locale.ROOT);
             boolean isMultiFluid = path.contains("4x") || path.contains("9x") || path.contains("16x") || path.contains("quadruple")
                     || path.contains("nonuple") || path.contains("hexadecimal") || path.contains("multi_fluid");
             return isMultiFluid && (path.contains("output") || path.contains("export"));
@@ -792,7 +775,7 @@ public final class CompatGregtechAddons {
 
         /** A distillation tower needs one single fluid output hatch per layer, so multi-fluid outputs don't fit. */
         private static boolean isDistillationTowerHatchCompatible(CoreCatalogAddon addon) {
-            if (addon instanceof Hatch h) return !isFluidOutput(h) || h.getSlotCapacity() <= 1;
+            if (addon instanceof Hatch h) return !isFluidOutput(h) || h.slotCapacity <= 1;
             return !isMultiFluidOutputId(addon);
         }
 
@@ -800,7 +783,7 @@ public final class CompatGregtechAddons {
             if (!node.isMultiblock()) return false;
             if (CompatStarTech.Turbines.isStarTTrait(addon)) return node.isTurbine() && CompatStarTech.Turbines.isCompatibleStarTTrait(node, addon);
             if (node.isTurbine()) return false;
-            String id = addon.getId();
+            String id = addon.id;
             if (id.equals("gtceu:batch_processing")) {
                 ResourceLocation mbId = mbId(node);
                 return !isGen && (mbId != null ? CoreCatalogMultiblocks.supportsBatchMode(mbId) : CoreCatalogMultiblocks.supportsBatchMode(null, node.getAvailableWorkstations()));
@@ -808,28 +791,28 @@ public final class CompatGregtechAddons {
             if (id.equals("gtceu:throughput_boosting")) return !isGen && CoreCatalogMultiblocks.supportsThroughputBoosting(node.getMachineIcon());
             if (isBulkProcessingAddon(addon)) return !isGen && CoreCatalogMultiblocks.supportsBulkProcessing(node.getMachineIcon());
             if (id.equals("gtceu:overpressure_autoclave")) return !isGen && CoreCatalogMultiblocks.supportsOverpressure(node.getMachineIcon());
-            ResourceLocation target = addon.getItemIcon();
+            ResourceLocation target = addon.itemIcon;
             return target != null && (target.equals(node.getMachineIcon()) || target.equals(node.getRecipeCategoryId()));
         }
 
         public static boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return false;
-            if (addon.getCategory() == CoreCatalogAddon.Category.CUSTOM || addon.getCategory() == CoreCatalogAddon.Category.THERMAL_AUGMENT) return true;
+            if (addon.category == CoreCatalogAddon.Category.CUSTOM || addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT) return true;
             if (isDistillationTower(node) && !canInstallDistillationTowerHatch(node, addon)) return false;
             if (node.isMultiblock() && !canInstallMultiblockAddon(node, addon)) return false;
-            return addon.getCategory() != CoreCatalogAddon.Category.ROTOR || node.isTurbine() || CoreCatalogAddon.isTurbineMachine(node);
+            return addon.category != CoreCatalogAddon.Category.ROTOR || node.isTurbine() || CoreCatalogAddon.isTurbineMachine(node);
         }
 
         /** No more single fluid output hatches than the recipe has fluid outputs. */
         private static boolean canInstallDistillationTowerHatch(CoreModelNode node, CoreCatalogAddon addon) {
             if (addon instanceof Hatch h) {
                 if (!isFluidOutput(h)) return true;
-                if (h.getSlotCapacity() > 1) return false;
-                int reqFluidOut = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+                if (h.slotCapacity > 1) return false;
+                int reqFluidOut = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
                 long currentInstalled = node.getAddons().stream().filter(Compatibility::isFluidOutput).count();
                 return reqFluidOut == 0 || currentInstalled < reqFluidOut;
             }
-            return addon.getCategory() != CoreCatalogAddon.Category.HATCH_BUS || !isMultiFluidOutputId(addon);
+            return addon.category != CoreCatalogAddon.Category.HATCH_BUS || !isMultiFluidOutputId(addon);
         }
 
         private static boolean canInstallMultiblockAddon(CoreModelNode node, CoreCatalogAddon addon) {
@@ -837,7 +820,7 @@ public final class CompatGregtechAddons {
             if (mbWs == null) return true;
             CoreCatalogParts.StructureDef def = CoreCatalogParts.Structures.getStructure(mbWs);
             if (def == null) return true;
-            CoreCatalogAddon.Category cat = addon.getCategory();
+            CoreCatalogAddon.Category cat = addon.category;
             if (cat == CoreCatalogAddon.Category.COIL && def.coilSlotCount() == 0 && !CoreCatalogMultiblocks.isCoilMultiblock(mbWs)) return false;
             if (cat == CoreCatalogAddon.Category.MAINTENANCE && def.maintenanceSlotCount() == 0 && !def.supportsAbility("MAINTENANCE")
                     && def.allowedAbilities() != null && !def.allowedAbilities().isEmpty()) return false;
@@ -850,9 +833,9 @@ public final class CompatGregtechAddons {
 
         /** The hatch type, guessed from the id for hatches that are not a {@link Hatch}. */
         private static Hatch.HatchType resolveHatchType(CoreCatalogAddon addon) {
-            if (addon instanceof Hatch gh) return gh.getHatchType();
-            if (addon.getId() == null) return Hatch.HatchType.ITEM_INPUT;
-            String idStr = addon.getId().toLowerCase(Locale.ROOT);
+            if (addon instanceof Hatch gh) return gh.hatchType;
+            if (addon.id == null) return Hatch.HatchType.ITEM_INPUT;
+            String idStr = addon.id.toLowerCase(Locale.ROOT);
             if (idStr.contains("pattern_provider")) return Hatch.HatchType.ME_PATTERN_PROVIDER;
             if (idStr.contains("dual_input") || idStr.contains("stocking_input") || idStr.contains("stocking_bus")) return Hatch.HatchType.DUAL_INPUT;
             if (idStr.contains("dual_output")) return Hatch.HatchType.DUAL_OUTPUT;
@@ -861,50 +844,6 @@ public final class CompatGregtechAddons {
             if (idStr.contains("input_bus") || idStr.contains("import_bus") || idStr.contains("item_import")) return Hatch.HatchType.ITEM_INPUT;
             if (idStr.contains("output_bus") || idStr.contains("export_bus") || idStr.contains("item_export")) return Hatch.HatchType.ITEM_OUTPUT;
             return Hatch.HatchType.ITEM_INPUT;
-        }
-
-        public static ResourceLocation getPreferredMultiblockWorkstation(CoreModelNode node, List<ResourceLocation> availableWorkstations) {
-            return CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node, availableWorkstations);
-        }
-
-        public static void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
-            Lifecycle.onAddonInstalled(node, addon);
-        }
-
-        public static void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) {
-            Lifecycle.onAddonRemoved(node, addon);
-        }
-
-        public static boolean isCombustionBoostAddon(CoreCatalogAddon addon) {
-            return CompatGregtechCombustion.Addon.isCombustionBoostAddon(addon);
-        }
-
-        public static boolean isCoolantAddon(CoreCatalogAddon addon) {
-            return CompatGregtechCombustion.Addon.isCoolantAddon(addon);
-        }
-
-        public static boolean isOxidizerAddon(CoreCatalogAddon addon) {
-            return CompatGregtechCombustion.Addon.isOxidizerAddon(addon);
-        }
-
-        public static CoreModelTypes.Voltage getPrimaryEnergyHatchTier(CoreModelNode node) {
-            return CompatGregtechHatches.EnergyCalculator.getPrimaryEnergyHatchTier(node);
-        }
-
-        public static boolean requiresEnergyHatch(CoreModelNode node) {
-            return CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node);
-        }
-
-        public static void updateNodeTierFromEnergyHatches(CoreModelNode node) {
-            CompatGregtechHatches.EnergyCalculator.updateNodeTierFromEnergyHatches(node);
-        }
-
-        public static long getOverclockVoltage(CoreModelNode node) {
-            return CompatGregtechHatches.EnergyCalculator.getOverclockVoltage(node);
-        }
-
-        public static boolean hasEnergyHatch(CoreModelNode node) {
-            return CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node);
         }
     }
 
@@ -916,7 +855,7 @@ public final class CompatGregtechAddons {
         /** Any real addon turns the node into its multiblock form. */
         public static void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return;
-            if (!node.isMultiblock() && addon.getCategory() != CoreCatalogAddon.Category.CUSTOM && addon.getCategory() != CoreCatalogAddon.Category.THERMAL_AUGMENT) {
+            if (!node.isMultiblock() && addon.category != CoreCatalogAddon.Category.CUSTOM && addon.category != CoreCatalogAddon.Category.THERMAL_AUGMENT) {
                 node.setMultiblock(true);
                 if (node.getMultiblockWorkstation() != null) node.setMachineIcon(node.getMultiblockWorkstation());
             }
@@ -925,22 +864,22 @@ public final class CompatGregtechAddons {
         }
 
         private static void removeCategory(CoreModelNode node, CoreCatalogAddon.Category category) {
-            node.getAddons().removeIf(a -> a.getCategory() == category);
+            node.getAddons().removeIf(a -> a.category == category);
         }
 
         private static void applyAddonInstallation(CoreModelNode node, CoreCatalogAddon addon) {
-            CoreCatalogAddon.Category cat = addon.getCategory();
+            CoreCatalogAddon.Category cat = addon.category;
             List<CoreCatalogAddon> addons = node.getAddons();
             if (cat == CoreCatalogAddon.Category.THERMAL_AUGMENT) {
-                if (addon.isThermalUpgradeKit()) addons.removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.THERMAL_AUGMENT && a.isThermalUpgradeKit());
+                if (addon.isThermalUpgradeKit()) addons.removeIf(a -> a.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && a.isThermalUpgradeKit());
                 addons.add(addon);
             } else if (cat == CoreCatalogAddon.Category.ROTOR) {
                 removeCategory(node, cat);
-                node.setRotorEfficiency((int) Math.round(addon.getDurationMultiplier() * 100.0));
-                node.setRotorPower(addon.getRotorPower() > 0 ? addon.getRotorPower() : 100);
+                node.setRotorEfficiency((int) Math.round(addon.durationMultiplier * 100.0));
+                node.setRotorPower(addon.rotorPower > 0 ? addon.rotorPower : 100);
                 node.setRotorName(addon.getName());
                 addons.add(addon);
-                CompatGregtechTurbines.Physics.autoCalculateTurbineParallel(node);
+                CompatGregtechTurbines.autoCalculateTurbineParallel(node);
             } else if (cat == CoreCatalogAddon.Category.COIL) {
                 removeCategory(node, cat);
                 addons.add(addon.forMachine(node));
@@ -951,7 +890,7 @@ public final class CompatGregtechAddons {
                 // A muffler and a maintenance hatch are separate parts, each replaces only its own kind.
                 boolean muffler = CompatGregtechMachines.Muffler.isMufflerAddon(addon);
                 addons.removeIf(a -> muffler ? CompatGregtechMachines.Muffler.isMufflerAddon(a)
-                        : a.getCategory() == CoreCatalogAddon.Category.MAINTENANCE && !CompatGregtechMachines.Muffler.isMufflerAddon(a));
+                        : a.category == CoreCatalogAddon.Category.MAINTENANCE && !CompatGregtechMachines.Muffler.isMufflerAddon(a));
                 addons.add(addon);
             } else if (cat == CoreCatalogAddon.Category.PARALLEL) {
                 removeCategory(node, cat);
@@ -960,7 +899,7 @@ public final class CompatGregtechAddons {
             } else if (cat == CoreCatalogAddon.Category.ENERGY_HATCH) {
                 // Over the hatch limit, the oldest hatches go first.
                 int maxHatches = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
-                List<CoreCatalogAddon> existing = new ArrayList<>(addons.stream().filter(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH).toList());
+                List<CoreCatalogAddon> existing = new ArrayList<>(addons.stream().filter(a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH).toList());
                 while (existing.size() >= maxHatches && !existing.isEmpty()) addons.remove(existing.remove(0));
                 addons.add(addon);
                 CompatGregtechHatches.EnergyCalculator.updateNodeTierFromEnergyHatches(node);
@@ -971,19 +910,19 @@ public final class CompatGregtechAddons {
             } else if (cat == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT) {
                 // Bulk processing levels replace each other.
                 if (Compatibility.isBulkProcessingAddon(addon)) addons.removeIf(Compatibility::isBulkProcessingAddon);
-                else addons.removeIf(a -> a.getId().equals(addon.getId()));
+                else addons.removeIf(a -> a.id.equals(addon.id));
                 addons.add(addon);
             } else if (cat == CoreCatalogAddon.Category.HATCH_BUS) {
                 addons.add(addon);
             } else {
-                addons.removeIf(a -> a.getId().equals(addon.getId()));
+                addons.removeIf(a -> a.id.equals(addon.id));
                 addons.add(addon);
             }
         }
 
         public static void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return;
-            CoreCatalogAddon.Category cat = addon.getCategory();
+            CoreCatalogAddon.Category cat = addon.category;
             if (cat == CoreCatalogAddon.Category.PARALLEL) {
                 node.setCustomParallel(0);
                 CoreModelNodeLogic.HardwareSync.clampParallel(node);
@@ -993,8 +932,8 @@ public final class CompatGregtechAddons {
                     // A turbine's dynamo follows its remaining hatches.
                     List<EnergyHatch> remaining = node.getAddons().stream().filter(EnergyHatch.class::isInstance).map(EnergyHatch.class::cast).toList();
                     if (!remaining.isEmpty()) {
-                        CompatGregtechTurbines.setDynamoTier(node, remaining.get(0).getTier());
-                        CompatGregtechTurbines.setDynamoAmperage(node, remaining.stream().mapToInt(EnergyHatch::getAmperage).sum());
+                        CompatGregtechTurbines.setDynamoTier(node, remaining.get(0).tier);
+                        CompatGregtechTurbines.setDynamoAmperage(node, remaining.stream().mapToInt(h -> h.amperage).sum());
                     } else {
                         CompatGregtechTurbines.setDynamoTier(node, node.getTargetTier() != null ? node.getTargetTier() : CoreModelTypes.Voltage.EV);
                         CompatGregtechTurbines.setDynamoAmperage(node, 1);
@@ -1004,9 +943,9 @@ public final class CompatGregtechAddons {
                 removeCategory(node, cat);
                 node.setRotorEfficiency(100);
                 node.setRotorPower(100);
-                CompatGregtechTurbines.Physics.autoCalculateTurbineParallel(node);
+                CompatGregtechTurbines.autoCalculateTurbineParallel(node);
             } else if (cat == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT) {
-                node.getAddons().removeIf(a -> a.getId().equals(addon.getId()));
+                node.getAddons().removeIf(a -> a.id.equals(addon.id));
                 if (CompatGregtechCombustion.Addon.isCombustionBoostAddon(addon)) CompatGregtechCombustion.Addon.applyCombustionBoostRemoval(node, addon);
                 CoreModelNodeLogic.HardwareSync.clampParallel(node);
             }

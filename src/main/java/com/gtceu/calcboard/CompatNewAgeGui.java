@@ -21,7 +21,7 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node,
+    public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                    EditBox parallelBox, ClientGuiScreen parent) {
         String title;

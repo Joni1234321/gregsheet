@@ -12,7 +12,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Thermal machines in the Details panel: a note for single blocks (with the augment scale), or a parallel box
- * with quick buttons. {@link CompatSteamGui} shows the same.
+ * with quick buttons. Systeams machines show the same.
  */
 @OnlyIn(Dist.CLIENT)
 public class CompatThermalGui implements CompatGui.Handler {
@@ -25,7 +25,7 @@ public class CompatThermalGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node,
+    public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                    EditBox parallelBox, ClientGuiScreen parent) {
         if (!node.isMultiblock()) {

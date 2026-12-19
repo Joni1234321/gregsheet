@@ -42,16 +42,12 @@ public final class ClientWebIcons {
     /** Icon PNGs kept in memory and in a folder on disk. */
     public static final class DiskCache {
 
-        private static final DiskCache INSTANCE = new DiskCache();
+        public static final DiskCache INSTANCE = new DiskCache();
 
         private final Map<String, byte[]> memoryCache = new ConcurrentHashMap<>();
         private Path diskCacheDir = defaultCacheDir();
 
         private DiskCache() {}
-
-        public static DiskCache getInstance() {
-            return INSTANCE;
-        }
 
         public record IconResult(byte[] data, boolean isPlaceholder) {}
 
@@ -209,7 +205,7 @@ public final class ClientWebIcons {
             }
         }
 
-        private static final Prewarmer INSTANCE = new Prewarmer();
+        public static final Prewarmer INSTANCE = new Prewarmer();
 
         private final Queue<Request> queue = new ConcurrentLinkedQueue<>();
         private final Set<String> queuedKeys = ConcurrentHashMap.newKeySet();
@@ -217,36 +213,32 @@ public final class ClientWebIcons {
 
         private Prewarmer() {}
 
-        public static Prewarmer getInstance() {
-            return INSTANCE;
-        }
-
         public void enqueue(CoreModelGraph graph) {
-            if (graph == null || !ClientWeb.getInstance().isRunning()) return;
+            if (graph == null || !ClientWeb.INSTANCE.running) return;
             for (CoreModelNode node : graph.getNodes()) enqueue(node);
         }
 
         public void enqueue(CoreModelNode node) {
-            if (node == null || !ClientWeb.getInstance().isRunning()) return;
+            if (node == null || !ClientWeb.INSTANCE.running) return;
             enqueue(ClientWebJson.machineId(node), false);
-            for (CoreModelRecipe.Stack stack : node.getInputs()) enqueue(stack);
-            for (CoreModelRecipe.Stack stack : node.getOutputs()) enqueue(stack);
+            for (CoreModelRecipe.Stack stack : node.inputs) enqueue(stack);
+            for (CoreModelRecipe.Stack stack : node.outputs) enqueue(stack);
         }
 
         private void enqueue(CoreModelRecipe.Stack stack) {
-            if (stack != null && stack.getId() != null) enqueue(stack.getId().toString(), stack.isFluid());
+            if (stack != null && stack.id != null) enqueue(stack.id.toString(), stack.isFluid());
         }
 
         private void enqueue(String id, boolean fluid) {
             if (id.isBlank()) return;
             Request req = new Request(id, null, fluid);
             String key = req.key();
-            if (failedKeys.contains(key) || DiskCache.getInstance().isCached(key, req.file())) return;
+            if (failedKeys.contains(key) || DiskCache.INSTANCE.isCached(key, req.file())) return;
             if (queuedKeys.add(key)) queue.offer(req);
         }
 
         public void tick() {
-            if (!ClientWeb.getInstance().isRunning()) {
+            if (!ClientWeb.INSTANCE.running) {
                 if (!queue.isEmpty()) clear();
                 return;
             }
@@ -260,7 +252,7 @@ public final class ClientWebIcons {
                 if (req == null) break;
                 String key = req.key();
                 queuedKeys.remove(key);
-                if (DiskCache.getInstance().isCached(key, req.file())) continue;
+                if (DiskCache.INSTANCE.isCached(key, req.file())) continue;
 
                 processed++;
                 NativeImage image = req.fluid() ? Renderer.renderFluidImageDirect(mc, req.id(), req.tint())
@@ -274,7 +266,7 @@ public final class ClientWebIcons {
                     // PNG compression is slow, so it runs off the game thread.
                     Util.ioPool().execute(() -> {
                         try (image) {
-                            DiskCache.getInstance().save(key, req.file(), image.asByteArray());
+                            DiskCache.INSTANCE.save(key, req.file(), image.asByteArray());
                         } catch (Throwable ignored) {}
                     });
                 } catch (Throwable t) {

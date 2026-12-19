@@ -33,8 +33,8 @@ public final class CoreModelNodeLogic {
     }
 
     private static void syncCompoundGroup(CoreModelNode node) {
-        if (node != null && node.isCompoundNode() && node.getParentGraph() != null) {
-            node.getParentGraph().syncCompoundParameters(node);
+        if (node != null && node.isCompoundNode() && node.parentGraph != null) {
+            node.parentGraph.syncCompoundParameters(node);
         }
     }
 
@@ -68,7 +68,7 @@ public final class CoreModelNodeLogic {
         private static int indexOf(List<CoreCatalogAddon> addons, String addonId) {
             if (addonId == null) return -1;
             for (int i = 0; i < addons.size(); i++) {
-                if (addons.get(i).getId().equals(addonId)) return i;
+                if (addons.get(i).id.equals(addonId)) return i;
             }
             return -1;
         }
@@ -81,34 +81,34 @@ public final class CoreModelNodeLogic {
 
         private static boolean isDuplicateTrait(List<CoreCatalogAddon> addons, int index) {
             CoreCatalogAddon addon = addons.get(index);
-            if (addon == null || addon.getCategory() != CoreCatalogAddon.Category.MULTIBLOCK_TRAIT || addon.getId() == null) return false;
-            return addons.subList(0, index).stream().anyMatch(prev -> prev != null && addon.getId().equals(prev.getId()));
+            if (addon == null || addon.category != CoreCatalogAddon.Category.MULTIBLOCK_TRAIT || addon.id == null) return false;
+            return addons.subList(0, index).stream().anyMatch(prev -> prev != null && addon.id.equals(prev.id));
         }
 
         public static double getCombinedDurationMultiplier(List<CoreCatalogAddon> addons) {
-            return counted(addons).mapToDouble(CoreCatalogAddon::getDurationMultiplier).reduce(1.0, (a, b) -> a * b);
+            return counted(addons).mapToDouble(a -> a.durationMultiplier).reduce(1.0, (a, b) -> a * b);
         }
 
         public static double getCombinedEutMultiplier(List<CoreCatalogAddon> addons) {
-            return counted(addons).mapToDouble(CoreCatalogAddon::getEutMultiplier).reduce(1.0, (a, b) -> a * b);
+            return counted(addons).mapToDouble(a -> a.eutMultiplier).reduce(1.0, (a, b) -> a * b);
         }
 
         public static int getCombinedParallelMultiplier(List<CoreCatalogAddon> addons) {
-            return counted(addons).mapToInt(CoreCatalogAddon::getParallelMultiplier).reduce(1, (a, b) -> a * b);
+            return counted(addons).mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b);
         }
 
         public static int getPowerConsumingParallelMultiplier(List<CoreCatalogAddon> addons) {
-            return counted(addons).filter(a -> !a.isPowerConstant())
-                    .mapToInt(CoreCatalogAddon::getParallelMultiplier).reduce(1, (a, b) -> a * b);
+            return counted(addons).filter(a -> !a.powerConstant)
+                    .mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b);
         }
 
         public static int getPowerConstantParallelMultiplier(List<CoreCatalogAddon> addons) {
-            return counted(addons).filter(a -> a.isPowerConstant() && a.getParallelMultiplier() > 1)
-                    .mapToInt(CoreCatalogAddon::getParallelMultiplier).reduce(1, (a, b) -> a * b);
+            return counted(addons).filter(a -> a.powerConstant && a.parallelMultiplier > 1)
+                    .mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b);
         }
 
         public static boolean hasPowerConstantAddon(List<CoreCatalogAddon> addons) {
-            return addons.stream().anyMatch(CoreCatalogAddon::isPowerConstant);
+            return addons.stream().anyMatch(a -> a.powerConstant);
         }
     }
 
@@ -217,7 +217,7 @@ public final class CoreModelNodeLogic {
             purgeIncompatibleAddons(node);
             clampParallel(node);
             node.markOverclockDirty();
-            node.markOperationalDirty();
+            node.role.markDirty();
             syncCompoundGroup(node);
         }
 
@@ -253,7 +253,7 @@ public final class CoreModelNodeLogic {
                 if (isAddonCompatible(node, addon, adapter)) continue;
                 node.getAddons().remove(addon);
                 adapter.onAddonRemoved(node, addon);
-                if (addon.getCategory() == CoreCatalogAddon.Category.ROTOR) {
+                if (addon.category == CoreCatalogAddon.Category.ROTOR) {
                     node.setRotorEfficiency(100);
                     node.setRotorPower(100);
                     node.setRotorName(null);
@@ -263,8 +263,8 @@ public final class CoreModelNodeLogic {
 
         private static boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon, CoreMods.Adapter adapter) {
             if (addon == null) return false;
-            if (addon.getCategory() == CoreCatalogAddon.Category.CUSTOM) return true;
-            if (addon.getCategory() == CoreCatalogAddon.Category.COIL && (!node.isMultiblock() || !isCoilAddonValid(node))) return false;
+            if (addon.category == CoreCatalogAddon.Category.CUSTOM) return true;
+            if (addon.category == CoreCatalogAddon.Category.COIL && (!node.isMultiblock() || !isCoilAddonValid(node))) return false;
             return adapter.isAddonCompatible(node, addon) && adapter.canInstallAddon(node, addon);
         }
 
@@ -301,22 +301,22 @@ public final class CoreModelNodeLogic {
         private Junction() {}
 
         public static void bindRerouteIngredient(CoreModelNode node, CoreModelRecipe.Stack stack) {
-            if (node == null || !node.isReroute() || stack == null) return;
-            node.getInputs().clear();
-            node.getOutputs().clear();
-            node.getInputs().add(stack.copy());
-            node.getOutputs().add(stack.copy());
-            if (!node.hasCustomName()) node.setName(stack.getDisplayName());
-            if (stack.getAmount() > 0.0) node.setTargetBatchAmount(stack.getAmount());
+            if (node == null || !node.isJunction() || stack == null) return;
+            node.inputs.clear();
+            node.outputs.clear();
+            node.inputs.add(stack.copy());
+            node.outputs.add(stack.copy());
+            if (!node.hasCustomName) node.setName(stack.getDisplayName());
+            if (stack.amount > 0.0) node.setTargetBatchAmount(stack.amount);
             // Spec copies the stacks itself.
-            node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.getId(), node.getRecipeCategoryId(), 0.0, 0.0, List.of(stack), List.of(stack)));
+            node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.id, node.getRecipeCategoryId(), 0.0, 0.0, List.of(stack), List.of(stack)));
         }
 
         public static void unbindRerouteIngredient(CoreModelNode node) {
-            if (node == null || !node.isReroute()) return;
-            node.getInputs().clear();
-            node.getOutputs().clear();
-            if (!node.hasCustomName()) node.setName("Reroute");
+            if (node == null || !node.isJunction()) return;
+            node.inputs.clear();
+            node.outputs.clear();
+            if (!node.hasCustomName) node.setName("Reroute");
             node.setBaseSpecOnly(null);
         }
 
@@ -366,7 +366,7 @@ public final class CoreModelNodeLogic {
                 if (isSteam(node) && node.getTargetTier() != null) node.setSteamMode(CoreModelTypes.SteamMode.NONE);
                 node.setParallel(1);
                 node.setCustomParallel(0);
-                node.getAddons().removeIf(a -> MULTIBLOCK_ONLY_ADDONS.contains(a.getCategory()));
+                node.getAddons().removeIf(a -> MULTIBLOCK_ONLY_ADDONS.contains(a.category));
             }
         }
 
@@ -407,15 +407,15 @@ public final class CoreModelNodeLogic {
         }
 
         public static double computeTotalEUt(CoreModelNode node) {
-            if (!node.isOperational() || isSteam(node)) return 0.0;
-            return node.getSingleMachineEUt() * node.getMachineCount();
+            if (!node.role.isOperational(null) || isSteam(node)) return 0.0;
+            return node.role.getSingleMachinePower() * node.getMachineCount();
         }
 
         public static double computeCompoundCycleDurationTicks(CoreModelNode node) {
             if (node == null) return 0.0;
             double stepTicks = node.getOverclockResult().durationTicks();
             if (!node.isCompoundNode()) return stepTicks;
-            CoreModelGraph graph = node.getParentGraph();
+            CoreModelGraph graph = node.parentGraph;
             if (graph != null) {
                 List<CoreModelNode> siblings = graph.findCompoundSiblingNodes(node.getCompoundGroupId());
                 if (siblings.size() > 1) {
@@ -442,16 +442,8 @@ public final class CoreModelNodeLogic {
     /** Which inner slots each Slot of a module (sub-page) stands for. */
     public static class PortOrigins {
 
-        private final List<List<PortOrigin>> inputOrigins = new ArrayList<>();
-        private final List<List<PortOrigin>> outputOrigins = new ArrayList<>();
-
-        public List<List<PortOrigin>> getInputOrigins() {
-            return inputOrigins;
-        }
-
-        public List<List<PortOrigin>> getOutputOrigins() {
-            return outputOrigins;
-        }
+        public final List<List<PortOrigin>> inputOrigins = new ArrayList<>();
+        public final List<List<PortOrigin>> outputOrigins = new ArrayList<>();
 
         public void clear() {
             inputOrigins.clear();
@@ -597,7 +589,7 @@ public final class CoreModelNodeLogic {
         private Rates() {}
 
         private static List<CoreModelRecipe.Stack> slots(CoreModelNode node, boolean input) {
-            return input ? node.getInputs() : node.getOutputs();
+            return input ? node.inputs : node.outputs;
         }
 
         private static double chance(CoreModelNode node, int index, boolean input) {
@@ -609,7 +601,7 @@ public final class CoreModelNodeLogic {
             CoreModelRecipe.Stack s = slots(node, input).get(index);
             double r = s.isStressUnit()
                     ? computeStressRate(node, s, effective, nominal)
-                    : s.getAmount() * chance(node, index, input) * cps;
+                    : s.amount * chance(node, index, input) * cps;
             return CoreMods.getAdapterForNode(node).computeEffectiveIngredientRate(node, s, input, r);
         }
 
@@ -617,13 +609,13 @@ public final class CoreModelNodeLogic {
         private static Map<CoreModelRecipe.Stack, Double> sumRates(CoreModelNode node, boolean input, boolean effective, boolean postEvent) {
             Map<CoreModelRecipe.Stack, Double> rates = new LinkedHashMap<>();
             if (node == null) return rates;
-            if (node.isReroute() && (effective || !input)) {
+            if (node.isJunction() && (effective || !input)) {
                 double rate = input ? (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0)
                         : (node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0);
                 if (rate > 0.0 && node.getRerouteIngredient() != null) rates.put(node.getRerouteIngredient(), rate);
                 return rates;
             }
-            double cps = effective ? node.getEffectiveCyclesPerSecond() : node.getCyclesPerSecond();
+            double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
             List<CoreModelRecipe.Stack> slots = slots(node, input);
             for (int i = 0; i < slots.size(); i++) {
                 rates.merge(slots.get(i), slotRate(node, i, input, cps, effective, false), Double::sum);
@@ -662,35 +654,35 @@ public final class CoreModelNodeLogic {
         }
 
         public static double getInputSlotRate(CoreModelNode node, int index, boolean effective) {
-            if (node == null || index < 0 || index >= node.getInputs().size()) return 0.0;
-            if (node.isReroute()) return node.isFixedDrain() ? node.getExternalDrainRate() : 0.0;
+            if (node == null || index < 0 || index >= node.inputs.size()) return 0.0;
+            if (node.isJunction()) return node.isFixedDrain() ? node.getExternalDrainRate() : 0.0;
             double cps = effective ? node.getEffectiveCyclesPerSecond() : node.getNominalCyclesPerSecond();
             return slotRate(node, index, true, cps, effective, !effective);
         }
 
         public static double getOutputSlotRate(CoreModelNode node, int index, boolean effective) {
-            if (node == null || index < 0 || index >= node.getOutputs().size()) return 0.0;
-            if (node.isReroute()) return node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0;
-            double cps = effective ? node.getEffectiveCyclesPerSecond() : node.getCyclesPerSecond();
+            if (node == null || index < 0 || index >= node.outputs.size()) return 0.0;
+            if (node.isJunction()) return node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0;
+            double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
             return slotRate(node, index, false, cps, effective, false);
         }
 
         public static double getEffectiveInputChance(CoreModelNode node, int inputIndex) {
-            if (node == null || inputIndex < 0 || inputIndex >= node.getInputs().size()) return 0.0;
-            CoreModelRecipe.Stack in = node.getInputs().get(inputIndex);
-            if (in.getChance() >= 1.0 && in.getTierChanceBoost() >= 0.0) return 1.0;
+            if (node == null || inputIndex < 0 || inputIndex >= node.inputs.size()) return 0.0;
+            CoreModelRecipe.Stack in = node.inputs.get(inputIndex);
+            if (in.chance >= 1.0 && in.tierChanceBoost >= 0.0) return 1.0;
             return CoreMods.getAdapterForNode(node).computeEffectiveInputChance(node, inputIndex, in.getEffectiveChance(node.getTierDelta()));
         }
 
         public static double getEffectiveOutputChance(CoreModelNode node, int outputIndex) {
-            if (node == null || outputIndex < 0 || outputIndex >= node.getOutputs().size()) return 0.0;
-            CoreModelRecipe.Stack out = node.getOutputs().get(outputIndex);
-            if (outputIndex == 0 && out.getChance() >= 1.0) return 1.0;
+            if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size()) return 0.0;
+            CoreModelRecipe.Stack out = node.outputs.get(outputIndex);
+            if (outputIndex == 0 && out.chance >= 1.0) return 1.0;
             return CoreMods.getAdapterForNode(node).computeEffectiveOutputChance(node, outputIndex, out.getEffectiveChance(node.getTierDelta()));
         }
 
         public static double calculateSingleMachineOutputRate(CoreModelNode node, CoreModelRecipe.Stack out) {
-            if (node == null || out == null || !node.isOperational()) return 0.0;
+            if (node == null || out == null || !node.role.isOperational(null)) return 0.0;
             return singleMachineRate(node, out, false);
         }
 
@@ -703,13 +695,13 @@ public final class CoreModelNodeLogic {
             double baseRate;
             if (s.isStressUnit()) {
                 baseRate = node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU
-                        ? node.getSingleMachineEUt()
-                        : s.getAmount() * node.getTotalParallel();
+                        ? node.role.getSingleMachinePower()
+                        : s.amount * node.getTotalParallel();
             } else {
                 double singleCps = Performance.computeSingleMachineCyclesPerSecond(node) * node.getTotalParallel();
                 int idx = findSlot(slots(node, input), s);
                 double effChance = idx >= 0 ? chance(node, idx, input) : s.getEffectiveChance(node.getTierDelta());
-                baseRate = s.getAmount() * effChance * singleCps;
+                baseRate = s.amount * effChance * singleCps;
             }
             return CoreMods.getAdapterForNode(node).computeSingleMachineIngredientRate(node, s, input, baseRate);
         }
@@ -723,13 +715,13 @@ public final class CoreModelNodeLogic {
         }
 
         private static double computeStressRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean effective, boolean nominal) {
-            if (!nominal && !node.isOperational()) return 0.0;
+            if (!nominal && !node.role.isOperational(null)) return 0.0;
             double eff = effective ? node.getEfficiency() : 1.0;
             if (node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU) {
-                double total = nominal ? (node.getSingleMachineEUt() * node.getMachineCount()) : node.getTotalEUt();
+                double total = nominal ? (node.role.getSingleMachinePower() * node.getMachineCount()) : node.role.getTotalPower();
                 return total * eff;
             }
-            return stack.getAmount() * node.getMachineCount() * node.getTotalParallel() * eff;
+            return stack.amount * node.getMachineCount() * node.getTotalParallel() * eff;
         }
     }
 
@@ -741,7 +733,7 @@ public final class CoreModelNodeLogic {
         public static void setSteamMode(CoreModelNode node, CoreModelTypes.SteamMode steamMode) {
             CoreModelTypes.SteamMode oldMode = node.getSteamMode();
             CoreModelTypes.SteamMode newMode = steamMode != null ? steamMode : CoreModelTypes.SteamMode.NONE;
-            node.getProperties().set(CoreModelProps.STEAM_MODE, newMode);
+            node.properties.set(CoreModelProps.STEAM_MODE, newMode);
             syncSteamInputSlot(node, oldMode, newMode);
             node.markOverclockDirty();
         }
@@ -780,7 +772,7 @@ public final class CoreModelNodeLogic {
 
         public static boolean isMultiblockOnly(CoreModelNode node) {
             if (node == null || node.isModule() || node.getRecipeCategoryId() == null) return false;
-            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(node.getRecipeCategoryId());
+            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId());
             return cap.hasMultiblockOption() && !cap.hasSingleblockOption();
         }
 
@@ -808,7 +800,7 @@ public final class CoreModelNodeLogic {
         public static boolean hasMultiblockOption(CoreModelNode node) {
             if (node == null || node.isModule()) return false;
             if (node.isMultiblock() || canUseCoils(node)) return true;
-            if (node.getRecipeCategoryId() != null && CoreCatalogCapabilities.getInstance().getCapability(node.getRecipeCategoryId()).hasMultiblockOption()) {
+            if (node.getRecipeCategoryId() != null && CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId()).hasMultiblockOption()) {
                 return true;
             }
             return anyMultiblock(node);
@@ -848,7 +840,7 @@ public final class CoreModelNodeLogic {
             if (bestMatch != null) return bestMatch;
             if (catId != null) {
                 if (!CoreCatalogMultiblocks.isMultiblock(catId)) return catId;
-                ResourceLocation defaultWs = CoreCatalogCapabilities.getInstance().getCapability(catId).defaultWorkstation();
+                ResourceLocation defaultWs = CoreCatalogCapabilities.INSTANCE.getCapability(catId).defaultWorkstation();
                 if (isSingleblock(defaultWs)) return defaultWs;
             }
             return isSingleblock(node.getMachineIcon()) ? node.getMachineIcon() : null;
@@ -859,7 +851,7 @@ public final class CoreModelNodeLogic {
             if (!CoreMods.getAdapterForNode(node).canUseCoils(node)) return false;
             if (node.getRecipeTemperature() > 0) return true;
             ResourceLocation catId = node.getRecipeCategoryId();
-            if (catId != null && CoreCatalogCapabilities.getInstance().getCapability(catId).canUseCoils()) return true;
+            if (catId != null && CoreCatalogCapabilities.INSTANCE.getCapability(catId).canUseCoils()) return true;
             if (node.getMachineIcon() != null && CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon())) return true;
             if (catId != null && CoreCatalogMultiblocks.isCoilRecipeCategory(catId)) return true;
             return node.getAvailableWorkstations().stream().anyMatch(CoreCatalogMultiblocks::isCoilMultiblock);
@@ -966,7 +958,7 @@ public final class CoreModelNodeLogic {
         public static int getInstalledReflectorTier(List<CoreCatalogAddon> addons) {
             if (addons == null) return 0;
             for (CoreCatalogAddon addon : addons) {
-                if (addon != null && addon.getCategory() == CoreCatalogAddon.Category.REFLECTOR) return addon.getReflectorTier();
+                if (addon != null && addon.category == CoreCatalogAddon.Category.REFLECTOR) return addon.reflectorTier;
             }
             return 0;
         }

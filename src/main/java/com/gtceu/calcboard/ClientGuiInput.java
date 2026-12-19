@@ -18,8 +18,8 @@ import net.minecraftforge.common.MinecraftForge;
 public class ClientGuiInput {
 
     private final ClientGuiScreen screen;
-    private final Context ctx;
-    private final StateMachine stateMachine;
+    public final Context ctx;
+    public final StateMachine stateMachine;
 
     public ClientGuiInput(ClientGuiScreen screen) {
         this.screen = screen;
@@ -27,60 +27,8 @@ public class ClientGuiInput {
         this.stateMachine = new StateMachine(ctx);
     }
 
-    public StateMachine getStateMachine() {
-        return stateMachine;
-    }
-
-    public boolean hasQuickAddMarker() {
-        return ctx.quickAdd.hasQuickAddMarker();
-    }
-
-    public void checkMarkerCursorDistance(double canvasMouseX, double canvasMouseY) {
-        ctx.quickAdd.checkMarkerCursorDistance(canvasMouseX, canvasMouseY);
-    }
-
-    public double getQuickAddMarkerCanvasX() {
-        return ctx.quickAdd.getQuickAddMarkerCanvasX();
-    }
-
-    public double getQuickAddMarkerCanvasY() {
-        return ctx.quickAdd.getQuickAddMarkerCanvasY();
-    }
-
-    public ClientGuiCanvas.Selection getSelectionHandler() {
-        return ctx.selection;
-    }
-
-    public ClientGuiCanvas.QuickAdd getQuickAddMarkerHandler() {
-        return ctx.quickAdd;
-    }
-
-    public ClientGuiCanvas.Boxes getFrameHandler() {
-        return ctx.frames;
-    }
-
-    public ClientGuiWires.Interaction getWireHandler() {
-        return ctx.wires;
-    }
-
-    public ClientGuiCard getWireStartNode() {
-        return ctx.wires.getWireStartNode();
-    }
-
-    public int getWireStartPortIdx() {
-        return ctx.wires.getWireStartPortIdx();
-    }
-
-    public boolean isWireStartInput() {
-        return ctx.wires.isWireStartInput();
-    }
-
     public boolean isDraggingWire() {
         return stateMachine.currentState instanceof WireConnecting || ctx.wires.isDraggingWire();
-    }
-
-    public ClientGuiCanvas.ContextMenu getContextMenuManager() {
-        return ctx.contextMenu;
     }
 
     public void cancelWireDrag() {
@@ -95,7 +43,7 @@ public class ClientGuiInput {
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         double canvasMouseX = screen.toCanvasX(mouseX);
         double canvasMouseY = screen.toCanvasY(mouseY);
-        for (ClientGuiCard w : screen.getNodeWidgets()) {
+        for (ClientGuiCard w : screen.nodeWidgets) {
             if (w.isAnyEditorActive() && w.mouseDragged(canvasMouseX, canvasMouseY, button, dragX, dragY)) return true;
         }
         return stateMachine.currentState.onMouseDrag(ctx, canvasMouseX, canvasMouseY, button, dragX, dragY);
@@ -107,7 +55,7 @@ public class ClientGuiInput {
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         boolean handled = ctx.panZoom.handleMouseScrolled(mouseX, mouseY, delta, screen);
-        if (handled) ClientTutorial.getInstance().onPanOrZoom();
+        if (handled) ClientTutorial.INSTANCE.onPanOrZoom();
         return handled;
     }
 
@@ -118,7 +66,7 @@ public class ClientGuiInput {
     /** True if the board hides this machine inside a folded or embedded box. */
     private static boolean isHidden(ClientGuiScreen screen, ClientGuiCard widget) {
         CoreModelGraph graph = screen.getGraph();
-        return graph != null && graph.isNodeInFoldedOrEmbeddedFrame(widget.getNode().getId());
+        return graph != null && graph.isNodeInFoldedOrEmbeddedFrame(widget.node.id);
     }
 
     /** The node, box or note with this id, or null. */
@@ -130,10 +78,10 @@ public class ClientGuiInput {
     }
 
     private static double[] posOf(Object item) {
-        if (item instanceof CoreModelNode n) return new double[]{n.getPosX(), n.getPosY()};
-        if (item instanceof CoreModelBox f) return new double[]{f.getPosX(), f.getPosY()};
+        if (item instanceof CoreModelNode n) return new double[]{n.posX, n.posY};
+        if (item instanceof CoreModelBox f) return new double[]{f.posX, f.posY};
         CoreModelBox.Note note = (CoreModelBox.Note) item;
-        return new double[]{note.getPosX(), note.getPosY()};
+        return new double[]{note.posX, note.posY};
     }
 
     private static void setPosOf(Object item, double x, double y) {
@@ -229,7 +177,7 @@ public class ClientGuiInput {
 
         @Override
         public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
-            if (button != 0 || !ctx.selection.isBoxSelecting()) return false;
+            if (button != 0 || !ctx.selection.isBoxSelecting) return false;
             ctx.selection.updateBoxSelection(canvasX, canvasY);
             return true;
         }
@@ -246,16 +194,16 @@ public class ClientGuiInput {
             ClientGuiCanvas.Selection handler = ctx.selection;
             ctx.quickAdd.clearQuickAddMarker();
             // A click without a real drag only ends the box; onExit stops it.
-            if (Math.abs(handler.getBoxSelectCurX() - handler.getBoxSelectStartX()) <= 6
-                    && Math.abs(handler.getBoxSelectCurY() - handler.getBoxSelectStartY()) <= 6) return;
+            if (Math.abs(handler.boxSelectCurX - handler.boxSelectStartX) <= 6
+                    && Math.abs(handler.boxSelectCurY - handler.boxSelectStartY) <= 6) return;
 
             ClientGuiScreen screen = ctx.screen;
             handler.finishBoxSelection(screen, CalcBoardClient.Safety.isShiftDown());
-            boolean onlyNodes = screen.getSelectedNoteIds().isEmpty() && screen.getSelectedFrameIds().isEmpty();
-            if (screen.getSelectedNodeIds().size() == 1 && onlyNodes) {
-                screen.selectNode(screen.getSelectedNodeIds().iterator().next(), false);
-            } else if ((!screen.getSelectedNodeIds().isEmpty() || !onlyNodes) && screen.getNodeInspectorPanel().isPageSettingsMode()) {
-                screen.getNodeInspectorPanel().close();
+            boolean onlyNodes = screen.selectionModel.selectedNoteIds.isEmpty() && screen.selectionModel.selectedFrameIds.isEmpty();
+            if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) {
+                screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), false);
+            } else if ((!screen.selectionModel.selectedNodeIds.isEmpty() || !onlyNodes) && screen.nodeInspectorPanel.isPageSettingsMode()) {
+                screen.nodeInspectorPanel.close();
             }
         }
     }
@@ -312,7 +260,7 @@ public class ClientGuiInput {
         @Override
         public boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) {
             ClientGuiScreen screen = ctx.screen;
-            if (ctx.contextMenu.isOpen()) {
+            if (ctx.contextMenu.open) {
                 if (ctx.contextMenu.mouseClicked(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button)) return true;
                 ctx.contextMenu.close();
             }
@@ -374,7 +322,7 @@ public class ClientGuiInput {
                 CoreModelNode originNode = graph.findNodeById(origin.internalNodeId());
                 ClientGuiCard originWidget = originNode != null ? ctx.screen.findWidgetForNode(originNode) : null;
                 if (originWidget == null) return false;
-                ctx.wires.startWireFromFolded(originWidget, origin.internalPortIndex(), hit.isInput(), hit.frame(), hit.portIndex());
+                ctx.wires.startWire(originWidget, origin.internalPortIndex(), hit.isInput());
                 ctx.stateMachine.transitionTo(new WireConnecting());
                 return true;
             }
@@ -395,13 +343,13 @@ public class ClientGuiInput {
             if (button == 0) {
                 ClientGuiCard originWidget = ctx.screen.findWidgetForNode(hit.subNode());
                 if (originWidget == null) return false;
-                ctx.wires.startWireFromEmbedded(originWidget, hit.portIndex(), hit.isInput(), hit.frame());
+                ctx.wires.startWire(originWidget, hit.portIndex(), hit.isInput());
                 ctx.stateMachine.transitionTo(new WireConnecting());
                 return true;
             }
             if (button != 1) return false;
             Set<CoreModelGraph.ConnectionEdge> edges = new HashSet<>();
-            collectPortEdges(graph, hit.subNode().getId(), hit.portIndex(), hit.isInput(), edges);
+            collectPortEdges(graph, hit.subNode().id, hit.portIndex(), hit.isInput(), edges);
             return disconnect(ctx.screen, graph, edges);
         }
 
@@ -421,26 +369,26 @@ public class ClientGuiInput {
                 screen.recordCommand(new CoreHistoryCommands.DisconnectWire(edge));
             }
             screen.markSummaryDirty();
-            screen.getWireRenderer().markDirty();
+            screen.wireRenderer.markDirty();
             ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable("message.gtcalcboard.disconnect_wire")));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.2F));
             return true;
         }
 
         private boolean isPointInsideAnyNode(ClientGuiScreen screen, double canvasX, double canvasY) {
-            for (ClientGuiCard nw : screen.getNodeWidgets()) {
+            for (ClientGuiCard nw : screen.nodeWidgets) {
                 if (!isHidden(screen, nw) && nw.isPointInside(canvasX, canvasY)) return true;
             }
             return false;
         }
 
         private boolean handleHiddenPortsPopupClick(Context ctx, double canvasX, double canvasY, int button) {
-            List<ClientGuiCard> nodeWidgets = ctx.screen.getNodeWidgets();
+            List<ClientGuiCard> nodeWidgets = ctx.screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 if (isHidden(ctx.screen, widget)) continue;
-                var popup = widget.getHiddenPortsPopup();
-                if (popup == null || !popup.isVisible()) continue;
+                var popup = widget.hiddenPortsPopup;
+                if (popup == null || !popup.visible) continue;
                 if (popup.isPointInside(canvasX, canvasY)) return popup.mouseClicked(canvasX, canvasY, button);
                 if (button == 0) popup.close();
             }
@@ -449,26 +397,26 @@ public class ClientGuiInput {
 
         private boolean handleNodeWidgetsClick(Context ctx, double canvasX, double canvasY, int button) {
             ClientGuiScreen screen = ctx.screen;
-            List<ClientGuiCard> nodeWidgets = screen.getNodeWidgets();
+            List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 if (isHidden(screen, widget) || !widget.isPointInside(canvasX, canvasY)) continue;
 
-                if (button == 0) screen.bringNodeToFront(widget.getNode());
+                if (button == 0) screen.actionHandler.bringNodeToFront(widget.node);
 
                 if (ctx.wires.handlePortClick(widget, canvasX, canvasY, button, screen)) {
                     if (ctx.wires.isDraggingWire()) ctx.stateMachine.transitionTo(new WireConnecting());
                     return true;
                 }
 
-                if (button == 0 && widget.isResizeHandleHovered(canvasX, canvasY)) {
+                if (button == 0 && widget.getLayoutBounds().resizeHandleBounds.contains(canvasX, canvasY)) {
                     ctx.resizingNode = widget;
                     ctx.resizeStartX = canvasX;
                     ctx.resizeStartY = canvasY;
-                    ctx.origNodeWidth = widget.getWidth();
+                    ctx.origNodeWidth = widget.node.getCardWidth();
                     ctx.origNodeHeight = widget.getHeight();
-                    ctx.origCardWidth = widget.getNode().getCardWidth();
-                    ctx.origCardHeight = widget.getNode().getCardHeight();
+                    ctx.origCardWidth = widget.node.getCardWidth();
+                    ctx.origCardHeight = widget.node.getCardHeight();
                     ctx.stateMachine.transitionTo(new NodeResizing());
                     return true;
                 }
@@ -477,13 +425,13 @@ public class ClientGuiInput {
                 if (widget.mouseClicked(canvasX, canvasY, button)) return true;
 
                 if (button == 0) {
-                    String id = widget.getNode().getId();
+                    String id = widget.node.id;
                     if (CalcBoardClient.Safety.isShiftDown()) {
-                        screen.toggleSelectNode(id);
-                    } else if (!screen.isNodeSelected(id)) {
+                        screen.selectionModel.toggle(id);
+                    } else if (!screen.selectionModel.isSelected(id)) {
                         screen.selectNode(id, false);
                     }
-                    if (widget.isHeaderHovered(canvasX, canvasY) && !widget.getNameEditor().isEditing()) {
+                    if (widget.getLayoutBounds().isHeaderHovered(canvasX, canvasY) && !widget.nameEditor.editor.isEditing) {
                         startNodeDrag(ctx, widget, canvasX, canvasY);
                     }
                     return true;
@@ -502,40 +450,40 @@ public class ClientGuiInput {
 
             ClientGuiScreen screen = ctx.screen;
             CoreModelGraph graph = screen.getGraph();
-            if (screen.isNodeSelected(widget.getNode().getId())) {
-                for (String id : screen.getSelectedNodeIds()) {
+            if (screen.selectionModel.isSelected(widget.node.id)) {
+                for (String id : screen.selectionModel.selectedNodeIds) {
                     CoreModelNode n = graph.findNodeById(id);
                     if (n != null) captureNodePositions(ctx, n, graph);
                 }
-                for (String id : screen.getSelectedNoteIds()) {
+                for (String id : screen.selectionModel.selectedNoteIds) {
                     CoreModelBox.Note note = graph.findStickyNoteById(id);
-                    if (note != null) ctx.dragStartPositions.put(note.getId(), posOf(note));
+                    if (note != null) ctx.dragStartPositions.put(note.id, posOf(note));
                 }
-                for (String id : screen.getSelectedFrameIds()) {
+                for (String id : screen.selectionModel.selectedFrameIds) {
                     CoreModelBox frame = graph.findFrameById(id);
-                    if (frame != null) ctx.dragStartPositions.put(frame.getId(), posOf(frame));
+                    if (frame != null) ctx.dragStartPositions.put(frame.id, posOf(frame));
                 }
             } else {
-                captureNodePositions(ctx, widget.getNode(), graph);
+                captureNodePositions(ctx, widget.node, graph);
             }
             ctx.stateMachine.transitionTo(new NodeDragging());
         }
 
         /** The node, plus its compound siblings and their box, which move with it. */
         private void captureNodePositions(Context ctx, CoreModelNode node, CoreModelGraph graph) {
-            ctx.dragStartPositions.put(node.getId(), posOf(node));
+            ctx.dragStartPositions.put(node.id, posOf(node));
             if (!node.isCompoundNode()) return;
             for (CoreModelNode sib : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
-                ctx.dragStartPositions.put(sib.getId(), posOf(sib));
+                ctx.dragStartPositions.put(sib.id, posOf(sib));
             }
             CoreModelBox compoundFrame = graph.findCompoundFrame(node.getCompoundGroupId());
-            if (compoundFrame != null) ctx.dragStartPositions.put(compoundFrame.getId(), posOf(compoundFrame));
+            if (compoundFrame != null) ctx.dragStartPositions.put(compoundFrame.id, posOf(compoundFrame));
         }
 
         /** Commits open count edits one by one, stopping at an editor that stays open. */
         private void commitActiveNodeWidgetEdits(ClientGuiScreen screen) {
             while (true) {
-                ClientGuiCard active = screen.getNodeWidgets().stream().filter(ClientGuiCard::isAnyEditorActive).findFirst().orElse(null);
+                ClientGuiCard active = screen.nodeWidgets.stream().filter(ClientGuiCard::isAnyEditorActive).findFirst().orElse(null);
                 if (active == null) return;
                 active.commitCountEdit();
                 if (active.isAnyEditorActive()) return;
@@ -546,29 +494,29 @@ public class ClientGuiInput {
         private boolean handleQuickAddButtonsClick(Context ctx, double canvasX, double canvasY, int button) {
             ClientGuiCanvas.QuickAdd marker = ctx.quickAdd;
             if (button != 0 || !marker.hasQuickAddMarker()) return false;
-            double markerX = marker.getQuickAddMarkerCanvasX();
-            double markerY = marker.getQuickAddMarkerCanvasY();
+            double markerX = marker.quickAddMarkerCanvasX;
+            double markerY = marker.quickAddMarkerCanvasY;
 
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true;
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false;
 
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
                 if (marker.hasQuickAddWireContext()) {
-                    ctx.screen.getSearchDialog().openForContextualWire(marker.getQuickAddWireSourceNode(), marker.getQuickAddWirePortIdx(),
-                            marker.isQuickAddWireInput(), marker.getQuickAddWireStack(), markerX, markerY, marker.isQuickAddWireShiftAutoRatio());
+                    ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx,
+                            marker.quickAddWireIsInput, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftAutoRatio);
                 } else {
-                    ctx.screen.getSearchDialog().openAt(markerX, markerY);
+                    ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY);
                 }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
                     addWiredJunction(ctx, markerX, markerY, null, 0.0);
                     return true;
                 }
-                ctx.screen.addRerouteNodeAt(markerX, markerY);
+                ctx.screen.actionHandler.addRerouteNodeAt(markerX, markerY);
             } else if (canvasX >= markerX + 2 && canvasX <= markerX + 22) {
-                ctx.screen.createFrameAt(markerX, markerY);
+                ctx.screen.actionHandler.createFrameAt(markerX, markerY);
             } else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) {
-                ctx.screen.createNoteAt(markerX, markerY);
+                ctx.screen.actionHandler.createNoteAt(markerX, markerY);
             } else {
                 return false;
             }
@@ -584,9 +532,9 @@ public class ClientGuiInput {
             boolean inSub2 = canvasY >= markerY - 58 && canvasY <= markerY - 38;
             if (!inSub1 && !inSub2) return false;
 
-            CoreModelNode srcNode = marker.getQuickAddWireSourceNode();
-            int portIdx = marker.getQuickAddWirePortIdx();
-            boolean isInput = marker.isQuickAddWireInput();
+            CoreModelNode srcNode = marker.quickAddWireSourceNode;
+            int portIdx = marker.quickAddWirePortIdx;
+            boolean isInput = marker.quickAddWireIsInput;
             CoreModelGraph graph = ctx.screen.getGraph();
             CoreSolver.PortFlowStats stats = graph == null || srcNode == null ? null
                     : isInput ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx);
@@ -609,7 +557,7 @@ public class ClientGuiInput {
             ClientGuiScreen screen = ctx.screen;
             ClientGuiCanvas.QuickAdd marker = ctx.quickAdd;
             CoreModelNode reroute = CoreModelNode.createReroute(markerX - 16, markerY - 16);
-            if (marker.getQuickAddWireStack() != null) reroute.bindRerouteIngredient(marker.getQuickAddWireStack());
+            if (marker.quickAddWireStack != null) reroute.bindRerouteIngredient(marker.quickAddWireStack);
             if (mode != null) {
                 reroute.setSupplyMode(mode);
                 if (mode == CoreModelTypes.Supply.FIXED_RATE) reroute.setExternalSupplyRate(rate);
@@ -618,12 +566,12 @@ public class ClientGuiInput {
 
             CoreModelGraph graph = screen.getGraph();
             graph.addNode(reroute);
-            String srcId = marker.getQuickAddWireSourceNode().getId();
-            int portIdx = marker.getQuickAddWirePortIdx();
-            if (marker.isQuickAddWireInput()) {
-                graph.addConnection(reroute.getId(), 0, srcId, portIdx);
+            String srcId = marker.quickAddWireSourceNode.id;
+            int portIdx = marker.quickAddWirePortIdx;
+            if (marker.quickAddWireIsInput) {
+                graph.addConnection(reroute.id, 0, srcId, portIdx);
             } else {
-                graph.addConnection(srcId, portIdx, reroute.getId(), 0);
+                graph.addConnection(srcId, portIdx, reroute.id, 0);
             }
 
             String label = mode == null ? "Add Junction Node" : "Add " + mode.name() + " Junction Node";
@@ -649,7 +597,7 @@ public class ClientGuiInput {
                 Object item = findMovable(graph, entry.getKey());
                 if (item != null) setPosOf(item, entry.getValue()[0], entry.getValue()[1]);
             }
-            ctx.screen.getWireRenderer().markDirty();
+            ctx.screen.wireRenderer.markDirty();
             ctx.dragStartPositions.clear();
             ctx.stateMachine.returnToIdle();
         }
@@ -660,8 +608,8 @@ public class ClientGuiInput {
             if (CalcBoardClient.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
                 // Snap the grabbed machine to the grid and move everything else by the same amount from where it started.
                 int gridSize = Math.max(16, CoreStorage.getInstance().getGridSnapSize());
-                CoreModelNode primary = ctx.draggingNode.getNode();
-                double[] start = ctx.dragStartPositions.computeIfAbsent(primary.getId(), k -> posOf(primary));
+                CoreModelNode primary = ctx.draggingNode.node;
+                double[] start = ctx.dragStartPositions.computeIfAbsent(primary.id, k -> posOf(primary));
                 double snappedX = Math.round((start[0] + (canvasX - ctx.dragStartMouseX)) / (double) gridSize) * (double) gridSize;
                 double snappedY = Math.round((start[1] + (canvasY - ctx.dragStartMouseY)) / (double) gridSize) * (double) gridSize;
                 moveAll(ctx, snappedX - start[0], snappedY - start[1], true);
@@ -670,7 +618,7 @@ public class ClientGuiInput {
             }
             ctx.lastDragX = canvasX;
             ctx.lastDragY = canvasY;
-            ctx.screen.getWireRenderer().markDirty();
+            ctx.screen.wireRenderer.markDirty();
             return true;
         }
 
@@ -729,10 +677,10 @@ public class ClientGuiInput {
         public void cancel(Context ctx) {
             ClientGuiCard resizingNode = ctx.resizingNode;
             if (resizingNode != null) {
-                resizingNode.getNode().setCardWidth(ctx.origCardWidth);
-                resizingNode.getNode().setCardHeight(ctx.origCardHeight);
-                resizingNode.getTextCache().markDirty();
-                ctx.screen.getWireRenderer().markDirty();
+                resizingNode.node.setCardWidth(ctx.origCardWidth);
+                resizingNode.node.setCardHeight(ctx.origCardHeight);
+                resizingNode.textCache.markDirty();
+                ctx.screen.wireRenderer.markDirty();
             }
             ctx.stateMachine.returnToIdle();
         }
@@ -742,8 +690,8 @@ public class ClientGuiInput {
             ClientGuiCard resizingNode = ctx.resizingNode;
             if (resizingNode == null || button != 0) return false;
 
-            double origX = resizingNode.getNode().getPosX();
-            double origY = resizingNode.getNode().getPosY();
+            double origX = resizingNode.node.posX;
+            double origY = resizingNode.node.posY;
             double rawDeltaX = canvasX - ctx.resizeStartX;
             double rawDeltaY = canvasY - ctx.resizeStartY;
             double newWidth = ctx.origNodeWidth + rawDeltaX;
@@ -754,16 +702,16 @@ public class ClientGuiInput {
                 newWidth = Math.round((origX + ctx.origNodeWidth + rawDeltaX) / (double) gridSize) * (double) gridSize - origX;
                 newHeight = Math.round((origY + ctx.origNodeHeight + rawDeltaY) / (double) gridSize) * (double) gridSize - origY;
             }
-            resizingNode.getNode().setCardWidth((int) Math.min(500, newWidth));
-            resizingNode.getNode().setCardHeight((int) Math.max(resizingNode.calculateAutoHeight(), Math.min(600, newHeight)));
+            resizingNode.node.setCardWidth((int) Math.min(500, newWidth));
+            resizingNode.node.setCardHeight((int) Math.max(resizingNode.calculateAutoHeight(), Math.min(600, newHeight)));
             return true;
         }
 
         @Override
         public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0 || ctx.resizingNode == null) return false;
-            ctx.resizingNode.getTextCache().markDirty();
-            ctx.screen.getWireRenderer().markDirty();
+            ctx.resizingNode.textCache.markDirty();
+            ctx.screen.wireRenderer.markDirty();
             ctx.stateMachine.returnToIdle();
             return true;
         }
@@ -781,10 +729,10 @@ public class ClientGuiInput {
         public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             ClientGuiScreen screen = ctx.screen;
             if (ctx.panZoom.handleMouseDragged(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)) return true;
-            if (ctx.panZoom.isPanning() && (button == 1 || button == 2)) {
-                screen.setPanX(screen.getPanX() + dx);
-                screen.setPanY(screen.getPanY() + dy);
-                ClientTutorial.getInstance().onPanOrZoom();
+            if (ctx.panZoom.isPanning && (button == 1 || button == 2)) {
+                screen.setPanX(screen.panX + dx);
+                screen.setPanY(screen.panY + dy);
+                ClientTutorial.INSTANCE.onPanOrZoom();
                 return true;
             }
             return false;
@@ -807,14 +755,14 @@ public class ClientGuiInput {
 
         private void openAppropriateContextMenu(Context ctx, double mouseX, double mouseY, double canvasX, double canvasY) {
             ClientGuiScreen screen = ctx.screen;
-            if (screen.findHoveredWire(canvasX, canvasY, 8.0) != null) return;
+            if (screen.wireRenderer.findHoveredWire(canvasX, canvasY, 8.0) != null) return;
 
-            boolean multi = screen.getSelectedNodeIds().size() > 1;
-            List<ClientGuiCard> nodeWidgets = screen.getNodeWidgets();
+            boolean multi = screen.selectionModel.selectedNodeIds.size() > 1;
+            List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard nw = nodeWidgets.get(i);
                 if (!nw.isPointInside(canvasX, canvasY)) continue;
-                if (multi && screen.isNodeSelected(nw.getNode().getId())) {
+                if (multi && screen.selectionModel.isSelected(nw.node.id)) {
                     ctx.contextMenu.openForSelection(mouseX, mouseY);
                 } else {
                     ctx.contextMenu.openForNode(mouseX, mouseY, nw);
@@ -831,12 +779,12 @@ public class ClientGuiInput {
 
         private boolean isInsideSelectionBounds(ClientGuiScreen screen, double canvasX, double canvasY) {
             double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
-            for (ClientGuiCard nw : screen.getNodeWidgets()) {
-                if (!screen.isNodeSelected(nw.getNode().getId())) continue;
-                minX = Math.min(minX, nw.getNode().getPosX());
-                minY = Math.min(minY, nw.getNode().getPosY());
-                maxX = Math.max(maxX, nw.getNode().getPosX() + nw.getWidth());
-                maxY = Math.max(maxY, nw.getNode().getPosY() + nw.getHeight());
+            for (ClientGuiCard nw : screen.nodeWidgets) {
+                if (!screen.selectionModel.isSelected(nw.node.id)) continue;
+                minX = Math.min(minX, nw.node.posX);
+                minY = Math.min(minY, nw.node.posY);
+                maxX = Math.max(maxX, nw.node.posX + nw.node.getCardWidth());
+                maxY = Math.max(maxY, nw.node.posY + nw.getHeight());
             }
             return canvasX >= minX && canvasX <= maxX && canvasY >= minY && canvasY <= maxY;
         }

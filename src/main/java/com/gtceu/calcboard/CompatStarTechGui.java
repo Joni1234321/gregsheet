@@ -34,40 +34,40 @@ public final class CompatStarTechGui {
 
         int curTemp = HellForge.getOperatingTemperature(node);
         int reqTemp = HellForge.getRequiredTemperature(node);
-        List<HeatingFluid> fluids = HellForge.getAllHeatingFluids();
+        List<HeatingFluid> fluids = HellForge.ALL_FLUIDS;
         List<String> labels = fluids.stream().map(HeatingFluid::getShortChipLabel).toList();
         int hf = drawChips(g, font, state, 2, x, y, dialogW - 20, crossOut(labels, i -> ok(fluids.get(i), reqTemp)), widths(font, labels, 58, 14), mouseX, mouseY,
-                (i, hov) -> chipColors(fluids.get(i).maxTempMK() == curTemp, hov, ok(fluids.get(i), reqTemp), new int[]{0xFF3A2416, 0xFFFF8833, 0xFFFFAA44}));
+                (i, hov) -> chipColors(fluids.get(i).maxTempMK == curTemp, hov, ok(fluids.get(i), reqTemp), new int[]{0xFF3A2416, 0xFFFF8833, 0xFFFFAA44}));
         drawArrows(g, font, state, 2, x, y, dialogW - 20);
 
         if (hc != null) {
-            dialog.setDeferredTooltip(controllerTooltip(node, hc, null));
+            dialog.deferredTooltip = controllerTooltip(node, hc, null);
         } else if (hf >= 0) {
             HeatingFluid fluid = fluids.get(hf);
             List<Component> tt = new ArrayList<>();
-            tt.add(lit("§6" + fluid.formulaSymbol() + " " + fluid.getDisplayName()));
-            tt.add(lit("§7").append(Component.translatable("gui.gtcalcboard.hellforge.fluid_max_temp", String.format(Locale.ROOT, "§e%,d", fluid.maxTempMK()), fluid.heatPerBucketMK())));
+            tt.add(lit("§6" + fluid.formulaSymbol + " " + fluid.getDisplayName()));
+            tt.add(lit("§7").append(Component.translatable("gui.gtcalcboard.hellforge.fluid_max_temp", String.format(Locale.ROOT, "§e%,d", fluid.maxTempMK), fluid.heatPerBucketMK)));
             if (reqTemp > 0 && !ok(fluid, reqTemp)) {
-                tt.add(lit("§c❌ ").append(Component.translatable("gui.gtcalcboard.node_warning.hellforge_temp_deficit", fluid.maxTempMK(), reqTemp)));
+                tt.add(lit("§c❌ ").append(Component.translatable("gui.gtcalcboard.node_warning.hellforge_temp_deficit", fluid.maxTempMK, reqTemp)));
             } else if (reqTemp > 0) {
                 tt.add(lit("§a⚡ ").append(Component.translatable("gui.gtcalcboard.hellforge.infernal_parallel_tooltip",
-                        HellForge.computeInfernalParallelForTemp(reqTemp, fluid.maxTempMK()), HellForge.computeExcessTiers(reqTemp, fluid.maxTempMK()))));
+                        HellForge.computeInfernalParallelForTemp(reqTemp, fluid.maxTempMK), HellForge.computeExcessTiers(reqTemp, fluid.maxTempMK))));
             }
-            tt.add(fluid.maxTempMK() == curTemp ? lit("§a✔ ").append(Component.translatable("gui.gtcalcboard.hellforge.active_fluid"))
+            tt.add(fluid.maxTempMK == curTemp ? lit("§a✔ ").append(Component.translatable("gui.gtcalcboard.hellforge.active_fluid"))
                     : lit("§7").append(Component.translatable("gui.gtcalcboard.action.click_to_select")));
-            dialog.setDeferredTooltip(tt);
+            dialog.deferredTooltip = tt;
         }
     }
 
     private static boolean ok(HeatingFluid fluid, int reqTemp) {
-        return reqTemp <= 0 || fluid.maxTempMK() >= reqTemp;
+        return reqTemp <= 0 || fluid.maxTempMK >= reqTemp;
     }
 
     static boolean selectHellForgeFluid(CoreModelNode node, int x, double vMouseX, ClientGuiScreen parent) {
-        List<HeatingFluid> fluids = HellForge.getAllHeatingFluids();
+        List<HeatingFluid> fluids = HellForge.ALL_FLUIDS;
         int i = chipAt(widths(Minecraft.getInstance().font, fluids.stream().map(HeatingFluid::getShortChipLabel).toList(), 58, 14), x, vMouseX);
         if (i < 0) return false;
-        HellForge.setOperatingTemperature(node, fluids.get(i).maxTempMK());
+        HellForge.setOperatingTemperature(node, fluids.get(i).maxTempMK);
         parent.markSummaryDirty();
         playClick();
         return true;

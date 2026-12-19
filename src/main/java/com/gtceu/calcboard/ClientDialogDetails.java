@@ -54,11 +54,11 @@ public final class ClientDialogDetails {
 
     /** Inspector with a fixed layout. */
     abstract static class Fixed implements SubInspector {
-        protected final ClientGui.ScreenContext screen;
+        protected final ClientGuiScreen screen;
         protected ClientGuiCard targetWidget;
         protected Component pendingTooltip;
 
-        Fixed(ClientGui.ScreenContext screen) {
+        Fixed(ClientGuiScreen screen) {
             this.screen = screen;
         }
 
@@ -79,13 +79,13 @@ public final class ClientDialogDetails {
 
         /** The bound node, or null when nothing is bound. */
         CoreModelNode node() {
-            return targetWidget != null ? targetWidget.getNode() : null;
+            return targetWidget != null ? targetWidget.node : null;
         }
     }
 
     public static class BoundaryPin extends Fixed {
 
-        public BoundaryPin(ClientGui.ScreenContext screen) {
+        public BoundaryPin(ClientGuiScreen screen) {
             super(screen);
         }
 
@@ -95,13 +95,13 @@ public final class ClientDialogDetails {
             CoreModelNode pin = node();
             if (pin == null) return;
             var boundaryPin = pin.asBoundaryPin();
-            CoreModelRecipe.Stack bound = boundaryPin.getBoundIngredient();
-            String title = boundaryPin.getPinLabel().isEmpty() ? pin.getName() : boundaryPin.getPinLabel();
+            CoreModelRecipe.Stack bound = boundaryPin.boundIngredient;
+            String title = boundaryPin.pinLabel.isEmpty() ? pin.name : boundaryPin.pinLabel;
             panelHeader(graphics, font, px, py, PW, title, bound == null ? null : () -> ClientRender.Ingredients.render(graphics, bound, px + 4, py + 3), mouseX, mouseY);
 
             int x = px + 8;
             int y = py + 28;
-            boolean isInput = boundaryPin.getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT;
+            boolean isInput = boundaryPin.direction == CoreModelPorts.BoundaryPin.PinDirection.INPUT;
             graphics.drawString(font, tr("boundary_pin.label"), x, y, 0xFF94A3B8, false);
             box(graphics, x, y + 12, CONTENT_W, 20, isInput ? 0xFF042F2E : 0xFF331B05, isInput ? 0xFF0D9488 : 0xFFD97706);
             String dirText = (isInput ? "» IN" : "« OUT") + " - " + tr(isInput ? "boundary_pin.input" : "boundary_pin.output");
@@ -134,7 +134,7 @@ public final class ClientDialogDetails {
             boolean connected = stats != null && stats.isConnected();
             boolean balanced = connected && stats.isBalanced();
 
-            String ratedVal = (isInput ? "+" : "-") + ClientGuiFormat.formatRate(bound != null ? bound.getAmount() : 0.0, bound);
+            String ratedVal = (isInput ? "+" : "-") + ClientGuiFormat.formatRate(bound != null ? bound.amount : 0.0, bound);
             statRow(graphics, font, x, y + 6, CONTENT_W, tr(isInput ? "tooltip.supply" : "tooltip.demand"), ratedVal, isInput ? 0xFF10B981 : 0xFFF59E0B);
             String flowVal = ClientGuiFormat.formatRate(connected ? stats.connectedRate() : 0.0, bound);
             statRow(graphics, font, x, y + 20, CONTENT_W, tr(isInput ? "inspector.outflow_rate" : "inspector.inflow_rate"), flowVal, balanced ? 0xFF10B981 : 0xFF38BDF8);
@@ -150,8 +150,8 @@ public final class ClientDialogDetails {
             int x = px + 8;
             int flipY = py + 64;
             if (ClientDialog.inside(mouseX, mouseY, x, flipY, CONTENT_W, 32)) {
-                boolean oldFlipped = pin.isFlipped();
-                pin.setFlipped(!oldFlipped);
+                boolean oldFlipped = pin.isFlipped;
+                pin.isFlipped = !oldFlipped;
                 screen.recordCommand(new CoreHistoryCommands.FlipNodes(pin, oldFlipped, !oldFlipped));
                 if (screen.getGraph() != null) screen.getGraph().cleanupInvalidConnections();
                 screen.markSummaryDirty();
@@ -160,7 +160,7 @@ public final class ClientDialogDetails {
                 return true;
             }
             if (ClientDialog.inside(mouseX, mouseY, x, flipY + 136, CONTENT_W, 32)) {
-                if (targetWidget.getNameEditor() != null) targetWidget.getNameEditor().startEditing();
+                if (targetWidget.nameEditor != null) targetWidget.nameEditor.startEditing();
                 ClientDialog.clickSound(1.0F);
             }
             return true;
@@ -169,7 +169,7 @@ public final class ClientDialogDetails {
 
     public static class Composite implements SubInspector {
 
-        private final ClientGui.ScreenContext screen;
+        private final ClientGuiScreen screen;
         private final List<Section> sections = List.of(
                 new ClientDialogDetailsSections.Header(),
                 new ClientDialogDetailsSections.MachineCount(),
@@ -186,14 +186,14 @@ public final class ClientDialogDetails {
         private ClientGuiCard targetWidget;
         private Component pendingTooltip;
 
-        public Composite(ClientGui.ScreenContext screen) {
+        public Composite(ClientGuiScreen screen) {
             this.screen = screen;
         }
 
         @Override
         public void bind(ClientGuiCard targetWidget) {
             this.targetWidget = targetWidget;
-            CoreModelNode node = targetWidget != null ? targetWidget.getNode() : null;
+            CoreModelNode node = targetWidget != null ? targetWidget.node : null;
             for (Section section : sections) {
                 section.bind(targetWidget, node, screen);
             }
@@ -201,7 +201,7 @@ public final class ClientDialogDetails {
 
         @Override
         public int getContentHeight() {
-            return targetWidget == null ? 0 : calculateContentHeight(targetWidget.getNode());
+            return targetWidget == null ? 0 : calculateContentHeight(targetWidget.node);
         }
 
         public int calculateContentHeight(CoreModelNode node) {
@@ -220,7 +220,7 @@ public final class ClientDialogDetails {
 
         /** Walks the shown sections top to bottom and stops when the action returns true. */
         private boolean forEachSection(int px, int py, SectionAction action) {
-            CoreModelNode node = targetWidget.getNode();
+            CoreModelNode node = targetWidget.node;
             int curY = py;
             for (Section section : sections) {
                 if (!section.isApplicable(node)) continue;
@@ -235,7 +235,7 @@ public final class ClientDialogDetails {
         @Override
         public void render(GuiGraphics graphics, Font font, int px, int py, int ph, int mouseX, int mouseY) {
             pendingTooltip = null;
-            if (targetWidget == null || targetWidget.getNode() == null) return;
+            if (targetWidget == null || targetWidget.node == null) return;
             forEachSection(px, py, (section, x, y, w) -> {
                 section.render(graphics, font, x, y, w, mouseX, mouseY);
                 if (section.getPendingTooltip() != null) pendingTooltip = section.getPendingTooltip();
@@ -245,12 +245,12 @@ public final class ClientDialogDetails {
 
         @Override
         public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) {
-            if (button != 0 || targetWidget == null || targetWidget.getNode() == null) return false;
-            CoreModelNode node = targetWidget.getNode();
+            if (button != 0 || targetWidget == null || targetWidget.node == null) return false;
+            CoreModelNode node = targetWidget.node;
             boolean handled = forEachSection(px, py, (section, x, y, w) -> section.mouseClicked(x, y, w, mouseX, mouseY, button));
             if (handled && node.isCompoundNode() && screen.getGraph() != null) {
                 screen.getGraph().syncCompoundParameters(node);
-                screen.rebuildBoardWidgets();
+                screen.rebuildWidgets();
                 screen.markSummaryDirty();
             }
             return true;
@@ -259,7 +259,7 @@ public final class ClientDialogDetails {
 
     public static class Junction extends Fixed {
 
-        public Junction(ClientGui.ScreenContext screen) {
+        public Junction(ClientGuiScreen screen) {
             super(screen);
         }
 
@@ -277,7 +277,7 @@ public final class ClientDialogDetails {
             boolean isFluid = boundStack != null && boundStack.isFluid();
 
             var mode = node.getSupplyMode();
-            String supply = Component.translatable(mode.getTranslationKey()).getString();
+            String supply = Component.translatable(mode.translationKey).getString();
             int supplyCol = switch (mode) {
                 case INFINITE -> 0xFF38BDF8;
                 case FIXED_RATE -> {
@@ -345,11 +345,11 @@ public final class ClientDialogDetails {
             int x = px + 8;
             int batchY = py + 100;
             if (ClientDialog.inside(mouseX, mouseY, x, batchY + 12, CONTENT_W, 24)) {
-                if (targetWidget.getTargetBatchEditor() != null) targetWidget.getTargetBatchEditor().startEditing();
+                if (targetWidget.targetBatchEditor != null) targetWidget.targetBatchEditor.startEditing();
                 return true;
             }
             if (ClientDialog.inside(mouseX, mouseY, x, batchY + 40, CONTENT_W, 36)) {
-                screen.openJunctionSupplyDialog(node);
+                screen.dialogManager.openJunctionSupplyDialog(node);
                 ClientDialog.clickSound(1.0F);
             }
             return true;
@@ -358,16 +358,8 @@ public final class ClientDialogDetails {
 
     public static class Machine extends Composite {
 
-        public Machine(ClientGui.ScreenContext screen) {
+        public Machine(ClientGuiScreen screen) {
             super(screen);
-        }
-
-        public int getTierControlsHeight(CoreModelNode node) {
-            return ClientDialogDetailsSections.SingleblockTier.getTierControlsHeight(node);
-        }
-
-        public List<CoreModelTypes.Voltage> getInspectorTiers(CoreModelNode node) {
-            return ClientDialogDetailsSections.SingleblockTier.getInspectorTiers(node);
         }
     }
 
@@ -375,7 +367,7 @@ public final class ClientDialogDetails {
 
         private final Runnable closeAction;
 
-        public PageSettings(ClientGui.ScreenContext screen, Runnable closeAction) {
+        public PageSettings(ClientGuiScreen screen, Runnable closeAction) {
             super(screen);
             this.closeAction = closeAction;
         }
@@ -388,7 +380,7 @@ public final class ClientDialogDetails {
         @Override
         public void render(GuiGraphics graphics, Font font, int px, int py, int ph, int mouseX, int mouseY) {
             pendingTooltip = null;
-            CoreStoragePages.Page page = screen.getActiveBoardPage();
+            CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
             if (page == null) return;
 
             graphics.drawString(font, font.plainSubstrByWidth("📄 " + tr("page_settings.title"), PW - 48), px + 6, py + 7, 0xFFE2E8F0, false);
@@ -401,15 +393,15 @@ public final class ClientDialogDetails {
             int x = px + 8;
             int y = py + 28;
             box(graphics, x, y, CONTENT_W, 30, 0xFF0F172A, 0xFF334155);
-            graphics.drawString(font, font.plainSubstrByWidth(page.getName(), CONTENT_W - 12), x + 6, y + 4, 0xFFE2E8F0, false);
-            String folder = page.getFolderPath().isEmpty() ? "/" : page.getFolderPath();
+            graphics.drawString(font, font.plainSubstrByWidth(page.name, CONTENT_W - 12), x + 6, y + 4, 0xFFE2E8F0, false);
+            String folder = page.folderPath.isEmpty() ? "/" : page.folderPath;
             graphics.drawString(font, "📁 " + font.plainSubstrByWidth(folder, CONTENT_W - 20), x + 6, y + 16, 0xFF94A3B8, false);
             y += 34;
 
             graphics.drawString(font, tr("page_settings.target_voltage"), x, y, 0xFF94A3B8, false);
             y += 12;
             // Chip 0 is "Auto" (no default tier), chip i is voltage tier i - 1.
-            CoreModelTypes.Voltage currentTier = page.getDefaultVoltageTier();
+            CoreModelTypes.Voltage currentTier = page.defaultVoltageTier;
             int chipW = chipW(CONTENT_W);
             for (int i = 0; i < 16; i++) {
                 CoreModelTypes.Voltage tier = i == 0 ? null : CoreModelTypes.Voltage.getByIndex(i - 1);
@@ -420,12 +412,12 @@ public final class ClientDialogDetails {
                 if (hov) {
                     pendingTooltip = tier == null
                             ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto")
-                            : Component.literal(tier.getFormatCode() + tier.getName() + " §7(" + String.format(Locale.ROOT, "%,d", tier.getVoltage()) + " EU/t)");
+                            : Component.literal(tier.formatCode + tier.name + " §7(" + String.format(Locale.ROOT, "%,d", tier.voltage) + " EU/t)");
                 }
             }
             y += 80;
 
-            boolean autoHatch = page.isAutoEquipEnergyHatches();
+            boolean autoHatch = page.autoEquipEnergyHatches;
             boolean checkHov = ClientDialog.inside(mouseX, mouseY, x, y, CONTENT_W, 16);
             box(graphics, x, y + 1, 14, 14, autoHatch ? 0xFF0284C7 : (checkHov ? 0xFF334155 : 0xFF1E293B), autoHatch ? 0xFF38BDF8 : 0xFF475569);
             if (autoHatch) graphics.drawString(font, "✔", x + 3, y + 4, 0xFFFFFFFF, false);
@@ -445,14 +437,14 @@ public final class ClientDialogDetails {
         @Override
         public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) {
             if (button != 0) return false;
-            CoreStoragePages.Page page = screen.getActiveBoardPage();
+            CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
             if (page == null) return false;
 
             int closeY = py + 5;
             boolean popout = ClientDialog.inside(mouseX, mouseY, px + PW - 30, closeY, 12, 12);
             if (popout || ClientDialog.inside(mouseX, mouseY, px + PW - 16, closeY, 12, 12)) {
                 closeAction.run();
-                if (popout) screen.openPageSettingsDialog(page);
+                if (popout) screen.dialogManager.openPageSettingsDialog(page);
                 ClientDialog.clickSound(1.0F);
                 return true;
             }
@@ -461,25 +453,25 @@ public final class ClientDialogDetails {
             int gridY = py + 74;
             int idx = chipAt(mouseX, mouseY, x, gridY, CONTENT_W, 16);
             if (idx >= 0) {
-                page.setDefaultVoltageTier(idx == 0 ? null : CoreModelTypes.Voltage.getByIndex(idx - 1));
+                page.defaultVoltageTier = idx == 0 ? null : CoreModelTypes.Voltage.getByIndex(idx - 1);
                 CoreStorage.getInstance().saveForCurrentContext();
-                screen.rebuildBoardWidgets();
+                screen.rebuildWidgets();
                 ClientDialog.clickSound(1.0F);
                 return true;
             }
 
             int checkY = gridY + 80;
             if (ClientDialog.inside(mouseX, mouseY, x, checkY, CONTENT_W, 16)) {
-                page.setAutoEquipEnergyHatches(!page.isAutoEquipEnergyHatches());
+                page.autoEquipEnergyHatches = !page.autoEquipEnergyHatches;
                 CoreStorage.getInstance().saveForCurrentContext();
                 ClientDialog.clickSound(1.0F);
                 return true;
             }
 
             if (ClientDialog.inside(mouseX, mouseY, x, checkY + 22, CONTENT_W, 22)) {
-                CoreModelTypes.Voltage currentTier = page.getDefaultVoltageTier();
+                CoreModelTypes.Voltage currentTier = page.defaultVoltageTier;
                 if (currentTier != null && ClientGuiActions.countBatchApplicableNodes(screen.getGraph(), currentTier) > 0) {
-                    screen.batchApplyPageTargetVoltage();
+                    screen.actionHandler.batchApplyPageTargetVoltage();
                 }
             }
             return true;

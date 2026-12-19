@@ -62,7 +62,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     }
 
     private List<CoreStoragePages.Page> getDisplayPages() {
-        return CoreStorage.getInstance().getPages().stream().filter(p -> !p.isModuleSubPage()).toList();
+        return CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> !p.isModuleSubPage()).toList();
     }
 
     public void open() {
@@ -71,12 +71,12 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         itemScrollY = 0;
         contributionPopup.close();
         if (selectedPageIds.isEmpty()) {
-            getDisplayPages().forEach(p -> selectedPageIds.add(p.getId()));
+            getDisplayPages().forEach(p -> selectedPageIds.add(p.id));
         }
         dirty = true;
         searchBox.setValue("");
         searchQuery = "";
-        ClientTutorial.getInstance().onGlobalBalanceOpened();
+        ClientTutorial.INSTANCE.onGlobalBalanceOpened();
     }
 
     public void close() {
@@ -117,7 +117,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
         int mouseX = context.mouseX(), mouseY = context.mouseY();
         if (dirty || cachedSummary == null) {
-            cachedSummary = CoreSolverSummary.Global.compute(getDisplayPages().stream().filter(p -> selectedPageIds.contains(p.getId())).toList());
+            cachedSummary = CoreSolverSummary.Global.compute(getDisplayPages().stream().filter(p -> selectedPageIds.contains(p.id)).toList());
             dirty = false;
         }
 
@@ -156,25 +156,25 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             powerText = "§e⚡ " + tr("global_balance.power_balanced");
             powerColor = 0xFFFFAA00;
         } else if (netEUt > 0) {
-            powerText = "§a⚡ +" + ClientGuiFormat.formatEUt(netEUt) + " (" + tr("global_balance.power_surplus") + " ●)";
+            powerText = "§a⚡ +" + CoreUtil.Numbers.formatEUt(netEUt) + " (" + tr("global_balance.power_surplus") + " ●)";
             powerColor = 0xFF55FF55;
         } else {
-            powerText = "§c⚡ -" + ClientGuiFormat.formatEUt(-netEUt) + " (" + tr("global_balance.power_deficit") + " ●)";
+            powerText = "§c⚡ -" + CoreUtil.Numbers.formatEUt(-netEUt) + " (" + tr("global_balance.power_deficit") + " ●)";
             powerColor = 0xFFFF5555;
         }
         graphics.drawString(font, powerText, pX, pY, powerColor, false);
         int powerW = font.width(powerText);
         hoveredPower = ClientDialog.inside(mouseX, mouseY, pX, pY, powerW, 12);
-        graphics.drawString(font, String.format("§7(+%s / -%s)", ClientGuiFormat.formatCompactNumber(netGen), ClientGuiFormat.formatCompactNumber(netDrain)), pX + powerW + 6, pY + 1, 0xFF888888, false);
+        graphics.drawString(font, String.format("§7(+%s / -%s)", CoreUtil.Numbers.formatCompactNumber(netGen), CoreUtil.Numbers.formatCompactNumber(netDrain)), pX + powerW + 6, pY + 1, 0xFF888888, false);
 
         // Machine and page counts
         int machines = cachedSummary.totalMachineCount();
-        String machStr = "§6▦ " + (machines >= 100_000 ? ClientGuiFormat.formatCompactNumber(machines) : String.format(Locale.ROOT, "%,d", machines)) + tr("machine_unit");
+        String machStr = "§6▦ " + (machines >= 100_000 ? CoreUtil.Numbers.formatCompactNumber(machines) : String.format(Locale.ROOT, "%,d", machines)) + tr("machine_unit");
         int machW = font.width(machStr);
         int machX = dialogX + dialogW - 18 - machW;
         graphics.drawString(font, machStr, machX, pY, 0xFFFFFFFF, false);
         hoveredMachines = ClientDialog.inside(mouseX, mouseY, machX, pY, machW, 12);
-        String pageCountStr = "§7(" + cachedSummary.selectedPages().size() + "/" + CoreStorage.getInstance().getPages().size() + " " + tr("global_balance.pages_selected") + ")";
+        String pageCountStr = "§7(" + cachedSummary.selectedPages().size() + "/" + CoreStorage.getInstance().pageManager.getPages().size() + " " + tr("global_balance.pages_selected") + ")";
         graphics.drawString(font, pageCountStr, machX - font.width(pageCountStr) - 8, pY, 0xFFAAAAAA, false);
 
         renderSidebar(graphics, font, mouseX, mouseY);
@@ -182,7 +182,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         renderMainContent(graphics, font, mainX, sidebarY, mainW, sidebarH, mouseX, mouseY);
         graphics.pose().popPose();
 
-        if (contributionPopup.isVisible()) {
+        if (contributionPopup.visible) {
             contributionPopup.render(graphics, screenWidth, screenHeight, mouseX, mouseY);
         } else {
             renderTooltips(graphics, font, mouseX, mouseY, screenWidth, screenHeight);
@@ -213,16 +213,16 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         int curY = pageListY - (int) pageScrollY;
         for (int i = 0; i < pages.size(); i++, curY += PAGE_ROW_H) {
             CoreStoragePages.Page page = pages.get(i);
-            boolean isChecked = selectedPageIds.contains(page.getId());
+            boolean isChecked = selectedPageIds.contains(page.id);
             boolean rowHover = mouseX >= x + 3 && mouseX <= x + w - 3 && mouseY >= curY && mouseY <= curY + PAGE_ROW_H - 1 && mouseY >= pageListY && mouseY <= pageListY + pageListH;
             int rowBg = isChecked ? (rowHover ? 0x99253A55 : 0x771E2D44) : (rowHover ? 0x66222833 : 0x44181E26);
             graphics.fill(x + 3, curY, x + w - 3, curY + PAGE_ROW_H - 1, rowBg);
             graphics.drawString(font, isChecked ? "§a[✔]" : "§7[  ]", x + 6, curY + 5, 0xFFFFFFFF, false);
-            String pName = (i + 1) + ". " + page.getName();
+            String pName = (i + 1) + ". " + page.name;
             if (font.width(pName) > w - 42) pName = font.plainSubstrByWidth(pName, w - 46) + "..";
             graphics.drawString(font, (isChecked ? "§f" : "§8") + pName, x + 28, curY + 5, 0xFFFFFFFF, false);
         }
-        ClientGui.Scissor.disableScissor(graphics);
+        graphics.disableScissor();
     }
 
     private String[] tabLabels() {
@@ -273,7 +273,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             }
             curY += ITEM_ROW_H;
         }
-        ClientGui.Scissor.disableScissor(graphics);
+        graphics.disableScissor();
 
         if (maxItemScrollY > 0) {
             int sbX = x + w - 4;
@@ -324,12 +324,12 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         int tagX = x + w - 6 - font.width(tagStr);
         graphics.drawString(font, tagStr, tagX, y + 5, 0xFFFFFFFF, false);
 
-        String rateFormatted = (item.netRate > 0.0001 ? "+" : "") + (item.stack.isStressUnit() ? ClientGuiFormat.formatRate(item.netRate, item.stack) : ClientRenderCard.formatRate(item.netRate, item.stack.isFluid()));
+        String rateFormatted = (item.netRate > 0.0001 ? "+" : "") + (item.stack.isStressUnit() ? ClientGuiFormat.formatRate(item.netRate, item.stack) : ClientGuiFormat.formatRate(item.netRate, item.stack.isFluid()));
         int rateColor = item.statusType == 0 ? 0xFFFF5555 : (item.statusType == 1 ? 0xFF55FF55 : 0xFF55FFFF);
         int rateX = tagX - 6 - font.width(rateFormatted);
         graphics.drawString(font, rateFormatted, rateX, y + 5, rateColor, false);
 
-        String flowDetails = String.format("§7(+%s -%s)", ClientGuiFormat.formatCompactNumber(item.producedRate), ClientGuiFormat.formatCompactNumber(item.consumedRate));
+        String flowDetails = String.format("§7(+%s -%s)", CoreUtil.Numbers.formatCompactNumber(item.producedRate), CoreUtil.Numbers.formatCompactNumber(item.consumedRate));
         int flowX = rateX - 6 - font.width(flowDetails);
         graphics.drawString(font, flowDetails, flowX, y + 5, 0xFF888888, false);
 
@@ -351,10 +351,10 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             double netEUt = cachedSummary.totalGeneratedEUt() - cachedSummary.totalConsumedEUt();
             var tier = cachedSummary.highestVoltageTier();
             if (tier == null) tier = CoreModelTypes.Voltage.LV;
-            double amps = Math.abs(netEUt) / (double) tier.getVoltage();
+            double amps = Math.abs(netEUt) / (double) tier.voltage;
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§a+Gen: §f%,.2f EU/t", cachedSummary.totalGeneratedEUt())));
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§c-Drain: §f%,.2f EU/t", cachedSummary.totalConsumedEUt())));
-            tooltip.add(Component.literal(String.format(Locale.ROOT, "§e= Net: §f%,.2f EU/t (%,.2fA %s)", netEUt, amps, tier.getName())));
+            tooltip.add(Component.literal(String.format(Locale.ROOT, "§e= Net: §f%,.2f EU/t (%,.2fA %s)", netEUt, amps, tier.name)));
         } else if (hoveredMachines && !cachedSummary.machineBreakdown().isEmpty()) {
             tooltip.add(Component.literal("§6▦ " + tr("total_machines_breakdown")));
             cachedSummary.machineBreakdown().forEach((name, count) -> tooltip.add(Component.literal("§7• " + name + ": §f" + count + tr("machine_unit"))));
@@ -372,8 +372,8 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     private void appendRecirculationBreakdown(List<Component> tooltip, CoreModelRecipe.Stack stack) {
         double internal = 0, total = 0;
         for (CoreStoragePages.Page page : getDisplayPages()) {
-            CoreModelGraph graph = page.getGraph();
-            if (!selectedPageIds.contains(page.getId()) || graph == null) continue;
+            CoreModelGraph graph = page.graph;
+            if (!selectedPageIds.contains(page.id) || graph == null) continue;
             for (var meta : CoreSolverEfficiency.precomputeDampedLoopMetas(graph, null)) {
                 if (!meta.resource().matches(stack)) continue;
                 double sExt = meta.computeExternalSupply(graph, null, null);
@@ -390,7 +390,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        if (contributionPopup.isVisible()) {
+        if (contributionPopup.visible) {
             return contributionPopup.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
         }
         layout(screenWidth, screenHeight);
@@ -401,7 +401,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             return true;
         }
         if (left && ClientDialog.inside(mouseX, mouseY, allBtnX, btnY, btnW, 15)) {
-            getDisplayPages().forEach(p -> selectedPageIds.add(p.getId()));
+            getDisplayPages().forEach(p -> selectedPageIds.add(p.id));
             return pagesChanged();
         }
         if (left && ClientDialog.inside(mouseX, mouseY, noneBtnX, btnY, btnW, 15)) {
@@ -412,7 +412,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             List<CoreStoragePages.Page> pages = getDisplayPages();
             int clickedIdx = (int) ((mouseY - pageListY + pageScrollY) / PAGE_ROW_H);
             if (clickedIdx >= 0 && clickedIdx < pages.size()) {
-                String id = pages.get(clickedIdx).getId();
+                String id = pages.get(clickedIdx).id;
                 if (!selectedPageIds.remove(id)) selectedPageIds.add(id);
                 return pagesChanged();
             }
@@ -456,7 +456,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (contributionPopup.isVisible()) {
+        if (contributionPopup.visible) {
             return contributionPopup.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         }
         layout(parent.width, parent.height);
@@ -473,7 +473,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (contributionPopup.isVisible()) return contributionPopup.keyPressed(keyCode, scanCode, modifiers);
+        if (contributionPopup.visible) return contributionPopup.keyPressed(keyCode, scanCode, modifiers);
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
         else if (searchBox.isFocused()) searchBox.keyPressed(keyCode, scanCode, modifiers);
         return true;
@@ -481,7 +481,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        if (contributionPopup.isVisible()) return true;
+        if (contributionPopup.visible) return true;
         return searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers);
     }
 

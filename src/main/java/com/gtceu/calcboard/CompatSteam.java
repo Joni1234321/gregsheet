@@ -93,10 +93,6 @@ public class CompatSteam implements CoreMods.Adapter {
         if (CompatThermal.Augments.isDynamoRecipe(backing) || CompatThermal.Augments.isDynamoItem(catId)) {
             return Recipes.adaptSteamDynamoRecipe(backing, details);
         }
-        return adaptBoilerRecipe(backing, details, catId);
-    }
-
-    public static boolean adaptBoilerRecipe(Object backing, CoreModelRecipe.Details details, ResourceLocation catId) {
         return Recipes.adaptBoilerRecipe(backing, details, catId);
     }
 
@@ -139,7 +135,7 @@ public class CompatSteam implements CoreMods.Adapter {
     private static double steamRate(CoreModelNode node) {
         double steamRate = 0.0;
         for (var entry : node.calculateEffectiveOutputRates().entrySet()) {
-            if (entry.getKey().isFluid() && CompatThermal.isSteamFluid(entry.getKey().getId())) steamRate += entry.getValue();
+            if (entry.getKey().isFluid() && CompatThermal.isSteamFluid(entry.getKey().id)) steamRate += entry.getValue();
         }
         return steamRate;
     }
@@ -423,21 +419,21 @@ public class CompatSteam implements CoreMods.Adapter {
 
         /** The fuel energy behind the node, saved the first time it is needed. */
         private static double baseEnergyRF(CoreModelNode node, ResourceLocation catRef) {
-            double energyRF = node.getProperties().get(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
+            double energyRF = node.properties.get(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
             if (energyRF > 0) return energyRF;
             double totalSteam = 0.0;
-            for (CoreModelRecipe.Stack out : node.getOutputs()) {
-                if (out.isFluid()) totalSteam += out.getAmount();
+            for (CoreModelRecipe.Stack out : node.outputs) {
+                if (out.isFluid()) totalSteam += out.amount;
             }
             double steamRatio = getSteamRatio(catRef);
             energyRF = steamRatio > 0 ? (totalSteam / steamRatio) : 300000.0;
-            node.getProperties().set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, energyRF);
+            node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, energyRF);
             return energyRF;
         }
 
         private static void keepOnlyItemInputs(CoreModelNode node) {
             List<CoreModelRecipe.Stack> fuelInputs = new ArrayList<>();
-            for (CoreModelRecipe.Stack in : node.getInputs()) {
+            for (CoreModelRecipe.Stack in : node.inputs) {
                 if (!in.isFluid()) fuelInputs.add(in.copy());
             }
             node.clearInputs();
@@ -453,11 +449,11 @@ public class CompatSteam implements CoreMods.Adapter {
             String typeName = Character.toUpperCase(type.charAt(0)) + type.substring(1);
 
             if (isDynamoMode(node)) {
-                double energyRF = node.getProperties().get(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
+                double energyRF = node.properties.get(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
                 if (energyRF <= 0) {
                     energyRF = node.getBaseDurationTicks() * node.getBaseEUt();
                     if (energyRF <= 0) energyRF = 200.0 * 20.0;
-                    node.getProperties().set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, energyRF);
+                    node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, energyRF);
                 }
 
                 BoiledFluidResult boiled = getBoiledResult(WATER);
@@ -481,7 +477,7 @@ public class CompatSteam implements CoreMods.Adapter {
                 node.setBaseEUt(0.0);
                 node.setBaseDurationTicks(durationTicks);
                 node.setName(typeName + " Boiler");
-                node.setBaseSpec(CoreModelRecipe.Spec.of(node.getId(), node.getRecipeCategoryId(), durationTicks, 0.0, node.getInputs(), node.getOutputs()));
+                node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), durationTicks, 0.0, node.inputs, node.outputs));
             } else {
                 double energyRF = baseEnergyRF(node, catRef);
                 double basePowerRF = CompatThermal.Augments.getThermalDynamoBasePowerRF();
@@ -496,7 +492,7 @@ public class CompatSteam implements CoreMods.Adapter {
                 node.setBaseEUt(basePowerRF);
                 node.setBaseDurationTicks(durationTicks);
                 node.setName(typeName + " Dynamo");
-                node.setBaseSpec(CoreModelRecipe.Spec.of(node.getId(), node.getRecipeCategoryId(), durationTicks, basePowerRF, node.getInputs(), node.getOutputs()));
+                node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), durationTicks, basePowerRF, node.inputs, node.outputs));
             }
         }
 
@@ -511,13 +507,13 @@ public class CompatSteam implements CoreMods.Adapter {
             double totalInputFluid = totalBoiledFluid * boiled.waterToSteamRatio();
             double durationTicks = Math.max(1.0, totalBoiledFluid / getBaseSteamPerTick(catRef));
 
-            for (int i = 0; i < node.getInputs().size(); i++) {
-                CoreModelRecipe.Stack in = node.getInputs().get(i);
+            for (int i = 0; i < node.inputs.size(); i++) {
+                CoreModelRecipe.Stack in = node.inputs.get(i);
                 if (in.isFluid()) {
                     CoreModelRecipe.Stack updatedIn = CoreModelRecipe.Stack.fluid(selectedFluidId, getFluidDisplayName(selectedFluidId), totalInputFluid);
-                    updatedIn.setAlternatives(in.getAlternatives());
+                    updatedIn.setAlternatives(in.alternatives);
                     updatedIn.selectAlternative(selectedFluidId);
-                    node.getInputs().set(i, updatedIn);
+                    node.inputs.set(i, updatedIn);
                     break;
                 }
             }
@@ -525,7 +521,7 @@ public class CompatSteam implements CoreMods.Adapter {
             node.clearOutputs();
             node.addOutput(CoreModelRecipe.Stack.fluid(boiled.outputFluidId(), boiled.outputName(), totalBoiledFluid));
             node.setBaseDurationTicks(durationTicks);
-            node.setBaseSpec(CoreModelRecipe.Spec.of(node.getId(), node.getRecipeCategoryId(), durationTicks, node.getBaseEUt(), node.getInputs(), node.getOutputs()));
+            node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), durationTicks, node.getBaseEUt(), node.inputs, node.outputs));
         }
 
         /** "stirling_fuel", "dynamo_stirling", "stirling_boiler" and so on all become "stirling". */

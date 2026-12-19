@@ -47,23 +47,23 @@ public final class CoreLayout {
 
         public static Positions capture(CoreModelGraph graph) {
             Positions p = new Positions();
-            for (CoreModelNode n : graph.getNodes()) p.nodes.put(n.getId(), new double[]{n.getPosX(), n.getPosY()});
-            for (CoreModelBox.Note n : graph.getStickyNotes()) p.notes.put(n.getId(), new double[]{n.getPosX(), n.getPosY()});
-            for (CoreModelBox b : graph.getFrames()) p.boxes.put(b.getId(), new double[]{b.getPosX(), b.getPosY(), b.getWidth(), b.getHeight()});
+            for (CoreModelNode n : graph.getNodes()) p.nodes.put(n.id, new double[]{n.posX, n.posY});
+            for (CoreModelBox.Note n : graph.getStickyNotes()) p.notes.put(n.id, new double[]{n.posX, n.posY});
+            for (CoreModelBox b : graph.getFrames()) p.boxes.put(b.id, new double[]{b.posX, b.posY, b.width, b.height});
             return p;
         }
 
         public void restore(CoreModelGraph graph) {
             for (CoreModelNode n : graph.getNodes()) {
-                double[] v = nodes.get(n.getId());
+                double[] v = nodes.get(n.id);
                 if (v != null) n.setPos(v[0], v[1]);
             }
             for (CoreModelBox.Note n : graph.getStickyNotes()) {
-                double[] v = notes.get(n.getId());
+                double[] v = notes.get(n.id);
                 if (v != null) n.setPos(v[0], v[1]);
             }
             for (CoreModelBox b : graph.getFrames()) {
-                double[] v = boxes.get(b.getId());
+                double[] v = boxes.get(b.id);
                 if (v == null) continue;
                 b.setPos(v[0], v[1]);
                 b.setWidth(v[2]);
@@ -103,27 +103,27 @@ public final class CoreLayout {
         final CoreModelNode node;
 
         NodeItem(CoreModelNode node, double[] size) {
-            super(node.getPosX(), node.getPosY(), size[0], size[1]);
+            super(node.posX, node.posY, size[0], size[1]);
             this.node = node;
-            nodeIds.add(node.getId());
+            nodeIds.add(node.id);
         }
 
-        @Override void shift(double dx, double dy) { node.setPos(node.getPosX() + dx, node.getPosY() + dy); }
+        @Override void shift(double dx, double dy) { node.setPos(node.posX + dx, node.posY + dy); }
 
-        @Override boolean isInputPin() { return node.isBoundaryPin() && node.getInputs().isEmpty(); }
+        @Override boolean isInputPin() { return node.isBoundaryPin() && node.inputs.isEmpty(); }
 
-        @Override boolean isOutputPin() { return node.isBoundaryPin() && node.getOutputs().isEmpty(); }
+        @Override boolean isOutputPin() { return node.isBoundaryPin() && node.outputs.isEmpty(); }
     }
 
     private static final class NoteItem extends Item {
         final CoreModelBox.Note note;
 
         NoteItem(CoreModelBox.Note note) {
-            super(note.getPosX(), note.getPosY(), note.getWidth(), note.getHeight());
+            super(note.posX, note.posY, note.width, note.height);
             this.note = note;
         }
 
-        @Override void shift(double dx, double dy) { note.setPos(note.getPosX() + dx, note.getPosY() + dy); }
+        @Override void shift(double dx, double dy) { note.setPos(note.posX + dx, note.posY + dy); }
     }
 
     /** A box that moves with everything in it: shared, folded and compound boxes, and empty ones. */
@@ -132,12 +132,12 @@ public final class CoreLayout {
         final List<CoreModelNode> nodes = new ArrayList<>();
 
         RigidBox(CoreModelBox box) {
-            super(box.getPosX(), box.getPosY(), box.getWidth(), box.getHeight());
+            super(box.posX, box.posY, box.width, box.height);
         }
 
         @Override void shift(double dx, double dy) {
-            for (CoreModelBox b : boxes) b.setPos(b.getPosX() + dx, b.getPosY() + dy);
-            for (CoreModelNode n : nodes) n.setPos(n.getPosX() + dx, n.getPosY() + dy);
+            for (CoreModelBox b : boxes) b.setPos(b.posX + dx, b.posY + dy);
+            for (CoreModelNode n : nodes) n.setPos(n.posX + dx, n.posY + dy);
         }
     }
 
@@ -147,14 +147,14 @@ public final class CoreLayout {
         final List<Item> children;
 
         LayoutBox(CoreModelBox box, List<Item> children) {
-            super(box.getPosX(), box.getPosY(), box.getWidth(), box.getHeight());
+            super(box.posX, box.posY, box.width, box.height);
             this.box = box;
             this.children = children;
             for (Item c : children) nodeIds.addAll(c.nodeIds);
         }
 
         @Override void shift(double dx, double dy) {
-            box.setPos(box.getPosX() + dx, box.getPosY() + dy);
+            box.setPos(box.posX + dx, box.posY + dy);
             for (Item c : children) c.moveTo(c.x + dx, c.y + dy);
         }
     }
@@ -199,15 +199,15 @@ public final class CoreLayout {
 
             for (Map.Entry<CoreModelBox.Note, Object> e : noteFollows.entrySet()) {
                 double[] d = movedBy(before, e.getValue());
-                e.getKey().setPos(e.getKey().getPosX() + d[0], e.getKey().getPosY() + d[1]);
+                e.getKey().setPos(e.getKey().posX + d[0], e.getKey().posY + d[1]);
             }
         }
 
         // ------------------------------------------------ who belongs where
 
         private static boolean isRigid(CoreModelBox box) {
-            return box.isSharedMachineFrame() || box.isFolded() || box.isCompoundFrame()
-                    || box.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL;
+            return box.isSharedMachineFrame || box.isFolded() || box.isCompoundFrame
+                    || box.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL;
         }
 
         /** The smallest box around a point, or null. */
@@ -220,13 +220,13 @@ public final class CoreLayout {
         }
 
         private static double area(CoreModelBox box) {
-            return box.getWidth() * box.getHeight();
+            return box.width * box.height;
         }
 
         /** The smallest larger box around each box's centre is its parent. */
         private void findBoxParents() {
             for (CoreModelBox b : graph.getFrames()) {
-                double cx = b.getPosX() + b.getWidth() / 2, cy = b.getPosY() + b.getHeight() / 2;
+                double cx = b.posX + b.width / 2, cy = b.posY + b.height / 2;
                 CoreModelBox best = null;
                 for (CoreModelBox c : graph.getFrames()) {
                     if (c == b || area(c) <= area(b) || !c.isPointInside(cx, cy)) continue;
@@ -252,7 +252,7 @@ public final class CoreLayout {
             for (CoreModelNode n : graph.getNodes()) {
                 if (ownerOf.containsKey(n)) continue;
                 double[] s = sizeOf.apply(n);
-                CoreModelBox best = smallestBoxAt(n.getPosX() + s[0] / 2, n.getPosY() + s[1] / 2);
+                CoreModelBox best = smallestBoxAt(n.posX + s[0] / 2, n.posY + s[1] / 2);
                 if (best != null) ownerOf.put(n, movesWith.get(best));
             }
         }
@@ -263,25 +263,25 @@ public final class CoreLayout {
             double bestGap = NOTE_REACH;
             for (CoreModelNode n : graph.getNodes()) {
                 double[] s = sizeOf.apply(n);
-                double gx = Math.max(0, Math.max(n.getPosX() - (note.getPosX() + note.getWidth()), note.getPosX() - (n.getPosX() + s[0])));
-                double gy = Math.max(0, Math.max(n.getPosY() - (note.getPosY() + note.getHeight()), note.getPosY() - (n.getPosY() + s[1])));
+                double gx = Math.max(0, Math.max(n.posX - (note.posX + note.width), note.posX - (n.posX + s[0])));
+                double gy = Math.max(0, Math.max(n.posY - (note.posY + note.height), note.posY - (n.posY + s[1])));
                 double gap = Math.hypot(gx, gy);
                 if (gap <= bestGap) {
                     bestGap = gap;
                     nearest = n;
                 }
             }
-            return nearest != null ? nearest : smallestBoxAt(note.getPosX() + note.getWidth() / 2, note.getPosY() + note.getHeight() / 2);
+            return nearest != null ? nearest : smallestBoxAt(note.posX + note.width / 2, note.posY + note.height / 2);
         }
 
         private double[] movedBy(Positions before, Object anchor) {
             if (anchor instanceof CoreModelNode n) {
-                double[] old = before.nodes.get(n.getId());
-                return new double[]{n.getPosX() - old[0], n.getPosY() - old[1]};
+                double[] old = before.nodes.get(n.id);
+                return new double[]{n.posX - old[0], n.posY - old[1]};
             }
             CoreModelBox b = (CoreModelBox) anchor;
-            double[] old = before.boxes.get(b.getId());
-            return new double[]{b.getPosX() - old[0], b.getPosY() - old[1]};
+            double[] old = before.boxes.get(b.id);
+            return new double[]{b.posX - old[0], b.posY - old[1]};
         }
 
         /** The direct contents of a box, or of the page when {@code box} is null. Inner boxes are laid out first. */
@@ -305,7 +305,7 @@ public final class CoreLayout {
             for (Map.Entry<CoreModelNode, CoreModelBox> e : ownerOf.entrySet()) {
                 if (e.getValue() != box) continue;
                 item.nodes.add(e.getKey());
-                item.nodeIds.add(e.getKey().getId());
+                item.nodeIds.add(e.getKey().id);
             }
             return item;
         }
@@ -318,7 +318,7 @@ public final class CoreLayout {
                 return empty;
             }
             double pad = CoreModelBox.DEFAULT_PADDING;
-            double[] size = place(children, box.getPosX() + pad, box.getPosY() + pad + CoreModelBox.HEADER_HEIGHT);
+            double[] size = place(children, box.posX + pad, box.posY + pad + CoreModelBox.HEADER_HEIGHT);
             box.setWidth(size[0] + pad * 2);
             box.setHeight(size[1] + pad * 2 + CoreModelBox.HEADER_HEIGHT);
             return new LayoutBox(box, children);

@@ -85,7 +85,7 @@ public class ClientSearch {
     public static CoreModelRecipe.Searchable buildIndex(Object recipe) {
         if (recipe == null) return null;
         if (recipe instanceof ViewerJei.Wrapper<?> jrw) {
-            return ViewerJei.Indexer.buildIndex(jrw, ViewerJeiAdapter.getJeiRuntime());
+            return ViewerJei.Indexer.buildIndex(jrw, ViewerJeiAdapter.jeiRuntime);
         }
         String className = recipe.getClass().getName();
         if (CoreUtil.ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.ViewerEmi")) {
@@ -115,15 +115,15 @@ public class ClientSearch {
         }
 
         Set<ResourceLocation> templateInputIds = new HashSet<>();
-        for (CoreModelRecipe.Stack in : templateNode.getInputs()) {
-            if (in != null && in.getId() != null) templateInputIds.add(in.getId());
+        for (CoreModelRecipe.Stack in : templateNode.inputs) {
+            if (in != null && in.id != null) templateInputIds.add(in.id);
         }
 
         CoreModelRecipe.Searchable best = bestBySharedInputs(allRecipes, inputId, templateInputIds,
                 sr -> matchesCategoryOrWorkstation(sr.categoryId(), targetKeys));
         if (best != null) return best;
 
-        String nodeName = templateNode.getName() == null ? "" : templateNode.getName();
+        String nodeName = templateNode.name == null ? "" : templateNode.name;
         int paren = nodeName.indexOf(" (");
         String baseName = (paren >= 0 ? nodeName.substring(0, paren) : nodeName).toLowerCase(Locale.ROOT).trim();
         if (baseName.isEmpty()) return null;
@@ -302,7 +302,7 @@ public class ClientSearch {
         if (!ws.isEmpty()) return containsAny(ws, t, sp, un, cl);
         ResourceLocation catId = ResourceLocation.tryParse(recipe.modId() + ":" + recipe.categoryId());
         if (catId == null) return false;
-        var cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+        var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
         if (cap == null) return false;
         for (ResourceLocation wsId : cap.availableWorkstations()) {
             if (wsId != null && (containsAny(wsId.getPath().toLowerCase(Locale.ROOT), t, sp, un, "")
@@ -492,11 +492,11 @@ public class ClientSearch {
         private static final List<Runnable> ON_COMPLETE_CALLBACKS = Collections.synchronizedList(new ArrayList<>());
         private static final List<Runnable> FAVORITES_LISTENERS = new CopyOnWriteArrayList<>();
 
-        private static volatile boolean GLOBAL_CACHED = false;
-        private static volatile boolean IS_CACHING = false;
-        private static volatile long GLOBAL_VERSION = 0;
+        public static volatile boolean GLOBAL_CACHED = false;
+        public static volatile boolean IS_CACHING = false;
+        public static volatile long GLOBAL_VERSION = 0;
         private static volatile CoreModelRecipe.Fingerprint CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY;
-        private static volatile RecipeLoadingProgress CACHING_PROGRESS = progress(1, "");
+        public static volatile RecipeLoadingProgress CACHING_PROGRESS = progress(1, "");
 
         private Cache() {}
 
@@ -555,18 +555,6 @@ public class ClientSearch {
             GLOBAL_VERSION++;
         }
 
-        public static void invalidateCache() {
-            clearGlobalCache();
-        }
-
-        public static boolean isGlobalCached() {
-            return GLOBAL_CACHED;
-        }
-
-        public static long getGlobalVersion() {
-            return GLOBAL_VERSION;
-        }
-
         public static int getCachedRecipeCount() {
             return GLOBAL_RECIPES.size();
         }
@@ -575,14 +563,6 @@ public class ClientSearch {
             synchronized (GLOBAL_RECIPES) {
                 return new ArrayList<>(GLOBAL_RECIPES);
             }
-        }
-
-        public static RecipeLoadingProgress getCachingProgress() {
-            return CACHING_PROGRESS;
-        }
-
-        public static boolean isCaching() {
-            return IS_CACHING;
         }
 
         public static void ensureGlobalRecipesCachedAsync(Runnable onComplete) {
@@ -648,9 +628,9 @@ public class ClientSearch {
                     }
 
                     CACHING_PROGRESS = progress(3, "Baking Machine Capabilities Matrix");
-                    ClientSearchFilter.updateDiscoveredCategories(discoverCategories(tempList));
+                    ClientSearchFilter.LAST_DISCOVERED = discoverCategories(tempList);
                     try {
-                        CoreCatalogCapabilities.getInstance().bake(null);
+                        CoreCatalogCapabilities.INSTANCE.bake(null);
                     } catch (Throwable ignored) {}
                     CACHING_PROGRESS = progress(4, "Completed");
 
@@ -681,16 +661,8 @@ public class ClientSearch {
 
         private final AtomicInteger searchVersion = new AtomicInteger(0);
         private ScheduledFuture<?> pendingSearchTask = null;
-        private ResourceLocation currentContextualDefaultRecipeId = null;
-        private ParsedQuery currentParsedQuery = null;
-
-        public ResourceLocation getCurrentContextualDefaultRecipeId() {
-            return currentContextualDefaultRecipeId;
-        }
-
-        public ParsedQuery getCurrentParsedQuery() {
-            return currentParsedQuery;
-        }
+        public ResourceLocation currentContextualDefaultRecipeId = null;
+        public ParsedQuery currentParsedQuery = null;
 
         public void cancelPendingSearch() {
             if (pendingSearchTask != null) {
@@ -742,7 +714,7 @@ public class ClientSearch {
             this.currentParsedQuery = parsedQuery;
 
             List<CoreModelRecipe.Searchable> sourceList;
-            if (ClientTutorial.getInstance().isActive()) {
+            if (ClientTutorial.INSTANCE.active) {
                 sourceList = getTutorialDummyRecipes();
             } else {
                 sourceList = Cache.getGlobalRecipes();
@@ -752,15 +724,15 @@ public class ClientSearch {
                 }
             }
 
-            boolean hasContext = contextualWireTarget != null && contextualWireTarget.sourceStack != null;
-            CoreModelRecipe.Stack target = hasContext ? contextualWireTarget.sourceStack : null;
-            boolean wantProducers = hasContext && contextualWireTarget.sourceIsInput;
-            String targetIdPath = hasContext && target.getId() != null ? target.getId().getPath().toLowerCase(Locale.ROOT) : null;
+            boolean hasContext = contextualWireTarget != null && contextualWireTarget.sourceStack() != null;
+            CoreModelRecipe.Stack target = hasContext ? contextualWireTarget.sourceStack() : null;
+            boolean wantProducers = hasContext && contextualWireTarget.sourceIsInput();
+            String targetIdPath = hasContext && target.id != null ? target.id.getPath().toLowerCase(Locale.ROOT) : null;
             String targetName = hasContext && target.getDisplayName() != null ? target.getDisplayName().toLowerCase(Locale.ROOT) : null;
 
             ClientSearchFilter.Config filterConfig = ClientSearchFilter.Config.getInstance();
             boolean excludeCategories = !filterConfig.getExcludedCategories().isEmpty();
-            boolean supportedOnly = !filterConfig.isIncludeUnsupported();
+            boolean supportedOnly = !filterConfig.includeUnsupported;
             Set<ResourceLocation> fetchedFavorites = Cache.getFavoriteRecipeIds();
             Set<ResourceLocation> favoriteIds = fetchedFavorites != null ? fetchedFavorites : Collections.emptySet();
             boolean hasQuery = query != null && !query.trim().isEmpty();
@@ -828,7 +800,7 @@ public class ClientSearch {
 
         /** How well a recipe fits the wire being dragged: it must consume (or, for producers, make) the target. */
         private static int contextualScore(CoreModelRecipe.Searchable sr, CoreModelRecipe.Stack target, boolean wantProducers, String targetIdPath, String targetName) {
-            ResourceLocation targetId = target.getId();
+            ResourceLocation targetId = target.id;
             if (targetId != null && (wantProducers ? sr.hasExactOutput(targetId) : sr.hasExactInput(targetId))) return 100000;
             if (targetIdPath != null && (wantProducers ? sr.hasOutputPath(targetIdPath) : sr.hasInputPath(targetIdPath))) return 80000;
             if (targetName != null && (wantProducers ? sr.hasExactOutputName(targetName) : sr.hasExactInputName(targetName))) return 50000;
@@ -869,10 +841,10 @@ public class ClientSearch {
                         names.add(s.getDisplayName());
                         sb.append(s.getDisplayName().toLowerCase(Locale.ROOT)).append(' ');
                     }
-                    if (s.getId() != null) {
-                        ids.add(s.getId());
-                        sb.append(s.getId().toString().toLowerCase(Locale.ROOT)).append(' ')
-                                .append(s.getId().getPath().toLowerCase(Locale.ROOT)).append(' ');
+                    if (s.id != null) {
+                        ids.add(s.id);
+                        sb.append(s.id.toString().toLowerCase(Locale.ROOT)).append(' ')
+                                .append(s.id.getPath().toLowerCase(Locale.ROOT)).append(' ');
                     }
                 }
                 return new Side(ids.isEmpty() ? null : ids.toArray(new ResourceLocation[0]),
@@ -881,10 +853,10 @@ public class ClientSearch {
         }
 
         private static CoreModelRecipe.Searchable tutorialRecipe(CoreModelNode template, String categoryId, String categoryName) {
-            Side in = Side.of(template.getInputs());
-            Side out = Side.of(template.getOutputs());
+            Side in = Side.of(template.inputs);
+            Side out = Side.of(template.outputs);
             ResourceLocation recipeId = template.getRecipeCategoryId() != null ? template.getRecipeCategoryId() : template.getMachineIcon();
-            return new CoreModelRecipe.Searchable(template, recipeId, template.getName(), "gtceu", categoryId, categoryName,
+            return new CoreModelRecipe.Searchable(template, recipeId, template.name, "gtceu", categoryId, categoryName,
                     in.index(), out.index(), in.ids(), out.ids(), in.names(), out.names(), true);
         }
     }

@@ -69,7 +69,7 @@ public class CalcBoard {
         public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
             dispatcher.register(Commands.literal("gtcalcboard")
                     .then(Commands.literal("open").executes(ctx -> {
-                        ClientPrefs.getInstance().markWelcomeMessageSeen();
+                        ClientPrefs.INSTANCE.markWelcomeMessageSeen();
                         Minecraft mc = Minecraft.getInstance();
                         mc.tell(() -> ClientGuiScreen.openScreen(mc.screen));
                         return 1;
@@ -83,9 +83,9 @@ public class CalcBoard {
                 tell(mc, Component.literal("§e⚠ ").append(Component.translatable("gui.gtcalcboard.web.disabled_hint")));
                 return 0;
             }
-            var daemon = ClientWeb.getInstance();
-            if (!daemon.isRunning()) daemon.start();
-            if (!daemon.isRunning()) {
+            var daemon = ClientWeb.INSTANCE;
+            if (!daemon.running) daemon.start();
+            if (!daemon.running) {
                 tell(mc, Component.literal("§c⚠ ").append(Component.translatable("gui.gtcalcboard.web.bind_failed")));
                 return 0;
             }

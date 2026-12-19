@@ -73,12 +73,12 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     private static boolean isMagnetCategory(CoreCatalogAddon addon) {
-        return addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET);
+        return addon.category.equals(CoreCatalogAddon.Category.MAGNET);
     }
 
     /** A magnet by category, or any addon that has a magnetic force. */
     static boolean isMagnet(CoreCatalogAddon addon) {
-        return isMagnetCategory(addon) || addon.getMagneticForce() > 0;
+        return isMagnetCategory(addon) || addon.magneticForce > 0;
     }
 
     private static long magnetCount(CoreModelNode node) {
@@ -86,7 +86,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     private static int countOf(CoreModelNode node, CoreCatalogAddon addon) {
-        return (int) node.getAddons().stream().filter(a -> a.getId().equals(addon.getId())).count();
+        return (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count();
     }
 
     @Override
@@ -129,20 +129,20 @@ public class CompatNewAge implements CoreMods.Adapter {
                     node.getAddons().removeIf(CompatNewAge::isMagnet);
                     addCopies(node, addon, MAX_MAGNETS);
                 } else {
-                    node.getAddons().removeIf(a -> a.getId().equals(addon.getId()));
+                    node.getAddons().removeIf(a -> a.id.equals(addon.id));
                 }
             } else if (totalMagnets < MAX_MAGNETS) {
                 node.addAddon(addon.copy());
             } else if (targetCount < MAX_MAGNETS) {
                 for (CoreCatalogAddon existing : new ArrayList<>(node.getAddons())) {
-                    if (isMagnet(existing) && !existing.getId().equals(addon.getId())) {
-                        node.removeSingleAddon(existing.getId());
+                    if (isMagnet(existing) && !existing.id.equals(addon.id)) {
+                        node.removeSingleAddon(existing.id);
                         node.addAddon(addon.copy());
                         break;
                     }
                 }
             } else {
-                node.removeSingleAddon(addon.getId());
+                node.removeSingleAddon(addon.id);
             }
         }
         syncGeneratorCoilInput(node);
@@ -158,28 +158,28 @@ public class CompatNewAge implements CoreMods.Adapter {
     public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return;
         if (isMagnetCategory(addon)) {
-            node.removeSingleAddon(addon.getId());
+            node.removeSingleAddon(addon.id);
         } else {
-            node.removeAddon(addon.getId());
+            node.removeAddon(addon.id);
         }
         syncGeneratorCoilInput(node);
     }
 
     @Override
     public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
-        return addon != null && isMagnet(addon) ? String.format("⚡ %dx", addon.getMagneticForce()) : "";
+        return addon != null && isMagnet(addon) ? String.format("⚡ %dx", addon.magneticForce) : "";
     }
 
     @Override
     public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
         if (addon == null) return "";
-        return isMagnet(addon) ? String.format("Magnetic Force: %dx", addon.getMagneticForce()) : addon.getName();
+        return isMagnet(addon) ? String.format("Magnetic Force: %dx", addon.magneticForce) : addon.getName();
     }
 
     @Override
     public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
         if (addon == null || tooltip == null) return;
-        tooltip.add(Component.literal("§6⚡ ").append(Component.translatable("gui.gtcalcboard.addon.magnetic_force", addon.getMagneticForce())));
+        tooltip.add(Component.literal("§6⚡ ").append(Component.translatable("gui.gtcalcboard.addon.magnetic_force", addon.magneticForce)));
 
         long totalMagnets = magnetCount(node);
         int targetCount = countOf(node, addon);
@@ -211,7 +211,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     static int calculateTotalMagnetStrength(CoreModelNode node) {
-        return node.getAddons().stream().filter(CompatNewAge::isMagnet).mapToInt(CoreCatalogAddon::getMagneticForce).sum();
+        return node.getAddons().stream().filter(CompatNewAge::isMagnet).mapToInt(a -> a.magneticForce).sum();
     }
 
     /** SU a generator coil takes: (24 + total magnet force) x RPM. */
@@ -220,10 +220,10 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     private static void syncGeneratorCoilInput(CoreModelNode node) {
-        if (!node.getInputs().isEmpty() && node.getInputs().get(0).isStressUnit()) {
+        if (!node.inputs.isEmpty() && node.inputs.get(0).isStressUnit()) {
             double req = calculateGeneratorCoilSuRequired(node);
-            if (Math.abs(node.getInputs().get(0).getAmount() - req) > 1e-6) {
-                node.getInputs().set(0, CoreModelRecipe.Stack.stressUnit(req));
+            if (Math.abs(node.inputs.get(0).amount - req) > 1e-6) {
+                node.inputs.set(0, CoreModelRecipe.Stack.stressUnit(req));
             }
         }
     }
@@ -237,7 +237,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     /** The SU input of a generator coil follows its magnets and RPM, scaled like the default rate. */
     private static double coilSuRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate, boolean singleMachine) {
         if (node == null || stack == null || !isInput || !stack.isStressUnit() || !isGeneratorCoil(node)) return defaultRate;
-        double baseAmount = stack.getAmount();
+        double baseAmount = stack.amount;
         double scale = baseAmount > 0.0001 ? defaultRate / baseAmount
                 : singleMachine ? node.getTotalParallel() : node.getMachineCount() * node.getTotalParallel() * node.getEfficiency();
         return calculateGeneratorCoilSuRequired(node) * scale;
@@ -277,7 +277,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         if (node == null) return "";
         String sign = node.isGenerator() ? "+" : "-";
         if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
-            double effectivePower = node.getSingleMachineEUt() * node.getMachineCount() * node.getEfficiency();
+            double effectivePower = node.role.getSingleMachinePower() * node.getMachineCount() * node.getEfficiency();
             return String.format(Locale.ROOT, "%s%,.2f FE/t", sign, effectivePower);
         }
         double speedFactor = node.isGenerator() ? 1.0 : Math.max(0.01, node.getRpm() / 32.0);
@@ -291,7 +291,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         if (node == null) return lines;
         boolean gen = node.isGenerator();
         if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
-            double singlePower = node.getSingleMachineEUt();
+            double singlePower = node.role.getSingleMachinePower();
             lines.add(Component.literal("§e⚡ ").append(Component.translatable(gen ? "gui.gtcalcboard.single_gen" : "gui.gtcalcboard.single_power")));
             lines.add(line("§7", gen ? "generation" : "consumption",
                     String.format(Locale.ROOT, "%,.2f", singlePower), String.format(Locale.ROOT, "%,.2f", singlePower / 4.0)));
@@ -301,7 +301,7 @@ public class CompatNewAge implements CoreMods.Adapter {
             lines.add(line("§7", gen ? "total_capacity" : "total_stress_impact", totSU));
             lines.add(line("§7", "rotation_speed", node.getRpm()));
         }
-        lines.add(Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
+        lines.add(Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
         return lines;
     }
 
@@ -331,7 +331,7 @@ public class CompatNewAge implements CoreMods.Adapter {
 
         public static void discoverMagnets(List<CoreCatalogAddon> collector) {
             Set<String> seenIds = new HashSet<>();
-            for (CoreCatalogAddon existing : collector) seenIds.add(existing.getId());
+            for (CoreCatalogAddon existing : collector) seenIds.add(existing.id);
             try {
                 TagKey<Item> magnetTag = TagKey.create(Registries.ITEM, ResourceLocation.tryParse("create_new_age:magnet"));
                 TagKey<Block> customMagnetTag = TagKey.create(Registries.BLOCK, ResourceLocation.tryParse("create_new_age:custom_magnet"));
@@ -352,7 +352,7 @@ public class CompatNewAge implements CoreMods.Adapter {
                     if (name.isEmpty() || name.startsWith("item.") || name.startsWith("block.")) name = formatDisplayName(id.getPath());
                     MagnetAddon addon = new MagnetAddon(id.toString(), name, "", id, force);
                     addon.setItemStackSample(stack);
-                    addon.setDiscoverySource("create_new_age:magnet_spec");
+                    addon.discoverySource = "create_new_age:magnet_spec";
                     collector.add(addon);
                     seenIds.add(id.toString());
                 }
@@ -525,27 +525,27 @@ public class CompatNewAge implements CoreMods.Adapter {
 
         public MagnetAddon(String id, String name, String description, ResourceLocation itemIcon, int magneticForce) {
             super(id, name, CoreCatalogAddon.Category.MAGNET, description, itemIcon);
-            setModId("create_new_age");
-            setMagneticForce(magneticForce);
+            modId = "create_new_age";
+            this.magneticForce = magneticForce;
             setEutMultiplier(Math.max(1.0, (double) magneticForce));
         }
 
         @Override
         public CoreCatalogAddon forMachine(CoreModelNode node) {
-            MagnetAddon cp = new MagnetAddon(getId(), getName(), getRawDescription(), getItemIcon(), getMagneticForce());
-            cp.setModId(getModId());
+            MagnetAddon cp = new MagnetAddon(id, getName(), description, itemIcon, magneticForce);
+            cp.modId = getModId();
             cp.setItemStackSample(getItemStackSample() != null ? getItemStackSample().copy() : null);
-            cp.setDiscoverySource(getDiscoverySource());
+            cp.discoverySource = discoverySource;
             return cp;
         }
 
         @Override
         public CoreCatalogAddon copy() {
             CoreCatalogAddon cp = forMachine((CoreModelNode) null);
-            cp.setDurationMultiplier(getDurationMultiplier());
-            cp.setEutMultiplier(getEutMultiplier());
-            cp.setParallelMultiplier(getParallelMultiplier());
-            cp.setPowerConstant(isPowerConstant());
+            cp.setDurationMultiplier(durationMultiplier);
+            cp.setEutMultiplier(eutMultiplier);
+            cp.setParallelMultiplier(parallelMultiplier);
+            cp.powerConstant = powerConstant;
             return cp;
         }
     }

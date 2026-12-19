@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 
 /** Create: Diesel Generators: diesel engines, distillation and basin fermenting. */
-public class CompatDiesel extends CompatKinetic {
+public class CompatDiesel extends Compat.KineticAdapter {
 
     public static final String MOD_ID = "createdieselgenerators";
 
@@ -71,7 +71,7 @@ public class CompatDiesel extends CompatKinetic {
         if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) {
             return new ArrayList<>(List.of(
                     Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()),
-                    Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))));
+                    Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))));
         }
         return super.buildEnergyTooltip(node);
     }
@@ -159,7 +159,7 @@ public class CompatDiesel extends CompatKinetic {
             var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             if (server != null) return server.registryAccess();
             try {
-                var provider = CoreCatalogCrawler.getLevelRecipeProvider();
+                var provider = CoreCatalogCrawler.levelRecipeProvider;
                 if (provider != null) return provider.getRegistryAccess();
             } catch (Throwable ignored) {}
             return null;
@@ -209,7 +209,7 @@ public class CompatDiesel extends CompatKinetic {
             node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
             node.setGenerator(true);
             node.setRpm(spec.rpm());
-            node.getProperties().set(CompatCreate.Properties.BASE_GENERATOR_RPM, spec.rpm());
+            node.properties.set(CompatCreate.Properties.BASE_GENERATOR_RPM, spec.rpm());
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(CAT_DIESEL_COMBUSTION);
             node.addOutput(CoreModelRecipe.Stack.stressUnit(spec.totalSu()));

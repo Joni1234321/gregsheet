@@ -13,14 +13,14 @@ public final class CoreSolverModules {
         if (page == null) return 0;
         int depth = 0;
         Set<String> visited = new HashSet<>();
-        visited.add(page.getId());
-        String curParentId = page.getParentPageId();
+        visited.add(page.id);
+        String curParentId = page.parentPageId;
         while (curParentId != null && !curParentId.isEmpty() && !visited.contains(curParentId)) {
             visited.add(curParentId);
             depth++;
             CoreStoragePages.Page parent = com.gtceu.calcboard.CoreStorage.PageRegistry.resolvePage(curParentId);
             if (parent != null) {
-                curParentId = parent.getParentPageId();
+                curParentId = parent.parentPageId;
             } else {
                 break;
             }
@@ -56,7 +56,7 @@ public final class CoreSolverModules {
         List<CoreModelNode> selectedNodes = new ArrayList<>();
         if (targetNodeIds != null && !targetNodeIds.isEmpty()) {
             for (CoreModelNode n : graph.getNodes()) {
-                if (targetNodeIds.contains(n.getId())) {
+                if (targetNodeIds.contains(n.id)) {
                     selectedNodes.add(n);
                 }
             }
@@ -66,13 +66,13 @@ public final class CoreSolverModules {
 
         if (selectedNodes.isEmpty()) return null;
 
-        CoreSolver.computeSummary(graph);
+        CoreSolverSummary.computeSummary(graph);
 
         Set<String> selectedIdSet = new HashSet<>();
-        for (CoreModelNode n : selectedNodes) selectedIdSet.add(n.getId());
+        for (CoreModelNode n : selectedNodes) selectedIdSet.add(n.id);
 
         CoreModelGraph subGraph = buildSubGraph(selectedNodes, graph.getConnections(), selectedIdSet);
-        CoreSolverSummary.Balance summary = CoreSolver.computeSummaryPreservingEfficiencies(subGraph);
+        CoreSolverSummary.Balance summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(subGraph);
 
         CoreModelNode moduleNode = createModuleNode(selectedNodes, summary, moduleName, subGraph);
         transferFramesAndNotes(graph, subGraph, primaryFrame, selectedNodes, selectedIdSet);
@@ -82,10 +82,10 @@ public final class CoreSolverModules {
 
         String subPageId = UUID.randomUUID().toString();
         String subPageTitle = moduleName != null && !moduleName.trim().isEmpty() ? moduleName.trim() : "Compound Module";
-        String parentId = parentPage != null ? parentPage.getId() : "";
+        String parentId = parentPage != null ? parentPage.id : "";
 
         moduleNode.setSubPageId(subPageId);
-        com.gtceu.calcboard.CoreStorage.PageRegistry.addModuleSubPage(subPageId, subPageTitle, subGraph, parentId, moduleNode.getId());
+        com.gtceu.calcboard.CoreStorage.PageRegistry.addModuleSubPage(subPageId, subPageTitle, subGraph, parentId, moduleNode.id);
 
         updateGraphWithModule(graph, selectedNodes, moduleNode, externalEdges);
         return moduleNode;
@@ -99,7 +99,7 @@ public final class CoreSolverModules {
 
         List<CoreModelNode> selectedNodes = new ArrayList<>();
         for (CoreModelNode n : graph.getNodes()) {
-            if (targetNodeIds.contains(n.getId())) {
+            if (targetNodeIds.contains(n.id)) {
                 selectedNodes.add(n);
             }
         }
@@ -107,11 +107,11 @@ public final class CoreSolverModules {
             return null;
         }
 
-        CoreSolver.computeSummary(graph);
+        CoreSolverSummary.computeSummary(graph);
 
         Set<String> selectedIdSet = new HashSet<>(targetNodeIds);
         CoreModelGraph subGraph = buildSubGraph(selectedNodes, graph.getConnections(), selectedIdSet);
-        CoreSolverSummary.Balance summary = CoreSolver.computeSummaryPreservingEfficiencies(subGraph);
+        CoreSolverSummary.Balance summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(subGraph);
 
         CoreModelNode moduleNode = createModuleNode(selectedNodes, summary, moduleName, subGraph);
 
@@ -140,8 +140,8 @@ public final class CoreSolverModules {
     private static CoreModelNode createModuleNode(List<CoreModelNode> selectedNodes, CoreSolverSummary.Balance summary, String moduleName, CoreModelGraph subGraph) {
         double sumX = 0, sumY = 0;
         for (CoreModelNode n : selectedNodes) {
-            sumX += n.getPosX();
-            sumY += n.getPosY();
+            sumX += n.posX;
+            sumY += n.posY;
         }
         double centerX = sumX / selectedNodes.size();
         double centerY = sumY / selectedNodes.size();
@@ -213,10 +213,10 @@ public final class CoreSolverModules {
     }
 
     private static boolean isFrameStrictlyInside(CoreModelBox inner, CoreModelBox outer) {
-        return inner.getPosX() >= outer.getPosX() - 5
-                && inner.getPosY() >= outer.getPosY() - 5
-                && inner.getPosX() + inner.getWidth() <= outer.getPosX() + outer.getWidth() + 5
-                && inner.getPosY() + inner.getHeight() <= outer.getPosY() + outer.getHeight() + 5;
+        return inner.posX >= outer.posX - 5
+                && inner.posY >= outer.posY - 5
+                && inner.posX + inner.width <= outer.posX + outer.width + 5
+                && inner.posY + inner.height <= outer.posY + outer.height + 5;
     }
 
     private static List<CoreModelBox> findCandidateFrames(CoreModelGraph graph, Set<String> selectedIdSet) {
@@ -232,7 +232,7 @@ public final class CoreSolverModules {
 
     private static boolean isAllEnclosedNodesSelected(List<CoreModelNode> enclosed, Set<String> selectedIdSet) {
         for (CoreModelNode n : enclosed) {
-            if (!selectedIdSet.contains(n.getId())) {
+            if (!selectedIdSet.contains(n.id)) {
                 return false;
             }
         }
@@ -243,7 +243,7 @@ public final class CoreSolverModules {
         CoreModelBox tightest = null;
         double minArea = Double.MAX_VALUE;
         for (CoreModelBox f : frames) {
-            double area = f.getWidth() * f.getHeight();
+            double area = f.width * f.height;
             if (area < minArea) {
                 minArea = area;
                 tightest = f;
@@ -257,15 +257,15 @@ public final class CoreSolverModules {
         double selMinX = Double.MAX_VALUE, selMinY = Double.MAX_VALUE;
         double selMaxX = -Double.MAX_VALUE, selMaxY = -Double.MAX_VALUE;
         for (CoreModelNode n : selectedNodes) {
-            selMinX = Math.min(selMinX, n.getPosX());
-            selMinY = Math.min(selMinY, n.getPosY());
-            selMaxX = Math.max(selMaxX, n.getPosX() + n.getCardWidth());
-            selMaxY = Math.max(selMaxY, n.getPosY() + n.getDisplayHeight());
+            selMinX = Math.min(selMinX, n.posX);
+            selMinY = Math.min(selMinY, n.posY);
+            selMaxX = Math.max(selMaxX, n.posX + n.getCardWidth());
+            selMaxY = Math.max(selMaxY, n.posY + n.getDisplayHeight());
         }
         for (CoreModelBox.Note note : graph.getStickyNotes()) {
-            if (note.getPosX() >= selMinX - 10 && note.getPosY() >= selMinY - 10
-                    && note.getPosX() + note.getWidth() <= selMaxX + 10
-                    && note.getPosY() + note.getHeight() <= selMaxY + 10) {
+            if (note.posX >= selMinX - 10 && note.posY >= selMinY - 10
+                    && note.posX + note.width <= selMaxX + 10
+                    && note.posY + note.height <= selMaxY + 10) {
                 notes.add(note);
             }
         }
@@ -284,10 +284,10 @@ public final class CoreSolverModules {
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE;
         double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
         for (CoreModelNode n : selectedNodes) {
-            minX = Math.min(minX, n.getPosX());
-            minY = Math.min(minY, n.getPosY());
-            maxX = Math.max(maxX, n.getPosX() + n.getCardWidth());
-            maxY = Math.max(maxY, n.getPosY() + n.getDisplayHeight());
+            minX = Math.min(minX, n.posX);
+            minY = Math.min(minY, n.posY);
+            maxX = Math.max(maxX, n.posX + n.getCardWidth());
+            maxY = Math.max(maxY, n.posY + n.getDisplayHeight());
         }
         if (minX == Double.MAX_VALUE) {
             minX = 0; minY = 0; maxX = 200; maxY = 200;
@@ -343,14 +343,14 @@ public final class CoreSolverModules {
         int modulePortIdx;
         if (!inPortMap.containsKey(key)) {
             CoreModelNode targetNode = graph.findNodeById(edge.toNodeId());
-            if (targetNode == null || edge.inputIndex() >= targetNode.getInputs().size()) {
+            if (targetNode == null || edge.inputIndex() >= targetNode.inputs.size()) {
                 return;
             }
             modulePortIdx = createModuleInputPortAndPin(graph, subGraph, moduleNode, targetNode, edge, inPortMap, key, minX, minY);
         } else {
             modulePortIdx = inPortMap.get(key);
         }
-        externalEdges.add(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), moduleNode.getId(), modulePortIdx, edge.fixedFlowLimit(), edge.priority()));
+        externalEdges.add(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), moduleNode.id, modulePortIdx, edge.fixedFlowLimit(), edge.priority()));
     }
 
     private static int createModuleInputPortAndPin(
@@ -364,12 +364,12 @@ public final class CoreSolverModules {
             double minX,
             double minY
     ) {
-        CoreModelRecipe.Stack orig = targetNode.getInputs().get(edge.inputIndex());
+        CoreModelRecipe.Stack orig = targetNode.inputs.get(edge.inputIndex());
         double reqRate = determineIncomingBoundaryRate(graph, subGraph, targetNode, edge);
         CoreModelRecipe.Stack portStack = orig.isFluid()
-                ? CoreModelRecipe.Stack.fluid(orig.getId(), orig.getDisplayName(), reqRate, 1.0)
-                : CoreModelRecipe.Stack.item(orig.getId(), orig.getDisplayName(), reqRate, 1.0);
-        int modulePortIdx = moduleNode.getInputs().size();
+                ? CoreModelRecipe.Stack.fluid(orig.id, orig.getDisplayName(), reqRate, 1.0)
+                : CoreModelRecipe.Stack.item(orig.id, orig.getDisplayName(), reqRate, 1.0);
+        int modulePortIdx = moduleNode.inputs.size();
         moduleNode.addInput(portStack);
         moduleNode.getModuleInputOrigins().add(new ArrayList<>(List.of(
                 new CoreModelNode.PortOrigin(edge.toNodeId(), edge.inputIndex())
@@ -379,8 +379,8 @@ public final class CoreSolverModules {
         CoreModelPorts.ModuleInput inPin = new CoreModelPorts.ModuleInput(UUID.randomUUID().toString(), orig.getDisplayName(), portStack.copy());
         inPin.setPos(minX - 80, minY + modulePortIdx * 48);
         subGraph.addNode(inPin);
-        subGraph.addConnection(new CoreModelGraph.ConnectionEdge(inPin.getId(), 0, edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority()));
-        moduleNode.getInputPinNodeIds().add(inPin.getId());
+        subGraph.addConnection(new CoreModelGraph.ConnectionEdge(inPin.id, 0, edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority()));
+        moduleNode.getInputPinNodeIds().add(inPin.id);
         return modulePortIdx;
     }
 
@@ -388,10 +388,10 @@ public final class CoreSolverModules {
         if (edge.fixedFlowLimit() > 0.0) {
             return edge.fixedFlowLimit();
         }
-        if (targetNode.isReroute()) {
-            return CoreSolverLinear.Matrix.getEdgeAllocatedFlow(graph, edge, null);
+        if (targetNode.isJunction()) {
+            return CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, null);
         }
-        var stats = CoreSolver.getInputPortStats(subGraph, targetNode, edge.inputIndex());
+        var stats = CoreSolverSummary.getInputPortStats(subGraph, targetNode, edge.inputIndex());
         double suppliedInternally = stats != null ? stats.connectedRate() : 0.0;
         double totalDemand = targetNode.getInputSlotRate(edge.inputIndex(), false);
         return Math.max(0.0, totalDemand - suppliedInternally);
@@ -429,14 +429,14 @@ public final class CoreSolverModules {
         int modulePortIdx;
         if (!outPortMap.containsKey(key)) {
             CoreModelNode sourceNode = graph.findNodeById(edge.fromNodeId());
-            if (sourceNode == null || edge.outputIndex() >= sourceNode.getOutputs().size()) {
+            if (sourceNode == null || edge.outputIndex() >= sourceNode.outputs.size()) {
                 return;
             }
             modulePortIdx = createModuleOutputPortAndPin(graph, subGraph, moduleNode, sourceNode, edge, outPortMap, key, maxX, minY);
         } else {
             modulePortIdx = outPortMap.get(key);
         }
-        externalEdges.add(new CoreModelGraph.ConnectionEdge(moduleNode.getId(), modulePortIdx, edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority()));
+        externalEdges.add(new CoreModelGraph.ConnectionEdge(moduleNode.id, modulePortIdx, edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority()));
     }
 
     private static int createModuleOutputPortAndPin(
@@ -450,12 +450,12 @@ public final class CoreSolverModules {
             double maxX,
             double minY
     ) {
-        CoreModelRecipe.Stack orig = sourceNode.getOutputs().get(edge.outputIndex());
+        CoreModelRecipe.Stack orig = sourceNode.outputs.get(edge.outputIndex());
         double prodRate = determineOutgoingBoundaryRate(graph, subGraph, sourceNode, edge);
         CoreModelRecipe.Stack portStack = orig.isFluid()
-                ? CoreModelRecipe.Stack.fluid(orig.getId(), orig.getDisplayName(), prodRate, 1.0)
-                : CoreModelRecipe.Stack.item(orig.getId(), orig.getDisplayName(), prodRate, 1.0);
-        int modulePortIdx = moduleNode.getOutputs().size();
+                ? CoreModelRecipe.Stack.fluid(orig.id, orig.getDisplayName(), prodRate, 1.0)
+                : CoreModelRecipe.Stack.item(orig.id, orig.getDisplayName(), prodRate, 1.0);
+        int modulePortIdx = moduleNode.outputs.size();
         moduleNode.addOutput(portStack);
         moduleNode.getModuleOutputOrigins().add(new ArrayList<>(List.of(
                 new CoreModelNode.PortOrigin(edge.fromNodeId(), edge.outputIndex())
@@ -465,8 +465,8 @@ public final class CoreSolverModules {
         CoreModelPorts.ModuleOutput outPin = new CoreModelPorts.ModuleOutput(UUID.randomUUID().toString(), orig.getDisplayName(), portStack.copy());
         outPin.setPos(maxX + 48, minY + modulePortIdx * 48);
         subGraph.addNode(outPin);
-        subGraph.addConnection(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), outPin.getId(), 0, edge.fixedFlowLimit(), edge.priority()));
-        moduleNode.getOutputPinNodeIds().add(outPin.getId());
+        subGraph.addConnection(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), outPin.id, 0, edge.fixedFlowLimit(), edge.priority()));
+        moduleNode.getOutputPinNodeIds().add(outPin.id);
         return modulePortIdx;
     }
 
@@ -474,10 +474,10 @@ public final class CoreSolverModules {
         if (edge.fixedFlowLimit() > 0.0) {
             return edge.fixedFlowLimit();
         }
-        if (sourceNode.isReroute()) {
-            return CoreSolverLinear.Matrix.getEdgeAllocatedFlow(graph, edge, null);
+        if (sourceNode.isJunction()) {
+            return CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, null);
         }
-        var stats = CoreSolver.getOutputPortStats(subGraph, sourceNode, edge.outputIndex());
+        var stats = CoreSolverSummary.getOutputPortStats(subGraph, sourceNode, edge.outputIndex());
         double demandedInternally = stats != null ? stats.connectedRate() : 0.0;
         double totalProduction = sourceNode.getOutputSlotRate(edge.outputIndex(), false);
         return Math.max(0.0, totalProduction - demandedInternally);
@@ -494,20 +494,20 @@ public final class CoreSolverModules {
         Map<CoreModelRecipe.Stack, List<CoreModelNode.PortOrigin>> originsMap = new LinkedHashMap<>();
 
         for (CoreModelNode sn : selectedNodes) {
-            if (sn.isReroute()) continue;
-            for (int pInIdx = 0; pInIdx < sn.getInputs().size(); pInIdx++) {
-                PortKey key = new PortKey(sn.getId(), pInIdx);
+            if (sn.isJunction()) continue;
+            for (int pInIdx = 0; pInIdx < sn.inputs.size(); pInIdx++) {
+                PortKey key = new PortKey(sn.id, pInIdx);
                 if (inPortMap.containsKey(key)) continue;
 
-                CoreModelRecipe.Stack orig = sn.getInputs().get(pInIdx);
+                CoreModelRecipe.Stack orig = sn.inputs.get(pInIdx);
                 double req = sn.getInputSlotRate(pInIdx, false);
-                var stats = CoreSolver.getInputPortStats(subGraph, sn, pInIdx);
+                var stats = CoreSolverSummary.getInputPortStats(subGraph, sn, pInIdx);
                 double suppliedInternally = stats != null ? stats.connectedRate() : 0.0;
                 double remainingDemand = Math.max(0.0, req - suppliedInternally);
 
                 if (remainingDemand > 0.0001) {
                     unallocatedDemandMap.merge(orig, remainingDemand, Double::sum);
-                    originsMap.computeIfAbsent(orig, k -> new ArrayList<>()).add(new CoreModelNode.PortOrigin(sn.getId(), pInIdx));
+                    originsMap.computeIfAbsent(orig, k -> new ArrayList<>()).add(new CoreModelNode.PortOrigin(sn.id, pInIdx));
                 }
             }
         }
@@ -518,9 +518,9 @@ public final class CoreSolverModules {
             List<CoreModelNode.PortOrigin> origins = originsMap.getOrDefault(original, Collections.emptyList());
 
             CoreModelRecipe.Stack netIn = original.isFluid()
-                    ? CoreModelRecipe.Stack.fluid(original.getId(), original.getDisplayName(), ratePerSec, 1.0)
-                    : CoreModelRecipe.Stack.item(original.getId(), original.getDisplayName(), ratePerSec, 1.0);
-            int modulePortIdx = moduleNode.getInputs().size();
+                    ? CoreModelRecipe.Stack.fluid(original.id, original.getDisplayName(), ratePerSec, 1.0)
+                    : CoreModelRecipe.Stack.item(original.id, original.getDisplayName(), ratePerSec, 1.0);
+            int modulePortIdx = moduleNode.inputs.size();
             moduleNode.addInput(netIn);
             moduleNode.getModuleInputOrigins().add(origins);
 
@@ -528,9 +528,9 @@ public final class CoreSolverModules {
             inPin.setPos(minX - 80, minY + modulePortIdx * 48);
             subGraph.addNode(inPin);
             for (CoreModelNode.PortOrigin orig : origins) {
-                subGraph.addConnection(new CoreModelGraph.ConnectionEdge(inPin.getId(), 0, orig.internalNodeId(), orig.internalPortIndex(), 0.0, 0));
+                subGraph.addConnection(new CoreModelGraph.ConnectionEdge(inPin.id, 0, orig.internalNodeId(), orig.internalPortIndex(), 0.0, 0));
             }
-            moduleNode.getInputPinNodeIds().add(inPin.getId());
+            moduleNode.getInputPinNodeIds().add(inPin.id);
         }
     }
 
@@ -545,21 +545,21 @@ public final class CoreSolverModules {
         Map<CoreModelRecipe.Stack, List<CoreModelNode.PortOrigin>> originsMap = new LinkedHashMap<>();
 
         for (CoreModelNode sn : selectedNodes) {
-            if (sn.isReroute()) continue;
-            for (int pOutIdx = 0; pOutIdx < sn.getOutputs().size(); pOutIdx++) {
-                PortKey key = new PortKey(sn.getId(), pOutIdx);
+            if (sn.isJunction()) continue;
+            for (int pOutIdx = 0; pOutIdx < sn.outputs.size(); pOutIdx++) {
+                PortKey key = new PortKey(sn.id, pOutIdx);
                 if (outPortMap.containsKey(key)) continue;
-                if (sn.isOutputPortVoided(pOutIdx)) continue;
+                if (sn.portVisibility.isOutputPortVoided(pOutIdx)) continue;
 
-                CoreModelRecipe.Stack orig = sn.getOutputs().get(pOutIdx);
+                CoreModelRecipe.Stack orig = sn.outputs.get(pOutIdx);
                 double prod = sn.getOutputSlotRate(pOutIdx, false);
-                var stats = CoreSolver.getOutputPortStats(subGraph, sn, pOutIdx);
+                var stats = CoreSolverSummary.getOutputPortStats(subGraph, sn, pOutIdx);
                 double demandedInternally = stats != null ? stats.connectedRate() : 0.0;
                 double remainingSurplus = Math.max(0.0, prod - demandedInternally);
 
                 if (remainingSurplus > 0.0001) {
                     unallocatedSurplusMap.merge(orig, remainingSurplus, Double::sum);
-                    originsMap.computeIfAbsent(orig, k -> new ArrayList<>()).add(new CoreModelNode.PortOrigin(sn.getId(), pOutIdx));
+                    originsMap.computeIfAbsent(orig, k -> new ArrayList<>()).add(new CoreModelNode.PortOrigin(sn.id, pOutIdx));
                 }
             }
         }
@@ -570,9 +570,9 @@ public final class CoreSolverModules {
             List<CoreModelNode.PortOrigin> origins = originsMap.getOrDefault(original, Collections.emptyList());
 
             CoreModelRecipe.Stack netOut = original.isFluid()
-                    ? CoreModelRecipe.Stack.fluid(original.getId(), original.getDisplayName(), ratePerSec, 1.0)
-                    : CoreModelRecipe.Stack.item(original.getId(), original.getDisplayName(), ratePerSec, 1.0);
-            int modulePortIdx = moduleNode.getOutputs().size();
+                    ? CoreModelRecipe.Stack.fluid(original.id, original.getDisplayName(), ratePerSec, 1.0)
+                    : CoreModelRecipe.Stack.item(original.id, original.getDisplayName(), ratePerSec, 1.0);
+            int modulePortIdx = moduleNode.outputs.size();
             moduleNode.addOutput(netOut);
             moduleNode.getModuleOutputOrigins().add(origins);
 
@@ -580,9 +580,9 @@ public final class CoreSolverModules {
             outPin.setPos(maxX + 48, minY + modulePortIdx * 48);
             subGraph.addNode(outPin);
             for (CoreModelNode.PortOrigin orig : origins) {
-                subGraph.addConnection(new CoreModelGraph.ConnectionEdge(orig.internalNodeId(), orig.internalPortIndex(), outPin.getId(), 0, 0.0, 0));
+                subGraph.addConnection(new CoreModelGraph.ConnectionEdge(orig.internalNodeId(), orig.internalPortIndex(), outPin.id, 0, 0.0, 0));
             }
-            moduleNode.getOutputPinNodeIds().add(outPin.getId());
+            moduleNode.getOutputPinNodeIds().add(outPin.id);
         }
     }
 
@@ -604,11 +604,11 @@ public final class CoreSolverModules {
         if (moduleNode == null || subPage == null) return;
         List<String> inputPinsBefore = List.copyOf(moduleNode.getInputPinNodeIds());
         List<String> outputPinsBefore = List.copyOf(moduleNode.getOutputPinNodeIds());
-        syncModulePortsFromSubGraph(moduleNode, subPage.getGraph());
+        syncModulePortsFromSubGraph(moduleNode, subPage.graph);
 
-        CoreStoragePages.Page parentPage = com.gtceu.calcboard.CoreStorage.PageRegistry.resolvePage(subPage.getParentPageId());
+        CoreStoragePages.Page parentPage = com.gtceu.calcboard.CoreStorage.PageRegistry.resolvePage(subPage.parentPageId);
         if (parentPage != null) {
-            rewireMovedModulePorts(parentPage.getGraph(), moduleNode, inputPinsBefore, outputPinsBefore);
+            rewireMovedModulePorts(parentPage.graph, moduleNode, inputPinsBefore, outputPinsBefore);
         }
     }
 
@@ -617,9 +617,9 @@ public final class CoreSolverModules {
      */
     public static void syncParentModule(CoreStoragePages.Page subPage) {
         if (subPage == null || !subPage.isModuleSubPage()) return;
-        CoreStoragePages.Page parentPage = com.gtceu.calcboard.CoreStorage.PageRegistry.resolvePage(subPage.getParentPageId());
+        CoreStoragePages.Page parentPage = com.gtceu.calcboard.CoreStorage.PageRegistry.resolvePage(subPage.parentPageId);
         if (parentPage == null) return;
-        syncModulePortsFromSubPage(parentPage.getGraph().findNodeById(subPage.getParentModuleNodeId()), subPage);
+        syncModulePortsFromSubPage(parentPage.graph.findNodeById(subPage.parentModuleNodeId), subPage);
     }
 
     /**
@@ -630,8 +630,8 @@ public final class CoreSolverModules {
         List<CoreModelGraph.ConnectionEdge> edges = new ArrayList<>(parentGraph.getConnections());
         List<CoreModelGraph.ConnectionEdge> rewired = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : edges) {
-            boolean entersModule = edge.toNodeId().equals(moduleNode.getId());
-            boolean leavesModule = edge.fromNodeId().equals(moduleNode.getId());
+            boolean entersModule = edge.toNodeId().equals(moduleNode.id);
+            boolean leavesModule = edge.fromNodeId().equals(moduleNode.id);
             int inputIndex = entersModule ? findMovedPort(edge.inputIndex(), inputPinsBefore, moduleNode.getInputPinNodeIds()) : edge.inputIndex();
             int outputIndex = leavesModule ? findMovedPort(edge.outputIndex(), outputPinsBefore, moduleNode.getOutputPinNodeIds()) : edge.outputIndex();
             if (inputIndex < 0 || outputIndex < 0) continue;
@@ -654,7 +654,7 @@ public final class CoreSolverModules {
         List<CoreModelNode> outputPins = new ArrayList<>();
         for (CoreModelNode n : subGraph.getNodes()) {
             if (n != null && n.isBoundaryPin()) {
-                if (n.asBoundaryPin().getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT) {
+                if (n.asBoundaryPin().direction == CoreModelPorts.BoundaryPin.PinDirection.INPUT) {
                     inputPins.add(n);
                 } else {
                     outputPins.add(n);
@@ -663,48 +663,48 @@ public final class CoreSolverModules {
         }
 
         Comparator<CoreModelNode> pinSorter = Comparator
-                .comparingDouble(CoreModelNode::getPosY)
-                .thenComparingDouble(CoreModelNode::getPosX);
+                .comparingDouble((CoreModelNode n) -> n.posY)
+                .thenComparingDouble(n -> n.posX);
         inputPins.sort(pinSorter);
         outputPins.sort(pinSorter);
 
         moduleNode.getInputPinNodeIds().clear();
         for (CoreModelNode pin : inputPins) {
-            moduleNode.getInputPinNodeIds().add(pin.getId());
+            moduleNode.getInputPinNodeIds().add(pin.id);
         }
 
         moduleNode.getOutputPinNodeIds().clear();
         for (CoreModelNode pin : outputPins) {
-            moduleNode.getOutputPinNodeIds().add(pin.getId());
+            moduleNode.getOutputPinNodeIds().add(pin.id);
         }
 
-        moduleNode.getInputs().clear();
+        moduleNode.inputs.clear();
         moduleNode.getModuleInputOrigins().clear();
         for (CoreModelNode pin : inputPins) {
-            CoreModelRecipe.Stack bound = pin.asBoundaryPin().getBoundIngredient();
+            CoreModelRecipe.Stack bound = pin.asBoundaryPin().boundIngredient;
             double demand = calculatePinInternalFlow(subGraph, pin, true);
             if (demand <= 0.0001 && bound != null) {
-                demand = bound.getAmount();
+                demand = bound.amount;
             }
-            CoreModelRecipe.Stack portStack = bound != null ? bound.withAmount(demand) : CoreModelRecipe.Stack.item(null, pin.asBoundaryPin().getPinLabel(), demand, 1.0);
+            CoreModelRecipe.Stack portStack = bound != null ? bound.withAmount(demand) : CoreModelRecipe.Stack.item(null, pin.asBoundaryPin().pinLabel, demand, 1.0);
             moduleNode.addInput(portStack);
-            moduleNode.getModuleInputOrigins().add(new ArrayList<>(List.of(new CoreModelNode.PortOrigin(pin.getId(), 0))));
+            moduleNode.getModuleInputOrigins().add(new ArrayList<>(List.of(new CoreModelNode.PortOrigin(pin.id, 0))));
         }
 
-        moduleNode.getOutputs().clear();
+        moduleNode.outputs.clear();
         moduleNode.getModuleOutputOrigins().clear();
         for (CoreModelNode pin : outputPins) {
-            CoreModelRecipe.Stack bound = pin.asBoundaryPin().getBoundIngredient();
+            CoreModelRecipe.Stack bound = pin.asBoundaryPin().boundIngredient;
             double supply = calculatePinInternalFlow(subGraph, pin, false);
             if (supply <= 0.0001 && bound != null) {
-                supply = bound.getAmount();
+                supply = bound.amount;
             }
-            CoreModelRecipe.Stack portStack = bound != null ? bound.withAmount(supply) : CoreModelRecipe.Stack.item(null, pin.asBoundaryPin().getPinLabel(), supply, 1.0);
+            CoreModelRecipe.Stack portStack = bound != null ? bound.withAmount(supply) : CoreModelRecipe.Stack.item(null, pin.asBoundaryPin().pinLabel, supply, 1.0);
             moduleNode.addOutput(portStack);
-            moduleNode.getModuleOutputOrigins().add(new ArrayList<>(List.of(new CoreModelNode.PortOrigin(pin.getId(), 0))));
+            moduleNode.getModuleOutputOrigins().add(new ArrayList<>(List.of(new CoreModelNode.PortOrigin(pin.id, 0))));
         }
 
-        CoreSolverSummary.Balance summary = CoreSolver.computeSummaryPreservingEfficiencies(subGraph);
+        CoreSolverSummary.Balance summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(subGraph);
         moduleNode.setContainedMachineCount(summary.totalMachineCount());
         double baseEUt = Math.max(1.0, Math.abs(summary.totalEUt()));
         moduleNode.setBaseEUt(baseEUt);
@@ -726,13 +726,13 @@ public final class CoreSolverModules {
     }
 
     private static double calculateInputPinEdgeFlow(CoreModelGraph subGraph, CoreModelNode pin, CoreModelGraph.ConnectionEdge edge) {
-        if (!edge.fromNodeId().equals(pin.getId())) return 0.0;
+        if (!edge.fromNodeId().equals(pin.id)) return 0.0;
         CoreModelNode target = subGraph.findNodeById(edge.toNodeId());
-        if (target == null || edge.inputIndex() >= target.getInputs().size()) return 0.0;
+        if (target == null || edge.inputIndex() >= target.inputs.size()) return 0.0;
         if (edge.fixedFlowLimit() > 0.0) return edge.fixedFlowLimit();
-        if (target.isReroute()) return CoreSolverLinear.Matrix.getEdgeAllocatedFlow(subGraph, edge, null);
+        if (target.isJunction()) return CoreSolverEdges.getEdgeAllocatedFlow(subGraph, edge, null);
 
-        double otherSupplied = calculateOtherSuppliedToInput(subGraph, pin.getId(), target.getId(), edge.inputIndex());
+        double otherSupplied = calculateOtherSuppliedToInput(subGraph, pin.id, target.id, edge.inputIndex());
         return Math.max(0.0, target.getInputSlotRate(edge.inputIndex(), true) - otherSupplied);
     }
 
@@ -740,20 +740,20 @@ public final class CoreSolverModules {
         double otherSupplied = 0.0;
         for (CoreModelGraph.ConnectionEdge otherEdge : subGraph.getConnections()) {
             if (otherEdge.toNodeId().equals(targetId) && otherEdge.inputIndex() == inputIndex && !otherEdge.fromNodeId().equals(pinId)) {
-                otherSupplied += CoreSolverLinear.Matrix.getEdgeAllocatedFlow(subGraph, otherEdge, null);
+                otherSupplied += CoreSolverEdges.getEdgeAllocatedFlow(subGraph, otherEdge, null);
             }
         }
         return otherSupplied;
     }
 
     private static double calculateOutputPinEdgeFlow(CoreModelGraph subGraph, CoreModelNode pin, CoreModelGraph.ConnectionEdge edge) {
-        if (!edge.toNodeId().equals(pin.getId())) return 0.0;
+        if (!edge.toNodeId().equals(pin.id)) return 0.0;
         CoreModelNode source = subGraph.findNodeById(edge.fromNodeId());
-        if (source == null || edge.outputIndex() >= source.getOutputs().size()) return 0.0;
+        if (source == null || edge.outputIndex() >= source.outputs.size()) return 0.0;
         if (edge.fixedFlowLimit() > 0.0) return edge.fixedFlowLimit();
-        if (source.isReroute()) return CoreSolverLinear.Matrix.getEdgeAllocatedFlow(subGraph, edge, null);
+        if (source.isJunction()) return CoreSolverEdges.getEdgeAllocatedFlow(subGraph, edge, null);
 
-        double otherDemanded = calculateOtherDemandedFromOutput(subGraph, pin.getId(), source.getId(), edge.outputIndex());
+        double otherDemanded = calculateOtherDemandedFromOutput(subGraph, pin.id, source.id, edge.outputIndex());
         return Math.max(0.0, source.getOutputSlotRate(edge.outputIndex(), true) - otherDemanded);
     }
 
@@ -761,7 +761,7 @@ public final class CoreSolverModules {
         double otherDemanded = 0.0;
         for (CoreModelGraph.ConnectionEdge otherEdge : subGraph.getConnections()) {
             if (otherEdge.fromNodeId().equals(sourceId) && otherEdge.outputIndex() == outputIndex && !otherEdge.toNodeId().equals(pinId)) {
-                otherDemanded += CoreSolverLinear.Matrix.getEdgeAllocatedFlow(subGraph, otherEdge, null);
+                otherDemanded += CoreSolverEdges.getEdgeAllocatedFlow(subGraph, otherEdge, null);
             }
         }
         return otherDemanded;
@@ -778,15 +778,15 @@ public final class CoreSolverModules {
         if (subGraph == null && !moduleNode.getSubPageId().isEmpty()) {
             CoreStoragePages.Page p = com.gtceu.calcboard.CoreStorage.PageRegistry.resolvePage(moduleNode.getSubPageId());
             if (p != null) {
-                scaleGraphInternalNodes(p.getGraph(), factor);
-                CoreSolver.computeSummary(p.getGraph());
+                scaleGraphInternalNodes(p.graph, factor);
+                CoreSolverSummary.computeSummary(p.graph);
                 syncModulePortsFromSubPage(moduleNode, p);
             }
             return;
         }
         if (subGraph != null) {
             scaleGraphInternalNodes(subGraph, factor);
-            CoreSolver.computeSummary(subGraph);
+            CoreSolverSummary.computeSummary(subGraph);
             syncModulePortsFromSubGraph(moduleNode, subGraph);
         }
     }
@@ -794,7 +794,7 @@ public final class CoreSolverModules {
     private static void scaleGraphInternalNodes(CoreModelGraph graph, double factor) {
         if (graph == null || factor <= 0.0) return;
         for (CoreModelNode node : graph.getNodes()) {
-            if (node == null || node instanceof CoreModelPorts.BoundaryPin || node.isReroute()) continue;
+            if (node == null || node instanceof CoreModelPorts.BoundaryPin || node.isJunction()) continue;
             double updated = Math.round(node.getMachineCount() * factor * 10000.0) / 10000.0;
             node.setMachineCount(Math.max(0.0001, updated));
         }
@@ -820,24 +820,24 @@ public final class CoreSolverModules {
         int nonPinCount = 0;
         for (CoreModelNode n : subGraph.getNodes()) {
             if (n instanceof CoreModelPorts.BoundaryPin) continue;
-            sumX += n.getPosX();
-            sumY += n.getPosY();
+            sumX += n.posX;
+            sumY += n.posY;
             nonPinCount++;
         }
         double origCenterX = nonPinCount > 0 ? sumX / nonPinCount : 0;
         double origCenterY = nonPinCount > 0 ? sumY / nonPinCount : 0;
 
-        double offsetX = moduleNode.getPosX() - origCenterX;
-        double offsetY = moduleNode.getPosY() - origCenterY;
+        double offsetX = moduleNode.posX - origCenterX;
+        double offsetY = moduleNode.posY - origCenterY;
         double moduleScale = moduleNode.getMachineCount();
 
         List<CoreModelGraph.ConnectionEdge> currentEdges = new ArrayList<>(graph.getConnections());
         List<CoreModelGraph.ConnectionEdge> rewiredEdges = new ArrayList<>();
 
         for (CoreModelGraph.ConnectionEdge edge : currentEdges) {
-            if (edge.toNodeId().equals(moduleNode.getId())) {
+            if (edge.toNodeId().equals(moduleNode.id)) {
                 rewireModuleIncomingEdge(edge, moduleNode, rewiredEdges);
-            } else if (edge.fromNodeId().equals(moduleNode.getId())) {
+            } else if (edge.fromNodeId().equals(moduleNode.id)) {
                 rewireModuleOutgoingEdge(edge, moduleNode, rewiredEdges);
             } else {
                 rewiredEdges.add(edge);
@@ -848,7 +848,7 @@ public final class CoreSolverModules {
 
         for (CoreModelNode n : subGraph.getNodes()) {
             if (n instanceof CoreModelPorts.BoundaryPin) continue;
-            n.setPos(n.getPosX() + offsetX, n.getPosY() + offsetY);
+            n.setPos(n.posX + offsetX, n.posY + offsetY);
             if (moduleScale > 0.0 && Math.abs(moduleScale - 1.0) > 1e-6) {
                 n.setMachineCount(n.getMachineCount() * moduleScale);
             }
@@ -925,13 +925,13 @@ public final class CoreSolverModules {
             if (subGraph == null) return added;
             for (CoreModelNode node : List.copyOf(subGraph.getNodes())) {
                 if (!isMachine(node)) continue;
-                for (int i = 0; i < node.getInputs().size(); i++) {
-                    if (!node.isInputPortHidden(i) && !isWired(subGraph, node, true, i)) {
+                for (int i = 0; i < node.inputs.size(); i++) {
+                    if (!node.portVisibility.isInputPortHidden(i) && !isWired(subGraph, node, true, i)) {
                         connectPin(subGraph, node, true, i, added);
                     }
                 }
-                for (int i = 0; i < node.getOutputs().size(); i++) {
-                    if (!node.isOutputPortHidden(i) && !node.isOutputPortVoided(i) && !isWired(subGraph, node, false, i)) {
+                for (int i = 0; i < node.outputs.size(); i++) {
+                    if (!node.portVisibility.isOutputPortHidden(i) && !node.portVisibility.isOutputPortVoided(i) && !isWired(subGraph, node, false, i)) {
                         connectPin(subGraph, node, false, i, added);
                     }
                 }
@@ -945,7 +945,7 @@ public final class CoreSolverModules {
         public static Added addForPort(CoreModelGraph subGraph, CoreModelNode node, boolean isInput, int portIndex) {
             Added added = new Added(new ArrayList<>(), new ArrayList<>());
             if (subGraph == null || !isMachine(node) || portIndex < 0) return added;
-            int portCount = isInput ? node.getInputs().size() : node.getOutputs().size();
+            int portCount = isInput ? node.inputs.size() : node.outputs.size();
             if (portIndex >= portCount || hasPin(subGraph, node, isInput, portIndex)) return added;
             connectPin(subGraph, node, isInput, portIndex, added);
             return added;
@@ -961,7 +961,7 @@ public final class CoreSolverModules {
         }
 
         private static boolean isMachine(CoreModelNode node) {
-            return node != null && !node.isReroute() && !node.isBoundaryPin();
+            return node != null && !node.isJunction() && !node.isBoundaryPin();
         }
 
         private static boolean isWired(CoreModelGraph subGraph, CoreModelNode node, boolean isInput, int portIndex) {
@@ -973,13 +973,13 @@ public final class CoreSolverModules {
 
         private static boolean touchesPort(CoreModelGraph.ConnectionEdge edge, CoreModelNode node, boolean isInput, int portIndex) {
             return isInput
-                    ? edge.toNodeId().equals(node.getId()) && edge.inputIndex() == portIndex
-                    : edge.fromNodeId().equals(node.getId()) && edge.outputIndex() == portIndex;
+                    ? edge.toNodeId().equals(node.id) && edge.inputIndex() == portIndex
+                    : edge.fromNodeId().equals(node.id) && edge.outputIndex() == portIndex;
         }
 
         private static void connectPin(CoreModelGraph subGraph, CoreModelNode node, boolean isInput, int portIndex, Added added) {
-            CoreModelRecipe.Stack stack = isInput ? node.getInputs().get(portIndex) : node.getOutputs().get(portIndex);
-            if (stack == null || stack.getId() == null) return;
+            CoreModelRecipe.Stack stack = isInput ? node.inputs.get(portIndex) : node.outputs.get(portIndex);
+            if (stack == null || stack.id == null) return;
 
             CoreModelNode pin = findPin(subGraph, stack, isInput);
             if (pin == null) {
@@ -988,22 +988,22 @@ public final class CoreSolverModules {
                 added.pins().add(pin);
             }
             CoreModelGraph.ConnectionEdge edge = isInput
-                    ? new CoreModelGraph.ConnectionEdge(pin.getId(), 0, node.getId(), portIndex)
-                    : new CoreModelGraph.ConnectionEdge(node.getId(), portIndex, pin.getId(), 0);
+                    ? new CoreModelGraph.ConnectionEdge(pin.id, 0, node.id, portIndex)
+                    : new CoreModelGraph.ConnectionEdge(node.id, portIndex, pin.id, 0);
             subGraph.addConnection(edge);
             added.edges().add(edge);
         }
 
         private static CoreModelNode findPin(CoreModelGraph subGraph, CoreModelRecipe.Stack stack, boolean isInput) {
             for (CoreModelNode node : subGraph.getNodes()) {
-                if (isPinOnSide(node, isInput) && stack.equals(node.asBoundaryPin().getBoundIngredient())) return node;
+                if (isPinOnSide(node, isInput) && stack.equals(node.asBoundaryPin().boundIngredient)) return node;
             }
             return null;
         }
 
         private static boolean isPinOnSide(CoreModelNode node, boolean isInput) {
             return node != null && node.isBoundaryPin()
-                    && (node.asBoundaryPin().getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT) == isInput;
+                    && (node.asBoundaryPin().direction == CoreModelPorts.BoundaryPin.PinDirection.INPUT) == isInput;
         }
 
         private static CoreModelNode createPin(CoreModelGraph subGraph, CoreModelRecipe.Stack stack, boolean isInput) {
@@ -1025,11 +1025,11 @@ public final class CoreSolverModules {
             double nextY = Double.MAX_VALUE;
             double lowestPinY = -Double.MAX_VALUE;
             for (CoreModelNode node : subGraph.getNodes()) {
-                if (isPinOnSide(node, isInput)) lowestPinY = Math.max(lowestPinY, node.getPosY());
+                if (isPinOnSide(node, isInput)) lowestPinY = Math.max(lowestPinY, node.posY);
                 if (node.isBoundaryPin()) continue;
-                minX = Math.min(minX, node.getPosX());
-                maxX = Math.max(maxX, node.getPosX() + node.getCardWidth());
-                nextY = Math.min(nextY, node.getPosY());
+                minX = Math.min(minX, node.posX);
+                maxX = Math.max(maxX, node.posX + node.getCardWidth());
+                nextY = Math.min(nextY, node.posY);
             }
             if (lowestPinY > -Double.MAX_VALUE) nextY = lowestPinY + PIN_SPACING;
             pin.setPos(isInput ? minX - INPUT_PIN_OFFSET : maxX + OUTPUT_PIN_OFFSET, nextY);

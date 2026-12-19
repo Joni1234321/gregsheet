@@ -288,7 +288,7 @@ public class CoreMods {
         }
 
         default double computeSingleMachinePower(CoreModelNode node) {
-            if (node == null || !node.isOperational()) return 0.0;
+            if (node == null || !node.role.isOperational(null)) return 0.0;
             if (node.isGenerator()) {
                 return computeOverclock(node, node.getTargetTier(), true).eut() * computeEffectiveParallel(node);
             }
@@ -349,7 +349,7 @@ public class CoreMods {
 
         default boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return false;
-            return addon.getCategory().equals(CoreCatalogAddon.Category.CUSTOM) || getApplicableAddonCategories(node).contains(addon.getCategory());
+            return addon.category.equals(CoreCatalogAddon.Category.CUSTOM) || getApplicableAddonCategories(node).contains(addon.category);
         }
 
         default boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) { return isAddonCompatible(node, addon); }
@@ -357,13 +357,13 @@ public class CoreMods {
         /** One-per-machine kinds replace the old one; hatches, augments and magnets stack; anything else replaces the same item. */
         default void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return;
-            CoreCatalogAddon.Category cat = addon.getCategory();
+            CoreCatalogAddon.Category cat = addon.category;
             if (cat == CoreCatalogAddon.Category.COIL || cat == CoreCatalogAddon.Category.ROTOR || cat == CoreCatalogAddon.Category.REFLECTOR
                     || cat == CoreCatalogAddon.Category.PARALLEL || cat == CoreCatalogAddon.Category.MAINTENANCE
                     || cat == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT || addon.isThermalUpgradeKit()) {
-                node.getAddons().removeIf(a -> a.getCategory() == cat || (addon.isThermalUpgradeKit() && a.isThermalUpgradeKit()) || a.getId().equals(addon.getId()));
+                node.getAddons().removeIf(a -> a.category == cat || (addon.isThermalUpgradeKit() && a.isThermalUpgradeKit()) || a.id.equals(addon.id));
             } else if (cat != CoreCatalogAddon.Category.ENERGY_HATCH && cat != CoreCatalogAddon.Category.THERMAL_AUGMENT && !cat.equals(CoreCatalogAddon.Category.MAGNET)) {
-                node.getAddons().removeIf(a -> a.getId().equals(addon.getId()));
+                node.getAddons().removeIf(a -> a.id.equals(addon.id));
             }
             node.getAddons().add(addon);
             node.markOverclockDirty();
@@ -378,7 +378,7 @@ public class CoreMods {
 
         default void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
             if (node == null || addon == null) return;
-            if (!node.isMultiblock() && node.hasMultiblockOption() && addon.getCategory() != CoreCatalogAddon.Category.CUSTOM && addon.getCategory() != CoreCatalogAddon.Category.THERMAL_AUGMENT) {
+            if (!node.isMultiblock() && node.hasMultiblockOption() && addon.category != CoreCatalogAddon.Category.CUSTOM && addon.category != CoreCatalogAddon.Category.THERMAL_AUGMENT) {
                 node.setMultiblock(true);
                 ResourceLocation mbWs = node.getMultiblockWorkstation();
                 if (mbWs != null) node.setMachineIcon(mbWs);
@@ -388,7 +388,7 @@ public class CoreMods {
 
         default void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return;
-            node.removeOneAddon(addon.getId());
+            node.removeOneAddon(addon.id);
             onAddonRemoved(node, addon);
         }
 
@@ -396,13 +396,13 @@ public class CoreMods {
 
         default int getAddonInstalledCount(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return 0;
-            return (int) node.getAddons().stream().filter(a -> a.getId().equals(addon.getId())).count();
+            return (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count();
         }
 
         default String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
             if (addon == null) return "";
-            if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET)) return String.format("Magnetic Force: %dx", addon.getMagneticForce());
-            if (addon.getCategory().equals(CoreCatalogAddon.Category.PARALLEL)) return String.format("Parallel: %dx", addon.getParallelMultiplier());
+            if (addon.category.equals(CoreCatalogAddon.Category.MAGNET)) return String.format("Magnetic Force: %dx", addon.magneticForce);
+            if (addon.category.equals(CoreCatalogAddon.Category.PARALLEL)) return String.format("Parallel: %dx", addon.parallelMultiplier);
             return "";
         }
 
@@ -410,11 +410,11 @@ public class CoreMods {
 
         default String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
             if (addon == null) return "";
-            CoreCatalogAddon.Category cat = addon.getCategory();
-            if (cat == CoreCatalogAddon.Category.REFLECTOR) return String.format("§b⚡Tier %d", addon.getReflectorTier());
+            CoreCatalogAddon.Category cat = addon.category;
+            if (cat == CoreCatalogAddon.Category.REFLECTOR) return String.format("§b⚡Tier %d", addon.reflectorTier);
             if (cat.equals(CoreCatalogAddon.Category.THREADING)) return "§a⚡Thread";
-            if (cat.equals(CoreCatalogAddon.Category.MAGNET)) return String.format("§b⚡%dx", addon.getMagneticForce());
-            if (cat.equals(CoreCatalogAddon.Category.PARALLEL)) return String.format("§a⚡%dx", addon.getParallelMultiplier());
+            if (cat.equals(CoreCatalogAddon.Category.MAGNET)) return String.format("§b⚡%dx", addon.magneticForce);
+            if (cat.equals(CoreCatalogAddon.Category.PARALLEL)) return String.format("§a⚡%dx", addon.parallelMultiplier);
             return "";
         }
 
@@ -457,9 +457,9 @@ public class CoreMods {
             Map<ResourceLocation, Integer> addonCounts = new LinkedHashMap<>();
             Map<ResourceLocation, String> addonNames = new LinkedHashMap<>();
             for (CoreCatalogAddon addon : node.getAddons()) {
-                if (addon == null || addon.getItemIcon() == null) continue;
-                addonCounts.merge(addon.getItemIcon(), 1, Integer::sum);
-                addonNames.put(addon.getItemIcon(), addon.getName());
+                if (addon == null || addon.itemIcon == null) continue;
+                addonCounts.merge(addon.itemIcon, 1, Integer::sum);
+                addonNames.put(addon.itemIcon, addon.getName());
             }
             addonCounts.forEach((icon, count) -> list.add(new CoreCatalogParts.StructurePart(icon, addonNames.getOrDefault(icon, icon.getPath()), count,
                     CoreCatalogParts.Structures.classifyPart(icon))));

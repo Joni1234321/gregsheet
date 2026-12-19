@@ -60,12 +60,12 @@ public final class ClientTutorialUi {
         private record CardLayout(int x, int y, int w, int h, String title, List<FormattedCharSequence> lines, Btn next, Btn skip, Btn prev) {}
 
         public static void render(GuiGraphics graphics, Font font, ClientGuiScreen screen, int screenW, int screenH, int mouseX, int mouseY) {
-            ClientTutorial mgr = ClientTutorial.getInstance();
-            if (!mgr.isActive()) return;
+            ClientTutorial mgr = ClientTutorial.INSTANCE;
+            if (!mgr.active) return;
 
-            boolean completed = mgr.getCurrentStep() == ClientTutorial.Step.COMPLETED;
+            boolean completed = mgr.currentStep == ClientTutorial.Step.COMPLETED;
             CardLayout l = computeLayout(font, screenW, screenH);
-            boolean actionDone = mgr.isStepActionCompleted();
+            boolean actionDone = mgr.stepActionCompleted;
 
             graphics.fill(l.x, l.y, l.x + l.w, l.y + l.h, 0xF5161C26);
             graphics.renderOutline(l.x, l.y, l.w, l.h, actionDone ? ClientTutorial.getGlowBorderColor(0xFF00E676) : 0xFF00E676);
@@ -85,10 +85,10 @@ public final class ClientTutorialUi {
         }
 
         public static boolean mouseClicked(ClientGuiScreen screen, int screenW, int screenH, double mouseX, double mouseY, int button) {
-            ClientTutorial mgr = ClientTutorial.getInstance();
-            if (!mgr.isActive() || button != 0) return false;
+            ClientTutorial mgr = ClientTutorial.INSTANCE;
+            if (!mgr.active || button != 0) return false;
 
-            boolean completed = mgr.getCurrentStep() == ClientTutorial.Step.COMPLETED;
+            boolean completed = mgr.currentStep == ClientTutorial.Step.COMPLETED;
             CardLayout l = computeLayout(screen.getMinecraftFont(), screenW, screenH);
             if (!completed && l.prev != null && l.prev.contains(mouseX, mouseY)) {
                 mgr.previousStep();
@@ -104,8 +104,8 @@ public final class ClientTutorialUi {
         }
 
         private static CardLayout computeLayout(Font font, int screenW, int screenH) {
-            ClientTutorial mgr = ClientTutorial.getInstance();
-            ClientTutorial.Step step = mgr.getCurrentStep();
+            ClientTutorial mgr = ClientTutorial.INSTANCE;
+            ClientTutorial.Step step = mgr.currentStep;
             if (step == ClientTutorial.Step.COMPLETED) {
                 String title = "§a★ " + translatable("gui.gtcalcboard.tutorial.completed_tag") + " " + translatable("gui.gtcalcboard.tutorial.completed_title");
                 return buildLayout(font, mgr, true, screenW, screenH, title, translatable("gui.gtcalcboard.tutorial.completed_desc"));
@@ -117,12 +117,12 @@ public final class ClientTutorialUi {
             int index = 0;
             String label = null;
             if (mgr.isFastTrackActive()) {
-                defs = ClientTutorialTracks.getInstance().getFastTrackSteps();
-                index = mgr.getFastTrackStepIndex();
+                defs = ClientTutorialTracks.INSTANCE.fastTrackSteps;
+                index = mgr.fastTrackStepIndex;
                 label = translatable("gui.gtcalcboard.tutorial.fast_track.tag") + " ";
             } else if (mgr.isChapterActive()) {
-                defs = ClientTutorialTracks.getInstance().getChapterSteps(mgr.getActiveChapterId());
-                index = mgr.getActiveChapterStepIndex();
+                defs = ClientTutorialTracks.INSTANCE.getChapterSteps(mgr.activeChapterId);
+                index = mgr.activeChapterStepIndex;
                 var ch = mgr.getActiveChapter();
                 label = (ch != null ? ch.title().getString() : "Academy") + " - ";
             }
@@ -134,22 +134,22 @@ public final class ClientTutorialUi {
                 desc = def.getDescription().getString();
                 result = def.getResultDescription().getString();
             } else {
-                progress = "Step " + step.getStepNumber() + "/" + (ClientTutorial.Step.values().length - 1);
+                progress = "Step " + step.stepNumber + "/" + (ClientTutorial.Step.values().length - 1);
                 title = translatable(step.getTitleKey());
                 desc = translatable(step.getDescKey());
                 result = translatable(step.getResultKey());
             }
 
-            boolean actionDone = mgr.isStepActionCompleted();
+            boolean actionDone = mgr.stepActionCompleted;
             String tag = actionDone ? "§a" + translatable("gui.gtcalcboard.tutorial.action_completed_tag") + " [" + progress + "] " : "§a▶ [" + progress + "] ";
-            if (actionDone) desc = mgr.getStepResultDescKey() != null ? translatable(mgr.getStepResultDescKey()) : result;
+            if (actionDone) desc = mgr.stepResultDescKey != null ? translatable(mgr.stepResultDescKey) : result;
             return buildLayout(font, mgr, false, screenW, screenH, tag + title, desc);
         }
 
         private static CardLayout buildLayout(Font font, ClientTutorial mgr, boolean completed, int screenW, int screenH, String title, String desc) {
             int bannerW = Math.min(620, screenW - 32);
             String nextText = translatable(completed ? "gui.gtcalcboard.tutorial.finish"
-                    : mgr.isStepActionCompleted() ? "gui.gtcalcboard.tutorial.continue_btn" : "gui.gtcalcboard.tutorial.next");
+                    : mgr.stepActionCompleted ? "gui.gtcalcboard.tutorial.continue_btn" : "gui.gtcalcboard.tutorial.next");
             String skipText = translatable("gui.gtcalcboard.tutorial.skip");
             String prevText = translatable("gui.gtcalcboard.tutorial.prev");
             boolean hasPrev = mgr.hasPreviousStep();
@@ -160,7 +160,7 @@ public final class ClientTutorialUi {
             int buttonsW = (completed ? 0 : skipW + 6) + (hasPrev ? prevW + 6 : 0) + nextW;
             int textW = Math.max(160, bannerW - buttonsW - 24);
 
-            List<FormattedCharSequence> lines = font.split(Component.literal((mgr.isStepActionCompleted() ? "§f" : "§7") + desc), textW);
+            List<FormattedCharSequence> lines = font.split(Component.literal((mgr.stepActionCompleted ? "§f" : "§7") + desc), textW);
             int bannerH = Math.max(72, 22 + lines.size() * 11 + 10);
             int bannerX = (screenW - bannerW) / 2;
             int bannerY = screenH - bannerH - 12;
@@ -177,12 +177,8 @@ public final class ClientTutorialUi {
 
     /** Shown the first time the board is opened: start the fast track or skip. */
     public static class Welcome implements ClientDialog.Modal {
-        private ClientGuiScreen screen;
+        public ClientGuiScreen screen;
         private boolean visible = false;
-
-        public void setScreen(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
 
         public void show() {
             visible = true;
@@ -249,7 +245,7 @@ public final class ClientTutorialUi {
             int[] l = layout(screenWidth, screenHeight);
             if (inside(mouseX, mouseY, l[5], l[6], l[7], 22)) {
                 hide();
-                ClientTutorial.getInstance().startFastTrack(screen);
+                ClientTutorial.INSTANCE.startFastTrack(screen);
             } else if (inside(mouseX, mouseY, l[4], l[6], l[7], 22)) {
                 hide();
             }
@@ -349,14 +345,14 @@ public final class ClientTutorialUi {
         }
 
         private void exitAndSwitch() {
-            ClientTutorial.getInstance().stopTutorial();
+            ClientTutorial.INSTANCE.stopTutorial();
             CoreStorage bm = CoreStorage.getInstance();
             if (isCreateNewPage) {
-                bm.addPage("Page " + (bm.getPages().size() + 1));
+                bm.pageManager.addPage("Page " + (bm.pageManager.getPages().size() + 1));
                 parent.rebuildWidgets();
             } else if (targetPageIndex >= 0) {
-                List<CoreStoragePages.Page> openPages = bm.getOpenPages();
-                if (targetPageIndex < openPages.size()) parent.openPage(openPages.get(targetPageIndex).getId());
+                List<CoreStoragePages.Page> openPages = bm.pageManager.getOpenPages();
+                if (targetPageIndex < openPages.size()) parent.openPage(openPages.get(targetPageIndex).id);
             }
             close();
             play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_OUT, 1.0F));
@@ -377,12 +373,8 @@ public final class ClientTutorialUi {
         private static final int HOTKEY_BTN_H = 16;
         private static final int CHAPTER_CARD_H = 68;
 
-        private ClientGuiScreen screen;
+        public ClientGuiScreen screen;
         private boolean visible = false;
-
-        public void setScreen(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
 
         public void open() {
             visible = true;
@@ -440,7 +432,7 @@ public final class ClientTutorialUi {
             // Chapter grid
             int gridY = y + 104;
             graphics.drawCenteredString(font, "── " + translatable("gui.gtcalcboard.tutorial.launcher.academy_header") + " ──", cx + cw / 2, gridY, 0xFF888888);
-            List<ClientTutorial.Chapter> chapters = ClientTutorialTracks.getInstance().getChapters();
+            List<ClientTutorial.Chapter> chapters = ClientTutorialTracks.INSTANCE.getChapters();
             int cardW = (cw - 8) / 2;
             for (int i = 0; i < Math.min(4, chapters.size()); i++) {
                 ClientTutorial.Chapter ch = chapters.get(i);
@@ -455,7 +447,7 @@ public final class ClientTutorialUi {
 
             // Footer: hint toggle and hotkey list button
             int fy = y + h - 26;
-            boolean nudgesOn = ClientTutorial.Nudges.getInstance().isNudgesEnabled();
+            boolean nudgesOn = ClientTutorial.Nudges.INSTANCE.nudgesEnabled;
             graphics.fill(cx, fy, cx + 12, fy + 12, nudgesOn ? 0xFF0284C7 : 0xFF1E293B);
             graphics.renderOutline(cx, fy, 12, 12, nudgesOn ? 0xFF38BDF8 : 0xFF475569);
             if (nudgesOn) graphics.drawString(font, "✔", cx + 2, fy + 2, 0xFFFFFFFF, false);
@@ -490,27 +482,27 @@ public final class ClientTutorialUi {
             }
             if (inside(mx, my, cx, y + 30, cw, 58)) {
                 close();
-                ClientTutorial.getInstance().startFastTrack(screen);
+                ClientTutorial.INSTANCE.startFastTrack(screen);
                 return true;
             }
-            List<ClientTutorial.Chapter> chapters = ClientTutorialTracks.getInstance().getChapters();
+            List<ClientTutorial.Chapter> chapters = ClientTutorialTracks.INSTANCE.getChapters();
             int cardW = (cw - 8) / 2;
             for (int i = 0; i < Math.min(4, chapters.size()); i++) {
                 int[] p = chapterCard(i, cx, y + 104, cardW);
                 if (inside(mx, my, p[0], p[1], cardW, CHAPTER_CARD_H)) {
                     close();
-                    ClientTutorial.getInstance().startChapter(screen, chapters.get(i).id());
+                    ClientTutorial.INSTANCE.startChapter(screen, chapters.get(i).id());
                     return true;
                 }
             }
             int fy = y + h - 26;
             if (inside(mx, my, cx, fy, 160, 16)) {
-                ClientTutorial.Nudges nudges = ClientTutorial.Nudges.getInstance();
-                nudges.setNudgesEnabled(!nudges.isNudgesEnabled());
+                ClientTutorial.Nudges nudges = ClientTutorial.Nudges.INSTANCE;
+                nudges.setNudgesEnabled(!nudges.nudgesEnabled);
                 return true;
             }
             if (inside(mx, my, cx + cw - HOTKEY_BTN_W, fy - 2, HOTKEY_BTN_W, HOTKEY_BTN_H)) {
-                if (screen != null && screen.getHotkeyHudWidget() != null) screen.getHotkeyHudWidget().toggle();
+                if (screen != null && screen.hotkeyHudWidget != null) screen.hotkeyHudWidget.toggle();
                 return true;
             }
             return inside(mx, my, x, y, w, h);
@@ -670,7 +662,7 @@ public final class ClientTutorialUi {
                 }
             }
 
-            ClientGui.Scissor.disableScissor(graphics);
+            graphics.disableScissor();
             graphics.pose().popPose();
         }
 
@@ -688,7 +680,7 @@ public final class ClientTutorialUi {
             int tutW = Minecraft.getInstance().font.width(tutorialText()) + 10;
             if (inside(mouseX, mouseY, closeX - tutW - 6, y + 4, tutW, 16)) {
                 close();
-                ClientTutorial.getInstance().startTutorial(parent);
+                ClientTutorial.INSTANCE.startTutorial(parent);
                 return true;
             }
 

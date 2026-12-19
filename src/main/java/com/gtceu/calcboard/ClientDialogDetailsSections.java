@@ -19,7 +19,7 @@ public final class ClientDialogDetailsSections {
 
     public interface Section {
 
-        void bind(ClientGuiCard widget, CoreModelNode node, ClientGui.ScreenContext screen);
+        void bind(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen screen);
 
         boolean isApplicable(CoreModelNode node);
 
@@ -124,11 +124,11 @@ public final class ClientDialogDetailsSections {
     abstract static class Base implements Section {
         protected ClientGuiCard widget;
         protected CoreModelNode node;
-        protected ClientGui.ScreenContext screen;
+        protected ClientGuiScreen screen;
         protected Component pendingTooltip;
 
         @Override
-        public void bind(ClientGuiCard widget, CoreModelNode node, ClientGui.ScreenContext screen) {
+        public void bind(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen screen) {
             this.widget = widget;
             this.node = node;
             this.screen = screen;
@@ -148,7 +148,7 @@ public final class ClientDialogDetailsSections {
         void syncCompound() {
             if (node.isCompoundNode() && screen.getGraph() != null) {
                 screen.getGraph().syncCompoundParameters(node);
-                screen.rebuildBoardWidgets();
+                screen.rebuildWidgets();
             }
         }
 
@@ -163,9 +163,9 @@ public final class ClientDialogDetailsSections {
             if (screen.getGraph() == null) return;
             syncCompound();
             var frame = screen.getGraph().findFrameEnclosingNode(node);
-            if (frame != null && frame.isSharedMachineFrame()) {
+            if (frame != null && frame.isSharedMachineFrame) {
                 frame.syncHardwareConfig(node, screen.getGraph());
-                screen.rebuildBoardWidgets();
+                screen.rebuildWidgets();
             }
         }
     }
@@ -179,7 +179,7 @@ public final class ClientDialogDetailsSections {
 
         @Override
         public boolean isApplicable(CoreModelNode node) {
-            return CompatStarTech.Ports.isBacterialHarvester(node);
+            return CompatStarTech.Reflection.isBacterialHarvester(node);
         }
 
         @Override
@@ -266,7 +266,7 @@ public final class ClientDialogDetailsSections {
         public void render(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
             graphics.drawString(font, "♨ " + tr("inspector.boiler_control"), x, y, 0xFF94A3B8, false);
             hoverBox(graphics, x, y + 12, w, 20, mouseX, mouseY);
-            graphics.drawString(font, CoreModelTypes.BoilerTier.getBoilerTier(node).getDisplayName(), x + 6, y + 18, 0xFFE2E8F0, false);
+            graphics.drawString(font, CoreModelTypes.BoilerTier.getBoilerTier(node).displayName, x + 6, y + 18, 0xFFE2E8F0, false);
             graphics.drawString(font, "»", x + w - 12, y + 18, 0xFF64748B, false);
 
             int cur = node.getBoilerThrottle();
@@ -318,7 +318,7 @@ public final class ClientDialogDetailsSections {
         public boolean mouseClicked(int x, int y, int w, double mouseX, double mouseY, int button) {
             if (!ClientDialog.inside(mouseX, mouseY, x, y, w, 36)) return false;
             widget.commitCountEdit();
-            screen.openMachineConfigDialog(node);
+            screen.dialogManager.openMachineConfigDialog(node);
             return true;
         }
     }
@@ -362,7 +362,7 @@ public final class ClientDialogDetailsSections {
                     ? String.format(Locale.ROOT, "§c⚠ <%,d", reqTemp)
                     : String.format(Locale.ROOT, "§a⚡ %dx", CompatStarTech.HellForge.computeInfernalParallel(node));
             graphics.drawString(font, statusStr, x + 110, rowY + 3, 0xFFFFFFFF, false);
-            graphics.drawString(font, font.plainSubstrByWidth("§6" + fluid.formulaSymbol() + " §e" + fluid.getDisplayName(), w), x, y + 30, 0xFFFFFFFF, false);
+            graphics.drawString(font, font.plainSubstrByWidth("§6" + fluid.formulaSymbol + " §e" + fluid.getDisplayName(), w), x, y + 30, 0xFFFFFFFF, false);
         }
 
         @Override
@@ -375,7 +375,7 @@ public final class ClientDialogDetailsSections {
             ClientDialog.clickSound(1.0F);
             if (reset) {
                 int req = CompatStarTech.HellForge.getRequiredTemperature(node);
-                CompatStarTech.HellForge.setOperatingTemperature(node, CompatStarTech.HellForge.getFluidForTemperature(req).maxTempMK());
+                CompatStarTech.HellForge.setOperatingTemperature(node, CompatStarTech.HellForge.getFluidForTemperature(req).maxTempMK);
             } else {
                 CompatStarTech.HellForge.cycleTemperature(node, minus ? -1 : 1);
             }
@@ -405,7 +405,7 @@ public final class ClientDialogDetailsSections {
         public void render(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
             Item item = iconItem();
             Runnable icon = item == null ? null : () -> graphics.renderItem(new ItemStack(item), x + 4, y + 3);
-            panelHeader(graphics, font, x, y, w, node.getName(), icon, mouseX, mouseY);
+            panelHeader(graphics, font, x, y, w, node.name, icon, mouseX, mouseY);
         }
 
         private Item iconItem() {
@@ -421,7 +421,7 @@ public final class ClientDialogDetailsSections {
         @Override
         public boolean mouseClicked(int x, int y, int w, double mouseX, double mouseY, int button) {
             if (!ClientDialog.inside(mouseX, mouseY, x + w - 16, y + 5, 12, 12)) return false;
-            if (screen.getNodeInspectorPanel() != null) screen.getNodeInspectorPanel().close();
+            if (screen.nodeInspectorPanel != null) screen.nodeInspectorPanel.close();
             ClientDialog.clickSound(1.0F);
             return true;
         }
@@ -446,15 +446,15 @@ public final class ClientDialogDetailsSections {
             countButton(graphics, font, "-", x, cy, 16, mouseX, mouseY, 0xFFCBD5E1);
 
             box(graphics, x + 18, cy, 56, 16, 0xFF0F172A, 0xFF38BDF8);
-            ClientGuiEditors.Count editor = widget.getCountEditor();
-            String countStr = editor != null && editor.isEditing() ? editor.getDisplayText() : ClientGuiEditors.Count.formatCount(node.getMachineCount());
+            ClientGuiEditors.Count editor = widget.countEditor;
+            String countStr = editor != null && editor.editor.isEditing ? editor.getDisplayText() : ClientGuiEditors.Count.formatCount(node.getMachineCount());
             graphics.drawCenteredString(font, countStr, x + 46, cy + 4, 0xFFFCD34D);
 
             countButton(graphics, font, "+", x + 76, cy, 16, mouseX, mouseY, 0xFFCBD5E1);
             countButton(graphics, font, "/2", x + 94, cy, 22, mouseX, mouseY, 0xFF94A3B8);
             countButton(graphics, font, "x2", x + 118, cy, 22, mouseX, mouseY, 0xFF94A3B8);
 
-            boolean isBase = node.isBaseNode();
+            boolean isBase = node.isBaseNode;
             boolean hov = ClientDialog.inside(mouseX, mouseY, x + 142, cy, 18, 16);
             box(graphics, x + 142, cy, 18, 16, isBase ? 0xFF78350F : (hov ? 0xFF334155 : 0xFF1E293B), isBase ? 0xFFF59E0B : (hov ? 0xFF64748B : 0xFF334155));
             graphics.drawCenteredString(font, "⌖", x + 151, cy + 4, isBase ? 0xFFFDE68A : 0xFF94A3B8);
@@ -473,9 +473,9 @@ public final class ClientDialogDetailsSections {
                 return ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, -1, CalcBoardClient.Safety.isShiftDown());
             }
             if (ClientDialog.inside(mouseX, mouseY, x + 18, cy, 56, 16)) {
-                ClientGuiEditors.Count editor = widget.getCountEditor();
+                ClientGuiEditors.Count editor = widget.countEditor;
                 if (editor != null) {
-                    if (!editor.isEditing()) editor.startEditing();
+                    if (!editor.editor.isEditing) editor.startEditing();
                     else editor.onClick(Minecraft.getInstance().font, mouseX, x + 20, CalcBoardClient.Safety.isShiftDown());
                 }
                 return true;
@@ -517,13 +517,13 @@ public final class ClientDialogDetailsSections {
             int bannerY = y + 12;
             CompatGregtechAddons.EnergyHatch hatch = getPrimaryEnergyHatch(node);
             if (hatch != null) {
-                CoreModelTypes.Voltage tier = hatch.getTier();
-                int amp = hatch.getAmperage();
+                CoreModelTypes.Voltage tier = hatch.tier;
+                int amp = hatch.amperage;
                 long capacity = CompatGregtechHatches.EnergyCalculator.getMaxEUtCapacity(node);
                 long hatchCount = node.getAddons().stream().filter(a -> a instanceof CompatGregtechAddons.EnergyHatch).count();
                 String bannerText = hatchCount > 1
-                        ? String.format(Locale.ROOT, "⚡ %dx %s %dA (%,d EU/t)", hatchCount, tier.getName(), amp, capacity)
-                        : String.format(Locale.ROOT, "⚡ %s %dA (%,d EU/t)", tier.getName(), amp, capacity);
+                        ? String.format(Locale.ROOT, "⚡ %dx %s %dA (%,d EU/t)", hatchCount, tier.name, amp, capacity)
+                        : String.format(Locale.ROOT, "⚡ %s %dA (%,d EU/t)", tier.name, amp, capacity);
                 box(graphics, x, bannerY, w, 20, 0xFF1E3A5F, 0xFF2563EB);
                 graphics.drawString(font, font.plainSubstrByWidth(bannerText, w - 8), x + 6, bannerY + 6, 0xFF93C5FD, false);
             } else {
@@ -532,7 +532,7 @@ public final class ClientDialogDetailsSections {
             }
 
             List<CoreModelTypes.Voltage> tiers = SingleblockTier.getInspectorTiers(node);
-            CoreModelTypes.Voltage currentTier = hatch != null ? hatch.getTier() : null;
+            CoreModelTypes.Voltage currentTier = hatch != null ? hatch.tier : null;
             int chipW = chipW(w);
             for (int i = 0; i < tiers.size(); i++) {
                 CoreModelTypes.Voltage t = tiers.get(i);
@@ -541,7 +541,7 @@ public final class ClientDialogDetailsSections {
                 boolean hov = ClientDialog.inside(mouseX, mouseY, cx, cy, chipW, 16);
                 tierChip(graphics, font, t, cx, cy, chipW, 16, t == currentTier, hov, false);
                 if (hov) {
-                    pendingTooltip = Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.getName(), 2, (long) t.getVoltage() * 2L);
+                    pendingTooltip = Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.name, 2, (long) t.voltage * 2L);
                 }
             }
         }
@@ -553,7 +553,7 @@ public final class ClientDialogDetailsSections {
             if (i < 0) return false;
             CoreModelTypes.Voltage t = tiers.get(i);
             CompatGregtechAddons.EnergyHatch currentHatch = getPrimaryEnergyHatch(node);
-            if ((currentHatch == null || currentHatch.getTier() != t) && CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, t)) {
+            if ((currentHatch == null || currentHatch.tier != t) && CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, t)) {
                 ClientDialog.clickSound(1.0F);
                 widget.invalidateCache();
                 screen.markSummaryDirty();
@@ -565,7 +565,7 @@ public final class ClientDialogDetailsSections {
         private static CompatGregtechAddons.EnergyHatch getPrimaryEnergyHatch(CoreModelNode node) {
             CompatGregtechAddons.EnergyHatch primary = null;
             for (CoreCatalogAddon addon : node.getAddons()) {
-                if (addon instanceof CompatGregtechAddons.EnergyHatch hatch && (primary == null || hatch.getTier().ordinal() > primary.getTier().ordinal())) {
+                if (addon instanceof CompatGregtechAddons.EnergyHatch hatch && (primary == null || hatch.tier.ordinal() > primary.tier.ordinal())) {
                     primary = hatch;
                 }
             }
@@ -591,7 +591,7 @@ public final class ClientDialogDetailsSections {
         public void render(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
             graphics.drawString(font, tr("inspector.overclock"), x, y, 0xFF94A3B8, false);
             hoverBox(graphics, x, y + 12, w, 16, mouseX, mouseY);
-            graphics.drawString(font, font.plainSubstrByWidth(node.getOverclockMode().getDisplayName(), w - 20), x + 6, y + 16, 0xFFE2E8F0, false);
+            graphics.drawString(font, font.plainSubstrByWidth(node.getOverclockMode().displayName, w - 20), x + 6, y + 16, 0xFFE2E8F0, false);
             graphics.drawString(font, "▼", x + w - 12, y + 16, 0xFF64748B, false);
         }
 
@@ -605,7 +605,7 @@ public final class ClientDialogDetailsSections {
             ClientDialog.clickSound(1.0F);
             widget.invalidateCache();
             syncSharedFrame();
-            screen.recordCommand(CoreHistoryCommands.ModifyProperty.overclockMode(node.getId(), curMode, nextMode));
+            screen.recordCommand(CoreHistoryCommands.ModifyProperty.overclockMode(node.id, curMode, nextMode));
             screen.markSummaryDirty();
             return true;
         }
@@ -686,7 +686,7 @@ public final class ClientDialogDetailsSections {
             CoreModelTypes.Voltage currentTier = node.getTargetTier();
             List<CoreModelTypes.Voltage> tiers = getInspectorTiers(node);
             // An energy hatch decides the tier, so the chips are greyed out.
-            boolean locked = CompatGregtechAddons.Compatibility.hasEnergyHatch(node);
+            boolean locked = CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node);
             int chipW = chipW(w);
             for (int i = 0; i < tiers.size(); i++) {
                 CoreModelTypes.Voltage t = tiers.get(i);
@@ -696,14 +696,14 @@ public final class ClientDialogDetailsSections {
                 boolean hov = ClientDialog.inside(mouseX, mouseY, cx, cy, chipW, 16);
                 tierChip(graphics, font, t, cx, cy, chipW, 16, isCur, hov, locked);
                 if (locked && hov) {
-                    pendingTooltip = Component.translatable("gui.gtcalcboard.inspector.tier_locked_by_energy_hatch", currentTier != null ? currentTier.getName() : "Unknown");
+                    pendingTooltip = Component.translatable("gui.gtcalcboard.inspector.tier_locked_by_energy_hatch", currentTier != null ? currentTier.name : "Unknown");
                 }
             }
         }
 
         @Override
         public boolean mouseClicked(int x, int y, int w, double mouseX, double mouseY, int button) {
-            if (CompatGregtechAddons.Compatibility.hasEnergyHatch(node)) return false;
+            if (CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) return false;
             List<CoreModelTypes.Voltage> tiers = getInspectorTiers(node);
             int i = chipAt(mouseX, mouseY, x, y + 12, w, tiers.size());
             if (i < 0) return false;
@@ -732,9 +732,9 @@ public final class ClientDialogDetailsSections {
                     var ws = CoreModelNodeLogic.Workstations.getWorkstationForTier(node, tier);
                     if (ws != null) node.setMachineIcon(ws);
                 }
-                CompatGregtech.syncTurbineMachineIcon(node);
+                CompatGregtechTurbines.syncTurbineMachineIcon(node);
             }
-            screen.recordCommand(CoreHistoryCommands.ModifyProperty.targetTier(node.getId(), oldTier, tier));
+            screen.recordCommand(CoreHistoryCommands.ModifyProperty.targetTier(node.id, oldTier, tier));
             syncSharedFrame();
         }
     }
@@ -754,11 +754,11 @@ public final class ClientDialogDetailsSections {
         @Override
         public void render(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
             box(graphics, x, y, w, 48, 0xFF0B1120, 0xFF1E293B);
-            double power = node.getSingleMachineEUt();
+            double power = node.role.getSingleMachinePower();
             statRow(graphics, font, x, y + 6, w, tr("inspector.single_power"), formatPowerValue(power), powerColor(power));
-            double totalPower = node.getTotalEUt();
+            double totalPower = node.role.getTotalPower();
             statRow(graphics, font, x, y + 20, w, tr("inspector.total_power"), formatPowerValue(totalPower), powerColor(totalPower));
-            statRow(graphics, font, x, y + 34, w, tr("inspector.duration"), String.format(Locale.ROOT, "%.2f s", node.getEffectiveDurationSeconds()), 0xFFCBD5E1);
+            statRow(graphics, font, x, y + 34, w, tr("inspector.duration"), String.format(Locale.ROOT, "%.2f s", node.role.getEffectiveDurationSeconds()), 0xFFCBD5E1);
         }
 
         private static int powerColor(double power) {
@@ -812,7 +812,7 @@ public final class ClientDialogDetailsSections {
             CoreModelTypes.SteamMode curMode = node.getSteamMode() != null && node.getSteamMode().isSteam() ? node.getSteamMode() : CoreModelTypes.SteamMode.HIGH_PRESSURE;
             for (int i = 0; i < MODES.length; i++) {
                 int bx = x + i * (btnW + 4);
-                chip(graphics, font, MODES[i].getDisplayName(), bx, y + 12, btnW, 18, curMode == MODES[i], ClientDialog.inside(mouseX, mouseY, bx, y + 12, btnW, 18));
+                chip(graphics, font, MODES[i].displayName, bx, y + 12, btnW, 18, curMode == MODES[i], ClientDialog.inside(mouseX, mouseY, bx, y + 12, btnW, 18));
             }
 
             int infoY = y + 34;
@@ -858,7 +858,7 @@ public final class ClientDialogDetailsSections {
             int targetY = y + 12;
             box(graphics, x, targetY, w, 20, 0xFF0F172A, 0xFF334155);
             var subPage = node.getDedicatedSubPage();
-            String path = subPage != null ? subPage.getName() : (node.getSubPageId().isEmpty() ? "/" : node.getSubPageId());
+            String path = subPage != null ? subPage.name : (node.getSubPageId().isEmpty() ? "/" : node.getSubPageId());
             graphics.drawString(font, "📁 " + font.plainSubstrByWidth(path, w - 20), x + 6, targetY + 6, 0xFFE2E8F0, false);
 
             int btnY = targetY + 24;

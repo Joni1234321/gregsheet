@@ -210,10 +210,10 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/action/BoardActionHandler` | `ClientGuiActions` |
 | `client/gui/action/NodeProvisioningPipeline` | `ClientGuiActions.Provisioning` |
 | `client/gui/action/ToolbarActionHandler` | `ClientGuiActions.Toolbar` |
-| `client/gui/api/IBoardActionDispatcher` | `ClientGui.ActionDispatcher` |
-| `client/gui/api/IBoardScreenContext` | `ClientGui.ScreenContext` |
-| `client/gui/api/IBoardSelectionHandler` | `ClientGui.SelectionHandler` |
-| `client/gui/api/IBoardViewportAccessor` | `ClientGui.ViewportAccessor` |
+| `client/gui/api/IBoardActionDispatcher` | removed: use `ClientGuiScreen` (its `actionHandler`, `dialogManager`) |
+| `client/gui/api/IBoardScreenContext` | removed: use `ClientGuiScreen` |
+| `client/gui/api/IBoardSelectionHandler` | removed: use `ClientGuiScreen.selectionModel` |
+| `client/gui/api/IBoardViewportAccessor` | removed: use `ClientGuiScreen` |
 | `client/gui/canvas/BoardHudRenderer` | `ClientRender.Hud` |
 | `client/gui/canvas/BoardKeybindDispatcher` | `ClientGuiHotkeys.Keybinds` |
 | `client/gui/canvas/CanvasWireRenderer` | `ClientRender.Wires` |
@@ -227,7 +227,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/compat/ae2/ClientCraftingEtaHolder` | `CompatAe2Gui.Eta` |
 | `client/gui/compat/create/CreateBoilerConfigView` | `CompatCreateGui.BoilerView` |
 | `client/gui/compat/create/CreateModGuiHandler` | `CompatCreateGui` |
-| `client/gui/compat/createdieselgenerators/CreateDieselGeneratorsModGuiHandler` | `CompatDieselGui` |
+| `client/gui/compat/createdieselgenerators/CreateDieselGeneratorsModGuiHandler` | a lambda in `CompatGui` |
 | `client/gui/compat/createnewage/CreateNewAgeModGuiHandler` | `CompatNewAgeGui` |
 | `client/gui/compat/gtceu/GTCEuCoilFusionHeaderRenderer` | `CompatGregtechGui.CoilFusionHeader` |
 | `client/gui/compat/gtceu/GTCEuHardwareStatusRenderer` | `CompatGregtechGui.HardwareStatus` |
@@ -238,7 +238,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/compat/gtceu/GTCEuNodeCardGuiHandler` | `CompatGregtechGui.NodeCard` |
 | `client/gui/compat/gtceu/GTCEuTurbineHeaderRenderer` | `CompatGregtechGui.TurbineHeader` |
 | `client/gui/compat/gtceu/StarTHellForgeHeaderRenderer` | `CompatStarTechGui` |
-| `client/gui/compat/systeams/SysteamsModGuiHandler` | `CompatSteamGui` |
+| `client/gui/compat/systeams/SysteamsModGuiHandler` | `CompatThermalGui` (registered for systeams in `CompatGui`) |
 | `client/gui/compat/thermal/ThermalModGuiHandler` | `CompatThermalGui` |
 | `client/gui/compat/vanilla/VanillaModGuiHandler` | `CompatGui.Vanilla` |
 | `client/gui/dialog/AutoConnectFilterDialog` | `ClientDialogAutoConnectFilter` |
@@ -436,7 +436,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/web/WebSyncEventBus` | `ClientWeb.SyncBus` |
 | `compat/ModAdapterBootstrap` | `Compat` |
 | `compat/RecipeCategoryClassifier` | `Compat.Categories` |
-| `compat/create/AbstractKineticModAdapter` | `CompatKinetic` |
+| `compat/create/AbstractKineticModAdapter` | `Compat.KineticAdapter` |
 | `compat/create/CreateModAdapter` | `CompatCreate` |
 | `compat/create/CreateProperties` | `CompatCreate.Properties` |
 | `compat/create/CreateRecipeHandler` | `CompatCreate.Recipes` |
@@ -505,7 +505,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `compat/gtceu/physics/GTFusionHelper` | `CompatGregtechHardware.Fusion` |
 | `compat/gtceu/physics/GTMultiblockBOMResolver` | `CompatGregtechMultiblocks.PartsResolver` |
 | `compat/gtceu/physics/GTPowerCalculator` | `CompatGregtechPower` |
-| `compat/gtceu/physics/GTTurbinePhysics` | `CompatGregtechTurbines.Physics` |
+| `compat/gtceu/physics/GTTurbinePhysics` | `CompatGregtechTurbines` |
 | `compat/gtceu/projection/GTCEuPortProjector` | `CompatGregtech.Ports` |
 | `compat/start/StarTAddonCrawler` | `CompatStarTech.Crawler` |
 | `compat/start/StarTBacterialProperties` | `CompatStarTech.Bacteria` |
@@ -525,7 +525,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `compat/thermal/ThermalRecipeHandler` | `CompatThermal.Recipes` |
 | `compat/thermal/addon/ThermalAugmentAddon` | `CompatThermal.AugmentAddon` |
 | `compat/thermal/helper/ThermalAugmentHelper` | `CompatThermal.Augments` |
-| `compat/vanilla/VanillaModAdapter` | `CompatVanilla` |
+| `compat/vanilla/VanillaModAdapter` | `Compat.Vanilla` |
 | `config/CalcBoardClientConfig` | `CalcBoard.Config` |
 | `integration/ae2/evaluator/Ae2CraftingPlanEvaluator` | `CompatAe2.PlanEvaluator` |
 | `integration/ae2/evaluator/PageDurationEvaluator` | `CompatAe2.PageDuration` |

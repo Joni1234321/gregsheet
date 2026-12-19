@@ -14,16 +14,12 @@ import net.minecraft.resources.ResourceLocation;
 /** Default machine settings per recipe category, applied to new machines of that category. */
 public class CoreModelPresets {
 
-    private static final CoreModelPresets INSTANCE = new CoreModelPresets();
+    public static final CoreModelPresets INSTANCE = new CoreModelPresets();
 
     // A null category is never stored, so lookups with null simply miss.
     private final Map<ResourceLocation, Preset> presets = new LinkedHashMap<>();
 
     private CoreModelPresets() {}
-
-    public static CoreModelPresets getInstance() {
-        return INSTANCE;
-    }
 
     public synchronized Preset getPreset(ResourceLocation categoryId) {
         return presets.get(categoryId);
@@ -79,13 +75,13 @@ public class CoreModelPresets {
     public static class Preset {
 
         private final ResourceLocation categoryId;
-        private ResourceLocation machineIcon;
-        private boolean isMultiblock = false;
-        private CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.ULV;
-        private int parallel = 1;
+        public ResourceLocation machineIcon;
+        public boolean isMultiblock = false;
+        public CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.ULV;
+        public int parallel = 1;
         private CoreModelTypes.Overclock overclockMode = CoreModelTypes.Overclock.STANDARD;
         private CoreModelTypes.SteamMode steamMode = CoreModelTypes.SteamMode.NONE;
-        private final List<CoreCatalogAddon> addons = new ArrayList<>();
+        public final List<CoreCatalogAddon> addons = new ArrayList<>();
         private final CoreModelProps.Store properties = new CoreModelProps.Store();
 
         public Preset(ResourceLocation categoryId) {
@@ -105,7 +101,7 @@ public class CoreModelPresets {
             for (CoreCatalogAddon addon : node.getAddons()) {
                 if (addon != null) preset.addons.add(addon.copy());
             }
-            preset.properties.copyFrom(node.getProperties());
+            preset.properties.copyFrom(node.properties);
             return preset;
         }
 
@@ -125,28 +121,8 @@ public class CoreModelPresets {
             if (steamMode.isSteam()) node.setSteamMode(steamMode);
             node.clearAddons();
             for (CoreCatalogAddon a : addons) node.addAddon(a.copy());
-            node.getProperties().copyFrom(properties);
+            node.properties.copyFrom(properties);
             node.autoCalculateTurbineParallel();
-        }
-
-        public ResourceLocation getMachineIcon() {
-            return machineIcon;
-        }
-
-        public boolean isMultiblock() {
-            return isMultiblock;
-        }
-
-        public CoreModelTypes.Voltage getTargetTier() {
-            return targetTier;
-        }
-
-        public int getParallel() {
-            return parallel;
-        }
-
-        public List<CoreCatalogAddon> getAddons() {
-            return addons;
         }
 
         public CompoundTag serializeNBT() {

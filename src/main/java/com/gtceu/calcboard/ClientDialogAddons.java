@@ -32,7 +32,7 @@ public final class ClientDialogAddons {
 
     /** Placeholder cards that remove the rotor or reflector. */
     private static boolean isResetCard(CoreCatalogAddon addon) {
-        String id = addon.getId();
+        String id = addon.id;
         return "gtceu:rotor_standard".equals(id) || "gtceu:reflector_none".equals(id);
     }
 
@@ -132,7 +132,7 @@ public final class ClientDialogAddons {
                 List<Component> tooltip = baseTooltip(node, hovered, true);
                 tooltip.add(Component.literal("§c").append(Component.translatable("gui.gtcalcboard.config.remove")));
                 ClientDialogMachine.appendAdvancedTooltipDebugInfo(tooltip, hovered);
-                dialog.setDeferredTooltip(tooltip);
+                dialog.deferredTooltip = tooltip;
             }
         }
 
@@ -144,7 +144,7 @@ public final class ClientDialogAddons {
             if (in(mX, mY, x + dialogW - 80, y + 72, 72, 12)) {
                 for (CoreCatalogAddon a : new ArrayList<>(active)) adapter.handleUninstallAddon(node, a);
                 if (CompatStarTech.Threading.hasThreading(node)) {
-                    CompatStarTech.Threading.getThreadingConfig(node).getHelixCounts().clear();
+                    CompatStarTech.Threading.getThreadingConfig(node).helixCounts.clear();
                     CompatStarTech.Threading.getThreadingConfig(node).reset();
                 }
                 node.getAddons().clear();
@@ -171,7 +171,7 @@ public final class ClientDialogAddons {
                 if (in(mX, mY, x + 10 + (i - scrollOffset) * 36, y + 86, 32, 32)) {
                     CoreCatalogAddon addon = active.get(i);
                     adapter.handleUninstallAddon(node, addon);
-                    if (addon.getCategory() == CoreCatalogAddon.Category.ROTOR) {
+                    if (addon.category == CoreCatalogAddon.Category.ROTOR) {
                         resetRotor(node);
                         node.setParallel(1);
                     }
@@ -184,8 +184,8 @@ public final class ClientDialogAddons {
         }
 
         private void changed() {
-            dialog.invalidateFilteredCatalog();
-            dialog.getParent().markSummaryDirty();
+            dialog.addonCatalogView.invalidateCache();
+            dialog.parent.markSummaryDirty();
         }
     }
 
@@ -208,20 +208,20 @@ public final class ClientDialogAddons {
     ) {}
 
     private static CardData buildCardData(Font font, CoreModelNode node, CoreCatalogAddon addon, int cardW, boolean isListView, ClientDialogMachine dialog) {
-        int installedCount = (int) node.getAddons().stream().filter(a -> a.getId().equals(addon.getId())).count();
+        int installedCount = (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count();
         boolean isInstalled;
         if (isResetCard(addon)) {
             // A reset card counts as installed while no add-on of its kind is
-            CoreCatalogAddon.Category kind = "gtceu:rotor_standard".equals(addon.getId()) ? CoreCatalogAddon.Category.ROTOR : CoreCatalogAddon.Category.REFLECTOR;
-            isInstalled = node.getAddons().stream().noneMatch(a -> a.getCategory() == kind);
+            CoreCatalogAddon.Category kind = "gtceu:rotor_standard".equals(addon.id) ? CoreCatalogAddon.Category.ROTOR : CoreCatalogAddon.Category.REFLECTOR;
+            isInstalled = node.getAddons().stream().noneMatch(a -> a.category == kind);
         } else {
             isInstalled = installedCount > 0;
         }
 
-        boolean isThermal = addon.getCategory() == CoreCatalogAddon.Category.THERMAL_AUGMENT;
+        boolean isThermal = addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT;
         boolean isUpgradeKit = addon.isThermalUpgradeKit();
         boolean isThermalFull = isThermal && !isUpgradeKit && node.getAddons().stream()
-                .filter(a -> a.getCategory() == CoreCatalogAddon.Category.THERMAL_AUGMENT && !a.isThermalUpgradeKit()).count() >= 3;
+                .filter(a -> a.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && !a.isThermalUpgradeKit()).count() >= 3;
 
         String listName = "";
         String gridName = "";
@@ -241,12 +241,12 @@ public final class ClientDialogAddons {
 
         int maxSlots = 0;
         int sameTypeTotal = 0;
-        if (addon.getCategory() == CoreCatalogAddon.Category.HATCH_BUS) {
+        if (addon.category == CoreCatalogAddon.Category.HATCH_BUS) {
             maxSlots = maxHatchSlots(node, addon);
             sameTypeTotal = installedHatchesOfType(node, addon);
-        } else if (addon.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) {
+        } else if (addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) {
             maxSlots = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
-            sameTypeTotal = (int) node.getAddons().stream().filter(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH).count();
+            sameTypeTotal = (int) node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH).count();
         }
 
         return new CardData(addon, addon.getRenderItemStack(), gridName, listName, dialog.formatAddonBadge(addon), subtitleText,
@@ -279,7 +279,7 @@ public final class ClientDialogAddons {
     /** Top-right mark of a grid card: installed count, add/remove hint, or "full". */
     private static void renderCardStatusBadge(GuiGraphics g, Font font, CardData card, int bx, int by, int cardW, boolean hover) {
         int count = card.installedCount();
-        CoreCatalogAddon.Category cat = card.addon().getCategory();
+        CoreCatalogAddon.Category cat = card.addon().category;
         boolean energy = cat == CoreCatalogAddon.Category.ENERGY_HATCH;
         boolean hatch = cat == CoreCatalogAddon.Category.HATCH_BUS;
         boolean thermal = card.isThermal() && !card.isUpgradeKit();
@@ -303,10 +303,10 @@ public final class ClientDialogAddons {
     /** Small pill showing the background deep scan of add-ons. */
     private static void renderIndexerStatusPill(GuiGraphics g, Font font, int rightX, int y, int mouseX, int mouseY, ClientDialogMachine dialog) {
         var catalog = CoreCatalogAddon.Catalog.getInstance();
-        boolean running = catalog.isExhaustiveScanRunning();
-        if (!running && !catalog.isExhaustiveScanComplete()) return;
+        boolean running = catalog.isExhaustiveScanRunning;
+        if (!running && !catalog.isExhaustiveScanComplete) return;
 
-        String pct = String.valueOf((int) Math.round(catalog.getExhaustiveProgress() * 100.0));
+        String pct = String.valueOf((int) Math.round(catalog.exhaustiveProgress * 100.0));
         String pillText = running
                 ? "§e🔍 " + Component.translatable("gui.gtcalcboard.catalog.deep_scan_running", pct).getString()
                 : "§a✔ " + tr("gui.gtcalcboard.catalog.deep_scan_complete");
@@ -319,18 +319,18 @@ public final class ClientDialogAddons {
         g.drawCenteredString(font, pillText, pillX + pillW / 2, y + 3, 0xFFFFFFFF);
 
         if (hover) {
-            dialog.setDeferredTooltip(List.of(
+            dialog.deferredTooltip = List.of(
                     Component.literal("§e🔍 " + tr("gui.gtcalcboard.catalog.deep_scan_tooltip_title")),
                     Component.literal(tr("gui.gtcalcboard.catalog.deep_scan_tooltip_track1")),
                     Component.literal(running
                             ? Component.translatable("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_running", pct).getString()
-                            : tr("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_complete"))));
+                            : tr("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_complete")));
         }
     }
 
     private static void renderAddonHoverTooltip(CoreModelNode node, CoreCatalogAddon addon, ClientDialogMachine dialog) {
         List<Component> tooltip = baseTooltip(node, addon, false);
-        if (addon.getCategory() == CoreCatalogAddon.Category.HATCH_BUS) {
+        if (addon.category == CoreCatalogAddon.Category.HATCH_BUS) {
             int maxSlots = maxHatchSlots(node, addon);
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§7[Slots: §a%d §7/ §e%d§7]", installedHatchesOfType(node, addon), maxSlots)));
             tooltip.add(Component.literal("§eLeft-Click: §aAdd 1 Hatch"));
@@ -343,16 +343,16 @@ public final class ClientDialogAddons {
                     : Component.literal("§a").append(Component.translatable("gui.gtcalcboard.config.install")));
         }
         ClientDialogMachine.appendAdvancedTooltipDebugInfo(tooltip, addon);
-        dialog.setDeferredTooltip(tooltip);
+        dialog.deferredTooltip = tooltip;
     }
 
     /** Left click installs (or toggles), right click removes one. Hatches and energy hatches stack up to their slot limit. */
     private static void handleCardClick(CoreModelNode node, CoreCatalogAddon addon, int button, CoreMods.Adapter adapter) {
-        CoreCatalogAddon.Category cat = addon.getCategory();
+        CoreCatalogAddon.Category cat = addon.category;
         if (button == 1) {
             adapter.handleUninstallAddon(node, addon);
         } else if (cat == CoreCatalogAddon.Category.ENERGY_HATCH) {
-            int totalEnergyHatches = (int) node.getAddons().stream().filter(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH).count();
+            int totalEnergyHatches = (int) node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH).count();
             int maxHatches = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
             if (adapter.getAddonInstalledCount(node, addon) == 0 || totalEnergyHatches < maxHatches) {
                 adapter.handleInstallAddon(node, addon, false);
@@ -383,28 +383,28 @@ public final class ClientDialogAddons {
     // ---- Catalog order ----
 
     private static int categorySpecificKey(CoreCatalogAddon a) {
-        CoreCatalogAddon.Category cat = a.getCategory();
-        if (cat == CoreCatalogAddon.Category.REFLECTOR) return a instanceof CompatGregtechAddons.Reflector r ? r.getReflectorTier() : 0;
-        if (cat == CoreCatalogAddon.Category.COIL) return a instanceof CompatGregtechAddons.Coil c ? c.getCoilTemperature() : 0;
-        if (a instanceof CompatGregtechAddons.Hatch h && h.getTier() != null) return h.getTier().ordinal();
-        if (a instanceof CompatGregtechAddons.EnergyHatch e && e.getTier() != null) return e.getTier().ordinal();
+        CoreCatalogAddon.Category cat = a.category;
+        if (cat == CoreCatalogAddon.Category.REFLECTOR) return a instanceof CompatGregtechAddons.Reflector r ? r.reflectorTier : 0;
+        if (cat == CoreCatalogAddon.Category.COIL) return a instanceof CompatGregtechAddons.Coil c ? c.coilTemperature : 0;
+        if (a instanceof CompatGregtechAddons.Hatch h && h.tier != null) return h.tier.ordinal();
+        if (a instanceof CompatGregtechAddons.EnergyHatch e && e.tier != null) return e.tier.ordinal();
         return -1;
     }
 
     /** Reset cards first, then by category priority, tier or temperature, parallel, name and id. */
     private static final Comparator<CoreCatalogAddon> SORTING = Comparator.nullsLast(
             Comparator.comparing((CoreCatalogAddon a) -> !isResetCard(a))
-                    .thenComparing(a -> a.getCategory() != null ? a.getCategory() : CoreCatalogAddon.Category.CUSTOM,
-                            Comparator.comparingInt(CoreCatalogAddon.Category::getPriority).reversed().thenComparing(CoreCatalogAddon.Category::getId))
+                    .thenComparing(a -> a.category != null ? a.category : CoreCatalogAddon.Category.CUSTOM,
+                            Comparator.comparingInt((CoreCatalogAddon.Category c) -> c.priority).reversed().thenComparing(c -> c.id))
                     .thenComparingInt(ClientDialogAddons::categorySpecificKey)
-                    .thenComparingInt(CoreCatalogAddon::getParallelMultiplier)
+                    .thenComparingInt(a -> a.parallelMultiplier)
                     .thenComparing(a -> Objects.toString(a.getName(), ""), String.CASE_INSENSITIVE_ORDER)
-                    .thenComparing(a -> Objects.toString(a.getId(), "")));
+                    .thenComparing(a -> Objects.toString(a.id, "")));
 
     // ---- Category chips ----
 
     static String categoryLabel(CoreCatalogAddon.Category cat) {
-        return tr(cat == null ? "gui.gtcalcboard.addon_cat.all" : cat.getTranslatableKey());
+        return tr(cat == null ? "gui.gtcalcboard.addon_cat.all" : cat.translatableKey);
     }
 
     /** "All", the categories this machine can use, then Recipe Override and Custom. */
@@ -412,10 +412,10 @@ public final class ClientDialogAddons {
         CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
         Set<CoreCatalogAddon.Category> activeCategories = new HashSet<>();
         for (CoreCatalogAddon r : adapter.getResetAddonCards(node)) {
-            if (r != null && adapter.isAddonCompatible(node, r)) activeCategories.add(r.getCategory());
+            if (r != null && adapter.isAddonCompatible(node, r)) activeCategories.add(r.category);
         }
         for (CoreCatalogAddon a : CoreCatalogAddon.Catalog.getInstance().getAllAddons()) {
-            if (a != null && a.isCompatibleWith(node)) activeCategories.add(a.getCategory());
+            if (a != null && a.isCompatibleWith(node)) activeCategories.add(a.category);
         }
 
         List<CoreCatalogAddon.Category> list = new ArrayList<>();
@@ -439,10 +439,10 @@ public final class ClientDialogAddons {
 
     private static int maxHatchSlots(CoreModelNode node, CoreCatalogAddon addon) {
         CompatGregtechAddons.Hatch.HatchType type = hatchType(addon);
-        int fluidOut = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
-        int itemOut = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
-        int fluidIn = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
-        int itemIn = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
+        int fluidOut = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
+        int itemOut = (int) node.outputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
+        int fluidIn = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isFluid).count();
+        int itemIn = (int) node.inputs.stream().filter(CoreModelRecipe.Stack::isItem).count();
 
         int reqCount = switch (type) {
             case FLUID_OUTPUT -> fluidOut;
@@ -476,14 +476,14 @@ public final class ClientDialogAddons {
     private static int installedHatchesOfType(CoreModelNode node, CoreCatalogAddon addon) {
         CompatGregtechAddons.Hatch.HatchType type = hatchType(addon);
         return (int) node.getAddons().stream()
-                .filter(a -> a.getCategory() == CoreCatalogAddon.Category.HATCH_BUS && hatchType(a) == type).count();
+                .filter(a -> a.category == CoreCatalogAddon.Category.HATCH_BUS && hatchType(a) == type).count();
     }
 
     private static CompatGregtechAddons.Hatch.HatchType hatchType(CoreCatalogAddon addon) {
-        if (addon instanceof CompatGregtechAddons.Hatch gh) return gh.getHatchType();
-        var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.getItemIcon());
+        if (addon instanceof CompatGregtechAddons.Hatch gh) return gh.hatchType;
+        var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.itemIcon);
         if (stats != null) return stats.hatchType();
-        String path = addon.getId().toLowerCase(Locale.ROOT);
+        String path = addon.id.toLowerCase(Locale.ROOT);
         if (path.contains("input_hatch") || path.contains("fluid_import")) return CompatGregtechAddons.Hatch.HatchType.FLUID_INPUT;
         if (path.contains("output_bus") || path.contains("export_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_OUTPUT;
         if (path.contains("input_bus") || path.contains("import_bus")) return CompatGregtechAddons.Hatch.HatchType.ITEM_INPUT;
@@ -498,7 +498,7 @@ public final class ClientDialogAddons {
         private final ClientDialogMachine dialog;
         private final EditBox searchBox;
         private int catalogScroll = 0;
-        private double categoryScrollX = 0;
+        public double categoryScrollX = 0;
         private List<CoreCatalogAddon> cachedFilteredCatalog = null;
         private List<CoreCatalogAddon.Category> cachedFilterCategories = null;
 
@@ -537,10 +537,6 @@ public final class ClientDialogAddons {
             cachedFilteredCatalog = null;
             cachedFilterCategories = null;
             pageCardCache = null;
-        }
-
-        public double getCategoryScrollX() {
-            return categoryScrollX;
         }
 
         /**
@@ -597,7 +593,7 @@ public final class ClientDialogAddons {
             for (int i = 0; i < chipWidths.length; i++) {
                 CoreCatalogAddon.Category cat = allCats.get(i);
                 int bw = chipWidths[i];
-                boolean active = dialog.isCustomBuilderActive() ? cat == CoreCatalogAddon.Category.CUSTOM : Objects.equals(dialog.getSelectedCategory(), cat);
+                boolean active = dialog.isCustomBuilderActive ? cat == CoreCatalogAddon.Category.CUSTOM : Objects.equals(dialog.selectedCategory, cat);
                 if (cx + bw >= areaX && cx <= areaX + areaW) {
                     boolean hover = in(mouseX, mouseY, cx, startY, bw, 16) && mouseX >= areaX && mouseX <= areaX + areaW;
                     g.fill(cx, startY, cx + bw, startY + 16, active ? 0xFF1B1E28 : (hover ? 0xFF2E3544 : 0xFF222733));
@@ -606,13 +602,13 @@ public final class ClientDialogAddons {
                 }
                 cx += bw + 4;
             }
-            ClientGui.Scissor.disableScissor(g);
+            g.disableScissor();
 
             if (maxScrollX > 0 && categoryScrollX < maxScrollX - 2) g.drawString(font, "▶", startX + availW - 6, startY + 4, 0xFFFFAA00, false);
         }
 
         private static boolean inCategory(CoreCatalogAddon addon, CoreCatalogAddon.Category sel, List<CoreCatalogAddon.Category> rel) {
-            return sel != null ? addon.getCategory().equals(sel) : (rel == null || rel.contains(addon.getCategory()));
+            return sel != null ? addon.category.equals(sel) : (rel == null || rel.contains(addon.category));
         }
 
         private static boolean containsAny(String s, String a, String b, String c) {
@@ -624,7 +620,7 @@ public final class ClientDialogAddons {
             String q = searchBox.getValue().toLowerCase().trim();
             String qClean = q.replace('_', ' ').trim();
             String qUnder = q.replace(' ', '_').trim();
-            CoreCatalogAddon.Category sel = dialog.getSelectedCategory();
+            CoreCatalogAddon.Category sel = dialog.selectedCategory;
             List<CoreCatalogAddon.Category> rel = sel == null ? CoreCatalogAddon.getRelevantCategories(node) : null;
 
             List<CoreCatalogAddon> filtered = new ArrayList<>();
@@ -641,7 +637,7 @@ public final class ClientDialogAddons {
                 if (addon == null || !inCategory(addon, sel, rel) || !addon.isCompatibleWith(node)) continue;
                 if (!q.isEmpty()) {
                     String d = addon.getDescription() != null ? addon.getDescription().toLowerCase() : "";
-                    String idStr = addon.getId() != null ? addon.getId().toLowerCase() : "";
+                    String idStr = addon.id != null ? addon.id.toLowerCase() : "";
                     if (!containsAny(addon.getName().toLowerCase(), q, qClean, qUnder) && !containsAny(d, q, qClean, qUnder)
                             && !containsAny(idStr, q, qClean, qUnder)) continue;
                 }
@@ -653,7 +649,7 @@ public final class ClientDialogAddons {
         }
 
         private boolean supportsCatalog(CoreModelNode node) {
-            return node.hasMultiblockOption() || CoreMods.getAdapterForNode(node).supportsAddons(node) || dialog.isCustomBuilderActive();
+            return node.hasMultiblockOption() || CoreMods.getAdapterForNode(node).supportsAddons(node) || dialog.isCustomBuilderActive;
         }
 
         private static Grid grid(int width, int height, int totalCards) {
@@ -711,7 +707,7 @@ public final class ClientDialogAddons {
             boolean viewHov = in(mouseX, mouseY, viewBtnX, startY, 16, 14);
             squareButton(g, font, viewBtnX, startY, 16, gr.list() ? "☰" : "▦", viewHov ? 0xFF58D3FF : 0xFFCCCCCC, viewHov);
             if (viewHov) {
-                dialog.setDeferredTooltip(List.of(Component.translatable(gr.list() ? "gui.gtcalcboard.config.view_mode.list" : "gui.gtcalcboard.config.view_mode.grid")));
+                dialog.deferredTooltip = List.of(Component.translatable(gr.list() ? "gui.gtcalcboard.config.view_mode.list" : "gui.gtcalcboard.config.view_mode.grid"));
             }
 
             if (gr.totalPages() > 1) {
@@ -771,9 +767,9 @@ public final class ClientDialogAddons {
         /** Loading bar while the catalog is still being built, otherwise a "no results" line. */
         private void renderEmptyCatalog(GuiGraphics g, Font font, CoreModelNode node, int startX, int width, int centerY, int gridStartY) {
             var catalog = CoreCatalogAddon.Catalog.getInstance();
-            if (catalog.getAllAddons().isEmpty() && !catalog.isReady()) {
+            if (catalog.getAllAddons().isEmpty() && !catalog.isFastLoaded) {
                 if (!catalog.isLoading()) catalog.preloadAsync();
-                double prog = catalog.getExhaustiveProgress();
+                double prog = catalog.exhaustiveProgress;
                 String msg = "§e⏳ " + tr("gui.gtcalcboard.loading_addons") + " (" + (int) (prog * 100.0) + "%)";
                 g.drawCenteredString(font, msg, startX + width / 2, centerY - 14, 0xFFE0C040);
 
@@ -870,7 +866,7 @@ public final class ClientDialogAddons {
                 if (in(mX, mY, bx, by, gr.cardW(), gr.cardH())) {
                     handleCardClick(node, filtered.get(cardIndex), button, adapter);
                     invalidateCache();
-                    dialog.getParent().markSummaryDirty();
+                    dialog.parent.markSummaryDirty();
                     return true;
                 }
             }
@@ -986,7 +982,7 @@ public final class ClientDialogAddons {
                 CoreCatalogAddon customAddon = CoreCatalogAddon.custom(cName, customDurationMult, customEutMult, customParallelMult);
                 CoreCatalogAddon.Catalog.getInstance().registerCustomAddon(customAddon);
                 node.addAddon(customAddon.copy());
-                dialog.getParent().markSummaryDirty();
+                dialog.parent.markSummaryDirty();
                 return true;
             }
             return false;

@@ -65,27 +65,27 @@ public class CoreHistory {
 
             Set<String> allTargetNodeIds = new HashSet<>(nodeIds);
             for (CoreModelNode n : graph.getNodes()) {
-                if (nodeIds.contains(n.getId()) && n.isCompoundNode()) {
+                if (nodeIds.contains(n.id) && n.isCompoundNode()) {
                     addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(n.getCompoundGroupId()));
                     CoreModelBox cFrame = graph.findCompoundFrame(n.getCompoundGroupId());
-                    if (cFrame != null && !frameIds.contains(cFrame.getId())) {
+                    if (cFrame != null && !frameIds.contains(cFrame.id)) {
                         removedFrames.add(cFrame);
                     }
                 }
             }
             for (CoreModelBox frame : graph.getFrames()) {
-                if (!frameIds.contains(frame.getId())) continue;
+                if (!frameIds.contains(frame.id)) continue;
                 if (!removedFrames.contains(frame)) removedFrames.add(frame);
-                if (frame.isCompoundFrame()) addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(frame.getCompoundGroupId()));
+                if (frame.isCompoundFrame) addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(frame.compoundGroupId));
             }
 
-            List<CoreModelNode> removedNodes = keep(graph.getNodes(), n -> allTargetNodeIds.contains(n.getId()));
+            List<CoreModelNode> removedNodes = keep(graph.getNodes(), n -> allTargetNodeIds.contains(n.id));
             List<CoreModelGraph.ConnectionEdge> removedEdges = keep(graph.getConnections(),
                     e -> allTargetNodeIds.contains(e.fromNodeId()) || allTargetNodeIds.contains(e.toNodeId()));
-            List<CoreModelBox.Note> removedNotes = keep(graph.getStickyNotes(), note -> noteIds.contains(note.getId()));
+            List<CoreModelBox.Note> removedNotes = keep(graph.getStickyNotes(), note -> noteIds.contains(note.id));
 
             for (CoreModelNode n : removedNodes) {
-                graph.removeNode(n.getId());
+                graph.removeNode(n.id);
                 if (n.isModule() && n.getSubPageId() != null) {
                     CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId());
                 }
@@ -111,7 +111,7 @@ public class CoreHistory {
         }
 
         private static void addIds(Set<String> ids, List<CoreModelNode> nodes) {
-            for (CoreModelNode n : nodes) ids.add(n.getId());
+            for (CoreModelNode n : nodes) ids.add(n.id);
         }
 
         private static <T> List<T> keep(Collection<T> all, java.util.function.Predicate<T> test) {

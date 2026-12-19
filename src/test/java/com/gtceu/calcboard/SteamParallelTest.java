@@ -22,8 +22,8 @@ public class SteamParallelTest {
         node.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_grinder"));
         node.setSteamMode(CoreModelTypes.SteamMode.HIGH_PRESSURE); // HP Steam: 1.0x duration, consumes 2 mB Steam/EU
 
-        node.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:iron_ore"), "Iron Ore", 1.0));
-        node.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2.0));
+        node.inputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:iron_ore"), "Iron Ore", 1.0));
+        node.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2.0));
 
         // Effective parallel = 8
         CompatGregtech adapter = (CompatGregtech) CoreMods.getAdapterForNode(node);
@@ -78,7 +78,7 @@ public class SteamParallelTest {
         Assertions.assertEquals(2560.0, kiln.getInputSlotRate(0, true), 0.01, "2 Steam Kilns must demand 128 mB/t (2560 mB/s)");
 
         // 3. Single machine input rate query for solver must be 1280 mB/s
-        CoreModelRecipe.Stack steamStack = kiln.getInputs().get(0);
+        CoreModelRecipe.Stack steamStack = kiln.inputs.get(0);
         Assertions.assertEquals(1280.0, kiln.calculateSingleMachineInputRate(steamStack), 0.01);
     }
 }

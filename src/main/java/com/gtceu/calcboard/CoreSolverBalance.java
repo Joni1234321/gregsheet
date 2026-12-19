@@ -54,8 +54,8 @@ public final class CoreSolverBalance {
 
         Map<String, Double> initialBaseNodeCounts = new HashMap<>();
         for (CoreModelNode n : graph.getNodes()) {
-            if (n.isBaseNode() && !n.getId().equals(anchor.getId())) {
-                initialBaseNodeCounts.put(n.getId(), n.getMachineCount());
+            if (n.isBaseNode && !n.id.equals(anchor.id)) {
+                initialBaseNodeCounts.put(n.id, n.getMachineCount());
             }
         }
 
@@ -64,7 +64,7 @@ public final class CoreSolverBalance {
         boolean preserveFractional = isAnchorAlreadyFractional && com.gtceu.calcboard.CoreStorage.getInstance().isPreserveFractionalAnchor();
 
         double targetAnchorCount;
-        if (anchor.isReroute()) {
+        if (anchor.isJunction()) {
             targetAnchorCount = 1.0;
         } else if (!integerCounts || preserveFractional) {
             targetAnchorCount = Math.max(0.0001, Math.round(currentAnchorCount * 10000.0) / 10000.0);
@@ -79,10 +79,10 @@ public final class CoreSolverBalance {
         CoreSolverStability.DivergenceContext divergenceContext = new CoreSolverStability.DivergenceContext();
         CoreSolverStability.detectConflictingAnchors(graph, initialBaseNodeCounts, divergenceContext);
 
-        if (!divergenceContext.getDivergentNodeIds().isEmpty()) {
+        if (!divergenceContext.divergentNodeIds.isEmpty()) {
             CoreSolverStability.applyDivergenceWarnings(graph, divergenceContext);
             postSolveEvent(graph);
-            return new Result(graph.getNodes().size(), Collections.unmodifiableSet(divergenceContext.getDivergentNodeIds()), false);
+            return new Result(graph.getNodes().size(), Collections.unmodifiableSet(divergenceContext.divergentNodeIds), false);
         }
 
         var linearResult = com.gtceu.calcboard.CoreSolverLinear.TwoStage.solve(graph, anchor, integerCounts);
@@ -99,20 +99,20 @@ public final class CoreSolverBalance {
             postSolveEvent(graph);
             return new Result(
                     graph.getNodes().size(),
-                    Collections.unmodifiableSet(divergenceContext.getDivergentNodeIds()),
-                    divergenceContext.isClampedBySafetyLimit()
+                    Collections.unmodifiableSet(divergenceContext.divergentNodeIds),
+                    divergenceContext.clampedBySafetyLimit
             );
         }
 
-        Set<String> directAnchorSuppliers = CoreSolverTopology.getDirectSuppliers(graph, anchor.getId());
-        Set<String> downstreamNodes = CoreSolverTopology.findDownstreamNodes(graph, anchor.getId(), directAnchorSuppliers);
-        Set<String> upstreamNodes = CoreSolverTopology.findUpstreamNodes(graph, anchor.getId(), downstreamNodes);
+        Set<String> directAnchorSuppliers = CoreSolverTopology.getDirectSuppliers(graph, anchor.id);
+        Set<String> downstreamNodes = CoreSolverTopology.findDownstreamNodes(graph, anchor.id, directAnchorSuppliers);
+        Set<String> upstreamNodes = CoreSolverTopology.findUpstreamNodes(graph, anchor.id, downstreamNodes);
 
         divergenceContext = new CoreSolverStability.DivergenceContext();
         CoreSolverStability.detectUnfedDeficitLoops(graph, anchor, divergenceContext);
 
         CoreSolverEdges.CachedEdgeIndex edgeIndex = CoreSolverEdges.buildEdgeIndex(graph);
-        Set<String> cyclicNodes = findCyclicNodeIds(graph, edgeIndex);
+        Set<String> cyclicNodes = CoreSolverBalance.Bottlenecks.findCyclicNodeIds(graph, edgeIndex);
 
         Relaxation.executeRelaxationPasses(
                 graph,
@@ -125,7 +125,7 @@ public final class CoreSolverBalance {
                 divergenceContext
         );
 
-        resolveBottlenecksPass(graph, anchor, upstreamNodes, downstreamNodes, false, divergenceContext);
+        CoreSolverBalance.Bottlenecks.resolveBottlenecksPass(graph, anchor, upstreamNodes, downstreamNodes, false, divergenceContext);
         CoreSolverStability.detectConflictingAnchors(graph, initialBaseNodeCounts, divergenceContext);
         anchor.setMachineCount(targetAnchorCount);
         if (anchor.isCompoundNode()) {
@@ -140,8 +140,8 @@ public final class CoreSolverBalance {
 
         return new Result(
                 graph.getNodes().size(),
-                Collections.unmodifiableSet(divergenceContext.getDivergentNodeIds()),
-                divergenceContext.isClampedBySafetyLimit()
+                Collections.unmodifiableSet(divergenceContext.divergentNodeIds),
+                divergenceContext.clampedBySafetyLimit
         );
     }
 
@@ -167,9 +167,9 @@ public final class CoreSolverBalance {
 
     private static void recordClampDivergence(CoreModelNode node, CoreSolverStability.DivergenceContext divergenceContext) {
         if (CoreSolverStability.isMicroYieldProducer(node)) {
-            divergenceContext.recordMicroYieldClamp(node.getId());
+            divergenceContext.recordMicroYieldClamp(node.id);
         } else {
-            divergenceContext.recordSafetyClamp(node.getId());
+            divergenceContext.recordSafetyClamp(node.id);
         }
     }
 
@@ -195,7 +195,7 @@ public final class CoreSolverBalance {
         if (downstreamNodes != null) {
             for (String downId : downstreamNodes) {
                 CoreModelNode dn = graph.findNodeById(downId);
-                if (dn != null && (!dn.isReroute() || (dn.isFixedDrain() && dn.getExternalDrainRate() > 0.0))) {
+                if (dn != null && (!dn.isJunction() || (dn.isFixedDrain() && dn.getExternalDrainRate() > 0.0))) {
                     upQueue.add(dn);
                 }
             }
@@ -210,9 +210,9 @@ public final class CoreSolverBalance {
             CoreModelNode consumer = upQueue.poll();
             if (consumer == null) continue;
 
-            int inputCount = consumer.isReroute() ? 1 : consumer.getInputs().size();
+            int inputCount = consumer.isJunction() ? 1 : consumer.inputs.size();
             for (int inIdx = 0; inIdx < inputCount; inIdx++) {
-                List<CoreModelGraph.ConnectionEdge> inEdges = Traverser.findPortIncomingEdges(graph, consumer.getId(), inIdx);
+                List<CoreModelGraph.ConnectionEdge> inEdges = Traverser.findPortIncomingEdges(graph, consumer.id, inIdx);
                 if (inEdges.isEmpty()) continue;
 
                 for (CoreModelGraph.ConnectionEdge edge : inEdges) {
@@ -227,7 +227,7 @@ public final class CoreSolverBalance {
         queue.add(node);
         if (!node.isCompoundNode() || graph == null) return;
         for (CoreModelNode sibling : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
-            if (!sibling.getId().equals(node.getId())) {
+            if (!sibling.id.equals(node.id)) {
                 queue.add(sibling);
             }
         }
@@ -247,22 +247,22 @@ public final class CoreSolverBalance {
         CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
         if (producer == null) return;
 
-        if (producer.isReroute()) {
+        if (producer.isJunction()) {
             upQueue.add(producer);
             return;
         }
 
         if (isSameNodeOrCompoundGroup(anchor, producer)) return;
-        if (allowedUpstreamNodes != null && !allowedUpstreamNodes.contains(producer.getId())) return;
+        if (allowedUpstreamNodes != null && !allowedUpstreamNodes.contains(producer.id)) return;
 
-        if (edge.outputIndex() >= 0 && edge.outputIndex() < producer.getOutputs().size()) {
+        if (edge.outputIndex() >= 0 && edge.outputIndex() < producer.outputs.size()) {
             scaleUpstreamProducerNode(graph, producer, edge.outputIndex(), countsMap, integerCounts, upVisitCounts, upQueue, divergenceContext);
         }
     }
 
     private static boolean isSameNodeOrCompoundGroup(CoreModelNode a, CoreModelNode b) {
         if (a == null || b == null) return false;
-        if (a.getId().equals(b.getId())) return true;
+        if (a.id.equals(b.id)) return true;
         return a.isCompoundNode() && b.isCompoundNode() && a.getCompoundGroupId().equals(b.getCompoundGroupId());
     }
 
@@ -276,24 +276,24 @@ public final class CoreSolverBalance {
             Queue<CoreModelNode> upQueue,
             CoreSolverStability.DivergenceContext divergenceContext
     ) {
-        CoreModelRecipe.Stack outStack = producer.getOutputs().get(outputIndex);
+        CoreModelRecipe.Stack outStack = producer.outputs.get(outputIndex);
         double singleRate = producer.calculateSingleMachineOutputRate(outStack);
         if (singleRate <= 0.0001) return;
 
-        double totalPortDemand = calculateTotalConnectedPortDemand(graph, producer, outputIndex, countsMap);
+        double totalPortDemand = CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, producer, outputIndex, countsMap);
         double neededCount = quantizeMachineCount(graph, producer, totalPortDemand / singleRate, CoreSolverLinear.Matrix.CountRoundingMode.CEIL, integerCounts);
 
         if (neededCount >= MAX_AUTO_RATIO_MACHINE_COUNT - 1e-4 && divergenceContext != null) {
             if (CoreSolverStability.isMicroYieldProducer(producer)) {
-                divergenceContext.recordMicroYieldClamp(producer.getId());
+                divergenceContext.recordMicroYieldClamp(producer.id);
             } else {
-                divergenceContext.recordSafetyClamp(producer.getId());
+                divergenceContext.recordSafetyClamp(producer.id);
             }
         }
         neededCount = Math.min(MAX_AUTO_RATIO_MACHINE_COUNT, neededCount);
 
-        double prevCount = countsMap.getOrDefault(producer.getId(), 0.0);
-        int visits = upVisitCounts.getOrDefault(producer.getId(), 0);
+        double prevCount = countsMap.getOrDefault(producer.id, 0.0);
+        int visits = upVisitCounts.getOrDefault(producer.id, 0);
 
         if (neededCount > prevCount + 0.0001 && visits < 3) {
             applyCountAndEnqueueWithSiblings(graph, producer, neededCount, visits + 1, countsMap, upVisitCounts, upQueue);
@@ -309,42 +309,18 @@ public final class CoreSolverBalance {
             Map<String, Integer> visitCounts,
             Queue<CoreModelNode> queue
     ) {
-        countsMap.put(node.getId(), count);
+        countsMap.put(node.id, count);
         node.setMachineCount(count);
-        visitCounts.put(node.getId(), nextVisitCount);
+        visitCounts.put(node.id, nextVisitCount);
         queue.add(node);
         if (!node.isCompoundNode() || graph == null) return;
         for (CoreModelNode sibling : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
-            if (sibling.getId().equals(node.getId())) continue;
-            countsMap.put(sibling.getId(), count);
+            if (sibling.id.equals(node.id)) continue;
+            countsMap.put(sibling.id, count);
             sibling.setMachineCount(count);
-            visitCounts.put(sibling.getId(), nextVisitCount);
+            visitCounts.put(sibling.id, nextVisitCount);
             queue.add(sibling);
         }
-    }
-
-    public static double calculateTotalConnectedPortDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
-        return Traverser.calculateTotalConnectedPortDemand(graph, producer, outputIndex);
-    }
-
-    public static double calculateTotalConnectedPortDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex, Map<String, Double> countsMap) {
-        return Traverser.calculateTotalConnectedPortDemand(graph, producer, outputIndex, countsMap);
-    }
-
-    public static double calculateTotalConnectedPortEffectiveDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
-        return Traverser.calculateTotalConnectedPortDemand(graph, producer, outputIndex, null, true);
-    }
-
-    public static double calculateEffectiveIncomingSupply(CoreModelGraph graph, CoreModelNode consumer, int inIdx, Map<String, Double> countsMap) {
-        return Traverser.calculateEffectiveIncomingSupply(graph, consumer, inIdx, countsMap);
-    }
-
-    public static double calculateEffectiveIncomingSupply(CoreModelGraph graph, CoreModelNode consumer, int inIdx, Map<String, Double> countsMap, boolean demandProportional) {
-        return Traverser.calculateEffectiveIncomingSupply(graph, consumer, inIdx, countsMap, demandProportional);
-    }
-
-    public static boolean isPortDrivenByDownstreamChain(CoreModelGraph graph, String consumerId, int inIdx, String anchorId, Map<String, Double> countsMap) {
-        return Traverser.isPortDrivenByDownstreamChain(graph, consumerId, inIdx, anchorId, countsMap);
     }
 
     public static void solveDownstreamPassRestricted(CoreModelGraph graph, CoreModelNode anchor, Map<String, Double> countsMap, Set<String> allowedDownstreamNodes, boolean integerCounts) {
@@ -370,10 +346,10 @@ public final class CoreSolverBalance {
     private static Set<CoreModelNode> findEligibleDownstreamConsumers(CoreModelGraph graph, CoreModelNode producer, CoreModelNode anchor, Set<String> allowedDownstreamNodes) {
         Set<CoreModelNode> nextConsumers = new LinkedHashSet<>();
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.fromNodeId().equals(producer.getId())) continue;
+            if (!edge.fromNodeId().equals(producer.id)) continue;
             CoreModelNode consumer = graph.findNodeById(edge.toNodeId());
             if (consumer == null || isSameNodeOrCompoundGroup(anchor, consumer)) continue;
-            if (consumer.isReroute() || allowedDownstreamNodes.contains(consumer.getId())) {
+            if (consumer.isJunction() || allowedDownstreamNodes.contains(consumer.id)) {
                 nextConsumers.add(consumer);
             }
         }
@@ -389,7 +365,7 @@ public final class CoreSolverBalance {
             Map<String, Integer> downVisitCounts,
             Queue<CoreModelNode> downQueue
     ) {
-        if (consumer.isReroute()) {
+        if (consumer.isJunction()) {
             downQueue.add(consumer);
             return;
         }
@@ -398,11 +374,11 @@ public final class CoreSolverBalance {
         if (requiredConsumerCount <= 0.0001) return;
 
         double finalConsumerCount = quantizeMachineCount(graph, consumer, requiredConsumerCount, CoreSolverLinear.Matrix.CountRoundingMode.CEIL, integerCounts);
-        int v = downVisitCounts.getOrDefault(consumer.getId(), 0);
+        int v = downVisitCounts.getOrDefault(consumer.id, 0);
         if (v < 3) {
             applyCountAndEnqueueWithSiblings(graph, consumer, finalConsumerCount, v + 1, countsMap, downVisitCounts, downQueue);
         } else {
-            countsMap.put(consumer.getId(), finalConsumerCount);
+            countsMap.put(consumer.id, finalConsumerCount);
             consumer.setMachineCount(finalConsumerCount);
         }
     }
@@ -411,16 +387,16 @@ public final class CoreSolverBalance {
         double requiredConsumerCount = 0.0;
         boolean hasDownstreamDrivingInput = false;
 
-        for (int inIdx = 0; inIdx < consumer.getInputs().size(); inIdx++) {
-            if (!isPortDrivenByDownstreamChain(graph, consumer.getId(), inIdx, anchor.getId(), countsMap)) {
+        for (int inIdx = 0; inIdx < consumer.inputs.size(); inIdx++) {
+            if (!CoreSolverBalance.Traverser.isPortDrivenByDownstreamChain(graph, consumer.id, inIdx, anchor.id, countsMap)) {
                 continue;
             }
 
-            CoreModelRecipe.Stack inStack = consumer.getInputs().get(inIdx);
+            CoreModelRecipe.Stack inStack = consumer.inputs.get(inIdx);
             double singleInRate = consumer.calculateSingleMachineInputRate(inStack);
             if (singleInRate <= 0.0001) continue;
 
-            double totalIncomingSupply = calculateEffectiveIncomingSupply(graph, consumer, inIdx, countsMap);
+            double totalIncomingSupply = CoreSolverBalance.Traverser.calculateEffectiveIncomingSupply(graph, consumer, inIdx, countsMap);
             if (totalIncomingSupply > 0.0001) {
                 hasDownstreamDrivingInput = true;
                 double portConsumerCount = totalIncomingSupply / singleInRate;
@@ -429,25 +405,6 @@ public final class CoreSolverBalance {
         }
 
         return hasDownstreamDrivingInput ? requiredConsumerCount : 0.0;
-    }
-
-    public static void resolveBottlenecksPass(CoreModelGraph graph, CoreModelNode anchor, Set<String> upstreamNodes, Set<String> downstreamNodes, boolean integerCounts) {
-        Bottlenecks.resolveBottlenecksPass(graph, anchor, upstreamNodes, downstreamNodes, integerCounts, null);
-    }
-
-    public static void resolveBottlenecksPass(
-            CoreModelGraph graph,
-            CoreModelNode anchor,
-            Set<String> upstreamNodes,
-            Set<String> downstreamNodes,
-            boolean integerCounts,
-            CoreSolverStability.DivergenceContext divergenceContext
-    ) {
-        Bottlenecks.resolveBottlenecksPass(graph, anchor, upstreamNodes, downstreamNodes, integerCounts, divergenceContext);
-    }
-
-    public static Set<String> findCyclicNodeIds(CoreModelGraph graph, CoreSolverEdges.CachedEdgeIndex edgeIndex) {
-        return Bottlenecks.findCyclicNodeIds(graph, edgeIndex);
     }
 
     private static void postPreSolveEvent(CoreModelGraph graph) {
@@ -483,7 +440,7 @@ public final class CoreSolverBalance {
     private static void scaleSccNodesToSteadyState(CoreModelGraph graph, Set<String> scc, double targetEff, boolean integerCounts) {
         for (String nodeId : scc) {
             CoreModelNode n = graph.findNodeById(nodeId);
-            if (n == null || n.isReroute() || n.isBaseNode()) continue;
+            if (n == null || n.isJunction() || n.isBaseNode) continue;
             double scaledCount = n.getMachineCount() * targetEff;
             double newCount = integerCounts
                     ? quantizeMachineCount(graph, n, scaledCount, CoreSolverLinear.Matrix.CountRoundingMode.CEIL, true)
@@ -557,7 +514,7 @@ public final class CoreSolverBalance {
                 return false;
             }
             boolean changed = false;
-            int inputCount = consumer.isReroute() ? 1 : consumer.getInputs().size();
+            int inputCount = consumer.isJunction() ? 1 : consumer.inputs.size();
             for (int inIdx = 0; inIdx < inputCount; inIdx++) {
                 if (resolvePortBottleneck(graph, consumer, inIdx, anchor, upstreamNodes, downstreamNodes, cyclicNodes, integerCounts, divergenceContext)) {
                     changed = true;
@@ -577,7 +534,7 @@ public final class CoreSolverBalance {
                 boolean integerCounts,
                 CoreSolverStability.DivergenceContext divergenceContext
         ) {
-            if (!CoreSolverStability.hasIncomingConnection(graph, consumer.getId(), inIdx)) {
+            if (!CoreSolverStability.hasIncomingConnection(graph, consumer.id, inIdx)) {
                 return false;
             }
 
@@ -597,7 +554,7 @@ public final class CoreSolverBalance {
             if (validProducers.isEmpty()) {
                 if (!skippedCyclicProducers.isEmpty() && divergenceContext != null) {
                     if (!CoreSolverStability.isIntegerRoundingDeficit(consumer, singleInRate, incomingSupply, requiredDemand)) {
-                        divergenceContext.recordSuppressedRecirculation(consumer.getId(), skippedCyclicProducers);
+                        divergenceContext.recordSuppressedRecirculation(consumer.id, skippedCyclicProducers);
                     }
                 }
                 return false;
@@ -627,9 +584,9 @@ public final class CoreSolverBalance {
                 double rawScaled = currentCount * scaleRatio;
                 if (rawScaled >= MAX_AUTO_RATIO_MACHINE_COUNT - 1e-4 && divergenceContext != null) {
                     if (CoreSolverStability.isMicroYieldProducer(p)) {
-                        divergenceContext.recordMicroYieldClamp(p.getId());
+                        divergenceContext.recordMicroYieldClamp(p.id);
                     } else {
-                        divergenceContext.recordSafetyClamp(p.getId());
+                        divergenceContext.recordSafetyClamp(p.id);
                     }
                 }
                 double targetCount = Math.min(MAX_AUTO_RATIO_MACHINE_COUNT, rawScaled);
@@ -660,18 +617,18 @@ public final class CoreSolverBalance {
                 CoreSolverStability.DivergenceContext divergenceContext
         ) {
             Map<String, Double> upCounts = new HashMap<>();
-            upCounts.put(p.getId(), newCount);
+            upCounts.put(p.id, newCount);
             CoreSolverBalance.solveUpstreamPassRestricted(graph, p, upCounts, upstreamNodes, downstreamNodes, integerCounts, divergenceContext);
             for (Map.Entry<String, Double> e : upCounts.entrySet()) {
                 CoreModelNode un = graph.findNodeById(e.getKey());
-                if (un == null || un.getId().equals(anchor.getId())) continue;
-                if (downstreamNodes != null && downstreamNodes.contains(un.getId())) continue;
-                if (cyclicNodes != null && cyclicNodes.contains(un.getId())) continue;
+                if (un == null || un.id.equals(anchor.id)) continue;
+                if (downstreamNodes != null && downstreamNodes.contains(un.id)) continue;
+                if (cyclicNodes != null && cyclicNodes.contains(un.id)) continue;
                 if (e.getValue() >= MAX_AUTO_RATIO_MACHINE_COUNT - 1e-4 && divergenceContext != null) {
                     if (CoreSolverStability.isMicroYieldProducer(un)) {
-                        divergenceContext.recordMicroYieldClamp(un.getId());
+                        divergenceContext.recordMicroYieldClamp(un.id);
                     } else {
-                        divergenceContext.recordSafetyClamp(un.getId());
+                        divergenceContext.recordSafetyClamp(un.id);
                     }
                 }
                 un.setMachineCount(Math.min(MAX_AUTO_RATIO_MACHINE_COUNT, e.getValue()));
@@ -733,8 +690,8 @@ public final class CoreSolverBalance {
             Queue<DemandHop> queue = new ArrayDeque<>();
             Set<String> visited = new HashSet<>();
 
-            queue.add(new DemandHop(producer.getId(), outputIndex, 1.0));
-            visited.add(producer.getId() + ":" + outputIndex);
+            queue.add(new DemandHop(producer.id, outputIndex, 1.0));
+            visited.add(producer.id + ":" + outputIndex);
 
             double totalPortDemand = 0.0;
 
@@ -747,10 +704,10 @@ public final class CoreSolverBalance {
                     CoreModelNode cNode = graph.findNodeById(outEdge.toNodeId());
                     if (cNode == null) continue;
 
-                    if (cNode.isReroute()) {
+                    if (cNode.isJunction()) {
                         totalPortDemand += computeRerouteDrainDemand(cNode, hop);
                         processRerouteDemandHop(graph, cNode, hop, countsMap, effective, queue, visited);
-                    } else if (outEdge.inputIndex() >= 0 && outEdge.inputIndex() < cNode.getInputs().size()) {
+                    } else if (outEdge.inputIndex() >= 0 && outEdge.inputIndex() < cNode.inputs.size()) {
                         totalPortDemand += computeDirectPortDemand(graph, cNode, outEdge, hop, countsMap, effective);
                     }
                 }
@@ -781,10 +738,10 @@ public final class CoreSolverBalance {
             if (cNode.isInfiniteSupply() || cNode.isVoidSink()) {
                 return;
             }
-            if (!visited.add(cNode.getId() + ":0")) {
+            if (!visited.add(cNode.id + ":0")) {
                 return;
             }
-            int inDegree = countPortInDegree(graph, cNode.getId(), 0);
+            int inDegree = countPortInDegree(graph, cNode.id, 0);
             double nextWeight = hop.weight / Math.max(1, inDegree);
             if (cNode.isExternalSupply() && cNode.getExternalSupplyRate() > 0.0) {
                 double downstreamDemand = calculateTotalConnectedPortDemand(graph, cNode, 0, countsMap, effective);
@@ -793,7 +750,7 @@ public final class CoreSolverBalance {
                 nextWeight *= factor;
             }
             if (nextWeight > 0.00001) {
-                queue.add(new DemandHop(cNode.getId(), 0, nextWeight));
+                queue.add(new DemandHop(cNode.id, 0, nextWeight));
             }
         }
 
@@ -809,8 +766,8 @@ public final class CoreSolverBalance {
             if (effective) {
                 cReq = cNode.getInputSlotRate(outEdge.inputIndex(), true);
             } else {
-                double cCount = countsMap != null ? countsMap.getOrDefault(cNode.getId(), cNode.getMachineCount()) : cNode.getMachineCount();
-                CoreModelRecipe.Stack inStack = cNode.getInputs().get(outEdge.inputIndex());
+                double cCount = countsMap != null ? countsMap.getOrDefault(cNode.id, cNode.getMachineCount()) : cNode.getMachineCount();
+                CoreModelRecipe.Stack inStack = cNode.inputs.get(outEdge.inputIndex());
                 double singleInRate = cNode.calculateSingleMachineInputRate(inStack);
                 cReq = singleInRate * cCount;
             }
@@ -818,7 +775,7 @@ public final class CoreSolverBalance {
                 cReq = Math.min(cReq, outEdge.fixedFlowLimit());
             }
 
-            int inDegree = countPortInDegree(graph, cNode.getId(), outEdge.inputIndex());
+            int inDegree = countPortInDegree(graph, cNode.id, outEdge.inputIndex());
             return (cReq * hop.weight) / Math.max(1, inDegree);
         }
 
@@ -852,8 +809,8 @@ public final class CoreSolverBalance {
             Queue<SupplyHop> queue = new ArrayDeque<>();
             Set<String> visited = new HashSet<>();
 
-            queue.add(new SupplyHop(consumer.getId(), inIdx, 1.0));
-            visited.add(consumer.getId() + ":" + inIdx);
+            queue.add(new SupplyHop(consumer.id, inIdx, 1.0));
+            visited.add(consumer.id + ":" + inIdx);
 
             double totalIncomingSupply = 0.0;
 
@@ -866,10 +823,10 @@ public final class CoreSolverBalance {
                     CoreModelNode p = graph.findNodeById(edge.fromNodeId());
                     if (p == null) continue;
 
-                    if (p.isReroute()) {
+                    if (p.isJunction()) {
                         totalIncomingSupply += computeRerouteExternalSupply(graph, p, edge.outputIndex(), hop.weight);
                         processRerouteHop(graph, p, hop, demandProportional, visited, queue);
-                    } else if (edge.outputIndex() >= 0 && edge.outputIndex() < p.getOutputs().size()) {
+                    } else if (edge.outputIndex() >= 0 && edge.outputIndex() < p.outputs.size()) {
                         totalIncomingSupply += computeProducerIncomingSupply(graph, p, edge, consumer, inIdx, hop.weight, countsMap, demandProportional);
                     }
                 }
@@ -879,7 +836,7 @@ public final class CoreSolverBalance {
 
         private static double computeRerouteExternalSupply(CoreModelGraph graph, CoreModelNode p, int outputIndex, double weight) {
             if (!p.isExternalSupply() || p.getExternalSupplyRate() <= 0.0) return 0.0;
-            int outDegree = countPortOutDegree(graph, p.getId(), outputIndex);
+            int outDegree = countPortOutDegree(graph, p.id, outputIndex);
             return (p.getExternalSupplyRate() * weight) / Math.max(1, outDegree);
         }
 
@@ -891,22 +848,22 @@ public final class CoreSolverBalance {
                 Set<String> visited,
                 Queue<SupplyHop> queue
         ) {
-            int outDegree = countPortOutDegree(graph, p.getId(), 0);
+            int outDegree = countPortOutDegree(graph, p.id, 0);
             double nextWeight = hop.weight / Math.max(1, outDegree);
 
-            if (visited.add(p.getId() + ":0")) {
-                queue.add(new SupplyHop(p.getId(), 0, nextWeight));
+            if (visited.add(p.id + ":0")) {
+                queue.add(new SupplyHop(p.id, 0, nextWeight));
             }
         }
 
         private static double getEffectiveConsumerPortDemand(CoreModelNode consumer, int inIdx, Map<String, Double> countsMap) {
             if (consumer == null) return 0.0;
-            if (consumer.isReroute()) {
+            if (consumer.isJunction()) {
                 return consumer.isFixedDrain() ? consumer.getExternalDrainRate() : 0.0;
             }
-            if (inIdx < 0 || inIdx >= consumer.getInputs().size()) return 0.0;
-            CoreModelRecipe.Stack inStack = consumer.getInputs().get(inIdx);
-            double cC = countsMap != null ? countsMap.getOrDefault(consumer.getId(), consumer.getMachineCount()) : consumer.getMachineCount();
+            if (inIdx < 0 || inIdx >= consumer.inputs.size()) return 0.0;
+            CoreModelRecipe.Stack inStack = consumer.inputs.get(inIdx);
+            double cC = countsMap != null ? countsMap.getOrDefault(consumer.id, consumer.getMachineCount()) : consumer.getMachineCount();
             return consumer.calculateSingleMachineInputRate(inStack) * cC;
         }
 
@@ -920,8 +877,8 @@ public final class CoreSolverBalance {
                 Map<String, Double> countsMap,
                 boolean demandProportional
         ) {
-            double pC = countsMap != null ? countsMap.getOrDefault(p.getId(), p.getMachineCount()) : p.getMachineCount();
-            CoreModelRecipe.Stack outStack = p.getOutputs().get(edge.outputIndex());
+            double pC = countsMap != null ? countsMap.getOrDefault(p.id, p.getMachineCount()) : p.getMachineCount();
+            CoreModelRecipe.Stack outStack = p.outputs.get(edge.outputIndex());
             double pRate = p.calculateSingleMachineOutputRate(outStack) * pC;
 
             if (demandProportional) {
@@ -936,7 +893,7 @@ public final class CoreSolverBalance {
                 }
             }
 
-            int outDegree = countPortOutDegree(graph, p.getId(), edge.outputIndex());
+            int outDegree = countPortOutDegree(graph, p.id, edge.outputIndex());
             return (pRate * weight) / Math.max(1, outDegree);
         }
 
@@ -945,7 +902,7 @@ public final class CoreSolverBalance {
             CoreSolverTopology.collectFeedingProducers(graph, consumerId, inIdx, feeders);
             Set<String> anchorGroupIds = CoreSolverTopology.collectCompoundGroupIds(graph, anchorId);
             for (CoreModelNode feeder : feeders) {
-                if (anchorGroupIds.contains(feeder.getId()) || countsMap.containsKey(feeder.getId())) {
+                if (anchorGroupIds.contains(feeder.id) || countsMap.containsKey(feeder.id)) {
                     return true;
                 }
             }
@@ -989,7 +946,7 @@ public final class CoreSolverBalance {
 
                 executeSingleRelaxationPass(graph, anchor, targetAnchorCount, upstreamNodes, downstreamNodes, integerCounts, divergenceContext);
 
-                if (!isEligible || (divergenceContext != null && divergenceContext.isClampedBySafetyLimit())) {
+                if (!isEligible || (divergenceContext != null && divergenceContext.clampedBySafetyLimit)) {
                     break;
                 }
 
@@ -1023,7 +980,7 @@ public final class CoreSolverBalance {
             if (cyclicNodes == null || cyclicNodes.isEmpty()) {
                 return false;
             }
-            if (cyclicNodes.contains(anchor.getId())) {
+            if (cyclicNodes.contains(anchor.id)) {
                 return true;
             }
             if (hasBalancedCycleNode(upstreamNodes, cyclicNodes, divergenceContext)) {
@@ -1043,7 +1000,7 @@ public final class CoreSolverBalance {
             if (nodeIds == null || cyclicNodes == null) return false;
             for (String id : nodeIds) {
                 if (!cyclicNodes.contains(id)) continue;
-                if (divergenceContext != null && divergenceContext.getDivergentNodeIds().contains(id)) continue;
+                if (divergenceContext != null && divergenceContext.divergentNodeIds.contains(id)) continue;
                 return true;
             }
             return false;
@@ -1061,7 +1018,7 @@ public final class CoreSolverBalance {
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 if (downstreamNodes.contains(edge.fromNodeId())) {
                     String toId = edge.toNodeId();
-                    if (toId.equals(anchor.getId()) || (upstreamNodes != null && upstreamNodes.contains(toId))) {
+                    if (toId.equals(anchor.id) || (upstreamNodes != null && upstreamNodes.contains(toId))) {
                         return true;
                     }
                 }
@@ -1079,7 +1036,7 @@ public final class CoreSolverBalance {
                 CoreSolverStability.DivergenceContext divergenceContext
         ) {
             Map<String, Double> countsMap = new HashMap<>();
-            for (String anchorGroupId : CoreSolverTopology.collectCompoundGroupIds(graph, anchor.getId())) {
+            for (String anchorGroupId : CoreSolverTopology.collectCompoundGroupIds(graph, anchor.id)) {
                 countsMap.put(anchorGroupId, targetAnchorCount);
             }
 
@@ -1108,7 +1065,7 @@ public final class CoreSolverBalance {
         private static Map<String, Double> captureNodeCounts(CoreModelGraph graph) {
             Map<String, Double> snapshot = new HashMap<>();
             for (CoreModelNode n : graph.getNodes()) {
-                snapshot.put(n.getId(), n.getMachineCount());
+                snapshot.put(n.id, n.getMachineCount());
             }
             return snapshot;
         }
@@ -1116,7 +1073,7 @@ public final class CoreSolverBalance {
         private static double computeMaxDelta(CoreModelGraph graph, Map<String, Double> previousCounts) {
             double maxDelta = 0.0;
             for (CoreModelNode n : graph.getNodes()) {
-                double prev = previousCounts.getOrDefault(n.getId(), 0.0);
+                double prev = previousCounts.getOrDefault(n.id, 0.0);
                 double delta = Math.abs(n.getMachineCount() - prev);
                 if (delta > maxDelta) {
                     maxDelta = delta;
@@ -1141,7 +1098,7 @@ public final class CoreSolverBalance {
                 if (n != null) cyclicList.add(n);
             }
             if (cyclicList.isEmpty()) return;
-            divergenceContext.recordPositiveFeedback(cyclicList.get(0).getId(), cyclicList);
+            divergenceContext.recordPositiveFeedback(cyclicList.get(0).id, cyclicList);
         }
 
         public static void normalizeNodeCounts(CoreModelGraph graph, CoreModelNode anchor, double targetAnchorCount, boolean integerCounts) {
@@ -1157,11 +1114,11 @@ public final class CoreSolverBalance {
                 boolean integerCounts
         ) {
             for (CoreModelNode n : graph.getNodes()) {
-                if (n.getId().equals(anchor.getId())) {
+                if (n.id.equals(anchor.id)) {
                     n.setMachineCount(targetAnchorCount);
                     continue;
                 }
-                if (n.isReroute()) {
+                if (n.isJunction()) {
                     n.setMachineCount(1.0);
                     continue;
                 }
@@ -1218,7 +1175,7 @@ public final class CoreSolverBalance {
                 return 0;
             }
 
-            CoreModelNode virtualModule = CoreSolverModules.compressToVirtualModule(cloned, enclosedIds, frame.getTitle());
+            CoreModelNode virtualModule = CoreSolverModules.compressToVirtualModule(cloned, enclosedIds, frame.title);
             if (virtualModule == null) {
                 return 0;
             }
@@ -1228,7 +1185,7 @@ public final class CoreSolverBalance {
 
             int changedCount = applyCalculatedCounts(graph, cloned, enclosedIds);
             if (changedCount > 0) {
-                CoreSolver.computeSummary(graph);
+                CoreSolverSummary.computeSummary(graph);
             }
             return changedCount;
         }
@@ -1237,8 +1194,8 @@ public final class CoreSolverBalance {
             List<CoreModelNode> enclosedNodes = frame.getEnclosedNodes(graph);
             Set<String> operationalIds = new LinkedHashSet<>();
             for (CoreModelNode n : enclosedNodes) {
-                if (n != null && !n.isReroute() && n.isOperational(graph)) {
-                    operationalIds.add(n.getId());
+                if (n != null && !n.isJunction() && n.role.isOperational(graph)) {
+                    operationalIds.add(n.id);
                 }
             }
             return operationalIds;
@@ -1258,19 +1215,19 @@ public final class CoreSolverBalance {
         private static void executeRatioAlgorithm(CoreModelGraph clonedGraph, CoreModelNode virtualModule, Mode mode) {
             Mode effectiveMode = mode != null ? mode : Mode.INTEGER_CEIL;
             switch (effectiveMode) {
-                case FRACTIONAL -> CoreSolver.autoRatioFractional(clonedGraph, virtualModule);
-                case HARMONIZED -> CoreSolver.autoRatioHarmonized(clonedGraph, virtualModule);
-                case INTEGER_CEIL -> CoreSolver.autoRatioFromAnchor(clonedGraph, virtualModule, true);
+                case FRACTIONAL -> CoreSolverBalance.autoRatioFromAnchor(clonedGraph, virtualModule, false);
+                case HARMONIZED -> CoreSolverHarmonize.autoRatioHarmonized(clonedGraph, virtualModule);
+                case INTEGER_CEIL -> CoreSolverBalance.autoRatioFromAnchor(clonedGraph, virtualModule, true);
             }
         }
 
         private static int applyCalculatedCounts(CoreModelGraph graph, CoreModelGraph clonedGraph, Set<String> enclosedIds) {
             int changedCount = 0;
             for (CoreModelNode n : graph.getNodes()) {
-                if (enclosedIds.contains(n.getId()) || n.isReroute()) {
+                if (enclosedIds.contains(n.id) || n.isJunction()) {
                     continue;
                 }
-                CoreModelNode clonedNode = clonedGraph.findNodeById(n.getId());
+                CoreModelNode clonedNode = clonedGraph.findNodeById(n.id);
                 if (clonedNode == null) {
                     continue;
                 }

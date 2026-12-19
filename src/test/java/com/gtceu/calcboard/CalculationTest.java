@@ -46,11 +46,11 @@ public class CalculationTest {
 
         // Generator duration must remain constant (no exponential OC) even if tier is raised to ZPM
         generator.setTargetTier(CoreModelTypes.Voltage.ZPM);
-        Assertions.assertEquals(100.0 / 20.0, generator.getEffectiveDurationSeconds(), 0.001); // 5.0s constant
+        Assertions.assertEquals(100.0 / 20.0, generator.role.getEffectiveDurationSeconds(), 0.001); // 5.0s constant
 
         // Linear scaling with parallel factor
         generator.setParallel(1152);
-        Assertions.assertEquals(512.0 * 1152, generator.getTotalEUt(), 0.001);
+        Assertions.assertEquals(512.0 * 1152, generator.role.getTotalPower(), 0.001);
     }
 
     @Test
@@ -61,25 +61,25 @@ public class CalculationTest {
         turbine.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:nitrobenzene"), "Nitrobenzene", 1, 1.0));
 
         // 1. Standard Rotor (100%): 2.0s, 32 EU/t
-        Assertions.assertEquals(2.0, turbine.getEffectiveDurationSeconds(), 0.001);
-        Assertions.assertEquals(32.0, turbine.getTotalEUt(), 0.001);
+        Assertions.assertEquals(2.0, turbine.role.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(32.0, turbine.role.getTotalPower(), 0.001);
 
         // 2. Rhodium-Plated Palladium Rotor (220%): 4.40s duration!
         turbine.setRotorEfficiency(220);
-        Assertions.assertEquals(4.40, turbine.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(4.40, turbine.role.getEffectiveDurationSeconds(), 0.001);
 
         // 3. 1,152 Parallels: +36,864 EU/t, 261.82 mB/s consumption
         turbine.setParallel(1152);
-        Assertions.assertEquals(36864.0, turbine.getTotalEUt(), 0.001);
+        Assertions.assertEquals(36864.0, turbine.role.getTotalPower(), 0.001);
         
         var inputRates = turbine.calculateInputRates();
-        CoreModelRecipe.Stack nitrobenzene = turbine.getInputs().get(0);
+        CoreModelRecipe.Stack nitrobenzene = turbine.inputs.get(0);
         Assertions.assertEquals(1152.0 / 4.40, inputRates.get(nitrobenzene), 0.01);
 
         // 4. Enderium Rotor (Efficiency 180%): 3.60s duration, 36,864 EU/t, 320.0 mB/s
         turbine.setRotorEfficiency(180);
-        Assertions.assertEquals(3.60, turbine.getEffectiveDurationSeconds(), 0.001);
-        Assertions.assertEquals(32.0 * 1152, turbine.getTotalEUt(), 0.001);
+        Assertions.assertEquals(3.60, turbine.role.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(32.0 * 1152, turbine.role.getTotalPower(), 0.001);
         
         var enderiumRates = turbine.calculateInputRates();
         Assertions.assertEquals(1152.0 / 3.60, enderiumRates.get(nitrobenzene), 0.01);
@@ -92,8 +92,8 @@ public class CalculationTest {
         turbine.setTargetTier(CoreModelTypes.Voltage.IV);
         turbine.autoCalculateTurbineParallel();
         Assertions.assertEquals(1152, turbine.getParallel());
-        Assertions.assertEquals(36864.0, turbine.getTotalEUt(), 0.001);
-        Assertions.assertEquals(4.40, turbine.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(36864.0, turbine.role.getTotalPower(), 0.001);
+        Assertions.assertEquals(4.40, turbine.role.getEffectiveDurationSeconds(), 0.001);
 
         var scheeliteRates = turbine.calculateInputRates();
         Assertions.assertEquals(1152.0 / 4.40, scheeliteRates.get(nitrobenzene), 0.01);
@@ -102,8 +102,8 @@ public class CalculationTest {
         turbine.setTargetTier(CoreModelTypes.Voltage.EV);
         turbine.autoCalculateTurbineParallel();
         Assertions.assertEquals(576, turbine.getParallel());
-        Assertions.assertEquals(18432.0, turbine.getTotalEUt(), 0.001);
-        Assertions.assertEquals(4.00, turbine.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(18432.0, turbine.role.getTotalPower(), 0.001);
+        Assertions.assertEquals(4.00, turbine.role.getEffectiveDurationSeconds(), 0.001);
     }
 
     @Test
@@ -156,7 +156,7 @@ public class CalculationTest {
         Assertions.assertEquals(0.8, initialRate, 0.001);
 
         // Tier up to MV
-        double speedRatio = node.getOverclockMode().getSpeedFactor(); // 2.0
+        double speedRatio = node.getOverclockMode().speedFactor; // 2.0
         node.setMachineCount(node.getMachineCount() / speedRatio);
         node.setTargetTier(CoreModelTypes.Voltage.MV);
 
@@ -196,10 +196,10 @@ public class CalculationTest {
         distTower.setMachineCount(2.0);
         distTower.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:wood_tar"), "Wood Tar", 1000, 1.0));
         distTower.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:creosote"), "Creosote", 500, 1.0));
-        distTower.setBaseNode(true);
+        distTower.isBaseNode = true;
         graph.addNode(distTower);
 
-        graph.addConnection(pyrolyse.getId(), 0, distTower.getId(), 0);
+        graph.addConnection(pyrolyse.id, 0, distTower.id, 0);
 
         graph.autoRatioFromAnchor(distTower);
 
@@ -234,11 +234,11 @@ public class CalculationTest {
         nodeC.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:wood_tar"), "Wood Tar", 1500, 1.0));
         graph.addNode(nodeC);
 
-        graph.addConnection(nodeA.getId(), 0, nodeB.getId(), 0);
-        graph.addConnection(nodeA.getId(), 1, nodeC.getId(), 0);
-        graph.addConnection(nodeB.getId(), 0, nodeC.getId(), 0);
+        graph.addConnection(nodeA.id, 0, nodeB.id, 0);
+        graph.addConnection(nodeA.id, 1, nodeC.id, 0);
+        graph.addConnection(nodeB.id, 0, nodeC.id, 0);
 
-        nodeA.setBaseNode(true);
+        nodeA.isBaseNode = true;
         graph.autoRatioFromAnchor(nodeA);
 
         Assertions.assertEquals(1.0, nodeA.getMachineCount());
@@ -264,7 +264,7 @@ public class CalculationTest {
         middle.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fuel"), "Fuel", 100.0, 1.0));
         middle.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:exhaust"), "Exhaust", 50.0, 1.0));
         middle.setMachineCount(4.0);
-        middle.setBaseNode(true);
+        middle.isBaseNode = true;
         graph.addNode(middle);
 
         CoreModelNode consumer = CoreModelNode.create("Exhaust Filter", 20.0, 30.0, CoreModelTypes.Voltage.LV);
@@ -272,8 +272,8 @@ public class CalculationTest {
         consumer.setMachineCount(1.0);
         graph.addNode(consumer);
 
-        graph.addConnection(producer.getId(), 0, middle.getId(), 0);
-        graph.addConnection(middle.getId(), 0, consumer.getId(), 0);
+        graph.addConnection(producer.id, 0, middle.id, 0);
+        graph.addConnection(middle.id, 0, consumer.id, 0);
 
         graph.autoRatioFromAnchor(middle, false);
 
@@ -297,14 +297,14 @@ public class CalculationTest {
         consumer.setMachineCount(1.0);
         graph.addNode(consumer);
 
-        graph.addConnection(producer.getId(), 0, consumer.getId(), 0);
+        graph.addConnection(producer.id, 0, consumer.id, 0);
 
         Map<String, Double> effMap = graph.computeNodeEfficiencies();
 
-        Assertions.assertEquals(1.0, effMap.get(producer.getId()), 0.001);
+        Assertions.assertEquals(1.0, effMap.get(producer.id), 0.001);
         Assertions.assertEquals(1.0, producer.getEfficiency(), 0.001);
 
-        Assertions.assertEquals(0.80, effMap.get(consumer.getId()), 0.001);
+        Assertions.assertEquals(0.80, effMap.get(consumer.id), 0.001);
         Assertions.assertEquals(0.80, consumer.getEfficiency(), 0.001);
         Assertions.assertEquals(40.0, consumer.calculateEffectiveOutputRates().values().iterator().next(), 0.001);
         Assertions.assertEquals(80.0, consumer.getEffectiveTotalEUt(), 0.001);
@@ -315,7 +315,7 @@ public class CalculationTest {
         finalNode.setMachineCount(1.0);
         graph.addNode(finalNode);
 
-        graph.addConnection(consumer.getId(), 0, finalNode.getId(), 0);
+        graph.addConnection(consumer.id, 0, finalNode.id, 0);
         graph.computeNodeEfficiencies();
 
         Assertions.assertEquals(1.0, finalNode.getEfficiency(), 0.001);
@@ -331,7 +331,7 @@ public class CalculationTest {
         centrifuge.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ore"), "Iron Ore", 1.0, 1.0));
 
         CoreModelRecipe.Stack byprod = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:nickel_dust"), "Nickel Dust", 1.0, 0.50);
-        byprod.setTierChanceBoost(0.05);
+        byprod.tierChanceBoost = 0.05;
         centrifuge.addOutput(byprod);
 
         Assertions.assertEquals(0, centrifuge.getTierDelta());
@@ -357,39 +357,39 @@ public class CalculationTest {
         CoreModelNode rockBreaker = CoreModelNode.create("Rock Breaker", 16.0, 7.0, CoreModelTypes.Voltage.ULV);
         CoreModelRecipe.Stack cobblestone = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:cobblestone"), "Cobblestone", 1.0, 1.0);
         CoreModelRecipe.Stack bonusDust = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:stone_dust"), "Stone Dust", 1.0, 0.10);
-        bonusDust.setTierChanceBoost(0.05);
+        bonusDust.tierChanceBoost = 0.05;
         rockBreaker.addOutput(cobblestone);
         rockBreaker.addOutput(bonusDust);
 
         // 1. Target Tier: ULV -> No OC (7 EU/t, 16 ticks, 0.8s, 1.25/s)
         rockBreaker.setTargetTier(CoreModelTypes.Voltage.ULV);
         Assertions.assertEquals(0, rockBreaker.getTierDelta());
-        Assertions.assertEquals(7.0, rockBreaker.getSingleMachineEUt(), 0.001);
-        Assertions.assertEquals(0.8, rockBreaker.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(7.0, rockBreaker.role.getSingleMachinePower(), 0.001);
+        Assertions.assertEquals(0.8, rockBreaker.role.getEffectiveDurationSeconds(), 0.001);
         Assertions.assertEquals(1.25, rockBreaker.getEffectiveCyclesPerSecond(), 0.001);
         Assertions.assertEquals(0.10, bonusDust.getEffectiveChance(rockBreaker.getTierDelta()), 0.001);
 
         // 2. Target Tier: LV -> No OC (7 EU/t, 16 ticks, 0.8s, 1.25/s)
         rockBreaker.setTargetTier(CoreModelTypes.Voltage.LV);
         Assertions.assertEquals(0, rockBreaker.getTierDelta());
-        Assertions.assertEquals(7.0, rockBreaker.getSingleMachineEUt(), 0.001);
-        Assertions.assertEquals(0.8, rockBreaker.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(7.0, rockBreaker.role.getSingleMachinePower(), 0.001);
+        Assertions.assertEquals(0.8, rockBreaker.role.getEffectiveDurationSeconds(), 0.001);
         Assertions.assertEquals(1.25, rockBreaker.getEffectiveCyclesPerSecond(), 0.001);
         Assertions.assertEquals(0.10, bonusDust.getEffectiveChance(rockBreaker.getTierDelta()), 0.001);
 
         // 3. Target Tier: MV -> 1st OC (28 EU/t, 8 ticks, 0.4s, 2.5/s)
         rockBreaker.setTargetTier(CoreModelTypes.Voltage.MV);
         Assertions.assertEquals(1, rockBreaker.getTierDelta());
-        Assertions.assertEquals(28.0, rockBreaker.getSingleMachineEUt(), 0.001);
-        Assertions.assertEquals(0.4, rockBreaker.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(28.0, rockBreaker.role.getSingleMachinePower(), 0.001);
+        Assertions.assertEquals(0.4, rockBreaker.role.getEffectiveDurationSeconds(), 0.001);
         Assertions.assertEquals(2.5, rockBreaker.getEffectiveCyclesPerSecond(), 0.001);
         Assertions.assertEquals(0.15, bonusDust.getEffectiveChance(rockBreaker.getTierDelta()), 0.001);
 
         // 4. Target Tier: HV -> 2nd OC (112 EU/t, 4 ticks, 0.2s, 5.0/s)
         rockBreaker.setTargetTier(CoreModelTypes.Voltage.HV);
         Assertions.assertEquals(2, rockBreaker.getTierDelta());
-        Assertions.assertEquals(112.0, rockBreaker.getSingleMachineEUt(), 0.001);
-        Assertions.assertEquals(0.2, rockBreaker.getEffectiveDurationSeconds(), 0.001);
+        Assertions.assertEquals(112.0, rockBreaker.role.getSingleMachinePower(), 0.001);
+        Assertions.assertEquals(0.2, rockBreaker.role.getEffectiveDurationSeconds(), 0.001);
         Assertions.assertEquals(5.0, rockBreaker.getEffectiveCyclesPerSecond(), 0.001);
         Assertions.assertEquals(0.20, bonusDust.getEffectiveChance(rockBreaker.getTierDelta()), 0.001);
     }

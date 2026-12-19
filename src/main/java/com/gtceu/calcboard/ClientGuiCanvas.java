@@ -22,7 +22,7 @@ public final class ClientGuiCanvas {
     public static class ContextMenu {
 
         private final ClientGuiScreen screen;
-        private boolean open = false;
+        public boolean open = false;
         private int menuX = 0;
         private int menuY = 0;
         private int menuW = 160;
@@ -57,10 +57,6 @@ public final class ClientGuiCanvas {
             open = true;
         }
 
-        public boolean isOpen() {
-            return open;
-        }
-
         public void close() {
             open = false;
             items.clear();
@@ -69,34 +65,34 @@ public final class ClientGuiCanvas {
         public void openForCanvas(double screenX, double screenY, double canvasX, double canvasY) {
             items.clear();
             add("gui.gtcalcboard.menu.add_recipe", "+", "Space", () -> {
-                if (screen.getSearchDialog() != null) screen.getSearchDialog().openAt(canvasX, canvasY);
+                if (screen.dialogManager.searchDialog != null) screen.dialogManager.searchDialog.openAt(canvasX, canvasY);
             });
             add("gui.gtcalcboard.menu.paste", "📋", "Ctrl+V", () -> screen.pasteSelection(canvasX, canvasY));
-            add("gui.gtcalcboard.menu.add_sticky_note", "📝", "N", () -> screen.createNoteAt(canvasX, canvasY));
-            add("gui.gtcalcboard.menu.add_junction", "J", "J", () -> screen.addRerouteNodeAt(canvasX, canvasY));
-            if (screen.isModuleSubPage()) {
-                add("gui.gtcalcboard.menu.add_module_pins", "⇄", null, screen::addMissingModulePins);
+            add("gui.gtcalcboard.menu.add_sticky_note", "📝", "N", () -> screen.actionHandler.createNoteAt(canvasX, canvasY));
+            add("gui.gtcalcboard.menu.add_junction", "J", "J", () -> screen.actionHandler.addRerouteNodeAt(canvasX, canvasY));
+            if (screen.actionHandler.isModuleSubPage()) {
+                add("gui.gtcalcboard.menu.add_module_pins", "⇄", null, screen.actionHandler::addMissingModulePins);
             }
             addSeparator();
-            add("gui.gtcalcboard.menu.auto_connect", "↔", "Shift+C", () -> screen.getToolbarWidget().performAutoConnect());
-            add("gui.gtcalcboard.menu.auto_ratio", "⚖", "Alt+R", () -> screen.getToolbarWidget().performDefaultAutoRatio());
+            add("gui.gtcalcboard.menu.auto_connect", "↔", "Shift+C", () -> screen.toolbarWidget.actionHandler.performAutoConnect());
+            add("gui.gtcalcboard.menu.auto_ratio", "⚖", "Alt+R", () -> screen.toolbarWidget.actionHandler.performDefaultAutoRatio());
             addSeparator();
-            add("gui.gtcalcboard.arrange", "▤", null, screen::arrangeBoard);
-            add("gui.gtcalcboard.menu.fit_view", "⌖", "Home", screen::fitToView);
+            add("gui.gtcalcboard.arrange", "▤", null, screen.actionHandler::arrangeBoard);
+            add("gui.gtcalcboard.menu.fit_view", "⌖", "Home", screen.actionHandler::fitToView);
             add("gui.gtcalcboard.menu.page_settings", "⚙", "Alt+P", screen::openPageSettingsDialog);
             show(screenX, screenY);
         }
 
         public void openForNode(double screenX, double screenY, ClientGuiCard widget) {
-            CoreModelNode node = widget.getNode();
+            CoreModelNode node = widget.node;
             items.clear();
-            if (node.isReroute()) {
-                add("gui.gtcalcboard.menu.configure_junction", "⚙", null, () -> screen.openJunctionSupplyDialog(node));
+            if (node.isJunction()) {
+                add("gui.gtcalcboard.menu.configure_junction", "⚙", null, () -> screen.dialogManager.openJunctionSupplyDialog(node));
                 addInspect(widget, "ℹ");
                 if (node.hasTargetBatch()) {
                     add("gui.gtcalcboard.menu.reset_target_batch", "↺", null, () -> {
                         node.setTargetBatchAmount(0.0);
-                        widget.getTargetBatchEditor().updateBuffer();
+                        widget.invalidateCache();
                         widget.invalidateCache();
                         screen.markSummaryDirty();
                     });
@@ -106,7 +102,7 @@ public final class ClientGuiCanvas {
                 addDuplicate(node);
                 addFlip(widget);
             } else if (node.isBoundaryPin()) {
-                add("gui.gtcalcboard.menu.rename_pin", "✎", null, () -> widget.getNameEditor().startEditing());
+                add("gui.gtcalcboard.menu.rename_pin", "✎", null, () -> widget.nameEditor.startEditing());
                 addInspect(widget, "⚙");
                 addFlip(widget);
                 addSeparator();
@@ -114,24 +110,24 @@ public final class ClientGuiCanvas {
                 if (node.isModule()) {
                     add("gui.gtcalcboard.subpage.open_canvas", "📦", "Enter", () -> screen.openModuleSubPage(node));
                 }
-                add("gui.gtcalcboard.menu.switch_recipe", "⟲", null, () -> screen.openRecipeSwitchDialog(node));
+                add("gui.gtcalcboard.menu.switch_recipe", "⟲", null, () -> screen.dialogManager.openRecipeSwitchDialog(node));
                 addBaseAnchorToggle(node);
                 addInspect(widget, "⚙");
                 addSeparator();
-                if (screen.getGraph() != null && CoreSolverLinear.Matrix.findDampedLoopMetaForNode(screen.getGraph(), node) != null) {
-                    addSteadyState(node.getId());
+                if (screen.getGraph() != null && CoreSolverEfficiency.findDampedLoopMetaForNode(screen.getGraph(), node) != null) {
+                    addSteadyState(node.id);
                 }
                 addDuplicate(node);
                 addFlip(widget);
             }
-            addDanger("gui.gtcalcboard.menu.delete_node", "✕", "Del", () -> screen.removeNode(widget));
+            addDanger("gui.gtcalcboard.menu.delete_node", "✕", "Del", () -> screen.actionHandler.removeNode(widget));
             show(screenX, screenY);
         }
 
         private void addInspect(ClientGuiCard widget, String icon) {
             add("gui.gtcalcboard.menu.inspect_node", icon, null, () -> {
-                screen.selectNode(widget.getNode().getId(), false);
-                screen.openNodeInspector(widget);
+                screen.selectNode(widget.node.id, false);
+                screen.nodeInspectorPanel.setTargetWidget(widget);
             });
         }
 
@@ -141,16 +137,16 @@ public final class ClientGuiCanvas {
 
         private void addDuplicate(CoreModelNode node) {
             add("gui.gtcalcboard.menu.duplicate_node", "⎘", "Ctrl+D", () -> {
-                screen.selectNode(node.getId(), false);
+                screen.selectNode(node.id, false);
                 screen.duplicateSelection();
             });
         }
 
         private void addFlip(ClientGuiCard widget) {
             add("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> {
-                CoreModelNode node = widget.getNode();
-                boolean oldFlipped = node.isFlipped();
-                node.setFlipped(!oldFlipped);
+                CoreModelNode node = widget.node;
+                boolean oldFlipped = node.isFlipped;
+                node.isFlipped = !oldFlipped;
                 screen.recordCommand(new CoreHistoryCommands.FlipNodes(node, oldFlipped, !oldFlipped));
                 if (screen.getGraph() != null) screen.getGraph().cleanupInvalidConnections();
                 screen.markSummaryDirty();
@@ -160,7 +156,7 @@ public final class ClientGuiCanvas {
 
         /** The steady-state item, followed by a dividing line. */
         private void addSteadyState(String nodeId) {
-            add("gui.gtcalcboard.menu.scale_steady_state", "🔄", "Shift+R-Click", () -> screen.scaleLoopToSteadyState(nodeId));
+            add("gui.gtcalcboard.menu.scale_steady_state", "🔄", "Shift+R-Click", () -> screen.actionHandler.scaleLoopToSteadyState(nodeId));
             addSeparator();
         }
 
@@ -169,11 +165,11 @@ public final class ClientGuiCanvas {
             if (screen.getEffectiveSelectedNodeIds().size() >= 2) {
                 add("gui.gtcalcboard.menu.auto_connect", "↔", "Shift+C", screen::performAutoConnectForSelection);
             }
-            add("gui.gtcalcboard.menu.create_frame", "▤", "Ctrl+G", screen::createFrameFromSelection);
-            add("gui.gtcalcboard.menu.group_module", "📦", "Ctrl+Shift+G", screen::performGroupIntoModule);
-            add("gui.gtcalcboard.menu.shared_frame", "⧉", "Ctrl+Shift+S", screen::createSharedMachineFrameFromSelection);
+            add("gui.gtcalcboard.menu.create_frame", "▤", "Ctrl+G", screen.actionHandler::createFrameFromSelection);
+            add("gui.gtcalcboard.menu.group_module", "📦", "Ctrl+Shift+G", screen.toolbarWidget.actionHandler::performGroupIntoModule);
+            add("gui.gtcalcboard.menu.shared_frame", "⧉", "Ctrl+Shift+S", screen.actionHandler::createSharedMachineFrameFromSelection);
             addSeparator();
-            add("gui.gtcalcboard.auto_ratio", "⚖", "Alt+R", screen::performAutoRatio);
+            add("gui.gtcalcboard.auto_ratio", "⚖", "Alt+R", screen.toolbarWidget.actionHandler::performAutoRatio);
             addSeparator();
             add("gui.gtcalcboard.menu.copy_selection", "📋", "Ctrl+C", screen::copySelection);
             add("gui.gtcalcboard.menu.duplicate_selection", "⎘", "Ctrl+D", screen::duplicateSelection);
@@ -182,7 +178,7 @@ public final class ClientGuiCanvas {
         }
 
         public void openForPort(double screenX, double screenY, ClientGuiCard widget, boolean isInput, int portIndex) {
-            CoreModelNode node = widget.getNode();
+            CoreModelNode node = widget.node;
             CoreModelGraph graph = screen.getGraph();
             items.clear();
             add(isInput ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", "🔍", null,
@@ -190,23 +186,23 @@ public final class ClientGuiCanvas {
             addSeparator();
             CoreSolver.PortFlowStats portStats = isInput && graph != null ? graph.getInputPortStats(node, portIndex) : null;
             if (portStats != null && portStats.isSteadyStateRecirculating()) {
-                addSteadyState(node.getId());
+                addSteadyState(node.id);
             }
-            if (screen.isModuleSubPage() && !CoreSolverModules.BoundaryPins.hasPin(graph, node, isInput, portIndex)) {
+            if (screen.actionHandler.isModuleSubPage() && !CoreSolverModules.BoundaryPins.hasPin(graph, node, isInput, portIndex)) {
                 add(isInput ? "gui.gtcalcboard.menu.make_module_input" : "gui.gtcalcboard.menu.make_module_output", "⇄", null,
-                        () -> screen.addModulePin(node, isInput, portIndex));
+                        () -> screen.actionHandler.addModulePin(node, isInput, portIndex));
             }
             if (!isInput) {
-                add(node.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "🗑", "Shift+R-Click",
+                add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "🗑", "Shift+R-Click",
                         () -> widget.toggleOutputPortVoid(portIndex));
-                add("gui.gtcalcboard.menu.target_rate", "⚡", "Ctrl+L-Click", () -> screen.openTargetOutputRateDialog(node, portIndex));
+                add("gui.gtcalcboard.menu.target_rate", "⚡", "Ctrl+L-Click", () -> screen.dialogManager.openTargetOutputRateDialog(node, portIndex));
             }
-            if (isInput && portIndex >= 0 && portIndex < node.getInputs().size() && node.getInputs().get(portIndex).hasAlternatives()) {
+            if (isInput && portIndex >= 0 && portIndex < node.inputs.size() && node.inputs.get(portIndex).hasAlternatives()) {
                 add("gui.gtcalcboard.menu.cycle_alternative", "🔄", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1));
             }
             CoreSolverOres.OreSlot oreSlot = CoreSolverOres.findOreSlot(graph, node, isInput, portIndex);
             if (oreSlot != null) {
-                add("gui.gtcalcboard.menu.swap_ore", "⟲", null, () -> screen.openSwapOreDialog(oreSlot));
+                add("gui.gtcalcboard.menu.swap_ore", "⟲", null, () -> screen.dialogManager.openSwapOreDialog(oreSlot));
             }
             if (widget.isPortWired(isInput, portIndex)) {
                 add("gui.gtcalcboard.menu.cut_port_wires", "✂", null, () -> widget.cutPortWires(isInput, portIndex));
@@ -217,13 +213,13 @@ public final class ClientGuiCanvas {
 
         /** Searches recipes for one slot. The pick lands beside the card, already wired. */
         private void openSearchFromSlot(ClientGuiCard widget, boolean isInput, int portIndex) {
-            if (screen.getSearchDialog() == null) return;
-            CoreModelNode node = widget.getNode();
-            List<CoreModelRecipe.Stack> stacks = isInput ? node.getInputs() : node.getOutputs();
+            if (screen.dialogManager.searchDialog == null) return;
+            CoreModelNode node = widget.node;
+            List<CoreModelRecipe.Stack> stacks = isInput ? node.inputs : node.outputs;
             if (portIndex < 0 || portIndex >= stacks.size()) return;
-            double x = isInput ? node.getPosX() - 40 : node.getPosX() + widget.getWidth() + 40;
-            double y = isInput ? widget.getInputPortY(portIndex) : widget.getOutputPortY(portIndex);
-            screen.getSearchDialog().openForContextualWire(node, portIndex, isInput, stacks.get(portIndex), x, y, false);
+            double x = isInput ? node.posX - 40 : node.posX + widget.node.getCardWidth() + 40;
+            double y = isInput ? widget.portY(true, portIndex) : widget.portY(false, portIndex);
+            screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, isInput, stacks.get(portIndex), x, y, false);
         }
 
         public void openForFrame(double screenX, double screenY, CoreModelBox frame) {
@@ -231,21 +227,21 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             if (graph != null) {
                 for (CoreModelNode n : frame.getEnclosedNodes(graph)) {
-                    if (n != null && !n.isReroute() && CoreSolverLinear.Matrix.findDampedLoopMetaForNode(graph, n) != null) {
-                        addSteadyState(n.getId());
+                    if (n != null && !n.isJunction() && CoreSolverEfficiency.findDampedLoopMetaForNode(graph, n) != null) {
+                        addSteadyState(n.id);
                         break;
                     }
                 }
             }
-            if (frame.isSharedMachineFrame()) {
-                add("gui.gtcalcboard.frame.btn_sync_demand", "⚡", null, () -> screen.getFrameInteractionHandler().syncSharedPoolDemand(frame, screen));
-                add("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> screen.getFrameInteractionHandler().flipFrame(frame, screen));
+            if (frame.isSharedMachineFrame) {
+                add("gui.gtcalcboard.frame.btn_sync_demand", "⚡", null, () -> screen.canvasHandler.ctx.frames.syncSharedPoolDemand(frame, screen));
+                add("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> screen.canvasHandler.ctx.frames.flipFrame(frame, screen));
             }
-            add("gui.gtcalcboard.menu.configure_frame", "⚙", null, () -> screen.openFrameEditDialog(frame));
+            add("gui.gtcalcboard.menu.configure_frame", "⚙", null, () -> screen.dialogManager.openFrameEditDialog(frame));
             addDanger("gui.gtcalcboard.menu.delete_frame", "✕", "Del", () -> {
                 if (screen.getGraph() == null) return;
                 screen.getGraph().removeFrame(frame);
-                screen.recordCommand(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete frame " + frame.getTitle()));
+                screen.recordCommand(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete frame " + frame.title));
                 screen.markSummaryDirty();
             });
             show(screenX, screenY);
@@ -351,11 +347,11 @@ public final class ClientGuiCanvas {
                 if (action != ClientRenderBox.FrameAction.NONE) {
                     return button == 0 && executeFrameAction(action, frame, canvasMouseX, canvasMouseY, screen);
                 }
-                if (frame.isSharedMachineFrame() && frame.isFolded()
+                if (frame.isSharedMachineFrame && frame.isFolded()
                         && handleFoldedCardClick(frame, canvasMouseX, canvasMouseY, button, screen)) {
                     return true;
                 }
-                if (frame.isSharedMachineFrame() && frame.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL
+                if (frame.isSharedMachineFrame && frame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL
                         && EmbeddedPanel.handleMouseClick(screen, graph, frame, canvasMouseX, canvasMouseY, button)) {
                     return true;
                 }
@@ -364,7 +360,7 @@ public final class ClientGuiCanvas {
                         return handleFrameHeaderClick(frame, canvasMouseX, canvasMouseY, screen, dragStartPositions);
                     }
                     if (button == 1) {
-                        screen.getContextMenuManager().openForFrame(screen.toScreenX(canvasMouseX), screen.toScreenY(canvasMouseY), frame);
+                        screen.canvasHandler.ctx.contextMenu.openForFrame(screen.toScreenX(canvasMouseX), screen.toScreenY(canvasMouseY), frame);
                         return true;
                     }
                 }
@@ -378,31 +374,31 @@ public final class ClientGuiCanvas {
                 case RESIZE -> startFrameResize(frame, canvasMouseX, canvasMouseY);
                 case DELETE -> deleteFrame(frame, screen);
                 case COLOR -> {
-                    int oldColor = frame.getColor();
+                    int oldColor = frame.color;
                     frame.cycleColor();
-                    screen.recordCommand(new CoreHistoryCommands.ModifyFrame(frame.getId(), frame.getTitle(), frame.getTitle(),
-                            oldColor, frame.getColor(), frame.isSharedMachineFrame(), frame.isSharedMachineFrame()));
-                    screen.getWireRenderer().markDirty();
+                    screen.recordCommand(new CoreHistoryCommands.ModifyFrame(frame.id, frame.title, frame.title,
+                            oldColor, frame.color, frame.isSharedMachineFrame, frame.isSharedMachineFrame));
+                    screen.wireRenderer.markDirty();
                     yield true;
                 }
                 case COLLAPSE -> {
-                    if (frame.isSharedMachineFrame()) {
-                        setViewMode(frame, screen, frame.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL
+                    if (frame.isSharedMachineFrame) {
+                        setViewMode(frame, screen, frame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL
                                 ? CoreModelTypes.PoolView.FOLDED_CARD : CoreModelTypes.PoolView.EMBEDDED_PANEL);
                     } else {
-                        screen.collapseFrameIntoModule(frame);
+                        screen.actionHandler.collapseFrameIntoModule(frame);
                     }
                     yield true;
                 }
                 case EXPAND -> {
-                    if (!frame.isSharedMachineFrame()) yield false;
+                    if (!frame.isSharedMachineFrame) yield false;
                     setViewMode(frame, screen, CoreModelTypes.PoolView.EXPANDED_FRAME);
                     yield true;
                 }
                 case FLIP -> flipFrame(frame, screen);
                 case AUTOFIT -> autoFitFrame(frame, screen);
                 case CONFIG -> {
-                    screen.openSharedFrameConfigDialog(frame);
+                    screen.dialogManager.openSharedFrameConfigDialog(frame);
                     yield true;
                 }
                 case AUTO_RATIO -> autoRatioFrame(frame, screen);
@@ -414,14 +410,14 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             if (frame == null || graph == null) return false;
 
-            boolean wasFlipped = frame.isFlipped();
-            frame.setFlipped(!wasFlipped);
-            for (CoreModelNode sub : frame.getSubNodes(graph)) {
-                if (sub != null) sub.setFlipped(!wasFlipped);
+            boolean wasFlipped = frame.isFlipped;
+            frame.isFlipped = !wasFlipped;
+            for (CoreModelNode sub : frame.getEnclosedNodes(graph)) {
+                if (sub != null) sub.isFlipped = !wasFlipped;
             }
-            screen.recordCommand(new CoreHistoryCommands.FlipFrame(frame.getId(), wasFlipped, !wasFlipped));
+            screen.recordCommand(new CoreHistoryCommands.FlipFrame(frame.id, wasFlipped, !wasFlipped));
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
-            screen.getWireRenderer().markDirty();
+            screen.wireRenderer.markDirty();
             screen.markSummaryDirty();
             ClientGuiWidgets.Notice.show(Component.literal("§b⇄ ").append(Component.translatable(!wasFlipped
                     ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right")));
@@ -430,21 +426,21 @@ public final class ClientGuiCanvas {
 
         public boolean syncSharedPoolDemand(CoreModelBox frame, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
-            if (graph == null || !frame.isSharedMachineFrame()) return false;
+            if (graph == null || !frame.isSharedMachineFrame) return false;
 
             List<CoreModelNode> enclosed = frame.getEnclosedNodes(graph);
             Map<String, Double> oldCounts = machineCounts(enclosed);
-            int changed = CoreSolver.syncSharedPoolToDemand(graph, frame);
+            int changed = CoreSolverHarmonize.syncSharedPoolToDemand(graph, frame);
             if (changed <= 0) {
-                ClientGuiWidgets.Notice.show(Component.literal("§7ℹ ").append(Component.translatable("message.gtcalcboard.sync_demand_no_change", frame.getTitle())));
+                ClientGuiWidgets.Notice.show(Component.literal("§7ℹ ").append(Component.translatable("message.gtcalcboard.sync_demand_no_change", frame.title)));
                 playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.8F);
                 return true;
             }
-            screen.recordCommand(new CoreHistoryCommands.Compound(machineCountChanges(enclosed, oldCounts), "Sync Demand: " + frame.getTitle()));
+            screen.recordCommand(new CoreHistoryCommands.Compound(machineCountChanges(enclosed, oldCounts), "Sync Demand: " + frame.title));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
-            screen.getWireRenderer().markDirty();
-            ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(Component.translatable("message.gtcalcboard.sync_demand_success", changed, frame.getTitle())));
+            screen.wireRenderer.markDirty();
+            ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(Component.translatable("message.gtcalcboard.sync_demand_success", changed, frame.title)));
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             return true;
         }
@@ -453,7 +449,7 @@ public final class ClientGuiCanvas {
         private boolean autoRatioFrame(CoreModelBox frame, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
-            boolean shared = frame.isSharedMachineFrame();
+            boolean shared = frame.isSharedMachineFrame;
 
             CoreSolverBalance.Mode mode;
             if (Screen.hasAltDown()) {
@@ -466,8 +462,8 @@ public final class ClientGuiCanvas {
             Map<String, Double> oldCounts = machineCounts(graph.getNodes());
 
             int changed = shared
-                    ? CoreSolver.autoRatioFromSharedPool(graph, frame, frame.getTargetPoolCapacity(), mode)
-                    : CoreSolver.autoRatioFromGroupFrame(graph, frame, mode);
+                    ? CoreSolverHarmonize.autoRatioFromSharedPool(graph, frame, frame.targetPoolCapacity, mode)
+                    : CoreSolverBalance.Group.executeGroupAutoRatio(graph, frame, mode);
             if (changed <= 0) {
                 ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable(
                         shared ? "message.gtcalcboard.pool_auto_ratio_empty" : "message.gtcalcboard.group_auto_ratio_empty")));
@@ -483,7 +479,7 @@ public final class ClientGuiCanvas {
                     case INTEGER_CEIL -> "";
                 };
                 screen.recordCommand(new CoreHistoryCommands.Compound(subCmds,
-                        (shared ? "Balance shared machine: " : "Balance box: ") + frame.getTitle() + modeTag));
+                        (shared ? "Balance shared machine: " : "Balance box: ") + frame.title + modeTag));
             }
 
             String icon = switch (mode) {
@@ -492,9 +488,9 @@ public final class ClientGuiCanvas {
                 case INTEGER_CEIL -> "§a⚖ ";
             };
             Component message = shared
-                    ? Component.translatable("message.gtcalcboard.pool_auto_ratio_success", changed, frame.getTitle(),
-                            String.format(Locale.ROOT, "%.1f", frame.getTargetPoolCapacity()))
-                    : Component.translatable("message.gtcalcboard.group_auto_ratio_success", changed, frame.getTitle());
+                    ? Component.translatable("message.gtcalcboard.pool_auto_ratio_success", changed, frame.title,
+                            String.format(Locale.ROOT, "%.1f", frame.targetPoolCapacity))
+                    : Component.translatable("message.gtcalcboard.group_auto_ratio_success", changed, frame.title);
             ClientGuiWidgets.Notice.show(Component.literal(icon).append(message));
             playSound(mode == CoreSolverBalance.Mode.HARMONIZED ? SoundEvents.PLAYER_LEVELUP : SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             screen.markSummaryDirty();
@@ -510,10 +506,10 @@ public final class ClientGuiCanvas {
             resizeFrameDir = dir;
             resizeFrameStartX = canvasMouseX;
             resizeFrameStartY = canvasMouseY;
-            origFrameX = frame.getPosX();
-            origFrameY = frame.getPosY();
-            origFrameWidth = frame.getWidth();
-            origFrameHeight = frame.getHeight();
+            origFrameX = frame.posX;
+            origFrameY = frame.posY;
+            origFrameWidth = frame.width;
+            origFrameHeight = frame.height;
             return true;
         }
 
@@ -521,24 +517,24 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
 
-            if (frame.isCompoundFrame()) {
-                List<CoreModelNode> siblings = graph.findCompoundSiblingNodes(frame.getCompoundGroupId());
+            if (frame.isCompoundFrame) {
+                List<CoreModelNode> siblings = graph.findCompoundSiblingNodes(frame.compoundGroupId);
                 Set<String> siblingIds = new HashSet<>();
-                for (CoreModelNode s : siblings) siblingIds.add(s.getId());
+                for (CoreModelNode s : siblings) siblingIds.add(s.id);
                 List<CoreModelGraph.ConnectionEdge> removedEdges = new ArrayList<>();
                 for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) {
                     if (siblingIds.contains(e.fromNodeId()) || siblingIds.contains(e.toNodeId())) removedEdges.add(e);
                 }
-                graph.deleteCompoundGroup(frame.getCompoundGroupId());
+                graph.deleteCompoundGroup(frame.compoundGroupId);
                 List<CoreHistory.Command> cmds = new ArrayList<>();
                 if (!siblings.isEmpty() || !removedEdges.isEmpty()) {
-                    cmds.add(new CoreHistoryCommands.RemoveNodes(siblings, removedEdges, "Delete compound " + frame.getTitle()));
+                    cmds.add(new CoreHistoryCommands.RemoveNodes(siblings, removedEdges, "Delete compound " + frame.title));
                 }
                 cmds.add(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete compound frame"));
-                screen.recordCommand(new CoreHistoryCommands.Compound(cmds, "Delete " + frame.getTitle()));
+                screen.recordCommand(new CoreHistoryCommands.Compound(cmds, "Delete " + frame.title));
             } else {
                 graph.removeFrame(frame);
-                screen.recordCommand(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete frame " + frame.getTitle()));
+                screen.recordCommand(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete frame " + frame.title));
             }
 
             screen.rebuildWidgets();
@@ -548,17 +544,17 @@ public final class ClientGuiCanvas {
         }
 
         private void setViewMode(CoreModelBox frame, ClientGuiScreen screen, CoreModelTypes.PoolView targetMode) {
-            CoreModelTypes.PoolView oldMode = frame.getViewMode();
+            CoreModelTypes.PoolView oldMode = frame.poolViewMode;
             CoreHistoryCommands.LayoutSnapshot layoutBefore = CoreHistoryCommands.LayoutSnapshot.capture(screen.getGraph(), frame);
             frame.setViewMode(targetMode, screen.getGraph());
             if (targetMode != CoreModelTypes.PoolView.EXPANDED_FRAME) {
-                for (String nid : frame.getContainedNodeIds()) screen.deselectNode(nid);
+                for (String nid : frame.containedNodeIds) screen.deselectNode(nid);
             }
             screen.recordCommand(new CoreHistoryCommands.RestoreLayoutOnUndo(
-                    new CoreHistoryCommands.SetFrameViewMode(frame.getId(), oldMode, targetMode), layoutBefore));
+                    new CoreHistoryCommands.SetFrameViewMode(frame.id, oldMode, targetMode), layoutBefore));
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-            screen.getWireRenderer().markDirty();
+            screen.wireRenderer.markDirty();
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
         }
 
@@ -566,13 +562,13 @@ public final class ClientGuiCanvas {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
 
-            double oldX = frame.getPosX();
-            double oldY = frame.getPosY();
-            double oldW = frame.getWidth();
-            double oldH = frame.getHeight();
+            double oldX = frame.posX;
+            double oldY = frame.posY;
+            double oldW = frame.width;
+            double oldH = frame.height;
             if (frame.autoFit(graph, CoreModelBox.DEFAULT_PADDING)) {
-                screen.recordCommand(new CoreHistoryCommands.ResizeFrame(frame.getId(), oldX, oldY, oldW, oldH,
-                        frame.getPosX(), frame.getPosY(), frame.getWidth(), frame.getHeight(), "Auto-fit frame " + frame.getTitle()));
+                screen.recordCommand(new CoreHistoryCommands.ResizeFrame(frame.id, oldX, oldY, oldW, oldH,
+                        frame.posX, frame.posY, frame.width, frame.height, "Auto-fit frame " + frame.title));
                 refreshAfterBoxChange(frame, screen);
                 playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
             }
@@ -581,10 +577,10 @@ public final class ClientGuiCanvas {
 
         /** Shared machine boxes change the totals; plain boxes only need their wires redrawn. */
         private static void refreshAfterBoxChange(CoreModelBox frame, ClientGuiScreen screen) {
-            if (frame.isSharedMachineFrame()) {
+            if (frame.isSharedMachineFrame) {
                 screen.markSummaryDirty();
             } else {
-                screen.getWireRenderer().markDirty();
+                screen.wireRenderer.markDirty();
             }
         }
 
@@ -592,7 +588,7 @@ public final class ClientGuiCanvas {
                                                Map<String, double[]> dragStartPositions) {
             long now = System.currentTimeMillis();
             if (now - lastFrameHeaderClickTime < 350 && frame.equals(lastClickedFrame)) {
-                screen.openFrameEditDialog(frame);
+                screen.dialogManager.openFrameEditDialog(frame);
                 lastFrameHeaderClickTime = 0;
                 lastClickedFrame = null;
                 return true;
@@ -601,9 +597,9 @@ public final class ClientGuiCanvas {
             lastClickedFrame = frame;
 
             if (Screen.hasShiftDown() || Screen.hasControlDown()) {
-                screen.toggleSelectFrame(frame.getId());
-            } else if (!screen.isFrameSelected(frame.getId())) {
-                screen.selectFrame(frame.getId(), false);
+                screen.selectionModel.toggleFrame(frame.id);
+            } else if (!screen.selectionModel.isFrameSelected(frame.id)) {
+                screen.selectionModel.selectFrame(frame.id, false);
             }
 
             draggingFrame = frame;
@@ -612,7 +608,7 @@ public final class ClientGuiCanvas {
             dragStartMouseCanvasY = canvasMouseY;
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return true;
-            if (screen.getSelectedFrameIds().contains(frame.getId())) {
+            if (screen.selectionModel.selectedFrameIds.contains(frame.id)) {
                 captureSelectionPositions(graph, screen, dragStartPositions);
             } else {
                 captureFramePositions(frame, graph, dragStartPositions);
@@ -625,40 +621,40 @@ public final class ClientGuiCanvas {
         }
 
         private void captureSelectionPositions(CoreModelGraph graph, ClientGuiScreen screen, Map<String, double[]> positions) {
-            for (String fid : screen.getSelectedFrameIds()) {
+            for (String fid : screen.selectionModel.selectedFrameIds) {
                 CoreModelBox f = graph.findFrameById(fid);
                 if (f != null) captureFramePositions(f, graph, positions);
             }
-            for (String nid : screen.getSelectedNodeIds()) {
+            for (String nid : screen.selectionModel.selectedNodeIds) {
                 CoreModelNode n = graph.findNodeById(nid);
                 if (n == null) continue;
-                putPos(positions, n.getId(), n.getPosX(), n.getPosY());
+                putPos(positions, n.id, n.posX, n.posY);
                 if (n.isCompoundNode()) {
                     for (CoreModelNode sib : graph.findCompoundSiblingNodes(n.getCompoundGroupId())) {
-                        putPos(positions, sib.getId(), sib.getPosX(), sib.getPosY());
+                        putPos(positions, sib.id, sib.posX, sib.posY);
                     }
                     CoreModelBox cf = graph.findCompoundFrame(n.getCompoundGroupId());
-                    if (cf != null) putPos(positions, cf.getId(), cf.getPosX(), cf.getPosY());
+                    if (cf != null) putPos(positions, cf.id, cf.posX, cf.posY);
                 }
             }
-            for (String noteId : screen.getSelectedNoteIds()) {
+            for (String noteId : screen.selectionModel.selectedNoteIds) {
                 CoreModelBox.Note note = graph.findStickyNoteById(noteId);
-                if (note != null) putPos(positions, note.getId(), note.getPosX(), note.getPosY());
+                if (note != null) putPos(positions, note.id, note.posX, note.posY);
             }
         }
 
         private void captureFramePositions(CoreModelBox frame, CoreModelGraph graph, Map<String, double[]> positions) {
-            putPos(positions, frame.getId(), frame.getPosX(), frame.getPosY());
-            if (frame.isCompoundFrame()) {
-                for (CoreModelNode sn : graph.findCompoundSiblingNodes(frame.getCompoundGroupId())) {
-                    putPos(positions, sn.getId(), sn.getPosX(), sn.getPosY());
+            putPos(positions, frame.id, frame.posX, frame.posY);
+            if (frame.isCompoundFrame) {
+                for (CoreModelNode sn : graph.findCompoundSiblingNodes(frame.compoundGroupId)) {
+                    putPos(positions, sn.id, sn.posX, sn.posY);
                 }
             } else {
                 for (CoreModelNode sn : frame.getEnclosedNodes(graph)) {
-                    if (!sn.isCompoundNode()) putPos(positions, sn.getId(), sn.getPosX(), sn.getPosY());
+                    if (!sn.isCompoundNode()) putPos(positions, sn.id, sn.posX, sn.posY);
                 }
                 for (CoreModelBox.Note sn : frame.getEnclosedNotes(graph)) {
-                    putPos(positions, sn.getId(), sn.getPosX(), sn.getPosY());
+                    putPos(positions, sn.id, sn.posX, sn.posY);
                 }
             }
         }
@@ -681,8 +677,8 @@ public final class ClientGuiCanvas {
             int gridSize = gridSize();
 
             CoreModelGraph graph = screen.getGraph();
-            double minWidth = resizingFrame.isSharedMachineFrame() ? CoreModelBox.MIN_SHARED_FRAME_WIDTH : CoreModelBox.MIN_WIDTH;
-            double minHeight = resizingFrame.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL
+            double minWidth = resizingFrame.isSharedMachineFrame ? CoreModelBox.MIN_SHARED_FRAME_WIDTH : CoreModelBox.MIN_WIDTH;
+            double minHeight = resizingFrame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL
                     ? resizingFrame.computeMinEmbeddedHeight(graph)
                     : CoreModelBox.MIN_HEIGHT;
 
@@ -703,7 +699,7 @@ public final class ClientGuiCanvas {
                 case EAST, NORTH_EAST, SOUTH_EAST -> resizingFrame.setWidth(Math.max(minWidth, targetRightX - origFrameX));
                 case WEST, NORTH_WEST, SOUTH_WEST -> {
                     double newLeftX = Math.min(targetLeftX, origFrameX + origFrameWidth - minWidth);
-                    resizingFrame.setPosX(newLeftX);
+                    resizingFrame.posX = newLeftX;
                     resizingFrame.setWidth(origFrameX + origFrameWidth - newLeftX);
                 }
                 default -> {}
@@ -712,13 +708,13 @@ public final class ClientGuiCanvas {
                 case SOUTH, SOUTH_WEST, SOUTH_EAST -> resizingFrame.setHeight(Math.max(minHeight, targetBottomY - origFrameY));
                 case NORTH, NORTH_WEST, NORTH_EAST -> {
                     double newTopY = Math.min(targetTopY, origFrameY + origFrameHeight - minHeight);
-                    resizingFrame.setPosY(newTopY);
+                    resizingFrame.posY = newTopY;
                     resizingFrame.setHeight(origFrameY + origFrameHeight - newTopY);
                 }
                 default -> {}
             }
 
-            if (resizingFrame.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL) {
+            if (resizingFrame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL) {
                 resizingFrame.relayoutEmbeddedCards(graph);
             }
         }
@@ -727,7 +723,7 @@ public final class ClientGuiCanvas {
                                     ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return;
-            dragAll(graph, dragStartPositions, draggingFrame.getId(), draggingFrame.getPosX(), draggingFrame.getPosY(),
+            dragAll(graph, dragStartPositions, draggingFrame.id, draggingFrame.posX, draggingFrame.posY,
                     curCanvasX - dragStartMouseCanvasX, curCanvasY - dragStartMouseCanvasY,
                     curCanvasX - lastDragCanvasX, curCanvasY - lastDragCanvasY);
         }
@@ -736,12 +732,12 @@ public final class ClientGuiCanvas {
                                            Map<String, double[]> dragStartPositions) {
             if (button != 0) return false;
             if (resizingFrame != null) {
-                if (origFrameX != resizingFrame.getPosX() || origFrameY != resizingFrame.getPosY()
-                        || origFrameWidth != resizingFrame.getWidth() || origFrameHeight != resizingFrame.getHeight()) {
-                    screen.recordCommand(new CoreHistoryCommands.ResizeFrame(resizingFrame.getId(),
+                if (origFrameX != resizingFrame.posX || origFrameY != resizingFrame.posY
+                        || origFrameWidth != resizingFrame.width || origFrameHeight != resizingFrame.height) {
+                    screen.recordCommand(new CoreHistoryCommands.ResizeFrame(resizingFrame.id,
                             origFrameX, origFrameY, origFrameWidth, origFrameHeight,
-                            resizingFrame.getPosX(), resizingFrame.getPosY(), resizingFrame.getWidth(), resizingFrame.getHeight(),
-                            "Resize frame " + resizingFrame.getTitle()));
+                            resizingFrame.posX, resizingFrame.posY, resizingFrame.width, resizingFrame.height,
+                            "Resize frame " + resizingFrame.title));
                     refreshAfterBoxChange(resizingFrame, screen);
                 }
                 resizingFrame = null;
@@ -759,12 +755,12 @@ public final class ClientGuiCanvas {
         /** The -, +, /2 and x2 buttons on a folded shared machine card. */
         private boolean handleFoldedCardClick(CoreModelBox frame, double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen) {
             if (button != 0) return false;
-            int ctrlY = (int) frame.getPosY() + 26;
+            int ctrlY = (int) frame.posY + 26;
             if (canvasMouseY < ctrlY || canvasMouseY > ctrlY + 14) return false;
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
 
-            int countMinusX = (int) frame.getPosX() + 38;
+            int countMinusX = (int) frame.posX + 38;
             String countText = String.format(Locale.ROOT, "%.2f", frame.computeTotalMachineDuty(graph));
             int countBoxW = Math.max(32, Minecraft.getInstance().font.width(countText) + 8);
             int countPlusX = countMinusX + 16 + countBoxW + 2;
@@ -793,11 +789,11 @@ public final class ClientGuiCanvas {
             frame.scaleEnclosedNodes(graph, factor);
             List<CoreHistory.Command> subCmds = machineCountChanges(enclosed, oldCounts);
             if (!subCmds.isEmpty()) {
-                screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Scale Folded Pool: " + frame.getTitle()));
+                screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Scale Folded Pool: " + frame.title));
             }
             screen.markSummaryDirty();
             screen.rebuildWidgets();
-            screen.getWireRenderer().markDirty();
+            screen.wireRenderer.markDirty();
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
             return true;
         }
@@ -837,16 +833,16 @@ public final class ClientGuiCanvas {
     private static void moveTo(CoreModelGraph graph, String id, double x, double y, boolean relative) {
         CoreModelBox f = graph.findFrameById(id);
         if (f != null) {
-            f.setPos(relative ? f.getPosX() + x : x, relative ? f.getPosY() + y : y);
+            f.setPos(relative ? f.posX + x : x, relative ? f.posY + y : y);
             return;
         }
         CoreModelNode n = graph.findNodeById(id);
         if (n != null) {
-            n.setPos(relative ? n.getPosX() + x : x, relative ? n.getPosY() + y : y);
+            n.setPos(relative ? n.posX + x : x, relative ? n.posY + y : y);
             return;
         }
         CoreModelBox.Note note = graph.findStickyNoteById(id);
-        if (note != null) note.setPos(relative ? note.getPosX() + x : x, relative ? note.getPosY() + y : y);
+        if (note != null) note.setPos(relative ? note.posX + x : x, relative ? note.posY + y : y);
     }
 
     /** Records one undo step for everything that moved since {@code starts} was captured, then clears it. */
@@ -867,20 +863,20 @@ public final class ClientGuiCanvas {
             double[] delta;
             Map<String, double[]> target;
             if (n != null) {
-                delta = new double[]{n.getPosX() - orig[0], n.getPosY() - orig[1]};
+                delta = new double[]{n.posX - orig[0], n.posY - orig[1]};
                 target = nodeDeltas;
             } else if (f != null) {
-                delta = new double[]{f.getPosX() - orig[0], f.getPosY() - orig[1]};
+                delta = new double[]{f.posX - orig[0], f.posY - orig[1]};
                 target = frameDeltas;
             } else if (note != null) {
-                delta = new double[]{note.getPosX() - orig[0], note.getPosY() - orig[1]};
+                delta = new double[]{note.posX - orig[0], note.posY - orig[1]};
                 target = noteDeltas;
             } else {
                 continue;
             }
             if (Math.abs(delta[0]) > 0.001 || Math.abs(delta[1]) > 0.001) {
                 target.put(id, delta);
-                if (target == frameDeltas && f.isSharedMachineFrame()) sharedFrameMoved = true;
+                if (target == frameDeltas && f.isSharedMachineFrame) sharedFrameMoved = true;
             }
         }
 
@@ -889,7 +885,7 @@ public final class ClientGuiCanvas {
             if (!nodeDeltas.isEmpty() || sharedFrameMoved) {
                 screen.markSummaryDirty();
             } else {
-                screen.getWireRenderer().markDirty();
+                screen.wireRenderer.markDirty();
             }
         }
         starts.clear();
@@ -930,8 +926,8 @@ public final class ClientGuiCanvas {
                     resizingNote = note;
                     resizeNoteStartX = canvasMouseX;
                     resizeNoteStartY = canvasMouseY;
-                    origNoteWidth = note.getWidth();
-                    origNoteHeight = note.getHeight();
+                    origNoteWidth = note.width;
+                    origNoteHeight = note.height;
                 }
                 case DELETE -> {
                     screen.getGraph().removeStickyNote(note);
@@ -940,11 +936,11 @@ public final class ClientGuiCanvas {
                     playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
                 }
                 case COLOR -> {
-                    int oldColor = note.getColor();
+                    int oldColor = note.color;
                     note.cycleColor();
-                    screen.recordCommand(new CoreHistoryCommands.ModifyNote(note.getId(), note.getTitle(), note.getTitle(),
-                            note.getContent(), note.getContent(), oldColor, note.getColor()));
-                    screen.getWireRenderer().markDirty();
+                    screen.recordCommand(new CoreHistoryCommands.ModifyNote(note.id, note.title, note.title,
+                            note.content, note.content, oldColor, note.color));
+                    screen.wireRenderer.markDirty();
                     playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
                 }
                 default -> {
@@ -958,7 +954,7 @@ public final class ClientGuiCanvas {
                                             Map<String, double[]> dragStartPositions) {
             long now = System.currentTimeMillis();
             if (now - lastNoteHeaderClickTime < 350 && note.equals(lastClickedNote)) {
-                screen.openNoteEditDialog(note);
+                screen.dialogManager.openNoteEditDialog(note);
                 lastNoteHeaderClickTime = 0;
                 lastClickedNote = null;
                 return true;
@@ -967,9 +963,9 @@ public final class ClientGuiCanvas {
             lastClickedNote = note;
 
             if (Screen.hasShiftDown()) {
-                screen.toggleSelectNote(note.getId());
-            } else if (!screen.isNoteSelected(note.getId())) {
-                screen.selectNote(note.getId(), false);
+                screen.selectionModel.toggleNote(note.id);
+            } else if (!screen.selectionModel.isNoteSelected(note.id)) {
+                screen.selectionModel.selectNote(note.id, false);
             }
 
             if (note.isPointInHeader(canvasMouseX, canvasMouseY)) {
@@ -979,21 +975,21 @@ public final class ClientGuiCanvas {
                 dragStartMouseCanvasY = canvasMouseY;
                 CoreModelGraph graph = screen.getGraph();
                 if (graph == null) return true;
-                if (screen.isNoteSelected(note.getId())) {
-                    for (String id : screen.getSelectedNodeIds()) {
+                if (screen.selectionModel.isNoteSelected(note.id)) {
+                    for (String id : screen.selectionModel.selectedNodeIds) {
                         CoreModelNode sn = graph.findNodeById(id);
-                        if (sn != null) dragStartPositions.put(sn.getId(), new double[]{sn.getPosX(), sn.getPosY()});
+                        if (sn != null) dragStartPositions.put(sn.id, new double[]{sn.posX, sn.posY});
                     }
-                    for (String id : screen.getSelectedNoteIds()) {
+                    for (String id : screen.selectionModel.selectedNoteIds) {
                         CoreModelBox.Note sn = graph.findStickyNoteById(id);
-                        if (sn != null) dragStartPositions.put(sn.getId(), new double[]{sn.getPosX(), sn.getPosY()});
+                        if (sn != null) dragStartPositions.put(sn.id, new double[]{sn.posX, sn.posY});
                     }
-                    for (String id : screen.getSelectedFrameIds()) {
+                    for (String id : screen.selectionModel.selectedFrameIds) {
                         CoreModelBox sf = graph.findFrameById(id);
-                        if (sf != null) dragStartPositions.put(sf.getId(), new double[]{sf.getPosX(), sf.getPosY()});
+                        if (sf != null) dragStartPositions.put(sf.id, new double[]{sf.posX, sf.posY});
                     }
                 } else {
-                    dragStartPositions.put(note.getId(), new double[]{note.getPosX(), note.getPosY()});
+                    dragStartPositions.put(note.id, new double[]{note.posX, note.posY});
                 }
             }
             return true;
@@ -1002,20 +998,20 @@ public final class ClientGuiCanvas {
         public boolean handleMouseDragged(double canvasMouseX, double canvasMouseY, ClientGuiScreen screen,
                                           double lastDragCanvasX, double lastDragCanvasY, Map<String, double[]> dragStartPositions) {
             if (resizingNote != null) {
-                double targetRightX = resizingNote.getPosX() + origNoteWidth + (canvasMouseX - resizeNoteStartX);
-                double targetBottomY = resizingNote.getPosY() + origNoteHeight + (canvasMouseY - resizeNoteStartY);
+                double targetRightX = resizingNote.posX + origNoteWidth + (canvasMouseX - resizeNoteStartX);
+                double targetBottomY = resizingNote.posY + origNoteHeight + (canvasMouseY - resizeNoteStartY);
                 if (Screen.hasControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
                     targetRightX = snap(targetRightX, gridSize());
                     targetBottomY = snap(targetBottomY, gridSize());
                 }
-                resizingNote.setWidth(Math.max(100, targetRightX - resizingNote.getPosX()));
-                resizingNote.setHeight(Math.max(60, targetBottomY - resizingNote.getPosY()));
+                resizingNote.setWidth(Math.max(100, targetRightX - resizingNote.posX));
+                resizingNote.setHeight(Math.max(60, targetBottomY - resizingNote.posY));
                 return true;
             }
             if (draggingNote != null) {
                 CoreModelGraph graph = screen.getGraph();
                 if (graph != null) {
-                    dragAll(graph, dragStartPositions, draggingNote.getId(), draggingNote.getPosX(), draggingNote.getPosY(),
+                    dragAll(graph, dragStartPositions, draggingNote.id, draggingNote.posX, draggingNote.posY,
                             canvasMouseX - dragStartMouseCanvasX, canvasMouseY - dragStartMouseCanvasY,
                             canvasMouseX - lastDragCanvasX, canvasMouseY - lastDragCanvasY);
                 }
@@ -1028,13 +1024,13 @@ public final class ClientGuiCanvas {
                                            Map<String, double[]> dragStartPositions) {
             if (button != 0) return false;
             if (resizingNote != null) {
-                double newW = resizingNote.getWidth();
-                double newH = resizingNote.getHeight();
+                double newW = resizingNote.width;
+                double newH = resizingNote.height;
                 if (Math.abs(origNoteWidth - newW) > 0.1 || Math.abs(origNoteHeight - newH) > 0.1) {
-                    screen.recordCommand(new CoreHistoryCommands.ResizeNote(resizingNote.getId(), origNoteWidth, origNoteHeight, newW, newH, "Resize sticky note"));
+                    screen.recordCommand(new CoreHistoryCommands.ResizeNote(resizingNote.id, origNoteWidth, origNoteHeight, newW, newH, "Resize sticky note"));
                 }
                 resizingNote = null;
-                screen.getWireRenderer().markDirty();
+                screen.wireRenderer.markDirty();
                 return true;
             }
             if (draggingNote != null) {
@@ -1051,13 +1047,9 @@ public final class ClientGuiCanvas {
      */
     public static class PanZoom {
 
-        private boolean isPanning = false;
+        public boolean isPanning = false;
         private double panStartX = 0;
         private double panStartY = 0;
-
-        public boolean isPanning() {
-            return isPanning;
-        }
 
         public void startPan(double mouseX, double mouseY) {
             isPanning = true;
@@ -1071,8 +1063,8 @@ public final class ClientGuiCanvas {
 
         public boolean handleMouseDragged(double mouseX, double mouseY, int button, ClientGuiScreen screen) {
             if (!isPanning) return false;
-            screen.setPanX(screen.getPanX() + (mouseX - panStartX));
-            screen.setPanY(screen.getPanY() + (mouseY - panStartY));
+            screen.setPanX(screen.panX + (mouseX - panStartX));
+            screen.setPanY(screen.panY + (mouseY - panStartY));
             panStartX = mouseX;
             panStartY = mouseY;
             return true;
@@ -1080,7 +1072,7 @@ public final class ClientGuiCanvas {
 
         /** Zooms around the mouse pointer. */
         public boolean handleMouseScrolled(double mouseX, double mouseY, double delta, ClientGuiScreen screen) {
-            double oldZoom = screen.getZoom();
+            double oldZoom = screen.zoom;
             double newZoom = Math.max(0.25, Math.min(3.0, oldZoom * (delta > 0 ? 1.15 : 1.0 / 1.15)));
             if (Math.abs(newZoom - oldZoom) < 0.0001) return false;
 
@@ -1100,17 +1092,17 @@ public final class ClientGuiCanvas {
     public static class QuickAdd {
 
         private boolean hasQuickAddMarker = false;
-        private double quickAddMarkerCanvasX = 0;
-        private double quickAddMarkerCanvasY = 0;
+        public double quickAddMarkerCanvasX = 0;
+        public double quickAddMarkerCanvasY = 0;
         private long quickAddMarkerTime = 0;
         private long lastMarkerHoverTime = 0;
 
         // Quick Add Contextual Wire Binding
-        private CoreModelNode quickAddWireSourceNode = null;
-        private int quickAddWirePortIdx = -1;
-        private boolean quickAddWireIsInput = false;
-        private CoreModelRecipe.Stack quickAddWireStack = null;
-        private boolean quickAddWireShiftAutoRatio = false;
+        public CoreModelNode quickAddWireSourceNode = null;
+        public int quickAddWirePortIdx = -1;
+        public boolean quickAddWireIsInput = false;
+        public CoreModelRecipe.Stack quickAddWireStack = null;
+        public boolean quickAddWireShiftAutoRatio = false;
 
         /** The marker disappears on its own after four seconds. */
         public boolean hasQuickAddMarker() {
@@ -1133,36 +1125,8 @@ public final class ClientGuiCanvas {
             }
         }
 
-        public double getQuickAddMarkerCanvasX() {
-            return quickAddMarkerCanvasX;
-        }
-
-        public double getQuickAddMarkerCanvasY() {
-            return quickAddMarkerCanvasY;
-        }
-
         public boolean hasQuickAddWireContext() {
             return quickAddWireSourceNode != null;
-        }
-
-        public CoreModelNode getQuickAddWireSourceNode() {
-            return quickAddWireSourceNode;
-        }
-
-        public int getQuickAddWirePortIdx() {
-            return quickAddWirePortIdx;
-        }
-
-        public boolean isQuickAddWireInput() {
-            return quickAddWireIsInput;
-        }
-
-        public CoreModelRecipe.Stack getQuickAddWireStack() {
-            return quickAddWireStack;
-        }
-
-        public boolean isQuickAddWireShiftAutoRatio() {
-            return quickAddWireShiftAutoRatio;
         }
 
         public void clearQuickAddMarker() {
@@ -1192,29 +1156,9 @@ public final class ClientGuiCanvas {
      */
     public static class Selection {
 
-        private boolean isBoxSelecting = false;
-        private double boxSelectStartX, boxSelectStartY;
-        private double boxSelectCurX, boxSelectCurY;
-
-        public boolean isBoxSelecting() {
-            return isBoxSelecting;
-        }
-
-        public double getBoxSelectStartX() {
-            return boxSelectStartX;
-        }
-
-        public double getBoxSelectStartY() {
-            return boxSelectStartY;
-        }
-
-        public double getBoxSelectCurX() {
-            return boxSelectCurX;
-        }
-
-        public double getBoxSelectCurY() {
-            return boxSelectCurY;
-        }
+        public boolean isBoxSelecting = false;
+        public double boxSelectStartX, boxSelectStartY;
+        public double boxSelectCurX, boxSelectCurY;
 
         public void startBoxSelection(double canvasX, double canvasY) {
             isBoxSelecting = true;
@@ -1245,34 +1189,34 @@ public final class ClientGuiCanvas {
             if (!shiftOrCtrlDown) screen.clearSelection();
 
             // A machine is selected when the box covers enough of it; otherwise only the slots inside the box are.
-            for (ClientGuiCard w : screen.getNodeWidgets()) {
-                CoreModelNode n = w.getNode();
-                if (screen.getGraph() != null && screen.getGraph().isNodeInFoldedOrEmbeddedFrame(n.getId())) continue;
-                double nw = w.getWidth();
+            for (ClientGuiCard w : screen.nodeWidgets) {
+                CoreModelNode n = w.node;
+                if (screen.getGraph() != null && screen.getGraph().isNodeInFoldedOrEmbeddedFrame(n.id)) continue;
+                double nw = w.node.getCardWidth();
                 double nh = w.getHeight();
-                double interW = Math.min(maxX, n.getPosX() + nw) - Math.max(minX, n.getPosX());
-                double interH = Math.min(maxY, n.getPosY() + nh) - Math.max(minY, n.getPosY());
+                double interW = Math.min(maxX, n.posX + nw) - Math.max(minX, n.posX);
+                double interH = Math.min(maxY, n.posY + nh) - Math.max(minY, n.posY);
                 if (interW <= 0 || interH <= 0) continue;
 
                 double nodeArea = nw * nh;
                 double ratio = nodeArea > 0 ? (interW * interH / nodeArea) : 1.0;
-                if (ratio >= 0.35 || n.isReroute()) {
-                    screen.selectNode(n.getId(), true);
+                if (ratio >= 0.35 || n.isJunction()) {
+                    screen.selectNode(n.id, true);
                 } else {
                     boolean inputMatched = selectPorts(screen, n, w, true, n.getVisibleInputIndices(), minX, minY, maxX, maxY);
                     boolean outputMatched = selectPorts(screen, n, w, false, n.getVisibleOutputIndices(), minX, minY, maxX, maxY);
-                    if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.getId(), true);
+                    if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, true);
                 }
             }
 
             for (CoreModelBox f : screen.getGraph().getFrames()) {
-                if (f.getPosX() < maxX && f.getPosX() + f.getWidth() > minX && f.getPosY() < maxY && f.getPosY() + f.getHeight() > minY) {
-                    screen.selectFrame(f.getId(), true);
+                if (f.posX < maxX && f.posX + f.width > minX && f.posY < maxY && f.posY + f.height > minY) {
+                    screen.selectionModel.selectFrame(f.id, true);
                 }
             }
             for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) {
-                if (note.getPosX() < maxX && note.getPosX() + note.getWidth() > minX && note.getPosY() < maxY && note.getPosY() + note.getHeight() > minY) {
-                    screen.selectNote(note.getId(), true);
+                if (note.posX < maxX && note.posX + note.width > minX && note.posY < maxY && note.posY + note.height > minY) {
+                    screen.selectionModel.selectNote(note.id, true);
                 }
             }
         }
@@ -1285,12 +1229,12 @@ public final class ClientGuiCanvas {
             int maxY = (int) Math.ceil(Math.max(boxSelectStartY, boxSelectCurY));
 
             // Highlight the machines the box touches.
-            for (ClientGuiCard w : screen.getNodeWidgets()) {
-                CoreModelNode n = w.getNode();
-                if (screen.getGraph() != null && screen.getGraph().isNodeInFoldedOrEmbeddedFrame(n.getId())) continue;
-                double nx = n.getPosX();
-                double ny = n.getPosY();
-                int nw = w.getWidth();
+            for (ClientGuiCard w : screen.nodeWidgets) {
+                CoreModelNode n = w.node;
+                if (screen.getGraph() != null && screen.getGraph().isNodeInFoldedOrEmbeddedFrame(n.id)) continue;
+                double nx = n.posX;
+                double ny = n.posY;
+                int nw = w.node.getCardWidth();
                 int nh = w.getHeight();
                 if (nx < maxX && nx + nw > minX && ny < maxY && ny + nh > minY) {
                     int x = (int) nx;
@@ -1307,7 +1251,7 @@ public final class ClientGuiCanvas {
             boolean matched = false;
             for (int idx : indices) {
                 if (w.isPortOverlapping(isInput, idx, minX, minY, maxX, maxY)) {
-                    screen.selectPort(n.getId(), isInput, idx, true);
+                    screen.selectionModel.selectPort(n.id, isInput, idx, true);
                     matched = true;
                 }
             }
@@ -1327,15 +1271,15 @@ public final class ClientGuiCanvas {
                                         double canvasMouseX, double canvasMouseY, int button) {
             if (button != 0) return false;
 
-            int fx = (int) frame.getPosX();
-            int fy = (int) frame.getPosY();
+            int fx = (int) frame.posX;
+            int fy = (int) frame.posY;
             int sumY = fy + (int) CoreModelBox.HEADER_HEIGHT;
             if (canvasMouseY >= sumY && canvasMouseY <= sumY + 20 && handleSummaryBarClick(screen, graph, frame, canvasMouseX, fx)) {
                 return true;
             }
 
-            for (CoreModelNode subNode : frame.getSubNodes(graph)) {
-                if (subNode == null || subNode.isReroute()) continue;
+            for (CoreModelNode subNode : frame.getEnclosedNodes(graph)) {
+                if (subNode == null || subNode.isJunction()) continue;
                 ClientGuiLayout.SubCardBounds bounds = ClientGuiLayout.SubCard.compute(frame, subNode);
                 if (!bounds.headerBounds().contains(canvasMouseX, canvasMouseY)) continue;
                 if (bounds.deleteBtnBounds().contains(canvasMouseX, canvasMouseY)) {
@@ -1352,9 +1296,9 @@ public final class ClientGuiCanvas {
                 }
             }
 
-            int addBtnY = fy + (int) frame.getHeight() - 28;
-            if (canvasMouseY >= addBtnY && canvasMouseY <= addBtnY + 22 && canvasMouseX >= fx + 6 && canvasMouseX <= fx + (int) frame.getWidth() - 6) {
-                screen.openRecipeSearchForSharedFrame(frame);
+            int addBtnY = fy + (int) frame.height - 28;
+            if (canvasMouseY >= addBtnY && canvasMouseY <= addBtnY + 22 && canvasMouseX >= fx + 6 && canvasMouseX <= fx + (int) frame.width - 6) {
+                screen.dialogManager.openRecipeSearchForSharedFrame(frame);
                 return true;
             }
             return false;
@@ -1363,7 +1307,7 @@ public final class ClientGuiCanvas {
         /** The -, +, /2, x2 and sync buttons in the bar under the header. */
         private static boolean handleSummaryBarClick(ClientGuiScreen screen, CoreModelGraph graph, CoreModelBox frame, double canvasMouseX, int fx) {
             Font font = Minecraft.getInstance().font;
-            double oldCap = frame.getTargetPoolCapacity();
+            double oldCap = frame.targetPoolCapacity;
             int countMinusX = fx + 40;
             int countPlusX = countMinusX + 16 + Math.max(30, font.width(String.format(Locale.ROOT, "%.2f", oldCap)) + 6) + 2;
             int div2X = countPlusX + 16;
@@ -1383,7 +1327,7 @@ public final class ClientGuiCanvas {
                         frame.computeTotalMachineDuty(graph) * 100.0, frame.computeRequiredMachines(graph));
                 int syncBtnX = countPlusX + 54 + font.width(dutyStr) + 6;
                 return canvasMouseX >= syncBtnX && canvasMouseX <= syncBtnX + 16
-                        && screen.getFrameInteractionHandler().syncSharedPoolDemand(frame, screen);
+                        && screen.canvasHandler.ctx.frames.syncSharedPoolDemand(frame, screen);
             }
             scaleEmbeddedFrame(screen, graph, frame, oldCap, newCap);
             return true;
@@ -1393,7 +1337,7 @@ public final class ClientGuiCanvas {
             double oldCount = node.getMachineCount();
             double newCount = Math.max(0.01, Math.round((oldCount + delta) * 100.0) / 100.0);
             node.setMachineCount(newCount);
-            screen.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.getId(), oldCount, newCount));
+            screen.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.id, oldCount, newCount));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
@@ -1402,14 +1346,14 @@ public final class ClientGuiCanvas {
         private static void deleteSubCard(ClientGuiScreen screen, CoreModelGraph graph, CoreModelBox frame, CoreModelNode subNode) {
             List<CoreModelGraph.ConnectionEdge> connectedEdges = new ArrayList<>();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (edge.fromNodeId().equals(subNode.getId()) || edge.toNodeId().equals(subNode.getId())) connectedEdges.add(edge);
+                if (edge.fromNodeId().equals(subNode.id) || edge.toNodeId().equals(subNode.id)) connectedEdges.add(edge);
             }
-            frame.removeRecipe(subNode.getId(), graph);
+            frame.removeRecipe(subNode.id, graph);
             screen.recordCommand(new CoreHistoryCommands.RemoveRecipeFromSharedFrame(
-                    frame.getId(), subNode, connectedEdges, "Remove sub-recipe " + subNode.getName()));
+                    frame.id, subNode, connectedEdges, "Remove sub-recipe " + subNode.name));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
-            screen.getWireRenderer().markDirty();
+            screen.wireRenderer.markDirty();
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.9F);
         }
 
@@ -1421,20 +1365,20 @@ public final class ClientGuiCanvas {
             Map<String, Double> oldCounts = machineCounts(enclosed);
             if (!enclosed.isEmpty() && factor > 0.0) frame.scaleEnclosedNodes(graph, factor);
             List<CoreHistory.Command> subCmds = new ArrayList<>();
-            subCmds.add(new CoreHistoryCommands.ModifyFrame(frame.getId(), frame.getTitle(), frame.getTitle(),
-                    frame.getColor(), frame.getColor(), frame.isSharedMachineFrame(), frame.isSharedMachineFrame(), oldCap, newCap));
+            subCmds.add(new CoreHistoryCommands.ModifyFrame(frame.id, frame.title, frame.title,
+                    frame.color, frame.color, frame.isSharedMachineFrame, frame.isSharedMachineFrame, oldCap, newCap));
             subCmds.addAll(machineCountChanges(enclosed, oldCounts));
-            screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Scale Embedded Pool: " + frame.getTitle()));
+            screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Scale Embedded Pool: " + frame.title));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
-            screen.getWireRenderer().markDirty();
+            screen.wireRenderer.markDirty();
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
         }
     }
 
     private static Map<String, Double> machineCounts(List<CoreModelNode> nodes) {
         Map<String, Double> counts = new HashMap<>();
-        for (CoreModelNode n : nodes) counts.put(n.getId(), n.getMachineCount());
+        for (CoreModelNode n : nodes) counts.put(n.id, n.getMachineCount());
         return counts;
     }
 
@@ -1442,10 +1386,10 @@ public final class ClientGuiCanvas {
     private static List<CoreHistory.Command> machineCountChanges(List<CoreModelNode> nodes, Map<String, Double> oldCounts) {
         List<CoreHistory.Command> subCmds = new ArrayList<>();
         for (CoreModelNode n : nodes) {
-            double oldC = oldCounts.getOrDefault(n.getId(), 1.0);
+            double oldC = oldCounts.getOrDefault(n.id, 1.0);
             double newC = n.getMachineCount();
             if (Math.abs(oldC - newC) > 0.0001) {
-                subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.getId(), oldC, newC));
+                subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.id, oldC, newC));
             }
         }
         return subCmds;

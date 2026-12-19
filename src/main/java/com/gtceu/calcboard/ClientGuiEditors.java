@@ -17,16 +17,12 @@ public class ClientGuiEditors {
     private int cursorPos = 0;
     private int highlightPos = 0;
     private final int maxLength;
-    private boolean isEditing = false;
+    public boolean isEditing = false;
     private final Predicate<Character> charFilter;
 
     public ClientGuiEditors(int maxLength, Predicate<Character> charFilter) {
         this.maxLength = maxLength;
         this.charFilter = charFilter;
-    }
-
-    public boolean isEditing() {
-        return isEditing;
     }
 
     public void startEditing(String initialText) {
@@ -178,27 +174,15 @@ public class ClientGuiEditors {
         abstract String idleText();
 
         public void commit() {
-            if (!editor.isEditing()) return;
+            if (!editor.isEditing) return;
             String text = editor.getText().trim();
             editor.stopEditing();
             apply(text);
             widget.invalidateCache();
         }
 
-        public boolean isEditing() {
-            return editor.isEditing();
-        }
-
-        public ClientGuiEditors getEditor() {
-            return editor;
-        }
-
-        public void updateBuffer() {
-            widget.invalidateCache();
-        }
-
         public String getDisplayText() {
-            if (!editor.isEditing()) return idleText();
+            if (!editor.isEditing) return idleText();
             String txt = editor.getText();
             int cursor = editor.cursorPos;
             if ((System.currentTimeMillis() / 500) % 2 == 0 && !editor.hasSelection()) {
@@ -212,7 +196,7 @@ public class ClientGuiEditors {
         }
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!editor.isEditing()) return false;
+            if (!editor.isEditing) return false;
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || (escapeCommits && keyCode == GLFW.GLFW_KEY_ESCAPE)) {
                 commit();
                 return true;
@@ -241,12 +225,12 @@ public class ClientGuiEditors {
         }
 
         public void startEditing() {
-            editor.startEditing(formatCount(widget.getNode().getMachineCount()));
+            editor.startEditing(formatCount(widget.node.getMachineCount()));
         }
 
         @Override
         void apply(String text) {
-            CoreModelNode node = widget.getNode();
+            CoreModelNode node = widget.node;
             double oldVal = node.getMachineCount();
             double parsed;
             try {
@@ -260,24 +244,24 @@ public class ClientGuiEditors {
             } else {
                 node.setMachineCount(parsed);
             }
-            var parent = widget.getParent();
+            var parent = widget.parent;
             if (parent == null) return;
-            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.getId(), oldVal, parsed));
+            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.id, oldVal, parsed));
             if (node.isCompoundNode()) parent.getGraph().syncCompoundParameters(node);
             if (node.isCompoundNode() || node.isModule()) {
-                parent.rebuildBoardWidgets();
+                parent.rebuildWidgets();
                 parent.markSummaryDirty();
             }
         }
 
         @Override
         String idleText() {
-            return formatCount(widget.getNode().getMachineCount());
+            return formatCount(widget.node.getMachineCount());
         }
 
         @Override
         public boolean charTyped(char codePoint, int modifiers) {
-            if (!editor.isEditing()) return false;
+            if (!editor.isEditing) return false;
             if (codePoint == '.' && editor.getText().contains(".") && !editor.getSelectedText().contains(".")) {
                 return false;
             }
@@ -300,11 +284,11 @@ public class ClientGuiEditors {
         }
 
         public void startEditing() {
-            editor.startEditing(node.getName());
+            editor.startEditing(node.name);
         }
 
         public void commitEdit() {
-            if (!editor.isEditing()) return;
+            if (!editor.isEditing) return;
             String text = editor.getText().trim();
             editor.stopEditing();
             apply(text);
@@ -317,19 +301,19 @@ public class ClientGuiEditors {
 
         @Override
         void apply(String text) {
-            String oldName = node.getName();
+            String oldName = node.name;
             if (text.isEmpty() || text.equals(oldName)) return;
             node.setName(text);
-            node.setHasCustomName(true);
-            if (widget.getParent() != null) {
-                widget.getParent().recordCommand(CoreHistoryCommands.ModifyProperty.customName(node.getId(), oldName, text));
+            node.hasCustomName = true;
+            if (widget.parent != null) {
+                widget.parent.recordCommand(CoreHistoryCommands.ModifyProperty.customName(node.id, oldName, text));
             }
-            ClientTutorial.getInstance().onNodeRenamed();
+            ClientTutorial.INSTANCE.onNodeRenamed();
         }
 
         @Override
         String idleText() {
-            return node.getName();
+            return node.name;
         }
     }
 
@@ -341,7 +325,7 @@ public class ClientGuiEditors {
         }
 
         public void startEditing() {
-            editor.startEditing(String.valueOf(widget.getNode().getParallel()));
+            editor.startEditing(String.valueOf(widget.node.getParallel()));
         }
 
         @Override
@@ -352,25 +336,25 @@ public class ClientGuiEditors {
             } catch (NumberFormatException e) {
                 return;
             }
-            CoreModelNode node = widget.getNode();
+            CoreModelNode node = widget.node;
             int oldVal = node.getParallel();
             int newVal = Math.min(65536, parsed);
             if (parsed < 1 || oldVal == newVal) return;
             node.setParallel(newVal);
             widget.invalidateCache();
-            var parent = widget.getParent();
+            var parent = widget.parent;
             if (parent == null) return;
-            parent.recordCommand(CoreHistoryCommands.ModifyProperty.parallel(node.getId(), oldVal, newVal));
+            parent.recordCommand(CoreHistoryCommands.ModifyProperty.parallel(node.id, oldVal, newVal));
             if (node.isCompoundNode() && parent.getGraph() != null) {
                 parent.getGraph().syncCompoundParameters(node);
-                parent.rebuildBoardWidgets();
+                parent.rebuildWidgets();
             }
             parent.markSummaryDirty();
         }
 
         @Override
         String idleText() {
-            return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.getNode().getParallel())).getString();
+            return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString();
         }
     }
 
@@ -382,27 +366,27 @@ public class ClientGuiEditors {
         }
 
         public void startEditing() {
-            editor.startEditing(ClientGuiFormat.formatEditAmount(widget.getNode().getTargetBatchAmount(), isFluid()));
+            editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid()));
         }
 
         @Override
         void apply(String text) {
-            CoreModelNode node = widget.getNode();
+            CoreModelNode node = widget.node;
             double parsed = ClientGuiFormat.parseBatchAmount(text, isFluid());
             if (parsed < 0 || Math.abs(parsed - node.getTargetBatchAmount()) <= 0.0001) return;
             node.setTargetBatchAmount(parsed);
-            if (widget.getParent() != null) widget.getParent().markSummaryDirty();
-            ClientTutorial.getInstance().onTargetBatchConfigured(node, parsed);
+            if (widget.parent != null) widget.parent.markSummaryDirty();
+            ClientTutorial.INSTANCE.onTargetBatchConfigured(node, parsed);
         }
 
         private boolean isFluid() {
-            CoreModelNode node = widget.getNode();
-            return !node.getInputs().isEmpty() && node.getInputs().get(0).isFluid();
+            CoreModelNode node = widget.node;
+            return !node.inputs.isEmpty() && node.inputs.get(0).isFluid();
         }
 
         @Override
         String idleText() {
-            double amount = widget.getNode().getTargetBatchAmount();
+            double amount = widget.node.getTargetBatchAmount();
             return amount <= 0 ? "" : ClientGuiFormat.formatBatchAmount(amount, isFluid());
         }
     }

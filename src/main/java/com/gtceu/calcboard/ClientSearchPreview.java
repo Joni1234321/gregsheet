@@ -51,8 +51,8 @@ public class ClientSearchPreview {
         } else {
             CoreModelNode rn = nodeOf(sr.recipe());
             if (rn != null) {
-                int inCount = rn.getInputs().size();
-                int outCount = rn.getOutputs().size();
+                int inCount = rn.inputs.size();
+                int outCount = rn.outputs.size();
                 contentW = inCount == 0 || outCount == 0 ? 140 : 190;
                 contentH = Math.max(1, Math.max(inCount, outCount)) * 18 + 4;
             }
@@ -158,13 +158,13 @@ public class ClientSearchPreview {
     }
 
     private static boolean twoColumns(CoreModelNode rn) {
-        int in = rn.getInputs().size(), out = rn.getOutputs().size();
+        int in = rn.inputs.size(), out = rn.outputs.size();
         return !(in == 0 && out > 0) && !(out == 0 && in > 0);
     }
 
     private static String amount(CoreModelRecipe.Stack stack, boolean withChance) {
-        String text = stack.isFluid() ? String.format("%.0f mB", stack.getAmount()) : String.format("%.0f", stack.getAmount());
-        if (withChance && stack.getChance() < 0.999) text += String.format(" §d(%.0f%%)", stack.getChance() * 100.0);
+        String text = stack.isFluid() ? String.format("%.0f mB", stack.amount) : String.format("%.0f", stack.amount);
+        if (withChance && stack.chance < 0.999) text += String.format(" §d(%.0f%%)", stack.chance * 100.0);
         return text;
     }
 
@@ -174,7 +174,7 @@ public class ClientSearchPreview {
      */
     private static List<Slot> slots(CoreModelNode rn, int[] b) {
         int cardX = b[0], cardW = b[2], contentY = b[1] + 22;
-        List<CoreModelRecipe.Stack> ins = rn.getInputs(), outs = rn.getOutputs();
+        List<CoreModelRecipe.Stack> ins = rn.inputs, outs = rn.outputs;
         List<Slot> slots = new ArrayList<>();
         if (!twoColumns(rn)) {
             boolean outputs = ins.isEmpty();
@@ -197,11 +197,11 @@ public class ClientSearchPreview {
     private static void renderRecipeNodePreview(GuiGraphics graphics, Font font, CoreModelRecipe.Searchable sr, CoreModelNode rn, int[] b,
                                                 int mouseX, int mouseY, int screenW, int screenH) {
         int cardX = b[0], cardY = b[1], cardW = b[2], cardH = b[3];
-        drawCard(graphics, font, b, title(sr, rn.getName()));
+        drawCard(graphics, font, b, title(sr, rn.name));
 
         CoreModelRecipe.Stack hoveredIngredient = null;
         if (twoColumns(rn)) {
-            int rows = Math.max(1, Math.max(rn.getInputs().size(), rn.getOutputs().size()));
+            int rows = Math.max(1, Math.max(rn.inputs.size(), rn.outputs.size()));
             for (int i = 0; i < rows; i++) {
                 graphics.drawString(font, "➔", cardX + cardW / 2 - 4, cardY + 22 + i * 18 + 5, 0xFF64748B, false);
             }
@@ -229,18 +229,18 @@ public class ClientSearchPreview {
     }
 
     private static void renderIngredientTooltip(GuiGraphics graphics, Font font, CoreModelRecipe.Stack stack, int mouseX, int mouseY, int screenW, int screenH) {
-        if (stack.getId() == null) return;
+        if (stack.id == null) return;
         Minecraft mc = Minecraft.getInstance();
         List<Component> lines = new ArrayList<>();
 
         if (stack.isFluid()) {
-            var fluid = net.minecraftforge.registries.ForgeRegistries.FLUIDS.getValue(stack.getId());
+            var fluid = net.minecraftforge.registries.ForgeRegistries.FLUIDS.getValue(stack.id);
             lines.add(fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY
                     ? new net.minecraftforge.fluids.FluidStack(fluid, 1000).getDisplayName()
                     : Component.literal(stack.getDisplayName()));
-            lines.add(Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f mB", stack.getAmount())));
+            lines.add(Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f mB", stack.amount)));
         } else {
-            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(stack.getId());
+            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(stack.id);
             if (item != null && item != net.minecraft.world.item.Items.AIR) {
                 var flag = mc.options.advancedItemTooltips
                         ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED
@@ -249,15 +249,15 @@ public class ClientSearchPreview {
             } else {
                 lines.add(Component.literal(stack.getDisplayName()));
             }
-            if (stack.getAmount() > 0) {
-                lines.add(Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f", stack.getAmount())));
+            if (stack.amount > 0) {
+                lines.add(Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f", stack.amount)));
             }
         }
-        if (stack.getChance() < 0.999) {
-            lines.add(Component.literal(String.format(Locale.ROOT, "§eChance: §f%.1f%%", stack.getChance() * 100.0)));
+        if (stack.chance < 0.999) {
+            lines.add(Component.literal(String.format(Locale.ROOT, "§eChance: §f%.1f%%", stack.chance * 100.0)));
         }
         if (mc.options.advancedItemTooltips && stack.isFluid()) {
-            lines.add(Component.literal("§8" + stack.getId()));
+            lines.add(Component.literal("§8" + stack.id));
         }
         lines.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.tooltip.recipes_uses")));
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, lines, mouseX, mouseY, screenW, screenH);

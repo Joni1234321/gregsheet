@@ -25,15 +25,15 @@ public class DampedRecirculationLoopTest {
         separator.setMachineCount(1.0);
         graph.addNode(separator);
 
-        graph.addConnection(extractor.getId(), 0, separator.getId(), 0);
-        graph.addConnection(separator.getId(), 0, extractor.getId(), 0);
+        graph.addConnection(extractor.id, 0, separator.id, 0);
+        graph.addConnection(separator.id, 0, extractor.id, 0);
 
         if (extFeedRate > 0.0) {
             CoreModelNode feed = CoreModelNode.create("External Acid Source", 20.0, 30.0, CoreModelTypes.Voltage.LV);
             feed.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:acid"), "Acid", extFeedRate, 1.0));
             feed.setMachineCount(1.0);
             graph.addNode(feed);
-            graph.addConnection(feed.getId(), 0, extractor.getId(), 0);
+            graph.addConnection(feed.id, 0, extractor.id, 0);
         }
 
         return graph;
@@ -46,13 +46,13 @@ public class DampedRecirculationLoopTest {
 
         Map<String, Double> effMap = graph.computeNodeEfficiencies();
 
-        CoreModelNode extractor = graph.getNodes().stream().filter(n -> n.getName().contains("Extractor")).findFirst().orElseThrow();
-        CoreModelNode separator = graph.getNodes().stream().filter(n -> n.getName().contains("Separator")).findFirst().orElseThrow();
+        CoreModelNode extractor = graph.getNodes().stream().filter(n -> n.name.contains("Extractor")).findFirst().orElseThrow();
+        CoreModelNode separator = graph.getNodes().stream().filter(n -> n.name.contains("Separator")).findFirst().orElseThrow();
 
         double expectedEff = 30.0 / 133.5;
 
-        Assertions.assertEquals(expectedEff, effMap.get(extractor.getId()), 0.005);
-        Assertions.assertEquals(expectedEff, effMap.get(separator.getId()), 0.005);
+        Assertions.assertEquals(expectedEff, effMap.get(extractor.id), 0.005);
+        Assertions.assertEquals(expectedEff, effMap.get(separator.id), 0.005);
     }
 
     @Test
@@ -61,10 +61,10 @@ public class DampedRecirculationLoopTest {
         CoreModelGraph graph = createBromineDampedLoop(10.0);
         graph.computeNodeEfficiencies();
 
-        CoreModelNode extractor = graph.getNodes().stream().filter(n -> n.getName().contains("Extractor")).findFirst().orElseThrow();
-        CoreModelNode separator = graph.getNodes().stream().filter(n -> n.getName().contains("Separator")).findFirst().orElseThrow();
+        CoreModelNode extractor = graph.getNodes().stream().filter(n -> n.name.contains("Extractor")).findFirst().orElseThrow();
+        CoreModelNode separator = graph.getNodes().stream().filter(n -> n.name.contains("Separator")).findFirst().orElseThrow();
 
-        int changed = CoreSolverLinear.Matrix.scaleLoopToSteadyState(graph, extractor.getId());
+        int changed = CoreSolverLinear.Matrix.scaleLoopToSteadyState(graph, extractor.id);
         Assertions.assertEquals(2, changed);
 
         double expectedScaledCount = Math.round(1.0 * (30.0 / 133.5) * 1000.0) / 1000.0;
@@ -72,8 +72,8 @@ public class DampedRecirculationLoopTest {
         Assertions.assertEquals(expectedScaledCount, separator.getMachineCount(), 0.001);
 
         Map<String, Double> newEffMap = graph.computeNodeEfficiencies();
-        Assertions.assertEquals(1.0, newEffMap.get(extractor.getId()), 0.01);
-        Assertions.assertEquals(1.0, newEffMap.get(separator.getId()), 0.01);
+        Assertions.assertEquals(1.0, newEffMap.get(extractor.id), 0.01);
+        Assertions.assertEquals(1.0, newEffMap.get(separator.id), 0.01);
 
         CoreSolver.PortFlowStats scaledStats = graph.getInputPortStats(extractor, 0);
         Assertions.assertTrue(scaledStats.isBalanced());
@@ -101,16 +101,16 @@ public class DampedRecirculationLoopTest {
         bottomRightMachine.setMachineCount(1.0);
         graph.addNode(bottomRightMachine);
 
-        graph.addConnection(topMachine.getId(), 0, bottomLeftMachine.getId(), 0);
-        graph.addConnection(bottomLeftMachine.getId(), 0, bottomRightMachine.getId(), 0);
-        graph.addConnection(bottomRightMachine.getId(), 0, topMachine.getId(), 0);
+        graph.addConnection(topMachine.id, 0, bottomLeftMachine.id, 0);
+        graph.addConnection(bottomLeftMachine.id, 0, bottomRightMachine.id, 0);
+        graph.addConnection(bottomRightMachine.id, 0, topMachine.id, 0);
 
         if (extFeedRate > 0.0) {
             CoreModelNode feed = CoreModelNode.create("External Light Brown Source", 20.0, 30.0, CoreModelTypes.Voltage.LV);
             feed.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:light_brown"), "Light Brown", extFeedRate, 1.0));
             feed.setMachineCount(1.0);
             graph.addNode(feed);
-            graph.addConnection(feed.getId(), 0, topMachine.getId(), 0);
+            graph.addConnection(feed.id, 0, topMachine.id, 0);
         }
 
         return graph;
@@ -122,13 +122,13 @@ public class DampedRecirculationLoopTest {
         CoreModelGraph graph = createThreeMachineLoop(0.0);
         Map<String, Double> effMap = graph.computeNodeEfficiencies();
 
-        CoreModelNode topMachine = graph.getNodes().stream().filter(n -> n.getName().equals("Top Machine")).findFirst().orElseThrow();
-        CoreModelNode bottomLeftMachine = graph.getNodes().stream().filter(n -> n.getName().equals("Bottom Left Machine")).findFirst().orElseThrow();
-        CoreModelNode bottomRightMachine = graph.getNodes().stream().filter(n -> n.getName().equals("Bottom Right Machine")).findFirst().orElseThrow();
+        CoreModelNode topMachine = graph.getNodes().stream().filter(n -> n.name.equals("Top Machine")).findFirst().orElseThrow();
+        CoreModelNode bottomLeftMachine = graph.getNodes().stream().filter(n -> n.name.equals("Bottom Left Machine")).findFirst().orElseThrow();
+        CoreModelNode bottomRightMachine = graph.getNodes().stream().filter(n -> n.name.equals("Bottom Right Machine")).findFirst().orElseThrow();
 
-        Assertions.assertEquals(0.0, effMap.get(topMachine.getId()), 0.001);
-        Assertions.assertEquals(0.0, effMap.get(bottomLeftMachine.getId()), 0.001);
-        Assertions.assertEquals(0.0, effMap.get(bottomRightMachine.getId()), 0.001);
+        Assertions.assertEquals(0.0, effMap.get(topMachine.id), 0.001);
+        Assertions.assertEquals(0.0, effMap.get(bottomLeftMachine.id), 0.001);
+        Assertions.assertEquals(0.0, effMap.get(bottomRightMachine.id), 0.001);
 
         CoreSolver.PortFlowStats topStats = graph.getInputPortStats(topMachine, 0);
         Assertions.assertTrue(topStats.isUnfedDampedLoop());
@@ -153,13 +153,13 @@ public class DampedRecirculationLoopTest {
         CoreModelGraph graph = createThreeMachineLoop(extFeed);
         Map<String, Double> effMap = graph.computeNodeEfficiencies();
 
-        CoreModelNode topMachine = graph.getNodes().stream().filter(n -> n.getName().equals("Top Machine")).findFirst().orElseThrow();
-        CoreModelNode bottomLeftMachine = graph.getNodes().stream().filter(n -> n.getName().equals("Bottom Left Machine")).findFirst().orElseThrow();
-        CoreModelNode bottomRightMachine = graph.getNodes().stream().filter(n -> n.getName().equals("Bottom Right Machine")).findFirst().orElseThrow();
+        CoreModelNode topMachine = graph.getNodes().stream().filter(n -> n.name.equals("Top Machine")).findFirst().orElseThrow();
+        CoreModelNode bottomLeftMachine = graph.getNodes().stream().filter(n -> n.name.equals("Bottom Left Machine")).findFirst().orElseThrow();
+        CoreModelNode bottomRightMachine = graph.getNodes().stream().filter(n -> n.name.equals("Bottom Right Machine")).findFirst().orElseThrow();
 
-        Assertions.assertEquals(0.75, effMap.get(topMachine.getId()), 0.01);
-        Assertions.assertEquals(0.15, effMap.get(bottomLeftMachine.getId()), 0.01);
-        Assertions.assertEquals(0.10, effMap.get(bottomRightMachine.getId()), 0.01);
+        Assertions.assertEquals(0.75, effMap.get(topMachine.id), 0.01);
+        Assertions.assertEquals(0.15, effMap.get(bottomLeftMachine.id), 0.01);
+        Assertions.assertEquals(0.10, effMap.get(bottomRightMachine.id), 0.01);
 
         CoreSolver.PortFlowStats topStats = graph.getInputPortStats(topMachine, 0);
         Assertions.assertTrue(topStats.isConnected());
@@ -181,14 +181,14 @@ public class DampedRecirculationLoopTest {
         Assertions.assertEquals(30000.0, bottomRightStats.requiredOrProducedRate(), 1.0);
 
         CoreModelGraph fullFeedGraph = createThreeMachineLoop(4000.0 / 3.0);
-        CoreModelNode fullTopMachine = fullFeedGraph.getNodes().stream().filter(n -> n.getName().equals("Top Machine")).findFirst().orElseThrow();
-        CoreModelNode fullBottomLeft = fullFeedGraph.getNodes().stream().filter(n -> n.getName().equals("Bottom Left Machine")).findFirst().orElseThrow();
-        CoreModelNode fullBottomRight = fullFeedGraph.getNodes().stream().filter(n -> n.getName().equals("Bottom Right Machine")).findFirst().orElseThrow();
+        CoreModelNode fullTopMachine = fullFeedGraph.getNodes().stream().filter(n -> n.name.equals("Top Machine")).findFirst().orElseThrow();
+        CoreModelNode fullBottomLeft = fullFeedGraph.getNodes().stream().filter(n -> n.name.equals("Bottom Left Machine")).findFirst().orElseThrow();
+        CoreModelNode fullBottomRight = fullFeedGraph.getNodes().stream().filter(n -> n.name.equals("Bottom Right Machine")).findFirst().orElseThrow();
         Map<String, Double> fullEffMap = fullFeedGraph.computeNodeEfficiencies();
 
-        Assertions.assertEquals(1.0, fullEffMap.get(fullTopMachine.getId()), 0.01);
-        Assertions.assertEquals(0.20, fullEffMap.get(fullBottomLeft.getId()), 0.01);
-        Assertions.assertEquals(2.0 / 15.0, fullEffMap.get(fullBottomRight.getId()), 0.01);
+        Assertions.assertEquals(1.0, fullEffMap.get(fullTopMachine.id), 0.01);
+        Assertions.assertEquals(0.20, fullEffMap.get(fullBottomLeft.id), 0.01);
+        Assertions.assertEquals(2.0 / 15.0, fullEffMap.get(fullBottomRight.id), 0.01);
 
         CoreSolver.PortFlowStats fullTopStats = fullFeedGraph.getInputPortStats(fullTopMachine, 0);
         Assertions.assertTrue(fullTopStats.isBalanced() || fullTopStats.isSteadyStateRecirculating());

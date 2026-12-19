@@ -118,7 +118,7 @@ public final class ClientDialogMachineViews {
             g.drawString(font, "§6↳ " + tr("gui.gtcalcboard.bacteria_stats.inputs_header") + ":", rightX + 6, cy, 0xFFDDDDDD, false);
             cy += 12;
             for (CoreModelPorts.Projected p : node.getProjectedInputs()) {
-                String line = String.format(Locale.ROOT, "  §7- §f%s: §e%,.0f%s", p.stack().getDisplayName(), p.stack().getAmount(), p.stack().isFluid() ? " mB" : "x");
+                String line = String.format(Locale.ROOT, "  §7- §f%s: §e%,.0f%s", p.stack().getDisplayName(), p.stack().amount, p.stack().isFluid() ? " mB" : "x");
                 g.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
                 cy += 11;
             }
@@ -128,7 +128,7 @@ public final class ClientDialogMachineViews {
             g.drawString(font, "§a↳ " + tr("gui.gtcalcboard.bacteria_stats.outputs_header") + ":", rightX + 6, cy, 0xFFDDDDDD, false);
             cy += 12;
             for (CoreModelPorts.Projected p : node.getProjectedOutputs()) {
-                String line = String.format(Locale.ROOT, "  §7- §f%s: §a%,.0f mB", p.stack().getDisplayName(), p.stack().getAmount());
+                String line = String.format(Locale.ROOT, "  §7- §f%s: §a%,.0f mB", p.stack().getDisplayName(), p.stack().amount);
                 g.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
                 cy += 11;
             }
@@ -155,7 +155,7 @@ public final class ClientDialogMachineViews {
             CompatStarTech.Bacteria.setProduction(node, prod);
             CompatStarTech.Bacteria.setMetabolism(node, meta);
             node.syncProjectedPorts();
-            dialog.getParent().markSummaryDirty();
+            dialog.parent.markSummaryDirty();
             return true;
         }
 
@@ -209,7 +209,7 @@ public final class ClientDialogMachineViews {
                 g.drawCenteredString(font, tr(PRESET_KEYS[i]), bx + PRESET_W[i] / 2, by + 3, hover ? 0xFF58D3FF : 0xFFB0C0D8);
             }
             g.fill(rightX + 4, startY + 18, rightX + rightW - 4, startY + 19, 0xFF2D3342);
-            renderSlotRows(g, font, CompatGregtechCombustion.getMCFConfiguration(node), rightX, startY, rightW, height, mouseX, mouseY);
+            renderSlotRows(g, font, CompatGregtechMcf.SlotConfig.readFromNode(node),rightX, startY, rightW, height, mouseX, mouseY);
         }
 
         private void renderLeftPanel(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int height, int mouseX, int mouseY) {
@@ -229,7 +229,7 @@ public final class ClientDialogMachineViews {
                 g.drawString(font, font.plainSubstrByWidth(label, w - 4), x + 4, oy + 3, selected ? 0xFFFFFFFF : 0xFFAAAAAA, false);
             }
 
-            int activeModules = CompatGregtechCombustion.getMCFConfiguration(node).getActiveSlotCount();
+            int activeModules = CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlotCount();
             String demandText = "none".equalsIgnoreCase(currentCoolant)
                     ? "0 B/hr"
                     : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
@@ -245,7 +245,7 @@ public final class ClientDialogMachineViews {
             int fy = startY + 115;
             for (Map.Entry<CompatGregtechMcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
                 if (fy + 10 > startY + height) break;
-                String fuelStr = String.format(Locale.ROOT, "§6⛽ %s: §e%.1f §7mB/t", entry.getKey().getDisplayName(), entry.getValue() / 20.0);
+                String fuelStr = String.format(Locale.ROOT, "§6⛽ %s: §e%.1f §7mB/t", entry.getKey().displayName, entry.getValue() / 20.0);
                 g.drawString(font, font.plainSubstrByWidth(fuelStr, w), x, fy, 0xFFFFFFFF, false);
                 fy += 11;
             }
@@ -270,7 +270,7 @@ public final class ClientDialogMachineViews {
                 int rowY = startY + 20 + i * 14 - (int) scrollY;
                 if (rowY + 13 < clipTop || rowY > clipBottom) continue;
 
-                boolean enabled = slot.isEnabled();
+                boolean enabled = slot.enabled;
                 g.fill(rightX + 4, rowY, rightX + rightW - 4, rowY + 13, enabled ? 0xFF1C212E : 0xFF161922);
                 int cbX = rightX + 6;
                 g.fill(cbX, rowY + 1, cbX + 11, rowY + 12, enabled ? 0xFF285038 : 0xFF222632);
@@ -278,21 +278,21 @@ public final class ClientDialogMachineViews {
                 g.drawCenteredString(font, enabled ? "✔" : "", cbX + 5, rowY + 2, 0xFF55FF55);
                 g.drawString(font, "#" + (i + 1), rightX + 20, rowY + 3, enabled ? 0xFFFFFFFF : 0xFF777777, false);
 
-                boolean boosted = slot.isOxidizerBoosted();
-                int amps = boosted ? slot.getModuleType().getBoostAmps() : slot.getModuleType().getBaseAmps();
-                renderSlotBtn(g, font, slot.getModuleType().getDisplayName(), col[0], rowY + 1, 68, mouseX, mouseY, enabled, 0xFF58D3FF);
-                renderSlotBtn(g, font, slot.getFuel().getDisplayName(), col[1], rowY + 1, 94, mouseX, mouseY, enabled, 0xFFFFB347);
+                boolean boosted = slot.oxidizerBoosted;
+                int amps = boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps;
+                renderSlotBtn(g, font, slot.moduleType.displayName, col[0], rowY + 1, 68, mouseX, mouseY, enabled, 0xFF58D3FF);
+                renderSlotBtn(g, font, slot.fuel.displayName, col[1], rowY + 1, 94, mouseX, mouseY, enabled, 0xFFFFB347);
                 renderSlotBtn(g, font, (boosted ? "⚡ Ox " : "○ Ox ") + amps + "A", col[2], rowY + 1, col[3], mouseX, mouseY, enabled, boosted ? 0xFF55FF55 : 0xFF888888);
 
                 if (enabled && in(mouseX, mouseY, col[1], rowY + 1, 94, 11)) {
-                    CompatGregtechMcf.Fuel fuel = slot.getFuel();
-                    double demandPerTick = ((double) slot.getModuleType().getTier().getVoltage() * (boosted ? 2.0 : 1.0)) / fuel.getEnergyPerMb();
-                    dialog.setDeferredTooltip(List.of(
-                            Component.literal("§6" + fuel.getDisplayName()),
-                            Component.literal(String.format(Locale.ROOT, "§7Demand: §e%.2f §7mB/t (§e%.1f §7mB/s)", demandPerTick, demandPerTick * 20.0))));
+                    CompatGregtechMcf.Fuel fuel = slot.fuel;
+                    double demandPerTick = ((double) slot.moduleType.tier.voltage * (boosted ? 2.0 : 1.0)) / fuel.energyPerMb;
+                    dialog.deferredTooltip = List.of(
+                            Component.literal("§6" + fuel.displayName),
+                            Component.literal(String.format(Locale.ROOT, "§7Demand: §e%.2f §7mB/t (§e%.1f §7mB/s)", demandPerTick, demandPerTick * 20.0)));
                 }
             }
-            ClientGui.Scissor.disableScissor(g);
+            g.disableScissor();
         }
 
         private static void renderSlotBtn(GuiGraphics g, Font font, String label, int bx, int by, int bw, int mouseX, int mouseY, boolean active, int textColor) {
@@ -317,14 +317,14 @@ public final class ClientDialogMachineViews {
 
             int rightX = startX + LEFT_W + 4;
             int rightW = width - LEFT_W - 4;
-            CompatGregtechMcf.SlotConfig cfg = CompatGregtechCombustion.getMCFConfiguration(node);
+            CompatGregtechMcf.SlotConfig cfg = CompatGregtechMcf.SlotConfig.readFromNode(node);
 
             if (mY >= startY + 3 && mY <= startY + 16) {
                 for (int i = 0; i < PRESET_KEYS.length; i++) {
                     if (mX >= rightX + PRESET_DX[i] && mX <= rightX + PRESET_DX[i] + PRESET_W[i]) {
                         switch (i) {
-                            case 0 -> cfg.applyPreset8xUCM();
-                            case 1 -> cfg.applyPreset8xSCM();
+                            case 0 -> cfg.fillAll(CompatGregtechMcf.ModuleType.UCM);
+                            case 1 -> cfg.fillAll(CompatGregtechMcf.ModuleType.SCM);
                             default -> cfg.clearAll();
                         }
                         saveAndNotify(cfg, node);
@@ -342,16 +342,16 @@ public final class ClientDialogMachineViews {
 
                 CompatGregtechMcf.Slot slot = cfg.getSlot(i);
                 if (mX >= rightX + 6 && mX <= rightX + 17) {
-                    slot.setEnabled(!slot.isEnabled());
+                    slot.enabled = !slot.enabled;
                 } else if (mX >= col[0] && mX <= col[0] + 68) {
-                    slot.setModuleType(button == 1 ? previousModuleType(slot.getModuleType()) : slot.getModuleType().next());
-                    slot.setEnabled(true);
+                    slot.setModuleType(button == 1 ? previousModuleType(slot.moduleType) : slot.moduleType.next());
+                    slot.enabled = true;
                 } else if (mX >= col[1] && mX <= col[1] + 94) {
-                    slot.setFuel(button == 1 ? slot.getModuleType().getPreviousFuel(slot.getFuel()) : slot.getModuleType().getNextFuel(slot.getFuel()));
-                    slot.setEnabled(true);
+                    slot.setFuel(slot.moduleType.stepFuel(slot.fuel, button == 1 ? -1 : 1));
+                    slot.enabled = true;
                 } else if (mX >= col[2] && mX <= col[2] + col[3]) {
-                    slot.setOxidizerBoosted(!slot.isOxidizerBoosted());
-                    slot.setEnabled(true);
+                    slot.oxidizerBoosted = !slot.oxidizerBoosted;
+                    slot.enabled = true;
                 } else {
                     continue;
                 }
@@ -479,10 +479,10 @@ public final class ClientDialogMachineViews {
         }
 
         private void selectDefaultIngredient() {
-            if (!node.getInputs().isEmpty()) {
+            if (!node.inputs.isEmpty()) {
                 isInputSelected = true;
                 selectedIngredientIndex = 0;
-            } else if (!node.getOutputs().isEmpty()) {
+            } else if (!node.outputs.isEmpty()) {
                 isInputSelected = false;
                 selectedIngredientIndex = 0;
             } else {
@@ -503,7 +503,7 @@ public final class ClientDialogMachineViews {
 
         private void syncAmountBox() {
             CoreModelRecipe.Stack stack = getSelectedStack();
-            amountBox.setValue(stack != null && !isSelectedAuxiliary() ? formatNumber(stack.getAmount()) : "");
+            amountBox.setValue(stack != null && !isSelectedAuxiliary() ? formatNumber(stack.amount) : "");
         }
 
         /** Sets a box without firing its responder. */
@@ -515,7 +515,7 @@ public final class ClientDialogMachineViews {
 
         private CoreModelRecipe.Stack getSelectedStack() {
             if (selectedIngredientIndex < 0) return null;
-            List<CoreModelRecipe.Stack> list = isInputSelected ? node.getInputs() : node.getOutputs();
+            List<CoreModelRecipe.Stack> list = isInputSelected ? node.inputs : node.outputs;
             return selectedIngredientIndex < list.size() ? list.get(selectedIngredientIndex) : null;
         }
 
@@ -536,7 +536,7 @@ public final class ClientDialogMachineViews {
         }
 
         private void notifyGraphChanged() {
-            dialog.getParent().markSummaryDirty();
+            dialog.parent.markSummaryDirty();
         }
 
         private Header header(Font font, int startX, int width) {
@@ -622,7 +622,7 @@ public final class ClientDialogMachineViews {
             String title = isInput ? "§b⬇ " + tr("gui.gtcalcboard.config.override.inputs") : "§a⬆ " + tr("gui.gtcalcboard.config.override.outputs");
             g.drawString(font, title, x + 2, y + 2, 0xFFFFFFFF, false);
 
-            List<CoreModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
+            List<CoreModelRecipe.Stack> list = isInput ? node.inputs : node.outputs;
             if (list.isEmpty()) {
                 String empty = tr(isInput ? "gui.gtcalcboard.config.override.no_inputs" : "gui.gtcalcboard.config.override.no_outputs");
                 g.drawString(font, "§7" + empty, x + 4, y + 18, 0xFF777777, false);
@@ -658,10 +658,10 @@ public final class ClientDialogMachineViews {
             if (hover && mouseX <= x + width - 40) {
                 List<Component> tooltip = new ArrayList<>();
                 tooltip.add(Component.literal("§f" + stack.getDisplayName()));
-                tooltip.add(Component.literal("§7ID: §8" + (stack.getId() != null ? stack.getId().toString() : "unknown")));
-                tooltip.add(Component.literal("§bAmount: §f" + formatNumber(stack.getAmount()) + (stack.isFluid() ? " mB" : "")));
+                tooltip.add(Component.literal("§7ID: §8" + (stack.id != null ? stack.id.toString() : "unknown")));
+                tooltip.add(Component.literal("§bAmount: §f" + formatNumber(stack.amount) + (stack.isFluid() ? " mB" : "")));
                 if (isAux) tooltip.add(Component.literal("§e⚠ ").append(Component.translatable("gui.gtcalcboard.config.override.auxiliary_tooltip")));
-                dialog.setDeferredTooltip(tooltip);
+                dialog.deferredTooltip = tooltip;
             }
         }
 
@@ -689,9 +689,9 @@ public final class ClientDialogMachineViews {
             g.renderOutline(resetX, startY + 2, RESET_W, 16, overridden ? 0xFFE05252 : 0xFF3D4658);
             g.drawCenteredString(font, font.plainSubstrByWidth(tr("gui.gtcalcboard.config.override.reset"), RESET_W - 6), resetX + RESET_W / 2, startY + 6, overridden ? 0xFFFFFFFF : 0xFF7A8499);
             if (resetHover) {
-                dialog.setDeferredTooltip(List.of(
+                dialog.deferredTooltip = List.of(
                         Component.literal("§c↺ ").append(Component.translatable("gui.gtcalcboard.config.override.reset")),
-                        Component.translatable("gui.gtcalcboard.config.override.reset_tooltip")));
+                        Component.translatable("gui.gtcalcboard.config.override.reset_tooltip"));
             }
             if (overridden && resetX - 140 > startX + 220) {
                 g.drawString(font, tr("gui.gtcalcboard.config.override.active_status"), resetX - 140, startY + 6, 0xFF38BDF8, false);
@@ -754,7 +754,7 @@ public final class ClientDialogMachineViews {
         }
 
         private boolean clickIngredientList(double mX, double mY, int x, int y, int width, boolean isInput) {
-            List<CoreModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
+            List<CoreModelRecipe.Stack> list = isInput ? node.inputs : node.outputs;
             int scroll = isInput ? inputScroll : outputScroll;
             for (int idx = scroll; idx < Math.min(list.size(), scroll + 3); idx++) {
                 if (!in(mX, mY, x, y + 14 + (idx - scroll) * 19, width, 18)) continue;
@@ -778,7 +778,7 @@ public final class ClientDialogMachineViews {
         private void stepAmount(boolean isInput, int idx, CoreModelRecipe.Stack stack, double step) {
             if (isAux(isInput, idx)) return;
             double delta = stack.isFluid() ? step * 100.0 : step;
-            overrideAmount(isInput, idx, Math.max(stack.isFluid() ? 1.0 : 0.01, stack.getAmount() + delta));
+            overrideAmount(isInput, idx, Math.max(stack.isFluid() ? 1.0 : 0.01, stack.amount + delta));
             isInputSelected = isInput;
             selectedIngredientIndex = idx;
             syncAmountBox();
@@ -792,7 +792,7 @@ public final class ClientDialogMachineViews {
 
         private void scaleSelectedAmount(double factor) {
             if (isAux(isInputSelected, selectedIngredientIndex)) return;
-            overrideAmount(isInputSelected, selectedIngredientIndex, Math.max(0.0001, getSelectedStack().getAmount() * factor));
+            overrideAmount(isInputSelected, selectedIngredientIndex, Math.max(0.0001, getSelectedStack().amount * factor));
             syncAmountBox();
             notifyGraphChanged();
             playClickSound();
@@ -803,11 +803,11 @@ public final class ClientDialogMachineViews {
             int listY = startY + 24;
             if (mouseY < listY || mouseY > listY + 64) return false;
             if (mouseX >= startX && mouseX <= startX + colW) {
-                inputScroll = Math.max(0, Math.min(Math.max(0, node.getInputs().size() - 3), inputScroll - (int) Math.signum(delta)));
+                inputScroll = Math.max(0, Math.min(Math.max(0, node.inputs.size() - 3), inputScroll - (int) Math.signum(delta)));
                 return true;
             }
             if (mouseX >= startX + colW + 8 && mouseX <= startX + width) {
-                outputScroll = Math.max(0, Math.min(Math.max(0, node.getOutputs().size() - 3), outputScroll - (int) Math.signum(delta)));
+                outputScroll = Math.max(0, Math.min(Math.max(0, node.outputs.size() - 3), outputScroll - (int) Math.signum(delta)));
                 return true;
             }
             return false;
@@ -828,7 +828,7 @@ public final class ClientDialogMachineViews {
         }
 
         private static String formatStackAmount(CoreModelRecipe.Stack stack) {
-            double amt = stack.getAmount();
+            double amt = stack.amount;
             if (stack.isFluid()) return String.format(Locale.ROOT, "%.0fmB", amt);
             return String.format(Locale.ROOT, amt == Math.floor(amt) ? "%.0fx" : "%.2fx", amt);
         }
@@ -869,11 +869,11 @@ public final class ClientDialogMachineViews {
         private record HelixStat(String icon, String key, ToIntFunction<CoreModelTypes.ThreadingHelix> value) {}
 
         private static final HelixStat[] HELIX_STATS = {
-                new HelixStat("§b⚛", "gui.gtcalcboard.threading.stat.gen", CoreModelTypes.ThreadingHelix::getGeneral),
-                new HelixStat("§a⚡", "gui.gtcalcboard.threading.stat.spd", CoreModelTypes.ThreadingHelix::getSpeed),
-                new HelixStat("§e★", "gui.gtcalcboard.threading.stat.eff", CoreModelTypes.ThreadingHelix::getEfficiency),
-                new HelixStat("§c⚙", "gui.gtcalcboard.threading.stat.par", CoreModelTypes.ThreadingHelix::getParallels),
-                new HelixStat("§9~", "gui.gtcalcboard.threading.stat.thrd", CoreModelTypes.ThreadingHelix::getThreading),
+                new HelixStat("§b⚛", "gui.gtcalcboard.threading.stat.gen", t -> t.general),
+                new HelixStat("§a⚡", "gui.gtcalcboard.threading.stat.spd", t -> t.speed),
+                new HelixStat("§e★", "gui.gtcalcboard.threading.stat.eff", t -> t.efficiency),
+                new HelixStat("§c⚙", "gui.gtcalcboard.threading.stat.par", t -> t.parallels),
+                new HelixStat("§9~", "gui.gtcalcboard.threading.stat.thrd", t -> t.threading),
         };
 
         /** A stat that general points can be assigned to. */
@@ -884,18 +884,18 @@ public final class ClientDialogMachineViews {
                 new Allocation("gui.gtcalcboard.threading.stat.velocitas",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.speed",
                                 c.calculateDurationMultiplier(), 1.0 / Math.max(0.001, c.calculateDurationMultiplier())).getString(),
-                        CompatStarTech.ThreadingConfig::getAssignedSpeed, CompatStarTech.ThreadingConfig::setAssignedSpeed),
+                        c -> c.assignedSpeed, CompatStarTech.ThreadingConfig::setAssignedSpeed),
                 new Allocation("gui.gtcalcboard.threading.stat.efficienta",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.efficiency",
                                 c.calculateEnergyMultiplier(), c.calculateEnergyMultiplier() * 100.0).getString(),
-                        CompatStarTech.ThreadingConfig::getAssignedEfficiency, CompatStarTech.ThreadingConfig::setAssignedEfficiency),
+                        c -> c.assignedEfficiency, CompatStarTech.ThreadingConfig::setAssignedEfficiency),
                 new Allocation("gui.gtcalcboard.threading.stat.parallelismus",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.parallels",
                                 c.getEffectiveParallels(), (Math.sqrt(c.getEffectiveParallels()) - 1.0) * 100.0).getString(),
-                        CompatStarTech.ThreadingConfig::getAssignedParallels, CompatStarTech.ThreadingConfig::setAssignedParallels),
+                        c -> c.assignedParallels, CompatStarTech.ThreadingConfig::setAssignedParallels),
                 new Allocation("gui.gtcalcboard.threading.stat.filum",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.threads", c.getEffectiveThreads()).getString(),
-                        CompatStarTech.ThreadingConfig::getAssignedThreading, CompatStarTech.ThreadingConfig::setAssignedThreading),
+                        c -> c.assignedThreading, CompatStarTech.ThreadingConfig::setAssignedThreading),
         };
         private static final String[] ALLOC_LABELS = {"-10", "-1", "+1", "+10"};
         private static final int[] ALLOC_STEPS = {-10, -1, 1, 10};
@@ -939,7 +939,7 @@ public final class ClientDialogMachineViews {
                 g.fill(tx, startY, tx + currentTabW, startY + 14, active ? 0xFF2A344A : (h ? 0xFF202636 : 0xFF181C26));
                 if (active) g.fill(tx, startY + 13, tx + currentTabW, startY + 14, 0xFF5890FF);
                 g.drawCenteredString(font, TAB_ICONS[i] + " " + tr(TAB_LABEL_KEYS[i]), tx + currentTabW / 2, startY + 3, active ? 0xFFFFFFFF : 0xFF888888);
-                if (h) dialog.setDeferredTooltip(List.of(Component.translatable(TAB_TOOLTIP_KEYS[i])));
+                if (h) dialog.deferredTooltip = List.of(Component.translatable(TAB_TOOLTIP_KEYS[i]));
             }
 
             int totalInstalled = cfg.getTotalHelixCount();
@@ -948,7 +948,7 @@ public final class ClientDialogMachineViews {
             int rowY = startY + 18;
             for (CoreModelTypes.ThreadingHelix helix : TAB_TIERS[selectedHelixTab]) {
                 int count = cfg.getHelixCount(helix);
-                g.drawString(font, font.plainSubstrByWidth(helix.getTier().getFormatCode() + helix.getDisplayName().getString(), maxTextW), startX + 4, rowY + 3, 0xFFFFFFFF, false);
+                g.drawString(font, font.plainSubstrByWidth(helix.tier.formatCode + helix.getDisplayName().getString(), maxTextW), startX + 4, rowY + 3, 0xFFFFFFFF, false);
 
                 StringBuilder sb = new StringBuilder();
                 for (HelixStat s : HELIX_STATS) {
@@ -972,7 +972,7 @@ public final class ClientDialogMachineViews {
                         int v = s.value().applyAsInt(helix);
                         if (v > 0) tt.add(Component.literal(s.icon() + " ").append(Component.translatable(s.key())).append(": +" + v));
                     }
-                    dialog.setDeferredTooltip(tt);
+                    dialog.deferredTooltip = tt;
                 }
                 rowY += ROW_HEIGHT;
             }

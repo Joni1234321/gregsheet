@@ -204,13 +204,13 @@ public final class CoreStorageBlueprints {
                     FolderBundle folderPkg = loadFolderBlueprint(file);
                     if (folderPkg != null) {
                         meta = new Metadata();
-                        meta.title = "≡ " + folderPkg.getRootFolderName() + " (" + folderPkg.getPages().size() + " pages)";
-                        meta.description = folderPkg.getDescription();
-                        meta.author = folderPkg.getAuthor();
-                        meta.nodeCount = meta.machineCount = folderPkg.getPages().stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();
+                        meta.title = "≡ " + folderPkg.rootFolderName + " (" + folderPkg.pages.size() + " pages)";
+                        meta.description = folderPkg.description;
+                        meta.author = folderPkg.author;
+                        meta.nodeCount = meta.machineCount = folderPkg.pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();
                     } else {
                         Bundle pkg = loadBlueprint(file);
-                        meta = pkg != null ? pkg.getMetadata() : new Metadata();
+                        meta = pkg != null ? pkg.metadata : new Metadata();
                         if (meta.title == null || meta.title.isEmpty() || "Factory Blueprint".equals(meta.title)) {
                             String baseName = file.getName();
                             int dot = baseName.lastIndexOf('.');
@@ -239,16 +239,16 @@ public final class CoreStorageBlueprints {
 
     /** Title, author and summary numbers shown for a blueprint. */
     public static class Metadata {
-        private String title = "Factory Blueprint";
-        private String description = "";
-        private String author = "";
+        public String title = "Factory Blueprint";
+        public String description = "";
+        public String author = "";
         private long createdAt = System.currentTimeMillis();
-        private int nodeCount;
+        public int nodeCount;
         private int machineCount;
-        private int connectionCount;
-        private double netEuPerTick;
-        private double netFePerTick;
-        private double netSuPerTick;
+        public int connectionCount;
+        public double netEuPerTick;
+        public double netFePerTick;
+        public double netSuPerTick;
         private final List<CoreModelRecipe.Stack> primaryInputs = new ArrayList<>();
         private final List<CoreModelRecipe.Stack> primaryOutputs = new ArrayList<>();
 
@@ -260,7 +260,7 @@ public final class CoreStorageBlueprints {
             if (graph != null) {
                 meta.nodeCount = graph.getNodes().size();
                 meta.connectionCount = graph.getConnections().size();
-                CoreSolverSummary.Balance summary = CoreSolver.computeSummary(graph);
+                CoreSolverSummary.Balance summary = CoreSolverSummary.computeSummary(graph);
                 meta.machineCount = summary.totalMachineCount();
                 meta.netEuPerTick = summary.totalEUt();
                 meta.netFePerTick = summary.totalFE();
@@ -279,20 +279,12 @@ public final class CoreStorageBlueprints {
                     .forEach(e -> {
                         CoreModelRecipe.Stack base = e.getKey();
                         into.add(base.isFluid()
-                                ? CoreModelRecipe.Stack.fluid(base.getId(), base.getDisplayName(), e.getValue())
-                                : CoreModelRecipe.Stack.item(base.getId(), base.getDisplayName(), e.getValue()));
+                                ? CoreModelRecipe.Stack.fluid(base.id, base.getDisplayName(), e.getValue())
+                                : CoreModelRecipe.Stack.item(base.id, base.getDisplayName(), e.getValue()));
                     });
         }
 
-        public String getTitle() { return title; }
-        public String getDescription() { return description; }
-        public String getAuthor() { return author; }
-        public int getNodeCount() { return nodeCount; }
         public int getMachineCount() { return machineCount > 0 ? machineCount : nodeCount; }
-        public int getConnectionCount() { return connectionCount; }
-        public double getNetEuPerTick() { return netEuPerTick; }
-        public double getNetFePerTick() { return netFePerTick; }
-        public double getNetSuPerTick() { return netSuPerTick; }
         public List<CoreModelRecipe.Stack> getPrimaryInputs() { return Collections.unmodifiableList(primaryInputs); }
         public List<CoreModelRecipe.Stack> getPrimaryOutputs() { return Collections.unmodifiableList(primaryOutputs); }
 
@@ -337,11 +329,11 @@ public final class CoreStorageBlueprints {
 
         public static final int CURRENT_VERSION = 2;
 
-        private final Metadata metadata;
-        private final CoreModelGraph graph;
-        private final double panX;
-        private final double panY;
-        private final double zoom;
+        public final Metadata metadata;
+        public final CoreModelGraph graph;
+        public final double panX;
+        public final double panY;
+        public final double zoom;
 
         public Bundle(Metadata metadata, CoreModelGraph graph, double panX, double panY, double zoom) {
             this.metadata = metadata != null ? metadata : new Metadata();
@@ -350,12 +342,6 @@ public final class CoreStorageBlueprints {
             this.panY = panY;
             this.zoom = zoom;
         }
-
-        public Metadata getMetadata() { return metadata; }
-        public CoreModelGraph getGraph() { return graph; }
-        public double getPanX() { return panX; }
-        public double getPanY() { return panY; }
-        public double getZoom() { return zoom; }
 
         public CompoundTag serializeNBT() {
             CompoundTag root = new CompoundTag();
@@ -392,8 +378,8 @@ public final class CoreStorageBlueprints {
             String displayTitle = title != null && !title.trim().isEmpty() ? title.trim() : targetFolder.isEmpty() ? "Root" : targetFolder;
             FolderBundle pkg = new FolderBundle(displayTitle, description, author, System.currentTimeMillis());
 
-            for (CoreStoragePages.Page page : CoreStorage.getInstance().getPages()) {
-                String pFolder = page.getFolderPath().trim();
+            for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
+                String pFolder = page.folderPath.trim();
                 String relativePath;
                 if (targetFolder.isEmpty()) {
                     relativePath = pFolder;
@@ -404,11 +390,11 @@ public final class CoreStorageBlueprints {
                 } else {
                     continue;
                 }
-                pkg.pages.add(new FolderBundle.FolderPageEntry(page.getName(), relativePath, page.getRepresentativeIcon(),
-                        page.getPanX(), page.getPanY(), page.getZoom(), page.getGraph()));
+                pkg.pages.add(new FolderBundle.FolderPageEntry(page.name, relativePath, page.representativeIcon,
+                        page.panX, page.panY, page.zoom, page.graph));
             }
 
-            for (String f : CoreStorage.getInstance().getAllFolders()) {
+            for (String f : CoreStorage.getInstance().pageManager.getAllFolders()) {
                 if (targetFolder.isEmpty()) {
                     pkg.addSubFolder(f);
                 } else if (f.startsWith(targetFolder + "/")) {
@@ -419,7 +405,7 @@ public final class CoreStorageBlueprints {
         }
 
         public static String exportToString(FolderBundle pkg) {
-            return pkg == null ? "" : encode(PREFIX, pkg.getRootFolderName().replace(":", "-").trim(), pkg::serializeNBT);
+            return pkg == null ? "" : encode(PREFIX, pkg.rootFolderName.replace(":", "-").trim(), pkg::serializeNBT);
         }
 
         /** Needs the "GTFOLDER:" prefix. A title in the code fills in a missing or generic folder name. */
@@ -430,7 +416,7 @@ public final class CoreStorageBlueprints {
             return decode(body.substring(PREFIX.length()).trim(), (tag, prefixTitle) -> {
                 FolderBundle pkg = FolderBundle.deserializeNBT(tag);
                 if (pkg != null && prefixTitle != null && !prefixTitle.isEmpty()
-                        && (pkg.getRootFolderName().isEmpty() || "Folder".equals(pkg.getRootFolderName()))) {
+                        && (pkg.rootFolderName.isEmpty() || "Folder".equals(pkg.rootFolderName))) {
                     pkg.setRootFolderName(prefixTitle);
                 }
                 return pkg;
@@ -439,12 +425,12 @@ public final class CoreStorageBlueprints {
 
         /** Adds the pages under a new folder (renamed if taken). Returns the index of the first page, or -1. */
         public static int importFolderToBoardManager(FolderBundle pkg, String targetParentFolder) {
-            if (pkg == null || pkg.getPages().isEmpty()) return -1;
+            if (pkg == null || pkg.pages.isEmpty()) return -1;
             CoreStorage bm = CoreStorage.getInstance();
             String baseFolder = targetParentFolder != null && !targetParentFolder.trim().isEmpty()
-                    ? targetParentFolder.trim() + "/" + pkg.getRootFolderName()
-                    : pkg.getRootFolderName();
-            List<String> existing = bm.getAllFolders();
+                    ? targetParentFolder.trim() + "/" + pkg.rootFolderName
+                    : pkg.rootFolderName;
+            List<String> existing = bm.pageManager.getAllFolders();
             if (existing.contains(baseFolder)) {
                 int counter = 1;
                 while (existing.contains(baseFolder + " (" + counter + ")")) counter++;
@@ -452,15 +438,15 @@ public final class CoreStorageBlueprints {
             }
 
             int firstPageIndex = -1;
-            for (FolderBundle.FolderPageEntry entry : pkg.getPages()) {
+            for (FolderBundle.FolderPageEntry entry : pkg.pages) {
                 CoreStoragePages.Page page = new CoreStoragePages.Page(java.util.UUID.randomUUID().toString(), entry.name(), entry.graph());
                 page.setFolderPath(entry.relativeFolderPath().isEmpty() ? baseFolder : baseFolder + "/" + entry.relativeFolderPath());
                 page.setRepresentativeIcon(entry.icon());
-                page.setPanX(entry.panX());
-                page.setPanY(entry.panY());
+                page.panX = entry.panX();
+                page.panY = entry.panY();
                 page.setZoom(entry.zoom());
-                bm.addPage(page);
-                if (firstPageIndex == -1) firstPageIndex = bm.getPages().indexOf(page);
+                bm.pageManager.addPage(page);
+                if (firstPageIndex == -1) firstPageIndex = bm.pageManager.getPages().indexOf(page);
             }
             return firstPageIndex;
         }
@@ -470,11 +456,11 @@ public final class CoreStorageBlueprints {
         public static final String FORMAT = "gtcalcboard_folder_blueprint";
         public static final int CURRENT_VERSION = 1;
 
-        private String rootFolderName;
-        private String description;
-        private final String author;
+        public String rootFolderName;
+        public String description;
+        public final String author;
         private final long createdAt;
-        private final List<FolderPageEntry> pages = new ArrayList<>();
+        public final List<FolderPageEntry> pages = new ArrayList<>();
         private final List<String> subFolders = new ArrayList<>();
 
         public record FolderPageEntry(String name, String relativeFolderPath, ItemStack icon, double panX, double panY, double zoom, CoreModelGraph graph) {}
@@ -486,12 +472,8 @@ public final class CoreStorageBlueprints {
             this.createdAt = createdAt > 0 ? createdAt : System.currentTimeMillis();
         }
 
-        public String getRootFolderName() { return rootFolderName; }
         public void setRootFolderName(String name) { this.rootFolderName = name != null ? name : "Folder"; }
-        public String getDescription() { return description; }
         public void setDescription(String description) { this.description = description != null ? description : ""; }
-        public String getAuthor() { return author; }
-        public List<FolderPageEntry> getPages() { return pages; }
 
         private void addSubFolder(String relPath) {
             if (relPath != null && !relPath.trim().isEmpty() && !subFolders.contains(relPath.trim())) subFolders.add(relPath.trim());

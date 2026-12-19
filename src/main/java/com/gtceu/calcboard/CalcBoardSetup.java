@@ -21,8 +21,8 @@ public class CalcBoardSetup {
                 CompatAe2.Patterns.getInstance();
                 MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm.class);
             }
-            CoreModelProps.Badges.setLoopScaledListener(node -> ClientTutorial.getInstance().onLoopScaled());
-            ClientWeb.getInstance().start();
+            CoreModelProps.Badges.loopScaledListener = node -> ClientTutorial.INSTANCE.onLoopScaled();
+            ClientWeb.INSTANCE.start();
         });
     }
 
@@ -38,7 +38,7 @@ public class CalcBoardSetup {
             CoreCatalogAddon.Catalog.getInstance().markDirty();
             CoreCatalogParts.Structures.invalidateTextCaches();
             CoreMods.ViewerBridges.invalidateAllTextCaches();
-            ClientSearchDialog.clearGlobalCache();
+            ClientSearch.Cache.clearGlobalCache();
         });
     }
 }

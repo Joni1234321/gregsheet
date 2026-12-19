@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
  * Manages persistent client-wide preferences and one-time state flags across worlds and servers.
  */
 public final class ClientPrefs {
-    private static final ClientPrefs INSTANCE = new ClientPrefs();
+    public static final ClientPrefs INSTANCE = new ClientPrefs();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private boolean hasSeenWelcomeMessage = false;
@@ -23,10 +23,6 @@ public final class ClientPrefs {
     private boolean loaded = false;
 
     private ClientPrefs() {}
-
-    public static ClientPrefs getInstance() {
-        return INSTANCE;
-    }
 
     public synchronized void ensureLoaded() {
         if (!loaded) load();

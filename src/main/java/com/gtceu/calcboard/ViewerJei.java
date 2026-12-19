@@ -55,7 +55,7 @@ public class ViewerJei implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         ViewerJeiAdapter.setJeiRuntime(jeiRuntime);
-        CoreCatalogCapabilities.getInstance().bake(jeiRuntime);
+        CoreCatalogCapabilities.INSTANCE.bake(jeiRuntime);
     }
 
     /** Puts the parts list into JEI++'s recipe tree, through reflection. */
@@ -287,8 +287,8 @@ public class ViewerJei implements IModPlugin {
             List<CoreModelRecipe.Stack> inputs = new ArrayList<>();
             List<CoreModelRecipe.Stack> outputs = new ArrayList<>();
             if (ViewerJeiConverter.isGT(recipe, catResId)) {
-                List<CoreModelRecipe.Stack> gtIns = CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "inputs");
-                List<CoreModelRecipe.Stack> gtOuts = CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "outputs");
+                List<CoreModelRecipe.Stack> gtIns = CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "inputs");
+                List<CoreModelRecipe.Stack> gtOuts = CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "outputs");
                 if (gtIns != null) inputs.addAll(gtIns);
                 if (gtOuts != null) outputs.addAll(gtOuts);
             }
@@ -329,7 +329,7 @@ public class ViewerJei implements IModPlugin {
         private static String getCategoryCatalystText(IRecipeCategory<?> category, ResourceLocation catId, IJeiRuntime jeiRuntime) {
             return CATEGORY_CATALYST_TEXT_CACHE.computeIfAbsent(catId, id -> {
                 StringBuilder sb = new StringBuilder();
-                var cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+                var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                 if (cap != null) {
                     for (ResourceLocation wsId : cap.availableWorkstations()) {
                         if (wsId != null) appendId(sb, wsId);
@@ -355,8 +355,8 @@ public class ViewerJei implements IModPlugin {
         }
 
         private static void indexIngredientStack(CoreModelRecipe.Stack stack, StringBuilder sb, List<ResourceLocation> ids, List<String> names) {
-            if (stack == null || stack.getId() == null) return;
-            ResourceLocation id = stack.getId();
+            if (stack == null || stack.id == null) return;
+            ResourceLocation id = stack.id;
             ids.add(id);
             StackSearchData data = STACK_DATA_CACHE.computeIfAbsent(id, k -> {
                 String n = stack.getDisplayName() != null ? stack.getDisplayName() : "";
@@ -570,7 +570,7 @@ public class ViewerJei implements IModPlugin {
                         stack = CoreModelRecipe.Stack.fluid(id, ViewerJeiConverter.displayName(fs::getDisplayName, id), fs.getAmount());
                         for (int i = 1; i < slot.fluidStacks.size(); i++) {
                             ResourceLocation altId = ForgeRegistries.FLUIDS.getKey(slot.fluidStacks.get(i).getFluid());
-                            if (altId != null && !stack.getAlternatives().contains(altId)) stack.getAlternatives().add(altId);
+                            if (altId != null && !stack.alternatives.contains(altId)) stack.alternatives.add(altId);
                         }
                     }
                 } else if (!slot.itemStacks.isEmpty()) {

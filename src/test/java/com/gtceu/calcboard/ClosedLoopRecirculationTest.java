@@ -47,20 +47,20 @@ public class ClosedLoopRecirculationTest {
         graph.addNode(centrifuge);
 
         // Wiring the process chain
-        graph.addConnection(mixer.getId(), 0, cracker.getId(), 0);      // Slurry -> Cracker
-        graph.addConnection(heater.getId(), 0, cracker.getId(), 1);     // Steam -> Cracker
-        graph.addConnection(cracker.getId(), 0, centrifuge.getId(), 0); // Cracked Slurry -> Centrifuge
+        graph.addConnection(mixer.id, 0, cracker.id, 0);      // Slurry -> Cracker
+        graph.addConnection(heater.id, 0, cracker.id, 1);     // Steam -> Cracker
+        graph.addConnection(cracker.id, 0, centrifuge.id, 0); // Cracked Slurry -> Centrifuge
 
         // Closed-loop recirculation: Centrifuge Water (100 mB/s) back to Mixer (40 mB/s) and Heater (4 mB/s)
-        graph.addConnection(centrifuge.getId(), 1, mixer.getId(), 1);
-        graph.addConnection(centrifuge.getId(), 1, heater.getId(), 0);
+        graph.addConnection(centrifuge.id, 1, mixer.id, 1);
+        graph.addConnection(centrifuge.id, 1, heater.id, 0);
 
         Map<String, Double> effMap = graph.computeNodeEfficiencies();
 
-        Assertions.assertEquals(1.0, effMap.get(mixer.getId()), 0.001);
-        Assertions.assertEquals(1.0, effMap.get(heater.getId()), 0.001);
-        Assertions.assertEquals(1.0, effMap.get(cracker.getId()), 0.001);
-        Assertions.assertEquals(1.0, effMap.get(centrifuge.getId()), 0.001);
+        Assertions.assertEquals(1.0, effMap.get(mixer.id), 0.001);
+        Assertions.assertEquals(1.0, effMap.get(heater.id), 0.001);
+        Assertions.assertEquals(1.0, effMap.get(cracker.id), 0.001);
+        Assertions.assertEquals(1.0, effMap.get(centrifuge.id), 0.001);
 
         CoreSolver.PortFlowStats mixerWaterIn = graph.getInputPortStats(mixer, 1);
         Assertions.assertTrue(mixerWaterIn.isConnected());
@@ -96,13 +96,13 @@ public class ClosedLoopRecirculationTest {
         centrifuge.setMachineCount(1.0);
         graph.addNode(centrifuge);
 
-        graph.addConnection(oreSupplier.getId(), 0, mixer.getId(), 0);
-        graph.addConnection(mixer.getId(), 0, centrifuge.getId(), 0);
-        graph.addConnection(centrifuge.getId(), 0, mixer.getId(), 1);
+        graph.addConnection(oreSupplier.id, 0, mixer.id, 0);
+        graph.addConnection(mixer.id, 0, centrifuge.id, 0);
+        graph.addConnection(centrifuge.id, 0, mixer.id, 1);
 
         Map<String, Double> effMap = graph.computeNodeEfficiencies();
 
-        Assertions.assertEquals(0.5, effMap.get(mixer.getId()), 0.01);
-        Assertions.assertEquals(0.5, effMap.get(centrifuge.getId()), 0.01);
+        Assertions.assertEquals(0.5, effMap.get(mixer.id), 0.01);
+        Assertions.assertEquals(0.5, effMap.get(centrifuge.id), 0.01);
     }
 }

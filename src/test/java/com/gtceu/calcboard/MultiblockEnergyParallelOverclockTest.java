@@ -49,8 +49,8 @@ public class MultiblockEnergyParallelOverclockTest {
         // 8 parallels * 245,760 = 1,966,080 EU/t.
         // Next overclock would require 1,966,080 * 4 = 7,864,320 > 2,097,152, so 0 overclocks occur.
         Assertions.assertEquals(0, node.getOverclockResult().overclocks(), "Overclocks should be 0 because 8x batch consumes available energy");
-        Assertions.assertEquals(42.0, node.getEffectiveDurationSeconds(), 1e-4, "Duration must remain 42.0s");
-        Assertions.assertEquals(1966080.0, node.getSingleMachineEUt(), 1e-4, "Total consumption must be 1,966,080 EU/t");
+        Assertions.assertEquals(42.0, node.role.getEffectiveDurationSeconds(), 1e-4, "Duration must remain 42.0s");
+        Assertions.assertEquals(1966080.0, node.role.getSingleMachinePower(), 1e-4, "Total consumption must be 1,966,080 EU/t");
     }
 
     @Test
@@ -84,8 +84,8 @@ public class MultiblockEnergyParallelOverclockTest {
         // Next overclock: 1,920 * 4 = 7,680 > 3,920 (exceeds EV capacity).
         // So 0 overclocks performed, running at LV base duration!
         Assertions.assertEquals(0, node.getOverclockResult().overclocks(), "0 overclocks should be performed");
-        Assertions.assertEquals(5.0, node.getEffectiveDurationSeconds(), 1e-4, "Duration must remain LV speed (5.0s)");
-        Assertions.assertEquals(1920.0, node.getSingleMachineEUt(), 1e-4, "Total consumption must be 1,920 EU/t (EV tier, not ZPM)");
+        Assertions.assertEquals(5.0, node.role.getEffectiveDurationSeconds(), 1e-4, "Duration must remain LV speed (5.0s)");
+        Assertions.assertEquals(1920.0, node.role.getSingleMachinePower(), 1e-4, "Total consumption must be 1,920 EU/t (EV tier, not ZPM)");
     }
 
     @Test
@@ -114,7 +114,7 @@ public class MultiblockEnergyParallelOverclockTest {
         // 128V / 30 EU/t = 4 parallels
         Assertions.assertEquals(4, node.getTotalParallel(), "4A hatch provides 128V effective overclock voltage for 4x parallel");
         Assertions.assertEquals(4, CompatGregtechPower.getMaxParallelCapacity(node), "Max parallel capacity must be 4");
-        Assertions.assertEquals(120.0, node.getSingleMachineEUt(), 1e-4, "Total consumption must be 120.0 EU/t");
+        Assertions.assertEquals(120.0, node.role.getSingleMachinePower(), 1e-4, "Total consumption must be 120.0 EU/t");
     }
 
     @Test
@@ -154,7 +154,7 @@ public class MultiblockEnergyParallelOverclockTest {
         // GTCEu runs PARALLEL_HATCH before discount, so parallels must remain 1.
         Assertions.assertEquals(1, node.getTotalParallel(), "Parallel must be calculated BEFORE coil discounts");
         Assertions.assertEquals(1, CompatGregtechPower.getMaxParallelCapacity(node), "Max parallel capacity must remain 1");
-        Assertions.assertEquals(250.0, node.getSingleMachineEUt(), 1e-4, "Total power must reflect 50% discount on single parallel: 250 EU/t");
+        Assertions.assertEquals(250.0, node.role.getSingleMachinePower(), 1e-4, "Total power must reflect 50% discount on single parallel: 250 EU/t");
     }
 
     @Test
@@ -180,17 +180,17 @@ public class MultiblockEnergyParallelOverclockTest {
         );
         node.getAddons().add(energyHatch);
 
-        node.getOutputs().add(com.gtceu.calcboard.CoreModelRecipe.Stack.item(
+        node.outputs.add(com.gtceu.calcboard.CoreModelRecipe.Stack.item(
                 ResourceLocation.tryParse("minecraft:sand"), "Mineral Sand", 1.0, 1.0));
 
         node.markOverclockDirty();
 
         Assertions.assertEquals(16, node.getTotalParallel(), "Should run 16 parallels");
         Assertions.assertEquals(0, node.getOverclockResult().overclocks(), "Overclocks must be 0 because 960 EU/t exceeds 1A HV limit (512 EU/t)");
-        Assertions.assertEquals(2.50, node.getEffectiveDurationSeconds(), 1e-4, "Duration must remain 2.50s");
-        Assertions.assertEquals(240.0, node.getSingleMachineEUt(), 1e-4, "Total consumption must be 240.0 EU/t (0.47A HV), not 960.0 EU/t (1.9A HV)");
+        Assertions.assertEquals(2.50, node.role.getEffectiveDurationSeconds(), 1e-4, "Duration must remain 2.50s");
+        Assertions.assertEquals(240.0, node.role.getSingleMachinePower(), 1e-4, "Total consumption must be 240.0 EU/t (0.47A HV), not 960.0 EU/t (1.9A HV)");
 
-        double rate = node.calculateSingleMachineOutputRate(node.getOutputs().get(0));
+        double rate = node.calculateSingleMachineOutputRate(node.outputs.get(0));
         Assertions.assertEquals(6.4, rate, 1e-4, "Output rate must be 6.4/s (matching 16x 1A LV centrifuges), not 12.8/s");
     }
 }
