@@ -469,7 +469,9 @@ public final class ClientGuiPages {
             renameBox = null;
             if (!keep || name.isEmpty()) return;
             if (!folder) {
-                CoreStorage.PageRegistry.resolvePage(id).setName(name);
+                CoreStoragePages.Page page = CoreStorage.PageRegistry.resolvePage(id);
+                CoreModelNode module = page.isModuleSubPage() ? pages().getPage(page.parentPageId).map(p -> p.graph.findNodeById(page.parentModuleNodeId)).orElse(null) : null;
+                if (module != null) CoreSolverModules.rename(module, name); else page.setName(name);
                 return;
             }
             String path = id.substring(0, id.lastIndexOf('/') + 1) + name;

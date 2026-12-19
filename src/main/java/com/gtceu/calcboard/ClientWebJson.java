@@ -173,6 +173,7 @@ public final class ClientWebJson {
         return fallbackId != null ? fallbackId : "";
     }
     static String machineId(CoreModelNode node) {
+        if (node.isModule()) return CoreSolverModules.main(node.outputs).filter(s -> !s.isFluid() && s.id != null).map(s -> s.id.toString()).orElse("");
         if (node.getMachineIcon() != null) return node.getMachineIcon().toString();
         if (node.getAvailableWorkstations() != null && !node.getAvailableWorkstations().isEmpty()) { return node.getAvailableWorkstations().get(0).toString(); }
         return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId().toString() : "";

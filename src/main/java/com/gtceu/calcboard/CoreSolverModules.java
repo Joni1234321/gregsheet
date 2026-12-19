@@ -246,6 +246,31 @@ public final class CoreSolverModules {
         moduleNode.setBaseEUt(Math.max(1.0, Math.abs(summary.totalEUt())));
         moduleNode.setGenerator(summary.totalEUt() < -0.001);
         moduleNode.setTargetTier(summary.highestVoltageTier());
+        applyAutoName(moduleNode, moduleNode.getDedicatedSubPage());
+    }
+    /** A module nobody renamed is called after what it takes in and makes, and so is its page (null while it has none). */
+    public static void applyAutoName(CoreModelNode module, CoreStoragePages.Page page) {
+        String name = autoName(module);
+        if (module.hasCustomName || name.isEmpty()) return;
+        module.setName(name);
+        if (page != null) page.setName(name);
+    }
+    /** "Raw Iron → Iron Dust": the main input and output, items before fluids, then the biggest rate. Empty when the module has neither. */
+    public static String autoName(CoreModelNode module) {
+        String in = main(module.inputs).map(CoreModelRecipe.Stack::getDisplayName).orElse("");
+        String out = main(module.outputs).map(CoreModelRecipe.Stack::getDisplayName).orElse("");
+        return in.isEmpty() || out.isEmpty() ? in + out : in + " → " + out;
+    }
+    /** The slot a module is mostly about: items before fluids, then the biggest rate. */
+    public static Optional<CoreModelRecipe.Stack> main(List<CoreModelRecipe.Stack> slots) {
+        return slots.stream().max(Comparator.comparing((CoreModelRecipe.Stack s) -> !s.isFluid()).thenComparingDouble(s -> s.amount));
+    }
+    /** A name typed for a module or for its page goes to both, and stays when the module changes. */
+    public static void rename(CoreModelNode module, String name) {
+        module.setName(name);
+        module.hasCustomName = true;
+        CoreStoragePages.Page page = module.getDedicatedSubPage();
+        if (page != null) page.setName(name);
     }
     /** Items already on the card first, then new ones in the order the page's machines list them. */
     private static List<CoreModelRecipe.Stack> slotOrder(List<CoreModelRecipe.Stack> current, Map<CoreModelRecipe.Stack, Double> rates, CoreModelGraph subGraph, boolean inputs) {

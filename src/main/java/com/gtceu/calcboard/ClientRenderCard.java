@@ -174,17 +174,18 @@ public class ClientRenderCard {
         if (showAll || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.isBaseNode || targetGlow); }
         if (showAll || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow); }
     }
-    /** The machine, drawn twice the size of an item. Modules show their symbol. */
+    /** The machine, drawn twice the size of an item. A module shows its main output, or its symbol when it makes nothing. */
     private static void renderMachine(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW, int mx, int my) {
         int iconY = bounds.countBoxBounds.y() - 33;
         int iconX = x + (cardW - 32) / 2;
-        ItemStack stack = getOrCreateMachineIcon(node.getMachineIcon());
+        ItemStack stack = node.isModule() ? CoreSolverModules.main(node.outputs).map(s -> s.isFluid() ? ItemStack.EMPTY : getOrCreateMachineIcon(s.id)).orElse(ItemStack.EMPTY)
+                : getOrCreateMachineIcon(node.getMachineIcon());
         if (bounds.machineIconBounds.contains(mx, my)) Theme.hoverBox(graphics, iconX - 2, iconY - 2, 36, 36);
         if (ClientTutorial.INSTANCE.isMachineIconGlowing(node.id)) { graphics.renderOutline(iconX - 2, iconY - 2, 36, 36, ClientTutorial.getGlowBorderColor(Theme.SELECTED)); }
         graphics.pose().pushPose();
         graphics.pose().translate(iconX, iconY, 0);
         graphics.pose().scale(2.0f, 2.0f, 1.0f);
-        if (!node.isModule() && !stack.isEmpty()) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0); } else {
+        if (!stack.isEmpty()) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0); } else {
             String symbol = node.isModule() ? "▦" : "?";
             graphics.drawString(font, symbol, 8 - font.width(symbol) / 2, 4, node.isModule() ? Theme.MODULE : Theme.FAINT, false);
         }

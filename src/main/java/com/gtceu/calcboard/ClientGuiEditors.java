@@ -200,7 +200,8 @@ public class ClientGuiEditors {
         @Override void apply(String text) {
             String oldName = node.name;
             if (text.isEmpty() || text.equals(oldName)) return;
-            node.setName(text);
+            if (node.isModule()) CoreSolverModules.rename(node, text);
+            else node.setName(text);
             node.hasCustomName = true;
             if (widget.parent != null) { widget.parent.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text)); }
             ClientTutorial.INSTANCE.onNodeRenamed();

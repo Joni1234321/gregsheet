@@ -19,7 +19,8 @@ final class ClientCheck {
         return switch (name) {
             case "screenshot" -> "OK: " + picture(out, "screen");
             case "shared" -> shared(out);
-            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared";
+            case "module" -> module(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module";
         };
     }
     /** Two LV Assembler recipes share one machine next to a Macerator of its own; pictures before and while hovering a tag, and the machine count the Overview uses. */
@@ -47,6 +48,28 @@ final class ClientCheck {
             pictures.add(picture(out, "shared-hover"));
         }, report);
     }
+    /** A wired Macerator and Ore Washer packed into a module: its name, its slots and a picture of the card. */
+    private static String module(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 1, 0, 0, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
+        CoreModelNode wash = machine(g, "gtceu:lv_ore_washer", "Purified Iron", 1, 200, 0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore");
+        g.addConnection(mac.id, 0, wash.id, 0);
+        StringBuilder report = new StringBuilder();
+        return onTempPage("Check: module", g, board -> {
+            board.selectNode(mac.id, false);
+            board.selectNode(wash.id, true);
+            board.toolbarWidget.actionHandler.performGroupIntoModule();
+            board.clearSelection();
+            board.actionHandler.fitToView();
+        }, board -> {
+            for (CoreModelNode n : g.getNodes()) {
+                if (!n.isModule()) continue;
+                report.append("Module name: ").append(n.name).append(" (expected Raw Iron → Purified Iron Ore or similar)\n");
+                report.append("Slots in: ").append(n.inputs.stream().map(CoreModelRecipe.Stack::getDisplayName).toList()).append(", out: ").append(n.outputs.stream().map(CoreModelRecipe.Stack::getDisplayName).toList()).append('\n');
+                report.append("Page: ").append(n.getDedicatedSubPage() != null ? n.getDedicatedSubPage().name : "none").append('\n');
+            }
+        }, (board, pictures) -> pictures.add(picture(out, "module")), report);
+    }
     // ---- Helpers ----
     /** Puts the board on a temporary page and opens the calculator on it, runs the steps a few frames apart, then puts everything back however it ends. */
     private static String onTempPage(String title, CoreModelGraph graph, Step setup, Step read, Shots shots, StringBuilder report) throws Exception {
@@ -71,6 +94,7 @@ final class ClientCheck {
         } finally {
             onGame(() -> {
                 pages.removePage(temp);
+                pages.cleanupOrphanSubpages();
                 pages.switchPage((int) before[1]);
                 if (before[0] instanceof ClientGuiScreen open) ClientGuiScreen.openScreen(open.previousScreen);
                 else mc.setScreen((Screen) before[0]);

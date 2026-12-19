@@ -68,7 +68,10 @@ public final class ClientGuiCanvas {
                 addDuplicate(node);
                 addFlip(widget);
             } else {
-                if (node.isModule()) { add("gui.gtcalcboard.subpage.open_canvas", "Enter", () -> screen.openModuleSubPage(node)); }
+                if (node.isModule()) {
+                    add("gui.gtcalcboard.subpage.open_canvas", "Enter", () -> screen.openModuleSubPage(node));
+                    add("gui.gtcalcboard.menu.rename_module", null, widget.nameEditor::startEditing);
+                }
                 add("gui.gtcalcboard.menu.switch_recipe", null, () -> screen.dialogManager.openRecipeSwitchDialog(node));
                 addBaseAnchorToggle(node);
                 addInspect(widget);
