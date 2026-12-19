@@ -5,21 +5,14 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.MultiLineEditBox;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
+import com.gtceu.calcboard.ClientDialog.Kit;
+import com.gtceu.calcboard.ClientGui.Theme;
+import static com.gtceu.calcboard.ClientDialog.*;
 
 public final class ClientGuiWidgets {
     private ClientGuiWidgets() {}
-
-    private static boolean hit(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
-    }
-
-    private static void playClickSound() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F));
-    }
 
     private static void renderTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, Component text, int mouseX, int mouseY) {
         ClientRenderTooltips.Board.renderTooltip(graphics, font, text, mouseX, mouseY, screen.width, screen.height);
@@ -38,8 +31,8 @@ public final class ClientGuiWidgets {
         public static final int BAR_HEIGHT = 20;
         private final ClientGuiScreen screen;
 
-        private int pauseChipX = 0;
-        private int pauseChipW = 0;
+        private final Kit kit = new Kit();
+        private boolean pauseHovered = false;
 
         public StatusBar(ClientGuiScreen screen) {
             this.screen = screen;
@@ -48,61 +41,47 @@ public final class ClientGuiWidgets {
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
             int width = screen.width;
             int y = screen.height - BAR_HEIGHT;
+            Kit k = kit.begin(graphics, mouseX, mouseY);
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 320.0f);
-            graphics.fill(0, y, width, y + BAR_HEIGHT, ClientGui.Theme.BAR);
-            graphics.fill(0, y, width, y + 1, ClientGui.Theme.LINE);
+            graphics.fill(0, y, width, y + BAR_HEIGHT, Theme.BAR);
+            graphics.fill(0, y, width, y + 1, Theme.LINE);
 
-            Font font = Minecraft.getInstance().font;
             int selectedCount = screen.selectionModel.selectedNodeIds.size();
-            String text = selectedCount > 0
-                    ? Component.translatable("gui.gtcalcboard.statusbar.selected_nodes", selectedCount).getString()
-                    : Component.translatable("gui.gtcalcboard.statusbar.total_nodes", screen.getGraph().getNodes().size(), screen.getGraph().getConnections().size()).getString();
-            graphics.drawString(font, "● " + text, 8, y + 6, 0xFF94A3B8, false);
-
-            if (width >= 520) {
-                String hint = Component.translatable("gui.gtcalcboard.statusbar.hint_shortcuts").getString();
-                graphics.drawString(font, hint, (width - font.width(hint)) / 2, y + 6, 0xFF64748B, false);
-            }
+            k.text(selectedCount > 0
+                    ? text("gui.gtcalcboard.statusbar.selected_nodes", selectedCount)
+                    : text("gui.gtcalcboard.statusbar.total_nodes", screen.getGraph().getNodes().size(), screen.getGraph().getConnections().size()),
+                    8, y + 6, Theme.MUTED);
+            if (width >= 520) k.textCenter(text("gui.gtcalcboard.statusbar.hint_shortcuts"), width / 2, y + 6, Theme.FAINT);
 
             // Pause toggle, only in single player
+            pauseHovered = false;
             if (Minecraft.getInstance().hasSingleplayerServer()) {
-                boolean isPaused = CoreStorage.getInstance().isPauseGameInSingleplayer();
-                pauseChipW = 20;
-                pauseChipX = width - 8 - pauseChipW;
-                int chipX = pauseChipX;
-                boolean hovered = hit(mouseX, mouseY, chipX, y + 2, pauseChipW, BAR_HEIGHT - 4);
-                graphics.fill(chipX, y + 2, chipX + pauseChipW, y + BAR_HEIGHT - 2, hovered ? 0xFF334155 : (isPaused ? 0xFF1E293B : 0xFF0F172A));
-                graphics.renderOutline(chipX, y + 2, pauseChipW, BAR_HEIGHT - 4, hovered ? ClientGui.Theme.HOVER_LINE : isPaused ? 0xFF38BDF8 : 0xFF334155);
-                graphics.drawCenteredString(font, isPaused ? "⏸" : "▶", chipX + pauseChipW / 2, y + 6, isPaused ? 0xFF38BDF8 : 0xFF94A3B8);
-            } else {
-                pauseChipW = 0;
+                boolean on = CoreStorage.getInstance().isPauseGameInSingleplayer();
+                String label = text(on ? "gui.gtcalcboard.statusbar.pause_on" : "gui.gtcalcboard.statusbar.pause_off");
+                int w = k.font.width(label) + 12;
+                pauseHovered = k.tab(label, width - 8 - w, y + 2, w, BAR_HEIGHT - 4, on, this::togglePause);
             }
-
             graphics.pose().popPose();
         }
 
+        private void togglePause() {
+            boolean on = !CoreStorage.getInstance().isPauseGameInSingleplayer();
+            CoreStorage.getInstance().setPauseGameInSingleplayer(on);
+            screen.rebuildWidgets();
+            screen.markSummaryDirty();
+            Notice.show(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", on ? "ON" : "OFF"));
+        }
+
         public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            int y = screen.height - BAR_HEIGHT;
-            if (mouseY < y + 2 || mouseY > y + BAR_HEIGHT - 2 || !overPauseChip(mouseX)) return;
-            renderTooltip(graphics, font, screen, Component.translatable("gui.gtcalcboard.tooltip.btn_pause_toggle"), mouseX, mouseY);
+            if (pauseHovered) renderTooltip(graphics, font, screen, Component.translatable("gui.gtcalcboard.tooltip.btn_pause_toggle"), mouseX, mouseY);
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (mouseY < screen.height - BAR_HEIGHT || mouseY > screen.height || button != 0) return false;
-            if (overPauseChip(mouseX)) {
-                boolean nextVal = !CoreStorage.getInstance().isPauseGameInSingleplayer();
-                CoreStorage.getInstance().setPauseGameInSingleplayer(nextVal);
-                screen.rebuildWidgets();
-                screen.markSummaryDirty();
-                Notice.show(Component.literal("§e⚙ ").append(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", nextVal ? "ON" : "OFF")));
-            }
+            kit.click(mouseX, mouseY);
             return true;
-        }
-
-        private boolean overPauseChip(double x) {
-            return pauseChipW > 0 && x >= pauseChipX && x <= pauseChipX + pauseChipW;
         }
     }
 
@@ -130,6 +109,7 @@ public final class ClientGuiWidgets {
     public static final class Notice {
 
         private static Component currentMessage = null;
+        private static int currentColor = Theme.TEXT;
         private static long showTimestamp = 0;
         private static final long DURATION_MS = 2200;
         private static final long FADE_MS = 250;
@@ -137,8 +117,17 @@ public final class ClientGuiWidgets {
         private Notice() {}
 
         public static void show(Component message) {
-            if (message == null) return;
+            show(message, Theme.TEXT);
+        }
+
+        /** For something that did not work, or worked out badly. */
+        public static void problem(Component message) {
+            show(Component.literal("⚠ ").append(message), Theme.PROBLEM);
+        }
+
+        private static void show(Component message, int color) {
             currentMessage = message;
+            currentColor = color;
             showTimestamp = System.currentTimeMillis();
             // With no screen open, show it above the hotbar instead
             Minecraft mc = Minecraft.getInstance();
@@ -169,15 +158,9 @@ public final class ClientGuiWidgets {
             int boxH = 22;
             int boxX = (screenWidth - boxW) / 2;
             int boxY = screenHeight - 48; // bottom center, clear of the top bar and side panels
-
-            graphics.pose().pushPose();
-            int bgColor = (Math.min(0xF2, (int) (0xF2 * alpha)) << 24) | 0x181C26;
-            int shadowColor = Math.min(0x80, (int) (0x80 * alpha)) << 24;
-            graphics.fill(boxX + 2, boxY + 2, boxX + boxW + 2, boxY + boxH + 2, shadowColor);
-            graphics.fill(boxX, boxY, boxX + boxW, boxY + boxH, bgColor);
-            graphics.renderOutline(boxX, boxY, boxW, boxH, (alphaInt << 24) | 0x4E5D7A);
-            graphics.drawCenteredString(font, currentMessage, boxX + boxW / 2, boxY + (boxH - 8) / 2, (alphaInt << 24) | 0xFFFFFF);
-            graphics.pose().popPose();
+            graphics.fill(boxX, boxY, boxX + boxW, boxY + boxH, Theme.alpha(Theme.PANEL, alphaInt));
+            graphics.renderOutline(boxX, boxY, boxW, boxH, Theme.alpha(Theme.CARD_LINE, alphaInt));
+            graphics.drawString(font, currentMessage, boxX + 14, boxY + 7, Theme.alpha(currentColor, alphaInt), false);
         }
     }
 
@@ -276,6 +259,7 @@ public final class ClientGuiWidgets {
 
         private static final int WIDTH = 170;
         private final ClientGuiCard widget;
+        private final Kit kit = new Kit();
         public boolean visible = false;
 
         public HiddenPortsPopup(ClientGuiCard widget) {
@@ -291,7 +275,7 @@ public final class ClientGuiWidgets {
         }
 
         public boolean isPointInside(double mouseX, double mouseY) {
-            return visible && hit(mouseX, mouseY, popupX(), popupY(), WIDTH, popupHeight(hiddenPorts().size()));
+            return visible && inside(mouseX, mouseY, popupX(), popupY(), WIDTH, popupHeight(hiddenPorts().size()));
         }
 
         private List<HiddenPortEntry> hiddenPorts() {
@@ -328,66 +312,47 @@ public final class ClientGuiWidgets {
 
             int px = popupX();
             int py = popupY();
-            int ph = popupHeight(ports.size());
-            graphics.fill(px, py, px + WIDTH, py + ph, 0xF0101726);
-            graphics.renderOutline(px, py, WIDTH, ph, 0xFF4A90E2);
+            Kit k = kit.begin(graphics, mouseX, mouseY);
+            k.panel(px, py, WIDTH, popupHeight(ports.size()));
+            k.text(text("gui.gtcalcboard.hidden_port_popup_title") + " (" + ports.size() + ")", px + 6, py + 6, Theme.TEXT);
 
-            Font font = Minecraft.getInstance().font;
-            String title = Component.translatable("gui.gtcalcboard.hidden_port_popup_title").getString() + " (" + ports.size() + ")";
-            graphics.drawString(font, title, px + 6, py + 6, 0xFF55FFFF, false);
-
-            for (int i = 0; i < ports.size(); i++) {
-                HiddenPortEntry entry = ports.get(i);
-                int rowY = py + 20 + i * 20;
-                boolean isHover = hit(mouseX, mouseY, px + 2, rowY, WIDTH - 4, 18);
-                if (isHover) {
-                    graphics.fill(px + 3, rowY, px + WIDTH - 3, rowY + 18, 0x553388FF);
-                    graphics.renderOutline(px + 3, rowY, WIDTH - 6, 18, 0xFF66BBFF);
-                }
-                graphics.drawString(font, entry.isInput ? "§9[IN]" : "§a[OUT]", px + 6, rowY + 5, 0xFFFFFFFF, false);
-                ClientRender.Ingredients.render(graphics, entry.stack, px + 40, rowY + 1);
-                String name = entry.stack.getDisplayName();
-                if (name.length() > 14) name = name.substring(0, 13) + "…";
-                graphics.drawString(font, name, px + 60, rowY + 5, isHover ? 0xFFFFFF55 : 0xFFE0E0E0, false);
-                graphics.drawString(font, "§a●", px + WIDTH - 14, rowY + 5, 0xFF55FF55, false);
+            int rowY = py + 20;
+            for (HiddenPortEntry entry : ports) {
+                if (k.hit(px + 3, rowY, WIDTH - 6, 18, () -> unhide(entry))) Theme.hoverBox(graphics, px + 3, rowY, WIDTH - 6, 18);
+                k.text(text(entry.isInput ? "gui.gtcalcboard.input" : "gui.gtcalcboard.output"), px + 6, rowY + 5, entry.isInput ? Theme.INPUT : Theme.OUTPUT);
+                ClientRender.Ingredients.render(graphics, entry.stack, px + 44, rowY + 1);
+                k.text(k.font.plainSubstrByWidth(entry.stack.getDisplayName(), WIDTH - 70), px + 64, rowY + 5, Theme.TEXT);
+                rowY += 20;
             }
+        }
+
+        private void unhide(HiddenPortEntry entry) {
+            CoreModelNode node = widget.node;
+            if (entry.isInput) {
+                node.portVisibility.unhideInputPort(entry.portIndex);
+            } else {
+                node.portVisibility.unhideOutputPort(entry.portIndex);
+            }
+            widget.invalidateCache();
+            if (widget.parent != null) widget.parent.markSummaryDirty();
+            if (node.portVisibility.getTotalHiddenCount() <= 0) visible = false;
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (!visible || button != 0) return false;
-            List<HiddenPortEntry> ports = hiddenPorts();
-            int px = popupX();
-            int py = popupY();
-            if (ports.isEmpty() || !hit(mouseX, mouseY, px, py, WIDTH, popupHeight(ports.size()))) {
+            if (!isPointInside(mouseX, mouseY)) {
                 visible = false;
                 return false;
             }
-
-            for (int i = 0; i < ports.size(); i++) {
-                if (!hit(mouseX, mouseY, px + 2, py + 20 + i * 20, WIDTH - 4, 18)) continue;
-                HiddenPortEntry entry = ports.get(i);
-                CoreModelNode node = widget.node;
-                if (entry.isInput) {
-                    node.portVisibility.unhideInputPort(entry.portIndex);
-                } else {
-                    node.portVisibility.unhideOutputPort(entry.portIndex);
-                }
-                widget.invalidateCache();
-                if (widget.parent != null) widget.parent.markSummaryDirty();
-                if (node.portVisibility.getTotalHiddenCount() <= 0) visible = false;
-                return true;
-            }
+            kit.click(mouseX, mouseY);
             return true;
         }
     }
 
     /** Keyboard shortcut cheat sheet at the bottom left of the board. */
     public static class HotkeyHud {
-        private static final int EXPANDED_WIDTH = 195;
-        private static final int EXPANDED_HEIGHT = 244;
-        private int panelX() {
-            return screen.getCanvasLeft() + 4;
-        }
+        private static final int WIDTH = 195;
+        private static final int HEADER_HEIGHT = 18;
         private static final int BOTTOM_OFFSET = StatusBar.BAR_HEIGHT + 6;
         private static final int LINE_HEIGHT = 12;
 
@@ -417,6 +382,7 @@ public final class ClientGuiWidgets {
         };
 
         private final ClientGuiScreen screen;
+        private final Kit kit = new Kit();
         public boolean expanded;
         private double scrollY = 0;
 
@@ -428,8 +394,12 @@ public final class ClientGuiWidgets {
             expanded = !expanded;
         }
 
+        private int panelX() {
+            return screen.getCanvasLeft() + 4;
+        }
+
         private int panelHeight() {
-            return Math.min(EXPANDED_HEIGHT, screen.height - BOTTOM_OFFSET - 16);
+            return Math.min(HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6, screen.height - BOTTOM_OFFSET - 16);
         }
 
         private int panelY() {
@@ -437,71 +407,55 @@ public final class ClientGuiWidgets {
         }
 
         private int maxScroll() {
-            return Math.max(0, KEYS.length * LINE_HEIGHT + 4 - (panelHeight() - 20));
+            return HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6 - panelHeight();
         }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             if (!expanded) return;
-            Font font = Minecraft.getInstance().font;
-            int panelH = panelHeight();
-            int panelY = panelY();
+            int x = panelX(), y = panelY(), h = panelHeight();
+            Kit k = kit.begin(graphics, mouseX, mouseY);
+            k.panel(x, y, WIDTH, h);
+            k.box(x, y, WIDTH, HEADER_HEIGHT, Theme.BAR, Theme.LINE);
+            k.text(text("gui.gtcalcboard.hotkey_hud.title"), x + 6, y + 5, Theme.TEXT);
+            k.closeBox(x + WIDTH - 16, y + 2, this::toggle);
+            String tutorial = text("gui.gtcalcboard.tutorial_btn");
+            int tutW = k.font.width(tutorial) + 10;
+            k.button(tutorial, x + WIDTH - 20 - tutW, y + 2, tutW, 14, () -> {
+                expanded = false;
+                ClientTutorial.INSTANCE.startTutorial(screen);
+            });
 
-            graphics.fill(panelX(), panelY, panelX() + EXPANDED_WIDTH, panelY + panelH, 0xEE0B1120);
-            graphics.renderOutline(panelX(), panelY, EXPANDED_WIDTH, panelH, 0xFF1E293B);
-            graphics.fill(panelX(), panelY, panelX() + EXPANDED_WIDTH, panelY + 16, 0xFF1E293B);
-            graphics.drawString(font, Component.translatable("gui.gtcalcboard.hotkey_hud.title").getString(), panelX() + 6, panelY + 4, 0xFF38BDF8, false);
-
-            int minBtnX = panelX() + EXPANDED_WIDTH - 14;
-            int tutBtnX = minBtnX - 14;
-            boolean minHovered = hit(mouseX, mouseY, minBtnX, panelY + 2, 12, 12);
-            boolean tutHovered = hit(mouseX, mouseY, tutBtnX, panelY + 2, 12, 12);
-            if (minHovered) ClientGui.Theme.hoverBox(graphics, minBtnX - 1, panelY + 2, 12, 12);
-            if (tutHovered) ClientGui.Theme.hoverBox(graphics, tutBtnX - 1, panelY + 2, 12, 12);
-            graphics.drawString(font, "x", minBtnX + 2, panelY + 4, minHovered ? 0xFFFF5555 : 0xFF64748B, false);
-            graphics.drawString(font, "▶", tutBtnX + 2, panelY + 4, tutHovered ? 0xFF00FF88 : 0xFF10B981, false);
-
-            scrollY = Math.max(0, Math.min(maxScroll(), scrollY));
-            ClientGui.Scissor.enableScissor(graphics, panelX() + 1, panelY + 18, panelX() + EXPANDED_WIDTH - 1, panelY + panelH - 2);
-            int curY = panelY + 20 - (int) scrollY;
+            scrollY = Math.min(maxScroll(), scrollY);
+            ClientGui.Scissor.enableScissor(graphics, x + 1, y + HEADER_HEIGHT, x + WIDTH - 1, y + h - 1);
+            int curY = y + HEADER_HEIGHT + 4 - (int) scrollY;
             for (String[] line : KEYS) {
-                graphics.drawString(font, line[0], panelX() + 6, curY, 0xFFE2E8F0, false);
-                String desc = Component.translatable(line[1]).getString();
-                graphics.drawString(font, desc, panelX() + 6 + EXPANDED_WIDTH - 12 - font.width(desc), curY, 0xFF94A3B8, false);
+                k.text(line[0], x + 6, curY, Theme.TEXT);
+                k.textRight(text(line[1]), x + WIDTH - 6, curY, Theme.MUTED);
                 curY += LINE_HEIGHT;
             }
             graphics.disableScissor();
+        }
 
-            if (tutHovered) {
-                renderTooltip(graphics, font, screen, Component.translatable("gui.gtcalcboard.tutorial_btn"), mouseX, mouseY);
-            }
+        private boolean isMouseOver(double mouseX, double mouseY) {
+            return expanded && inside(mouseX, mouseY, panelX(), panelY(), WIDTH, panelHeight());
         }
 
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!expanded) return false;
-            int maxScrollY = maxScroll();
-            if (maxScrollY > 0 && hit(mouseX, mouseY, panelX(), panelY(), EXPANDED_WIDTH, panelHeight())) {
-                scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * LINE_HEIGHT));
-                return true;
-            }
-            return false;
+            if (!isMouseOver(mouseX, mouseY) || maxScroll() == 0) return false;
+            scrollY = Math.max(0, Math.min(maxScroll(), scrollY - delta * LINE_HEIGHT));
+            return true;
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            int panelY = panelY();
-            if (!expanded || !hit(mouseX, mouseY, panelX(), panelY, EXPANDED_WIDTH, panelHeight())) return false;
-            int minBtnX = panelX() + EXPANDED_WIDTH - 14;
-            if (hit(mouseX, mouseY, minBtnX, panelY + 2, 12, 12)) {
-                expanded = false;
-            } else if (hit(mouseX, mouseY, minBtnX - 14, panelY + 2, 12, 12)) {
-                expanded = false;
-                ClientTutorial.INSTANCE.startTutorial(screen);
-            }
+            if (!isMouseOver(mouseX, mouseY)) return false;
+            kit.click(mouseX, mouseY);
             return true;
         }
     }
 
     /** Popup from All-Page Totals: how much each page makes and uses of one item or fluid. */
     public static class ContributionPopup {
+        private final Kit kit = new Kit();
         public boolean visible = false;
         private CoreModelRecipe.Stack targetStack = null;
         private List<CoreSolverSummary.GlobalSummary.PageContribution> contributions = null;
@@ -529,91 +483,69 @@ public final class ClientGuiWidgets {
 
         public void render(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY) {
             if (!visible || targetStack == null) return;
-            Font font = Minecraft.getInstance().font;
             int px = (screenWidth - POPUP_WIDTH) / 2;
             int py = (screenHeight - POPUP_HEIGHT) / 2;
+            int right = px + POPUP_WIDTH;
+            Kit k = kit.begin(graphics, mouseX, mouseY);
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 750.0f);
-            graphics.fill(0, 0, screenWidth, screenHeight, 0x77000000);
-            graphics.fill(px, py, px + POPUP_WIDTH, py + POPUP_HEIGHT, 0xF5131822);
-            graphics.renderOutline(px, py, POPUP_WIDTH, POPUP_HEIGHT, 0xFF00E5FF);
+            k.frame(px, py, POPUP_WIDTH, POPUP_HEIGHT, "");
+            ClientRender.Ingredients.render(graphics, targetStack, px + 6, py + 2);
+            k.text(k.font.plainSubstrByWidth(targetStack.getDisplayName(), POPUP_WIDTH - 52), px + 26, py + 6, Theme.TEXT);
+            k.closeBox(right - 18, py + 3, this::close);
+            k.text(text("gui.gtcalcboard.global_balance.breakdown_header"), px + 8, py + 27, Theme.MUTED);
 
-            // Header: icon, name, close button
-            graphics.fill(px, py, px + POPUP_WIDTH, py + 26, 0xFF1C2433);
-            graphics.renderOutline(px, py, POPUP_WIDTH, 26, 0xFF2D3B55);
-            ClientRender.Ingredients.render(graphics, targetStack, px + 6, py + 4);
-            String title = targetStack.getDisplayName();
-            if (font.width(title) > POPUP_WIDTH - 52) title = font.plainSubstrByWidth(title, POPUP_WIDTH - 56) + "..";
-            graphics.drawString(font, "§f" + title, px + 26, py + 8, 0xFFFFFFFF, false);
-
-            int closeX = px + POPUP_WIDTH - 20;
-            int closeY = py + 5;
-            boolean closeHover = hit(mouseX, mouseY, closeX, closeY, 16, 16);
-            graphics.fill(closeX, closeY, closeX + 16, closeY + 16, closeHover ? 0xFF992222 : 0xFF2A3345);
-            graphics.renderOutline(closeX, closeY, 16, 16, closeHover ? 0xFFFF4444 : 0xFF4A5A78);
-            graphics.drawCenteredString(font, "✕", closeX + 8, closeY + 4, closeHover ? 0xFFFFFFFF : 0xFFAAAAAA);
-
-            int contentY = py + 30;
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.global_balance.breakdown_header").getString(), px + 8, contentY, 0xFFAAAAAA, false);
-
-            int listY = contentY + 12;
-            int listH = POPUP_HEIGHT - 64 - 12;
-            maxScrollY = Math.max(0, (contributions != null ? contributions.size() : 0) * ROW_HEIGHT - listH);
-            scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
-
-            ClientGui.Scissor.enableScissor(graphics, px + 4, listY, px + POPUP_WIDTH - 4, listY + listH);
+            int listY = py + 40;
+            int footerY = py + POPUP_HEIGHT - 26;
+            int listH = footerY - listY - 2;
+            maxScrollY = Math.max(0, contributions.size() * ROW_HEIGHT - listH);
+            scrollY = Math.min(maxScrollY, scrollY);
+            ClientGui.Scissor.enableScissor(graphics, px + 4, listY, right - 4, listY + listH);
             int curY = listY - (int) scrollY;
-            if (contributions == null || contributions.isEmpty()) {
-                graphics.drawString(font, "  §8" + Component.translatable("gui.gtcalcboard.none").getString(), px + 8, curY + 6, 0xFF888888, false);
-            } else {
-                for (CoreSolverSummary.GlobalSummary.PageContribution contrib : contributions) {
-                    if (curY >= listY - ROW_HEIGHT && curY <= listY + listH) renderContributionRow(graphics, font, px, curY, contrib);
-                    curY += ROW_HEIGHT;
-                }
+            if (contributions.isEmpty()) k.text(text("gui.gtcalcboard.none"), px + 10, curY + 6, Theme.FAINT);
+            for (CoreSolverSummary.GlobalSummary.PageContribution contrib : contributions) {
+                if (curY >= listY - ROW_HEIGHT && curY <= listY + listH) renderContributionRow(k, px, curY, contrib);
+                curY += ROW_HEIGHT;
             }
             graphics.disableScissor();
 
-            // Footer: net rate
-            int footerY = py + POPUP_HEIGHT - 30;
-            graphics.fill(px + 6, footerY, px + POPUP_WIDTH - 6, footerY + 1, 0xFF2D3B55);
-            String netLabel = Component.translatable("gui.gtcalcboard.global_balance.net_total").getString();
-            String rateFormatted = (netRate > 0.0001 ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack.isFluid());
-            graphics.drawString(font, "§e" + netLabel, px + 8, footerY + 8, 0xFFFFFFFF, false);
-            graphics.drawString(font, rateFormatted, px + POPUP_WIDTH - 8 - font.width(rateFormatted), footerY + 8, netRate < -0.0001 ? 0xFFFF5555 : 0xFF55FF55, false);
-
+            graphics.fill(px + 6, footerY, right - 6, footerY + 1, Theme.LINE);
+            k.text(text("gui.gtcalcboard.global_balance.net_total"), px + 8, footerY + 9, Theme.MUTED);
+            k.textRight((netRate > 0.0001 ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack.isFluid()), right - 8, footerY + 9,
+                    netRate < -0.0001 ? Theme.PROBLEM : Theme.POWER);
             graphics.pose().popPose();
         }
 
-        private void renderContributionRow(GuiGraphics graphics, Font font, int px, int y, CoreSolverSummary.GlobalSummary.PageContribution contrib) {
-            graphics.fill(px + 6, y, px + POPUP_WIDTH - 6, y + 20, 0x6618202E);
-            graphics.renderOutline(px + 6, y, POPUP_WIDTH - 12, 20, 0x442D3B55);
-
-            String pageName = contrib.pageName();
-            if (font.width(pageName) > 110) pageName = font.plainSubstrByWidth(pageName, 105) + "..";
-            graphics.drawString(font, "§6▪ " + pageName, px + 10, y + 6, 0xFFFFFFFF, false);
-
-            List<String> parts = new ArrayList<>();
-            if (contrib.hasProduction()) parts.add("§a+" + ClientGuiFormat.formatRate(contrib.producedRate(), targetStack.isFluid()));
-            if (contrib.hasConsumption()) parts.add("§c-" + ClientGuiFormat.formatRate(contrib.consumedRate(), targetStack.isFluid()));
-            String rateStr = String.join(" ", parts);
-            graphics.drawString(font, rateStr, px + POPUP_WIDTH - 12 - font.width(rateStr), y + 6, 0xFFFFFFFF, false);
+        /** The page's name, with what it makes and uses on the right. */
+        private void renderContributionRow(Kit k, int px, int y, CoreSolverSummary.GlobalSummary.PageContribution contrib) {
+            k.box(px + 6, y, POPUP_WIDTH - 12, 20, Theme.CARD, Theme.CARD_LINE);
+            k.text(k.font.plainSubstrByWidth(contrib.pageName(), 110), px + 10, y + 6, Theme.TEXT);
+            int right = px + POPUP_WIDTH - 12;
+            if (contrib.hasConsumption()) {
+                String used = "-" + ClientGuiFormat.formatRate(contrib.consumedRate(), targetStack.isFluid());
+                k.textRight(used, right, y + 6, Theme.INPUT);
+                right -= k.font.width(used) + 6;
+            }
+            if (contrib.hasProduction()) {
+                k.textRight("+" + ClientGuiFormat.formatRate(contrib.producedRate(), targetStack.isFluid()), right, y + 6, Theme.OUTPUT);
+            }
         }
 
         /** Swallows every click while open; the close button or a click outside closes it. */
         public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
             if (!visible) return false;
-            int px = (screenWidth - POPUP_WIDTH) / 2;
-            int py = (screenHeight - POPUP_HEIGHT) / 2;
-            if ((button == 0 && hit(mouseX, mouseY, px + POPUP_WIDTH - 20, py + 5, 16, 16)) || !hit(mouseX, mouseY, px, py, POPUP_WIDTH, POPUP_HEIGHT)) {
+            if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) {
                 close();
+            } else if (button == 0) {
+                kit.click(mouseX, mouseY);
             }
             return true;
         }
 
         public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenWidth, int screenHeight) {
             if (!visible || maxScrollY <= 0) return false;
-            if (!hit(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) return false;
+            if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) return false;
             scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 16.0));
             return true;
         }
@@ -629,88 +561,63 @@ public final class ClientGuiWidgets {
     public static class SelectionBar {
 
         public static final int BAR_HEIGHT = 22;
-        private static final int BTN_HEIGHT = 16;
         private static final int BTN_SPACING = 3;
 
-        private record ToolbarAction(String icon, Component label, Component tooltip, Runnable action, boolean isDanger, BooleanSupplier available) {}
-
-        private record ButtonSlot(ToolbarAction action, String text, int x, int y, int width) {
-            boolean isHovered(double mouseX, double mouseY) {
-                return hit(mouseX, mouseY, x, y, width, BTN_HEIGHT);
-            }
-        }
+        private record BarAction(String label, String tooltipKey, Runnable action, Kit.Style style, BooleanSupplier available) {}
 
         private final ClientGuiScreen screen;
-        private final List<ToolbarAction> actions;
-        private final List<ButtonSlot> buttonSlots = new ArrayList<>();
+        private final Kit kit = new Kit();
+        private final List<BarAction> actions;
 
-        private int barX = 0;
-        private int barY = 0;
-        private int barWidth = 0;
-        private int badgeWidth = 0;
+        private int barX, barY, barWidth;
         private boolean visible = false;
+        private BarAction hovered = null;
 
         public SelectionBar(ClientGuiScreen screen) {
             this.screen = screen;
-            BooleanSupplier always = () -> true;
             this.actions = List.of(
-                    new ToolbarAction("↔", Component.translatable("gui.gtcalcboard.floating_bar.auto_connect"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.auto_connect"), screen::performAutoConnectForSelection, false,
-                            () -> screen.getEffectiveSelectedNodeIds().size() >= 2),
-                    new ToolbarAction("▤", Component.translatable("gui.gtcalcboard.floating_bar.frame"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.frame"), () -> screen.actionHandler.createFrameFromSelection(), false, always),
-                    new ToolbarAction("📦", Component.translatable("gui.gtcalcboard.floating_bar.module"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.module"), () -> screen.toolbarWidget.actionHandler.performGroupIntoModule(), false, always),
-                    new ToolbarAction("⧉", Component.translatable("gui.gtcalcboard.floating_bar.shared_frame"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.shared_frame"), () -> screen.actionHandler.createSharedMachineFrameFromSelection(), false, always),
-                    new ToolbarAction("⚖", Component.translatable("gui.gtcalcboard.floating_bar.auto_ratio"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.auto_ratio"), () -> screen.toolbarWidget.actionHandler.performAutoRatio(), false, always),
-                    new ToolbarAction("✕", Component.translatable("gui.gtcalcboard.floating_bar.delete"),
-                            Component.translatable("gui.gtcalcboard.floating_bar.tooltip.delete"), screen::deleteSelection, true, always));
+                    action("auto_connect", Kit.Style.NORMAL, screen::performAutoConnectForSelection, () -> screen.getEffectiveSelectedNodeIds().size() >= 2),
+                    action("frame", Kit.Style.NORMAL, () -> screen.actionHandler.createFrameFromSelection(), () -> true),
+                    action("module", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performGroupIntoModule(), () -> true),
+                    action("shared_frame", Kit.Style.NORMAL, () -> screen.actionHandler.createSharedMachineFrameFromSelection(), () -> true),
+                    action("auto_ratio", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performAutoRatio(), () -> true),
+                    action("delete", Kit.Style.DANGER, screen::deleteSelection, () -> true));
+        }
+
+        private static BarAction action(String key, Kit.Style style, Runnable action, BooleanSupplier available) {
+            return new BarAction(text("gui.gtcalcboard.floating_bar." + key), "gui.gtcalcboard.floating_bar.tooltip." + key, action, style, available);
         }
 
         public void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            visible = layout(font);
+            hovered = null;
+            visible = !screen.dialogManager.isAnyModalOpen() && selectedTotal() >= 2 && !screen.canvasHandler.ctx.selection.isBoxSelecting;
+            double[] bounds = visible ? selectionBounds() : null;
+            visible = bounds != null;
             if (!visible) return;
+            List<BarAction> shown = actions.stream().filter(a -> a.available().getAsBoolean()).toList();
+            String count = text("gui.gtcalcboard.floating_bar.count", selectedTotal());
+            int buttonsX = font.width(count) + 19;
+            barWidth = buttonsX + 3;
+            for (BarAction a : shown) barWidth += font.width(a.label()) + 10 + BTN_SPACING;
+            place(bounds);
 
+            Kit k = kit.begin(graphics, mouseX, mouseY);
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 310.0f);
-            graphics.fill(barX, barY, barX + barWidth, barY + BAR_HEIGHT, 0xF20F172A);
-            graphics.renderOutline(barX, barY, barWidth, BAR_HEIGHT, 0xFF38BDF8);
-            graphics.renderOutline(barX + 1, barY + 1, barWidth - 2, BAR_HEIGHT - 2, 0x3338BDF8);
-
-            // Selection count, then a divider
-            graphics.drawString(font, badgeText(), barX + 6, barY + 7, 0xFF38BDF8, false);
-            int dividerX = barX + badgeWidth + 2;
-            graphics.fill(dividerX, barY + 4, dividerX + 1, barY + BAR_HEIGHT - 4, 0xFF334155);
-
-            for (ButtonSlot slot : buttonSlots) {
-                boolean hovered = slot.isHovered(mouseX, mouseY);
-                boolean danger = slot.action().isDanger();
-                int bg = hovered ? (danger ? 0x66EF4444 : 0xFF334155) : 0x221E293B;
-                int border = hovered ? (danger ? 0xFFEF4444 : 0xFF38BDF8) : 0xFF334155;
-                int textCol = danger ? (hovered ? 0xFFFFAAAA : 0xFFF87171) : (hovered ? 0xFFFFFFFF : 0xFFE2E8F0);
-                graphics.fill(slot.x(), slot.y(), slot.x() + slot.width(), slot.y() + BTN_HEIGHT, bg);
-                graphics.renderOutline(slot.x(), slot.y(), slot.width(), BTN_HEIGHT, border);
-                graphics.drawString(font, slot.text(), slot.x() + (slot.width() - font.width(slot.text())) / 2, slot.y() + 4, textCol, false);
+            k.box(barX, barY, barWidth, BAR_HEIGHT, Theme.PANEL, Theme.CARD_LINE);
+            k.text(count, barX + 6, barY + 7, Theme.SELECTED);
+            graphics.fill(barX + buttonsX - 5, barY + 4, barX + buttonsX - 4, barY + BAR_HEIGHT - 4, Theme.CARD_LINE);
+            int x = barX + buttonsX;
+            for (BarAction a : shown) {
+                int w = font.width(a.label()) + 10;
+                if (k.button(a.label(), x, barY + 3, w, 16, a.style(), a.action())) hovered = a;
+                x += w + BTN_SPACING;
             }
             graphics.pose().popPose();
         }
 
-        /** Places the bar above the selection (below it if there is no room); false when it should not show. */
-        private boolean layout(Font font) {
-            if (screen.dialogManager.isAnyModalOpen() || (screen.selectionModel.selectedNodeIds.size() < 2 && selectedTotal() < 2) || screen.canvasHandler.ctx.selection.isBoxSelecting) return false;
-            double[] b = selectionBounds();
-            if (b == null) return false;
-
-            boolean compact = screen.width < 540;
-            badgeWidth = font.width(badgeText()) + 12;
-            List<ToolbarAction> shown = actions.stream().filter(a -> a.available().getAsBoolean()).toList();
-            List<String> texts = shown.stream().map(a -> compact ? a.icon() : a.icon() + " " + a.label().getString()).toList();
-            int relX = badgeWidth + 7;
-            for (String text : texts) relX += font.width(text) + 10 + BTN_SPACING;
-            barWidth = relX + 3;
-
+        /** Places the bar above the selection, or below it if there is no room. */
+        private void place(double[] b) {
             int targetX = (int) Math.round(screen.toScreenX((b[0] + b[2]) / 2.0) - barWidth / 2.0);
             int targetY = (int) Math.round(screen.toScreenY(b[1]) - BAR_HEIGHT - 8);
             int minAllowedY = screen.getHeaderBottomY() + 6;
@@ -719,23 +626,10 @@ public final class ClientGuiWidgets {
             barY = Math.max(minAllowedY, Math.min(maxAllowedY, targetY));
             int maxAllowedX = screen.width - barWidth - screen.getSummaryRightOffset() - 6;
             barX = Math.max(screen.getCanvasLeft() + 6, Math.min(maxAllowedX, targetX));
-
-            buttonSlots.clear();
-            int x = barX + badgeWidth + 7;
-            for (int i = 0; i < shown.size(); i++) {
-                int width = font.width(texts.get(i)) + 10;
-                buttonSlots.add(new ButtonSlot(shown.get(i), texts.get(i), x, barY + (BAR_HEIGHT - BTN_HEIGHT) / 2, width));
-                x += width + BTN_SPACING;
-            }
-            return true;
         }
 
         private int selectedTotal() {
             return screen.selectionModel.selectedNodeIds.size() + screen.selectionModel.selectedFrameIds.size() + screen.selectionModel.selectedNoteIds.size();
-        }
-
-        private String badgeText() {
-            return Component.translatable("gui.gtcalcboard.floating_bar.count", selectedTotal()).getString();
         }
 
         /** Canvas bounds {minX, minY, maxX, maxY} of the selected machines, boxes and notes, or null. */
@@ -760,27 +654,13 @@ public final class ClientGuiWidgets {
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible || !hit(mouseX, mouseY, barX, barY, barWidth, BAR_HEIGHT)) return false;
-            if (button == 0) {
-                for (ButtonSlot slot : buttonSlots) {
-                    if (slot.isHovered(mouseX, mouseY)) {
-                        playClickSound();
-                        slot.action().action().run();
-                        return true;
-                    }
-                }
-            }
+            if (!visible || !inside(mouseX, mouseY, barX, barY, barWidth, BAR_HEIGHT)) return false;
+            if (button == 0) kit.click(mouseX, mouseY);
             return true;
         }
 
         public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            if (!visible) return;
-            for (ButtonSlot slot : buttonSlots) {
-                if (slot.isHovered(mouseX, mouseY)) {
-                    renderTooltip(graphics, font, screen, slot.action().tooltip(), mouseX, mouseY);
-                    return;
-                }
-            }
+            if (hovered != null) renderTooltip(graphics, font, screen, Component.translatable(hovered.tooltipKey()), mouseX, mouseY);
         }
     }
 
@@ -874,7 +754,7 @@ public final class ClientGuiWidgets {
         }
 
         private boolean isMouseOver(double mouseX, double mouseY) {
-            return isVisible() && hit(mouseX, mouseY, panelX(), panelY(), PANEL_WIDTH, getPanelHeight());
+            return isVisible() && inside(mouseX, mouseY, panelX(), panelY(), PANEL_WIDTH, getPanelHeight());
         }
 
         /** Swallows scrolling over the panel. */
@@ -909,8 +789,8 @@ public final class ClientGuiWidgets {
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 350.0f);
-            graphics.fill(px, py, px + PANEL_WIDTH, py + ph, 0xF5101522);
-            graphics.renderOutline(px, py, PANEL_WIDTH, ph, 0xFF334155);
+            graphics.fill(px, py, px + PANEL_WIDTH, py + ph, Theme.PANEL);
+            graphics.renderOutline(px, py, PANEL_WIDTH, ph, Theme.LINE);
             ClientDialogDetails.SubInspector active = getActiveInspector();
             if (active != null) {
                 active.bind(targetWidget);
@@ -925,7 +805,7 @@ public final class ClientGuiWidgets {
             int px = panelX();
             int py = panelY();
             if (button == 0) {
-                if (hit(mouseX, mouseY, px + PANEL_WIDTH - 16, py + 5, 12, 12)) {
+                if (inside(mouseX, mouseY, px + PANEL_WIDTH - 16, py + 5, 12, 12)) {
                     close();
                     return true;
                 }

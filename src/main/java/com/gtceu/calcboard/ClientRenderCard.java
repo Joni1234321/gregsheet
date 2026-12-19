@@ -98,8 +98,8 @@ public class ClientRenderCard {
     /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. Short supply shows on the slot dots, not the edge. */
     private static void renderCardFrame(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height,
                                         boolean isOperational, boolean hovered) {
-        graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : 0xFF2E2426);
-        int accent = node.isBaseNode ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? 0xFFD07CE6
+        graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : Theme.PROBLEM_FILL);
+        int accent = node.isBaseNode ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION
                 : node.isGenerator() ? Theme.POWER : 0;
         if (accent != 0) graphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, accent);
 
@@ -153,7 +153,7 @@ public class ClientRenderCard {
     private static void drawSelectedText(GuiGraphics graphics, Font font, String fullTxt, int selStart, int selEnd, int textX, int selTop, int selBottom, int textY) {
         int beforeW = font.width(fullTxt.substring(0, selStart));
         int selW = font.width(fullTxt.substring(selStart, selEnd));
-        graphics.fill(textX + beforeW, selTop, textX + beforeW + selW, selBottom, 0xFF3A5A8A);
+        graphics.fill(textX + beforeW, selTop, textX + beforeW + selW, selBottom, Theme.alpha(Theme.INPUT, 0x66));
         graphics.drawString(font, fullTxt, textX, textY, Theme.TEXT, false);
     }
 
@@ -161,7 +161,7 @@ public class ClientRenderCard {
     private static void smallButton(GuiGraphics graphics, Font font, ClientGuiLayout.Bounds.RectBounds b, String symbol, int mx, int my, int color, boolean on) {
         if (b.isEmpty()) return;
         boolean hover = b.contains(mx, my);
-        graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), on ? Theme.alpha(color, 0x40) : hover ? 0xFF34353B : Theme.BAR);
+        graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), on ? Theme.alpha(color, 0x40) : hover ? Theme.ROW_HOVER : Theme.BAR);
         graphics.renderOutline(b.x(), b.y(), b.width(), b.height(), hover || on ? color : Theme.SLOT_LINE);
         graphics.drawString(font, symbol, b.x() + (b.width() - font.width(symbol) + 1) / 2, b.y() + 2, hover || on ? color : Theme.MUTED, false);
     }
@@ -324,35 +324,10 @@ public class ClientRenderCard {
         int by = itemY + 8;
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 200);
-        graphics.fill(bx, by, bx + 9, by + 9, 0xF00D1626);
-        graphics.renderOutline(bx, by, 9, 9, 0xFFFFD700);
-        graphics.drawString(font, "§e⟲", bx + 2, by, 0xFFFFFFFF, false);
+        graphics.fill(bx, by, bx + 9, by + 9, Theme.BAR);
+        graphics.renderOutline(bx, by, 9, 9, Theme.CARD_LINE);
+        graphics.drawString(font, "⟲", bx + 2, by, Theme.TEXT, false);
         graphics.pose().popPose();
-    }
-
-    public static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textColor) {
-        drawBtn(graphics, font, text, -1, bx, by, bw, bh, mx, my, textColor, false, false);
-    }
-
-    public static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textColor, boolean isGlowing) {
-        drawBtn(graphics, font, text, -1, bx, by, bw, bh, mx, my, textColor, false, isGlowing);
-    }
-
-    public static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textColor, boolean isAlert, boolean isGlowing) {
-        drawBtn(graphics, font, text, -1, bx, by, bw, bh, mx, my, textColor, isAlert, isGlowing);
-    }
-
-    /** textW < 0 measures the text. Alert buttons are red. */
-    public static void drawBtn(GuiGraphics graphics, Font font, String text, int textW, int bx, int by, int bw, int bh, int mx, int my, int textColor, boolean isAlert, boolean isGlowing) {
-        boolean hover = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
-        int defaultBg = isAlert ? 0xFF351818 : 0xFF282E3B;
-        int defaultBorder = isAlert ? 0xFFFF4444 : 0xFF3D4455;
-        int bg = isGlowing ? ClientTutorial.getGlowBgColor(defaultBg) : (hover ? (isAlert ? 0xFF4D2222 : 0xFF3E475A) : defaultBg);
-        int border = isGlowing ? ClientTutorial.getGlowBorderColor(defaultBorder) : (hover ? (isAlert ? 0xFFFF7777 : 0xFF657595) : defaultBorder);
-        graphics.fill(bx, by, bx + bw, by + bh, bg);
-        graphics.renderOutline(bx, by, bw, bh, border);
-        int actualW = textW >= 0 ? textW : font.width(text);
-        graphics.drawString(font, text, bx + (bw - actualW) / 2, by + (bh - 8) / 2, isAlert ? 0xFFFF8888 : textColor, false);
     }
 
     /** Zoomed far out or behind a dialog: only the machine and its count, and the wire dots. */
@@ -407,62 +382,39 @@ public class ClientRenderCard {
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
         boolean isFlipped = node.isFlipped;
 
-        graphics.fill(x + 2, y + 2, x + 30, y + 30, isHovered ? 0xF0334155 : 0xF01E293B);
+        graphics.fill(x + 2, y + 2, x + 30, y + 30, isHovered ? Theme.ROW_HOVER : Theme.CARD);
 
-        // Border by role; most roles also get a fainter second ring.
-        int border;
-        int ring;
+        // Border by role, with a fainter second ring. Plain junctions have neither.
         boolean isGlow = ClientTutorial.INSTANCE.isJunctionGlowing(node.id);
-        if (isGlow) {
-            border = ClientTutorial.getGlowBorderColor(0xFF00FF88);
-            ring = border;
-        } else if (isSelected) {
-            border = 0xFF00FFFF;
-            ring = 0x8800FFFF;
-        } else if (node.isBaseNode) {
-            border = 0xFFFFD700;
-            ring = 0x88FFD700;
-        } else if (node.isVoidSink()) {
-            border = 0xFFA855F7;
-            ring = 0x44A855F7;
-        } else if (node.isFixedDrain()) {
-            border = 0xFFF97316;
-            ring = 0x44F97316;
-        } else if (node.isInfiniteSupply()) {
-            border = 0xFF38BDF8;
-            ring = 0x4438BDF8;
-        } else if (node.isExternalSupply()) {
-            border = 0xFF34D399;
-            ring = 0x4434D399;
-        } else {
-            border = isHovered ? 0xFF94A3B8 : 0xFF64748B;
-            ring = 0;
-        }
-        graphics.renderOutline(x + 2, y + 2, 28, 28, border);
-        if (isGlow || ring != 0) {
-            graphics.renderOutline(x + 1, y + 1, 30, 30, ring);
-        }
+        boolean marked = isSelected || node.isBaseNode;
+        int accent = isGlow ? ClientTutorial.getGlowBorderColor(Theme.SELECTED)
+                : marked ? Theme.SELECTED
+                : node.isVoidSink() ? Theme.VOIDED
+                : node.isFixedDrain() ? Theme.OUTPUT
+                : node.isInfiniteSupply() || node.isExternalSupply() ? Theme.INPUT : 0;
+        graphics.renderOutline(x + 2, y + 2, 28, 28, accent != 0 ? accent : isHovered ? Theme.HOVER_LINE : Theme.CARD_LINE);
+        if (accent != 0) graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(accent, isGlow ? 0xFF : marked ? 0x88 : 0x44));
 
         CoreModelRecipe.Stack stack = !node.inputs.isEmpty() ? node.inputs.get(0) : null;
         boolean isFluid = stack != null && stack.isFluid();
         if (node.isInfiniteSupply()) {
-            graphics.fill(x + 19, y + 1, x + 31, y + 10, 0xEE0B132B);
-            graphics.renderOutline(x + 19, y + 1, 12, 9, 0xFF38BDF8);
-            graphics.drawString(font, "∞", x + 22, y + 1, 0xFF38BDF8, false);
+            graphics.fill(x + 19, y + 1, x + 31, y + 10, Theme.BAR);
+            graphics.renderOutline(x + 19, y + 1, 12, 9, Theme.INPUT);
+            graphics.drawString(font, "∞", x + 22, y + 1, Theme.INPUT, false);
         } else if (node.isVoidSink()) {
-            graphics.fill(x + 13, y + 1, x + 31, y + 10, 0xEE1E1035);
-            graphics.renderOutline(x + 13, y + 1, 18, 9, 0xFFA855F7);
-            graphics.drawString(font, "VOID", x + 15, y + 1, 0xFFA855F7, false);
+            graphics.fill(x + 13, y + 1, x + 31, y + 10, Theme.BAR);
+            graphics.renderOutline(x + 13, y + 1, 18, 9, Theme.VOIDED);
+            graphics.drawString(font, "VOID", x + 15, y + 1, Theme.VOIDED, false);
         } else if (node.isFixedDrain()) {
-            renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid), x, y, 0xFFF87171);
+            renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid), x, y, Theme.OUTPUT);
         } else if (node.isExternalSupply()) {
-            renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, 0xFF34D399);
+            renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, Theme.INPUT);
         }
 
         if (node.isBaseNode) {
-            graphics.fill(x + 1, y + 21, x + 11, y + 31, 0xEE2A2005);
-            graphics.renderOutline(x + 1, y + 21, 10, 10, 0xFFFFD700);
-            graphics.drawString(font, "⌖", x + 3, y + 22, 0xFFFFEE55, false);
+            graphics.fill(x + 1, y + 21, x + 11, y + 31, Theme.BAR);
+            graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED);
+            graphics.drawString(font, "⌖", x + 3, y + 22, Theme.SELECTED, false);
         }
 
         renderSmallDot(graphics, isFlipped ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
@@ -471,7 +423,7 @@ public class ClientRenderCard {
         if (stack != null) {
             ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8);
         } else {
-            graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, 0xFF94A3B8, false);
+            graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false);
         }
 
         // Target amount: the inline editor, or the amount (shrunk when wide).
@@ -483,9 +435,9 @@ public class ClientRenderCard {
             int boxX = x + 16 - boxW / 2;
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);
-            graphics.fill(boxX, y + 19, boxX + boxW, y + 29, 0xF00F172A);
-            graphics.renderOutline(boxX, y + 19, boxW, 10, 0xFF38BDF8);
-            graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, y + 20, 0xFFFFFFFF, false);
+            graphics.fill(boxX, y + 19, boxX + boxW, y + 29, Theme.BAR);
+            graphics.renderOutline(boxX, y + 19, boxW, 10, Theme.SELECTED);
+            graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, y + 20, Theme.TEXT, false);
             graphics.pose().popPose();
         } else if (node.hasTargetBatch()) {
             String amountStr = ClientGuiFormat.formatBatchAmount(node.getTargetBatchAmount(), isFluid);
@@ -498,9 +450,9 @@ public class ClientRenderCard {
             }
             if (textW > 26) {
                 graphics.pose().scale(0.8f, 0.8f, 1.0f);
-                graphics.drawString(font, amountStr, (int) ((x + 16) / 0.8f - textW / 2), (int) ((y + 21) / 0.8f), 0xFFFFEE55, true);
+                graphics.drawString(font, amountStr, (int) ((x + 16) / 0.8f - textW / 2), (int) ((y + 21) / 0.8f), Theme.TEXT, true);
             } else {
-                graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, 0xFFFFEE55, true);
+                graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true);
             }
             graphics.pose().popPose();
         }
@@ -523,17 +475,11 @@ public class ClientRenderCard {
         CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
 
         String text;
-        int border, bg, textCol;
+        int color = Theme.PROBLEM;
         if (srcPage == null || srcNode == null) {
             text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_broken_link").getString();
-            border = 0xFFEF4444;
-            bg = 0xEE3B0707;
-            textCol = 0xFFFCA5A5;
         } else if (flowResult != null && flowResult.isCircular(node.id)) {
             text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString();
-            border = 0xFFA855F7;
-            bg = 0xEE2E0854;
-            textCol = 0xFFE9D5FF;
         } else {
             CoreModelGraph graph = graphOf(widget);
             double demand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null) : 0.0;
@@ -542,52 +488,44 @@ public class ClientRenderCard {
             if (effectiveDemand > 0.0001 && alloc < effectiveDemand - 0.0001) {
                 CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
                 text = "\u26A0 " + ClientGuiFormat.formatRate(alloc, rStack) + " / " + ClientGuiFormat.formatRate(effectiveDemand, rStack);
-                border = 0xFFF97316;
-                bg = 0xEE431407;
-                textCol = 0xFFFED7AA;
             } else {
-                text = "\uD83D\uDD17 " + (srcPage.name != null && !srcPage.name.isEmpty() ? srcPage.name : "Page");
-                border = 0xFF38BDF8;
-                bg = 0xEE082F49;
-                textCol = 0xFFBAE6FD;
+                text = (srcPage.name != null && !srcPage.name.isEmpty()) ? srcPage.name : "Page";
+                color = Theme.MUTED;
             }
         }
 
         int badgeW = Math.max(36, font.width(text) + 8);
         int badgeX = x + 16 - badgeW / 2;
         int badgeY = y - 13;
-        graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 11, bg);
-        graphics.renderOutline(badgeX, badgeY, badgeW, 11, widget.getLayoutBounds().linkedBadgeBounds.contains(mouseX, mouseY) ? 0xFFFFFFFF : border);
-        graphics.drawString(font, text, badgeX + 4, badgeY + 2, textCol, false);
+        graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 11, Theme.BAR);
+        graphics.renderOutline(badgeX, badgeY, badgeW, 11, widget.getLayoutBounds().linkedBadgeBounds.contains(mouseX, mouseY) ? Theme.TEXT : color == Theme.PROBLEM ? color : Theme.CARD_LINE);
+        graphics.drawString(font, text, badgeX + 4, badgeY + 2, color, false);
     }
 
     /** Below a junction with a target amount: time to drain it (source junction) or to fill it. */
     private static void renderJunctionTimeBadge(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelNode node, int x, int y) {
         double targetAmount = node.getTargetBatchAmount();
         String badgeStr;
-        int badgeBorder;
-        int textColor;
+        int color;
         if (isInputSourceJunction(graph, node)) {
             double drainRate = CoreSolverEta.calculateNetOutflowRate(graph, node);
             double depletionSec = CoreSolverEta.calculateDepletionTime(graph, node, targetAmount, drainRate);
             badgeStr = "DT: " + ClientGuiFormat.formatETA(depletionSec);
-            badgeBorder = Double.isInfinite(depletionSec) ? 0xFF475569 : 0xFF0284C7;
-            textColor = Double.isInfinite(depletionSec) ? 0xFF94A3B8 : 0xFF7DD3FC;
+            color = Double.isInfinite(depletionSec) ? Theme.MUTED : Theme.TEXT;
         } else {
             double netRate = CoreSolverEta.calculateNetInflowRate(graph, node, 0);
             double etaSec = CoreSolverEta.calculateETA(graph, node, targetAmount, netRate);
             badgeStr = "ET: " + ClientGuiFormat.formatETA(etaSec);
-            badgeBorder = Double.isInfinite(etaSec) ? 0xFF7F1D1D : (netRate > 0 ? 0xFF15803D : 0xFF475569);
-            textColor = Double.isInfinite(etaSec) ? 0xFFFCA5A5 : (netRate > 0 ? 0xFF86EFAC : 0xFFCBD5E1);
+            color = Double.isInfinite(etaSec) ? Theme.PROBLEM : netRate > 0 ? Theme.POWER : Theme.MUTED;
         }
 
         int textW = font.width(badgeStr);
         int badgeW = Math.max(32, textW + 6);
         int badgeX = x + 16 - badgeW / 2;
         int badgeY = y + 33;
-        graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 11, 0xEE0B132B);
-        graphics.renderOutline(badgeX, badgeY, badgeW, 11, badgeBorder);
-        graphics.drawString(font, badgeStr, badgeX + (badgeW - textW) / 2, badgeY + 2, textColor, false);
+        graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 11, Theme.BAR);
+        graphics.renderOutline(badgeX, badgeY, badgeW, 11, Theme.CARD_LINE);
+        graphics.drawString(font, badgeStr, badgeX + (badgeW - textW) / 2, badgeY + 2, color, false);
     }
 
     /** A plain junction with outgoing wires and none coming in. */
@@ -609,25 +547,23 @@ public class ClientRenderCard {
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
         boolean isInput = pin.asBoundaryPin().direction == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
         boolean isFlipped = pin.isFlipped;
-        int edgeCol = isInput ? 0xFF0D9488 : 0xFFD97706;
-        int textCol = isInput ? 0xFF5EEAD4 : 0xFFFCD34D;
+        int color = isInput ? Theme.INPUT : Theme.OUTPUT;
 
-        graphics.fill(x + 2, y + 2, x + 30, y + 30, isHovered ? (isInput ? 0xF0133E3A : 0xF03D280A) : (isInput ? 0xF00D2825 : 0xF02A1A07));
-        int border = isSelected ? 0xFF00FFFF : (isHovered ? (isInput ? 0xFF2DD4BF : 0xFFFBBF24) : edgeCol);
-        graphics.renderOutline(x + 2, y + 2, 28, 28, border);
+        graphics.fill(x + 2, y + 2, x + 30, y + 30, isHovered ? Theme.ROW_HOVER : Theme.CARD);
+        graphics.renderOutline(x + 2, y + 2, 28, 28, isSelected ? Theme.SELECTED : color);
         if (isSelected) {
-            graphics.renderOutline(x + 1, y + 1, 30, 30, 0x8800FFFF);
+            graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(Theme.SELECTED, 0x88));
         }
 
         String dirText = isInput ? "IN" : "OUT";
         int dirBadgeW = font.width(dirText) + 6;
         int dirBadgeX = x + 16 - dirBadgeW / 2;
         int dirBadgeY = y - 8;
-        graphics.fill(dirBadgeX, dirBadgeY, dirBadgeX + dirBadgeW, dirBadgeY + 9, isInput ? 0xEE042F2E : 0xEE331B05);
-        graphics.renderOutline(dirBadgeX, dirBadgeY, dirBadgeW, 9, edgeCol);
+        graphics.fill(dirBadgeX, dirBadgeY, dirBadgeX + dirBadgeW, dirBadgeY + 9, Theme.BAR);
+        graphics.renderOutline(dirBadgeX, dirBadgeY, dirBadgeW, 9, color);
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 200);
-        graphics.drawString(font, dirText, dirBadgeX + 3, dirBadgeY + 1, textCol, false);
+        graphics.drawString(font, dirText, dirBadgeX + 3, dirBadgeY + 1, color, false);
         graphics.pose().popPose();
 
         CoreModelRecipe.Stack stack = pin.asBoundaryPin().boundIngredient;
@@ -638,7 +574,7 @@ public class ClientRenderCard {
         if (stack != null) {
             ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8);
         } else {
-            graphics.drawString(font, isInput ? "»" : "«", x + 13, y + 12, textCol, false);
+            graphics.drawString(font, isInput ? "»" : "«", x + 13, y + 12, color, false);
         }
 
         // Rate: what flows through the wire, else the pin's own amount.
@@ -652,12 +588,12 @@ public class ClientRenderCard {
         int rateBadgeW = Math.max(26, rateTextW + 6);
         int rateBadgeX = x + 16 - rateBadgeW / 2;
         int rateBadgeY = y + 31;
-        graphics.fill(rateBadgeX, rateBadgeY, rateBadgeX + rateBadgeW, rateBadgeY + 9, 0xEE0B132B);
-        graphics.renderOutline(rateBadgeX, rateBadgeY, rateBadgeW, 9, edgeCol);
+        graphics.fill(rateBadgeX, rateBadgeY, rateBadgeX + rateBadgeW, rateBadgeY + 9, Theme.BAR);
+        graphics.renderOutline(rateBadgeX, rateBadgeY, rateBadgeW, 9, Theme.CARD_LINE);
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 200);
         graphics.drawString(font, rateStr, rateBadgeX + (rateBadgeW - rateTextW) / 2, rateBadgeY + 1,
-                (stats != null && stats.isConnected() && stats.isBalanced()) ? 0xFF4ADE80 : textCol, false);
+                (stats != null && stats.isConnected() && stats.isBalanced()) ? Theme.POWER : color, false);
         graphics.pose().popPose();
 
         // An input pin feeds the module, so its slot is an output.
@@ -673,10 +609,10 @@ public class ClientRenderCard {
             boolean closeHover = widget.getLayoutBounds().closeBtnBounds.contains(mouseX, mouseY);
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 250);
-            graphics.fill(closeX, closeY, closeX + 9, closeY + 9, closeHover ? 0xFF7F1D1D : 0xEE0F172A);
-            graphics.renderOutline(closeX, closeY, 9, 9, closeHover ? 0xFFEF4444 : 0xFF475569);
+            graphics.fill(closeX, closeY, closeX + 9, closeY + 9, closeHover ? Theme.ROW_HOVER : Theme.BAR);
+            graphics.renderOutline(closeX, closeY, 9, 9, closeHover ? Theme.PROBLEM : Theme.SLOT_LINE);
             graphics.pose().scale(0.7f, 0.7f, 1.0f);
-            graphics.drawString(font, "✕", (int) ((closeX + 2) / 0.7f), (int) ((closeY + 1) / 0.7f), closeHover ? 0xFFFCA5A5 : 0xFF94A3B8, false);
+            graphics.drawString(font, "✕", (int) ((closeX + 2) / 0.7f), (int) ((closeY + 1) / 0.7f), closeHover ? Theme.PROBLEM : Theme.MUTED, false);
             graphics.pose().popPose();
         }
 
@@ -688,9 +624,9 @@ public class ClientRenderCard {
             int editY = y - 24;
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);
-            graphics.fill(editX, editY, editX + editW, editY + 14, 0xF00F172A);
-            graphics.renderOutline(editX, editY, editW, 14, 0xFF55FFFF);
-            graphics.drawString(font, editTxt, editX + 4, editY + 3, 0xFF55FFFF, false);
+            graphics.fill(editX, editY, editX + editW, editY + 14, Theme.BAR);
+            graphics.renderOutline(editX, editY, editW, 14, Theme.SELECTED);
+            graphics.drawString(font, editTxt, editX + 4, editY + 3, Theme.TEXT, false);
             graphics.pose().popPose();
         }
     }
@@ -760,7 +696,7 @@ public class ClientRenderCard {
             boolean buffered = !batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null;
             int pin = stats.isBalanced() ? Theme.POWER
                     : stats.isSteadyStateRecirculating() ? Theme.WIRE_FLUID
-                    : stats.isInputDeficit() ? (buffered ? 0xFFFFD700 : Theme.OUTPUT)
+                    : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT)
                     : Theme.WIRE_FLUID;
             return new PortView(null, pin);
         }

@@ -594,12 +594,12 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             ClientSearchPreview.renderEmiPreviewDirect(graphics, hoveredFavorite.getRecipe(), dockW() + 6, hoveredFavRowY, mouseX, mouseY, 0, screenW, screenH);
             return true;
         }
-        List<Component> tooltip = List.of(
-                Component.literal(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite)),
-                Component.translatable("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size()),
-                Component.translatable("gui.gtcalcboard.favorites_dock.hover_flyout_hint"),
-                Component.translatable("gui.gtcalcboard.favorites_dock.click_hint"),
-                Component.translatable("gui.gtcalcboard.favorites_dock.remove_hint"));
+        List<Component> tooltip = new ClientRenderTooltips.Tip()
+                .line(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite))
+                .line(ClientDialog.text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size()))
+                .hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.hover_flyout_hint"))
+                .hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.click_hint"))
+                .hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.remove_hint"));
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenW, screenH);
         return true;
     }

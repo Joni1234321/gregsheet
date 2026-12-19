@@ -323,7 +323,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             canvasHandler.ctx.contextMenu.render(graphics, font, mouseX, mouseY);
         }
         ClientTutorialUi.Overlay.render(graphics, font, this, width, height, mouseX, mouseY);
-        ClientTutorial.NudgeToast.render(graphics, font, width, height, mouseX, mouseY);
+        ClientTutorial.NudgeToast.render(graphics, this, mouseX, mouseY);
         ClientGuiWidgets.Notice.render(graphics, font, width, height);
     }
 
@@ -372,7 +372,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         double vy = viewportTransform.toVirtualY(mouseY);
         if (dialogManager.handleMouseClicked(vx, vy, button, width, height)
                 || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button)
-                || ClientTutorial.NudgeToast.mouseClicked(this, width, height, vx, vy, button)
+                || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button)
                 || pageTabBar.mouseClicked(vx, vy, button)
                 || dock.mouseClicked(vx, vy, button)
                 || hotkeyHudWidget.mouseClicked(vx, vy, button)) {
@@ -583,7 +583,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
 
     public void openWebDashboard() {
         if (CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
-            ClientGuiWidgets.Notice.show(Component.literal("⚠ ").append(Component.translatable("gui.gtcalcboard.web.disabled_hint")));
+            ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.web.disabled_hint"));
             dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.WEB);
             return;
         }
@@ -592,7 +592,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             daemon.start();
         }
         if (!daemon.running) {
-            ClientGuiWidgets.Notice.show(Component.literal("⚠ ").append(Component.translatable("gui.gtcalcboard.web.bind_failed")));
+            ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.web.bind_failed"));
             return;
         }
         ClientWeb.SyncBus.publishCurrentBoard();
@@ -605,7 +605,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         try {
             Minecraft.getInstance().keyboardHandler.setClipboard(url);
         } catch (Throwable ignored) {}
-        ClientGuiWidgets.Notice.show(Component.literal("🌐 ").append(Component.translatable("gui.gtcalcboard.web.opened", url)));
+        ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.web.opened", url));
     }
 
     public void requestPngCapture() { pngCaptureRequested = true; }

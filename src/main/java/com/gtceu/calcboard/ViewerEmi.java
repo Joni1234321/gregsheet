@@ -86,7 +86,7 @@ public class ViewerEmi implements EmiPlugin {
             CoreStorage.getInstance().pageManager.getActiveGraph().addNode(node);
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-            ClientGuiWidgets.Notice.show(Component.literal("§6⚙ ").append(Component.translatable("message.gtcalcboard.recipe_added", node.name)));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.recipe_added", node.name));
             playPickupSound();
             return true;
         }
@@ -531,7 +531,7 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         private static void announce(ClientGuiScreen screen, String name) {
-            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.recipe_added", name)));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.recipe_added", name));
             playPickupSound();
             screen.rebuildWidgets();
             screen.markSummaryDirty();

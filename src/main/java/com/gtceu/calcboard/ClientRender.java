@@ -18,6 +18,7 @@ import net.minecraft.world.level.material.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import com.gtceu.calcboard.ClientGui.Theme;
 
 public final class ClientRender {
     private ClientRender() {}
@@ -315,7 +316,7 @@ public final class ClientRender {
                         }
                     } catch (Throwable ignored) {}
                 }
-                graphics.fill(x, y, x + 16, y + 16, stack.isFluid() ? 0xFF3366CC : 0xFF888888);
+                graphics.fill(x, y, x + 16, y + 16, stack.isFluid() ? Theme.WIRE_FLUID : Theme.WIRE_ITEM);
             } catch (Throwable ignored) {}
         }
 
@@ -472,7 +473,7 @@ public final class ClientRender {
         }
 
         private static boolean overButton(CoreModelBox.Note note, int i, double mx, double my) {
-            return isMouseOver(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE);
+            return ClientRenderBox.isMouseOver(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE);
         }
 
         private static void renderSingleNote(GuiGraphics graphics, Font font, CoreModelBox.Note note, double mouseX, double mouseY, boolean selected) {
@@ -483,27 +484,27 @@ public final class ClientRender {
             int color = note.color;
 
             if (selected) {
-                graphics.renderOutline(x - 2, y - 2, w + 4, h + 4, 0xFF00E5FF);
-                graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, 0x8800E5FF);
+                graphics.renderOutline(x - 2, y - 2, w + 4, h + 4, Theme.alpha(Theme.SELECTED, 0x88));
+                graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.SELECTED);
             }
 
-            int borderCol = (color & 0x00FFFFFF) | 0xEE000000;
-            graphics.fill(x, y, x + w, y + h, 0xEE1E2430);
+            int borderCol = Theme.alpha(color, 0xEE);
+            graphics.fill(x, y, x + w, y + h, Theme.PANEL);
             graphics.renderOutline(x, y, w, h, borderCol);
 
             int headerH = (int) CoreModelBox.Note.HEADER_HEIGHT;
-            graphics.fill(x, y, x + w, y + headerH, (color & 0x00FFFFFF) | 0x99000000);
+            graphics.fill(x, y, x + w, y + headerH, Theme.alpha(color, 0x99));
             graphics.fill(x, y + headerH - 1, x + w, y + headerH, borderCol);
-            graphics.drawString(font, "★ " + note.title, x + 4, y + 5, 0xFFFFFFFF, true);
+            graphics.drawString(font, note.title, x + 4, y + 5, Theme.TEXT, true);
 
-            drawIconButton(graphics, font, "✕", buttonX(note, 0), y + 2, BTN_SIZE, BTN_SIZE, overButton(note, 0, mouseX, mouseY), 0xFFFF5555, 0x55FF0000);
+            ClientRenderBox.drawBtn(graphics, font, "✕", buttonX(note, 0), y + 2, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, Theme.PROBLEM);
             ClientRenderBox.drawColorCycleButton(graphics, buttonX(note, 1), y + 2, BTN_SIZE, BTN_SIZE, overButton(note, 1, mouseX, mouseY), color);
 
             if (note.content != null && !note.content.isEmpty()) {
                 int textY = y + headerH + 5;
                 for (FormattedCharSequence line : font.split(FormattedText.of(note.content), w - 12)) {
                     if (textY + 9 > y + h - 4) break;
-                    graphics.drawString(font, line, x + 6, textY, 0xFFE2E8F0, false);
+                    graphics.drawString(font, line, x + 6, textY, Theme.TEXT, false);
                     textY += 10;
                 }
             }
@@ -528,24 +529,14 @@ public final class ClientRender {
             for (CoreModelBox.Note note : graph.getStickyNotes()) {
                 if (!onHeader(note, canvasMouseX, canvasMouseY)) continue;
                 if (overButton(note, 0, canvasMouseX, canvasMouseY)) {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.literal("§c✕ ").append(Component.translatable("gui.gtcalcboard.note.tooltip_delete")), mouseX, mouseY);
+                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.note.tooltip_delete"), mouseX, mouseY);
                     return;
                 }
                 if (overButton(note, 1, canvasMouseX, canvasMouseY)) {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.literal("§e✦ ").append(Component.translatable("gui.gtcalcboard.frame.tooltip_color")), mouseX, mouseY);
+                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.frame.tooltip_color"), mouseX, mouseY);
                     return;
                 }
             }
-        }
-
-        static void drawIconButton(GuiGraphics graphics, Font font, String icon, int bx, int by, int bw, int bh, boolean hover, int textCol, int hoverBg) {
-            graphics.fill(bx, by, bx + bw, by + bh, hover ? (hoverBg != 0 ? hoverBg : 0x66FFFFFF) : 0x33000000);
-            graphics.renderOutline(bx, by, bw, bh, hover ? 0xFFFFFFFF : 0x55FFFFFF);
-            graphics.drawString(font, icon, bx + (bw - font.width(icon)) / 2, by + (bh - 8) / 2, textCol, false);
-        }
-
-        private static boolean isMouseOver(double mx, double my, int x, int y, int w, int h) {
-            return mx >= x && mx <= x + w && my >= y && my <= y + h;
         }
 
         public static NoteAction getClickedAction(CoreModelBox.Note note, double mouseX, double mouseY) {
@@ -623,25 +614,25 @@ public final class ClientRender {
             int x = (canvasLeft + width - w) / 2;
             int y = height / 2;
             String title = Component.translatable("gui.gtcalcboard.empty.title").getString();
-            graphics.drawString(font, title, x + (w - font.width(title)) / 2, y - 16, ClientGui.Theme.MUTED, false);
+            graphics.drawString(font, title, x + (w - font.width(title)) / 2, y - 16, Theme.MUTED, false);
             int hovered = emptyStartRowAt(font, canvasLeft, width, height, mouseX, mouseY);
             for (int i = 0; i < EMPTY_START_KEYS.length; i++) {
                 int rowY = y + i * EMPTY_ROW_H;
-                graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, i == hovered ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.PANEL);
-                graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, i == hovered ? ClientGui.Theme.HOVER_LINE : ClientGui.Theme.LINE);
+                graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, i == hovered ? Theme.ROW_HOVER : Theme.PANEL);
+                graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, i == hovered ? Theme.HOVER_LINE : Theme.LINE);
                 graphics.drawString(font, Component.translatable(EMPTY_START_KEYS[i]), x + 10, rowY + 4,
-                        i == hovered ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+                        i == hovered ? Theme.TEXT : Theme.MUTED, false);
             }
         }
 
         static void renderQuickAddMarker(GuiGraphics graphics, Font font, double qx, double qy, double canvasMouseX, double canvasMouseY,
                                          ClientGuiCanvas.QuickAdd markerHandler, CoreModelGraph graph) {
-            graphics.fill((int) (qx - 47), (int) (qy - 13), (int) (qx + 48), (int) (qy + 13), 0xDD0F172A);
-            graphics.renderOutline((int) (qx - 47), (int) (qy - 13), 95, 26, 0x88334155);
-            hudButton(graphics, font, qx - 44, qy - 10, canvasMouseX, canvasMouseY, "?", 0xEE10B981, 0xBB059669, 0xFF6EE7B7, 0xCC10B981);
-            hudButton(graphics, font, qx - 21, qy - 10, canvasMouseX, canvasMouseY, "↔", 0xEE0284C7, 0xBB0369A1, 0xFF7DD3FC, 0xCC0284C7);
-            hudButton(graphics, font, qx + 2, qy - 10, canvasMouseX, canvasMouseY, "▦", 0xEE8B5CF6, 0xBB6D28D9, 0xFFC4B5FD, 0xCC7C3AED);
-            hudButton(graphics, font, qx + 25, qy - 10, canvasMouseX, canvasMouseY, "▪", 0xEEF59E0B, 0xBBB45309, 0xFFFDE68A, 0xCCD97706);
+            graphics.fill((int) (qx - 47), (int) (qy - 13), (int) (qx + 48), (int) (qy + 13), Theme.PANEL);
+            graphics.renderOutline((int) (qx - 47), (int) (qy - 13), 95, 26, Theme.LINE);
+            hudButton(graphics, font, qx - 44, qy - 10, canvasMouseX, canvasMouseY, "?", Theme.TEXT);
+            hudButton(graphics, font, qx - 21, qy - 10, canvasMouseX, canvasMouseY, "↔", Theme.TEXT);
+            hudButton(graphics, font, qx + 2, qy - 10, canvasMouseX, canvasMouseY, "▦", Theme.TEXT);
+            hudButton(graphics, font, qx + 25, qy - 10, canvasMouseX, canvasMouseY, "▪", Theme.TEXT);
 
             // Flyout above the ↔ button when the marker came from a dragged wire.
             if (markerHandler == null || !markerHandler.hasQuickAddWireContext()) return;
@@ -656,31 +647,17 @@ public final class ClientRender {
             boolean twoButtons = stats != null && Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) > 0.0001;
 
             int top = twoButtons ? 60 : 36;
-            graphics.fill((int) (qx - 23), (int) (qy - top), (int) (qx + 1), (int) (qy - 11), 0xDD0F172A);
-            graphics.renderOutline((int) (qx - 23), (int) (qy - top), 24, top - 11, 0x88334155);
+            graphics.fill((int) (qx - 23), (int) (qy - top), (int) (qx + 1), (int) (qy - 11), Theme.PANEL);
+            graphics.renderOutline((int) (qx - 23), (int) (qy - top), 24, top - 11, Theme.LINE);
             double lowerY = qy - 34;
-            double mainY = twoButtons ? qy - 58 : lowerY;
             if (twoButtons) {
-                if (isInput) {
-                    hudButton(graphics, font, qx - 21, lowerY, canvasMouseX, canvasMouseY, "↑", 0xEE059669, 0xBB10B981, 0xFF6EE7B7, 0xCC10B981);
-                } else {
-                    hudButton(graphics, font, qx - 21, lowerY, canvasMouseX, canvasMouseY, "↓", 0xEEEA580C, 0xBBF97316, 0xFFFDBA74, 0xCCF97316);
-                }
+                hudButton(graphics, font, qx - 21, lowerY, canvasMouseX, canvasMouseY, isInput ? "↑" : "↓", isInput ? Theme.INPUT : Theme.OUTPUT);
             }
-            if (isInput) {
-                hudButton(graphics, font, qx - 21, mainY, canvasMouseX, canvasMouseY, "∞", 0xEE0369A1, 0xBB0284C7, 0xFF7DD3FC, 0xCC0284C7);
-            } else {
-                hudButton(graphics, font, qx - 21, mainY, canvasMouseX, canvasMouseY, "✕", 0xEE9333EA, 0xBBA855F7, 0xFFD8B4FE, 0xCCA855F7);
-            }
+            hudButton(graphics, font, qx - 21, twoButtons ? qy - 58 : lowerY, canvasMouseX, canvasMouseY, isInput ? "∞" : "✕", isInput ? Theme.INPUT : Theme.VOIDED);
         }
 
-        private static void hudButton(GuiGraphics graphics, Font font, double bx, double by, double mx, double my, String icon, int hoverBg, int baseBg, int hoverBorder, int baseBorder) {
-            boolean hover = mx >= bx && mx <= bx + 20 && my >= by && my <= by + 20;
-            int x = (int) bx;
-            int y = (int) by;
-            graphics.fill(x, y, x + 20, y + 20, hover ? hoverBg : baseBg);
-            graphics.renderOutline(x, y, 20, 20, hover ? hoverBorder : baseBorder);
-            graphics.drawString(font, icon, (int) (x + 10 - font.width(icon) / 2.0f), y + 6, 0xFFFFFFFF, false);
+        private static void hudButton(GuiGraphics graphics, Font font, double bx, double by, double mx, double my, String icon, int color) {
+            ClientRenderBox.drawBtn(graphics, font, icon, (int) bx, (int) by, 20, 20, mx, my, color, color);
         }
 
         private record LoadingTask(String title, int percent, boolean indeterminate, String statusText, String subtitle) {}
@@ -722,34 +699,29 @@ public final class ClientRender {
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 450);
 
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xF0101520);
-            graphics.renderOutline(cardX, cardY, cardW, cardH, 0xFF35445E);
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + 20, 0xEE182232);
-            graphics.fill(cardX, cardY + 19, cardX + cardW, cardY + 20, 0xFF2A364D);
-            graphics.drawString(font, "§e⏳ " + Component.translatable("gui.gtcalcboard.status.loading_header").getString(), cardX + 8, cardY + 6, 0xFFFFFFFF, false);
+            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, Theme.PANEL);
+            graphics.fill(cardX, cardY, cardX + cardW, cardY + 20, Theme.BAR);
+            graphics.fill(cardX, cardY + 19, cardX + cardW, cardY + 20, Theme.LINE);
+            graphics.renderOutline(cardX, cardY, cardW, cardH, Theme.LINE);
+            graphics.drawString(font, Component.translatable("gui.gtcalcboard.status.loading_header"), cardX + 8, cardY + 6, Theme.TEXT, false);
 
             int curY = cardY + 24;
             int barX = cardX + 10;
             int barW = cardW - 20;
             for (LoadingTask task : tasks) {
-                graphics.drawString(font, "§f" + task.title, cardX + 10, curY, 0xFFE0E0E0, false);
-                String status = "§7" + task.statusText;
-                graphics.drawString(font, status, cardX + cardW - 10 - font.width(status), curY, 0xFFAAAAAA, false);
-                if (task.subtitle != null && !task.subtitle.isEmpty()) {
-                    graphics.drawString(font, font.plainSubstrByWidth("§8" + task.subtitle, cardW - 20), cardX + 10, curY + 10, 0xFF888888, false);
-                }
+                graphics.drawString(font, task.title, cardX + 10, curY, Theme.TEXT, false);
+                graphics.drawString(font, task.statusText, cardX + cardW - 10 - font.width(task.statusText), curY, Theme.MUTED, false);
+                graphics.drawString(font, font.plainSubstrByWidth(task.subtitle, cardW - 20), cardX + 10, curY + 10, Theme.FAINT, false);
 
                 int barY = curY + 22;
-                graphics.fill(barX, barY, barX + barW, barY + 3, 0xFF222733);
-                graphics.renderOutline(barX, barY, barW, 3, 0xFF3D4659);
+                graphics.fill(barX, barY, barX + barW, barY + 3, Theme.CARD_LINE);
+                int fillX = barX;
+                int fillW = (int) (barW * Math.max(0.05f, Math.min(1.0f, task.percent / 100.0f)));
                 if (task.indeterminate) {
-                    float pos = (System.currentTimeMillis() % 1500) / 1500.0f;
-                    int segX = barX + (int) (pos * (barW - 45));
-                    graphics.fill(segX, barY, segX + 45, barY + 3, 0xFF4A90E2);
-                } else {
-                    int fillW = (int) (barW * Math.max(0.05f, Math.min(1.0f, task.percent / 100.0f)));
-                    graphics.fill(barX, barY, barX + fillW, barY + 3, 0xFF4A90E2);
+                    fillW = 45;
+                    fillX += (int) ((System.currentTimeMillis() % 1500) / 1500.0f * (barW - fillW));
                 }
+                graphics.fill(fillX, barY, fillX + fillW, barY + 3, Theme.POWER);
                 curY += rowH;
             }
 
@@ -906,19 +878,19 @@ public final class ClientRender {
                 float satRatio = calculateSaturationRatio(graph, toNode, edge.inputIndex());
                 CoreModelRecipe.Stack carried = edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.outputs.size()
                         ? fromNode.outputs.get(edge.outputIndex()) : null;
-                int base = carried != null && carried.isFluid() ? ClientGui.Theme.WIRE_FLUID : ClientGui.Theme.WIRE_ITEM;
+                int base = carried != null && carried.isFluid() ? Theme.WIRE_FLUID : Theme.WIRE_ITEM;
                 boolean hovered = edge.equals(hoveredEdge);
                 int color;
                 float thickness = 1.5f;
                 if (hovered) {
-                    color = ClientGui.Theme.TEXT;
+                    color = Theme.TEXT;
                     thickness = 2.0f;
                 } else if (!exporting && ClientTutorial.INSTANCE.isWireGlowing(fromNode.id, toNode.id)) {
-                    color = ClientTutorial.getGlowBorderColor(ClientGui.Theme.POWER);
+                    color = ClientTutorial.getGlowBorderColor(Theme.POWER);
                     thickness = 3.0f;
                 } else {
                     // Under-supplied wires shade towards red.
-                    color = ClientGui.Colors.getInterpolatedWireColor(ClientGui.Theme.PROBLEM, base, satRatio);
+                    color = ClientGui.Colors.getInterpolatedWireColor(Theme.PROBLEM, base, satRatio);
                 }
                 Connections.addBezierToBatch(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), color, thickness);
                 if ((showRates || hovered) && carried != null) {
@@ -963,8 +935,8 @@ public final class ClientRender {
                     int tw = font.width(label.text());
                     int lx = Math.round(label.x() - tw / 2.0f);
                     int ly = Math.round(label.y() - 4);
-                    graphics.fill(lx - 3, ly - 2, lx + tw + 3, ly + 10, ClientGui.Theme.CANVAS);
-                    graphics.drawString(font, label.text(), lx, ly, label.hovered() ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+                    graphics.fill(lx - 3, ly - 2, lx + tw + 3, ly + 10, Theme.CANVAS);
+                    graphics.drawString(font, label.text(), lx, ly, label.hovered() ? Theme.TEXT : Theme.MUTED, false);
                 }
             }
 
@@ -977,9 +949,9 @@ public final class ClientRender {
                     String text = "P" + b.priority();
                     int tw = font.width(text);
                     int halfW = tw / 2;
-                    graphics.fill(-halfW - 3, -6, halfW + 3, 6, ClientGui.Theme.CANVAS);
-                    graphics.renderOutline(-halfW - 3, -6, tw + 6, 12, ClientGui.Theme.SELECTED);
-                    graphics.drawString(font, text, -halfW, -4, ClientGui.Theme.SELECTED, false);
+                    graphics.fill(-halfW - 3, -6, halfW + 3, 6, Theme.CANVAS);
+                    graphics.renderOutline(-halfW - 3, -6, tw + 6, 12, Theme.SELECTED);
+                    graphics.drawString(font, text, -halfW, -4, Theme.SELECTED, false);
                     graphics.pose().popPose();
                 }
             }
@@ -1003,12 +975,12 @@ public final class ClientRender {
                 for (ClientGui.PortRef p : screen.selectionModel.selectedPorts) {
                     CoreModelNode pNode = graph.findNodeById(p.nodeId());
                     if (pNode != null) {
-                        addDragWire(screen, graph, pNode, p.portIndex(), p.isInput(), canvasMouseX, canvasMouseY, 0xFF38BDF8, 2.5f);
+                        addDragWire(screen, graph, pNode, p.portIndex(), p.isInput(), canvasMouseX, canvasMouseY, Theme.SELECTED, 2.5f);
                     }
                 }
                 return;
             }
-            int color = Screen.hasShiftDown() ? 0xFFFFD700 : ClientGui.Theme.SELECTED;
+            int color = Screen.hasShiftDown() ? Theme.POWER : Theme.SELECTED;
             addDragWire(screen, graph, wireStart.node, portIdx, isInput, canvasMouseX, canvasMouseY, color, 3.0f);
         }
 
@@ -1166,7 +1138,7 @@ public final class ClientRender {
                 graphics.pose().pushPose();
                 graphics.pose().translate(pos[0] + 5.0f, pos[1] - 4.0f, 0.0f);
                 graphics.pose().scale(0.6f, 0.6f, 1.0f);
-                graphics.drawString(font, badgeTexts.get(i), 0, 0, 0xFFFFD700, true);
+                graphics.drawString(font, badgeTexts.get(i), 0, 0, Theme.TEXT, true);
                 graphics.pose().popPose();
             }
         }
@@ -1178,26 +1150,14 @@ public final class ClientRender {
             return baseTime < ratio ? baseTime / ratio : 1.0f;
         }
 
-        /** White, or red to amber to blue as the wire gets fully fed. */
+        /** TEXT, or from PROBLEM to POWER as the wire gets fully fed. */
         private static void computePulseRgb(float ratio, CoreModelTypes.WireAnimation mode, float[] outRgb) {
-            if (mode != CoreModelTypes.WireAnimation.RATE_MODULATED) {
-                outRgb[0] = 1.0f;
-                outRgb[1] = 1.0f;
-                outRgb[2] = 1.0f;
-            } else if (ratio >= 1.0f) {
-                outRgb[0] = 0.22f;
-                outRgb[1] = 0.74f;
-                outRgb[2] = 0.97f;
-            } else if (ratio >= 0.5f) {
-                float t = (ratio - 0.5f) / 0.5f;
-                outRgb[0] = 0.96f + t * (0.22f - 0.96f);
-                outRgb[1] = 0.62f + t * (0.74f - 0.62f);
-                outRgb[2] = 0.04f + t * (0.97f - 0.04f);
-            } else {
-                float t = Math.max(0.0f, ratio / 0.5f);
-                outRgb[0] = 0.94f + t * (0.96f - 0.94f);
-                outRgb[1] = 0.27f + t * (0.62f - 0.27f);
-                outRgb[2] = 0.27f + t * (0.04f - 0.27f);
+            boolean byRate = mode == CoreModelTypes.WireAnimation.RATE_MODULATED;
+            float t = byRate ? Math.max(0.0f, Math.min(1.0f, ratio)) : 1.0f;
+            int full = byRate ? Theme.POWER : Theme.TEXT;
+            for (int i = 0; i < 3; i++) {
+                int shift = 16 - 8 * i;
+                outRgb[i] = (((Theme.PROBLEM >> shift) & 0xFF) * (1.0f - t) + ((full >> shift) & 0xFF) * t) / 255.0f;
             }
         }
 

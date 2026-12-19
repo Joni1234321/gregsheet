@@ -366,7 +366,7 @@ public class ClientGuiInput {
             }
             screen.markSummaryDirty();
             screen.wireRenderer.markDirty();
-            ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable("message.gtcalcboard.disconnect_wire")));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.disconnect_wire"));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.2F));
             return true;
         }

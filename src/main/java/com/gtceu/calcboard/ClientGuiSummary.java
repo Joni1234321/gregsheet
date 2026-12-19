@@ -10,6 +10,8 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.*;
 import com.gtceu.calcboard.ClientGui.Theme;
+import com.gtceu.calcboard.ClientRenderTooltips.Tip;
+import static com.gtceu.calcboard.ClientDialog.text;
 
 /**
  * The Overview tab of the left dock ({@link ClientGuiDock}): the page's power, inputs, outputs,
@@ -260,71 +262,58 @@ public class ClientGuiSummary {
     }
 
     public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        List<Component> tooltip = new ArrayList<>();
+        Tip tip = new Tip();
         if (hoveredPower && lastSummary != null) {
-            tooltip.add(Component.literal("§6⚡ " + Component.translatable("gui.gtcalcboard.power_summary").getString()));
+            tip.line(text("gui.gtcalcboard.power_summary"));
             int selCount = screen.selectionModel.selectedNodeIds.size();
-            if (selCount > 0) {
-                tooltip.add(Component.literal("§bℹ " + Component.translatable("gui.gtcalcboard.tooltip.selection_summary_hint", selCount).getString()));
-            }
+            if (selCount > 0) tip.line(text("gui.gtcalcboard.tooltip.selection_summary_hint", selCount));
             var tier = lastSummary.highestVoltageTier();
             if (tier == null) tier = CoreModelTypes.Voltage.LV;
             for (boolean peak : new boolean[]{false, true}) {
                 double eut = peak ? lastSummary.peakEUt() : lastSummary.totalEUt();
-                double amps = Math.abs(eut) / (double) tier.voltage;
-                tooltip.add(Component.literal("§e" + powerLabel(eut, peak)));
-                tooltip.add(Component.literal(String.format(Locale.ROOT, "  §7EU/t: §f%,.2f EU/t §7| Current: §f%,.4fA %s", eut, amps, tier.name)));
+                tip.value(powerLabel(eut, peak), Theme.TEXT, String.format(Locale.ROOT, "%,.2f EU/t", eut),
+                        String.format(Locale.ROOT, " (%,.4fA %s)", Math.abs(eut) / (double) tier.voltage, tier.name));
             }
-            tooltip.add(Component.literal("§8" + Component.translatable("gui.gtcalcboard.tooltip.power_mode_hint").getString()));
+            tip.hint(text("gui.gtcalcboard.tooltip.power_mode_hint"));
         } else if (hoveredStress && lastSummary != null) {
-            tooltip.add(Component.literal("§6⚙ " + Component.translatable("gui.gtcalcboard.total_stress").getString()));
             double totSU = lastSummary.totalSU();
             String amount = String.format(Locale.ROOT, "%,.0f", Math.abs(totSU));
+            tip.line(text("gui.gtcalcboard.total_stress"));
             if (totSU >= 0) {
-                tooltip.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.summary.capacity_surplus", amount)));
+                tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount));
             } else {
-                tooltip.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.summary.stress_deficit", amount)));
-                tooltip.add(Component.literal("§4⚠ " + Component.translatable("gui.gtcalcboard.tooltip.overstressed").getString()));
+                tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.stress_deficit", amount));
+                tip.line(Theme.PROBLEM, "⚠ " + text("gui.gtcalcboard.tooltip.overstressed"));
             }
-        } else if (hoveredFusion && lastSummary != null && lastSummary.totalFusionStartupEU() > 0) {
-            tooltip.add(Component.literal("§d⚛ " + Component.translatable("gui.gtcalcboard.fusion_start_buffer_title").getString()));
-            tooltip.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.badge.required_ignition_energy", String.format(Locale.ROOT, "§e%,d", lastSummary.totalFusionStartupEU()))));
-            tooltip.add(Component.literal(String.format(Locale.ROOT, "§7Formatted: §f%s EU", CoreUtil.Numbers.formatCompactNumber(lastSummary.totalFusionStartupEU()))));
-            tooltip.add(Component.literal("§8§m------------------------"));
-            tooltip.add(Component.literal("§b" + Component.translatable("gui.gtcalcboard.fusion_breakdown_title").getString()));
-            String unit = Component.translatable("gui.gtcalcboard.machine_unit").getString();
-            lastSummary.fusionTierCounts().forEach((fTier, count) -> tooltip.add(Component.literal(String.format(Locale.ROOT, "§7• Fusion Mk%d: §f%d%s §7(%s EU)",
-                    fTier, count, unit, CoreUtil.Numbers.formatCompactNumber(lastSummary.fusionTierStartupEU().getOrDefault(fTier, 0L))))));
-            tooltip.add(Component.literal("§8§m------------------------"));
-            tooltip.add(Component.literal("§e" + Component.translatable("gui.gtcalcboard.fusion_start_buffer_desc").getString()));
+        } else if (hoveredFusion && lastSummary != null) {
+            tip.line(text("gui.gtcalcboard.fusion_start_buffer_title"));
+            tip.line(text("gui.gtcalcboard.badge.required_ignition_energy", String.format(Locale.ROOT, "%,d", lastSummary.totalFusionStartupEU())));
+            tip.line(Theme.TEXT, text("gui.gtcalcboard.fusion_breakdown_title"));
+            lastSummary.fusionTierCounts().forEach((fTier, count) -> tip.value("Fusion Mk" + fTier, Theme.TEXT, "×" + count,
+                    " (" + CoreUtil.Numbers.formatCompactNumber(lastSummary.fusionTierStartupEU().getOrDefault(fTier, 0L)) + " EU)"));
+            tip.hint(text("gui.gtcalcboard.fusion_start_buffer_desc"));
         } else if (hoveredActionStack != null) {
-            tooltip.add(Component.translatable(hoveredActionIsRestore ? "gui.gtcalcboard.tooltip.unmark_void" : "gui.gtcalcboard.tooltip.mark_as_void"));
+            tip.line(text(hoveredActionIsRestore ? "gui.gtcalcboard.tooltip.unmark_void" : "gui.gtcalcboard.tooltip.mark_as_void"));
         } else if (hoveredProblem != null) {
             Problem p = hoveredProblem;
-            tooltip.add(Component.literal(p.node().getMachineDisplayName()));
+            tip.line(p.node().getMachineDisplayName());
             if (p.stack() != null) {
-                tooltip.add(Component.literal("§c").append(Component.translatable("gui.gtcalcboard.summary.problem_short", p.percent(), p.stack().getDisplayName())));
+                tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.problem_short", p.percent(), p.stack().getDisplayName()));
             } else if (p.warnings().isEmpty()) {
-                tooltip.add(Component.literal("§c").append(Component.translatable("gui.gtcalcboard.node_warning.inactive")));
+                tip.problems(List.of());
             }
-            for (Component w : p.warnings()) tooltip.add(Component.literal("§c").append(w));
-            tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.summary.click_show")));
+            for (Component w : p.warnings()) tip.line(Theme.PROBLEM, w.getString());
+            tip.hint(text("gui.gtcalcboard.summary.click_show"));
         } else if (hoveredMachineName != null) {
-            tooltip.add(Component.literal(hoveredMachineName));
-            tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.summary.click_select")));
+            tip.line(hoveredMachineName).hint(text("gui.gtcalcboard.summary.click_select"));
         } else if (hoveredStack != null) {
-            tooltip.add(Component.literal(hoveredStack.getDisplayName()));
-            String rate = (hoveredRate > 0 ? "+" : "") + ClientGuiFormat.formatExactRate(hoveredRate, hoveredStack);
-            tooltip.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.summary.rate", "§f" + rate)));
-            tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.summary.click_show")));
-            if (!hoveredStackIsVoid) {
-                tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.dialog.batch_run.summary_hint")));
-            }
-            tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.tooltip.recipes_uses")));
-        } else {
-            return;
+            tip.line(hoveredStack.getDisplayName());
+            tip.line(text("gui.gtcalcboard.summary.rate", (hoveredRate > 0 ? "+" : "") + ClientGuiFormat.formatExactRate(hoveredRate, hoveredStack)));
+            tip.hint(text("gui.gtcalcboard.summary.click_show"));
+            if (!hoveredStackIsVoid) tip.hint(text("gui.gtcalcboard.dialog.batch_run.summary_hint"));
+            tip.hint(text("gui.gtcalcboard.tooltip.recipes_uses"));
         }
-        ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY);
+        ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY);
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
@@ -353,7 +342,7 @@ public class ClientGuiSummary {
         if (hoveredPower && button == 0) {
             var newMode = CoreStorage.getInstance().cyclePowerDisplayMode();
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
-            ClientGuiWidgets.Notice.show(Component.literal("§e⚡ ").append(Component.translatable("message.gtcalcboard.power_mode_changed", newMode.getDisplayName())));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.power_mode_changed", newMode.getDisplayName()));
             return true;
         }
 

@@ -90,8 +90,7 @@ public final class ClientGuiHotkeys {
             boolean snap = !CoreStorage.getInstance().isGridSnapEnabled();
             CoreStorage.getInstance().setGridSnapEnabled(snap);
             CoreStorage.getInstance().saveForCurrentContext();
-            ClientGuiWidgets.Notice.show(Component.literal(snap ? "§a▦ " : "§7▦ ")
-                    .append(Component.translatable("gui.gtcalcboard.toolbar.grid_snap"))
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap")
                     .append(": " + (snap ? "ON" : "OFF")));
             playClick();
             return true;
@@ -151,15 +150,15 @@ public final class ClientGuiHotkeys {
                 ClientGuiFormat.setActiveFluidUnitMode(next);
                 CoreStorage.getInstance().setFluidUnitMode(next);
                 CoreStorage.getInstance().saveForCurrentContext();
-                ClientGuiWidgets.Notice.show(Component.literal("§b~ ").append(Component.translatable(
-                        "gui.gtcalcboard.toast.fluid_unit_changed", Component.translatable(next.translationKey).getString())));
+                ClientGuiWidgets.Notice.show(Component.translatable(
+                        "gui.gtcalcboard.toast.fluid_unit_changed", Component.translatable(next.translationKey).getString()));
             } else {
                 CoreModelTypes.RateUnit next = ClientGuiFormat.getActiveTimeUnit().next();
                 ClientGuiFormat.setActiveTimeUnit(next);
                 CoreStorage.getInstance().setTimeUnit(next);
                 CoreStorage.getInstance().saveForCurrentContext();
-                ClientGuiWidgets.Notice.show(Component.literal("§e⏱ ").append(Component.translatable(
-                        "gui.gtcalcboard.toast.time_unit_changed", next.suffix, Component.translatable(next.translationKey).getString())));
+                ClientGuiWidgets.Notice.show(Component.translatable(
+                        "gui.gtcalcboard.toast.time_unit_changed", next.suffix, Component.translatable(next.translationKey).getString()));
                 ClientTutorial.INSTANCE.onRateUnitToggled();
             }
             playClick();
@@ -232,8 +231,8 @@ public final class ClientGuiHotkeys {
                 CoreStorage.getInstance().toggleDebugInfo();
                 CoreStorage.getInstance().saveForCurrentContext();
                 boolean enabled = CoreStorage.getInstance().isShowDebugInfo();
-                ClientGuiWidgets.Notice.show(Component.literal(enabled ? "§a⚙ " : "§7⚙ ").append(Component.translatable(
-                        enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled")));
+                ClientGuiWidgets.Notice.show(Component.translatable(
+                        enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled"));
                 playClick();
             }
             default -> {

@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.common.MinecraftForge;
+import com.gtceu.calcboard.ClientGui.Theme;
 
 /**
  * The tutorial: the step-by-step basic tutorial, the fast track and the academy chapters
@@ -584,15 +585,15 @@ public class ClientTutorial {
         return (firstOutput && nodeId.equals(sourceId)) || (firstInput && nodeId.equals(turbineNodeId));
     }
 
-    /** Pulsing border colour for highlighted buttons, between green and cyan. */
+    /** Pulsing border colour for highlighted buttons, between POWER and TEXT. */
     public static int getGlowBorderColor(int defaultBorder) {
         float f = glowFactor();
-        return 0xFF000000 | (lerp(0xEE, 0xFF, f) << 8) | lerp(0x76, 0xFF, f);
+        int a = Theme.POWER, b = Theme.TEXT;
+        return Theme.alpha((lerp((a >> 16) & 0xFF, (b >> 16) & 0xFF, f) << 16) | (lerp((a >> 8) & 0xFF, (b >> 8) & 0xFF, f) << 8) | lerp(a & 0xFF, b & 0xFF, f), 0xFF);
     }
 
     public static int getGlowBgColor(int defaultBg) {
-        float f = glowFactor();
-        return 0xFF000000 | (lerp(0x1C, 0x3A, f) << 16) | (lerp(0x35, 0x6A, f) << 8) | lerp(0x24, 0x4E, f);
+        return Theme.alpha(Theme.POWER, lerp(0x30, 0x60, glowFactor()));
     }
 
     private static float glowFactor() {
@@ -745,44 +746,32 @@ public class ClientTutorial {
         private static final int TOAST_WIDTH = 300;
         private static final int TOAST_HEIGHT = 48;
 
-        public static void render(GuiGraphics graphics, Font font, int screenW, int screenH, int mouseX, int mouseY) {
+        private static final ClientDialog.Kit KIT = new ClientDialog.Kit();
+
+        public static void render(GuiGraphics graphics, ClientGuiScreen screen, int mouseX, int mouseY) {
             Nudge nudge = Nudges.INSTANCE.getActiveNudge();
             if (nudge == null) return;
 
-            int x = screenW - TOAST_WIDTH - 16;
-            int y = screenH - TOAST_HEIGHT - 16;
-            boolean closeHover = mouseX >= x + TOAST_WIDTH - 16 && mouseX <= x + TOAST_WIDTH - 4 && mouseY >= y + 4 && mouseY <= y + 16;
-            boolean bodyHover = !closeHover && mouseX >= x && mouseX <= x + TOAST_WIDTH && mouseY >= y && mouseY <= y + TOAST_HEIGHT;
+            int x = screen.width - TOAST_WIDTH - 16;
+            int y = screen.height - TOAST_HEIGHT - 16;
+            ClientDialog.Kit k = KIT.begin(graphics, mouseX, mouseY);
+            boolean hover = k.hit(x, y, TOAST_WIDTH, TOAST_HEIGHT, () -> {
+                Nudges.INSTANCE.dismissActiveNudge();
+                ClientTutorial.INSTANCE.startChapter(screen, nudge.chapterId());
+            });
+            k.box(x, y, TOAST_WIDTH, TOAST_HEIGHT, Theme.PANEL, hover ? Theme.HOVER_LINE : Theme.CARD_LINE);
+            k.text(ClientDialog.text("gui.gtcalcboard.nudge.tip_tag"), x + 8, y + 6, Theme.TEXT);
+            k.textRight(nudge.shortcut(), x + TOAST_WIDTH - 22, y + 6, Theme.FAINT);
+            k.closeBox(x + TOAST_WIDTH - 18, y + 3, Nudges.INSTANCE::dismissActiveNudge);
 
-            graphics.fill(x, y, x + TOAST_WIDTH, y + TOAST_HEIGHT, 0xF2161C26);
-            graphics.renderOutline(x, y, TOAST_WIDTH, TOAST_HEIGHT, bodyHover ? 0xFF38BDF8 : 0xFF00E676);
-            graphics.renderOutline(x + 1, y + 1, TOAST_WIDTH - 2, TOAST_HEIGHT - 2, bodyHover ? 0x6638BDF8 : 0x4400E676);
-            graphics.drawString(font, "💡 " + Component.translatable("gui.gtcalcboard.nudge.tip_tag").getString(), x + 8, y + 6, 0xFFFFEE55, false);
-
-            String badge = "[" + nudge.shortcut() + "]";
-            graphics.drawString(font, badge, x + TOAST_WIDTH - font.width(badge) - 20, y + 6, 0xFF38BDF8, false);
-            if (closeHover) ClientGui.Theme.hoverBox(graphics, x + TOAST_WIDTH - 17, y + 3, 14, 14);
-            graphics.drawString(font, "✕", x + TOAST_WIDTH - 14, y + 6, closeHover ? 0xFFFFFFFF : 0xFF888888, false);
-
-            List<net.minecraft.util.FormattedCharSequence> lines = font.split(nudge.message(), TOAST_WIDTH - 16);
+            List<net.minecraft.util.FormattedCharSequence> lines = k.font.split(nudge.message(), TOAST_WIDTH - 16);
             for (int i = 0; i < Math.min(2, lines.size()); i++) {
-                graphics.drawString(font, lines.get(i), x + 8, y + 20 + i * 11, 0xFFDDDDDD, false);
+                graphics.drawString(k.font, lines.get(i), x + 8, y + 20 + i * 11, Theme.MUTED, false);
             }
         }
 
-        public static boolean mouseClicked(ClientGuiScreen screen, int screenW, int screenH, double mouseX, double mouseY, int button) {
-            if (button != 0) return false;
-            Nudge nudge = Nudges.INSTANCE.getActiveNudge();
-            if (nudge == null) return false;
-
-            int x = screenW - TOAST_WIDTH - 16;
-            int y = screenH - TOAST_HEIGHT - 16;
-            if (mouseX < x || mouseX > x + TOAST_WIDTH || mouseY < y || mouseY > y + TOAST_HEIGHT) return false;
-
-            boolean closeClick = mouseX >= x + TOAST_WIDTH - 20 && mouseY <= y + 18;
-            Nudges.INSTANCE.dismissActiveNudge();
-            if (!closeClick) ClientTutorial.INSTANCE.startChapter(screen, nudge.chapterId());
-            return true;
+        public static boolean mouseClicked(double mouseX, double mouseY, int button) {
+            return button == 0 && Nudges.INSTANCE.getActiveNudge() != null && KIT.click(mouseX, mouseY);
         }
     }
 

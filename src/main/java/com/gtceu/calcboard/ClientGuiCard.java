@@ -450,10 +450,10 @@ public class ClientGuiCard {
 
             if (nowBase) {
                 ClientTutorial.INSTANCE.onAnchorConfigured();
-                ClientGuiWidgets.Notice.show(Component.literal("§6⌖ ").append(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node))));
+                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node)));
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             } else {
-                ClientGuiWidgets.Notice.show(Component.literal("§7").append(Component.translatable("message.gtcalcboard.base_cleared")));
+                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_cleared"));
             }
             return true;
         }

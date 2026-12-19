@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.*;
+import com.gtceu.calcboard.ClientGui.Theme;
 
 public final class ClientGuiCanvas {
     private ClientGuiCanvas() {}
@@ -19,28 +20,29 @@ public final class ClientGuiCanvas {
         private int menuY = 0;
         private int menuW = 160;
         private final List<Item> items = new ArrayList<>();
+        private final ClientDialog.Kit kit = new ClientDialog.Kit();
 
         public ContextMenu(ClientGuiScreen screen) {
             this.screen = screen;
         }
 
         /** A menu row. A null labelKey draws a dividing line. */
-        private record Item(String labelKey, String icon, String shortcut, Runnable action, boolean danger) {
+        private record Item(String labelKey, String shortcut, Runnable action, boolean danger) {
             int height() {
                 return labelKey == null ? 5 : 18;
             }
         }
 
-        private void add(String labelKey, String icon, String shortcut, Runnable action) {
-            items.add(new Item(labelKey, icon, shortcut, action, false));
+        private void add(String labelKey, String shortcut, Runnable action) {
+            items.add(new Item(labelKey, shortcut, action, false));
         }
 
-        private void addDanger(String labelKey, String icon, String shortcut, Runnable action) {
-            items.add(new Item(labelKey, icon, shortcut, action, true));
+        private void addDanger(String labelKey, String shortcut, Runnable action) {
+            items.add(new Item(labelKey, shortcut, action, true));
         }
 
         private void addSeparator() {
-            items.add(new Item(null, null, null, null, false));
+            items.add(new Item(null, null, null, false));
         }
 
         private void show(double screenX, double screenY) {
@@ -56,22 +58,22 @@ public final class ClientGuiCanvas {
 
         public void openForCanvas(double screenX, double screenY, double canvasX, double canvasY) {
             items.clear();
-            add("gui.gtcalcboard.menu.add_recipe", "+", "Space", () -> {
+            add("gui.gtcalcboard.menu.add_recipe", "Space", () -> {
                 if (screen.dialogManager.searchDialog != null) screen.dialogManager.searchDialog.openAt(canvasX, canvasY);
             });
-            add("gui.gtcalcboard.menu.paste", "📋", "Ctrl+V", () -> screen.pasteSelection(canvasX, canvasY));
-            add("gui.gtcalcboard.menu.add_sticky_note", "📝", "N", () -> screen.actionHandler.createNoteAt(canvasX, canvasY));
-            add("gui.gtcalcboard.menu.add_junction", "J", "J", () -> screen.actionHandler.addRerouteNodeAt(canvasX, canvasY));
+            add("gui.gtcalcboard.menu.paste", "Ctrl+V", () -> screen.pasteSelection(canvasX, canvasY));
+            add("gui.gtcalcboard.menu.add_sticky_note", "N", () -> screen.actionHandler.createNoteAt(canvasX, canvasY));
+            add("gui.gtcalcboard.menu.add_junction", "J", () -> screen.actionHandler.addRerouteNodeAt(canvasX, canvasY));
             if (screen.actionHandler.isModuleSubPage()) {
-                add("gui.gtcalcboard.menu.add_module_pins", "⇄", null, screen.actionHandler::addMissingModulePins);
+                add("gui.gtcalcboard.menu.add_module_pins", null, screen.actionHandler::addMissingModulePins);
             }
             addSeparator();
-            add("gui.gtcalcboard.menu.auto_connect", "↔", "Shift+C", () -> screen.toolbarWidget.actionHandler.performAutoConnect());
-            add("gui.gtcalcboard.menu.auto_ratio", "⚖", "Alt+R", () -> screen.toolbarWidget.actionHandler.performDefaultAutoRatio());
+            add("gui.gtcalcboard.menu.auto_connect", "Shift+C", () -> screen.toolbarWidget.actionHandler.performAutoConnect());
+            add("gui.gtcalcboard.menu.auto_ratio", "Alt+R", () -> screen.toolbarWidget.actionHandler.performDefaultAutoRatio());
             addSeparator();
-            add("gui.gtcalcboard.arrange", "▤", null, screen.actionHandler::arrangeBoard);
-            add("gui.gtcalcboard.menu.fit_view", "⌖", "Home", screen.actionHandler::fitToView);
-            add("gui.gtcalcboard.menu.page_settings", "⚙", "Alt+P", screen::openPageSettingsDialog);
+            add("gui.gtcalcboard.arrange", null, screen.actionHandler::arrangeBoard);
+            add("gui.gtcalcboard.menu.fit_view", "Home", screen.actionHandler::fitToView);
+            add("gui.gtcalcboard.menu.page_settings", "Alt+P", screen::openPageSettingsDialog);
             show(screenX, screenY);
         }
 
@@ -79,10 +81,10 @@ public final class ClientGuiCanvas {
             CoreModelNode node = widget.node;
             items.clear();
             if (node.isJunction()) {
-                add("gui.gtcalcboard.menu.configure_junction", "⚙", null, () -> screen.dialogManager.openJunctionSupplyDialog(node));
-                addInspect(widget, "ℹ");
+                add("gui.gtcalcboard.menu.configure_junction", null, () -> screen.dialogManager.openJunctionSupplyDialog(node));
+                addInspect(widget);
                 if (node.hasTargetBatch()) {
-                    add("gui.gtcalcboard.menu.reset_target_batch", "↺", null, () -> {
+                    add("gui.gtcalcboard.menu.reset_target_batch", null, () -> {
                         node.setTargetBatchAmount(0.0);
                         widget.invalidateCache();
                         widget.invalidateCache();
@@ -94,17 +96,17 @@ public final class ClientGuiCanvas {
                 addDuplicate(node);
                 addFlip(widget);
             } else if (node.isBoundaryPin()) {
-                add("gui.gtcalcboard.menu.rename_pin", "✎", null, () -> widget.nameEditor.startEditing());
-                addInspect(widget, "⚙");
+                add("gui.gtcalcboard.menu.rename_pin", null, () -> widget.nameEditor.startEditing());
+                addInspect(widget);
                 addFlip(widget);
                 addSeparator();
             } else {
                 if (node.isModule()) {
-                    add("gui.gtcalcboard.subpage.open_canvas", "📦", "Enter", () -> screen.openModuleSubPage(node));
+                    add("gui.gtcalcboard.subpage.open_canvas", "Enter", () -> screen.openModuleSubPage(node));
                 }
-                add("gui.gtcalcboard.menu.switch_recipe", "⟲", null, () -> screen.dialogManager.openRecipeSwitchDialog(node));
+                add("gui.gtcalcboard.menu.switch_recipe", null, () -> screen.dialogManager.openRecipeSwitchDialog(node));
                 addBaseAnchorToggle(node);
-                addInspect(widget, "⚙");
+                addInspect(widget);
                 addSeparator();
                 if (screen.getGraph() != null && CoreSolverEfficiency.findDampedLoopMetaForNode(screen.getGraph(), node) != null) {
                     addSteadyState(node.id);
@@ -112,30 +114,30 @@ public final class ClientGuiCanvas {
                 addDuplicate(node);
                 addFlip(widget);
             }
-            addDanger("gui.gtcalcboard.menu.delete_node", "✕", "Del", () -> screen.actionHandler.removeNode(widget));
+            addDanger("gui.gtcalcboard.menu.delete_node", "Del", () -> screen.actionHandler.removeNode(widget));
             show(screenX, screenY);
         }
 
-        private void addInspect(ClientGuiCard widget, String icon) {
-            add("gui.gtcalcboard.menu.inspect_node", icon, null, () -> {
+        private void addInspect(ClientGuiCard widget) {
+            add("gui.gtcalcboard.menu.inspect_node", null, () -> {
                 screen.selectNode(widget.node.id, false);
                 screen.nodeInspectorPanel.setTargetWidget(widget);
             });
         }
 
         private void addBaseAnchorToggle(CoreModelNode node) {
-            add("gui.gtcalcboard.menu.toggle_base_anchor", "⌖", null, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
+            add("gui.gtcalcboard.menu.toggle_base_anchor", null, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
         }
 
         private void addDuplicate(CoreModelNode node) {
-            add("gui.gtcalcboard.menu.duplicate_node", "⎘", "Ctrl+D", () -> {
+            add("gui.gtcalcboard.menu.duplicate_node", "Ctrl+D", () -> {
                 screen.selectNode(node.id, false);
                 screen.duplicateSelection();
             });
         }
 
         private void addFlip(ClientGuiCard widget) {
-            add("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> {
+            add("gui.gtcalcboard.menu.flip_node", "F", () -> {
                 CoreModelNode node = widget.node;
                 boolean oldFlipped = node.isFlipped;
                 node.isFlipped = !oldFlipped;
@@ -148,24 +150,24 @@ public final class ClientGuiCanvas {
 
         /** The steady-state item, followed by a dividing line. */
         private void addSteadyState(String nodeId) {
-            add("gui.gtcalcboard.menu.scale_steady_state", "🔄", "Shift+R-Click", () -> screen.actionHandler.scaleLoopToSteadyState(nodeId));
+            add("gui.gtcalcboard.menu.scale_steady_state", "Shift+R-Click", () -> screen.actionHandler.scaleLoopToSteadyState(nodeId));
             addSeparator();
         }
 
         public void openForSelection(double screenX, double screenY) {
             items.clear();
             if (screen.getEffectiveSelectedNodeIds().size() >= 2) {
-                add("gui.gtcalcboard.menu.auto_connect", "↔", "Shift+C", screen::performAutoConnectForSelection);
+                add("gui.gtcalcboard.menu.auto_connect", "Shift+C", screen::performAutoConnectForSelection);
             }
-            add("gui.gtcalcboard.menu.create_frame", "▤", "Ctrl+G", screen.actionHandler::createFrameFromSelection);
-            add("gui.gtcalcboard.menu.group_module", "📦", "Ctrl+Shift+G", screen.toolbarWidget.actionHandler::performGroupIntoModule);
-            add("gui.gtcalcboard.menu.shared_frame", "⧉", "Ctrl+Shift+S", screen.actionHandler::createSharedMachineFrameFromSelection);
+            add("gui.gtcalcboard.menu.create_frame", "Ctrl+G", screen.actionHandler::createFrameFromSelection);
+            add("gui.gtcalcboard.menu.group_module", "Ctrl+Shift+G", screen.toolbarWidget.actionHandler::performGroupIntoModule);
+            add("gui.gtcalcboard.menu.shared_frame", "Ctrl+Shift+S", screen.actionHandler::createSharedMachineFrameFromSelection);
             addSeparator();
-            add("gui.gtcalcboard.auto_ratio", "⚖", "Alt+R", screen.toolbarWidget.actionHandler::performAutoRatio);
+            add("gui.gtcalcboard.auto_ratio", "Alt+R", screen.toolbarWidget.actionHandler::performAutoRatio);
             addSeparator();
-            add("gui.gtcalcboard.menu.copy_selection", "📋", "Ctrl+C", screen::copySelection);
-            add("gui.gtcalcboard.menu.duplicate_selection", "⎘", "Ctrl+D", screen::duplicateSelection);
-            addDanger("gui.gtcalcboard.menu.delete_selection", "✕", "Del", screen::deleteSelection);
+            add("gui.gtcalcboard.menu.copy_selection", "Ctrl+C", screen::copySelection);
+            add("gui.gtcalcboard.menu.duplicate_selection", "Ctrl+D", screen::duplicateSelection);
+            addDanger("gui.gtcalcboard.menu.delete_selection", "Del", screen::deleteSelection);
             show(screenX, screenY);
         }
 
@@ -173,7 +175,7 @@ public final class ClientGuiCanvas {
             CoreModelNode node = widget.node;
             CoreModelGraph graph = screen.getGraph();
             items.clear();
-            add(isInput ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", "🔍", null,
+            add(isInput ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", null,
                     () -> openSearchFromSlot(widget, isInput, portIndex));
             addSeparator();
             CoreSolver.PortFlowStats portStats = isInput && graph != null ? graph.getInputPortStats(node, portIndex) : null;
@@ -181,25 +183,25 @@ public final class ClientGuiCanvas {
                 addSteadyState(node.id);
             }
             if (screen.actionHandler.isModuleSubPage() && !CoreSolverModules.BoundaryPins.hasPin(graph, node, isInput, portIndex)) {
-                add(isInput ? "gui.gtcalcboard.menu.make_module_input" : "gui.gtcalcboard.menu.make_module_output", "⇄", null,
+                add(isInput ? "gui.gtcalcboard.menu.make_module_input" : "gui.gtcalcboard.menu.make_module_output", null,
                         () -> screen.actionHandler.addModulePin(node, isInput, portIndex));
             }
             if (!isInput) {
-                add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "🗑", "Shift+R-Click",
+                add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "Shift+R-Click",
                         () -> widget.toggleOutputPortVoid(portIndex));
-                add("gui.gtcalcboard.menu.target_rate", "⚡", "Ctrl+L-Click", () -> screen.dialogManager.openTargetOutputRateDialog(node, portIndex));
+                add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click", () -> screen.dialogManager.openTargetOutputRateDialog(node, portIndex));
             }
             if (isInput && portIndex >= 0 && portIndex < node.inputs.size() && node.inputs.get(portIndex).hasAlternatives()) {
-                add("gui.gtcalcboard.menu.cycle_alternative", "🔄", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1));
+                add("gui.gtcalcboard.menu.cycle_alternative", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1));
             }
             CoreSolverOres.OreSlot oreSlot = CoreSolverOres.findOreSlot(graph, node, isInput, portIndex);
             if (oreSlot != null) {
-                add("gui.gtcalcboard.menu.swap_ore", "⟲", null, () -> screen.dialogManager.openSwapOreDialog(oreSlot));
+                add("gui.gtcalcboard.menu.swap_ore", null, () -> screen.dialogManager.openSwapOreDialog(oreSlot));
             }
             if (widget.isPortWired(isInput, portIndex)) {
-                add("gui.gtcalcboard.menu.cut_port_wires", "✂", null, () -> widget.cutPortWires(isInput, portIndex));
+                add("gui.gtcalcboard.menu.cut_port_wires", null, () -> widget.cutPortWires(isInput, portIndex));
             }
-            addDanger("gui.gtcalcboard.menu.hide_port", "👁", null, () -> widget.hidePortAndDisconnectWires(isInput, portIndex));
+            addDanger("gui.gtcalcboard.menu.hide_port", null, () -> widget.hidePortAndDisconnectWires(isInput, portIndex));
             show(screenX, screenY);
         }
 
@@ -226,11 +228,11 @@ public final class ClientGuiCanvas {
                 }
             }
             if (frame.isSharedMachineFrame) {
-                add("gui.gtcalcboard.frame.btn_sync_demand", "⚡", null, () -> screen.canvasHandler.ctx.frames.syncSharedPoolDemand(frame, screen));
-                add("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> screen.canvasHandler.ctx.frames.flipFrame(frame, screen));
+                add("gui.gtcalcboard.frame.btn_sync_demand", null, () -> screen.canvasHandler.ctx.frames.syncSharedPoolDemand(frame, screen));
+                add("gui.gtcalcboard.menu.flip_node", "F", () -> screen.canvasHandler.ctx.frames.flipFrame(frame, screen));
             }
-            add("gui.gtcalcboard.menu.configure_frame", "⚙", null, () -> screen.dialogManager.openFrameEditDialog(frame));
-            addDanger("gui.gtcalcboard.menu.delete_frame", "✕", "Del", () -> {
+            add("gui.gtcalcboard.menu.configure_frame", null, () -> screen.dialogManager.openFrameEditDialog(frame));
+            addDanger("gui.gtcalcboard.menu.delete_frame", "Del", () -> {
                 if (screen.getGraph() == null) return;
                 screen.getGraph().removeFrame(frame);
                 screen.recordCommand(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete frame " + frame.title));
@@ -259,8 +261,8 @@ public final class ClientGuiCanvas {
             menuW = 160;
             for (Item it : items) {
                 if (it.labelKey() == null) continue;
-                int itemW = 26 + font.width(Component.translatable(it.labelKey()).getString());
-                if (it.shortcut() != null && !it.shortcut().isEmpty()) itemW += 16 + font.width(it.shortcut());
+                int itemW = 16 + font.width(Component.translatable(it.labelKey()).getString());
+                if (it.shortcut() != null) itemW += 16 + font.width(it.shortcut());
                 menuW = Math.max(menuW, itemW);
             }
             int menuH = menuHeight();
@@ -269,22 +271,21 @@ public final class ClientGuiCanvas {
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 450.0f);
-            graphics.fill(mx, my, mx + menuW, my + menuH, 0xF5111827);
-            graphics.renderOutline(mx, my, menuW, menuH, 0xFF374151);
+            ClientDialog.Kit k = kit.begin(graphics, mouseX, mouseY);
+            k.panel(mx, my, menuW, menuH);
 
             int curY = my + 3;
             for (Item it : items) {
                 if (it.labelKey() == null) {
-                    graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, 0xFF1F2937);
+                    graphics.fill(mx + 4, curY + 2, mx + menuW - 4, curY + 3, Theme.LINE);
                 } else {
-                    boolean hovered = mouseX >= mx + 2 && mouseX <= mx + menuW - 2 && mouseY >= curY && mouseY <= curY + 16;
-                    if (hovered) graphics.fill(mx + 2, curY, mx + menuW - 2, curY + 16, it.danger() ? 0xFF5A1C1C : 0xFF1E293B);
-                    graphics.drawString(font, it.icon(), mx + 6, curY + 4, it.danger() ? 0xFFEF4444 : 0xFF38BDF8, false);
-                    int labelCol = hovered ? 0xFFFFFFFF : (it.danger() ? 0xFFFCA5A5 : 0xFFE2E8F0);
-                    graphics.drawString(font, Component.translatable(it.labelKey()).getString(), mx + 18, curY + 4, labelCol, false);
-                    if (it.shortcut() != null) {
-                        graphics.drawString(font, it.shortcut(), mx + menuW - font.width(it.shortcut()) - 6, curY + 4, 0xFF64748B, false);
-                    }
+                    boolean hovered = k.hit(mx + 2, curY, menuW - 4, 17, () -> {
+                        close();
+                        it.action().run();
+                    });
+                    if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17);
+                    k.text(ClientDialog.text(it.labelKey()), mx + 8, curY + 5, it.danger() ? Theme.PROBLEM : Theme.TEXT);
+                    if (it.shortcut() != null) k.textRight(it.shortcut(), mx + menuW - 8, curY + 5, Theme.FAINT);
                 }
                 curY += it.height();
             }
@@ -300,18 +301,7 @@ public final class ClientGuiCanvas {
                 close();
                 return false;
             }
-            if (button != 0) return true;
-
-            int curY = my + 3;
-            for (Item it : items) {
-                if (it.labelKey() != null && mouseY >= curY && mouseY <= curY + 16) {
-                    Runnable act = it.action();
-                    close();
-                    act.run();
-                    return true;
-                }
-                curY += it.height();
-            }
+            if (button == 0) kit.click(mouseX, mouseY);
             return true;
         }
     }
@@ -411,8 +401,8 @@ public final class ClientGuiCanvas {
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
             screen.wireRenderer.markDirty();
             screen.markSummaryDirty();
-            ClientGuiWidgets.Notice.show(Component.literal("§b⇄ ").append(Component.translatable(!wasFlipped
-                    ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right")));
+            ClientGuiWidgets.Notice.show(Component.translatable(!wasFlipped
+                    ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right"));
             return true;
         }
 
@@ -424,7 +414,7 @@ public final class ClientGuiCanvas {
             Map<String, Double> oldCounts = machineCounts(enclosed);
             int changed = CoreSolverHarmonize.syncSharedPoolToDemand(graph, frame);
             if (changed <= 0) {
-                ClientGuiWidgets.Notice.show(Component.literal("§7ℹ ").append(Component.translatable("message.gtcalcboard.sync_demand_no_change", frame.title)));
+                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.sync_demand_no_change", frame.title));
                 playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.8F);
                 return true;
             }
@@ -432,7 +422,7 @@ public final class ClientGuiCanvas {
             screen.markSummaryDirty();
             screen.rebuildWidgets();
             screen.wireRenderer.markDirty();
-            ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(Component.translatable("message.gtcalcboard.sync_demand_success", changed, frame.title)));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.sync_demand_success", changed, frame.title));
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             return true;
         }
@@ -457,8 +447,8 @@ public final class ClientGuiCanvas {
                     ? CoreSolverHarmonize.autoRatioFromSharedPool(graph, frame, frame.targetPoolCapacity, mode)
                     : CoreSolverBalance.Group.executeGroupAutoRatio(graph, frame, mode);
             if (changed <= 0) {
-                ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable(
-                        shared ? "message.gtcalcboard.pool_auto_ratio_empty" : "message.gtcalcboard.group_auto_ratio_empty")));
+                ClientGuiWidgets.Notice.problem(Component.translatable(
+                        shared ? "message.gtcalcboard.pool_auto_ratio_empty" : "message.gtcalcboard.group_auto_ratio_empty"));
                 playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.8F);
                 return true;
             }
@@ -474,16 +464,11 @@ public final class ClientGuiCanvas {
                         (shared ? "Balance shared machine: " : "Balance box: ") + frame.title + modeTag));
             }
 
-            String icon = switch (mode) {
-                case FRACTIONAL -> "§b⚡ ";
-                case HARMONIZED -> "§6✨ ";
-                case INTEGER_CEIL -> "§a⚖ ";
-            };
             Component message = shared
                     ? Component.translatable("message.gtcalcboard.pool_auto_ratio_success", changed, frame.title,
                             String.format(Locale.ROOT, "%.1f", frame.targetPoolCapacity))
                     : Component.translatable("message.gtcalcboard.group_auto_ratio_success", changed, frame.title);
-            ClientGuiWidgets.Notice.show(Component.literal(icon).append(message));
+            ClientGuiWidgets.Notice.show(message);
             playSound(mode == CoreSolverBalance.Mode.HARMONIZED ? SoundEvents.PLAYER_LEVELUP : SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             screen.markSummaryDirty();
             screen.rebuildWidgets();
@@ -1231,12 +1216,12 @@ public final class ClientGuiCanvas {
                 if (nx < maxX && nx + nw > minX && ny < maxY && ny + nh > minY) {
                     int x = (int) nx;
                     int y = (int) ny;
-                    graphics.fill(x - 2, y - 2, x + nw + 2, y + nh + 2, 0x2E38BDF8);
-                    graphics.renderOutline(x - 2, y - 2, nw + 4, nh + 4, 0xFF38BDF8);
+                    graphics.fill(x - 2, y - 2, x + nw + 2, y + nh + 2, Theme.alpha(Theme.SELECTED, 0x2E));
+                    graphics.renderOutline(x - 2, y - 2, nw + 4, nh + 4, Theme.SELECTED);
                 }
             }
-            graphics.fill(minX, minY, maxX, maxY, 0x3338BDF8);
-            graphics.renderOutline(minX, minY, maxX - minX, maxY - minY, 0xFF38BDF8);
+            graphics.fill(minX, minY, maxX, maxY, Theme.alpha(Theme.SELECTED, 0x18));
+            graphics.renderOutline(minX, minY, maxX - minX, maxY - minY, Theme.SELECTED);
         }
 
         private boolean selectPorts(ClientGuiScreen screen, CoreModelNode n, ClientGuiCard w, boolean isInput, List<Integer> indices, double minX, double minY, double maxX, double maxY) {

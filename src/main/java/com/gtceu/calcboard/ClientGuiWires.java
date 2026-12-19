@@ -107,7 +107,7 @@ public final class ClientGuiWires {
                 }
                 screen.recordCommand(new CoreHistoryCommands.AddNodes(createdNodes, createdEdges, "Create " + count + " Junction Hubs"));
                 screen.markSummaryDirty();
-                ClientGuiWidgets.Notice.show(Component.literal("§a🔀 ").append(Component.translatable("gui.gtcalcboard.toast.bundle_junctions_created", count)));
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_junctions_created", count));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             }
         }
@@ -196,8 +196,7 @@ public final class ClientGuiWires {
                 for (ClientGuiCard nw : screen.nodeWidgets) {
                     nw.invalidateCache();
                 }
-                ClientGuiWidgets.Notice.show(Component.literal("§a🔗 ").append(
-                        Component.translatable("gui.gtcalcboard.toast.bundle_frame_connected", connectedCount, frame.title)));
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_frame_connected", connectedCount, frame.title));
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             }
             return connectedCount > 0 || !createdNodes.isEmpty();
@@ -327,8 +326,7 @@ public final class ClientGuiWires {
                 for (ClientGuiCard nw : screen.nodeWidgets) {
                     nw.invalidateCache();
                 }
-                ClientGuiWidgets.Notice.show(Component.literal("§a🔗 ").append(
-                        Component.translatable("gui.gtcalcboard.toast.bundle_node_connected", connectedCount, tn.name)));
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_node_connected", connectedCount, tn.name));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             }
         }
@@ -401,8 +399,7 @@ public final class ClientGuiWires {
                 adjusted.setMachineCount(matchedCount);
                 targetWidget.invalidateCache();
                 targetWidget.invalidateCache();
-                ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(
-                        Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount))));
+                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount)));
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             } else {
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
@@ -682,7 +679,7 @@ public final class ClientGuiWires {
                 graph.removeConnection(edge);
                 screen.recordCommand(new CoreHistoryCommands.DisconnectWire(edge));
                 screen.markSummaryDirty();
-                ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable("message.gtcalcboard.disconnect_wire")));
+                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.disconnect_wire"));
                 playSound(SoundEvents.ITEM_BREAK, 1.2F);
                 MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireDisconnected(graph, edge));
                 return true;
@@ -724,8 +721,7 @@ public final class ClientGuiWires {
                 screen.wireRenderer.markDirty();
                 ClientTutorial.INSTANCE.onWirePriorityChanged(hoveredEdge, newPri);
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, (float) Math.min(2.0, 1.0 + (newPri * 0.05))));
-                ClientGuiWidgets.Notice.show(Component.literal("§6★ ").append(
-                        Component.translatable("gui.gtcalcboard.toast.priority_changed", String.valueOf(newPri))));
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.priority_changed", String.valueOf(newPri)));
             }
             return true;
         }

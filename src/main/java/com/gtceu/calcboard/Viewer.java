@@ -80,7 +80,7 @@ public final class Viewer {
     /** "Recipe added" notice and sound; refreshes the board if it is open, else opens it when asked. */
     static void announceRecipeAdded(String name, boolean openBoard) {
         Minecraft mc = Minecraft.getInstance();
-        ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.recipe_added", name)));
+        ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.recipe_added", name));
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
         if (mc.screen instanceof ClientGuiScreen boardScreen) {
             boardScreen.rebuildWidgets();

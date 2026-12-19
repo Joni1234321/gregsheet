@@ -147,49 +147,6 @@ public final class ClientGuiFormat {
         return "+" + s[0] + " -" + s[1] + s[2];
     }
 
-    private static String connectedInputText(String sup, String req, String unit, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
-        if (isSteadyRecirculating) {
-            return "§b+" + sup + " §7-" + req + unit + " §b🔄";
-        } else if (isDeficit) {
-            return isBuffered
-                    ? "§6+" + sup + " §7-" + req + unit + " §e⏳"
-                    : "§6+" + sup + " §c-" + req + unit + " §c⚠";
-        } else if (isThrottled) {
-            return "§b+" + sup + " §7-" + req + unit + " §3↓";
-        }
-        return "§b+" + sup + " §7-" + req + unit + " §b+";
-    }
-
-    public static String formatConnectedInput(double supplied, double required, CoreModelRecipe.Stack stack, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
-        if (stack != null && stack.isStressUnit()) {
-            return connectedInputText(CoreUtil.Numbers.formatCompactNumber(supplied), CoreUtil.Numbers.formatCompactNumber(required), " SU", isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
-        }
-        return formatConnectedInput(supplied, required, stack != null && stack.isFluid(), isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
-    }
-
-    public static String formatConnectedInput(double supplied, double required, boolean isFluid, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
-        String[] s = scaledPair(supplied, required, isFluid);
-        return connectedInputText(s[0], s[1], s[2], isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
-    }
-
-    public static String formatConnectedOutput(double produced, double demanded, CoreModelRecipe.Stack stack, boolean isDeficit) {
-        if (stack != null && stack.isStressUnit()) {
-            String prodStr = CoreUtil.Numbers.formatCompactNumber(produced);
-            String demStr = CoreUtil.Numbers.formatCompactNumber(demanded);
-            return isDeficit
-                    ? "§a+" + prodStr + " §c-" + demStr + " SU §c⚠"
-                    : "§a+" + prodStr + " §b-" + demStr + " SU §a+";
-        }
-        return formatConnectedOutput(produced, demanded, stack != null && stack.isFluid(), isDeficit);
-    }
-
-    public static String formatConnectedOutput(double produced, double demanded, boolean isFluid, boolean isDeficit) {
-        String[] s = scaledPair(produced, demanded, isFluid);
-        return isDeficit
-                ? "§a+" + s[0] + " §c-" + s[1] + s[2] + " §c⚠"
-                : "§a+" + s[0] + " §7-" + s[1] + s[2] + " §b+";
-    }
-
     public static String formatRecipeBatchAmount(double rawAmount, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) {
             return CoreUtil.Numbers.formatCompactNumber(rawAmount) + " SU";
@@ -218,19 +175,6 @@ public final class ClientGuiFormat {
         }
         if (isWhole(rawAmount)) return String.format(Locale.ROOT, "%.0f mB", rawAmount);
         return formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), " mB", "");
-    }
-
-    public static String formatBatchConnectedOutput(double prodBatch, double demBatch, CoreModelRecipe.Stack stack, boolean isDeficit) {
-        String prodStr = formatRecipeBatchAmount(prodBatch, stack);
-        String demStr = formatRecipeBatchAmount(demBatch, stack);
-        return isDeficit
-                ? "§a+" + prodStr + " §c-" + demStr + " §c⚠"
-                : "§a+" + prodStr + " §b-" + demStr + " §a+";
-    }
-
-    public static String formatConnectedFraction(double connected, double required, boolean isFluid, String symbol) {
-        boolean isDeficit = "⚠".equals(symbol) || connected < required - 0.0001;
-        return formatConnectedInput(connected, required, isFluid, isDeficit, false, false, false);
     }
 
     public static String formatExactRate(double rate, CoreModelRecipe.Stack stack) {

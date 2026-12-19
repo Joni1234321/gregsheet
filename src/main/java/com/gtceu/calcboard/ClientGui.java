@@ -186,6 +186,11 @@ public final class ClientGui {
         public static final int WIRE_FLUID = 0xFF5FA8C8;
         /** Dims what is behind a pop-up. */
         public static final int SHADE = 0x77000000;
+        public static final int FUSION = 0xFFD07CE6;
+        /** Runs, but not at full speed all the time. */
+        public static final int CAUTION = 0xFFE6D05A;
+        /** Card and box fill of a machine that can't run. */
+        public static final int PROBLEM_FILL = 0xFF2E2426;
 
         private Theme() {}
 
@@ -527,22 +532,22 @@ public final class ClientGui {
             int x = screenWidth - panelW - 8;
             int y = screenHeight - bottomOffset - panelH - 4;
 
-            graphics.fill(x, y, x + panelW, y + panelH, 0xDD0B1120);
-            graphics.renderOutline(x, y, panelW, panelH, 0xFF334155);
-            graphics.fill(x + 1, y + 1, x + panelW - 1, y + 15, 0xEE1E293B);
-            String title = "⚙ " + Component.translatable("gui.gtcalcboard.debug.profiler_title").getString();
+            graphics.fill(x, y, x + panelW, y + panelH, Theme.PANEL);
+            graphics.fill(x, y, x + panelW, y + 15, Theme.BAR);
+            graphics.renderOutline(x, y, panelW, panelH, Theme.LINE);
+            String title = Component.translatable("gui.gtcalcboard.debug.profiler_title").getString();
             // The game's Max Framerate (260 means unlimited); at the cap, Rest of Game is mostly waiting.
             int maxFps = Minecraft.getInstance().options.framerateLimit().get();
             String fpsStr = fps + (maxFps < 260 ? " / " + maxFps : "") + " FPS";
-            graphics.drawString(font, title, x + 6, y + 4, 0xFF38BDF8, false);
-            graphics.drawString(font, fpsStr, x + panelW - font.width(fpsStr) - 6, y + 4, 0xFF94A3B8, false);
+            graphics.drawString(font, title, x + 6, y + 4, Theme.TEXT, false);
+            graphics.drawString(font, fpsStr, x + panelW - font.width(fpsStr) - 6, y + 4, Theme.MUTED, false);
 
             int curY = y + headerH + 2;
             for (Map.Entry<String, SubsystemTimer> entry : timers.entrySet()) {
                 renderMetricRow(graphics, font, x, curY, panelW, entry.getKey(), entry.getValue().emaDurationMs, 1.0, 4.0);
                 curY += rowH;
             }
-            graphics.fill(x + 4, curY + 1, x + panelW - 4, curY + 2, 0xFF334155);
+            graphics.fill(x + 4, curY + 1, x + panelW - 4, curY + 2, Theme.LINE);
             renderMetricRow(graphics, font, x, curY + 3, panelW, Component.translatable("gui.gtcalcboard.debug.total_frame").getString(), totalFrameTimeMs, 8.0, 16.0);
             renderMetricRow(graphics, font, x, curY + 3 + rowH, panelW, Component.translatable("gui.gtcalcboard.debug.rest_of_game").getString(), restOfGameMs, 8.0, 16.0);
             renderMetricRow(graphics, font, x, curY + 3 + 2 * rowH, panelW, Component.translatable("gui.gtcalcboard.debug.slowest_frame").getString(), slowestMs, 8.0, 16.0);
@@ -550,9 +555,9 @@ public final class ClientGui {
 
         /** Green below {@code greenMs}, yellow below {@code yellowMs}, red above. Whole frames are judged against 60 FPS (16 ms). */
         private void renderMetricRow(GuiGraphics graphics, Font font, int x, int y, int w, String label, double ms, double greenMs, double yellowMs) {
-            int color = (ms < greenMs) ? 0xFF4ADE80 : ((ms < yellowMs) ? 0xFFFACC15 : 0xFFF87171);
+            int color = ms < greenMs ? Theme.POWER : ms < yellowMs ? Theme.CAUTION : Theme.PROBLEM;
             String valStr = String.format(Locale.ROOT, "%.2f ms", ms);
-            graphics.drawString(font, label, x + 6, y, 0xFFCBD5E1, false);
+            graphics.drawString(font, label, x + 6, y, Theme.MUTED, false);
             graphics.drawString(font, valStr, x + w - font.width(valStr) - 6, y, color, false);
         }
     }
@@ -1105,7 +1110,7 @@ public final class ClientGui {
 
             result.removedNodes().forEach(ClientTutorial.INSTANCE::onNodeRemoved);
 
-            ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.deleted_components", String.valueOf(count))));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.deleted_components", String.valueOf(count)));
         }
 
         public void copySelection(ClientGuiScreen screen) {
@@ -1118,7 +1123,7 @@ public final class ClientGui {
 
             int count = size();
             CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
-            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count))));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count)));
         }
 
         public void pasteSelection(ClientGuiScreen screen, double canvasX, double canvasY) {
@@ -1155,7 +1160,7 @@ public final class ClientGui {
             screen.markSummaryDirty();
             ClientTutorial.INSTANCE.onPasted();
 
-            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.pasted_components", String.valueOf(res.size()))));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.pasted_components", String.valueOf(res.size())));
         }
 
         public void cutSelection(ClientGuiScreen screen) {
@@ -1203,7 +1208,7 @@ public final class ClientGui {
             screen.markSummaryDirty();
             ClientTutorial.INSTANCE.onCut();
 
-            ClientGuiWidgets.Notice.show(Component.literal("§6✂ ").append(Component.translatable("message.gtcalcboard.cut_components", String.valueOf(count))));
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.cut_components", String.valueOf(count)));
         }
 
         public void duplicateSelection(ClientGuiScreen screen, double mouseX, double mouseY) {

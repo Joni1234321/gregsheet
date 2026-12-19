@@ -22,8 +22,12 @@ public class ClientGuiActions {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
     }
 
-    private static void notice(String prefix, String key, Object... args) {
-        ClientGuiWidgets.Notice.show(Component.literal(prefix).append(Component.translatable(key, args)));
+    private static void notice(String key, Object... args) {
+        ClientGuiWidgets.Notice.show(Component.translatable(key, args));
+    }
+
+    private static void problem(String key, Object... args) {
+        ClientGuiWidgets.Notice.problem(Component.translatable(key, args));
     }
 
     public void addNode(CoreModelNode node) {
@@ -178,7 +182,7 @@ public class ClientGuiActions {
             if (newStates.containsKey(widget.node.id)) widget.invalidateCache();
         }
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
-        notice("§b⇄ ", "message.gtcalcboard.flipped_nodes", newStates.size());
+        notice("message.gtcalcboard.flipped_nodes", newStates.size());
     }
 
     private CoreModelBox findHoveredSharedFrame(double canvasX, double canvasY) {
@@ -232,7 +236,7 @@ public class ClientGuiActions {
         screen.markSummaryDirty();
         screen.rebuildWidgets();
         rebindMachineConfig(node);
-        notice("§b▦ ", "message.gtcalcboard.machine_switched", machineDisplayName);
+        notice("message.gtcalcboard.machine_switched", machineDisplayName);
     }
 
     private void rebindMachineConfig(CoreModelNode node) {
@@ -260,13 +264,13 @@ public class ClientGuiActions {
             if (widget.node.id.equals(targetNode.id)) widget.invalidateCache();
         }
         rebindMachineConfig(targetNode);
-        notice("§e⟲ ", "message.gtcalcboard.recipe_switched", targetNode.name);
+        notice("message.gtcalcboard.recipe_switched", targetNode.name);
     }
 
     public void swapOre(CoreSolverOres.OreSlot slot, CoreSolverOres.OreChoice ore, String oreName) {
         CoreSolverOres.Result result = new CoreSolverOres(screen.getGraph(), new ClientSearch.Source()).swap(slot, ore.material());
         if (result == null) {
-            notice("§c", "message.gtcalcboard.ore_swap_failed", oreName);
+            problem("message.gtcalcboard.ore_swap_failed", oreName);
             return;
         }
         screen.recordCommand(result.command());
@@ -276,12 +280,12 @@ public class ClientGuiActions {
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         if (result.leftBehind().isEmpty()) {
-            notice("§a⟲ ", "message.gtcalcboard.ore_swapped", oreName, result.changedMachines());
+            notice("message.gtcalcboard.ore_swapped", oreName, result.changedMachines());
             return;
         }
         screen.clearSelection();
         result.leftBehind().forEach(id -> screen.selectNode(id, true));
-        notice("§e⟲ ", "message.gtcalcboard.ore_swapped_partly", oreName, result.changedMachines(), result.leftBehind().size());
+        notice("message.gtcalcboard.ore_swapped_partly", oreName, result.changedMachines(), result.leftBehind().size());
     }
 
     /** A 200x120 frame in the middle of the screen. */
@@ -317,7 +321,7 @@ public class ClientGuiActions {
         screen.markSummaryDirty();
         screen.dialogManager.openFrameEditDialog(frame);
         ClientTutorial.INSTANCE.onGroupFramed();
-        if (showNotice) notice("§b", "message.gtcalcboard.frame_created");
+        if (showNotice) notice("message.gtcalcboard.frame_created");
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
     }
 
@@ -338,7 +342,7 @@ public class ClientGuiActions {
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         ClientTutorial.INSTANCE.onSharedMachineFramed();
-        notice("§a↔ ", "message.gtcalcboard.shared_frame_created");
+        notice("message.gtcalcboard.shared_frame_created");
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
     }
 
@@ -383,7 +387,7 @@ public class ClientGuiActions {
         rebuild.run();
         screen.markSummaryDirty();
         ClientTutorial.INSTANCE.onModuleGrouped();
-        notice("§d▦ ", "message.gtcalcboard.group_success", String.valueOf(moduleNode.getContainedMachineCount()));
+        notice("message.gtcalcboard.group_success", String.valueOf(moduleNode.getContainedMachineCount()));
         playSound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2F);
     }
 
@@ -411,14 +415,14 @@ public class ClientGuiActions {
 
     private void recordAddedPins(CoreSolverModules.BoundaryPins.Added added) {
         if (added.isEmpty()) {
-            notice("§7", "message.gtcalcboard.module_pins_none");
+            notice("message.gtcalcboard.module_pins_none");
             return;
         }
         screen.recordCommand(new CoreHistoryCommands.AddNodes(added.pins(), added.edges(), "Add module inputs and outputs"));
         CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.getGraph()));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
-        notice("§a⇄ ", "message.gtcalcboard.module_pins_added", added.edges().size());
+        notice("message.gtcalcboard.module_pins_added", added.edges().size());
     }
 
     public void bringNodeToFront(CoreModelNode node) {
@@ -450,10 +454,10 @@ public class ClientGuiActions {
         screen.markSummaryDirty();
         if (undo) {
             ClientTutorial.INSTANCE.onUndo();
-            notice("§e↶ ", "message.gtcalcboard.undo", cmd.getDescription());
+            notice("message.gtcalcboard.undo", cmd.getDescription());
         } else {
             ClientTutorial.INSTANCE.onRedo();
-            notice("§a↷ ", "message.gtcalcboard.redo", cmd.getDescription());
+            notice("message.gtcalcboard.redo", cmd.getDescription());
         }
     }
 
@@ -482,7 +486,7 @@ public class ClientGuiActions {
 
         if (nodes.isEmpty() && frames.isEmpty() && notes.isEmpty()) {
             setView(40.0, 40.0, 1.0);
-            notice("§e⌖ ", "gui.gtcalcboard.toast.fit_view_empty");
+            notice("gui.gtcalcboard.toast.fit_view_empty");
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
             return;
         }
@@ -507,7 +511,7 @@ public class ClientGuiActions {
         }
         if (b[0] == Double.MAX_VALUE) return;
         fitBounds(b, 1.5);
-        notice("§b⌖ ", "gui.gtcalcboard.toast.fit_view");
+        notice("gui.gtcalcboard.toast.fit_view");
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
     }
 
@@ -597,7 +601,7 @@ public class ClientGuiActions {
         screen.markSummaryDirty();
         ClientTutorial.INSTANCE.onLoopScaled();
         double sampleCount = Math.max(0.001, Math.round(targetNode.getMachineCount() * 1000.0) / 1000.0);
-        notice("§b🔄 ", "message.gtcalcboard.steady_state_scaled", String.valueOf(subCmds.size()), CoreUtil.Numbers.formatCompactNumber(sampleCount));
+        notice("message.gtcalcboard.steady_state_scaled", String.valueOf(subCmds.size()), CoreUtil.Numbers.formatCompactNumber(sampleCount));
         playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
         return true;
     }
@@ -692,10 +696,10 @@ public class ClientGuiActions {
                 subCommands.add(new CoreHistoryCommands.AddNodes(Collections.emptyList(), addedEdges, label + edgeCount + " wires"));
             }
             if (subCommands.isEmpty()) {
-                notice("§c✖ ", noneKey);
+                problem(noneKey);
             } else {
                 screen.recordCommand(subCommands.size() == 1 ? subCommands.get(0) : new CoreHistoryCommands.Compound(subCommands, label + edgeCount + " wires"));
-                notice("§a⚡ ", doneKey, String.valueOf(edgeCount));
+                notice(doneKey, String.valueOf(edgeCount));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             }
             screen.markSummaryDirty();
@@ -903,16 +907,16 @@ public class ClientGuiActions {
 
             String baseName = baseNode != null ? baseNode.name : "Graph";
             if (result != null && result.hasDivergence()) {
-                notice("§6⚠ ", "message.gtcalcboard.auto_ratio_divergence_toast", result.divergentNodeIds().size());
+                problem("message.gtcalcboard.auto_ratio_divergence_toast", result.divergentNodeIds().size());
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8F);
             } else if (harmonized && baseNode != null) {
-                notice("§6✨ ", "message.gtcalcboard.auto_ratio_harmonized", baseName, (int) baseNode.getMachineCount());
+                notice("message.gtcalcboard.auto_ratio_harmonized", baseName, (int) baseNode.getMachineCount());
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             } else if (fractional && baseNode != null) {
-                notice("§b⚡ ", "message.gtcalcboard.auto_ratio_fractional", baseName);
+                notice("message.gtcalcboard.auto_ratio_fractional", baseName);
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             } else {
-                notice("§a✔ ", "message.gtcalcboard.auto_ratio_matched", baseName);
+                notice("message.gtcalcboard.auto_ratio_matched", baseName);
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             }
         }
@@ -966,7 +970,7 @@ public class ClientGuiActions {
                 screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Max Flow Optimization"));
             }
             refreshCounts();
-            notice("§6▲ ", "message.gtcalcboard.max_flow_optimized", "MAX");
+            notice("message.gtcalcboard.max_flow_optimized", "MAX");
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
         }
 
@@ -975,7 +979,7 @@ public class ClientGuiActions {
             var selectedIds = screen.selectionModel.selectedNodeIds;
             boolean hasSpecificSelection = selectedIds != null && selectedIds.size() >= 2;
             if (!hasSpecificSelection && graph.getNodes().size() < 2) {
-                notice("§c✖ ", "message.gtcalcboard.group_min_nodes");
+                problem("message.gtcalcboard.group_min_nodes");
                 return;
             }
 
