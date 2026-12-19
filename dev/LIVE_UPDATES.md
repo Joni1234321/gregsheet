@@ -1,6 +1,6 @@
 # Live updates: changing the mod while Monifactory runs
 
-For any AI or person working on this mod. `dev\push.ps1` builds the mod and swaps the changed code into the running game, in about 15 seconds.
+For any AI or person working on this mod. `dev\push.ps1` builds the mod and swaps the changed code into the running game, in about 15 seconds. Most of that is Gradle starting up, which only the daemon would save, and the daemon makes the scripts hang.
 
 ## Which command to use
 
@@ -9,10 +9,13 @@ For any AI or person working on this mod. `dev\push.ps1` builds the mod and swap
 | Code inside existing methods (colors, positions, menu order, fixes) | Works, done several times on the real game | Works |
 | New classes | Works, checked on the real game 2026-12-19 | Works |
 | New or removed methods and fields | Works with the special Java below, checked on the real game 2026-12-19 | Works |
-| Button text and hover text (lang files) | Works through a resource pack, see below. The user presses F3+T. | Works |
-| Images | Needs a restart | Works |
+| Button text and hover text (lang files) | Works through a resource pack, see below. Loaded by itself. | Works |
+| Web dashboard pages (`assets/gtcalcboard/web`) | Works through the same resource pack. The user refreshes the browser. | Works |
+| Images | Needs a restart (the mod has none yet) | Works |
 
-A push lasts only until the game closes. Run `install.ps1` afterwards to keep the change.
+After a push the calculator reopens by itself if it was open (`ClientGuiScreen.afterHotPush`, called by the agent).
+
+The first push of a game session also starts a hidden helper (`dev\install-on-exit.ps1`). When the game closes, it copies what the game was running into the mods folder and empties the pack, so the next start already has the pushed version. The user agreed to this on 2026-12-19. It writes to `.tools\hotpush\install-on-exit.log`. Run `install.ps1` only for changes that were never pushed.
 
 ## How to push
 
@@ -24,12 +27,13 @@ A push lasts only until the game closes. Run `install.ps1` afterwards to keep th
 
 | Output | Meaning |
 |---|---|
-| `OK: swapped N classes and added M` | Done. The user closes and reopens the calculator to see it. |
-| `NOTE: button text changed` | The user presses F3+T to load it, about 12 seconds in this pack. |
+| `OK: swapped N classes and added M. The calculator reopens by itself` | Done. Button text is loaded too, if it changed. |
+| `OK: ... Close and reopen the calculator` | Done, but the reopen hook failed. The error is in brackets. |
+| `NOTE: web page changed` | The user refreshes the browser. |
 | `NOTE: images changed` | Those need an install and a restart. |
 | `RESTART NEEDED` | The change adds or removes methods or fields and this Java cannot do that. No existing code was swapped. |
 | `FAILED` | Read the error. Check that the game still responds before trying again. |
-| `No code changes to push` | The game already has this code. |
+| `No code or button text changes to push` | The game already has this code. |
 
 6. Ask the user what they see. `OK` only means the game accepted the code.
 
@@ -57,11 +61,13 @@ To check which Java a running game uses:
 Get-CimInstance Win32_Process -Filter "Name='javaw.exe'" | Select-Object ProcessId, ExecutablePath, CommandLine
 ```
 
-## Button text
+## Button text and web pages
 
-`push.ps1` copies the lang files into the resource pack `resourcepacks\Calcboard live text` in the Monifactory folder. The user switches it on once, under Options > Resource Packs, and the script says so if it is off.
+`push.ps1` copies the lang files and the `web` folder into the resource pack `resourcepacks\Calcboard live text` in the Monifactory folder. The user switches it on once, under Options > Resource Packs, and the script says so if it is off. The pack must be on when the game starts: the game only looks in packs that had `gtcalcboard` files at start, which is why the lang files are emptied and never deleted.
 
-Text in the pack wins over the text inside the mod. `install.ps1` therefore empties the pack's files, so old text cannot hide new text. If a button shows the wrong name after a restart, an earlier push without an install is the likely cause.
+The push reloads only the language, which takes a moment, where F3+T reloads everything. The web server reads its files through the game's resource packs on every request (`ClientWeb.serveAsset`), so new web files show on the next browser refresh.
+
+Files in the pack win over the files inside the mod. `install.ps1` and the helper that installs when the game closes therefore empty the lang files and remove the web folder, so old files cannot hide new ones. If a button or web page looks old after a restart, a push without an install is the likely cause.
 
 ## Limits to expect
 
@@ -75,3 +81,4 @@ Text in the pack wins over the text inside the mod. `install.ps1` therefore empt
 - `dev\hotpush\HotPush.java` compares the new build with what this game session is running, and sends only the changed classes.
 - `dev\hotpush\HotPushAgent.java` runs inside the game and swaps the changed classes all at once.
 - `.tools\hotpush\running-*.jar` records what the current game session is running. Do not edit or delete it while the game is open.
+- `.tools\hotpush\agent-<hash>.jar` is named after the push tool's sources, so a changed agent reaches the next game session. A game that already loaded the agent keeps its old code until it restarts.

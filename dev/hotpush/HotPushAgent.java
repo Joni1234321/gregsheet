@@ -25,7 +25,7 @@ public final class HotPushAgent {
         String[] parts = args.split("\\|");
         String report;
         try {
-            report = apply(Path.of(parts[0]), instrumentation);
+            report = apply(Path.of(parts[0]), instrumentation, Boolean.parseBoolean(parts[2]));
         } catch (UnsupportedOperationException e) {
             report = "RESTART NEEDED: this change adds or removes methods or fields, which this Java cannot swap live ("
                     + e.getMessage() + "). Nothing was changed.\n";
@@ -35,7 +35,7 @@ public final class HotPushAgent {
         Files.writeString(Path.of(parts[1]), report);
     }
 
-    private static String apply(Path patch, Instrumentation instrumentation) throws Exception {
+    private static String apply(Path patch, Instrumentation instrumentation, boolean textChanged) throws Exception {
         Map<String, Class<?>> loaded = new HashMap<>();
         for (Class<?> type : instrumentation.getAllLoadedClasses()) {
             if (type.getName().startsWith(OUR_CLASSES)) loaded.put(type.getName(), type);
@@ -60,8 +60,15 @@ public final class HotPushAgent {
         if (!replacements.isEmpty()) {
             instrumentation.redefineClasses(replacements.toArray(ClassDefinition[]::new));
         }
-        return "OK: swapped " + replacements.size() + " classes and added " + added.size()
-                + ". Close and reopen the calculator to see it.\n";
+        String result = "OK: swapped " + replacements.size() + " classes and added " + added.size() + ".";
+        try {
+            Class.forName(OUR_CLASSES + "ClientGuiScreen", true, neighbour.getClassLoader())
+                    .getMethod("afterHotPush", boolean.class).invoke(null, textChanged);
+            result += " The calculator reopens by itself" + (textChanged ? " and the button text is loaded." : ".");
+        } catch (Throwable e) {
+            result += " Close and reopen the calculator to see it (" + e + ").";
+        }
+        return result + "\n";
     }
 
     /**

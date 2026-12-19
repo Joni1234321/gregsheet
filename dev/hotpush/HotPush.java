@@ -29,6 +29,7 @@ public final class HotPush {
         Map<String, byte[]> after = readEntries(newJar);
         Map<String, byte[]> changed = new LinkedHashMap<>();
         boolean textChanged = false;
+        boolean webChanged = false;
         boolean imagesChanged = false;
         for (Map.Entry<String, byte[]> entry : after.entrySet()) {
             if (Arrays.equals(entry.getValue(), before.get(entry.getKey()))) continue;
@@ -36,18 +37,20 @@ public final class HotPush {
                 changed.put(entry.getKey(), entry.getValue());
             } else if (entry.getKey().startsWith("assets/gtcalcboard/lang/")) {
                 textChanged = true;
+            } else if (entry.getKey().startsWith("assets/gtcalcboard/web/")) {
+                webChanged = true;
             } else if (entry.getKey().startsWith("assets/")) {
                 imagesChanged = true;
             }
         }
-        if (textChanged) {
-            System.out.println("NOTE: button text changed. Press F3+T in the game to load it.");
+        if (webChanged) {
+            System.out.println("NOTE: web page changed. Refresh the browser to see it.");
         }
         if (imagesChanged) {
             System.out.println("NOTE: images changed. Those only show up after a restart.");
         }
-        if (changed.isEmpty()) {
-            System.out.println("No code changes to push.");
+        if (changed.isEmpty() && !textChanged) {
+            System.out.println("No code or button text changes to push.");
             Files.copy(newJar, runningJar, StandardCopyOption.REPLACE_EXISTING);
             return;
         }
@@ -58,7 +61,7 @@ public final class HotPush {
             writeJar(patch, changed);
             VirtualMachine game = VirtualMachine.attach(pid);
             try {
-                game.loadAgent(agentJar.toString(), patch + "|" + report);
+                game.loadAgent(agentJar.toString(), patch + "|" + report + "|" + textChanged);
             } finally {
                 game.detach();
             }

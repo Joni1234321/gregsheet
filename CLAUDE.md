@@ -33,7 +33,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 ## Commands (PowerShell, from this folder)
 - Install (game closed): `powershell -ExecutionPolicy Bypass -File dev\install.ps1`
 - Back to the author's mod: the same command with `-Original`
-- Live update (game open, our version already installed): `powershell -ExecutionPolicy Bypass -File dev\push.ps1`
+- Live update (game open, our version already installed): `powershell -ExecutionPolicy Bypass -File dev\push.ps1`. Covers code, button text and web pages, and installs itself when the game closes.
 - Tests: set `JAVA_HOME` to the `.tools\jbrsdk-17*` folder, then `.\gradlew.bat test`
 
 ## Good to know

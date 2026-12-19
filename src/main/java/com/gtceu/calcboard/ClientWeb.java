@@ -34,6 +34,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Small web server on 127.0.0.1 for the board web dashboard.
@@ -249,11 +251,16 @@ public final class ClientWeb {
         else if (path.startsWith("/")) name = path.substring(1);
         else name = null;
 
+        // Read through the resource packs, so a push (dev/push.ps1) shows web changes without a restart.
         byte[] content = null;
-        if (name != null && !name.contains("..")) {
-            try (InputStream is = ClientWeb.class.getResourceAsStream("/assets/gtcalcboard/web/" + name)) {
-                if (is != null) content = is.readAllBytes();
-            } catch (IOException ignored) {}
+        ResourceLocation location = name == null || name.contains("..") ? null : ResourceLocation.tryBuild(CalcBoard.MOD_ID, "web/" + name);
+        if (location != null) {
+            var resource = Minecraft.getInstance().getResourceManager().getResource(location);
+            if (resource.isPresent()) {
+                try (InputStream is = resource.get().open()) {
+                    content = is.readAllBytes();
+                } catch (IOException ignored) {}
+            }
         }
         if (content == null) {
             sendResponse(exchange, 404, "text/plain; charset=UTF-8", "404 Not Found".getBytes(StandardCharsets.UTF_8));
@@ -416,7 +423,7 @@ public final class ClientWeb {
         }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
         try {
-            net.minecraft.client.Minecraft mc = GameThread.gameOrNull();
+            Minecraft mc = GameThread.gameOrNull();
             if (mc != null && mc.screen instanceof ClientGuiScreen screen && screen.getGraph() == page.getGraph()) {
                 screen.rebuildWidgets();
                 screen.markSummaryDirty();
@@ -607,7 +614,7 @@ public final class ClientWeb {
         private GameThread() {}
 
         static <T> T call(Callable<T> work) throws Exception {
-            net.minecraft.client.Minecraft mc = gameOrNull();
+            Minecraft mc = gameOrNull();
             if (mc == null || mc.isSameThread()) return work.call();
             CompletableFuture<T> result = mc.submit(() -> {
                 try {
@@ -624,10 +631,10 @@ public final class ClientWeb {
             }
         }
 
-        static net.minecraft.client.Minecraft gameOrNull() {
+        static Minecraft gameOrNull() {
             try {
                 if (java.awt.GraphicsEnvironment.isHeadless()) return null;
-                return net.minecraft.client.Minecraft.getInstance();
+                return Minecraft.getInstance();
             } catch (Throwable notInGame) {
                 return null;
             }
@@ -679,7 +686,7 @@ public final class ClientWeb {
 
             ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
             try {
-                net.minecraft.client.Minecraft mc = GameThread.gameOrNull();
+                Minecraft mc = GameThread.gameOrNull();
                 if (mc != null && mc.screen instanceof ClientGuiScreen bs) {
                     publishSnapshot(bs.getGraph(), active != null ? active.getId() : "default",
                             active != null ? active.getName() : "Untitled Page", bs.getPanX(), bs.getPanY(), bs.getZoom());
@@ -698,7 +705,7 @@ public final class ClientWeb {
             String json = currentSnapshot.get();
             if (!"{}".equals(json)) return json;
             try {
-                net.minecraft.client.Minecraft mc = GameThread.gameOrNull();
+                Minecraft mc = GameThread.gameOrNull();
                 if (mc != null && !mc.isSameThread()) {
                     mc.submit(SyncBus::publishCurrentBoard).get(500, TimeUnit.MILLISECONDS);
                     return currentSnapshot.get();

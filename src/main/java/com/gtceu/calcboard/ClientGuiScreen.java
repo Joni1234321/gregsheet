@@ -100,6 +100,15 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         mc.setScreen(newScreen);
     }
 
+    /** Called by dev/hotpush/HotPushAgent after a push, from the agent's thread. Found by name, so keep it here. */
+    public static void afterHotPush(boolean textChanged) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            if (textChanged) mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+            if (mc.screen instanceof ClientGuiScreen board) openScreen(board);
+        });
+    }
+
     public Screen getPreviousScreen() {
         return previousScreen;
     }

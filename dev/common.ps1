@@ -32,22 +32,26 @@ function Get-InstalledJar {
     $jars[0]
 }
 
-# Button text reaches a running game through a resource pack, because the game keeps the mod file open.
+# Button text and web pages reach a running game through a resource pack, because the game keeps the mod file open.
 $TextPackName = 'Calcboard live text'
 $TextPack = Join-Path $Game "resourcepacks\$TextPackName"
 $TextPackLang = Join-Path $TextPack 'assets\gtcalcboard\lang'
+$TextPackWeb = Join-Path $TextPack 'assets\gtcalcboard\web'
 
 function Write-LiveText {
     New-Item -ItemType Directory -Force $TextPackLang | Out-Null
     # 15 is the pack format of Minecraft 1.20.1.
-    $about = '{"pack":{"pack_format":15,"description":"Button text sent by dev/push.ps1. Safe to leave on."}}'
+    $about = '{"pack":{"pack_format":15,"description":"Button text and web pages sent by dev/push.ps1. Safe to leave on."}}'
     [IO.File]::WriteAllText((Join-Path $TextPack 'pack.mcmeta'), $about)
     Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\lang\*.json') $TextPackLang -Force
+    if (Test-Path $TextPackWeb) { Remove-Item $TextPackWeb -Recurse -Force }
+    Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\web') $TextPackWeb -Recurse
 }
 
-# Text in the pack wins over the mod's own, so old text must go when a new mod file is installed.
-# The files stay, empty, so the pack does not have to be switched on again.
+# The pack wins over the mod's own files, so its copies must go when a new mod file is installed.
+# The lang files stay, empty, so the pack keeps its namespace and does not have to be switched on again.
 function Clear-LiveText {
+    if (Test-Path $TextPackWeb) { Remove-Item $TextPackWeb -Recurse -Force }
     if (-not (Test-Path $TextPackLang)) { return }
     Get-ChildItem $TextPackLang -Filter '*.json' | ForEach-Object { [IO.File]::WriteAllText($_.FullName, '{}') }
 }
