@@ -138,7 +138,7 @@ input::placeholder {
 .tb {
     height: 24px;
     padding: 0 10px;
-    background: var(--panel);
+    background-color: var(--panel);
     border: 1px solid var(--line);
     border-radius: 2px;
     color: var(--text);
@@ -148,12 +148,22 @@ input::placeholder {
 
 .tb:hover {
     border-color: var(--hover-line);
-    background: #29292d;
+    background-color: #29292d;
 }
 
 .tb:disabled {
     opacity: 0.35;
     cursor: default;
+}
+
+.tb-select {
+    appearance: none;
+    padding-right: 22px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: right 11px center, right 7px center;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+    color-scheme: dark;
 }
 
 .tb-icon {

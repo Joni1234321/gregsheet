@@ -16,7 +16,7 @@ const pageListContainer = document.getElementById("pageListContainer");
 const pageSelectorWrapper = pageTitleBadge ? pageTitleBadge.closest(".page-selector-wrapper") : null;
 const zoomLevelElem = document.getElementById("zoomLevel");
 const btnUnitMode = document.getElementById("btnUnitMode");
-const rateTabs = document.getElementById("rateTabs");
+const rateUnitSelect = document.getElementById("rateUnitSelect");
 
 let currentPageId = "";
 let liveFollow = true;
@@ -29,7 +29,7 @@ let rateUnit = RATE_UNITS.find(u => u[0] === localStorage.getItem("gtcalcboard_r
 
 function updateUnitModeUI() {
     btnUnitMode.textContent = { auto: "Fluid: Auto", b: "Fluid: B", mb: "Fluid: mB" }[currentUnitMode] || "Fluid: Auto";
-    for (const tab of rateTabs.children) tab.classList.toggle("on", tab.textContent === rateUnit[0]);
+    rateUnitSelect.value = rateUnit[0];
 }
 
 btnUnitMode.addEventListener("click", () => {
@@ -38,17 +38,12 @@ btnUnitMode.addEventListener("click", () => {
     unitsChanged();
 });
 
-for (const unit of RATE_UNITS) {
-    const tab = document.createElement("button");
-    tab.className = "tb";
-    tab.textContent = unit[0];
-    tab.addEventListener("click", () => {
-        rateUnit = unit;
-        localStorage.setItem("gtcalcboard_rate_unit", unit[0]);
-        unitsChanged();
-    });
-    rateTabs.appendChild(tab);
-}
+for (const unit of RATE_UNITS) rateUnitSelect.add(new Option(unit[0], unit[0]));
+rateUnitSelect.addEventListener("change", () => {
+    rateUnit = RATE_UNITS.find(u => u[0] === rateUnitSelect.value);
+    localStorage.setItem("gtcalcboard_rate_unit", rateUnit[0]);
+    unitsChanged();
+});
 
 function unitsChanged() {
     updateUnitModeUI();
