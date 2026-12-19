@@ -76,7 +76,7 @@ public class HotkeyHudWidget {
         graphics.drawString(font, "▶", tutBtnX + 2, tutBtnY + 2, tutHovered ? 0xFF00FF88 : 0xFF10B981, false);
 
         int contentH = panelH - 20;
-        int totalContentH = 20 * 12 + 4;
+        int totalContentH = 21 * 12 + 4;
         int maxScrollY = Math.max(0, totalContentH - contentH);
         scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
 
@@ -145,9 +145,10 @@ public class HotkeyHudWidget {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!expanded) return false;
         int screenH = screen.getScreenHeight();
+        int bottomOffset = getBottomOffset();
         int panelX = getPanelX();
-        int panelH = Math.min(EXPANDED_HEIGHT, screenH - 24);
-        int panelY = screenH - panelH - 8;
+        int panelH = Math.min(EXPANDED_HEIGHT, screenH - bottomOffset - 16);
+        int panelY = screenH - panelH - bottomOffset;
         int contentH = panelH - 20;
         int totalContentH = 21 * 12 + 4;
         int maxScrollY = Math.max(0, totalContentH - contentH);
