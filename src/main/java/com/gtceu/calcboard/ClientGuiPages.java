@@ -52,33 +52,25 @@ public final class ClientGuiPages {
     }
 
     /**
-     * The Pages tab of the left dock ({@link ClientGuiDock}): a folder tree with search, multi-select, drag and drop,
-     * a right-click menu, and New Page / New Folder buttons at the bottom.
+     * The Pages tab of the left dock ({@link ClientGuiDock}), laid out like the file list in VS Code: one-line rows,
+     * folders that fold, indent lines, renaming in the row itself, and New Page / New Folder / Collapse All beside the search box.
      */
     public static class Browser {
-        private static final int PAGE_H = 20;
-        private static final int FOLDER_H = 16;
-
-        private enum PromptMode {
-            NONE(""),
-            NEW_FOLDER("gui.gtcalcboard.browser.prompt_new_folder"),
-            NEW_SUBFOLDER("gui.gtcalcboard.browser.prompt_new_subfolder"),
-            RENAME_FOLDER("gui.gtcalcboard.browser.prompt_rename_folder"),
-            RENAME_PAGE("gui.gtcalcboard.browser.prompt_rename_page");
-
-            final String titleKey;
-
-            PromptMode(String titleKey) {
-                this.titleKey = titleKey;
-            }
-        }
+        private static final int ROW_H = 14;
+        private static final int INDENT = 8;
+        private static final float ICON_SCALE = 0.625f;
+        private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d+");
 
         private record TreeItemRef(boolean isFolder, String idOrPath) {}
-        private record IndexedPage(int index, CoreStoragePages.Page page) {}
-        /** A visible tree row: a folder (page == null) or a page inside {@code node}, {@code y} pixels below the list top. */
-        private record Row(FolderTreeNode node, IndexedPage page, int y) {
-            int height() {
-                return page == null ? FOLDER_H : PAGE_H;
+
+        /** A visible row: a folder (page == null) or a page inside {@code node}. */
+        private record Row(FolderTreeNode node, CoreStoragePages.Page page) {
+            int depth() {
+                return page == null ? node.depth - 1 : node.depth;
+            }
+
+            TreeItemRef ref() {
+                return page == null ? new TreeItemRef(true, node.folderPath) : new TreeItemRef(false, page.id);
             }
         }
 
@@ -87,18 +79,12 @@ public final class ClientGuiPages {
             final String simpleName;
             final int depth;
             final Map<String, FolderTreeNode> subFolders = new TreeMap<>();
-            final List<IndexedPage> directPages = new ArrayList<>();
+            final List<CoreStoragePages.Page> pages = new ArrayList<>();
 
             FolderTreeNode(String folderPath, String simpleName, int depth) {
                 this.folderPath = folderPath;
                 this.simpleName = simpleName;
                 this.depth = depth;
-            }
-
-            int totalPageCount() {
-                int count = directPages.size();
-                for (FolderTreeNode sub : subFolders.values()) count += sub.totalPageCount();
-                return count;
             }
         }
 
@@ -114,18 +100,20 @@ public final class ClientGuiPages {
         private double scrollY = 0;
         private double maxScrollY = 0;
 
-        private PromptMode promptMode = PromptMode.NONE;
-        private EditBox promptBox = null;
-        private String promptTargetFolder = "";
-        private CoreStoragePages.Page promptTargetPage = null;
+        /** The row being renamed and its text box, else null. */
+        private TreeItemRef renaming = null;
+        private EditBox renameBox = null;
 
-        private TreeItemRef lastClickedItem = null;
-        private String draggingFolder = null;
-        private CoreStoragePages.Page draggingPage = null;
+        /** The row the keyboard is on. The list takes keys after a click in it, until a click somewhere else. */
+        private TreeItemRef cursor = null;
+        private boolean listFocused = false;
+
+        private TreeItemRef dragging = null;
         private double dragStartX = 0;
         private double dragStartY = 0;
         private boolean isDragging = false;
         private CoreStoragePages.Page hoveredBadgePage = null;
+        private Component tip = null;
 
         public Browser(ClientGuiScreen screen) {
             this.screen = screen;
@@ -136,16 +124,16 @@ public final class ClientGuiPages {
 
         /** The dock switched to another tab or folded. */
         public void onHidden() {
+            finishRename(true);
             searchBox.setFocused(false);
+            listFocused = false;
             menu.clear();
-            closePrompt();
-            draggingFolder = null;
-            draggingPage = null;
+            dragging = null;
             isDragging = false;
         }
 
         public EditBox getFocusedEditBox() {
-            if (promptBox != null && promptBox.isFocused()) return promptBox;
+            if (renameBox != null) return renameBox;
             return searchBox.isFocused() ? searchBox : null;
         }
 
@@ -155,7 +143,7 @@ public final class ClientGuiPages {
 
         public void onPagesDeleted(Collection<String> pageIds) {
             selectedPageIds.removeAll(pageIds);
-            if (lastClickedItem != null && !lastClickedItem.isFolder() && pageIds.contains(lastClickedItem.idOrPath())) lastClickedItem = null;
+            if (cursor != null && !cursor.isFolder() && pageIds.contains(cursor.idOrPath())) cursor = null;
         }
 
         private boolean inArea(double mouseX, double mouseY) {
@@ -166,94 +154,89 @@ public final class ClientGuiPages {
             return top + 24;
         }
 
-        private int listBottom() {
-            return bottom - 24;
+        private boolean inList(double mouseX, double mouseY) {
+            return hit(mouseX, mouseY, x, listTop(), w, bottom - listTop());
         }
 
-        private boolean inList(double mouseX, double mouseY) {
-            return hit(mouseX, mouseY, x, listTop(), w, listBottom() - listTop());
+        private int searchW() {
+            return w - 12 - 3 * 17;
         }
 
         private String searchQuery() {
             return searchBox.getValue().trim().toLowerCase(Locale.ROOT);
         }
 
-        private static int pageBadgeWidth(Font font, CoreModelTypes.Voltage tier) {
+        private static CoreStoragePages pages() {
+            return CoreStorage.getInstance().pageManager;
+        }
+
+        private static int badgeWidth(Font font, CoreModelTypes.Voltage tier) {
             return tier != null ? ClientGui.TierLabel.width(tier) : font.width("Auto") + 8;
         }
 
         private int badgeX(Font font, CoreStoragePages.Page page) {
-            return x + w - 8 - pageBadgeWidth(font, page.defaultVoltageTier);
-        }
-
-        private static int indent(int depth) {
-            return depth * 10 + 6;
+            return x + w - 8 - badgeWidth(font, page.defaultVoltageTier);
         }
 
         // ---------------------------------------------------------------- tree
 
+        /** The made-up folder that lists the pages inside modules. It can't be renamed, deleted or dropped into. */
+        private static String moduleSection() {
+            return text("gui.gtcalcboard.subpage.module_section");
+        }
+
         private static FolderTreeNode buildFolderTree(String query) {
             FolderTreeNode root = new FolderTreeNode("", "", 0);
-            List<CoreStoragePages.Page> pages = CoreStorage.getInstance().pageManager.getPages();
-            for (int i = 0; i < pages.size(); i++) {
-                CoreStoragePages.Page p = pages.get(i);
-                String f = p.isModuleSubPage()
-                        ? Component.translatable("gui.gtcalcboard.subpage.module_section").getString()
-                        : (p.folderPath != null ? p.folderPath.trim() : "");
+            // By name, with "Page 10" after "Page 9".
+            List<CoreStoragePages.Page> sorted = new ArrayList<>(pages().getPages());
+            sorted.sort(Comparator.comparing(p -> NUMBER.matcher(p.name.toLowerCase(Locale.ROOT))
+                    .replaceAll(m -> "0".repeat(Math.max(0, 9 - m.group().length())) + m.group())));
+            for (CoreStoragePages.Page p : sorted) {
+                String f = p.isModuleSubPage() ? moduleSection() : p.folderPath;
                 if (!query.isEmpty() && !p.name.toLowerCase(Locale.ROOT).contains(query) && !f.toLowerCase(Locale.ROOT).contains(query)) continue;
                 FolderTreeNode node = root;
                 if (!f.isEmpty()) {
                     String path = "";
                     int depth = 0;
-                    for (String part : f.split("/")) {
+                    for (String part : p.isModuleSubPage() ? new String[] {f} : f.split("/")) {
                         path = path.isEmpty() ? part : path + "/" + part;
                         String curPath = path;
                         int curDepth = ++depth;
                         node = node.subFolders.computeIfAbsent(part, k -> new FolderTreeNode(curPath, part, curDepth));
                     }
                 }
-                node.directPages.add(new IndexedPage(i, p));
+                node.pages.add(p);
             }
             return root;
         }
 
-        /** Adds the visible rows under {@code node} and returns the y below the last one. */
-        private int addRows(FolderTreeNode node, String query, List<Row> rows, int y) {
-            if (!node.folderPath.isEmpty()) {
-                rows.add(new Row(node, null, y));
-                y += FOLDER_H + 2;
-                if (collapsedFolders.contains(node.folderPath) && query.isEmpty()) return y;
+        private void addRows(FolderTreeNode node, boolean searching, List<Row> rows) {
+            if (node.depth > 0) {
+                rows.add(new Row(node, null));
+                if (collapsedFolders.contains(node.folderPath) && !searching) return;
             }
-            for (FolderTreeNode sub : node.subFolders.values()) y = addRows(sub, query, rows, y);
-            for (IndexedPage ip : node.directPages) {
-                rows.add(new Row(node, ip, y));
-                y += PAGE_H + 2;
-            }
-            return y;
+            for (FolderTreeNode sub : node.subFolders.values()) addRows(sub, searching, rows);
+            for (CoreStoragePages.Page page : node.pages) rows.add(new Row(node, page));
         }
 
         private List<Row> visibleRows() {
             String query = searchQuery();
             List<Row> rows = new ArrayList<>();
-            addRows(buildFolderTree(query), query, rows, 0);
+            addRows(buildFolderTree(query), !query.isEmpty(), rows);
             return rows;
         }
 
-        private int rowsTop() {
-            return listTop() + 2 - (int) scrollY;
+        private Row rowAt(List<Row> rows, double mouseY) {
+            int i = (int) Math.floor((mouseY - listTop() + (int) scrollY) / ROW_H);
+            return i >= 0 && i < rows.size() ? rows.get(i) : null;
         }
 
-        private Row rowAt(double mouseY) {
-            int baseY = rowsTop();
-            for (Row row : visibleRows()) {
-                int y = baseY + row.y();
-                if (mouseY >= y && mouseY <= y + row.height()) return row;
-            }
-            return null;
+        private boolean isSelected(TreeItemRef ref) {
+            return (ref.isFolder() ? selectedFolderPaths : selectedPageIds).contains(ref.idOrPath());
         }
 
-        private static TreeItemRef ref(Row row) {
-            return row.page() == null ? new TreeItemRef(true, row.node().folderPath) : new TreeItemRef(false, row.page().page().id);
+        private int selectedCount() {
+            return selectedFolderPaths.size() + selectedPageIds.size();
         }
 
         private void addToSelection(TreeItemRef ref) {
@@ -264,12 +247,13 @@ public final class ClientGuiPages {
             selectedFolderPaths.clear();
             selectedPageIds.clear();
             addToSelection(ref);
+            cursor = ref;
         }
 
         /** Shift-click: selects every visible row between the last clicked one and this one. */
         private void selectRange(TreeItemRef end) {
-            List<TreeItemRef> items = visibleRows().stream().map(Browser::ref).toList();
-            int a = items.indexOf(lastClickedItem);
+            List<TreeItemRef> items = visibleRows().stream().map(Row::ref).toList();
+            int a = items.indexOf(cursor);
             int b = items.indexOf(end);
             if (a < 0 || b < 0) {
                 addToSelection(end);
@@ -282,6 +266,18 @@ public final class ClientGuiPages {
             if (!set.remove(id)) set.add(id);
         }
 
+        /** Selects a row and scrolls it into view. */
+        private void reveal(TreeItemRef ref) {
+            selectOnly(ref);
+            int y = visibleRows().stream().map(Row::ref).toList().indexOf(ref) * ROW_H;
+            scrollY = Math.max(y + ROW_H - (bottom - listTop()), Math.min(scrollY, y));
+        }
+
+        /** The folder a new or dropped page goes in when it lands on this row. */
+        private static String folderOf(Row row) {
+            return row == null || row.node().folderPath.equals(moduleSection()) ? "" : row.node().folderPath;
+        }
+
         // ---------------------------------------------------------------- drawing
 
         /** Draws the tab in the dock's content area: x, top and width w, down to bottom. */
@@ -291,390 +287,368 @@ public final class ClientGuiPages {
             this.w = w;
             this.bottom = bottom;
             hoveredBadgePage = null;
+            tip = null;
             Font font = Minecraft.getInstance().font;
-            boolean busy = menu.open || promptMode != PromptMode.NONE;
-            int mx = busy ? -1 : mouseX;
-            int my = busy ? -1 : mouseY;
+            int mx = menu.open ? -1 : mouseX;
+            int my = menu.open ? -1 : mouseY;
             kit.begin(graphics, mx, my);
 
-            ClientGuiDock.field(graphics, searchBox, x + 6, top + 4, w - 12, 16, mouseX, mouseY, partialTicks);
-            renderTree(graphics, font, mx, my);
-            int half = (w - 15) / 2;
-            kit.button(text("gui.gtcalcboard.browser.new_page"), x + 6, bottom - 20, half, 16, screen.pageTabBar::addPage);
-            kit.button(text("gui.gtcalcboard.browser.new_folder"), x + 9 + half, bottom - 20, w - 15 - half, 16,
-                    () -> openPrompt(PromptMode.NEW_FOLDER, text("gui.gtcalcboard.browser.new_folder")));
+            ClientGuiDock.field(graphics, searchBox, x + 6, top + 4, searchW(), 16, mouseX, mouseY, partialTicks);
+            int bx = x + 6 + searchW() + 3;
+            int color = headerButton(bx, "gui.gtcalcboard.browser.new_page", () -> newPage(selectedFolder()));
+            drawPageIcon(graphics, bx + 3, top + 7, color);
+            drawPlus(graphics, bx + 8, top + 12, color);
+            color = headerButton(bx + 17, "gui.gtcalcboard.browser.new_folder", () -> newFolder(selectedFolder()));
+            drawFolderIcon(graphics, bx + 19, top + 8, color);
+            drawPlus(graphics, bx + 26, top + 12, color);
+            color = headerButton(bx + 34, "gui.gtcalcboard.browser.collapse_all", this::collapseAll);
+            graphics.renderOutline(bx + 37, top + 7, 8, 8, ClientGui.Theme.FAINT);
+            graphics.fill(bx + 39, top + 9, bx + 47, top + 17, ClientGui.Theme.PANEL);
+            graphics.renderOutline(bx + 39, top + 9, 8, 8, color);
+            graphics.fill(bx + 41, top + 12, bx + 45, top + 13, color);
 
+            renderTree(graphics, font, mx, my, partialTicks);
             renderDragGhost(graphics, font, mouseX, mouseY);
             menu.render(graphics, font, mouseX, mouseY);
-            renderPrompt(graphics, font, mouseX, mouseY, partialTicks);
         }
 
         private static String text(String key) {
             return Component.translatable(key).getString();
         }
 
-        private void renderTree(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            int listTop = listTop();
-            int listBottom = listBottom();
-            ClientGui.Scissor.enableScissor(graphics, x, listTop, x + w, listBottom);
+        /** One 16x16 button beside the search box. Returns the colour for its icon. */
+        private int headerButton(int bx, String key, Runnable action) {
+            if (!kit.hit(bx, top + 4, 16, 16, action)) return ClientGui.Theme.MUTED;
+            ClientGui.Theme.hoverBox(kit.g, bx, top + 4, 16, 16);
+            tip = Component.translatable(key);
+            return ClientGui.Theme.TEXT;
+        }
 
-            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
-            String activePageId = active != null ? active.id : "";
-            String query = searchQuery();
-            List<Row> rows = new ArrayList<>();
-            int contentH = addRows(buildFolderTree(query), query, rows, 0);
-            int baseY = rowsTop();
-            boolean inList = inList(mouseX, mouseY);
-            for (Row row : rows) {
-                int y = baseY + row.y();
-                if (y + row.height() < listTop || y > listBottom) continue;
-                boolean hover = inList && mouseY >= y && mouseY <= y + row.height();
-                if (row.page() == null) {
-                    renderFolderRow(graphics, font, row.node(), y, hover);
+        private static void drawPageIcon(GuiGraphics g, int ix, int iy, int color) {
+            g.renderOutline(ix, iy, 7, 9, color);
+            g.fill(ix + 2, iy + 3, ix + 5, iy + 4, color);
+            g.fill(ix + 2, iy + 5, ix + 5, iy + 6, color);
+        }
+
+        private static void drawFolderIcon(GuiGraphics g, int ix, int iy, int color) {
+            g.fill(ix, iy, ix + 4, iy + 1, color);
+            g.fill(ix, iy + 1, ix + 10, iy + 8, color);
+        }
+
+        private static void drawPlus(GuiGraphics g, int ix, int iy, int color) {
+            g.fill(ix - 1, iy - 1, ix + 6, iy + 6, ClientGui.Theme.PANEL);
+            g.fill(ix, iy + 2, ix + 5, iy + 3, color);
+            g.fill(ix + 2, iy, ix + 3, iy + 5, color);
+        }
+
+        /** The small arrow before a folder: pointing right when folded, down when open. */
+        private static void drawChevron(GuiGraphics g, int cx, int cy, boolean folded, int color) {
+            for (int i = 0; i < 5; i++) {
+                int d = 2 - Math.abs(i - 2);
+                if (folded) g.fill(cx + 1 + d, cy + i, cx + 2 + d, cy + i + 1, color);
+                else g.fill(cx + i, cy + 1 + d, cx + i + 1, cy + 2 + d, color);
+            }
+        }
+
+        private void renderTree(GuiGraphics graphics, Font font, int mouseX, int mouseY, float partialTicks) {
+            int listTop = listTop();
+            List<Row> rows = visibleRows();
+            maxScrollY = Math.max(0, rows.size() * ROW_H + ROW_H - (bottom - listTop));
+            scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
+            if (rows.isEmpty()) {
+                graphics.drawString(font, text("gui.gtcalcboard.none"), x + 10, listTop + 4, ClientGui.Theme.FAINT, false);
+                return;
+            }
+
+            CoreStoragePages.Page active = pages().getActivePage();
+            Row under = inList(mouseX, mouseY) ? rowAt(rows, mouseY) : null;
+            String dropFolder = isDragging && inList(mouseX, mouseY) ? folderOf(under) : null;
+            ClientGui.Scissor.enableScissor(graphics, x, listTop, x + w, bottom);
+            if ("".equals(dropFolder)) graphics.fill(x, listTop, x + w, bottom, ClientGui.Theme.ROW_HOVER);
+            for (int i = (int) scrollY / ROW_H; i < rows.size(); i++) {
+                int y = listTop - (int) scrollY + i * ROW_H;
+                if (y > bottom) break;
+                Row row = rows.get(i);
+                boolean drop = dropFolder != null && !dropFolder.isEmpty() && (row.node().folderPath + "/").startsWith(dropFolder + "/");
+                renderRow(graphics, font, row, y, row.page() != null && row.page() == active, drop, dragging == null && row == under,
+                        mouseX, mouseY, partialTicks);
+            }
+            if (maxScrollY > 0) {
+                int view = bottom - listTop;
+                int barH = Math.max(14, (int) (view * view / (view + maxScrollY)));
+                int barY = listTop + (int) ((view - barH) * scrollY / maxScrollY);
+                graphics.fill(x + w - 3, barY, x + w - 1, barY + barH, ClientGui.Theme.HOVER_LINE);
+            }
+            graphics.disableScissor();
+        }
+
+        private void renderRow(GuiGraphics graphics, Font font, Row row, int y, boolean active, boolean drop, boolean hover,
+                               int mouseX, int mouseY, float partialTicks) {
+            TreeItemRef ref = row.ref();
+            boolean folder = row.page() == null;
+            if (drop || isSelected(ref)) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.CARD_LINE);
+            else if (active || hover) graphics.fill(x, y, x + w, y + ROW_H, ClientGui.Theme.ROW_HOVER);
+            if (active) graphics.fill(x, y, x + 2, y + ROW_H, ClientGui.Theme.SELECTED);
+            if (listFocused && ref.equals(cursor)) graphics.renderOutline(x, y, w, ROW_H, ClientGui.Theme.HOVER_LINE);
+
+            int left = x + 5;
+            for (int d = 0; d < row.depth(); d++) {
+                graphics.fill(left + d * INDENT + 2, y, left + d * INDENT + 3, y + ROW_H, ClientGui.Theme.HOVER_LINE);
+            }
+            int cx = left + row.depth() * INDENT;
+            int ix = cx + 8;
+            int nameX = ix + 14;
+            int right = x + w - 6;
+            if (folder) {
+                boolean folded = collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty();
+                drawChevron(graphics, cx, y + 4, folded, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
+                drawFolderIcon(graphics, ix, y + 3, hover ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT);
+            } else {
+                ItemStack icon = row.page().getEffectiveRepresentativeIcon();
+                if (icon.isEmpty()) {
+                    drawPageIcon(graphics, ix + 2, y + 2, ClientGui.Theme.FAINT);
                 } else {
-                    renderPageRow(graphics, font, row.page().page(), row.node().depth, activePageId, y, hover, mouseX, mouseY);
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(ix, y + 2, 0);
+                    graphics.pose().scale(ICON_SCALE, ICON_SCALE, ICON_SCALE);
+                    graphics.renderItem(icon, 0, 0);
+                    graphics.pose().popPose();
                 }
             }
-            maxScrollY = Math.max(0, contentH + 4 - (listBottom - listTop));
-            scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
-            graphics.disableScissor();
 
-            if (rows.isEmpty()) {
-                graphics.drawString(font, text("gui.gtcalcboard.none"), x + 10, listTop + 6, ClientGui.Theme.FAINT, false);
+            if (ref.equals(renaming)) {
+                ClientGuiDock.field(graphics, renameBox, nameX - 3, y, right - nameX + 3, ROW_H, mouseX, mouseY, partialTicks);
+                return;
             }
-        }
 
-        private void rowBackground(GuiGraphics graphics, int y, int h, boolean selected, boolean hover) {
-            if (selected) graphics.fill(x + 2, y, x + w - 2, y + h, ClientGui.Theme.CARD_LINE);
-            else if (hover) ClientGui.Theme.hoverBox(graphics, x + 2, y, w - 4, h);
-        }
-
-        private void renderFolderRow(GuiGraphics graphics, Font font, FolderTreeNode node, int y, boolean hover) {
-            rowBackground(graphics, y, FOLDER_H, selectedFolderPaths.contains(node.folderPath), hover);
-            int tx = x + indent(node.depth - 1);
-            graphics.drawString(font, collapsedFolders.contains(node.folderPath) ? "▶" : "▼", tx, y + 4, ClientGui.Theme.FAINT, false);
-            String name = font.plainSubstrByWidth(node.simpleName, Math.max(10, x + w - 30 - tx));
-            graphics.drawString(font, name, tx + 10, y + 4, ClientGui.Theme.TEXT, false);
-            graphics.drawString(font, String.valueOf(node.totalPageCount()), tx + 14 + font.width(name), y + 4, ClientGui.Theme.FAINT, false);
-        }
-
-        private void renderPageRow(GuiGraphics graphics, Font font, CoreStoragePages.Page page, int depth, String activePageId,
-                                   int y, boolean hover, int mouseX, int mouseY) {
-            boolean isActive = activePageId.equals(page.id);
-            rowBackground(graphics, y, PAGE_H, selectedPageIds.contains(page.id), hover);
-            if (isActive) graphics.fill(x + 2, y, x + 4, y + PAGE_H, ClientGui.Theme.SELECTED);
-            int ix = x + indent(depth);
-
-            ItemStack icon = page.getEffectiveRepresentativeIcon();
-            if (!icon.isEmpty()) graphics.renderItem(icon, ix, y + 2);
-
-            int badgeX = badgeX(font, page);
-            boolean badgeHover = hover && hit(mouseX, mouseY, badgeX, y + 4, pageBadgeWidth(font, page.defaultVoltageTier), 12);
-            drawTierBadge(graphics, font, page.defaultVoltageTier, badgeX, y + 4, pageBadgeWidth(font, page.defaultVoltageTier), badgeHover);
-            if (badgeHover) hoveredBadgePage = page;
-
-            int nameX = ix + 19;
-            if (CompatAe2.Patterns.getInstance().isPageBound(page.id) && !page.name.startsWith("[AE2]")) {
-                graphics.drawString(font, "AE2", nameX, y + 6, ClientGui.Theme.INPUT, false);
-                nameX += font.width("AE2 ");
+            // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
+            if (!folder && (row.page().defaultVoltageTier != null || hover)) {
+                int badgeX = badgeX(font, row.page());
+                int badgeW = badgeWidth(font, row.page().defaultVoltageTier);
+                boolean badgeHover = hover && hit(mouseX, mouseY, badgeX, y, badgeW, ROW_H);
+                drawTierBadge(graphics, font, row.page().defaultVoltageTier, badgeX, y + 1, badgeW, badgeHover);
+                if (badgeHover) hoveredBadgePage = row.page();
+                right = badgeX - 4;
             }
-            String name = font.plainSubstrByWidth(page.name, Math.max(10, badgeX - nameX - 4));
-            graphics.drawString(font, name, nameX, y + 6, isActive || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+            if (!folder && CompatAe2.Patterns.getInstance().isPageBound(row.page().id) && !row.page().name.startsWith("[AE2]")) {
+                nameX = graphics.drawString(font, "AE2 ", nameX, y + 3, ClientGui.Theme.INPUT, false);
+            }
+            String full = folder ? row.node().simpleName : row.page().name;
+            String name = font.width(full) <= right - nameX ? full : font.plainSubstrByWidth(full, right - nameX - font.width("..")) + "..";
+            if (hover && !name.equals(full)) tip = Component.literal(full);
+            graphics.drawString(font, name, nameX, y + 3, folder || active || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
         }
 
         private void renderDragGhost(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            if (!isDragging || (draggingPage == null && draggingFolder == null)) return;
-            int total = selectedFolderPaths.size() + selectedPageIds.size();
-            boolean folder = draggingFolder != null;
-            String name = folder ? draggingFolder.substring(draggingFolder.lastIndexOf('/') + 1) : draggingPage.name;
-            boolean multi = total > 1 && (folder ? selectedFolderPaths.contains(draggingFolder) : selectedPageIds.contains(draggingPage.id));
-            String ghost = multi ? Component.translatable("gui.gtcalcboard.browser.drag_multiple_ghost", name, total - 1, total).getString() : name;
+            if (!isDragging) return;
+            int total = selectedCount();
+            String name = nameOf(dragging);
+            String ghost = total > 1 && isSelected(dragging)
+                    ? Component.translatable("gui.gtcalcboard.browser.drag_multiple_ghost", name, total - 1, total).getString() : name;
             int gw = font.width(ghost) + 12;
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 420.0f);
-            graphics.fill(mouseX + 4, mouseY + 4, mouseX + 4 + gw, mouseY + 20, ClientGui.Theme.PANEL);
-            graphics.renderOutline(mouseX + 4, mouseY + 4, gw, 16, ClientGui.Theme.HOVER_LINE);
-            graphics.drawString(font, ghost, mouseX + 10, mouseY + 8, ClientGui.Theme.TEXT, false);
+            graphics.fill(mouseX + 8, mouseY + 4, mouseX + 8 + gw, mouseY + 18, ClientGui.Theme.PANEL);
+            graphics.renderOutline(mouseX + 8, mouseY + 4, gw, 14, ClientGui.Theme.HOVER_LINE);
+            graphics.drawString(font, ghost, mouseX + 14, mouseY + 7, ClientGui.Theme.TEXT, false);
             graphics.pose().popPose();
         }
 
-        /** The name box for a new or renamed page or folder, over the middle of the tab. */
-        private void renderPrompt(GuiGraphics graphics, Font font, int mouseX, int mouseY, float partialTicks) {
-            if (promptMode == PromptMode.NONE) return;
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 420.0f);
-            graphics.fill(x, top, x + w, bottom, ClientGui.Theme.alpha(ClientGui.Theme.BAR, 0xCC));
-            int pw = w - 16, px = x + 8, py = promptY();
-            kit.begin(graphics, mouseX, mouseY);
-            kit.panel(px, py, pw, 66);
-            kit.text(text(promptMode.titleKey), px + 8, py + 7, ClientGui.Theme.TEXT);
-            ClientGuiDock.field(graphics, promptBox, px + 8, py + 20, pw - 16, 16, mouseX, mouseY, partialTicks);
-            int bw = (pw - 20) / 2;
-            kit.button(text("gui.gtcalcboard.dialog.btn_cancel"), px + 8, py + 42, bw, 16, this::closePrompt);
-            kit.button(text("gui.gtcalcboard.dialog.btn_ok"), px + pw - 8 - bw, py + 42, bw, 16, ClientDialog.Kit.Style.PRIMARY, this::confirmPrompt);
-            graphics.pose().popPose();
+        private static String nameOf(TreeItemRef ref) {
+            String id = ref.idOrPath();
+            return ref.isFolder() ? id.substring(id.lastIndexOf('/') + 1) : CoreStorage.PageRegistry.resolvePage(id).name;
         }
 
-        private int promptY() {
-            return top + (bottom - top - 66) / 3;
-        }
+        // ---------------------------------------------------------------- actions
 
-        // ---------------------------------------------------------------- right-click menu and name box
-
-        private void openMenu(double mouseX, double mouseY) {
-            menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4);
-        }
-
-        private void openPageMenu(double mouseX, double mouseY, IndexedPage ip) {
-            CoreStoragePages.Page page = ip.page();
+        private void openRowMenu(double mouseX, double mouseY, Row row) {
             menu.clear();
-            if (selectedFolderPaths.size() + selectedPageIds.size() > 1) {
-                addSelectionItems();
-            } else {
-                menu.add(text("gui.gtcalcboard.browser.rename_page"), () -> {
-                            promptTargetPage = page;
-                            openPrompt(PromptMode.RENAME_PAGE, page.name);
-                        })
+            TreeItemRef ref = row.ref();
+            String folder = row.node().folderPath;
+            if (selectedCount() > 1) {
+                menu.addDanger(Component.translatable("gui.gtcalcboard.browser.delete_multiple_pages", selectedCount()).getString(), this::deleteSelected);
+            } else if (row.page() != null) {
+                CoreStoragePages.Page page = row.page();
+                menu.add(text("gui.gtcalcboard.browser.rename_page"), () -> startRename(ref))
                         .add(text("gui.gtcalcboard.browser.clone_recipe"), () -> screen.dialogManager.openTemplateCloneDialog(page))
                         .add(text("gui.gtcalcboard.browser.page_settings"), () -> {
                             screen.openPage(page.id);
                             screen.dialogManager.openPageSettingsDialog(page);
                         })
-                        .addDanger(text("gui.gtcalcboard.browser.delete_page"), () -> screen.dialogManager.openDeletePagesDialog(List.of(page.id)));
-            }
-            openMenu(mouseX, mouseY);
-        }
-
-        private void openFolderMenu(double mouseX, double mouseY, String folder) {
-            menu.clear();
-            if (selectedFolderPaths.size() + selectedPageIds.size() > 1) {
-                addSelectionItems();
-            } else {
-                menu.add(text("gui.gtcalcboard.browser.new_subfolder"), () -> {
-                            promptTargetFolder = folder;
-                            openPrompt(PromptMode.NEW_SUBFOLDER, text("gui.gtcalcboard.browser.new_subfolder"));
-                        })
+                        .addDanger(text("gui.gtcalcboard.browser.delete_page"), this::deleteSelected);
+            } else if (!folder.equals(moduleSection())) {
+                menu.add(text("gui.gtcalcboard.browser.new_page"), () -> newPage(folder))
+                        .add(text("gui.gtcalcboard.browser.new_subfolder"), () -> newFolder(folder))
                         .add(text("gui.gtcalcboard.browser.export_folder"), () -> screen.dialogManager.openExportFolder(folder))
-                        .add(text("gui.gtcalcboard.browser.rename_folder"), () -> {
-                            promptTargetFolder = folder;
-                            openPrompt(PromptMode.RENAME_FOLDER, folder);
-                        })
-                        .addDanger(text("gui.gtcalcboard.browser.delete_folder"), () -> {
-                            CoreStorage.getInstance().pageManager.deleteFolder(folder);
-                            selectedFolderPaths.remove(folder);
-                        });
+                        .add(text("gui.gtcalcboard.browser.rename_folder"), () -> startRename(ref))
+                        .addDanger(text("gui.gtcalcboard.browser.delete_folder"), this::deleteSelected);
             }
-            openMenu(mouseX, mouseY);
+            menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4);
         }
 
         /** Right-click on the empty part of the list. */
         private void openListMenu(double mouseX, double mouseY) {
             menu.clear()
-                    .add(text("gui.gtcalcboard.browser.new_page"), screen.pageTabBar::addPage)
-                    .add(text("gui.gtcalcboard.browser.new_folder"), () -> openPrompt(PromptMode.NEW_FOLDER, text("gui.gtcalcboard.browser.new_folder")))
-                    .add(text("gui.gtcalcboard.browser.import_folder"), () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT));
-            openMenu(mouseX, mouseY);
+                    .add(text("gui.gtcalcboard.browser.new_page"), () -> newPage(""))
+                    .add(text("gui.gtcalcboard.browser.new_folder"), () -> newFolder(""))
+                    .add(text("gui.gtcalcboard.browser.import_folder"), () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT))
+                    .openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4);
         }
 
-        private void addSelectionItems() {
-            int total = selectedFolderPaths.size() + selectedPageIds.size();
-            menu.addDanger(Component.translatable("gui.gtcalcboard.browser.delete_multiple_pages", total).getString(), this::deleteSelectedItems);
-        }
-
-        private void deleteSelectedItems() {
-            for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().pageManager.deleteFolder(f);
-            if (!selectedPageIds.isEmpty()) {
-                screen.dialogManager.openDeletePagesDialog(new ArrayList<>(selectedPageIds));
-                selectedPageIds.clear();
-            }
+        /** Asks before deleting pages. A deleted folder only goes away itself: its pages move to the top level. */
+        private void deleteSelected() {
+            for (String f : selectedFolderPaths) pages().deleteFolder(f);
             selectedFolderPaths.clear();
+            if (!selectedPageIds.isEmpty()) screen.dialogManager.openDeletePagesDialog(new ArrayList<>(selectedPageIds));
         }
 
-        private void openPrompt(PromptMode mode, String value) {
-            promptMode = mode;
-            promptBox = ClientGuiDock.newField(Component.empty(), 64);
-            promptBox.setValue(value);
-            promptBox.setFocused(true);
-            searchBox.setFocused(false);
+        /** The folder of the selected row, where a new page or folder goes. */
+        private String selectedFolder() {
+            return visibleRows().stream().filter(r -> r.ref().equals(cursor) && isSelected(cursor)).findFirst().map(Browser::folderOf).orElse("");
         }
 
-        private void closePrompt() {
-            promptMode = PromptMode.NONE;
-            promptBox = null;
-        }
-
-        private void confirmPrompt() {
-            String val = promptBox.getValue().trim();
-            if (!val.isEmpty()) {
-                switch (promptMode) {
-                    case NEW_FOLDER -> createFolder(val);
-                    case NEW_SUBFOLDER -> createFolder(promptTargetFolder + "/" + val);
-                    case RENAME_FOLDER -> CoreStorage.getInstance().pageManager.renameFolder(promptTargetFolder, val);
-                    case RENAME_PAGE -> promptTargetPage.setName(val);
-                    default -> {}
-                }
-            }
-            closePrompt();
+        private void newPage(String folder) {
+            searchBox.setValue("");
+            collapsedFolders.remove(folder);
+            screen.pageTabBar.addPage(folder);
+            startRename(new TreeItemRef(false, pages().getActivePage().id));
         }
 
         /** A folder only exists while it holds a page, so a new folder starts with one. */
-        private void createFolder(String folderName) {
-            CoreStorage storage = CoreStorage.getInstance();
-            storage.pageManager.notifyFolderCreated(folderName);
-            storage.pageManager.addPage("Page " + (storage.pageManager.getPages().size() + 1), folderName);
-            screen.rebuildWidgets();
+        private void newFolder(String parent) {
+            searchBox.setValue("");
+            collapsedFolders.remove(parent);
+            String base = (parent.isEmpty() ? "" : parent + "/") + text("gui.gtcalcboard.browser.new_folder");
+            List<String> taken = pages().getAllFolders();
+            String path = base;
+            for (int n = 2; taken.contains(path); n++) path = base + " " + n;
+            pages().notifyFolderCreated(path);
+            screen.pageTabBar.addPage(path);
+            startRename(new TreeItemRef(true, path));
+        }
+
+        private void collapseAll() {
+            for (String folder : pages().getAllFolders()) {
+                for (int i = folder.indexOf('/'); i > 0; i = folder.indexOf('/', i + 1)) collapsedFolders.add(folder.substring(0, i));
+                collapsedFolders.add(folder);
+            }
+            collapsedFolders.add(moduleSection());
+        }
+
+        private void startRename(TreeItemRef ref) {
+            if (ref.equals(new TreeItemRef(true, moduleSection()))) return;
+            renaming = ref;
+            renameBox = ClientGuiDock.newField(Component.empty(), 64);
+            renameBox.setValue(nameOf(ref));
+            renameBox.moveCursorToEnd();
+            renameBox.setHighlightPos(0);
+            renameBox.setFocused(true);
+            searchBox.setFocused(false);
+            listFocused = true;
+            reveal(ref);
+        }
+
+        private void finishRename(boolean keep) {
+            if (renaming == null) return;
+            String name = renameBox.getValue().trim();
+            String id = renaming.idOrPath();
+            boolean folder = renaming.isFolder();
+            renaming = null;
+            renameBox = null;
+            if (!keep || name.isEmpty()) return;
+            if (!folder) {
+                CoreStorage.PageRegistry.resolvePage(id).setName(name);
+                return;
+            }
+            String path = id.substring(0, id.lastIndexOf('/') + 1) + name;
+            if (path.equals(id)) return;
+            pages().renameFolder(id, path);
+            for (String f : List.copyOf(collapsedFolders)) {
+                if ((f + "/").startsWith(id + "/") && collapsedFolders.remove(f)) collapsedFolders.add(path + f.substring(id.length()));
+            }
+            selectOnly(new TreeItemRef(true, path));
         }
 
         // ---------------------------------------------------------------- mouse and keys
 
-        /** Takes clicks inside the tab's content, and any click while the menu or name box is open. */
+        /** Takes clicks inside the tab's content, and any click while the menu is open. */
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (promptMode != PromptMode.NONE) {
-                if (!inArea(mouseX, mouseY)) {
-                    closePrompt();
-                    return false;
-                }
-                if (button == 0 && !kit.click(mouseX, mouseY)) promptBox.mouseClicked(mouseX, mouseY, button);
-                if (promptBox != null) promptBox.setFocused(true);
-                return true;
+            if (renameBox != null) {
+                if (renameBox.mouseClicked(mouseX, mouseY, button)) return true;
+                finishRename(true);
             }
             if (menu.mouseClicked(mouseX, mouseY)) return true;
-            if (!inArea(mouseX, mouseY)) {
-                searchBox.setFocused(false);
-                return false;
-            }
-            if (button == 0 && kit.click(mouseX, mouseY)) {
-                searchBox.setFocused(false);
-                return true;
-            }
-            if (hit(mouseX, mouseY, x + 6, top + 4, w - 12, 16)) {
+            searchBox.setFocused(false);
+            listFocused = inList(mouseX, mouseY);
+            if (!inArea(mouseX, mouseY)) return false;
+            if (button == 0 && kit.click(mouseX, mouseY)) return true;
+            if (hit(mouseX, mouseY, x + 6, top + 4, searchW(), 16)) {
                 if (button == 1) searchBox.setValue("");
                 else searchBox.mouseClicked(mouseX, mouseY, button);
                 searchBox.setFocused(true);
-                return true;
-            }
-            searchBox.setFocused(false);
-
-            if (inList(mouseX, mouseY)) {
-                Row row = rowAt(mouseY);
-                if (row != null && row.page() == null) {
-                    handleFolderClick(row.node(), mouseX, mouseY, button);
-                } else if (row != null) {
-                    handlePageClick(row.page(), row.node().depth, mouseX, mouseY, button);
-                } else if (button == 1) {
-                    openListMenu(mouseX, mouseY);
+            } else if (listFocused) {
+                Row row = rowAt(visibleRows(), mouseY);
+                if (row != null) {
+                    clickRow(row, mouseX, mouseY, button);
+                } else {
+                    selectedFolderPaths.clear();
+                    selectedPageIds.clear();
+                    if (button == 1) openListMenu(mouseX, mouseY);
                 }
             }
             return true;
         }
 
-        private void startDrag(String folder, CoreStoragePages.Page page, double mouseX, double mouseY) {
-            draggingFolder = folder;
-            draggingPage = page;
-            dragStartX = mouseX;
-            dragStartY = mouseY;
-            isDragging = false;
-        }
-
-        private void handleFolderClick(FolderTreeNode node, double mouseX, double mouseY, int button) {
-            String folder = node.folderPath;
-            TreeItemRef ref = new TreeItemRef(true, folder);
-            if (button == 0) {
-                if (Screen.hasControlDown()) {
-                    flip(selectedFolderPaths, folder);
-                    lastClickedItem = ref;
-                    click();
-                } else if (Screen.hasShiftDown() && lastClickedItem != null) {
-                    selectRange(ref);
-                    click();
-                } else {
-                    if (!selectedFolderPaths.contains(folder)) selectOnly(ref);
-                    lastClickedItem = ref;
-                    startDrag(folder, null, mouseX, mouseY);
-                }
+        private void clickRow(Row row, double mouseX, double mouseY, int button) {
+            TreeItemRef ref = row.ref();
+            CoreStoragePages.Page page = row.page();
+            if (page != null && button <= 1 && mouseX >= badgeX(Minecraft.getInstance().font, page) && mouseX <= x + w - 8) {
+                if (button == 0) cycleTier(screen, page, true);
+                else screen.dialogManager.openPageSettingsDialog(page);
+                click();
             } else if (button == 1) {
-                if (!selectedFolderPaths.contains(folder)) {
-                    selectOnly(ref);
-                    lastClickedItem = ref;
-                }
-                openFolderMenu(mouseX, mouseY, folder);
-            }
-        }
-
-        private void handlePageClick(IndexedPage ip, int depth, double mouseX, double mouseY, int button) {
-            CoreStoragePages.Page page = ip.page();
-            String pageId = page.id;
-            Font font = Minecraft.getInstance().font;
-            int badgeX = badgeX(font, page);
-            if (mouseX >= badgeX && mouseX <= badgeX + pageBadgeWidth(font, page.defaultVoltageTier) && (button == 0 || button == 1)) {
-                if (button == 0) {
-                    cycleTier(screen, page, true);
+                if (!isSelected(ref)) selectOnly(ref);
+                openRowMenu(mouseX, mouseY, row);
+            } else if (button == 0) {
+                if (Screen.hasControlDown()) {
+                    flip(ref.isFolder() ? selectedFolderPaths : selectedPageIds, ref.idOrPath());
+                    cursor = ref;
+                } else if (Screen.hasShiftDown() && cursor != null) {
+                    selectRange(ref);
                 } else {
-                    screen.dialogManager.openPageSettingsDialog(page);
+                    if (!isSelected(ref)) selectOnly(ref);
+                    cursor = ref;
+                    if (page != null) screen.openPage(page.id);
+                    dragging = ref;
+                    dragStartX = mouseX;
+                    dragStartY = mouseY;
                 }
                 click();
-                return;
-            }
-
-            TreeItemRef ref = new TreeItemRef(false, pageId);
-            if (button == 0) {
-                if (Screen.hasControlDown()) {
-                    flip(selectedPageIds, pageId);
-                    lastClickedItem = ref;
-                    click();
-                } else if (Screen.hasShiftDown() && lastClickedItem != null) {
-                    selectRange(ref);
-                    click();
-                } else {
-                    if (!selectedPageIds.contains(pageId)) selectOnly(ref);
-                    lastClickedItem = ref;
-                    screen.openPage(pageId);
-                    click();
-                    startDrag(null, page, mouseX, mouseY);
-                }
-            } else if (button == 1) {
-                if (!selectedPageIds.contains(pageId)) {
-                    selectOnly(ref);
-                    lastClickedItem = ref;
-                }
-                openPageMenu(mouseX, mouseY, ip);
             }
         }
 
         public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-            if (draggingPage == null && draggingFolder == null) return false;
+            if (dragging == null) return false;
             if (Math.abs(mouseX - dragStartX) > 3 || Math.abs(mouseY - dragStartY) > 3) isDragging = true;
             return true;
         }
 
         /** Drops a dragged selection into the folder under the mouse, or at the top level. */
         public boolean mouseReleased(double mouseX, double mouseY, int button) {
-            boolean wasInteracting = draggingPage != null || draggingFolder != null;
-            if (!wasInteracting) return false;
-            int totalSelected = selectedFolderPaths.size() + selectedPageIds.size();
-            if (isDragging && inList(mouseX, mouseY)) {
-                Row row = rowAt(mouseY);
-                String target = row != null ? row.node().folderPath : "";
-                boolean draggingSelection = draggingFolder != null ? selectedFolderPaths.contains(draggingFolder) : selectedPageIds.contains(draggingPage.id);
-                if (totalSelected > 1 && draggingSelection) {
-                    for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().pageManager.moveFolder(f, target);
-                    CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> selectedPageIds.contains(p.id)).forEach(p -> p.setFolderPath(target));
-                } else if (draggingFolder != null) {
-                    CoreStorage.getInstance().pageManager.moveFolder(draggingFolder, target);
-                } else {
-                    draggingPage.setFolderPath(target);
-                }
-                click();
-            } else if (!isDragging && !Screen.hasControlDown() && !Screen.hasShiftDown()) {
+            if (dragging == null) return false;
+            if (!isDragging) {
                 // A plain click selects just that row once the mouse is released, and folds or unfolds a folder.
-                selectOnly(draggingFolder != null ? new TreeItemRef(true, draggingFolder) : new TreeItemRef(false, draggingPage.id));
-                if (draggingFolder != null) {
-                    flip(collapsedFolders, draggingFolder);
-                    click();
-                }
+                selectOnly(dragging);
+                if (dragging.isFolder()) flip(collapsedFolders, dragging.idOrPath());
+            } else if (inList(mouseX, mouseY)) {
+                String target = folderOf(rowAt(visibleRows(), mouseY));
+                if (!isSelected(dragging)) selectOnly(dragging);
+                for (String f : selectedFolderPaths) pages().moveFolder(f, target);
+                pages().getPages().stream().filter(p -> selectedPageIds.contains(p.id)).forEach(p -> p.setFolderPath(target));
+                selectedFolderPaths.clear();
+                click();
             }
-            draggingFolder = null;
-            draggingPage = null;
+            dragging = null;
             isDragging = false;
             return true;
         }
@@ -685,16 +659,14 @@ public final class ClientGuiPages {
                 click();
                 return;
             }
-            scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 20.0));
+            scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 2 * ROW_H));
         }
 
-        /** Takes keys only while the menu, the name box or the search box has them. */
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             boolean enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
-            if (promptMode != PromptMode.NONE) {
-                if (keyCode == GLFW.GLFW_KEY_ESCAPE) closePrompt();
-                else if (enter) confirmPrompt();
-                else promptBox.keyPressed(keyCode, scanCode, modifiers);
+            if (renameBox != null) {
+                if (enter || keyCode == GLFW.GLFW_KEY_ESCAPE) finishRename(enter);
+                else renameBox.keyPressed(keyCode, scanCode, modifiers);
                 return true;
             }
             if (menu.open && keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -706,21 +678,55 @@ public final class ClientGuiPages {
                 else searchBox.keyPressed(keyCode, scanCode, modifiers);
                 return true;
             }
-            return false;
+            return listFocused && modifiers == 0 && listKey(keyCode, enter);
+        }
+
+        /** Arrows move through the rows and fold folders, Enter opens, F2 renames and Delete deletes. */
+        private boolean listKey(int keyCode, boolean enter) {
+            List<Row> rows = visibleRows();
+            int i = rows.stream().map(Row::ref).toList().indexOf(cursor);
+            if (i < 0) return false;
+            String folder = rows.get(i).node().folderPath;
+            boolean onFolder = cursor.isFolder();
+            switch (keyCode) {
+                case GLFW.GLFW_KEY_UP -> reveal(rows.get(Math.max(0, i - 1)).ref());
+                case GLFW.GLFW_KEY_DOWN -> reveal(rows.get(Math.min(rows.size() - 1, i + 1)).ref());
+                case GLFW.GLFW_KEY_RIGHT -> {
+                    if (onFolder) collapsedFolders.remove(folder);
+                }
+                case GLFW.GLFW_KEY_LEFT -> {
+                    if (onFolder && !collapsedFolders.contains(folder)) collapsedFolders.add(folder);
+                    else if (onFolder && folder.contains("/")) reveal(new TreeItemRef(true, folder.substring(0, folder.lastIndexOf('/'))));
+                    else if (!onFolder && !folder.isEmpty()) reveal(new TreeItemRef(true, folder));
+                }
+                case GLFW.GLFW_KEY_F2 -> startRename(cursor);
+                case GLFW.GLFW_KEY_DELETE -> {
+                    // Machines selected on the board come first.
+                    if (!screen.selectionModel.isEmpty() || selectedCount() == 0) return false;
+                    deleteSelected();
+                }
+                default -> {
+                    if (!enter || rows.get(i).page() == pages().getActivePage()) return false;
+                    if (onFolder) flip(collapsedFolders, folder);
+                    else screen.openPage(cursor.idOrPath());
+                }
+            }
+            return true;
         }
 
         public boolean charTyped(char codePoint, int modifiers) {
-            if (promptMode != PromptMode.NONE) return promptBox.charTyped(codePoint, modifiers);
+            if (renameBox != null) return renameBox.charTyped(codePoint, modifiers);
             return searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers);
         }
 
         public void tick() {
             searchBox.tick();
-            if (promptBox != null) promptBox.tick();
+            if (renameBox != null) renameBox.tick();
         }
 
         public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
             if (hoveredBadgePage != null) renderTierTooltip(graphics, font, hoveredBadgePage, mouseX, mouseY, screen);
+            else if (tip != null && !isDragging) ClientRenderTooltips.Board.renderTooltip(graphics, font, tip, mouseX, mouseY);
         }
     }
 
@@ -1063,6 +1069,10 @@ public final class ClientGuiPages {
 
         /** A new empty page, opened in a new tab. The view of the page in use is kept. */
         public void addPage() {
+            addPage("");
+        }
+
+        public void addPage(String folder) {
             commitRename();
             resetCanvasInteraction();
             CoreStorage bm = CoreStorage.getInstance();
@@ -1072,7 +1082,7 @@ public final class ClientGuiPages {
                 cur.panY = screen.panY;
                 cur.setZoom(screen.zoom);
             }
-            bm.pageManager.addPage("Page " + (bm.pageManager.getPages().size() + 1));
+            bm.pageManager.addPage("Page " + (bm.pageManager.getPages().size() + 1), folder);
             applyView(bm.pageManager.getActivePage());
             screen.rebuildWidgets();
             click();
