@@ -1,36 +1,24 @@
 package com.gtceu.calcboard;
-
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.*;
 import dev.emi.emi.api.stack.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
-
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
-
 /** EMI side of {@link CoreMods.ViewerBridge}: catalog scans over EMI's recipes. Registered by name, so it must not touch EMI unless it is loaded. */
 public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
-
     private static final ViewerEmiBridge INSTANCE = new ViewerEmiBridge();
     private static final Map<Item, String> ITEM_NAME_CACHE = new ConcurrentHashMap<>();
-
     private ViewerEmiBridge() {}
-
     public static ViewerEmiBridge getInstance() { return INSTANCE; }
-
     @Override public void invalidateTextCaches() { ITEM_NAME_CACHE.clear(); }
-
     @Override public String getViewerId() { return "emi"; }
-
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
-
     @Override public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
-
     private boolean ready() { return isAvailable() && isRecipeBakingComplete(); }
-
     /** Recipes in EMI's multiblock preview categories (GregTech's "multiblock_info" and the like). */
     private static void forEachMultiblockRecipe(BiConsumer<ResourceLocation, EmiRecipe> action) {
         try {
@@ -44,7 +32,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             }
         } catch (Throwable ignored) {}
     }
-
     @Override public void discoverMultiblockStructures(Consumer<CoreCatalogParts.StructureDef> consumer) {
         if (!isAvailable()) return;
         if (!isRecipeBakingComplete()) {
@@ -56,14 +43,11 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             if (def != null) consumer.accept(def);
         });
     }
-
     private record ControllerInfo(ResourceLocation id, String name) {}
-
     private CoreCatalogParts.StructureDef parseStructure(EmiRecipe recipe) {
         ControllerInfo controller = resolveController(recipe);
         if (controller == null) return null;
         boolean hasName = controller.name != null && !controller.name.isBlank();
-
         // The first stack of each input is one part; the controller goes first.
         CoreCatalogParts.Structures.StructureSlotCounts slotCounts = new CoreCatalogParts.Structures.StructureSlotCounts();
         List<CoreCatalogParts.StructurePart> parts = new ArrayList<>();
@@ -84,7 +68,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             }
         }
         parts.add(0, new CoreCatalogParts.StructurePart(controller.id, hasName ? controller.name : controller.id.getPath(), 1, CoreCatalogParts.Category.CONTROLLER));
-
         Set<ResourceLocation> candidateBlocks = new HashSet<>();
         boolean isSteam = CoreCatalogMultiblocks.isSteamMultiblock(controller.id) || controller.id.getPath().startsWith("steam_");
         for (CoreCatalogParts.StructurePart p : parts) {
@@ -96,7 +79,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 isSteam = true;
             }
         }
-
         // Coils only count on machines that take coils; elsewhere they are plain casings.
         boolean isCoilCapable = CoreCatalogMultiblocks.isCoilMultiblock(controller.id);
         if (!isCoilCapable) {
@@ -104,7 +86,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             parts.replaceAll(p -> p != null && p.category() == CoreCatalogParts.Category.COIL
                     ? new CoreCatalogParts.StructurePart(p.itemId(), p.displayName(), p.amount(), CoreCatalogParts.Category.CASING) : p);
         }
-
         Set<String> abilities = new HashSet<>();
         if (slotCounts.inputBusSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_IMPORT_ITEMS" : "IMPORT_ITEMS");
         if (slotCounts.outputBusSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_EXPORT_ITEMS" : "EXPORT_ITEMS");
@@ -115,7 +96,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             abilities.add("MAINTENANCE");
         }
         if (slotCounts.coilSlots > 0 && isCoilCapable) abilities.add("HEATING_COILS");
-
         return new CoreCatalogParts.StructureDef(
                 controller.id,
                 hasName ? controller.name : CoreUtil.RecipeConversion.formatName(controller.id.getPath()),
@@ -130,7 +110,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 Collections.unmodifiableSet(abilities),
                 Collections.unmodifiableSet(candidateBlocks));
     }
-
     /** The controller is the recipe's output item, else the last part of the recipe ID ("gtceu:multiblock/ebf" gives "gtceu:ebf"). */
     private ControllerInfo resolveController(EmiRecipe recipe) {
         ResourceLocation id = null;
@@ -159,7 +138,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         }
         return id != null ? new ControllerInfo(id, name) : null;
     }
-
     @Override public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
         if (!ready()) return;
         try {
@@ -171,14 +149,11 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 if (workstations == null) continue;
                 for (EmiIngredient ingredient : workstations) {
                     if (ingredient == null || ingredient.getEmiStacks() == null) continue;
-                    for (EmiStack stack : ingredient.getEmiStacks()) {
-                        if (stack != null && !stack.isEmpty() && stack.getId() != null) workstationConsumer.accept(category.getId(), stack.getId());
-                    }
+                    for (EmiStack stack : ingredient.getEmiStacks()) { if (stack != null && !stack.isEmpty() && stack.getId() != null) workstationConsumer.accept(category.getId(), stack.getId()); }
                 }
             }
         } catch (Throwable ignored) {}
     }
-
     @Override public void discoverRecipeOutputs(Consumer<ItemStack> outputConsumer) {
         if (!ready()) return;
         try {
@@ -187,7 +162,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             for (EmiRecipe recipe : rm.getRecipes()) { if (recipe != null) addOutputs(recipe.getOutputs(), outputConsumer); }
         } catch (Throwable ignored) {}
     }
-
     @Override public boolean extractRecipeOutputs(Object recipe, List<ItemStack> outputs) {
         if (recipe instanceof EmiRecipe emiRecipe) {
             addOutputs(emiRecipe.getOutputs(), outputs::add);
@@ -199,7 +173,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         }
         return false;
     }
-
     /** Item outputs as ItemStacks, carrying the EMI stack's NBT when the ItemStack has none. */
     private static void addOutputs(List<EmiStack> stacks, Consumer<ItemStack> consumer) {
         if (stacks == null) return;
@@ -214,16 +187,13 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             consumer.accept(is);
         }
     }
-
     @Override public void discoverMultiblockControllers(Consumer<ResourceLocation> controllerConsumer) {
         if (!ready()) return;
         forEachMultiblockRecipe((catId, recipe) -> {
             ResourceLocation controllerId = null;
             if (recipe.getId() != null) {
                 String rPath = recipe.getId().getPath();
-                controllerId = rPath.contains("/")
-                        ? ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + rPath.substring(rPath.lastIndexOf('/') + 1))
-                        : recipe.getId();
+                controllerId = rPath.contains("/") ? ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + rPath.substring(rPath.lastIndexOf('/') + 1)) : recipe.getId();
             }
             if (controllerId == null && recipe.getOutputs() != null) {
                 for (var es : recipe.getOutputs()) {
@@ -236,12 +206,6 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             if (controllerId != null) controllerConsumer.accept(controllerId);
         });
     }
-
-    @Override public ResourceLocation findMachineIcon(Object recipe) {
-        return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findMachineIcon(emi) : null;
-    }
-
-    @Override public List<ResourceLocation> findAllWorkstations(Object recipe) {
-        return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findAllWorkstations(emi) : List.of();
-    }
+    @Override public ResourceLocation findMachineIcon(Object recipe) { return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findMachineIcon(emi) : null; }
+    @Override public List<ResourceLocation> findAllWorkstations(Object recipe) { return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findAllWorkstations(emi) : List.of(); }
 }

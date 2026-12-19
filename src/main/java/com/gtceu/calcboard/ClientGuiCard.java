@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import java.util.*;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
@@ -9,12 +8,8 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-
-/**
- * Interactive card widget representing a single GregTech recipe machine node on the canvas.
- */
+/** Interactive card widget representing a single GregTech recipe machine node on the canvas. */
 public class ClientGuiCard {
-
     public final CoreModelNode node;
     public final ClientGuiScreen parent;
     public final ClientGuiEditors.Count countEditor;
@@ -24,16 +19,13 @@ public class ClientGuiCard {
     public final ClientGuiWidgets.HiddenPortsPopup hiddenPortsPopup;
     public final ClientRenderCard.TextCache textCache = new ClientRenderCard.TextCache();
     private long lastHeaderClickTime = 0;
-
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
     private record LayoutKey(double x, double y, int cardW, int cardH, boolean flipped, int inCount, int outCount,
                              int visIn, int visOut, int hidden, int addons, CoreModelTypes.Energy energy,
                              boolean targetBatch, boolean module, int circuit,
                              boolean targetBatchEditing, String countText) {}
-
     private ClientGuiLayout.Bounds layoutBounds;
     private LayoutKey layoutKey;
-
     public ClientGuiCard(CoreModelNode node, ClientGuiScreen parent) {
         this.node = node;
         this.parent = parent;
@@ -44,7 +36,6 @@ public class ClientGuiCard {
         this.hiddenPortsPopup = new ClientGuiWidgets.HiddenPortsPopup(this);
         invalidateCache();
     }
-
     public ClientGuiLayout.Bounds getLayoutBounds() {
         boolean targetBatchEditing = targetBatchEditor.editor.isEditing;
         String countText = countEditor.getDisplayText();
@@ -59,24 +50,19 @@ public class ClientGuiCard {
         }
         return layoutBounds;
     }
-
     public void invalidateCache() {
         this.layoutBounds = null;
         this.textCache.markDirty();
         if (parent != null) { parent.markSummaryDirty(); }
     }
-
     public void commitCountEdit() {
         countEditor.commit();
         parallelEditor.commit();
         nameEditor.commitEdit();
         targetBatchEditor.commit();
     }
-
     public int calculateAutoHeight() { return getLayoutBounds().autoHeight; }
-
     public int getHeight() { return getLayoutBounds().cardHeight; }
-
     public float portX(boolean isInput, int index) {
         var port = getLayoutBounds().findPort(isInput, index);
         if (port != null) return port.anchorX();
@@ -84,7 +70,6 @@ public class ClientGuiCard {
         if (node.isJunction()) return (float) (node.posX + (onRight ? 32 : 0));
         return (float) (node.posX + (onRight ? node.getCardWidth() - 6 : 6));
     }
-
     public float portY(boolean isInput, int index) {
         var bounds = getLayoutBounds();
         var port = bounds.findPort(isInput, index);
@@ -92,32 +77,18 @@ public class ClientGuiCard {
         if (node.isJunction()) return (float) (node.posY + 16);
         return bounds.contentStartY + index * 18 + 8;
     }
-
-    public boolean isPointInside(double canvasMouseX, double canvasMouseY) {
-        return getLayoutBounds().isPointInside(canvasMouseX, canvasMouseY);
-    }
-
-    public int getHoveredInputPortIndex(double canvasMouseX, double canvasMouseY) {
-        return getLayoutBounds().getHoveredInputPortIndex(canvasMouseX, canvasMouseY);
-    }
-
-    public int getHoveredOutputPortIndex(double canvasMouseX, double canvasMouseY) {
-        return getLayoutBounds().getHoveredOutputPortIndex(canvasMouseX, canvasMouseY);
-    }
-
+    public boolean isPointInside(double canvasMouseX, double canvasMouseY) { return getLayoutBounds().isPointInside(canvasMouseX, canvasMouseY); }
+    public int getHoveredInputPortIndex(double canvasMouseX, double canvasMouseY) { return getLayoutBounds().getHoveredInputPortIndex(canvasMouseX, canvasMouseY); }
+    public int getHoveredOutputPortIndex(double canvasMouseX, double canvasMouseY) { return getLayoutBounds().getHoveredOutputPortIndex(canvasMouseX, canvasMouseY); }
     public boolean isPortOverlapping(boolean isInput, int index, double minX, double minY, double maxX, double maxY) {
         double[] b = getLayoutBounds().getPortBounds(isInput, index);
         return b != null && b[0] < maxX && b[2] > minX && b[1] < maxY && b[3] > minY;
     }
-
-    /**
-     * Right-clicking a slot offers its options. Junctions have none, so there it only cuts the wires.
-     */
+    /** Right-clicking a slot offers its options. Junctions have none, so there it only cuts the wires. */
     public void handlePortRightClick(boolean isInput, int portIndex) {
         if (parent != null && parent.openPortMenu(this, isInput, portIndex)) return;
         hidePortAndDisconnectWires(isInput, portIndex);
     }
-
     public void hidePortAndDisconnectWires(boolean isInput, int portIndex) {
         if (parent != null && parent.getGraph() != null) { disconnectPortWires(parent.getGraph(), isInput, portIndex); }
         if (!node.isJunction()) {
@@ -126,41 +97,29 @@ public class ClientGuiCard {
         invalidateCache();
         playClickSound(0.9F);
     }
-
-    public boolean isPortWired(boolean isInput, int portIndex) {
-        return parent != null && parent.getGraph() != null && !findPortWires(parent.getGraph(), isInput, portIndex).isEmpty();
-    }
-
-    /**
-     * Cuts the wires of one slot as a single undo step and keeps the slot visible.
-     */
+    public boolean isPortWired(boolean isInput, int portIndex) { return parent != null && parent.getGraph() != null && !findPortWires(parent.getGraph(), isInput, portIndex).isEmpty(); }
+    /** Cuts the wires of one slot as a single undo step and keeps the slot visible. */
     public void cutPortWires(boolean isInput, int portIndex) {
         if (parent == null || parent.getGraph() == null) return;
         List<CoreHistory.Command> cuts = new ArrayList<>();
-        for (CoreModelGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), isInput, portIndex)) {
-            cuts.add(new CoreHistory.DisconnectWire(edge));
-        }
+        for (CoreModelGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), isInput, portIndex)) { cuts.add(new CoreHistory.DisconnectWire(edge)); }
         if (cuts.isEmpty()) return;
         parent.recordCommand(new CoreHistory.Compound(cuts, "Cut wires"));
         invalidateCache();
     }
-
     private List<CoreModelGraph.ConnectionEdge> disconnectPortWires(CoreModelGraph graph, boolean isInput, int portIndex) {
         List<CoreModelGraph.ConnectionEdge> wires = findPortWires(graph, isInput, portIndex);
         wires.forEach(graph::removeConnection);
         return wires;
     }
-
     private List<CoreModelGraph.ConnectionEdge> findPortWires(CoreModelGraph graph, boolean isInput, int portIndex) {
         List<CoreModelGraph.ConnectionEdge> wires = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) {
-            boolean matches = isInput
-                    ? e.toNodeId().equals(node.id) && e.inputIndex() == portIndex : e.fromNodeId().equals(node.id) && e.outputIndex() == portIndex;
+            boolean matches = isInput ? e.toNodeId().equals(node.id) && e.inputIndex() == portIndex : e.fromNodeId().equals(node.id) && e.outputIndex() == portIndex;
             if (matches) wires.add(e);
         }
         return wires;
     }
-
     public void toggleOutputPortVoid(int portIndex) {
         if (portIndex < 0 || portIndex >= node.outputs.size()) return;
         boolean currentlyVoided = node.portVisibility.isOutputPortVoided(portIndex);
@@ -169,9 +128,7 @@ public class ClientGuiCard {
         if (!currentlyVoided) { ClientTutorial.INSTANCE.onPortVoidConfigured(); }
         playClickSound(currentlyVoided ? 0.8F : 1.3F);
     }
-
     public static boolean isVoidToggleModifier() { return Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown(); }
-
     public CoreModelRecipe.Stack getHoveredIngredient(double canvasMouseX, double canvasMouseY) {
         int inIdx = getHoveredInputPortIndex(canvasMouseX, canvasMouseY);
         if (inIdx >= 0 && inIdx < node.inputs.size()) { return node.inputs.get(inIdx); }
@@ -179,21 +136,12 @@ public class ClientGuiCard {
         if (outIdx >= 0 && outIdx < node.outputs.size()) { return node.outputs.get(outIdx); }
         return null;
     }
-
     public double getInputRate(int index) { return node.getInputSlotRate(index, true); }
-
     public double getOutputRate(int index) { return node.getOutputSlotRate(index, true); }
-
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        ClientRenderCard.render(this, graphics, mouseX, mouseY, partialTicks);
-    }
-
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) { ClientRenderCard.render(this, graphics, mouseX, mouseY, partialTicks); }
     public boolean changeTier(int direction) { return TierChange.changeTier(this, node, parent, direction); }
-
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) { return Interaction.mouseScrolled(this, mouseX, mouseY, delta); }
-
     public boolean mouseClicked(double mouseX, double mouseY, int button) { return Interaction.mouseClicked(this, mouseX, mouseY, button); }
-
     public boolean checkHeaderDoubleClick(double canvasMouseX, double canvasMouseY) {
         if (!getLayoutBounds().isHeaderHovered(canvasMouseX, canvasMouseY)) return false;
         long now = System.currentTimeMillis();
@@ -208,12 +156,10 @@ public class ClientGuiCard {
         } else { nameEditor.startEditing(); }
         return true;
     }
-
     public boolean mouseDragged(double canvasMouseX, double canvasMouseY, int button, double dragX, double dragY) {
         if (button != 0) return false;
         Font font = Minecraft.getInstance().font;
         int x = (int) node.posX;
-
         if (nameEditor.editor.isEditing) {
             int textX = x + (node.getMachineIcon() != null ? 22 : 6) + 2;
             nameEditor.onDrag(font, canvasMouseX, textX);
@@ -222,35 +168,21 @@ public class ClientGuiCard {
         } else if (targetBatchEditor.editor.isEditing) { targetBatchEditor.onDrag(font, canvasMouseX, x - 10); } else { return false; }
         return true;
     }
-
-    public boolean isAnyEditorActive() {
-        return nameEditor.editor.isEditing || countEditor.editor.isEditing || parallelEditor.editor.isEditing || targetBatchEditor.editor.isEditing;
-    }
-
+    public boolean isAnyEditorActive() { return nameEditor.editor.isEditing || countEditor.editor.isEditing || parallelEditor.editor.isEditing || targetBatchEditor.editor.isEditing; }
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         return nameEditor.keyPressed(keyCode, scanCode, modifiers)
-                || countEditor.keyPressed(keyCode, scanCode, modifiers)
-                || parallelEditor.keyPressed(keyCode, scanCode, modifiers) || targetBatchEditor.keyPressed(keyCode, scanCode, modifiers);
+                || countEditor.keyPressed(keyCode, scanCode, modifiers) || parallelEditor.keyPressed(keyCode, scanCode, modifiers) || targetBatchEditor.keyPressed(keyCode, scanCode, modifiers);
     }
-
     public boolean charTyped(char codePoint, int modifiers) {
         return nameEditor.charTyped(codePoint, modifiers)
-                || countEditor.charTyped(codePoint, modifiers)
-                || parallelEditor.charTyped(codePoint, modifiers) || targetBatchEditor.charTyped(codePoint, modifiers);
+                || countEditor.charTyped(codePoint, modifiers) || parallelEditor.charTyped(codePoint, modifiers) || targetBatchEditor.charTyped(codePoint, modifiers);
     }
-
-    private static void playClickSound(float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
-    }
-
+    private static void playClickSound(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch)); }
     public static final class Interaction {
-
         private Interaction() {}
-
         public static boolean mouseClicked(ClientGuiCard widget, double mouseX, double mouseY, int button) {
             CoreModelNode node = widget.node;
             ClientGuiScreen parent = widget.parent;
-
             if (widget.hiddenPortsPopup.mouseClicked(mouseX, mouseY, button)) { return true; }
             if (!widget.isPointInside(mouseX, mouseY)) {
                 widget.commitCountEdit();
@@ -294,7 +226,6 @@ public class ClientGuiCard {
             if (handleCountButtonsAndEditors(widget, parent, node, mouseX, mouseY, button)) { return true; }
             return false;
         }
-
         private static boolean handlePortRightClick(ClientGuiCard widget, double mouseX, double mouseY) {
             int inPort = widget.getHoveredInputPortIndex(mouseX, mouseY);
             if (inPort >= 0) {
@@ -308,7 +239,6 @@ public class ClientGuiCard {
             }
             return false;
         }
-
         private static void scaleLoopOnShiftClick(ClientGuiCard widget, int inPort) {
             ClientGuiScreen parent = widget.parent;
             if (parent == null || parent.getGraph() == null) return;
@@ -318,15 +248,11 @@ public class ClientGuiCard {
                 parent.actionHandler.scaleLoopToSteadyState(widget.node.id);
             }
         }
-
         private static List<CoreModelGraph.ConnectionEdge> edgesTouching(CoreModelGraph graph, Predicate<String> nodeId) {
             List<CoreModelGraph.ConnectionEdge> edges = new ArrayList<>();
-            for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) {
-                if (nodeId.test(e.fromNodeId()) || nodeId.test(e.toNodeId())) edges.add(e);
-            }
+            for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) { if (nodeId.test(e.fromNodeId()) || nodeId.test(e.toNodeId())) edges.add(e); }
             return edges;
         }
-
         private static boolean handleExpandModule(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return true;
             List<CoreModelGraph.ConnectionEdge> moduleEdges = edgesTouching(parent.getGraph(), node.id::equals);
@@ -335,9 +261,7 @@ public class ClientGuiCard {
             List<CoreModelGraph.ConnectionEdge> subEdges = sub != null ? new ArrayList<>(sub.getConnections()) : Collections.emptyList();
             List<CoreModelBox> subFrames = sub != null ? new ArrayList<>(sub.getFrames()) : Collections.emptyList();
             List<CoreModelBox.Note> subNotes = sub != null ? new ArrayList<>(sub.getStickyNotes()) : Collections.emptyList();
-            CoreStoragePages.Page subPage = node.getSubPageId() != null
-                    ? CoreStorage.getInstance().pageManager.getPage(node.getSubPageId()).orElse(null) : null;
-
+            CoreStoragePages.Page subPage = node.getSubPageId() != null ? CoreStorage.getInstance().pageManager.getPage(node.getSubPageId()).orElse(null) : null;
             if (CoreSolverModules.expandModule(parent.getGraph(), node)) {
                 Set<String> subNodeIds = new HashSet<>();
                 for (CoreModelNode sn : subNodes) subNodeIds.add(sn.id);
@@ -350,7 +274,6 @@ public class ClientGuiCard {
             }
             return true;
         }
-
         public static boolean handleTargetBaseToggle(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return true;
             boolean nowBase = !node.isBaseNode;
@@ -358,7 +281,6 @@ public class ClientGuiCard {
             parent.getGraph().setBaseNode(nowBase ? node : null);
             parent.rebuildWidgets();
             parent.markSummaryDirty();
-
             if (nowBase) {
                 ClientTutorial.INSTANCE.onAnchorConfigured();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node)));
@@ -366,7 +288,6 @@ public class ClientGuiCard {
             } else { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.base_cleared")); }
             return true;
         }
-
         /** Also records the machine that loses the marker, so that undo gives it back. */
         private static CoreHistory.Command createBaseToggleCommand(CoreModelNode previousBase, CoreModelNode node, boolean nowBase) {
             CoreHistory.Command toggle = CoreHistory.ModifyProperty.baseAnchor(node.id, !nowBase, nowBase);
@@ -374,19 +295,14 @@ public class ClientGuiCard {
             CoreHistory.Command clearPrevious = CoreHistory.ModifyProperty.baseAnchor(previousBase.id, true, false);
             return new CoreHistory.Compound(List.of(clearPrevious, toggle), "Balance around " + getBaseDisplayName(node));
         }
-
         private static String getBaseDisplayName(CoreModelNode node) {
             CoreModelRecipe.Stack stack = node.isJunction() ? node.getRerouteIngredient() : null;
             return stack != null ? stack.getDisplayName() : node.name;
         }
-
         private static boolean handleCountButtonsAndEditors(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, double mouseX, double mouseY, int button) {
             var bounds = widget.getLayoutBounds();
             Font font = Minecraft.getInstance().font;
-
-            if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) {
-                return adjustMachineCount(widget, parent, node, -1, CalcBoard.Safety.isShiftDown());
-            }
+            if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, -1, CalcBoard.Safety.isShiftDown()); }
             if (button == 0 && widget.nameEditor.editor.isEditing) {
                 if (widget.getLayoutBounds().isHeaderHovered(mouseX, mouseY)) {
                     widget.nameEditor.onClick(font, mouseX, (int) node.posX + 5, Screen.hasShiftDown());
@@ -399,16 +315,13 @@ public class ClientGuiCard {
                 }
                 return true;
             }
-            if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) {
-                return adjustMachineCount(widget, parent, node, 1, CalcBoard.Safety.isShiftDown());
-            }
+            if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) { return adjustMachineCount(widget, parent, node, 1, CalcBoard.Safety.isShiftDown()); }
             if (bounds.circuitIconBounds.contains(mouseX, mouseY)) {
                 playClickSound(1.1F);
                 return true;
             }
             return false;
         }
-
         public static boolean adjustMachineCount(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, int sign, boolean shift) {
             widget.commitCountEdit();
             double oldVal = node.getMachineCount();
@@ -417,7 +330,6 @@ public class ClientGuiCard {
             applyNewCount(widget, parent, node, oldVal, newVal);
             return true;
         }
-
         public static boolean scaleMachineCount(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, double factor) {
             widget.commitCountEdit();
             double oldVal = node.getMachineCount();
@@ -425,7 +337,6 @@ public class ClientGuiCard {
             applyNewCount(widget, parent, node, oldVal, factor < 1.0 ? Math.max(0.01, newVal) : newVal);
             return true;
         }
-
         private static void applyNewCount(ClientGuiCard widget, ClientGuiScreen parent, CoreModelNode node, double oldVal, double newVal) {
             if (oldVal != newVal) {
                 if (node.isModule()) { CoreSolverModules.scaleModuleSubPage(node, newVal); } else { node.setMachineCount(newVal); }
@@ -439,7 +350,6 @@ public class ClientGuiCard {
             widget.invalidateCache();
             widget.invalidateCache();
         }
-
         private static boolean handleRerouteClick(ClientGuiCard widget, double mouseX, double mouseY, int button) {
             CoreModelNode node = widget.node;
             ClientGuiScreen parent = widget.parent;
@@ -465,7 +375,6 @@ public class ClientGuiCard {
             }
             return false;
         }
-
         public static boolean mouseScrolled(ClientGuiCard widget, double mouseX, double mouseY, double delta) {
             var bounds = widget.getLayoutBounds();
             CoreModelNode node = widget.node;
@@ -476,30 +385,23 @@ public class ClientGuiCard {
             }
             return false;
         }
-
         public static boolean handleInputPortScroll(ClientGuiCard widget, int inIdx, double delta) {
             CoreModelNode node = widget.node;
             ClientGuiScreen parent = widget.parent;
-
             CoreModelRecipe.Stack in = node.inputs.get(inIdx);
             boolean boilerFluid = in.isFluid() && CompatSteam.Recipes.isDynamoToBoilerConvertible(node);
             if (boilerFluid) {
                 var allFluids = CompatSteam.Recipes.getAllBoilingFluidInputs();
-                if (in.alternatives.size() != allFluids.size() || in.alternatives.stream().anyMatch(id -> !allFluids.contains(id))) {
-                    in.setAlternatives(allFluids);
-                }
+                if (in.alternatives.size() != allFluids.size() || in.alternatives.stream().anyMatch(id -> !allFluids.contains(id))) { in.setAlternatives(allFluids); }
             }
             if (!in.hasAlternatives()) { return false; }
-
             ResourceLocation oldAlt = in.id;
             in.cycleAlternative(delta > 0 ? -1 : 1);
             if (boilerFluid) { CompatSteam.Recipes.updateBoilerFluidRecipe(node, in.id); }
             widget.invalidateCache();
             if (parent != null) {
                 ResourceLocation newAlt = in.id;
-                if (oldAlt != null && !oldAlt.equals(newAlt)) {
-                    parent.recordCommand(new CoreHistory.SelectAlternative(node.id, inIdx, true, oldAlt, newAlt));
-                }
+                if (oldAlt != null && !oldAlt.equals(newAlt)) { parent.recordCommand(new CoreHistory.SelectAlternative(node.id, inIdx, true, oldAlt, newAlt)); }
                 parent.getGraph().cleanupInvalidConnections();
                 parent.markSummaryDirty();
             }
@@ -508,14 +410,10 @@ public class ClientGuiCard {
             return true;
         }
     }
-
     public static final class TierChange {
-
         private TierChange() {}
-
         public static boolean changeTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, int direction) {
             if (CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) { return false; }
-
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             if (adapter != null && adapter.isBoilerRecipe(node)) {
                 CoreModelTypes.BoilerTier[] vals = CoreModelTypes.BoilerTier.values();
@@ -526,25 +424,20 @@ public class ClientGuiCard {
                 widget.invalidateCache();
                 return true;
             }
-
             if (CompatGregtechCombustion.isCombustionFamily(node)) { return changeCombustionTier(widget, node, parent, direction); }
-
             boolean isVanillaCooking = node.getRecipeCategoryId() != null && CompatGregtech.VANILLA_COOKING_RECIPE_TYPES.contains(node.getRecipeCategoryId());
-
             int minIdx = node.getRecipeTier() != null ? node.getRecipeTier().ordinal() : CoreModelTypes.Voltage.ULV.ordinal();
             if (adapter != null && !isVanillaCooking) {
                 CoreModelTypes.Voltage minWsTier = adapter.getMinimumWorkstationTier(node);
                 if (minWsTier != null) { minIdx = Math.max(minIdx, minWsTier.ordinal()); }
             }
             int maxIdx = CoreModelTypes.Voltage.values().length - 1;
-
             if (node.isTurbine()) {
                 if (node.isMultiblock()) {
                     CoreModelTypes.Voltage baseTier = CompatGregtechTurbines.getTurbineBaseTier(node);
                     if (baseTier != null) { minIdx = Math.max(minIdx, baseTier.ordinal()); }
                 } else { maxIdx = CoreModelTypes.Voltage.HV.ordinal(); }
             }
-
             if (!node.isMultiblock() && node.supportsSteamMode()) {
                 Boolean steamHandled = changeSteamModeTier(widget, node, parent, direction, minIdx, isVanillaCooking);
                 if (steamHandled != null) { return steamHandled; }
@@ -553,10 +446,8 @@ public class ClientGuiCard {
                 setLowestElectric(node, minIdx, isVanillaCooking);
                 return applied(widget, node, parent);
             }
-
             return changeStandardElectricOrTurbineTier(widget, node, parent, direction, minIdx, maxIdx);
         }
-
         /** Shared ending of every tier change that worked. */
         private static boolean applied(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent) {
             syncSharedHardware(parent, node);
@@ -564,9 +455,7 @@ public class ClientGuiCard {
             widget.invalidateCache();
             return true;
         }
-
-        private static boolean appliedTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent,
-                                           CoreModelTypes.Voltage oldTier, CoreModelTypes.Voltage newTier) {
+        private static boolean appliedTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, CoreModelTypes.Voltage oldTier, CoreModelTypes.Voltage newTier) {
             syncSharedHardware(parent, node);
             if (parent != null) {
                 parent.recordCommand(CoreHistory.ModifyProperty.targetTier(node.id, oldTier, newTier));
@@ -575,21 +464,16 @@ public class ClientGuiCard {
             widget.invalidateCache();
             return true;
         }
-
         private static void setLowestElectric(CoreModelNode node, int minIdx, boolean isVanillaCooking) {
             CoreModelTypes.Voltage lowestElectric = isVanillaCooking ? CoreModelTypes.Voltage.LV : CoreModelTypes.Voltage.getByIndex(minIdx);
             node.setTargetTier(lowestElectric);
             ResourceLocation sbWs = node.getWorkstationForTier(lowestElectric);
-            if (sbWs != null) { node.setMachineIcon(sbWs); } else if (isVanillaCooking) {
-                node.setMachineIcon(ResourceLocation.tryParse("gtceu:lv_electric_furnace"));
-            }
+            if (sbWs != null) { node.setMachineIcon(sbWs); } else if (isVanillaCooking) { node.setMachineIcon(ResourceLocation.tryParse("gtceu:lv_electric_furnace")); }
         }
-
         private static void setSteam(CoreModelNode node, CoreModelTypes.SteamMode mode) {
             node.setSteamMode(mode);
             syncSteamWorkstation(node, mode);
         }
-
         private static boolean changeCombustionTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, int direction) {
             CoreModelTypes.Voltage oldTier = node.getTargetTier();
             CoreModelTypes.Voltage curTier = oldTier;
@@ -606,7 +490,6 @@ public class ClientGuiCard {
             CoreModelTypes.Voltage nextTier = CoreModelTypes.Voltage.getByIndex(nextOrdinal);
             return CompatGregtechCombustion.syncCombustionMachine(node, nextTier) && appliedTier(widget, node, parent, oldTier, nextTier);
         }
-
         /** Returns null when the change is not a steam one and the electric tier logic should handle it. */
         private static Boolean changeSteamModeTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, int direction, int minIdx, boolean isVanillaCooking) {
             CoreModelTypes.SteamMode curSteam = node.getSteamMode();
@@ -637,14 +520,11 @@ public class ClientGuiCard {
             setSteam(node, CoreModelTypes.SteamMode.HIGH_PRESSURE);
             return applied(widget, node, parent);
         }
-
         private static boolean changeStandardElectricOrTurbineTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent, int direction, int minIdx, int maxIdx) {
             int curIdx = node.isLargeTurbine()
-                    ? CompatGregtechTurbines.getRotorHolderTier(node).ordinal()
-                    : (node.getTargetTier() != null ? node.getTargetTier().ordinal() : CoreModelTypes.Voltage.LV.ordinal());
+                    ? CompatGregtechTurbines.getRotorHolderTier(node).ordinal() : (node.getTargetTier() != null ? node.getTargetTier().ordinal() : CoreModelTypes.Voltage.LV.ordinal());
             int newIdx = curIdx + direction;
             CoreModelTypes.Voltage oldTier = node.getTargetTier();
-
             if (node.isTurbine() && !node.isMultiblock() && newIdx > CoreModelTypes.Voltage.HV.ordinal()) {
                 if (!node.hasMultiblockOption()) return false;
                 CoreModelTypes.Voltage newTier = CoreModelTypes.Voltage.getByIndex(newIdx);
@@ -654,9 +534,7 @@ public class ClientGuiCard {
                 CompatGregtechTurbines.syncTurbineMachineIcon(node);
                 return appliedTier(widget, node, parent, oldTier, newTier);
             }
-
             if (newIdx < minIdx || newIdx > maxIdx || newIdx == curIdx) { return false; }
-
             CoreModelTypes.Voltage newTier = CoreModelTypes.Voltage.getByIndex(newIdx);
             node.setTargetTier(newTier);
             if (node.isLargeTurbine()) { CompatGregtechTurbines.setRotorHolderTier(node, newTier); }
@@ -667,7 +545,6 @@ public class ClientGuiCard {
             CompatGregtechTurbines.syncTurbineMachineIcon(node);
             return appliedTier(widget, node, parent, oldTier, newTier);
         }
-
         /** Copies a tier change to the other layers of a compound machine and to the recipes sharing its machine. */
         public static void syncSharedHardware(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return;
@@ -680,7 +557,6 @@ public class ClientGuiCard {
                 parent.rebuildWidgets();
             }
         }
-
         private static void syncSteamWorkstation(CoreModelNode node, CoreModelTypes.SteamMode mode) {
             if (node.getRecipeCategoryId() == null) return;
             var cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId());

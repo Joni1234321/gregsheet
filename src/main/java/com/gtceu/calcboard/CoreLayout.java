@@ -1,8 +1,6 @@
 package com.gtceu.calcboard;
-
 import java.util.*;
 import java.util.function.Function;
-
 /**
  * Arrange: lays a page out left to right along its wires.
  * <p>
@@ -19,14 +17,11 @@ public final class CoreLayout {
     private static final double NOTE_REACH = 120;
     private static final double LOOSE_ROW_WIDTH = 1400;
     private static final int SWEEPS = 8;
-
     private CoreLayout() {}
-
     /** A card's saved size, for when the screen has not measured it. */
     public static double[] savedSize(CoreModelNode node) {
         return new double[]{node.getCardWidth(), node.getDisplayHeight()};
     }
-
     /**
      * Arranges the page and returns the undo step.
      *
@@ -38,13 +33,11 @@ public final class CoreLayout {
         new Arranger(graph, sizeOf, grid).run(before);
         return new CoreHistory.ArrangeBoard(before, Positions.capture(graph));
     }
-
     /** Where every node, note and box sits, and how big each box is. */
     public static final class Positions {
         private final Map<String, double[]> nodes = new HashMap<>();
         private final Map<String, double[]> notes = new HashMap<>();
         private final Map<String, double[]> boxes = new HashMap<>();
-
         public static Positions capture(CoreModelGraph graph) {
             Positions p = new Positions();
             for (CoreModelNode n : graph.getNodes()) p.nodes.put(n.id, new double[]{n.posX, n.posY});
@@ -52,7 +45,6 @@ public final class CoreLayout {
             for (CoreModelBox b : graph.getFrames()) p.boxes.put(b.id, new double[]{b.posX, b.posY, b.width, b.height});
             return p;
         }
-
         public void restore(CoreModelGraph graph) {
             for (CoreModelNode n : graph.getNodes()) {
                 double[] v = nodes.get(n.id);
@@ -71,22 +63,17 @@ public final class CoreLayout {
             }
         }
     }
-
     // ---------------------------------------------------------------- things that get placed
-
     private abstract static class Item {
         double x, y, w, h;
         final Set<String> nodeIds = new HashSet<>();
-
         Item(double x, double y, double w, double h) {
             this.x = x;
             this.y = y;
             this.w = w;
             this.h = h;
         }
-
         abstract void shift(double dx, double dy);
-
         final void moveTo(double nx, double ny) {
             double dx = nx - x, dy = ny - y;
             shift(dx, dy);
@@ -94,63 +81,49 @@ public final class CoreLayout {
             y = ny;
         }
     }
-
     private static final class NodeItem extends Item {
         final CoreModelNode node;
-
         NodeItem(CoreModelNode node, double[] size) {
             super(node.posX, node.posY, size[0], size[1]);
             this.node = node;
             nodeIds.add(node.id);
         }
-
         @Override void shift(double dx, double dy) { node.setPos(node.posX + dx, node.posY + dy); }
     }
-
     private static final class NoteItem extends Item {
         final CoreModelBox.Note note;
-
         NoteItem(CoreModelBox.Note note) {
             super(note.posX, note.posY, note.width, note.height);
             this.note = note;
         }
-
         @Override void shift(double dx, double dy) { note.setPos(note.posX + dx, note.posY + dy); }
     }
-
     /** A box that moves with everything in it: compound boxes, and empty ones. */
     private static final class RigidBox extends Item {
         final List<CoreModelBox> boxes = new ArrayList<>();
         final List<CoreModelNode> nodes = new ArrayList<>();
-
         RigidBox(CoreModelBox box) { super(box.posX, box.posY, box.width, box.height); }
-
         @Override void shift(double dx, double dy) {
             for (CoreModelBox b : boxes) b.setPos(b.posX + dx, b.posY + dy);
             for (CoreModelNode n : nodes) n.setPos(n.posX + dx, n.posY + dy);
         }
     }
-
     /** A normal box: what is inside gets arranged, then the box is fitted around it. */
     private static final class LayoutBox extends Item {
         final CoreModelBox box;
         final List<Item> children;
-
         LayoutBox(CoreModelBox box, List<Item> children) {
             super(box.posX, box.posY, box.width, box.height);
             this.box = box;
             this.children = children;
             for (Item c : children) nodeIds.addAll(c.nodeIds);
         }
-
         @Override void shift(double dx, double dy) {
             box.setPos(box.posX + dx, box.posY + dy);
             for (Item c : children) c.moveTo(c.x + dx, c.y + dy);
         }
     }
-
     // ---------------------------------------------------------------- the arranging
-
     private static final class Arranger {
         private final CoreModelGraph graph;
         private final Function<CoreModelNode, double[]> sizeOf;
@@ -158,18 +131,15 @@ public final class CoreLayout {
         private final Map<CoreModelBox, CoreModelBox> parentOf = new HashMap<>();
         private final Map<CoreModelBox, CoreModelBox> movesWith = new HashMap<>();
         private final Map<CoreModelNode, CoreModelBox> ownerOf = new HashMap<>();
-
         Arranger(CoreModelGraph graph, Function<CoreModelNode, double[]> sizeOf, int grid) {
             this.graph = graph;
             this.sizeOf = sizeOf;
             this.grid = grid;
         }
-
         void run(Positions before) {
             if (graph.getNodes().isEmpty() && graph.getFrames().isEmpty() && graph.getStickyNotes().isEmpty()) return;
             findBoxParents();
             findNodeOwners();
-
             Map<CoreModelBox.Note, Object> noteFollows = new HashMap<>();
             List<Item> top = new ArrayList<>();
             for (CoreModelBox.Note note : graph.getStickyNotes()) {
@@ -179,35 +149,26 @@ public final class CoreLayout {
             }
             top.addAll(itemsInside(null));
             if (top.isEmpty()) return;
-
             double left = Double.MAX_VALUE, topY = Double.MAX_VALUE;
             for (Item i : top) {
                 left = Math.min(left, i.x);
                 topY = Math.min(topY, i.y);
             }
             place(top, snapDown(left), snapDown(topY));
-
             for (Map.Entry<CoreModelBox.Note, Object> e : noteFollows.entrySet()) {
                 double[] d = movedBy(before, e.getValue());
                 e.getKey().setPos(e.getKey().posX + d[0], e.getKey().posY + d[1]);
             }
         }
-
         // ------------------------------------------------ who belongs where
-
-        private static boolean isRigid(CoreModelBox box) {
-            return box.isCompoundFrame;
-        }
-
+        private static boolean isRigid(CoreModelBox box) { return box.isCompoundFrame; }
         /** The smallest box around a point, or null. */
         private CoreModelBox smallestBoxAt(double px, double py) {
             CoreModelBox best = null;
             for (CoreModelBox b : graph.getFrames()) { if (b.isPointInside(px, py) && (best == null || area(b) < area(best))) best = b; }
             return best;
         }
-
         private static double area(CoreModelBox box) { return box.width * box.height; }
-
         /** The smallest larger box around each box's centre is its parent. */
         private void findBoxParents() {
             for (CoreModelBox b : graph.getFrames()) {
@@ -225,7 +186,6 @@ public final class CoreLayout {
                 movesWith.put(b, outerRigid != null ? outerRigid : b);
             }
         }
-
         /** Rigid boxes keep their own members. Anything else belongs to the smallest box around its centre. */
         private void findNodeOwners() {
             for (CoreModelBox b : graph.getFrames()) {
@@ -239,7 +199,6 @@ public final class CoreLayout {
                 if (best != null) ownerOf.put(n, movesWith.get(best));
             }
         }
-
         /** A note goes with the nearest card within reach, otherwise with the box it sits in. */
         private Object findNoteAnchor(CoreModelBox.Note note) {
             CoreModelNode nearest = null;
@@ -256,7 +215,6 @@ public final class CoreLayout {
             }
             return nearest != null ? nearest : smallestBoxAt(note.posX + note.width / 2, note.posY + note.height / 2);
         }
-
         private double[] movedBy(Positions before, Object anchor) {
             if (anchor instanceof CoreModelNode n) {
                 double[] old = before.nodes.get(n.id);
@@ -266,7 +224,6 @@ public final class CoreLayout {
             double[] old = before.boxes.get(b.id);
             return new double[]{b.posX - old[0], b.posY - old[1]};
         }
-
         /** The direct contents of a box, or of the page when {@code box} is null. Inner boxes are laid out first. */
         private List<Item> itemsInside(CoreModelBox box) {
             List<Item> items = new ArrayList<>();
@@ -277,7 +234,6 @@ public final class CoreLayout {
             }
             return items;
         }
-
         private Item rigidItem(CoreModelBox box) {
             RigidBox item = new RigidBox(box);
             for (CoreModelBox b : graph.getFrames()) { if (movesWith.get(b) == box) item.boxes.add(b); }
@@ -288,7 +244,6 @@ public final class CoreLayout {
             }
             return item;
         }
-
         private Item boxItem(CoreModelBox box) {
             List<Item> children = itemsInside(box);
             if (children.isEmpty()) {
@@ -302,9 +257,7 @@ public final class CoreLayout {
             box.setHeight(size[1] + pad * 2 + CoreModelBox.HEADER_HEIGHT);
             return new LayoutBox(box, children);
         }
-
         // ------------------------------------------------ placing
-
         /** Places items from (left, top) and returns the {width, height} they take. */
         private double[] place(List<Item> items, double left, double top) {
             Map<String, Integer> indexOfNode = new HashMap<>();
@@ -320,7 +273,6 @@ public final class CoreLayout {
                 out.get(a).add(b);
                 in.get(b).add(a);
             }
-
             List<List<Integer>> groups = new ArrayList<>();
             List<Integer> loose = new ArrayList<>();
             boolean[] seen = new boolean[items.size()];
@@ -340,7 +292,6 @@ public final class CoreLayout {
             }
             groups.sort(Comparator.comparingDouble(g -> g.stream().mapToDouble(v -> items.get(v).y).min().orElse(0)));
             loose.sort(Comparator.comparingDouble((Integer v) -> items.get(v).y).thenComparingDouble(v -> items.get(v).x));
-
             double width = 0, y = 0;
             for (List<Integer> group : groups) {
                 double[] size = placeGroup(items, group, out, in, left, top + y);
@@ -364,7 +315,6 @@ public final class CoreLayout {
             double height = loose.isEmpty() ? Math.max(0, y - GROUP_GAP) : y + rowHeight;
             return new double[]{width, height};
         }
-
         /** Lays one wired group out in columns. Returns its {width, height}. */
         private double[] placeGroup(List<Item> items, List<Integer> group, List<Set<Integer>> out, List<Set<Integer>> in, double left, double top) {
             Set<Integer> members = new HashSet<>(group);
@@ -401,7 +351,6 @@ public final class CoreLayout {
             Collections.reverse(finished); // a topological order of the loop-free wires
             Map<Integer, Set<Integer>> backward = new HashMap<>();
             forward.forEach((a, bs) -> bs.forEach(b -> backward.computeIfAbsent(b, k -> new HashSet<>()).add(a)));
-
             Map<Integer, Integer> column = new HashMap<>();
             for (int v : finished) {
                 int c = 0;
@@ -416,14 +365,12 @@ public final class CoreLayout {
                 for (int s : forward.getOrDefault(v, Set.of())) c = Math.min(c, column.get(s) - 1);
                 if (c != Integer.MAX_VALUE) column.put(v, Math.max(0, c));
             }
-
             int last = column.values().stream().mapToInt(Integer::intValue).max().orElse(0);
             List<List<Integer>> columns = new ArrayList<>();
             for (int c = 0; c <= last; c++) columns.add(new ArrayList<>());
             for (int v : group) columns.get(column.get(v)).add(v);
             for (List<Integer> col : columns) col.sort(Comparator.comparingDouble(v -> items.get(v).y + items.get(v).h / 2));
             orderColumns(columns, column, out, in);
-
             double[] colX = new double[columns.size()];
             double x = 0;
             for (int c = 0; c < columns.size(); c++) {
@@ -431,12 +378,9 @@ public final class CoreLayout {
                 double widest = columns.get(c).stream().mapToDouble(v -> items.get(v).w).max().orElse(0);
                 x = snapUp(x + widest + COLUMN_GAP);
             }
-
             // Cards line up by their top edge, so the first slots of a chain sit on one straight line.
             Map<Integer, Double> topOf = new HashMap<>();
-            for (int c = 0; c < columns.size(); c++) {
-                stackColumn(items, columns.get(c), topOf, v -> neighbourTop(v, in.get(v), out.get(v), column, column.get(v), true, topOf));
-            }
+            for (int c = 0; c < columns.size(); c++) { stackColumn(items, columns.get(c), topOf, v -> neighbourTop(v, in.get(v), out.get(v), column, column.get(v), true, topOf)); }
             for (int c = columns.size() - 2; c >= 0; c--) {
                 final int col = c;
                 stackColumn(items, columns.get(c), topOf, v -> {
@@ -444,7 +388,6 @@ public final class CoreLayout {
                     return fed ? topOf.get(v) : neighbourTop(v, in.get(v), out.get(v), column, col, false, topOf);
                 });
             }
-
             double minY = Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
             for (int v : group) {
                 double y = topOf.get(v);
@@ -459,7 +402,6 @@ public final class CoreLayout {
             }
             return new double[]{width, maxY - minY};
         }
-
         /** Average-position sweeps that reorder each column to cut crossings. */
         private void orderColumns(List<List<Integer>> columns, Map<Integer, Integer> column, List<Set<Integer>> out, List<Set<Integer>> in) {
             for (int sweep = 0; sweep < SWEEPS; sweep++) {
@@ -488,10 +430,8 @@ public final class CoreLayout {
                 }
             }
         }
-
         /** Where a card would like its top edge: level with the cards it is wired to on one side. Null if none are placed. */
-        private Double neighbourTop(int v, Set<Integer> ins, Set<Integer> outs, Map<Integer, Integer> column, int col, boolean earlier,
-                                    Map<Integer, Double> topOf) {
+        private Double neighbourTop(int v, Set<Integer> ins, Set<Integer> outs, Map<Integer, Integer> column, int col, boolean earlier, Map<Integer, Double> topOf) {
             double sum = 0;
             int count = 0;
             for (Set<Integer> side : List.of(ins, outs)) {
@@ -504,7 +444,6 @@ public final class CoreLayout {
             }
             return count > 0 ? sum / count : null;
         }
-
         /** Stacks a column top to bottom in its order, each card as close to where it wants to be as the one above allows. */
         private void stackColumn(List<Item> items, List<Integer> col, Map<Integer, Double> topOf, Function<Integer, Double> wantedTop) {
             double floor = -Double.MAX_VALUE;
@@ -517,9 +456,7 @@ public final class CoreLayout {
                 floor = y + items.get(v).h + ROW_GAP;
             }
         }
-
         private double snapUp(double v) { return grid > 0 ? Math.ceil(v / grid - 1e-9) * grid : v; }
-
         private double snapDown(double v) { return grid > 0 ? Math.floor(v / grid + 1e-9) * grid : v; }
     }
 }

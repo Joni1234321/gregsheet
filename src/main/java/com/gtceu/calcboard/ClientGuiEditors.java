@@ -1,55 +1,39 @@
 package com.gtceu.calcboard;
-
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
-
-/**
- * Inline text editing: cursor, selection, Home/End, Shift-selection, Ctrl word jumps,
- * Delete/Backspace and Ctrl+A/C/V/X.
- */
+/** Inline text editing: cursor, selection, Home/End, Shift-selection, Ctrl word jumps, Delete/Backspace and Ctrl+A/C/V/X. */
 public class ClientGuiEditors {
-
     private final StringBuilder text = new StringBuilder();
     private int cursorPos = 0;
     private int highlightPos = 0;
     private final int maxLength;
     public boolean isEditing = false;
     private final Predicate<Character> charFilter;
-
     public ClientGuiEditors(int maxLength, Predicate<Character> charFilter) {
         this.maxLength = maxLength;
         this.charFilter = charFilter;
     }
-
     public void startEditing(String initialText) {
         isEditing = true;
         text.setLength(0);
         if (initialText != null) text.append(initialText);
         cursorPos = highlightPos = text.length();
     }
-
     public void stopEditing() { isEditing = false; }
-
     public String getText() { return text.toString(); }
-
     public int getSelectionStart() { return Math.min(cursorPos, highlightPos); }
-
     public int getSelectionEnd() { return Math.max(cursorPos, highlightPos); }
-
     public boolean hasSelection() { return cursorPos != highlightPos; }
-
     public String getSelectedText() { return text.substring(getSelectionStart(), getSelectionEnd()); }
-
     public void deleteSelection() {
         int start = getSelectionStart();
         text.delete(start, getSelectionEnd());
         cursorPos = highlightPos = start;
     }
-
     public void insertText(String str) {
         if (str == null || str.isEmpty()) return;
         deleteSelection();
@@ -58,13 +42,11 @@ public class ClientGuiEditors {
         }
         highlightPos = cursorPos;
     }
-
     public boolean charTyped(char codePoint, int modifiers) {
         if (!isEditing || (codePoint < 32 && codePoint != '\t') || !charFilter.test(codePoint)) return false;
         insertText(String.valueOf(codePoint));
         return true;
     }
-
     private int charIndexAt(Font font, double relativeX) {
         if (relativeX <= 0) return 0;
         int accW = 0;
@@ -75,14 +57,11 @@ public class ClientGuiEditors {
         }
         return text.length();
     }
-
     public void onClick(Font font, double relativeX, boolean shiftDown) {
         cursorPos = charIndexAt(font, relativeX);
         if (!shiftDown) highlightPos = cursorPos;
     }
-
     public void onDrag(Font font, double relativeX) { cursorPos = charIndexAt(font, relativeX); }
-
     /** Always consumes the key while editing, so it does not reach the canvas shortcuts. */
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!isEditing) return false;
@@ -90,7 +69,6 @@ public class ClientGuiEditors {
         boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 || Screen.hasShiftDown();
         var keyboard = Minecraft.getInstance().keyboardHandler;
         int len = text.length();
-
         if (ctrl && keyCode == GLFW.GLFW_KEY_A) {
             highlightPos = 0;
             cursorPos = len;
@@ -99,9 +77,7 @@ public class ClientGuiEditors {
                 keyboard.setClipboard(getSelectedText());
                 if (keyCode == GLFW.GLFW_KEY_X) deleteSelection();
             }
-        } else if (ctrl && keyCode == GLFW.GLFW_KEY_V) {
-            insertText(keyboard.getClipboard());
-        } else if (keyCode == GLFW.GLFW_KEY_HOME || keyCode == GLFW.GLFW_KEY_END) {
+        } else if (ctrl && keyCode == GLFW.GLFW_KEY_V) { insertText(keyboard.getClipboard()); } else if (keyCode == GLFW.GLFW_KEY_HOME || keyCode == GLFW.GLFW_KEY_END) {
             cursorPos = keyCode == GLFW.GLFW_KEY_HOME ? 0 : len;
             if (!shift) highlightPos = cursorPos;
         } else if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
@@ -122,7 +98,6 @@ public class ClientGuiEditors {
         }
         return true;
     }
-
     private int previousWordBreak(int from) {
         if (from <= 0) return 0;
         int idx = from - 1;
@@ -130,31 +105,25 @@ public class ClientGuiEditors {
         while (idx > 0 && !Character.isWhitespace(text.charAt(idx - 1))) idx--;
         return idx;
     }
-
     private int nextWordBreak(int from) {
         int idx = from;
         while (idx < text.length() && !Character.isWhitespace(text.charAt(idx))) idx++;
         while (idx < text.length() && Character.isWhitespace(text.charAt(idx))) idx++;
         return idx;
     }
-
     /** Shared part of the inline editors on a machine card. */
     abstract static class Field {
         final ClientGuiCard widget;
         final ClientGuiEditors editor;
         private final boolean escapeCommits;
-
         Field(ClientGuiCard widget, ClientGuiEditors editor, boolean escapeCommits) {
             this.widget = widget;
             this.editor = editor;
             this.escapeCommits = escapeCommits;
         }
-
         /** Applies the trimmed text once editing has stopped. */
         abstract void apply(String text);
-
         abstract String idleText();
-
         public void commit() {
             if (!editor.isEditing) return;
             String text = editor.getText().trim();
@@ -162,19 +131,14 @@ public class ClientGuiEditors {
             apply(text);
             widget.invalidateCache();
         }
-
         public String getDisplayText() {
             if (!editor.isEditing) return idleText();
             String txt = editor.getText();
             int cursor = editor.cursorPos;
-            if ((System.currentTimeMillis() / 500) % 2 == 0 && !editor.hasSelection()) {
-                return cursor >= txt.length() ? txt + "_" : txt.substring(0, cursor) + "|" + txt.substring(cursor);
-            }
+            if ((System.currentTimeMillis() / 500) % 2 == 0 && !editor.hasSelection()) { return cursor >= txt.length() ? txt + "_" : txt.substring(0, cursor) + "|" + txt.substring(cursor); }
             return txt;
         }
-
         public boolean charTyped(char codePoint, int modifiers) { return editor.charTyped(codePoint, modifiers); }
-
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!editor.isEditing) return false;
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || (escapeCommits && keyCode == GLFW.GLFW_KEY_ESCAPE)) {
@@ -187,19 +151,13 @@ public class ClientGuiEditors {
             }
             return editor.keyPressed(keyCode, scanCode, modifiers);
         }
-
         public void onClick(Font font, double mouseX, double textStartX, boolean shiftDown) { editor.onClick(font, mouseX - textStartX, shiftDown); }
-
         public void onDrag(Font font, double mouseX, double textStartX) { editor.onDrag(font, mouseX - textStartX); }
     }
-
     /** Machine count. */
     public static class Count extends Field {
-
         public Count(ClientGuiCard widget) { super(widget, new ClientGuiEditors(12, c -> Character.isDigit(c) || c == '.'), true); }
-
         public void startEditing() { editor.startEditing(formatCount(widget.node.getMachineCount())); }
-
         @Override void apply(String text) {
             CoreModelNode node = widget.node;
             double oldVal = node.getMachineCount();
@@ -216,39 +174,29 @@ public class ClientGuiEditors {
                 parent.markSummaryDirty();
             }
         }
-
         @Override String idleText() { return formatCount(widget.node.getMachineCount()); }
-
         @Override public boolean charTyped(char codePoint, int modifiers) {
             if (!editor.isEditing) return false;
             if (codePoint == '.' && editor.getText().contains(".") && !editor.getSelectedText().contains(".")) { return false; }
             return editor.charTyped(codePoint, modifiers);
         }
-
         public static String formatCount(double count) { return String.format(java.util.Locale.ROOT, "%.2f", count).replaceAll("\\.?0+$", ""); }
     }
-
     /** Node, group and module names. Escape cancels. */
     public static class Name extends Field {
-
         private final CoreModelNode node;
-
         public Name(ClientGuiCard widget, CoreModelNode node) {
             super(widget, new ClientGuiEditors(48, c -> true), false);
             this.node = node;
         }
-
         public void startEditing() { editor.startEditing(node.name); }
-
         public void commitEdit() {
             if (!editor.isEditing) return;
             String text = editor.getText().trim();
             editor.stopEditing();
             apply(text);
         }
-
         @Override public void commit() { commitEdit(); }
-
         @Override void apply(String text) {
             String oldName = node.name;
             if (text.isEmpty() || text.equals(oldName)) return;
@@ -257,17 +205,12 @@ public class ClientGuiEditors {
             if (widget.parent != null) { widget.parent.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text)); }
             ClientTutorial.INSTANCE.onNodeRenamed();
         }
-
         @Override String idleText() { return node.name; }
     }
-
     /** Machine parallel factor. */
     public static class Parallel extends Field {
-
         public Parallel(ClientGuiCard widget) { super(widget, new ClientGuiEditors(8, Character::isDigit), true); }
-
         public void startEditing() { editor.startEditing(String.valueOf(widget.node.getParallel())); }
-
         @Override void apply(String text) {
             int parsed;
             try { parsed = Integer.parseInt(text); } catch (NumberFormatException e) { return; }
@@ -286,19 +229,12 @@ public class ClientGuiEditors {
             }
             parent.markSummaryDirty();
         }
-
         @Override String idleText() { return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString(); }
     }
-
     /** Target batch amount on reroute and goal nodes. Escape cancels. */
     public static class TargetBatch extends Field {
-
-        public TargetBatch(ClientGuiCard widget) {
-            super(widget, new ClientGuiEditors(24, c -> Character.isDigit(c) || c == '.' || c == ' ' || Character.isLetter(c)), false);
-        }
-
+        public TargetBatch(ClientGuiCard widget) { super(widget, new ClientGuiEditors(24, c -> Character.isDigit(c) || c == '.' || c == ' ' || Character.isLetter(c)), false); }
         public void startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid())); }
-
         @Override void apply(String text) {
             CoreModelNode node = widget.node;
             double parsed = ClientGuiFormat.parseBatchAmount(text, isFluid());
@@ -307,12 +243,10 @@ public class ClientGuiEditors {
             if (widget.parent != null) widget.parent.markSummaryDirty();
             ClientTutorial.INSTANCE.onTargetBatchConfigured(node, parsed);
         }
-
         private boolean isFluid() {
             CoreModelNode node = widget.node;
             return !node.inputs.isEmpty() && node.inputs.get(0).isFluid();
         }
-
         @Override String idleText() {
             double amount = widget.node.getTargetBatchAmount();
             return amount <= 0 ? "" : ClientGuiFormat.formatBatchAmount(amount, isFluid());

@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.chat.Component;
@@ -7,82 +6,62 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.registries.ForgeRegistries;
-
-/**
- * Parts list (bill of materials) for the multiblocks on a board. Each mod adapter says which parts its machines need.
- */
+/** Parts list (bill of materials) for the multiblocks on a board. Each mod adapter says which parts its machines need. */
 public class CoreCatalogParts {
-
     private static final Summary EMPTY = new Summary(List.of(), List.of(), 0, 0);
     private static final int MAX_MODULE_DEPTH = 16;
-
     public static Summary calculateBOM(CoreModelGraph graph, boolean dualLowerTierEnergyHatches, HatchTierMode hatchTierMode) {
         List<CoreModelNode> nodes = new ArrayList<>();
         flatten(graph.getNodes(), 1.0, "", nodes, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (nodes.isEmpty()) return EMPTY;
-
         // Recipes sharing a machine count it once: the first carries the total, the rest are skipped.
         Map<String, Integer> sharedMasterCounts = new HashMap<>();
         Set<String> sharedSkipped = new HashSet<>();
         for (List<CoreModelNode> group : CoreModelGraph.sharedGroups(nodes).values()) {
             double totalDuty = 0.0;
-            for (CoreModelNode n : group) {
-                if (n.role.isOperational(null)) totalDuty += n.getMachineCount();
-            }
+            for (CoreModelNode n : group) { if (n.role.isOperational(null)) totalDuty += n.getMachineCount(); }
             sharedMasterCounts.put(group.get(0).id, CoreModelGraph.machinesToBuild(totalDuty));
             for (int i = 1; i < group.size(); i++) sharedSkipped.add(group.get(i).id);
         }
-
         Map<ResourceLocation, ItemTotal> itemMap = new LinkedHashMap<>();
         List<Summary.MachineBOMContribution> machineContributions = new ArrayList<>();
         int totalMultiblocks = 0;
-
         for (CoreModelNode node : nodes) {
             if (sharedSkipped.contains(node.id) || isCoveredByCompoundMaster(node, nodes)) continue;
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             List<StructurePart> resolvedParts = adapter.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode);
             if (resolvedParts.isEmpty()) continue;
-
             Integer sharedCount = sharedMasterCounts.get(node.id);
             int machineCount = sharedCount != null ? sharedCount : Math.max(1, (int) Math.ceil(node.getMachineCount()));
             totalMultiblocks += adapter.getMultiblockCount(node, machineCount);
-
             ResourceLocation machineId = firstMachineId(node);
             String machineName = node.name != null && !node.name.isBlank() ? node.name : machineId != null ? Names.resolve(machineId, "") : "Machine";
             machineContributions.add(new Summary.MachineBOMContribution(node, machineName, machineCount, resolvedParts));
-
             String machineUsage = String.format(Locale.ROOT, "%s (x%d)", machineName, machineCount);
             for (StructurePart part : resolvedParts) {
                 if (part.itemId() == null || part.itemId().getPath().equals("air")) continue;
-                itemMap.computeIfAbsent(part.itemId(), k -> new ItemTotal(part.itemId(), part.displayName(), part.category()))
-                        .add(part.amount() * machineCount, List.of(machineUsage));
+                itemMap.computeIfAbsent(part.itemId(), k -> new ItemTotal(part.itemId(), part.displayName(), part.category())).add(part.amount() * machineCount, List.of(machineUsage));
             }
         }
-
         List<Summary.BOMItemEntry> aggregatedItems = new ArrayList<>();
         for (ItemTotal t : itemMap.values()) aggregatedItems.add(t.toEntry());
         // Controllers, casings, coils, hatches, other; then most needed first.
-        aggregatedItems.sort(Comparator.comparingInt((Summary.BOMItemEntry e) -> e.category().ordinal())
-                .thenComparing(Comparator.comparingInt(Summary.BOMItemEntry::totalAmount).reversed()));
+        aggregatedItems.sort(Comparator.comparingInt((Summary.BOMItemEntry e) -> e.category().ordinal()).thenComparing(Comparator.comparingInt(Summary.BOMItemEntry::totalAmount).reversed()));
         return new Summary(aggregatedItems, machineContributions, totalMultiblocks, aggregatedItems.size());
     }
-
     private static ResourceLocation firstMachineId(CoreModelNode node) {
         ResourceLocation id = node.getMachineIcon();
         return id == null && !node.getAvailableWorkstations().isEmpty() ? node.getAvailableWorkstations().get(0) : id;
     }
-
     /** Machines inside modules count times the module's machine count; each module keeps its shared machines to itself. */
-    private static void flatten(List<CoreModelNode> sourceNodes, double multiplier, String scope,
-                                List<CoreModelNode> flatNodes, int depth, Set<CoreModelGraph> visitedGraphs) {
+    private static void flatten(List<CoreModelNode> sourceNodes, double multiplier, String scope, List<CoreModelNode> flatNodes, int depth, Set<CoreModelGraph> visitedGraphs) {
         if (depth > MAX_MODULE_DEPTH) return;
         for (CoreModelNode node : sourceNodes) {
             if (node.isJunction()) continue;
             if (node.isModule()) {
                 CoreModelGraph subGraph = node.getSubGraph();
                 if (subGraph != null && visitedGraphs.add(subGraph)) {
-                    flatten(subGraph.getNodes(), multiplier * Math.max(1.0, node.getMachineCount()), scope + node.id + "/",
-                            flatNodes, depth + 1, visitedGraphs);
+                    flatten(subGraph.getNodes(), multiplier * Math.max(1.0, node.getMachineCount()), scope + node.id + "/", flatNodes, depth + 1, visitedGraphs);
                 }
                 continue;
             }
@@ -96,23 +75,16 @@ public class CoreCatalogParts {
             } else { flatNodes.add(node); }
         }
     }
-
     /** A compound layer that is not the master is built by the master when it is a multiblock or the same machine. */
     private static boolean isCoveredByCompoundMaster(CoreModelNode node, Collection<CoreModelNode> nodes) {
         if (!node.isCompoundNode() || node.isCompoundMaster()) return false;
-        if (node.isMultiblock() || CoreCatalogMultiblocks.isMultiblock(node.getMachineIcon())
-                || CoreCatalogMultiblocks.isMultiblock(node.getMultiblockWorkstation())) {
-            return true;
-        }
+        if (node.isMultiblock() || CoreCatalogMultiblocks.isMultiblock(node.getMachineIcon()) || CoreCatalogMultiblocks.isMultiblock(node.getMultiblockWorkstation())) { return true; }
         String groupId = node.getCompoundGroupId();
         for (CoreModelNode other : nodes) {
-            if (groupId.equals(other.getCompoundGroupId()) && other.isCompoundMaster()) {
-                return Objects.equals(node.getMachineIcon(), other.getMachineIcon());
-            }
+            if (groupId.equals(other.getCompoundGroupId()) && other.isCompoundMaster()) { return Objects.equals(node.getMachineIcon(), other.getMachineIcon()); }
         }
         return false;
     }
-
     /** Running total for one item across machines or pages. */
     private static class ItemTotal {
         final ResourceLocation itemId;
@@ -120,30 +92,23 @@ public class CoreCatalogParts {
         final Category category;
         int totalAmount = 0;
         final List<String> usedByMachines = new ArrayList<>();
-
         ItemTotal(ResourceLocation itemId, String displayName, Category category) {
             this.itemId = itemId;
             this.displayName = displayName;
             this.category = category;
         }
-
         ItemTotal add(int amount, List<String> machines) {
             totalAmount += amount;
             for (String m : machines) { if (!usedByMachines.contains(m)) usedByMachines.add(m); }
             return this;
         }
-
         Summary.BOMItemEntry toEntry() {
-            return new Summary.BOMItemEntry(itemId, displayName, totalAmount, totalAmount / 64, totalAmount % 64, category,
-                    Collections.unmodifiableList(usedByMachines));
+            return new Summary.BOMItemEntry(itemId, displayName, totalAmount, totalAmount / 64, totalAmount % 64, category, Collections.unmodifiableList(usedByMachines));
         }
     }
-
     /** Display names and item stacks for parts. */
     public static final class Names {
-
         private Names() {}
-
         @SuppressWarnings("deprecation")
         public static ItemStack resolveItemStack(ResourceLocation itemId) {
             if (itemId == null) return ItemStack.EMPTY;
@@ -157,7 +122,6 @@ public class CoreCatalogParts {
             } catch (Throwable ignored) {}
             return ItemStack.EMPTY;
         }
-
         /** Item name, block name, block or item lang key, the fallback, then the id path in title case. */
         public static String resolve(ResourceLocation itemId, String fallbackName) {
             ItemStack is = resolveItemStack(itemId);
@@ -185,44 +149,32 @@ public class CoreCatalogParts {
             if (isValidDisplayName(fallbackName)) return fallbackName;
             return itemId != null ? Structures.formatMachineName(itemId.getPath()) : "Unknown";
         }
-
         /** False for blank names and untranslated lang keys. */
         public static boolean isValidDisplayName(String name) {
             if (name == null || name.isBlank()) return false;
-            return !name.startsWith("block.") && !name.startsWith("item.")
-                    && !name.startsWith("tagprefix.") && !name.startsWith("gtceu.") && !name.contains(".gtceu.");
+            return !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.") && !name.startsWith("gtceu.") && !name.contains(".gtceu.");
         }
     }
-
     /** Which tier of input/output buses and hatches the parts list uses. */
     public enum HatchTierMode {
         /** The machine's own tier (default). */
         MATCH_MACHINE,
         /** The lowest tier that has enough slots for the recipe. */
         AUTO_MINIMUM, FORCE_LV, FORCE_MV, FORCE_HV;
-
         public HatchTierMode next() {
             HatchTierMode[] values = values();
             return values[(ordinal() + 1) % values.length];
         }
-
         public HatchTierMode previous() {
             HatchTierMode[] values = values();
             return values[(ordinal() - 1 + values.length) % values.length];
         }
     }
-
-    public record Summary(
-        List<BOMItemEntry> aggregatedItems,
-        List<MachineBOMContribution> machineContributions,
-        int totalMultiblockCount,
-        int totalUniqueItemTypes
-    ) {
+    public record Summary(List<BOMItemEntry> aggregatedItems, List<MachineBOMContribution> machineContributions, int totalMultiblockCount, int totalUniqueItemTypes) {
         /** Adds up several pages' lists. */
         public static Summary merge(Collection<Summary> summaries) {
             if (summaries.isEmpty()) return EMPTY;
             if (summaries.size() == 1) return summaries.iterator().next();
-
             Map<ResourceLocation, ItemTotal> itemMap = new LinkedHashMap<>();
             List<MachineBOMContribution> contributions = new ArrayList<>();
             int totalMultiblocks = 0;
@@ -230,46 +182,29 @@ public class CoreCatalogParts {
                 totalMultiblocks += s.totalMultiblockCount();
                 contributions.addAll(s.machineContributions());
                 for (BOMItemEntry item : s.aggregatedItems()) {
-                    itemMap.computeIfAbsent(item.itemId(), k -> new ItemTotal(item.itemId(), item.displayName(), item.category()))
-                            .add(item.totalAmount(), item.usedByMachines());
+                    itemMap.computeIfAbsent(item.itemId(), k -> new ItemTotal(item.itemId(), item.displayName(), item.category())).add(item.totalAmount(), item.usedByMachines());
                 }
             }
             List<BOMItemEntry> aggregated = itemMap.values().stream().map(ItemTotal::toEntry).toList();
             return new Summary(aggregated, Collections.unmodifiableList(contributions), totalMultiblocks, aggregated.size());
         }
-
         /** The same list without the items marked as prepared. */
         public Summary filterPrepared(Set<ResourceLocation> preparedIds) {
             if (preparedIds.isEmpty()) return this;
             List<BOMItemEntry> remaining = aggregatedItems.stream().filter(i -> !preparedIds.contains(i.itemId())).toList();
             return new Summary(remaining, machineContributions, totalMultiblockCount, remaining.size());
         }
-
-        public List<BOMItemEntry> getPreparedItems(Set<ResourceLocation> preparedIds) {
-            return aggregatedItems.stream().filter(i -> preparedIds.contains(i.itemId())).toList();
-        }
-
-        public record BOMItemEntry(
-            ResourceLocation itemId,
-            String displayName,
-            int totalAmount,
-            int stackCount,
-            int remainder,
-            Category category,
-            List<String> usedByMachines
-        ) {
+        public List<BOMItemEntry> getPreparedItems(Set<ResourceLocation> preparedIds) { return aggregatedItems.stream().filter(i -> preparedIds.contains(i.itemId())).toList(); }
+        public record BOMItemEntry(ResourceLocation itemId, String displayName, int totalAmount, int stackCount, int remainder, Category category, List<String> usedByMachines) {
             @Override public String displayName() { return Names.resolve(itemId, displayName); }
-
             public String formatStackCount() {
                 if (totalAmount <= 0) return "0";
                 if (stackCount > 0 && remainder > 0) return String.format(Locale.ROOT, "%d stacks + %d (%d)", stackCount, remainder, totalAmount);
                 if (stackCount > 0) return String.format(Locale.ROOT, "%d stacks (%d)", stackCount, totalAmount);
                 return String.format(Locale.ROOT, "%d items", totalAmount);
             }
-
             public ItemStack resolveItemStack() { return Names.resolveItemStack(itemId); }
         }
-
         public record MachineBOMContribution(
             CoreModelNode node,
             String machineName,
@@ -277,18 +212,13 @@ public class CoreCatalogParts {
             List<StructurePart> requiredParts
         ) {}
     }
-
-    /**
-     * Multiblock shapes by controller id, read from the mod adapters (GregTech's machine registry) and the recipe viewers.
-     */
+    /** Multiblock shapes by controller id, read from the mod adapters (GregTech's machine registry) and the recipe viewers. */
     public static class Structures {
-
         private static final Map<ResourceLocation, StructureDef> STRUCTURES = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, List<StructureDef>> STRUCTURE_VARIANTS = new ConcurrentHashMap<>();
         private static final Set<ResourceLocation> NEGATIVE_CACHE = ConcurrentHashMap.newKeySet();
         public static volatile boolean initialized = false;
         private static volatile boolean initializing = false;
-
         public static void clear() {
             STRUCTURES.clear();
             STRUCTURE_VARIANTS.clear();
@@ -296,12 +226,10 @@ public class CoreCatalogParts {
             initialized = false;
             initializing = false;
         }
-
         public static void invalidateTextCaches() {
             clear();
             for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) adapter.invalidateTextCaches();
         }
-
         public static void initialize() {
             if (initialized) return;
             synchronized (Structures.class) {
@@ -319,18 +247,14 @@ public class CoreCatalogParts {
                 } finally {
                     initialized = true;
                     initializing = false;
-                    try {
-                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size()));
-                    } catch (Throwable ignored) {}
+                    try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size())); } catch (Throwable ignored) {}
                 }
             }
         }
-
         public static java.util.concurrent.CompletableFuture<Void> initializeAsync() {
             if (initialized || initializing) return java.util.concurrent.CompletableFuture.completedFuture(null);
             return java.util.concurrent.CompletableFuture.runAsync(Structures::initialize, net.minecraft.Util.backgroundExecutor());
         }
-
         /** Registers under the controller id and under its "multiblock_info/" alias. */
         public static void registerStructure(StructureDef canonicalDef, List<StructureDef> variants) {
             ResourceLocation controllerId = canonicalDef.controllerId();
@@ -341,20 +265,17 @@ public class CoreCatalogParts {
                 STRUCTURE_VARIANTS.put(id, variants);
             }
         }
-
         /** "ns:a/b/name" becomes "ns:name"; null if there is no slash. */
         private static ResourceLocation withoutFolder(ResourceLocation id) {
             String path = id.getPath();
             return path.contains("/") ? ResourceLocation.tryParse(id.getNamespace() + ":" + path.substring(path.lastIndexOf('/') + 1)) : null;
         }
-
         public static StructureDef getStructureCached(ResourceLocation id) {
             StructureDef def = STRUCTURES.get(id);
             if (def != null) return def;
             ResourceLocation stripped = withoutFolder(id);
             return stripped != null ? STRUCTURES.get(stripped) : null;
         }
-
         /** Asks the adapters for shapes not seen yet, and remembers misses. */
         public static StructureDef getStructure(ResourceLocation id) {
             if (!initialized && !initializing) initializeAsync();
@@ -374,7 +295,6 @@ public class CoreCatalogParts {
             NEGATIVE_CACHE.add(id);
             return null;
         }
-
         /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
         public static StructureDef getMatchingStructure(ResourceLocation id, int requiredFluidOut, int requiredItemOut, int requiredFluidIn, int requiredItemIn) {
             if (!initialized && !initializing) initializeAsync();
@@ -392,7 +312,6 @@ public class CoreCatalogParts {
             }
             return variants.get(variants.size() - 1);
         }
-
         private static StructureDef mergeStructureDefs(StructureDef existing, StructureDef emiDef) {
             if (existing == null) return emiDef;
             Set<String> mergedAbilities = new HashSet<>(existing.allowedAbilities());
@@ -414,7 +333,6 @@ public class CoreCatalogParts {
                     Collections.unmodifiableSet(mergedCandidates)
             );
         }
-
         public static class StructureSlotCounts {
             public int coilSlots = 0;
             public int energyHatchSlots = 0;
@@ -424,9 +342,7 @@ public class CoreCatalogParts {
             public int outputHatchSlots = 0;
             public int maintenanceSlots = 0;
         }
-
         public static Category classifyPart(ResourceLocation itemId) { return CoreMods.classifyBOMPart(itemId); }
-
         /** "large_chemical_reactor" becomes "Large Chemical Reactor". */
         public static String formatMachineName(String raw) {
             StringBuilder sb = new StringBuilder();
@@ -438,7 +354,6 @@ public class CoreCatalogParts {
             return sb.toString();
         }
     }
-
     /** A multiblock's parts and how many hatch/bus/coil slots it has. */
     public record StructureDef(
         ResourceLocation controllerId,
@@ -460,25 +375,19 @@ public class CoreCatalogParts {
             this(controllerId, controllerName, parts, coilSlotCount, energyHatchSlotCount, inputBusSlotCount, outputBusSlotCount,
                     inputHatchSlotCount, outputHatchSlotCount, maintenanceSlotCount, Set.of(), Set.of());
         }
-
         /** STEAM and STEAM_IMPORT_FLUIDS count as the same ability. */
         public boolean supportsAbility(String abilityName) {
             String upper = abilityName.toUpperCase(Locale.ROOT);
             return allowedAbilities.contains(upper)
-                    || ("STEAM_IMPORT_FLUIDS".equals(upper) && allowedAbilities.contains("STEAM"))
-                    || ("STEAM".equals(upper) && allowedAbilities.contains("STEAM_IMPORT_FLUIDS"));
+                    || ("STEAM_IMPORT_FLUIDS".equals(upper) && allowedAbilities.contains("STEAM")) || ("STEAM".equals(upper) && allowedAbilities.contains("STEAM_IMPORT_FLUIDS"));
         }
-
         public boolean isCandidateBlock(ResourceLocation blockId) { return blockId != null && candidateBlocks.contains(blockId); }
     }
-
     /** One part of a multiblock and how many are needed. */
     public record StructurePart(ResourceLocation itemId, String displayName, int amount, Category category) {
         public ItemStack resolveItemStack() { return Names.resolveItemStack(itemId); }
-
         @Override public String displayName() { return Names.resolve(itemId, displayName); }
     }
-
     public enum Category {
         CASING,
         COIL,

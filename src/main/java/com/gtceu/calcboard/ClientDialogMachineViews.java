@@ -1,8 +1,6 @@
 package com.gtceu.calcboard;
-
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
-
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.*;
@@ -11,39 +9,31 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-
 /** Special lower-body views of the machine settings dialog, drawn with the dialog's Kit. */
 public final class ClientDialogMachineViews {
     private ClientDialogMachineViews() {}
-
     /** Star Technology Bacterial Hydrocarbon Harvester: production and metabolism tiers. */
     static final class Bacteria {
-
         private static final int LEFT_W = 210;
         private record Preset(String key, Kit.Style style, int prod, int meta) {}
-
         private static final Preset[] PRESETS = {
                 new Preset("gui.gtcalcboard.bacteria_stats.preset_perfect", Kit.Style.PRIMARY, 5, 1),
                 new Preset("gui.gtcalcboard.bacteria_stats.preset_default", Kit.Style.NORMAL, 5, 5),
                 new Preset("gui.gtcalcboard.bacteria_stats.preset_initial", Kit.Style.NORMAL, 1, 5),
         };
-
         private Bacteria() {}
-
         static void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
             k.panel(startX, startY, LEFT_W, height);
             int x = startX + 6, w = LEFT_W - 12;
             int prod = CompatStarTech.Bacteria.getProduction(node);
             int meta = CompatStarTech.Bacteria.getMetabolism(node);
             k.text(text("gui.gtcalcboard.bacteria_stats.title"), x, startY + 6, Theme.TEXT);
-
             statControl(k, "gui.gtcalcboard.bacteria_stats.production", prod, true, x, startY + 20, v -> setStats(node, v, meta));
             k.text(text("gui.gtcalcboard.bacteria_stats.production_desc", String.format(Locale.ROOT, "%,dx", prod)), x, startY + 37, Theme.MUTED);
             statControl(k, "gui.gtcalcboard.bacteria_stats.metabolism", meta, false, x, startY + 50, v -> setStats(node, prod, v));
             String saving = meta == 5 ? "" : String.format(Locale.ROOT, " (-%.1f%%)", 100.0 - 100.0 / (1 << (5 - meta)));
             k.text(String.format(Locale.ROOT, "%s: %d, %s: %,d mB%s", text("gui.gtcalcboard.bacteria_stats.sugar"), 1 << meta,
                     text("gui.gtcalcboard.bacteria_stats.biomass"), 100L << meta, saving), x, startY + 67, Theme.MUTED);
-
             k.text(text("gui.gtcalcboard.bacteria_stats.presets"), x, startY + 82, Theme.TEXT);
             for (int i = 0; i < PRESETS.length; i++) {
                 Preset p = PRESETS[i];
@@ -51,7 +41,6 @@ public final class ClientDialogMachineViews {
             }
             drawPreview(k, node, startX + LEFT_W + 4, startY, width - LEFT_W - 4, height);
         }
-
         private static void statControl(Kit k, String titleKey, int stat, boolean highIsGood, int x, int y, IntConsumer set) {
             k.text(text(titleKey), x, y + 3, Theme.TEXT);
             k.button("-", x + 66, y, 16, 14, () -> set.accept(stat - 1));
@@ -59,7 +48,6 @@ public final class ClientDialogMachineViews {
             k.button("+", x + 116, y, 16, 14, () -> set.accept(stat + 1));
             drawStat(k, stat, highIsGood, x + 140, y + 3);
         }
-
         private static void drawPreview(Kit k, CoreModelNode node, int x, int y, int w, int h) {
             k.panel(x, y, w, h);
             k.text(text("gui.gtcalcboard.bacteria_stats.preview_title"), x + 6, y + 6, Theme.TEXT);
@@ -67,7 +55,6 @@ public final class ClientDialogMachineViews {
             int cy = drawStacks(k, "gui.gtcalcboard.bacteria_stats.inputs_header", Theme.INPUT, node.getProjectedInputs(), x + 6, y + 34, w - 12);
             drawStacks(k, "gui.gtcalcboard.bacteria_stats.outputs_header", Theme.OUTPUT, node.getProjectedOutputs(), x + 6, cy + 5, w - 12);
         }
-
         /** A header and one line per stack; returns the y below the list. */
         private static int drawStacks(Kit k, String headerKey, int headerColor, List<CoreModelTypes.Ports.Projected> list, int x, int y, int w) {
             k.text(text(headerKey), x, y, headerColor);
@@ -80,13 +67,11 @@ public final class ClientDialogMachineViews {
             }
             return y + 11;
         }
-
         private static void setStats(CoreModelNode node, int prod, int meta) {
             CompatStarTech.Bacteria.setProduction(node, prod);
             CompatStarTech.Bacteria.setMetabolism(node, meta);
             node.syncProjectedPorts();
         }
-
         /** A stat of 1 to 5 as five small squares, green when it is good and red when it is bad. Also used by Details. */
         static void drawStat(Kit k, int stat, boolean highIsGood, int x, int y) {
             int good = highIsGood ? stat : 6 - stat;
@@ -94,22 +79,17 @@ public final class ClientDialogMachineViews {
             for (int i = 0; i < 5; i++) k.box(x + i * 10, y, 8, 8, i < stat ? color : Theme.SLOT, i < stat ? color : Theme.SLOT_LINE);
         }
     }
-
     /** GregTech Modular Combustion Frame: coolant, module slots and presets. */
     public static class Mcf {
-
         private static final int LEFT_W = 168;
         private static final String[][] COOLANTS = {
                 {"none", "gui.gtcalcboard.mcf.coolant_none"},
                 {"distilled_water", "gui.gtcalcboard.mcf.coolant_distilled"},
                 {"deionized_water", "gui.gtcalcboard.mcf.coolant_deionized"},
         };
-
         private final ClientDialogMachine dialog;
         private double scrollY = 0;
-
         public Mcf(ClientDialogMachine dialog) { this.dialog = dialog; }
-
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
             CompatGregtechMultiblocks.Mcf.SlotConfig cfg = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node);
             renderLeftPanel(k, node, cfg.getActiveSlotCount(), startX, startY, height);
@@ -127,13 +107,11 @@ public final class ClientDialogMachineViews {
                 dialog.wheel = delta -> scrollY = Math.max(0, Math.min(maxScroll, scrollY - delta * 14));
             }
         }
-
         private static void renderLeftPanel(Kit k, CoreModelNode node, int activeModules, int startX, int startY, int height) {
             k.panel(startX, startY, LEFT_W, height);
             int x = startX + 4;
             int w = LEFT_W - 8;
             k.text(text("gui.gtcalcboard.mcf.cooling_boost"), x, startY + 4, Theme.TEXT);
-
             String currentCoolant = CompatGregtechCombustion.getMCFCoolantType(node);
             for (int i = 0; i < COOLANTS.length; i++) {
                 String id = COOLANTS[i][0];
@@ -143,19 +121,14 @@ public final class ClientDialogMachineViews {
                     CompatGregtechCombustion.syncCombustionInputs(node);
                 });
             }
-
             String demandText = "none".equalsIgnoreCase(currentCoolant)
-                    ? "0 B/hr"
-                    : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
+                    ? "0 B/hr" : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
             k.text(k.font.plainSubstrByWidth(text("gui.gtcalcboard.mcf.coolant_demand", demandText), w), x, startY + 62, Theme.MUTED);
-
             k.g.fill(x, startY + 75, startX + LEFT_W - 4, startY + 76, Theme.LINE);
-
             double totalPower = CompatGregtechCombustion.computeMCFTotalPower(node);
             k.text(text("gui.gtcalcboard.mcf.net_generation", String.format(Locale.ROOT, "%,d EU/t", (long) totalPower)), x, startY + 79, Theme.POWER);
             k.text(CompatGregtechCombustion.getLaserHatchRecommendation(totalPower).label(), x, startY + 91, Theme.MUTED);
             k.text(k.font.plainSubstrByWidth(text("gui.gtcalcboard.mcf.bom_summary", activeModules), w), x, startY + 103, Theme.MUTED);
-
             int fy = startY + 115;
             for (Map.Entry<CompatGregtechMultiblocks.Mcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
                 if (fy + 10 > startY + height) break;
@@ -164,7 +137,6 @@ public final class ClientDialogMachineViews {
                 fy += 11;
             }
         }
-
         private void renderSlotRows(Kit k, CoreModelNode node, CompatGregtechMultiblocks.Mcf.SlotConfig cfg, int rightX, int startY, int rightW, int height) {
             int clipTop = startY + 20;
             int clipBottom = startY + height - 2;
@@ -173,14 +145,12 @@ public final class ClientDialogMachineViews {
             int fuelX = typeX + 71;
             int oxX = fuelX + 97;
             int oxW = rightW - (oxX - rightX) - 6;
-
             for (int i = 0; i < CompatGregtechMultiblocks.Mcf.SlotConfig.MAX_SLOTS; i++) {
                 CompatGregtechMultiblocks.Mcf.Slot slot = cfg.getSlot(i);
                 int rowY = clipTop + i * 14 - (int) scrollY;
                 if (rowY + 13 < clipTop || rowY > clipBottom) continue;
                 int idx = i;
                 boolean boosted = slot.oxidizerBoosted;
-
                 k.g.fill(rightX + 4, rowY, rightX + rightW - 4, rowY + 13, slot.enabled ? Theme.CARD : Theme.PANEL);
                 k.checkbox("#" + (i + 1), rightX + 2, rowY, 34, 13, slot.enabled, () -> edit(node, c -> c.getSlot(idx).enabled = !c.getSlot(idx).enabled));
                 k.button(k.font.plainSubstrByWidth(slot.moduleType.displayName, 66), typeX, rowY + 1, 68, 11,
@@ -189,7 +159,6 @@ public final class ClientDialogMachineViews {
                         () -> editSlot(node, idx, s -> s.setFuel(s.moduleType.stepFuel(s.fuel, dialog.button == 1 ? -1 : 1))));
                 k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps), oxX, rowY + 1, oxW, 11, boosted,
                         () -> editSlot(node, idx, s -> s.oxidizerBoosted = !s.oxidizerBoosted));
-
                 if (slot.enabled && fuelHover) {
                     double demandPerTick = ((double) slot.moduleType.tier.voltage * (boosted ? 2.0 : 1.0)) / slot.fuel.energyPerMb;
                     dialog.deferredTooltip = List.of(
@@ -199,14 +168,12 @@ public final class ClientDialogMachineViews {
             }
             k.g.disableScissor();
         }
-
         private static void edit(CoreModelNode node, Consumer<CompatGregtechMultiblocks.Mcf.SlotConfig> change) {
             CompatGregtechMultiblocks.Mcf.SlotConfig cfg = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node);
             change.accept(cfg);
             cfg.saveToNode(node);
             CompatGregtechCombustion.syncCombustionInputs(node);
         }
-
         /** Changes one slot and switches it on. */
         private static void editSlot(CoreModelNode node, int i, Consumer<CompatGregtechMultiblocks.Mcf.Slot> change) {
             edit(node, c -> {
@@ -214,38 +181,30 @@ public final class ClientDialogMachineViews {
                 c.getSlot(i).enabled = true;
             });
         }
-
         private static CompatGregtechMultiblocks.Mcf.ModuleType previous(CompatGregtechMultiblocks.Mcf.ModuleType current) {
             CompatGregtechMultiblocks.Mcf.ModuleType[] vals = CompatGregtechMultiblocks.Mcf.ModuleType.values();
             return vals[(current.ordinal() - 1 + vals.length) % vals.length];
         }
     }
-
     /** Manual override of recipe duration, base EU/t and ingredient amounts. */
     public static class RecipeOverride {
-
         private static final int DUR_BOX_W = 34;
         private static final int PWR_BOX_W = 36;
         private static final int GEN_W = 56;
         private static final int AMT_BOX_W = 42;
         private static final int RESET_W = 104;
-
         /** A small labelled button in a row, 2 apart from the one before. */
         private record Btn(String label, int w, Runnable action) {}
-
         private final ClientDialogMachine dialog;
         private CoreModelNode node;
-
         private final EditBox durationBox;
         private final EditBox powerBox;
         private final EditBox amountBox;
-
         private boolean isInputSelected = true;
         private int selectedIngredientIndex = 0;
         private int inputScroll = 0;
         private int outputScroll = 0;
         private boolean isSyncing = false;
-
         private final Btn[] durationButtons = {
                 new Btn("-20t", 24, () -> setDuration(Math.max(1.0, node.getBaseDurationTicks() - 20.0))),
                 new Btn("+20t", 24, () -> setDuration(Math.max(1.0, node.getBaseDurationTicks() + 20.0))),
@@ -264,7 +223,6 @@ public final class ClientDialogMachineViews {
                 new Btn("/2", 16, () -> scaleSelectedAmount(0.5)),
                 new Btn("x2", 16, () -> scaleSelectedAmount(2.0)),
         };
-
         public RecipeOverride(ClientDialogMachine dialog) {
             this.dialog = dialog;
             Font font = Minecraft.getInstance().font;
@@ -274,7 +232,6 @@ public final class ClientDialogMachineViews {
                 if (selectedIngredientIndex >= 0 && !isSelectedAuxiliary()) overrideAmount(isInputSelected, selectedIngredientIndex, val);
             });
         }
-
         /** A number box that applies what is typed, if it is a number above zero (or zero itself when allowed). */
         private EditBox numberBox(Font font, int w, int maxLength, String key, boolean allowZero, java.util.function.DoubleConsumer onValue) {
             EditBox box = new EditBox(font, 0, 0, w, 14, Component.translatable(key));
@@ -290,7 +247,6 @@ public final class ClientDialogMachineViews {
             });
             return box;
         }
-
         void init(CoreModelNode node) {
             this.node = node;
             inputScroll = outputScroll = 0;
@@ -298,51 +254,41 @@ public final class ClientDialogMachineViews {
             selectDefaultIngredient();
             syncBoxesFromNode();
         }
-
         private void selectDefaultIngredient() {
             isInputSelected = !node.inputs.isEmpty();
             selectedIngredientIndex = node.inputs.isEmpty() && node.outputs.isEmpty() ? -1 : 0;
         }
-
         private void syncBoxesFromNode() {
             setQuietly(durationBox, formatNumber(node.getBaseDurationTicks()));
             setQuietly(powerBox, formatNumber(node.getBaseEUt()));
             syncAmountBox();
         }
-
         private void syncAmountBox() {
             CoreModelRecipe.Stack stack = getSelectedStack();
             setQuietly(amountBox, stack != null && !isSelectedAuxiliary() ? formatNumber(stack.amount) : "");
         }
-
         /** Sets a box without firing its responder. */
         private void setQuietly(EditBox box, String value) {
             isSyncing = true;
             box.setValue(value);
             isSyncing = false;
         }
-
         private CoreModelRecipe.Stack getSelectedStack() {
             List<CoreModelRecipe.Stack> list = isInputSelected ? node.inputs : node.outputs;
             return selectedIngredientIndex >= 0 && selectedIngredientIndex < list.size() ? list.get(selectedIngredientIndex) : null;
         }
-
         private boolean isAux(boolean isInput, int idx) { return isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx); }
-
         private boolean isSelectedAuxiliary() { return selectedIngredientIndex >= 0 && isAux(isInputSelected, selectedIngredientIndex); }
-
         private void overrideAmount(boolean isInput, int idx, double amount) {
             if (isInput) node.overrideInputAmount(idx, amount);
             else node.overrideOutputAmount(idx, amount);
         }
-
         private static void buttons(Kit k, Btn[] btns, int x, int y) {
             for (Btn b : btns) {
                 k.button(b.label(), x, y, b.w(), 14, b.action());
                 x += b.w() + 2;
             }
         }
-
         void draw(Kit k, int startX, int startY, int width, int height) {
             renderHeaderControls(k, startX, startY, width);
             int colW = (width - 8) / 2;
@@ -350,11 +296,9 @@ public final class ClientDialogMachineViews {
             renderIngredientList(k, startX + colW + 8, startY + 24, colW, height - 52, false);
             renderBottomBar(k, startX, startY + height - 26, width);
         }
-
         private void renderHeaderControls(Kit k, int startX, int startY, int width) {
             int by = startY + 2;
             int ty = startY + 4;
-
             String durLabel = text("gui.gtcalcboard.config.override.duration");
             String secStr = String.format(Locale.ROOT, "%.2fs", node.getBaseDurationTicks() / 20.0);
             k.text(durLabel, startX + 4, ty, Theme.TEXT);
@@ -363,25 +307,20 @@ public final class ClientDialogMachineViews {
             int secX = durBoxX + DUR_BOX_W + 4;
             k.text(secStr, secX, ty, Theme.MUTED);
             buttons(k, durationButtons, secX + k.font.width(secStr) + 6, by);
-
             String pwrLabel = text("gui.gtcalcboard.config.override.power");
             int pwrX = startX + (width - 8) / 2 + 8;
             k.text(pwrLabel, pwrX, ty, Theme.TEXT);
             int pwrBoxX = pwrX + 6 + k.font.width(pwrLabel);
             dialog.place(powerBox, pwrBoxX, by, PWR_BOX_W);
-
             int genX = pwrBoxX + PWR_BOX_W + 4;
             boolean isGen = node.isGenerator();
             k.tab(text(isGen ? "gui.gtcalcboard.config.override.generator" : "gui.gtcalcboard.config.override.consumer"), genX, by, GEN_W, 14, isGen,
                     () -> node.overrideBaseEUt(node.getBaseEUt(), !node.isGenerator()));
-
             buttons(k, powerButtons, genX + GEN_W + 4, by);
         }
-
         private void renderIngredientList(Kit k, int x, int y, int width, int height, boolean isInput) {
             String title = text(isInput ? "gui.gtcalcboard.config.override.inputs" : "gui.gtcalcboard.config.override.outputs");
             k.text(title, x + 2, y + 2, isInput ? Theme.INPUT : Theme.OUTPUT);
-
             List<CoreModelRecipe.Stack> list = isInput ? node.inputs : node.outputs;
             if (list.isEmpty()) {
                 k.text(text(isInput ? "gui.gtcalcboard.config.override.no_inputs" : "gui.gtcalcboard.config.override.no_outputs"), x + 4, y + 18, Theme.FAINT);
@@ -403,14 +342,12 @@ public final class ClientDialogMachineViews {
                 int ry = y + 14 + (idx - scroll) * 19;
                 CoreModelRecipe.Stack stack = list.get(idx);
                 boolean isAux = isAux(isInput, idx);
-
                 boolean hover = k.row(x, ry, width, 18, isInputSelected == isInput && selectedIngredientIndex == idx, () -> select(isInput, index));
                 k.g.renderOutline(x, ry, width, 18, Theme.CARD_LINE);
                 ClientRender.Ingredients.render(k.g, stack, x + 1, ry + 1);
                 String amount = stack.isFluid() ? String.format(Locale.ROOT, "%.0f mB", stack.amount) : formatNumber(stack.amount) + "x";
                 k.text(ClientDialogAddons.ellipsize(k.font, stack.getDisplayName(), width - 66 - k.font.width(amount)), x + 20, ry + 5, Theme.TEXT);
                 k.textRight(amount, x + width - 40, ry + 5, Theme.MUTED);
-
                 if (isAux) {
                     k.box(x + width - 36, ry + 2, 32, 14, Theme.SLOT, Theme.SLOT_LINE);
                     k.textCenter(text("gui.gtcalcboard.config.override.auto"), x + width - 20, ry + 5, Theme.FAINT);
@@ -418,22 +355,16 @@ public final class ClientDialogMachineViews {
                     k.button("-", x + width - 36, ry + 2, 14, 14, () -> stepAmount(isInput, index, -1.0));
                     k.button("+", x + width - 18, ry + 2, 14, 14, () -> stepAmount(isInput, index, 1.0));
                 }
-
                 if (hover && k.mouseX <= x + width - 40) {
-                    List<Component> tooltip = new ArrayList<>(List.of(
-                            line(Theme.TEXT, stack.getDisplayName()),
-                            line(Theme.FAINT, String.valueOf(stack.id)),
-                            line(Theme.MUTED, amount)));
+                    List<Component> tooltip = new ArrayList<>(List.of(line(Theme.TEXT, stack.getDisplayName()), line(Theme.FAINT, String.valueOf(stack.id)), line(Theme.MUTED, amount)));
                     if (isAux) tooltip.add(line(Theme.MUTED, text("gui.gtcalcboard.config.override.auxiliary_tooltip")));
                     dialog.deferredTooltip = tooltip;
                 }
             }
         }
-
         private void renderBottomBar(Kit k, int startX, int y, int width) {
             CoreModelRecipe.Stack selected = getSelectedStack();
             boolean editable = selected != null && !isSelectedAuxiliary();
-
             if (selected != null) {
                 ClientRender.Ingredients.render(k.g, selected, startX + 4, y + 2);
                 if (editable) {
@@ -444,7 +375,6 @@ public final class ClientDialogMachineViews {
                     buttons(k, amountButtons, amtBoxX + AMT_BOX_W + 6, y + 3);
                 } else { k.text(text("gui.gtcalcboard.config.override.auxiliary_notice"), startX + 24, y + 6, Theme.MUTED); }
             }
-
             boolean overridden = node.isManualOverride();
             int resetX = startX + width - RESET_W - 2;
             String reset = text("gui.gtcalcboard.config.override.reset");
@@ -453,29 +383,24 @@ public final class ClientDialogMachineViews {
             }
             if (overridden) k.textRight(text("gui.gtcalcboard.config.override.active_status"), resetX - 8, y + 6, Theme.SELECTED);
         }
-
         private void resetRecipe() {
             if (!node.resetToOriginalRecipe()) return;
             selectDefaultIngredient();
             syncBoxesFromNode();
         }
-
         private void setDuration(double ticks) {
             node.overrideDurationTicks(ticks);
             setQuietly(durationBox, formatNumber(ticks));
         }
-
         private void setPower(double eut) {
             node.overrideBaseEUt(eut, node.isGenerator());
             setQuietly(powerBox, formatNumber(eut));
         }
-
         private void select(boolean isInput, int idx) {
             isInputSelected = isInput;
             selectedIngredientIndex = idx;
             syncAmountBox();
         }
-
         /** +/- one item, or 100 mB for fluids; also selects that ingredient. Only offered for non-auxiliary stacks. */
         private void stepAmount(boolean isInput, int idx, double step) {
             CoreModelRecipe.Stack stack = (isInput ? node.inputs : node.outputs).get(idx);
@@ -483,27 +408,20 @@ public final class ClientDialogMachineViews {
             overrideAmount(isInput, idx, Math.max(stack.isFluid() ? 1.0 : 0.01, stack.amount + delta));
             select(isInput, idx);
         }
-
         private void scaleSelectedAmount(double factor) {
             overrideAmount(isInputSelected, selectedIngredientIndex, Math.max(0.0001, getSelectedStack().amount * factor));
             syncAmountBox();
         }
-
         private static String formatNumber(double val) { return String.format(Locale.ROOT, val == Math.floor(val) ? "%.0f" : "%.2f", val); }
     }
-
     /** Star Technology threading helixes: helix counts on the left, stat allocation on the right. */
     public static class ThreadingHelix {
-
         private static final int LEFT_W = 212;
         private static final int PANEL_GAP = 6;
         private static final int ROW_HEIGHT = 28;
-
         /** One tab per helix family; label key threading.tab.NAME, tooltip key threading.cat.NAME. */
         private static final CoreModelTypes.ThreadingHelix.Category[] TABS = CoreModelTypes.ThreadingHelix.Category.values();
-
         private record HelixStat(String key, ToIntFunction<CoreModelTypes.ThreadingHelix> value) {}
-
         private static final HelixStat[] HELIX_STATS = {
                 new HelixStat("gui.gtcalcboard.threading.stat.gen", t -> t.general),
                 new HelixStat("gui.gtcalcboard.threading.stat.spd", t -> t.speed),
@@ -511,11 +429,9 @@ public final class ClientDialogMachineViews {
                 new HelixStat("gui.gtcalcboard.threading.stat.par", t -> t.parallels),
                 new HelixStat("gui.gtcalcboard.threading.stat.thrd", t -> t.threading),
         };
-
         /** A stat that general points can be assigned to. */
         private record Allocation(String labelKey, Function<CompatStarTech.ThreadingConfig, String> effect,
                                   ToIntFunction<CompatStarTech.ThreadingConfig> get, ObjIntConsumer<CompatStarTech.ThreadingConfig> set) {}
-
         private static final Allocation[] ALLOCATIONS = {
                 new Allocation("gui.gtcalcboard.threading.stat.velocitas",
                         c -> text("gui.gtcalcboard.threading.effect.speed", number("%.2f", c.calculateDurationMultiplier()), number("%.1f", 1.0 / Math.max(0.001, c.calculateDurationMultiplier()))),
@@ -532,25 +448,18 @@ public final class ClientDialogMachineViews {
         };
         private static final int[] ALLOC_STEPS = {-10, -1, 1, 10};
         private static final int[] ALLOC_W = {16, 14, 14, 20};
-
         /** Bottom buttons (threading.btn.NAME): reset, then put all free points into speed, efficiency or parallels. */
         private static final String[] ACTIONS = {"reset", "max_spd", "max_eff", "max_par"};
-
         private final ClientDialogMachine dialog;
         private CoreModelTypes.ThreadingHelix.Category selectedTab = TABS[0];
-
         public ThreadingHelix(ClientDialogMachine dialog) { this.dialog = dialog; }
-
         private static String number(String format, double value) { return String.format(Locale.ROOT, format, value); }
-
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
             Font font = k.font;
             CompatStarTech.ThreadingConfig cfg = CompatStarTech.Threading.getThreadingConfig(node);
             int maxHelix = CoreCatalogMultiblocks.getMaxHelixCount(node);
             if (maxHelix > 0) cfg.setMaxHelixCapacity(maxHelix);
-
             k.panel(startX, startY, LEFT_W, height);
-
             int tabW = LEFT_W / 4;
             for (int i = 0; i < 4; i++) {
                 CoreModelTypes.ThreadingHelix.Category tab = TABS[i];
@@ -559,7 +468,6 @@ public final class ClientDialogMachineViews {
                     dialog.deferredTooltip = List.of(line(Theme.TEXT, text("gui.gtcalcboard.threading.cat." + name)));
                 }
             }
-
             int totalInstalled = cfg.getTotalHelixCount();
             int maxTextW = LEFT_W - 76;
             int btnX = startX + LEFT_W - 68;
@@ -568,20 +476,17 @@ public final class ClientDialogMachineViews {
                 if (helix.category != selectedTab) continue;
                 int count = cfg.getHelixCount(helix);
                 k.text(ClientDialogAddons.ellipsize(font, helix.getDisplayName().getString(), maxTextW), startX + 4, rowY + 3, Theme.TEXT);
-
                 StringBuilder sb = new StringBuilder();
                 for (HelixStat s : HELIX_STATS) {
                     int v = s.value().applyAsInt(helix);
                     if (v > 0) sb.append('+').append(v).append(' ').append(text(s.key())).append(' ');
                 }
                 k.text(ClientDialogAddons.ellipsize(font, sb.toString().trim(), maxTextW), startX + 4, rowY + 15, Theme.MUTED);
-
                 int btnY = rowY + 6;
                 k.button("-", btnX, btnY, 14, 14, () -> addHelix(node, cfg, helix, -1));
                 k.textCenter(String.valueOf(count), btnX + 22, btnY + 3, count > 0 ? Theme.POWER : Theme.MUTED);
                 k.button("+", btnX + 30, btnY, 14, 14, () -> addHelix(node, cfg, helix, 1));
                 k.button("+10", btnX + 46, btnY, 20, 14, () -> addHelix(node, cfg, helix, 10));
-
                 if (k.hover(startX, rowY, btnX - startX - 1, ROW_HEIGHT - 1)) {
                     List<Component> tt = new ArrayList<>();
                     tt.add(line(Theme.TEXT, helix.getDisplayName().getString()));
@@ -593,20 +498,15 @@ public final class ClientDialogMachineViews {
                 }
                 rowY += ROW_HEIGHT;
             }
-
-            String helixCapStr = maxHelix > 0 ? text("gui.gtcalcboard.threading.helixes_cap", totalInstalled, maxHelix)
-                    : text("gui.gtcalcboard.threading.helixes_count", totalInstalled);
+            String helixCapStr = maxHelix > 0 ? text("gui.gtcalcboard.threading.helixes_cap", totalInstalled, maxHelix) : text("gui.gtcalcboard.threading.helixes_count", totalInstalled);
             k.text(font.plainSubstrByWidth(helixCapStr, LEFT_W - 8), startX + 4, startY + height - 22, Theme.TEXT);
-            String baseStatsStr = text("gui.gtcalcboard.threading.base_stats",
-                    cfg.getBaseSpeed(), cfg.getBaseEfficiency(), cfg.getBaseParallels(), cfg.getBaseThreading());
+            String baseStatsStr = text("gui.gtcalcboard.threading.base_stats", cfg.getBaseSpeed(), cfg.getBaseEfficiency(), cfg.getBaseParallels(), cfg.getBaseThreading());
             k.text(font.plainSubstrByWidth(baseStatsStr, LEFT_W - 8), startX + 4, startY + height - 11, Theme.MUTED);
-
             int rightX = startX + LEFT_W + PANEL_GAP;
             int rightW = width - LEFT_W - PANEL_GAP;
             k.panel(rightX, startY, rightW, height);
             String genBadge = text("gui.gtcalcboard.threading.stat.generalis", cfg.getRemainingGeneral(), cfg.getBaseGeneral());
             k.text(font.plainSubstrByWidth(genBadge, rightW - 8), rightX + 4, startY + 4, Theme.TEXT);
-
             for (int r = 0; r < ALLOCATIONS.length; r++) {
                 Allocation a = ALLOCATIONS[r];
                 int ry = startY + 16 + r * 22;
@@ -622,19 +522,16 @@ public final class ClientDialogMachineViews {
                     bx += ALLOC_W[b] + 2;
                 }
             }
-
             int curBtnX = rightX + 4;
             for (int i = 0; i < ACTIONS.length; i++) {
                 String label = text("gui.gtcalcboard.threading.btn." + ACTIONS[i]);
                 int w = font.width(label) + 8;
                 // Max speed / efficiency / parallels: the first three allocations
                 Allocation a = i == 0 ? null : ALLOCATIONS[i - 1];
-                k.button(label, curBtnX, startY + height - 15, w, 14,
-                        a == null ? cfg::reset : () -> a.set().accept(cfg, a.get().applyAsInt(cfg) + cfg.getRemainingGeneral()));
+                k.button(label, curBtnX, startY + height - 15, w, 14, a == null ? cfg::reset : () -> a.set().accept(cfg, a.get().applyAsInt(cfg) + cfg.getRemainingGeneral()));
                 curBtnX += w + 4;
             }
         }
-
         /** Changes a helix count and keeps the add-on tray in step. */
         private static void addHelix(CoreModelNode node, CompatStarTech.ThreadingConfig cfg, CoreModelTypes.ThreadingHelix helix, int by) {
             cfg.addHelixCount(helix, by);

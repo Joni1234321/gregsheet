@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.category.IRecipeCategory;
@@ -7,24 +6,15 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
-
 import java.util.function.BiConsumer;
-
 /** JEI recipe viewer bridge; does nothing until the JEI runtime is up. */
 public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
-
     private static final ViewerJeiBridge INSTANCE = new ViewerJeiBridge();
-
     private ViewerJeiBridge() {}
-
     public static ViewerJeiBridge getInstance() { return INSTANCE; }
-
     @Override public String getViewerId() { return "jei"; }
-
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
-
     @Override public boolean isRecipeBakingComplete() { return ViewerJeiAdapter.jeiRuntime != null; }
-
     @Override public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
         IJeiRuntime runtime = isAvailable() ? ViewerJeiAdapter.jeiRuntime : null;
         if (runtime == null) return;
@@ -46,6 +36,5 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
             }
         } catch (Throwable ignored) {}
     }
-
     @Override public void invalidateTextCaches() { ViewerJei.Indexer.clearCaches(); }
 }

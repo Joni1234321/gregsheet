@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
@@ -9,12 +8,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
-
-/**
- * A machine addon: coil, hatch, rotor, augment, trait or custom multiplier. The compat files subclass it per mod.
- */
+/** A machine addon: coil, hatch, rotor, augment, trait or custom multiplier. The compat files subclass it per mod. */
 public class CoreCatalogAddon {
-
     public final String id;
     public String name;
     public String modId = "";
@@ -22,7 +17,6 @@ public class CoreCatalogAddon {
     public String description;
     public final ResourceLocation itemIcon;
     private ItemStack itemStackSample;
-
     public double durationMultiplier = 1.0;
     public double eutMultiplier = 1.0;
     public int parallelMultiplier = 1;
@@ -32,7 +26,6 @@ public class CoreCatalogAddon {
     public String discoverySource;
     private transient String cachedResolvedName;
     private transient String cachedResolvedDescription;
-
     // Coil bonuses for the machines that use them
     public int coilTemperature = 1800;
     public int pyrolyseSpeedPercent = 100;
@@ -40,14 +33,11 @@ public class CoreCatalogAddon {
     public int chemicalSpeedPercent = 100;
     public int chemicalEnergyPercent = 100;
     public int smelterParallel = 16;
-
     // Turbine rotor
     public int rotorEfficiency = 100;
     public int rotorPower = 100;
     public double rotorMaxEUt = 1600.0;
-
     public int reflectorTier = 0;
-
     public CoreCatalogAddon(String id, String name, Category category, String description, ResourceLocation itemIcon) {
         this.id = id;
         this.name = name;
@@ -55,7 +45,6 @@ public class CoreCatalogAddon {
         this.description = description != null ? description : "";
         this.itemIcon = itemIcon;
     }
-
     public static CoreCatalogAddon custom(String name, double durationMult, double eutMult, int parallelMult) {
         CoreCatalogAddon addon = new CoreCatalogAddon("custom:" + System.currentTimeMillis(), name, Category.CUSTOM, "gui.gtcalcboard.addon.custom_modifier_desc", null);
         addon.setDurationMultiplier(durationMult);
@@ -63,15 +52,12 @@ public class CoreCatalogAddon {
         addon.setParallelMultiplier(parallelMult);
         return addon;
     }
-
     /** The set mod id, else the namespace of the addon id. */
     public String getModId() { return !modId.isEmpty() ? modId : (id.contains(":") ? id.substring(0, id.indexOf(":")) : ""); }
-
     public String getName() {
         if (cachedResolvedName == null) cachedResolvedName = resolveName();
         return cachedResolvedName;
     }
-
     /** Traits, custom addons and our own lang keys use their given name; others prefer the item's name. */
     private String resolveName() {
         boolean preferExplicit = category == Category.MULTIBLOCK_TRAIT || category == Category.CUSTOM
@@ -86,7 +72,6 @@ public class CoreCatalogAddon {
         if (fromItem != null) return fromItem;
         return name != null ? name : id;
     }
-
     private String translatedName() {
         if (name == null || name.isEmpty() || name.contains("%s")) return null;
         if (name.contains(".")) {
@@ -97,7 +82,6 @@ public class CoreCatalogAddon {
         }
         return name;
     }
-
     /** The sample stack's name, with "Nx " in front for stacks of more than one. */
     private String nameFromStack() {
         if (itemStackSample == null || itemStackSample.isEmpty()) return null;
@@ -108,7 +92,6 @@ public class CoreCatalogAddon {
             return count > 1 && !stackName.startsWith(count + "x") && !stackName.startsWith(count + " ") ? count + "x " + stackName : stackName;
         } catch (Throwable ignored) { return null; }
     }
-
     private String nameFromItemIcon() {
         if (itemIcon == null) return null;
         try {
@@ -120,12 +103,10 @@ public class CoreCatalogAddon {
         } catch (Throwable ignored) {}
         return null;
     }
-
     public String getDescription() {
         if (cachedResolvedDescription == null) cachedResolvedDescription = resolveDescription();
         return cachedResolvedDescription;
     }
-
     /** The given description (translated if it is a lang key), else the item tooltip. */
     private String resolveDescription() {
         if (!description.trim().isEmpty()) {
@@ -146,21 +127,17 @@ public class CoreCatalogAddon {
         } catch (Throwable ignored) {}
         return "";
     }
-
     /** The tooltip lines under the name, joined with " | ". */
     private static String tooltipDescription(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return null;
         try {
             var lines = stack.getTooltipLines(null, TooltipFlag.Default.NORMAL);
             if (lines == null || lines.size() <= 1) return null;
-            String joined = lines.subList(1, lines.size()).stream().map(l -> l.getString().trim())
-                    .filter(s -> !s.isEmpty()).collect(Collectors.joining(" | "));
+            String joined = lines.subList(1, lines.size()).stream().map(l -> l.getString().trim()).filter(s -> !s.isEmpty()).collect(Collectors.joining(" | "));
             return joined.isEmpty() ? null : joined;
         } catch (Throwable ignored) { return null; }
     }
-
     public ItemStack getItemStackSample() { return itemStackSample; }
-
     public ItemStack getRenderItemStack() {
         try {
             if (itemStackSample != null && !itemStackSample.isEmpty()) return itemStackSample;
@@ -174,34 +151,21 @@ public class CoreCatalogAddon {
             return ItemStack.EMPTY;
         } catch (Throwable ignored) { return null; }
     }
-
     public void setItemStackSample(ItemStack itemStackSample) {
         this.itemStackSample = itemStackSample;
         this.cachedResolvedName = null;
         this.cachedResolvedDescription = null;
     }
-
     public void setDurationMultiplier(double durationMultiplier) { this.durationMultiplier = Math.max(0.01, durationMultiplier); }
     public void setEutMultiplier(double eutMultiplier) { this.eutMultiplier = Math.max(0.0, eutMultiplier); }
     public void setParallelMultiplier(int parallelMultiplier) { this.parallelMultiplier = Math.max(1, parallelMultiplier); }
-
     public boolean isThermalUpgradeKit() { return upgradeTierKit || (category == Category.THERMAL_AUGMENT && parallelMultiplier > 1); }
-
     public static boolean isTurbineMachine(CoreModelNode node) { return node.isTurbine(); }
-
     public static boolean isCombustionMachine(CoreModelNode node) { return CoreMods.getAdapterForNode(node).isCombustionMachine(node); }
-
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
     public CoreCatalogAddon forMachine(CoreModelNode node) { return CoreMods.getAdapterForNode(node).tailorAddon(this, node); }
-
-    public boolean isCompatibleWith(CoreModelNode node) {
-        return category.equals(Category.CUSTOM) || CoreMods.getAdapterForNode(node).isAddonCompatible(node, this);
-    }
-
-    public static List<Category> getRelevantCategories(CoreModelNode node) {
-        return CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node);
-    }
-
+    public boolean isCompatibleWith(CoreModelNode node) { return category.equals(Category.CUSTOM) || CoreMods.getAdapterForNode(node).isAddonCompatible(node, this); }
+    public static List<Category> getRelevantCategories(CoreModelNode node) { return CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node); }
     /** A plain copy (not of the subclass) with all numbers. */
     public CoreCatalogAddon copy() {
         CoreCatalogAddon cp = new CoreCatalogAddon(id, name, category, description, itemIcon);
@@ -226,7 +190,6 @@ public class CoreCatalogAddon {
         cp.discoverySource = discoverySource;
         return cp;
     }
-
     public CompoundTag serializeNBT() {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", id);
@@ -255,9 +218,7 @@ public class CoreCatalogAddon {
         if (itemStackSample != null && !itemStackSample.isEmpty()) tag.put("itemStackSample", itemStackSample.serializeNBT());
         return tag;
     }
-
     private static void putNonZero(CompoundTag tag, String key, int value) { if (value != 0) tag.putInt(key, value); }
-
     public void deserializeAdditionalNBT(CompoundTag tag) {
         if (tag.contains("modId")) modId = tag.getString("modId");
         if (tag.contains("itemStackSample")) {
@@ -282,7 +243,6 @@ public class CoreCatalogAddon {
         if (tag.contains("reflectorTier")) reflectorTier = tag.getInt("reflectorTier");
         if (tag.contains("discoverySource")) discoverySource = tag.getString("discoverySource");
     }
-
     /** Builds the mod's subclass when a factory is registered for the category. */
     public static CoreCatalogAddon deserializeNBT(CompoundTag tag) {
         if (!tag.contains("id")) return null;
@@ -296,16 +256,11 @@ public class CoreCatalogAddon {
         addon.deserializeAdditionalNBT(tag);
         return addon;
     }
-
     @Override public boolean equals(Object o) { return this == o || (o instanceof CoreCatalogAddon that && Objects.equals(id, that.id)); }
-
     @Override public int hashCode() { return Objects.hash(id); }
-
     /** Addon categories. Mod adapters can register their own; values() lists them by priority, highest first. */
     public static final class Category {
-
         private static final Map<String, Category> REGISTRY = new ConcurrentHashMap<>();
-
         public static final Category PARALLEL = register("parallel", "Parallel Hatches", "gui.gtcalcboard.addon_cat.parallel", 100);
         public static final Category ENERGY_HATCH = register("energy_hatch", "Energy Hatches", "gui.gtcalcboard.addon_cat.energy_hatch", 98);
         public static final Category HATCH_BUS = register("hatch_bus", "Hatches & Buses", "gui.gtcalcboard.addon_cat.hatch_bus", 96);
@@ -322,54 +277,39 @@ public class CoreCatalogAddon {
         public static final Category MAGNET = register("magnet", "Magnets & Magnetic Cores", "gui.gtcalcboard.addon_cat.magnet", 50);
         public static final Category MANUAL_OVERRIDE = register("manual_override", "Recipe Override", "gui.gtcalcboard.addon_cat.manual_override", 5);
         public static final Category CUSTOM = register("custom", "Custom Modifiers", "gui.gtcalcboard.addon_cat.custom", 0);
-
         public final String id;
         public final String englishName;
         public final String translatableKey;
         public final int priority;
-
         public Category(String id, String englishName, String translatableKey, int priority) {
             this.id = id;
             this.englishName = englishName;
             this.translatableKey = translatableKey;
             this.priority = priority;
         }
-
         public static synchronized Category register(String id, String englishName, String translatableKey, int priority) {
             Category cat = new Category(id.toLowerCase(Locale.ROOT), englishName, translatableKey, priority);
             REGISTRY.put(cat.id, cat);
             return cat;
         }
-
         public static Category get(String id) { return REGISTRY.getOrDefault(id.toLowerCase(Locale.ROOT), CUSTOM); }
-
         public static Collection<Category> values() {
             List<Category> list = new ArrayList<>(REGISTRY.values());
             list.sort((a, b) -> Integer.compare(b.priority, a.priority));
             return Collections.unmodifiableList(list);
         }
-
         public String name() { return id.toUpperCase(Locale.ROOT); }
-
         @Override public boolean equals(Object o) { return this == o || (o instanceof Category that && Objects.equals(id, that.id)); }
-
         @Override public int hashCode() { return Objects.hash(id); }
-
         @Override public String toString() { return id; }
     }
-
     /** Per-category factories, so saved addons load back as the mod's own subclass. */
     public static final class Factories {
-
         @FunctionalInterface
         public interface AddonFactory { CoreCatalogAddon create(String id, String name, String description, ResourceLocation icon, CompoundTag tag); }
-
         private static final Map<Category, AddonFactory> FACTORIES = new ConcurrentHashMap<>();
-
         private Factories() {}
-
         public static void register(Category category, AddonFactory factory) { FACTORIES.put(category, factory); }
-
         /** @return null when there is no factory or it fails */
         public static CoreCatalogAddon create(Category category, String id, String name, String description, ResourceLocation icon, CompoundTag tag) {
             AddonFactory factory = FACTORIES.get(category);
@@ -377,14 +317,9 @@ public class CoreCatalogAddon {
             try { return factory.create(id, name, description, icon, tag); } catch (Throwable ignored) { return null; }
         }
     }
-
-    /**
-     * All known addons. A fast pass reads the registries; a slower background pass then scans every recipe output.
-     */
+    /** All known addons. A fast pass reads the registries; a slower background pass then scans every recipe output. */
     public static class Catalog {
-
         private static Catalog instance;
-
         private final List<CoreCatalogAddon> allAddons = Collections.synchronizedList(new ArrayList<>());
         private final List<CoreCatalogAddon> customAddons = Collections.synchronizedList(new ArrayList<>());
         private volatile boolean isDirty = true;
@@ -396,18 +331,13 @@ public class CoreCatalogAddon {
         public volatile long catalogVersion = 0;
         private String lastLanguageCode = "";
         private boolean wasRecipeReady = false;
-
         private Catalog() {}
-
         public static synchronized Catalog getInstance() {
             if (instance == null) instance = new Catalog();
             return instance;
         }
-
         public boolean isLoading() { return !isFastLoaded || isExhaustiveScanRunning; }
-
         public void markDirty() { isDirty = true; }
-
         public synchronized void reset() {
             synchronized (allAddons) {
                 allAddons.clear();
@@ -419,19 +349,16 @@ public class CoreCatalogAddon {
                 isDirty = true;
             }
         }
-
         /** The language the names were read in, so a language change reloads them. */
         private static String currentLanguage() {
             try { return CoreCatalog.Crawler.levelRecipeProvider.getSelectedLanguage(); } catch (Throwable ignored) { return null; }
         }
-
         private void replaceAll(List<CoreCatalogAddon> found) {
             allAddons.clear();
             allAddons.addAll(found);
             allAddons.addAll(customAddons);
             catalogVersion++;
         }
-
         /** Fast pass: the addons the registries know about. */
         public synchronized void ensureFastLoaded() {
             if (isFastLoaded && !isDirty) return;
@@ -444,22 +371,18 @@ public class CoreCatalogAddon {
                 isDirty = false;
             }
         }
-
         public CompletableFuture<Void> ensureFastLoadedAsync() {
             if (isFastLoaded && !isDirty) return CompletableFuture.completedFuture(null);
             return CompletableFuture.runAsync(this::ensureFastLoaded, Util.backgroundExecutor());
         }
-
         /** Slow pass in the background: every recipe output that could be an addon. */
         public synchronized CompletableFuture<Void> startExhaustiveScanAsync() {
             if (isExhaustiveScanRunning && exhaustiveFuture != null && !exhaustiveFuture.isDone()) return exhaustiveFuture;
             if (isExhaustiveScanComplete && !isDirty) return CompletableFuture.completedFuture(null);
-
             isExhaustiveScanRunning = true;
             exhaustiveProgress = 0.0;
             exhaustiveFuture = CompletableFuture.supplyAsync(
-                    () -> CoreCatalog.Crawler.crawlExhaustiveRecipesParallel(p -> exhaustiveProgress = p), Util.backgroundExecutor()
-            ).thenAccept(extraList -> {
+                    () -> CoreCatalog.Crawler.crawlExhaustiveRecipesParallel(p -> exhaustiveProgress = p), Util.backgroundExecutor()).thenAccept(extraList -> {
                 if (!extraList.isEmpty()) {
                     synchronized (allAddons) { replaceAll(extraList); }
                 }
@@ -468,16 +391,13 @@ public class CoreCatalogAddon {
                 exhaustiveProgress = 1.0;
                 catalogVersion++;
                 CalcBoard.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size());
-                try {
-                    net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size()));
-                } catch (Throwable ignored) {}
+                try { net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size())); } catch (Throwable ignored) {}
             }).exceptionally(ex -> {
                 isExhaustiveScanRunning = false;
                 return null;
             });
             return exhaustiveFuture;
         }
-
         /** Runs the fast pass now and starts the slow one. Once recipes are loaded, both run again. */
         public synchronized CompletableFuture<Void> preloadAsync() {
             try {
@@ -491,12 +411,10 @@ public class CoreCatalogAddon {
             if (!isExhaustiveScanComplete && !isExhaustiveScanRunning) startExhaustiveScanAsync();
             return exhaustiveFuture != null ? exhaustiveFuture : CompletableFuture.completedFuture(null);
         }
-
         public synchronized void refresh() {
             isDirty = true;
             ensureFastLoaded();
         }
-
         public List<CoreCatalogAddon> getAllAddons() {
             String currentLang = currentLanguage();
             if (currentLang != null && !currentLang.isEmpty() && !currentLang.equals(lastLanguageCode)) {
@@ -512,16 +430,11 @@ public class CoreCatalogAddon {
                 return new ArrayList<>(allAddons);
             }
         }
-
-        public List<CoreCatalogAddon> getAddonsByCategory(Category category) {
-            return getAllAddons().stream().filter(a -> a.category.equals(category)).collect(Collectors.toList());
-        }
-
+        public List<CoreCatalogAddon> getAddonsByCategory(Category category) { return getAllAddons().stream().filter(a -> a.category.equals(category)).collect(Collectors.toList()); }
         public CoreCatalogAddon getAddon(String id) {
             for (CoreCatalogAddon addon : getAllAddons()) { if (id.equals(addon.id)) return addon; }
             return null;
         }
-
         public void registerCustomAddon(CoreCatalogAddon customAddon) {
             if (!customAddons.contains(customAddon)) {
                 customAddons.add(customAddon);

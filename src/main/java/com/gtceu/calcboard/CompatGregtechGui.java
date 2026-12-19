@@ -1,9 +1,7 @@
 package com.gtceu.calcboard;
-
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import static com.gtceu.calcboard.CompatGui.*;
-
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientDialogMachine.ChipRow.Chip;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -16,13 +14,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.api.distmarker.*;
 import net.minecraftforge.registries.ForgeRegistries;
-
 /** GTCEu (and Star Technology) machine header in the machine settings dialog. */
 @OnlyIn(Dist.CLIENT)
 public class CompatGregtechGui implements CompatGui.Handler {
-
     @Override public String getModId() { return "gtceu"; }
-
     @Override public void drawHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) turbineHeader(d, k, node, x, y, w);
         else if (CompatGregtechCombustion.isCombustionEngine(node)) combustionHeader(d, k, node, x, y, w);
@@ -36,38 +31,26 @@ public class CompatGregtechGui implements CompatGui.Handler {
             controllerRow(d, k, node, x, y + 18, w, 16);
         }
     }
-
     private static boolean has(String s, String... parts) { return Stream.of(parts).anyMatch(s::contains); }
-
     private static boolean isCoilMultiblock(CoreModelNode node) {
         ResourceLocation id = node.getMachineIcon() != null ? node.getMachineIcon() : node.getMultiblockWorkstation();
         if (id != null) {
-            return CoreCatalogMultiblocks.isCoilMultiblock(id)
-                    || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
+            return CoreCatalogMultiblocks.isCoilMultiblock(id) || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
         }
         return CoreCatalogMultiblocks.isCoilRecipeCategory(node.getRecipeCategoryId()) || requiredCoilTemp(node) > 0;
     }
-
     private static int requiredCoilTemp(CoreModelNode node) {
         int req = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE);
         return req > 0 ? req : node.getRecipeTemperature();
     }
-
     private static int coilTemp(CoreCatalogAddon coil) { return coil instanceof CompatGregtechAddons.Coil gt ? gt.coilTemperature : 1800; }
-
     private static String parallelSummary(CoreModelNode node) {
         int byDefault = CoreMods.getAdapterForNode(node).getDefaultParallel(node);
         boolean base = byDefault <= 1 && node.getTotalParallel() > 1;
-        return text(base ? "gui.gtcalcboard.config.parallel_base" : "gui.gtcalcboard.config.parallel_default",
-                node.getTotalParallel(), base ? node.getParallel() : Math.max(1, byDefault));
+        return text(base ? "gui.gtcalcboard.config.parallel_base" : "gui.gtcalcboard.config.parallel_default", node.getTotalParallel(), base ? node.getParallel() : Math.max(1, byDefault));
     }
-
     // ---- controllers ----
-
-    private static boolean supportsParallelHatch(CoreModelNode node) {
-        return CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
-    }
-
+    private static boolean supportsParallelHatch(CoreModelNode node) { return CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations()); }
     /** One chip per controller. lock tells why a controller is too weak for the recipe, or gives null. */
     private static List<Chip> controllerChips(CoreModelNode node, Function<ResourceLocation, String> lock, Consumer<ResourceLocation> pick) {
         List<ResourceLocation> ws = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
@@ -83,19 +66,16 @@ public class CompatGregtechGui implements CompatGui.Handler {
             });
         }).toList();
     }
-
     /** Last line of a chip's tooltip: why it can't run the recipe, that it is in use, or that a click picks it. */
     private static Component chipState(String problem, boolean current, String currentText, String clickKey) {
         return problem != null ? line(Theme.PROBLEM, problem) : current ? line(Theme.POWER, currentText) : line(Theme.MUTED, text(clickKey));
     }
-
     private static List<Component> chipTooltip(String name, String description, Component state) {
         List<Component> tt = new ArrayList<>(List.of(line(Theme.TEXT, name)));
         for (String part : description.split("\n")) tt.add(line(Theme.MUTED, part));
         tt.add(state);
         return tt;
     }
-
     /** Controller chips, with the parallel hatch button on the right when the machine takes one. */
     private static void controllerRow(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w, int h) {
         boolean hatch = supportsParallelHatch(node);
@@ -103,15 +83,12 @@ public class CompatGregtechGui implements CompatGui.Handler {
         if (!hatch) return;
         int bx = x + w - 120;
         CoreCatalogAddon equipped = node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.PARALLEL).findFirst().orElse(null);
-        if (equipped == null) {
-            k.button(text("gui.gtcalcboard.config.install_parallel_hatch"), bx, y, 120, h, () -> d.setSelectedCategory(CoreCatalogAddon.Category.PARALLEL));
-        } else {
+        if (equipped == null) { k.button(text("gui.gtcalcboard.config.install_parallel_hatch"), bx, y, 120, h, () -> d.setSelectedCategory(CoreCatalogAddon.Category.PARALLEL)); } else {
             boolean hov = k.hover(bx, y, 120, h);
             k.button(hov ? text("gui.gtcalcboard.config.remove") : text("gui.gtcalcboard.config.parallel_hatch", equipped.parallelMultiplier), bx, y, 120, h,
                     hov ? Kit.Style.DANGER : Kit.Style.PRIMARY, () -> CoreMods.getAdapterForNode(node).handleUninstallAddon(node, equipped));
         }
     }
-
     private static void selectController(ClientDialogMachine d, CoreModelNode node, ResourceLocation id) {
         boolean threading = CoreCatalogMultiblocks.isThreadingMultiblock(id);
         node.setMachineIcon(id);
@@ -123,7 +100,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         if (!threading && d.selectedCategory == CoreCatalogAddon.Category.THREADING) d.setSelectedCategory(null);
     }
-
     private static String shortLabel(ResourceLocation id) {
         if (id == null) return "Multi";
         String path = id.getPath().toLowerCase(Locale.ROOT);
@@ -134,9 +110,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         if (path.contains("reflector_fusion")) return "Reflector";
         String[] fusionTiers = {"luv", "zpm", "uv", "uev", "uxv", "max"};
-        for (int mk = 1; mk <= 6; mk++) {
-            if (has(path, fusionTiers[mk - 1] + "_fusion", "mk_" + mk, "mk" + mk, "mk" + ROMAN[mk].toLowerCase(Locale.ROOT))) return "Fusion Mk" + mk;
-        }
+        for (int mk = 1; mk <= 6; mk++) { if (has(path, fusionTiers[mk - 1] + "_fusion", "mk_" + mk, "mk" + mk, "mk" + ROMAN[mk].toLowerCase(Locale.ROOT))) return "Fusion Mk" + mk; }
         if (path.contains("extreme_chemical_reactor") || path.equals("ecr")) return "ECR";
         if (path.contains("incomprehensible_chemical_reactor") || path.equals("icr")) return "ICR";
         if (path.contains("large_chemical_reactor") || path.equals("lcr")) return "LCR";
@@ -147,7 +121,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
         if (has(path, "large_fluid_distillation", "large_distillation")) return "Large DT";
         if (path.contains("distillation_tower")) return "Distillation";
         if (has(path, "yielding_exhaustor", "yeast")) return "Yeast";
-
         var item = ForgeRegistries.ITEMS.getValue(id);
         if (item == null || item == Items.AIR) return id.getPath();
         String name = item.getDescription().getString().replaceAll("\\[.*?\\]", "").trim();
@@ -166,16 +139,12 @@ public class CompatGregtechGui implements CompatGui.Handler {
         else if (name.startsWith("Material Processing ")) name = "Mat. Proc. " + name.substring(20);
         return name;
     }
-
     private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI"};
-
     // ---- fusion ----
-
     private static void fusionHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         long startEU = node.properties.get(CompatGregtech.Properties.FUSION_START_EU);
         k.text(text("gui.gtcalcboard.config.multiblock_controller_title") + " & " + text("gui.gtcalcboard.config.reflector_tier_title"), x, y + 2, Theme.TEXT);
         k.textRight(startEU > 0 ? text("gui.gtcalcboard.config.fusion_start", compact(startEU)) : parallelSummary(node), x + w, y + 2, Theme.MUTED);
-
         CoreModelTypes.Voltage minTier = node.getMinFusionVoltageTier();
         d.headerChips[0].draw(d, k, controllerChips(node, id -> {
             CoreModelTypes.Voltage tier = CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id);
@@ -185,7 +154,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
             CoreModelTypes.Voltage tier = CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id);
             if (tier != null) node.setTargetTier(tier);
         }), x, y + 12, w, 12, 68);
-
         int installed = node.getInstalledReflectorTier();
         int required = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
         List<Chip> chips = new ArrayList<>();
@@ -203,14 +171,11 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         d.headerChips[1].draw(d, k, chips, x, y + 26, w, 12, 48);
     }
-
     // ---- coils ----
-
     private static void coilHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         k.text(text("gui.gtcalcboard.config.multiblock_controller_title") + " & " + text("gui.gtcalcboard.config.coil_tier_title"), x, y + 2, Theme.TEXT);
         k.textRight(parallelSummary(node), x + w, y + 2, Theme.MUTED);
         controllerRow(d, k, node, x, y + 12, w, 12);
-
         int installed = CompatGregtechHardware.Coils.getInstalledCoilTemperature(node);
         int required = requiredCoilTemp(node);
         d.headerChips[1].draw(d, k, CompatGregtechHardware.Coils.getAllCoils().stream().map(coil -> {
@@ -220,15 +185,12 @@ public class CompatGregtechGui implements CompatGui.Handler {
                             current, text("gui.gtcalcboard.coil_met"), "gui.gtcalcboard.action.click_to_equip")));
         }).toList(), x, y + 26, w, 12, 54);
     }
-
     // ---- Star Technology Hellforge: heating fluids ----
-
     private static void hellForgeHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         HellForge.ensureDefaultHeat(node);
         k.text(text("gui.gtcalcboard.config.multiblock_controller_title") + " & " + text("gui.gtcalcboard.hellforge.crucible_heat"), x, y + 2, Theme.TEXT);
         k.textRight(text("gui.gtcalcboard.hellforge.parallel_summary", node.getTotalParallel(), HellForge.computeInfernalParallel(node)), x + w, y + 2, Theme.MUTED);
         controllerRow(d, k, node, x, y + 12, w, 12);
-
         int current = HellForge.getOperatingTemperature(node), required = HellForge.getRequiredTemperature(node);
         d.headerChips[1].draw(d, k, HellForge.ALL_FLUIDS.stream().map(fluid -> {
             int temp = fluid.maxTempMK;
@@ -246,9 +208,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             });
         }).toList(), x, y + 26, w, 12, 58);
     }
-
     // ---- combustion engines ----
-
     private static void combustionHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         double total = node.getEffectiveTotalEUt();
         CoreModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : CoreModelTypes.Voltage.EV;
@@ -256,10 +216,8 @@ public class CompatGregtechGui implements CompatGui.Handler {
         String power = String.format(Locale.ROOT, "+%,.1f EU/t (%.2fA %s)", total, total / Math.max(1L, tier.voltage), tier.name);
         k.textRight(power, resetX - 8, y + 5, Theme.POWER);
         k.text(ClientDialogAddons.ellipsize(k.font, node.name, resetX - 16 - k.font.width(power) - x), x, y + 5, Theme.TEXT);
-
         if (CompatGregtechCombustion.isLargeCombustionEngine(node)) {
-            oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST,
-                    CompatGregtechCombustion.isOxygenBoosted(node), x, y + 20);
+            oxygenBoost(d, k, node, "gui.gtcalcboard.addon.oxygen_boost", "gtceu:oxygen_boost", CompatGregtech.Properties.OXYGEN_BOOST, CompatGregtechCombustion.isOxygenBoosted(node), x, y + 20);
         } else if (CompatGregtechCombustion.isExtremeCombustionEngine(node)) {
             oxygenBoost(d, k, node, "gui.gtcalcboard.addon.liquid_oxygen_boost", "gtceu:liquid_oxygen_boost", CompatGregtech.Properties.LIQUID_OXYGEN_BOOST,
                     CompatGregtechCombustion.isLiquidOxygenBoosted(node), x, y + 20);
@@ -282,7 +240,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
             }
         }
     }
-
     /** The oxygen toggle of a Large or Extreme Combustion Engine. */
     private static void oxygenBoost(ClientDialogMachine d, Kit k, CoreModelNode node, String key, String addonId, CoreModelProps.Key<Boolean> prop, boolean on, int x, int y) {
         boolean hov = k.checkbox(text(key), x - 4, y, 260, 16, on, () -> {
@@ -294,7 +251,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
         });
         if (hov) d.deferredTooltip = List.of(line(Theme.TEXT, text(key)), line(Theme.MUTED, text(key + ".desc")), line(Theme.MUTED, text("gui.gtcalcboard.tooltip.click_toggle")));
     }
-
     /** A Reset button that ends at right. Returns its left edge. */
     private static int resetButton(Kit k, int right, int y, Runnable reset) {
         String label = text("gui.gtcalcboard.rotor.reset_btn");
@@ -302,9 +258,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         k.button(label, right - w, y, w, 14, reset);
         return right - w;
     }
-
     private static boolean isSet(String s) { return s != null && !s.isEmpty() && !"none".equalsIgnoreCase(s); }
-
     private static void toggleStarTOxidizer(CoreModelNode node) {
         if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
             node.getAddons().removeIf(CompatGregtechCombustion.Addon::isOxidizerAddon);
@@ -321,7 +275,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         CompatGregtechCombustion.syncCombustionInputs(node);
     }
-
     /** None, then distilled water, then deionized water, then none again. */
     private static void cycleStarTCoolant(CoreModelNode node) {
         String cur = CompatGregtechCombustion.getMCFCoolantType(node);
@@ -333,7 +286,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         CompatGregtechCombustion.setMCFCoolantType(node, next);
     }
-
     private static void clearCombustionBoosts(CoreModelNode node) {
         node.getAddons().removeIf(a -> a.category == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
         node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false);
@@ -344,9 +296,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         node.setCustomParallel(0);
         CompatGregtechCombustion.syncCombustionInputs(node);
     }
-
     // ---- boilers and steam ----
-
     private static void boilerHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         k.text(text("gui.gtcalcboard.boiler_type_title"), x, y + 4, Theme.TEXT);
         CoreModelTypes.BoilerTier current = CoreModelTypes.BoilerTier.getBoilerTier(node);
@@ -362,7 +312,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
                 k.tab(pct + "%", tx + 35 + i * 31, y + 1, 28, 14, throttle == pct, () -> node.setBoilerThrottle(pct));
             }
         }
-
         boolean liquid = node.isLiquidBoilerRecipe();
         int bx = x;
         for (CoreModelTypes.BoilerTier tier : CoreModelTypes.BoilerTier.values()) {
@@ -381,7 +330,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
             bx = next;
         }
     }
-
     private static void steamModeHeader(Kit k, CoreModelNode node, int x, int y) {
         if (!node.supportsSteamMode()) {
             singleblockNote(k, x, y);
@@ -394,9 +342,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
             bx = option(k, mode.displayName + speed, bx, y, 90, node.getSteamMode() == mode, () -> node.setSteamMode(mode));
         }
     }
-
     // ---- large turbines ----
-
     private static void turbineHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         int pmax = CompatGregtechPower.getMaxParallelCapacity(node);
         boolean bottleneck = CompatGregtechTurbines.isDynamoBottleneck(node);
@@ -407,7 +353,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         int resetX = resetButton(k, x + w - pmaxW - 4, y + 2, () -> resetRotor(node));
         rotorSummary(d, k, node, x, y + 2, resetX - 8 - x);
-
         int by = y + 20;
         stepper(d, k, text("gui.gtcalcboard.config.turbine_holder_tier"), CompatGregtechTurbines.getRotorHolderTier(node), x, by, 96, false,
                 dir -> CompatGregtechTurbines.cycleRotorHolderTier(node, dir));
@@ -419,7 +364,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
             d.deferredTooltip = List.of(line(Theme.PROBLEM, text("gui.gtcalcboard.tooltip.pmax_dynamo_bottleneck_hatch", compact(CompatGregtechTurbines.getDynamoMaxCapacity(node)),
                     compact(CompatGregtechTurbines.getRotorHolderCapacity(node)))));
         }
-
         CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
         if (adapter.supportsBoosterControl(node)) {
             String boost = adapter.getBoosterDisplayComponent(node).getString();
@@ -430,7 +374,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
             }
         }
     }
-
     /** Rotor name, efficiency, power and lifespan on one line, with the full story in the tooltip. */
     private static void rotorSummary(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         String rotor = node.getRotorName();
@@ -440,18 +383,14 @@ public class CompatGregtechGui implements CompatGui.Handler {
         boolean hasRotor = CompatGregtechTurbines.hasRotorAddon(node);
         double hours = hasRotor ? CompatGregtechTurbines.calculateRotorLifespanHours(node) : 0;
         boolean wears = hours > 0 && !Double.isInfinite(hours);
-
-        String info = text("gui.gtcalcboard.config.rotor_summary", rotor, eff + (bonus > 0 ? " +" + bonus + "%" : ""), power)
-                + (wears ? String.format(Locale.ROOT, ", %.1f h", hours) : "");
+        String info = text("gui.gtcalcboard.config.rotor_summary", rotor, eff + (bonus > 0 ? " +" + bonus + "%" : ""), power) + (wears ? String.format(Locale.ROOT, ", %.1f h", hours) : "");
         k.text(ClientDialogAddons.ellipsize(k.font, info, w), x, y + 3, Theme.TEXT);
         if (!k.hover(x, y, w, 14)) return;
-
         List<Component> tt = new ArrayList<>(List.of(line(Theme.TEXT, rotor),
                 line(Theme.MUTED, text("gui.gtcalcboard.addon.rotor.efficiency", eff)), line(Theme.MUTED, text("gui.gtcalcboard.addon.rotor.power", power))));
         if (bonus > 0) tt.add(line(Theme.POWER, text("gui.gtcalcboard.config.holder_bonus_tooltip", bonus + "%", CompatGregtechTurbines.getTotalTurbineEfficiency(node) + "%")));
         if (hasRotor) {
-            tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_wear_rate")
-                    + String.format(Locale.ROOT, ": %,.2f dmg/s", CompatGregtechTurbines.calculateRotorWearPerSecond(node))));
+            tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_wear_rate") + String.format(Locale.ROOT, ": %,.2f dmg/s", CompatGregtechTurbines.calculateRotorWearPerSecond(node))));
         }
         if (wears) {
             tt.add(line(Theme.MUTED, text("gui.gtcalcboard.tooltip.rotor_lifespan") + String.format(Locale.ROOT, ": %,.2f h", hours)));
@@ -460,7 +399,6 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         d.deferredTooltip = tt;
     }
-
     /** A button that steps on click, back on right-click, and both ways with the wheel; it may end in a tier label. */
     private static boolean stepper(ClientDialogMachine d, Kit k, String label, CoreModelTypes.Voltage tier, int x, int y, int w, boolean problem, IntConsumer step) {
         boolean hov = k.button(tier == null ? label : "", x, y, w, 16, problem ? Kit.Style.DANGER : Kit.Style.NORMAL, () -> step.accept(d.button == 1 ? -1 : 1));
@@ -476,9 +414,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
         return hov;
     }
-
     private static String compact(double eut) { return CoreUtil.Numbers.formatCompactNumber(eut); }
-
     private static List<Component> pmaxTooltip(CoreModelNode node, int pmax, boolean bottleneck) {
         Component title = line(Theme.TEXT, text("gui.gtcalcboard.config.pmax_title") + ": " + pmax + "x");
         if (!bottleneck) {
@@ -490,11 +426,9 @@ public class CompatGregtechGui implements CompatGui.Handler {
                 line(Theme.MUTED, text("gui.gtcalcboard.tooltip.pmax_dynamo_cap", compact(CompatGregtechTurbines.getDynamoMaxCapacity(node)), pmax)),
                 line(Theme.MUTED, text("gui.gtcalcboard.tooltip.pmax_dynamo_tip")));
     }
-
     private static void resetRotor(CoreModelNode node) {
         var adapter = CoreMods.getAdapterForNode(node);
-        node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.ROTOR).toList()
-                .forEach(r -> adapter.handleUninstallAddon(node, r));
+        node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.ROTOR).toList().forEach(r -> adapter.handleUninstallAddon(node, r));
         node.setRotorEfficiency(100);
         node.setRotorPower(100);
         node.setRotorName(null);

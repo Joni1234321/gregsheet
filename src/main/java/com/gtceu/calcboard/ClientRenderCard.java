@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -8,11 +7,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraftforge.registries.ForgeRegistries;
-
 /** Draws recipe cards, junctions and module pins on the board. */
 public class ClientRenderCard {
     private static final Map<ResourceLocation, ItemStack> MACHINE_ICON_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
-
     public static ItemStack getOrCreateMachineIcon(ResourceLocation iconId) {
         if (iconId == null) return ItemStack.EMPTY;
         return MACHINE_ICON_CACHE.computeIfAbsent(iconId, id -> {
@@ -24,16 +21,13 @@ public class ClientRenderCard {
             return item != null && item != Items.AIR ? item.getDefaultInstance() : ItemStack.EMPTY;
         });
     }
-
     private static CoreModelGraph graphOf(ClientGuiCard widget) {
         if (widget.parent != null) return widget.parent.getGraph();
         return Minecraft.getInstance().screen instanceof ClientGuiScreen bs ? bs.getGraph() : null;
     }
-
     private static boolean isNodeSelected(CoreModelNode node) {
         return !ClientRender.ExportScope.isActive() && Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.selectionModel.isSelected(node.id);
     }
-
     public static void render(ClientGuiCard widget, GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         CoreModelNode node = widget.node;
         Font font = Minecraft.getInstance().font;
@@ -41,12 +35,10 @@ public class ClientRenderCard {
         int y = (int) node.posY;
         int cardW = widget.node.getCardWidth();
         int height = widget.getHeight();
-
         if (node.isJunction()) {
             renderRerouteNode(widget, graphics, font, x, y, mouseX, mouseY);
             return;
         }
-
         boolean exporting = ClientRender.ExportScope.isActive();
         boolean isModalOpen = Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.dialogManager.isAnyModalOpen();
         double zoom = Minecraft.getInstance().screen instanceof ClientGuiScreen bs ? bs.zoom : ClientGuiScreen.lastZoom;
@@ -54,10 +46,8 @@ public class ClientRenderCard {
             renderLOD(graphics, font, widget, x, y, cardW, height, node);
             return;
         }
-
         CoreModelGraph graph = graphOf(widget);
         boolean isOperational = node.role.isOperational(graph);
-
         // Hover effects only follow the mouse while it is over this card or its button tab.
         var bounds = widget.getLayoutBounds();
         boolean isCardHovered = !exporting && (bounds.cardBounds.contains(mouseX, mouseY) || bounds.buttonTabBounds.contains(mouseX, mouseY));
@@ -65,17 +55,13 @@ public class ClientRenderCard {
         int activeMouseY = isCardHovered ? mouseY : -9999;
         TextCache textCache = widget.textCache;
         textCache.update(widget, graph, node);
-
         renderCardFrame(graphics, node, x, y, cardW, height, isOperational, isCardHovered);
         renderStrip(widget, graphics, font, node, x, y, cardW, textCache);
         renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active));
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
         renderCount(widget, graphics, font, bounds, isCardHovered, activeMouseX, activeMouseY, isOperational);
-        if (!bounds.circuitIconBounds.isEmpty()) {
-            renderCircuitIcon(graphics, font, node.getCircuitNumber(), bounds.circuitIconBounds, activeMouseX, activeMouseY);
-        }
+        if (!bounds.circuitIconBounds.isEmpty()) { renderCircuitIcon(graphics, font, node.getCircuitNumber(), bounds.circuitIconBounds, activeMouseX, activeMouseY); }
         renderSlots(widget, graphics, font, node, bounds, textCache, activeMouseX, activeMouseY);
-
         if (node.portVisibility.getTotalHiddenCount() > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY); }
         renderSharedTag(widget, graphics, font, mouseX, mouseY);
         widget.hiddenPortsPopup.render(graphics, mouseX, mouseY);
@@ -86,45 +72,34 @@ public class ClientRenderCard {
             graphics.fill(x + cardW - 2, y + height - 5, x + cardW - 1, y + height - 1, c);
         }
     }
-
     /** The shared machine group whose tag is under the mouse, so its cards light up. Set by the tooltip pass. */
     static String hoveredSharedGroup = "";
-
     /** Where the shared machine tag hangs under a card, {x, y, w, h}, or null when the card has a machine of its own. */
     static int[] sharedTagBounds(ClientGuiCard widget, Font font) {
         CoreModelGraph graph = graphOf(widget);
         if (graph == null || !graph.isShared(widget.node)) return null;
         return new int[]{(int) widget.node.posX + 4, (int) widget.node.posY + widget.getHeight(), font.width(sharedTagText(graph, widget.node)) + 6, 11};
     }
-
     /** "Shared 1/3 · 45%": its place in the group and how busy the one machine is. */
     static String sharedTagText(CoreModelGraph graph, CoreModelNode node) {
         List<CoreModelNode> group = graph.sharedGroup(node);
-        return Component.translatable("gui.gtcalcboard.shared.tag", group.indexOf(node) + 1, group.size(),
-                String.valueOf(Math.round(graph.sharedBusy(group) * 100.0))).getString();
+        return Component.translatable("gui.gtcalcboard.shared.tag", group.indexOf(node) + 1, group.size(), String.valueOf(Math.round(graph.sharedBusy(group) * 100.0))).getString();
     }
-
     private static void renderSharedTag(ClientGuiCard widget, GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         int[] b = sharedTagBounds(widget, font);
         if (b == null) return;
         boolean hover = !ClientRender.ExportScope.isActive() && mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3];
-        if (hover) {
-            Theme.hoverBox(graphics, b[0], b[1], b[2], b[3]);
-        } else {
+        if (hover) { Theme.hoverBox(graphics, b[0], b[1], b[2], b[3]); } else {
             graphics.fill(b[0], b[1], b[0] + b[2], b[1] + b[3], Theme.BAR);
             graphics.renderOutline(b[0], b[1], b[2], b[3], Theme.CARD_LINE);
         }
         graphics.drawString(font, sharedTagText(graphOf(widget), widget.node), b[0] + 3, b[1] + 2, hover ? Theme.TEXT : Theme.MUTED, false);
     }
-
     /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. Short supply shows on the slot dots, not the edge. */
-    private static void renderCardFrame(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height,
-                                        boolean isOperational, boolean hovered) {
+    private static void renderCardFrame(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, boolean isOperational, boolean hovered) {
         graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : Theme.PROBLEM_FILL);
-        int accent = node.isBaseNode ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION
-                : node.isGenerator() ? Theme.POWER : 0;
+        int accent = node.isBaseNode ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION : node.isGenerator() ? Theme.POWER : 0;
         if (accent != 0) graphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, accent);
-
         int outline;
         if (isNodeSelected(node)) {
             outline = Theme.SELECTED;
@@ -137,7 +112,6 @@ public class ClientRenderCard {
         } else if (!isOperational) { outline = Theme.PROBLEM; } else { outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE; }
         graphics.renderOutline(x, y, cardW, height, outline);
     }
-
     /** The top strip: tier and name, or the name editor. */
     private static void renderStrip(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int cardW, TextCache textCache) {
         ClientGuiEditors.Name nameEditor = widget.nameEditor;
@@ -153,19 +127,14 @@ public class ClientRenderCard {
         }
         int titleX = x + 4;
         CoreModelTypes.Voltage tier = node.getTargetTier();
-        if (tier != null && !node.isModule() && node.getEnergyType() != CoreModelTypes.Energy.NONE) {
-            titleX += ClientGui.TierLabel.draw(graphics, tier, titleX, y + 4) + 4;
-        }
+        if (tier != null && !node.isModule() && node.getEnergyType() != CoreModelTypes.Energy.NONE) { titleX += ClientGui.TierLabel.draw(graphics, tier, titleX, y + 4) + 4; }
         int available = x + cardW - 4 - titleX;
         String title = textCache.title;
         int bracket = title.indexOf(" (");
         if (font.width(title) > available && bracket > 0) title = title.substring(0, bracket);
-        if (font.width(title) > available) {
-            title = font.getSplitter().formattedHeadByWidth(title, Math.max(0, available - font.width("…")), net.minecraft.network.chat.Style.EMPTY) + "…";
-        }
+        if (font.width(title) > available) { title = font.getSplitter().formattedHeadByWidth(title, Math.max(0, available - font.width("…")), net.minecraft.network.chat.Style.EMPTY) + "…"; }
         graphics.drawString(font, title, titleX, y + 5, textCache.titleColor, false);
     }
-
     /** Draws the editor text with its selection highlighted. */
     private static void drawSelectedText(GuiGraphics graphics, Font font, String fullTxt, int selStart, int selEnd, int textX, int selTop, int selBottom, int textY) {
         int beforeW = font.width(fullTxt.substring(0, selStart));
@@ -173,7 +142,6 @@ public class ClientRenderCard {
         graphics.fill(textX + beforeW, selTop, textX + beforeW + selW, selBottom, Theme.alpha(Theme.INPUT, 0x66));
         graphics.drawString(font, fullTxt, textX, textY, Theme.TEXT, false);
     }
-
     /** A 12px square button with one symbol. */
     private static void smallButton(GuiGraphics graphics, Font font, ClientGuiLayout.Bounds.RectBounds b, String symbol, int mx, int my, int color, boolean on) {
         if (b.isEmpty()) return;
@@ -182,7 +150,6 @@ public class ClientRenderCard {
         graphics.renderOutline(b.x(), b.y(), b.width(), b.height(), hover || on ? color : Theme.SLOT_LINE);
         graphics.drawString(font, symbol, b.x() + (b.width() - font.width(symbol) + 1) / 2, b.y() + 2, hover || on ? color : Theme.MUTED, false);
     }
-
     /**
      * The buttons, in a tab on top of the card's right corner that opens into the card. They show while the card is hovered;
      * the balance target is marked by its star in the name, and tutorial highlights show their one button.
@@ -207,16 +174,13 @@ public class ClientRenderCard {
         if (showAll || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.isBaseNode || targetGlow); }
         if (showAll || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow); }
     }
-
     /** The machine, drawn twice the size of an item. Modules show their symbol. */
     private static void renderMachine(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW, int mx, int my) {
         int iconY = bounds.countBoxBounds.y() - 33;
         int iconX = x + (cardW - 32) / 2;
         ItemStack stack = getOrCreateMachineIcon(node.getMachineIcon());
         if (bounds.machineIconBounds.contains(mx, my)) Theme.hoverBox(graphics, iconX - 2, iconY - 2, 36, 36);
-        if (ClientTutorial.INSTANCE.isMachineIconGlowing(node.id)) {
-            graphics.renderOutline(iconX - 2, iconY - 2, 36, 36, ClientTutorial.getGlowBorderColor(Theme.SELECTED));
-        }
+        if (ClientTutorial.INSTANCE.isMachineIconGlowing(node.id)) { graphics.renderOutline(iconX - 2, iconY - 2, 36, 36, ClientTutorial.getGlowBorderColor(Theme.SELECTED)); }
         graphics.pose().pushPose();
         graphics.pose().translate(iconX, iconY, 0);
         graphics.pose().scale(2.0f, 2.0f, 1.0f);
@@ -226,10 +190,8 @@ public class ClientRenderCard {
         }
         graphics.pose().popPose();
     }
-
     /** The machine count, large, with - and + beside it on hover. Click to type a count, scroll to change it. */
-    private static void renderCount(ClientGuiCard widget, GuiGraphics graphics, Font font, ClientGuiLayout.Bounds bounds,
-                                    boolean isCardHovered, int mx, int my, boolean isOperational) {
+    private static void renderCount(ClientGuiCard widget, GuiGraphics graphics, Font font, ClientGuiLayout.Bounds bounds, boolean isCardHovered, int mx, int my, boolean isOperational) {
         ClientGuiEditors.Count countEditor = widget.countEditor;
         var box = bounds.countBoxBounds;
         if (countEditor.editor.isEditing) {
@@ -256,7 +218,6 @@ public class ClientRenderCard {
             smallButton(graphics, font, bounds.countPlusBtnBounds, "+", mx, my, Theme.TEXT, false);
         }
     }
-
     private static void renderCircuitIcon(GuiGraphics graphics, Font font, int circuit, ClientGuiLayout.Bounds.RectBounds bounds, int mouseX, int mouseY) {
         int cx = bounds.x();
         int cy = bounds.y();
@@ -275,20 +236,12 @@ public class ClientRenderCard {
         }
         if (bounds.contains(mouseX, mouseY)) { graphics.renderOutline(cx - 1, cy - 1, bounds.width() + 2, bounds.height() + 2, Theme.HOVER_LINE); }
     }
-
     /** Slots down both edges, each with its wire dot on the card edge, and a rate tag outside the card when unwired. */
-    private static void renderSlots(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds,
-                                    TextCache textCache, int mx, int my) {
-        for (int idx : node.getVisibleInputIndices()) {
-            renderSlot(widget, graphics, font, node, bounds.findPort(true, idx), textCache.inputs.get(idx), mx, my);
-        }
-        for (int idx : node.getVisibleOutputIndices()) {
-            renderSlot(widget, graphics, font, node, bounds.findPort(false, idx), textCache.outputs.get(idx), mx, my);
-        }
+    private static void renderSlots(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, TextCache textCache, int mx, int my) {
+        for (int idx : node.getVisibleInputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(true, idx), textCache.inputs.get(idx), mx, my); }
+        for (int idx : node.getVisibleOutputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(false, idx), textCache.outputs.get(idx), mx, my); }
     }
-
-    private static void renderSlot(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node,
-                                   ClientGuiLayout.Bounds.PortBounds port, TextCache.PortView view, int mx, int my) {
+    private static void renderSlot(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.PortBounds port, TextCache.PortView view, int mx, int my) {
         if (port == null) return;
         int idx = port.portIndex();
         boolean isInput = port.isInput();
@@ -298,7 +251,6 @@ public class ClientRenderCard {
         boolean selected = !exporting && Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.selectionModel.isPortSelected(node.id, isInput, idx);
         boolean voided = !isInput && node.portVisibility.isOutputPortVoided(idx);
         boolean hover = port.hitBox().contains(mx, my);
-
         var slot = port.slotBounds();
         int sx = slot.x() + 1, sy = slot.y() + 1;
         graphics.fill(sx, sy, sx + 16, sy + 16, Theme.SLOT);
@@ -306,13 +258,11 @@ public class ClientRenderCard {
         graphics.renderOutline(sx - (selected || glowing ? 1 : 0), sy - (selected || glowing ? 1 : 0), selected || glowing ? 18 : 16, selected || glowing ? 18 : 16, edge);
         ClientRender.Ingredients.render(graphics, stack, sx, sy);
         if (isInput && stack.hasAlternatives()) { renderAlternativeBadge(graphics, font, sx, sy); }
-
         int ax = Math.round(port.anchorX());
         int ay = Math.round(port.anchorY());
         int pin = hover ? Theme.TEXT : view != null ? view.pinColor() : Theme.WIRE_ITEM;
         graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS);
         graphics.fill(ax - 2, ay - 2, ax + 2, ay + 2, pin);
-
         if (view != null && view.tag() != null) {
             boolean outRight = ax > slot.x();
             int color = view.pinColor() == Theme.VOIDED ? Theme.VOIDED : isInput ? Theme.INPUT : Theme.OUTPUT;
@@ -324,7 +274,6 @@ public class ClientRenderCard {
             graphics.drawString(font, view.tag(), tx + 3, ay - 4, color, false);
         }
     }
-
     /** "+2" under the slots when some are hidden. Click it to show them. */
     private static void renderHiddenPortsBadge(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my) {
         var badge = widget.getLayoutBounds().hiddenPortsBadgeBounds;
@@ -332,7 +281,6 @@ public class ClientRenderCard {
         if (hover) Theme.hoverBox(graphics, badge.x(), badge.y(), badge.width(), badge.height());
         graphics.drawString(font, "+" + node.portVisibility.getTotalHiddenCount(), badge.x() + 1, badge.y() + 1, hover ? Theme.TEXT : Theme.FAINT, false);
     }
-
     private static void renderAlternativeBadge(GuiGraphics graphics, Font font, int itemX, int itemY) {
         int bx = itemX + 8;
         int by = itemY + 8;
@@ -343,7 +291,6 @@ public class ClientRenderCard {
         graphics.drawString(font, "⟲", bx + 2, by, Theme.TEXT, false);
         graphics.pose().popPose();
     }
-
     /** Zoomed far out or behind a dialog: only the machine and its count, and the wire dots. */
     private static void renderLOD(GuiGraphics graphics, Font font, ClientGuiCard widget, int x, int y, int cardW, int height, CoreModelNode node) {
         graphics.fill(x, y, x + cardW, y + height, Theme.CARD);
@@ -368,18 +315,15 @@ public class ClientRenderCard {
         for (int idx : node.getVisibleInputIndices()) lodDot(graphics, bounds.findPort(true, idx));
         for (int idx : node.getVisibleOutputIndices()) lodDot(graphics, bounds.findPort(false, idx));
     }
-
     private static void lodDot(GuiGraphics graphics, ClientGuiLayout.Bounds.PortBounds port) {
         if (port == null) return;
         int ax = Math.round(port.anchorX()), ay = Math.round(port.anchorY());
         graphics.fill(ax - 2, ay - 2, ax + 2, ay + 2, Theme.WIRE_ITEM);
     }
-
     private static void renderSmallDot(GuiGraphics graphics, int dotX, int y, boolean hover) {
         graphics.fill(dotX - 1, y + 13, dotX + 5, y + 19, Theme.CANVAS);
         graphics.fill(dotX, y + 14, dotX + 4, y + 18, hover ? Theme.TEXT : Theme.WIRE_ITEM);
     }
-
     /** Small rate text centred above a junction. */
     private static void renderSmallRate(GuiGraphics graphics, Font font, String rateStr, int x, int y, int color) {
         int rw = font.width(rateStr);
@@ -389,25 +333,19 @@ public class ClientRenderCard {
         graphics.drawString(font, rateStr, (int) ((x + 16) / 0.7f - rw / 2), (int) ((y + 1) / 0.7f), color, true);
         graphics.pose().popPose();
     }
-
     private static void renderRerouteNode(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
         CoreModelNode node = widget.node;
         boolean isSelected = isNodeSelected(node);
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
         boolean isFlipped = node.isFlipped;
-
         graphics.fill(x + 2, y + 2, x + 30, y + 30, isHovered ? Theme.ROW_HOVER : Theme.CARD);
-
         // Border by role, with a fainter second ring. Plain junctions have neither.
         boolean isGlow = ClientTutorial.INSTANCE.isJunctionGlowing(node.id);
         boolean marked = isSelected || node.isBaseNode;
         int accent = isGlow ? ClientTutorial.getGlowBorderColor(Theme.SELECTED)
-                : marked ? Theme.SELECTED
-                : node.isVoidSink() ? Theme.VOIDED
-                : node.isFixedDrain() ? Theme.OUTPUT : node.isInfiniteSupply() || node.isExternalSupply() ? Theme.INPUT : 0;
+                : marked ? Theme.SELECTED : node.isVoidSink() ? Theme.VOIDED : node.isFixedDrain() ? Theme.OUTPUT : node.isInfiniteSupply() || node.isExternalSupply() ? Theme.INPUT : 0;
         graphics.renderOutline(x + 2, y + 2, 28, 28, accent != 0 ? accent : isHovered ? Theme.HOVER_LINE : Theme.CARD_LINE);
         if (accent != 0) graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(accent, isGlow ? 0xFF : marked ? 0x88 : 0x44));
-
         CoreModelRecipe.Stack stack = !node.inputs.isEmpty() ? node.inputs.get(0) : null;
         boolean isFluid = stack != null && stack.isFluid();
         if (node.isInfiniteSupply()) {
@@ -420,23 +358,15 @@ public class ClientRenderCard {
             graphics.drawString(font, "VOID", x + 15, y + 1, Theme.VOIDED, false);
         } else if (node.isFixedDrain()) {
             renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid), x, y, Theme.OUTPUT);
-        } else if (node.isExternalSupply()) {
-            renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, Theme.INPUT);
-        }
-
+        } else if (node.isExternalSupply()) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, Theme.INPUT); }
         if (node.isBaseNode) {
             graphics.fill(x + 1, y + 21, x + 11, y + 31, Theme.BAR);
             graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED);
             graphics.drawString(font, "⌖", x + 3, y + 22, Theme.SELECTED, false);
         }
-
         renderSmallDot(graphics, isFlipped ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
         renderSmallDot(graphics, isFlipped ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0);
-
-        if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); } else {
-            graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false);
-        }
-
+        if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); } else { graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
         // Target amount: the inline editor, or the amount (shrunk when wide).
         ClientGuiEditors.TargetBatch batchEditor = widget.targetBatchEditor;
         if (batchEditor.editor.isEditing) {
@@ -465,11 +395,9 @@ public class ClientRenderCard {
             } else { graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true); }
             graphics.pose().popPose();
         }
-
         if (node.hasTargetBatch() || batchEditor.editor.isEditing) { renderJunctionTimeBadge(graphics, font, graphOf(widget), node, x, y); }
         if (node.isLinkedJunction()) { renderLinkedJunctionBadge(widget, graphics, font, x, y, mouseX, mouseY); }
     }
-
     /** Badge above a junction linked to another page: link, broken link, loop, or short supply. */
     private static void renderLinkedJunctionBadge(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
         CoreModelNode node = widget.node;
@@ -478,14 +406,11 @@ public class ClientRenderCard {
         CoreStoragePages.Page srcPage = (srcPageId != null && !srcPageId.isEmpty()) ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
         CoreModelNode srcNode = (srcPage != null && srcNodeId != null) ? srcPage.graph.findNodeById(srcNodeId) : null;
         CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.lastResult;
-
         String text;
         int color = Theme.PROBLEM;
         if (srcPage == null || srcNode == null) {
             text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_broken_link").getString();
-        } else if (flowResult != null && flowResult.isCircular(node.id)) {
-            text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString();
-        } else {
+        } else if (flowResult != null && flowResult.isCircular(node.id)) { text = "\u26A0 " + Component.translatable("gui.gtcalcboard.junction.badge_circular_loop").getString(); } else {
             CoreModelGraph graph = graphOf(widget);
             double demand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null) : 0.0;
             double effectiveDemand = graph != null ? CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null, true) : demand;
@@ -498,7 +423,6 @@ public class ClientRenderCard {
                 color = Theme.MUTED;
             }
         }
-
         int badgeW = Math.max(36, font.width(text) + 8);
         int badgeX = x + 16 - badgeW / 2;
         int badgeY = y - 13;
@@ -506,7 +430,6 @@ public class ClientRenderCard {
         graphics.renderOutline(badgeX, badgeY, badgeW, 11, widget.getLayoutBounds().linkedBadgeBounds.contains(mouseX, mouseY) ? Theme.TEXT : color == Theme.PROBLEM ? color : Theme.CARD_LINE);
         graphics.drawString(font, text, badgeX + 4, badgeY + 2, color, false);
     }
-
     /** Below a junction with a target amount: time to drain it (source junction) or to fill it. */
     private static void renderJunctionTimeBadge(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelNode node, int x, int y) {
         double targetAmount = node.getTargetBatchAmount();
@@ -523,7 +446,6 @@ public class ClientRenderCard {
             badgeStr = "ET: " + ClientGuiFormat.formatETA(etaSec);
             color = Double.isInfinite(etaSec) ? Theme.PROBLEM : netRate > 0 ? Theme.POWER : Theme.MUTED;
         }
-
         int textW = font.width(badgeStr);
         int badgeW = Math.max(32, textW + 6);
         int badgeX = x + 16 - badgeW / 2;
@@ -532,7 +454,6 @@ public class ClientRenderCard {
         graphics.renderOutline(badgeX, badgeY, badgeW, 11, Theme.CARD_LINE);
         graphics.drawString(font, badgeStr, badgeX + (badgeW - textW) / 2, badgeY + 2, color, false);
     }
-
     /** A plain junction with outgoing wires and none coming in. */
     public static boolean isInputSourceJunction(CoreModelGraph graph, CoreModelNode node) {
         if (graph == null || node == null || !node.isJunction()) return false;
@@ -545,38 +466,29 @@ public class ClientRenderCard {
         }
         return !hasIncoming && hasOutgoing;
     }
-
     /** What the card shows that takes work to find: its title, and each slot's dot colour and tag. Rebuilt when marked dirty. */
     public static class TextCache {
-
         /** A slot's dot colour, and the rate tag shown beside it when nothing is wired to it (null for none). */
         public record PortView(String tag, int pinColor) {}
-
         private boolean dirty = true;
         private String title = "";
         private int titleColor = Theme.MUTED;
         private final Map<Integer, PortView> inputs = new java.util.HashMap<>();
         private final Map<Integer, PortView> outputs = new java.util.HashMap<>();
-
         public void markDirty() { this.dirty = true; }
-
         void update(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node) {
             if (!dirty) return;
-
             CoreModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.id) : CoreModelRoles.CalcSnapshot.EMPTY;
             boolean hasSnapshot = snapshot != CoreModelRoles.CalcSnapshot.EMPTY;
             boolean isOperational = hasSnapshot ? snapshot.isOperational() : node.role.isOperational(graph);
-
             title = (!isOperational ? "⚠ " : "") + (node.isBaseNode ? "★ " : "") + node.name;
             titleColor = !isOperational ? Theme.PROBLEM : node.isBaseNode ? Theme.SELECTED : Theme.MUTED;
-
             inputs.clear();
             outputs.clear();
             for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational));
             for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational));
             this.dirty = false;
         }
-
         /** Blue tag: what an unwired input still needs. Dot: green balanced, amber short, cyan looped or throttled. */
         private PortView inputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
             CoreModelRecipe.Stack in = node.inputs.get(idx);
@@ -587,12 +499,9 @@ public class ClientRenderCard {
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
             if (!isConnected) { return new PortView(amount > 1e-9 ? "-" + ClientGuiFormat.formatRate(amount, in) : null, Theme.INPUT); }
             boolean buffered = !batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null;
-            int pin = stats.isBalanced() ? Theme.POWER
-                    : stats.isSteadyStateRecirculating() ? Theme.WIRE_FLUID
-                    : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
+            int pin = stats.isBalanced() ? Theme.POWER : stats.isSteadyStateRecirculating() ? Theme.WIRE_FLUID : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
             return new PortView(null, pin);
         }
-
         /** Amber tag: what an unwired output makes that nothing uses. Voided outputs are purple and tagged "Voided". */
         private PortView outputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
             CoreModelRecipe.Stack out = node.outputs.get(idx);
@@ -601,9 +510,7 @@ public class ClientRenderCard {
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
             boolean isConnected = stats != null && stats.isConnected();
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
-            if (node.portVisibility.isOutputPortVoided(idx)) {
-                return new PortView(Component.translatable("gui.gtcalcboard.voided_outputs").getString(), Theme.VOIDED);
-            }
+            if (node.portVisibility.isOutputPortVoided(idx)) { return new PortView(Component.translatable("gui.gtcalcboard.voided_outputs").getString(), Theme.VOIDED); }
             if (!isConnected) {
                 boolean makesSome = batch || amount > 1e-9;
                 return new PortView(makesSome ? "+" + ClientGuiFormat.formatRate(amount, out) : null, makesSome ? Theme.OUTPUT : Theme.FAINT);

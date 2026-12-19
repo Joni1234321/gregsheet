@@ -1,15 +1,8 @@
 package com.gtceu.calcboard;
-
 import java.util.*;
-
-/**
- * Aggregates flow balance summaries, total energy/power deltas,
- * byproduct separations, and calculates individual port flow statistics.
- */
+/** Aggregates flow balance summaries, total energy/power deltas, byproduct separations, and calculates individual port flow statistics. */
 public final class CoreSolverSummary {
-
     private CoreSolverSummary() {}
-
     public static CoreSolver.PortFlowStats getInputPortStats(CoreModelGraph graph, CoreModelNode node, int inputIndex) {
         if (graph == null || node == null || inputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         if (!node.isJunction() && inputIndex >= node.inputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
@@ -20,7 +13,6 @@ public final class CoreSolverSummary {
         double effectiveReq = node.isJunction()
                 ? (CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null, true) + (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0))
                 : node.getInputSlotRate(inputIndex, true);
-
         double totalSupplied = 0.0;
         int count = 0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -32,7 +24,6 @@ public final class CoreSolverSummary {
                 }
             }
         }
-
         if (node.isJunction() && inputIndex == 0) {
             if (node.isInfiniteSupply()) {
                 totalSupplied = Double.POSITIVE_INFINITY;
@@ -45,19 +36,15 @@ public final class CoreSolverSummary {
                 count = Math.max(1, count);
             }
         }
-
         boolean isConnected = count > 0;
         double effectiveRate = Math.min(effectiveReq, totalSupplied);
         boolean isUpstreamThrottled = isConnected && (effectiveReq < nominalReq - 0.001) && (totalSupplied > effectiveReq + 0.001);
-
-        CoreSolverEfficiency.PrecomputedDampedLoopMeta dampedMeta = (!node.isJunction())
-                ? CoreSolverEfficiency.findDampedLoopMeta(graph, node, inputIndex) : null;
+        CoreSolverEfficiency.PrecomputedDampedLoopMeta dampedMeta = (!node.isJunction()) ? CoreSolverEfficiency.findDampedLoopMeta(graph, node, inputIndex) : null;
         boolean isSteadyStateRecirculating = false;
         boolean isUnfedDampedLoop = false;
         double externalSupplyRate = 0.0;
         double loopSupplyRate = 0.0;
         double recirculationRatio = 0.0;
-
         if (dampedMeta != null && isConnected) {
             double sExt = dampedMeta.computeExternalSupply(graph, null, null);
             if (sExt <= 0.0001) {
@@ -68,10 +55,8 @@ public final class CoreSolverSummary {
                 double steadyReq = dampedMeta.nominalDemand() > 0 ? sSteady * (nominalReq / dampedMeta.nominalDemand()) : sSteady;
                 boolean fulfillsSteady = totalSupplied >= steadyReq * 0.999 - 1e-4;
                 boolean belowNominal = totalSupplied < nominalReq - 0.001;
-
                 double extSupply = calculateExternalSupplyToPort(graph, node.id, inputIndex, dampedMeta.scc());
                 double loopSupply = Math.max(0.0, totalSupplied - extSupply);
-
                 if (fulfillsSteady && belowNominal && loopSupply > 0.0001) {
                     isSteadyStateRecirculating = true;
                     recirculationRatio = dampedMeta.recirculationRatio();
@@ -80,7 +65,6 @@ public final class CoreSolverSummary {
                 }
             }
         }
-
         return new CoreSolver.PortFlowStats(
                 nominalReq,
                 totalSupplied,
@@ -95,17 +79,13 @@ public final class CoreSolverSummary {
                 isUnfedDampedLoop
         );
     }
-
     private static double calculateExternalSupplyToPort(CoreModelGraph graph, String nodeId, int inputIndex, Set<String> scc) {
         double extSupply = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (!edge.toNodeId().equals(nodeId) || edge.inputIndex() != inputIndex) continue;
             CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
             if (producer == null) continue;
-
-            if (!scc.contains(producer.id)) {
-                extSupply += CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, null);
-            } else if (producer.isJunction()) {
+            if (!scc.contains(producer.id)) { extSupply += CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, null); } else if (producer.isJunction()) {
                 double edgeFlow = CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, null);
                 double extFraction = computeJunctionExternalFraction(graph, producer, scc);
                 extSupply += edgeFlow * extFraction;
@@ -113,7 +93,6 @@ public final class CoreSolverSummary {
         }
         return extSupply;
     }
-
     private static double computeJunctionExternalFraction(CoreModelGraph graph, CoreModelNode junction, Set<String> scc) {
         double totalIn = 0.0;
         double extIn = 0.0;
@@ -125,13 +104,11 @@ public final class CoreSolverSummary {
         }
         return totalIn > 1e-5 ? Math.min(1.0, extIn / totalIn) : 0.0;
     }
-
     public static CoreSolver.PortFlowStats getOutputPortStats(CoreModelGraph graph, CoreModelNode node, int outputIndex) {
         if (graph == null || node == null || outputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         if (!node.isJunction() && outputIndex >= node.outputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         if (node.isJunction() && outputIndex != 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         double produced = CoreSolverEdges.getEffectiveProducerOutputRate(graph, node, outputIndex, null);
-
         double totalDemanded = 0.0;
         int count = 0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -143,12 +120,10 @@ public final class CoreSolverSummary {
         }
         return new CoreSolver.PortFlowStats(produced, totalDemanded, count, count > 0);
     }
-
     private static double resolveConnectedDemand(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, CoreModelNode consumer, double producedRate) {
         if (edge.hasFixedLimit()) { return edge.fixedFlowLimit(); }
         if (consumer.isJunction()) {
-            double drain = (consumer.isFixedDrain() ? consumer.getExternalDrainRate() : 0.0)
-                    + (consumer.getAllocatedExportRate() > 0.0 ? consumer.getAllocatedExportRate() : 0.0);
+            double drain = (consumer.isFixedDrain() ? consumer.getExternalDrainRate() : 0.0) + (consumer.getAllocatedExportRate() > 0.0 ? consumer.getAllocatedExportRate() : 0.0);
             double totalDemand = drain + CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, consumer, 0, null, true);
             double totalProducerSupply = calculateTotalSupplyToInputSlot(graph, consumer.id, edge.inputIndex());
             if (totalProducerSupply > 0.0001) { return totalDemand * (producedRate / totalProducerSupply); }
@@ -160,45 +135,29 @@ public final class CoreSolverSummary {
         if (totalProducerSupply > 0.0001) { return cReq * (producedRate / totalProducerSupply); }
         return cReq;
     }
-
     private static double calculateTotalSupplyToInputSlot(CoreModelGraph graph, String consumerId, int inputIndex) {
         double supply = 0.0;
         for (CoreModelGraph.ConnectionEdge inEdge : graph.getConnections()) {
             if (inEdge.toNodeId().equals(consumerId) && inEdge.inputIndex() == inputIndex) {
                 CoreModelNode p = graph.findNodeById(inEdge.fromNodeId());
-                if (p != null && (p.isJunction() || inEdge.outputIndex() < p.outputs.size())) {
-                    supply += CoreSolverEdges.getEffectiveProducerOutputRate(graph, p, inEdge.outputIndex(), null);
-                }
+                if (p != null && (p.isJunction() || inEdge.outputIndex() < p.outputs.size())) { supply += CoreSolverEdges.getEffectiveProducerOutputRate(graph, p, inEdge.outputIndex(), null); }
             }
         }
         return supply;
     }
-
-    /**
-     * Solves the overall graph and computes total EU/t, raw ingredients, net outputs, and byproducts.
-     */
+    /** Solves the overall graph and computes total EU/t, raw ingredients, net outputs, and byproducts. */
     public static Balance computeSummary(CoreModelGraph graph) { return computeSummary(graph, true); }
-
-    /**
-     * Computes the balance summary using existing node efficiencies and port states without re-evaluating efficiencies.
-     * Prevents bottleneck collapse for isolated subgraphs.
-     */
+    /** Computes the balance summary using existing node efficiencies and port states without re-evaluating efficiencies. Prevents bottleneck collapse for isolated subgraphs. */
     private static final int MAX_MODULE_DEPTH = 16;
-
     public static Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) { return computeSummary(graph, false); }
-
     public static Balance computeSubsetSummary(CoreModelGraph graph, Set<String> nodeIds) {
-        if (graph == null || nodeIds == null || nodeIds.isEmpty()) {
-            return graph != null ? computeSummaryPreservingEfficiencies(graph) : emptySummary();
-        }
+        if (graph == null || nodeIds == null || nodeIds.isEmpty()) { return graph != null ? computeSummaryPreservingEfficiencies(graph) : emptySummary(); }
         if (nodeIds.size() == graph.getNodes().size()) { return computeSummaryPreservingEfficiencies(graph); }
-
         List<CoreModelNode> selectedNodes = new ArrayList<>();
         for (CoreModelNode n : graph.getNodes()) {
             if (nodeIds.contains(n.id)) { selectedNodes.add(n); }
         }
         if (selectedNodes.isEmpty()) { return computeSummaryPreservingEfficiencies(graph); }
-
         CoreModelGraph subGraph = new CoreModelGraph();
         for (CoreModelNode n : selectedNodes) { subGraph.addNode(n); }
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -206,11 +165,9 @@ public final class CoreSolverSummary {
         }
         return computeSummaryPreservingEfficiencies(subGraph);
     }
-
     private static Balance emptySummary() {
         return new Balance(0, CoreModelTypes.Voltage.ULV, 0, Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap());
     }
-
     public static Balance computeSummary(CoreModelGraph graph, boolean recomputeEfficiencies) {
         Balance summary = computeSummaryInternal(graph, recomputeEfficiencies, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (graph != null) {
@@ -219,29 +176,23 @@ public final class CoreSolverSummary {
         }
         return summary;
     }
-
     private static Balance computeSummaryInternal(CoreModelGraph graph, boolean recomputeEfficiencies, int depth, Set<CoreModelGraph> visitedGraphs) {
         if (graph == null || depth > MAX_MODULE_DEPTH || !visitedGraphs.add(graph)) {
             return new Balance(0, CoreModelTypes.Voltage.ULV, 0, Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap());
         }
-
         if (recomputeEfficiencies) {
             CoreSolverEfficiency.computeNodeEfficiencies(graph);
             graph.invalidatePortStatsCache();
         }
-
         PowerAccumulator power = new PowerAccumulator();
         FusionAccumulator fusion = new FusionAccumulator();
         int[] totalMachineCountHolder = new int[1];
         Map<String, Integer> machineBreakdown = new LinkedHashMap<>();
-
         Set<String> sharedMachineNodeIds = new HashSet<>();
         aggregateSharedMachines(graph, sharedMachineNodeIds, machineBreakdown, totalMachineCountHolder);
-
         Map<CoreModelRecipe.Stack, Double> totalProduction = new HashMap<>();
         Map<CoreModelRecipe.Stack, Double> totalConsumption = new HashMap<>();
         Map<CoreModelRecipe.Stack, Double> totalVoided = new HashMap<>();
-
         for (CoreModelNode node : graph.getNodes()) {
             if (node.isJunction()) {
                 aggregateRerouteNode(graph, node, totalProduction, totalConsumption, totalVoided);
@@ -249,26 +200,17 @@ public final class CoreSolverSummary {
             }
             boolean isCompoundSlave = node.isCompoundNode() && !node.isCompoundMaster();
             boolean isSharedMachine = sharedMachineNodeIds.contains(node.id);
-
             if (!isCompoundSlave) {
                 aggregateMachineBreakdown(node, isSharedMachine, depth, visitedGraphs, machineBreakdown, totalMachineCountHolder, power, fusion);
                 fusion.addNodeFusion(node);
                 power.addNodePower(node);
             }
-
             Map<CoreModelRecipe.Stack, Double> outRates = node.calculateEffectiveOutputRates(false);
-            for (Map.Entry<CoreModelRecipe.Stack, Double> entry : outRates.entrySet()) {
-                mergeRate(totalProduction, entry.getKey(), entry.getValue());
-            }
-
+            for (Map.Entry<CoreModelRecipe.Stack, Double> entry : outRates.entrySet()) { mergeRate(totalProduction, entry.getKey(), entry.getValue()); }
             aggregateVoidOutputs(graph, node, totalVoided);
-
             Map<CoreModelRecipe.Stack, Double> inRates = node.calculateEffectiveInputRates(false);
-            for (Map.Entry<CoreModelRecipe.Stack, Double> entry : inRates.entrySet()) {
-                mergeRate(totalConsumption, entry.getKey(), entry.getValue());
-            }
+            for (Map.Entry<CoreModelRecipe.Stack, Double> entry : inRates.entrySet()) { mergeRate(totalConsumption, entry.getKey(), entry.getValue()); }
         }
-
         int totalMachineCount = totalMachineCountHolder[0];
         double totalConsumedEUt = power.consumedEUt;
         double totalGeneratedEUt = power.generatedEUt;
@@ -280,51 +222,36 @@ public final class CoreSolverSummary {
         long totalFusionStartupEU = fusion.totalFusionStartupEU;
         Map<Integer, Integer> fusionTierCounts = fusion.fusionTierCounts;
         Map<Integer, Long> fusionTierStartupEU = fusion.fusionTierStartupEU;
-
         Map<CoreModelRecipe.Stack, Double> rawInputs = new LinkedHashMap<>();
         Map<CoreModelRecipe.Stack, Double> netOutputs = new LinkedHashMap<>();
         Map<CoreModelRecipe.Stack, Double> balanced = new LinkedHashMap<>();
         Map<CoreModelRecipe.Stack, Double> voidedOutputs = new LinkedHashMap<>();
-
         Set<CoreModelRecipe.Stack> uniqueStacks = new LinkedHashSet<>();
         uniqueStacks.addAll(totalProduction.keySet());
         uniqueStacks.addAll(totalConsumption.keySet());
         uniqueStacks.addAll(totalVoided.keySet());
-
         for (CoreModelRecipe.Stack stack : uniqueStacks) {
             double produced = findRate(totalProduction, stack);
             double consumed = findRate(totalConsumption, stack);
             double voided = findRate(totalVoided, stack);
             double netSurplus = produced - consumed;
             double effectiveVoided = Math.min(Math.max(0.0, netSurplus), voided);
-
             if (effectiveVoided > 0.0001) { voidedOutputs.put(stack, effectiveVoided); }
-
             double delta = netSurplus - effectiveVoided;
-
-            if (Math.abs(delta) < 0.0001) { balanced.put(stack, produced); } else if (delta > 0) {
-                netOutputs.put(stack, delta);
-            } else { rawInputs.put(stack, -delta); }
+            if (Math.abs(delta) < 0.0001) { balanced.put(stack, produced); } else if (delta > 0) { netOutputs.put(stack, delta); } else { rawInputs.put(stack, -delta); }
         }
-
         double netEUt = totalConsumedEUt - totalGeneratedEUt;
         double netPeakEUt = power.peakConsumedEUt - power.peakGeneratedEUt;
         double netSU = totalGeneratedSU - totalConsumedSU;
         double netFE = totalGeneratedFE - totalConsumedFE;
-
         graph.captureSnapshot();
         return new Balance(netEUt, netSU, netFE, highestTier, totalMachineCount, machineBreakdown, rawInputs, netOutputs, balanced, totalProduction, totalConsumption, voidedOutputs, totalFusionStartupEU, fusionTierCounts, fusionTierStartupEU, netPeakEUt);
     }
-
     private static void mergeRate(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack stack, double rate) {
         if (stack == null) return;
         map.merge(stack, rate, Double::sum);
     }
-
-    private static double findRate(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack stack) {
-        return stack != null ? map.getOrDefault(stack, 0.0) : 0.0;
-    }
-
+    private static double findRate(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack stack) { return stack != null ? map.getOrDefault(stack, 0.0) : 0.0; }
     /** Recipes that share a machine count it once, rounded up from how busy it is. */
     private static void aggregateSharedMachines(CoreModelGraph graph, Set<String> sharedMachineNodeIds, Map<String, Integer> machineBreakdown, int[] totalMachineCountHolder) {
         for (List<CoreModelNode> group : graph.sharedGroups().values()) {
@@ -334,7 +261,6 @@ public final class CoreSolverSummary {
             machineBreakdown.merge(group.get(0).getMachineDisplayName(), sharedCount, Integer::sum);
         }
     }
-
     private static void aggregateMachineBreakdown(
             CoreModelNode node,
             boolean isSharedMachine,
@@ -355,7 +281,6 @@ public final class CoreSolverSummary {
         String machineKey = node.getMachineDisplayName();
         machineBreakdown.put(machineKey, machineBreakdown.getOrDefault(machineKey, 0) + nodeMachines);
     }
-
     private static void aggregateModuleNode(
             CoreModelNode node,
             int depth,
@@ -375,7 +300,6 @@ public final class CoreSolverSummary {
         String machineKey = node.getMachineDisplayName();
         machineBreakdown.put(machineKey, machineBreakdown.getOrDefault(machineKey, 0) + subMachines);
     }
-
     private static void aggregateSubGraphModule(
             CoreModelGraph subGraph,
             int moduleCount,
@@ -395,7 +319,6 @@ public final class CoreSolverSummary {
         power.addSubSummaryPower(subSummary, moduleCount);
         fusion.mergeSubSummaryFusion(subSummary, moduleCount);
     }
-
     private static void aggregateVoidOutputs(CoreModelGraph graph, CoreModelNode node, Map<CoreModelRecipe.Stack, Double> totalVoided) {
         for (int i = 0; i < node.outputs.size(); i++) {
             if (!node.portVisibility.isOutputPortVoided(i)) continue;
@@ -403,7 +326,6 @@ public final class CoreSolverSummary {
             if (portVoidRate > 0.0001) { mergeRate(totalVoided, node.outputs.get(i), portVoidRate); }
         }
     }
-
     private static double calculatePortVoidRate(CoreModelGraph graph, CoreModelNode node, int portIndex) {
         CoreModelRecipe.Stack out = node.outputs.get(portIndex);
         double singleRate = node.calculateSingleMachineOutputRate(out);
@@ -416,7 +338,6 @@ public final class CoreSolverSummary {
         }
         return Math.max(0.0, totalPortOut - connectedDemand);
     }
-
     private static final class PowerAccumulator {
         double consumedEUt;
         double generatedEUt;
@@ -427,32 +348,24 @@ public final class CoreSolverSummary {
         double consumedFE;
         double generatedFE;
         CoreModelTypes.Voltage highestTier = CoreModelTypes.Voltage.ULV;
-
         void addSubSummaryPower(Balance subSummary, int moduleCount) {
             consumedSU += subSummary.totalSU() < 0 ? -subSummary.totalSU() * moduleCount : 0;
             generatedSU += subSummary.totalSU() > 0 ? subSummary.totalSU() * moduleCount : 0;
             consumedFE += subSummary.totalFE() < 0 ? -subSummary.totalFE() * moduleCount : 0;
             generatedFE += subSummary.totalFE() > 0 ? subSummary.totalFE() * moduleCount : 0;
-            if (subSummary.highestVoltageTier() != null && subSummary.highestVoltageTier().ordinal() > highestTier.ordinal()) {
-                highestTier = subSummary.highestVoltageTier();
-            }
+            if (subSummary.highestVoltageTier() != null && subSummary.highestVoltageTier().ordinal() > highestTier.ordinal()) { highestTier = subSummary.highestVoltageTier(); }
         }
-
         void addNodePower(CoreModelNode node) {
             double effectivePower = node.getEffectiveTotalEUt();
             double nominalPower = node.role.getTotalPower();
             CoreModelTypes.Energy eType = node.getEnergyType();
-            if (eType == CoreModelTypes.Energy.KINETIC_SU) {
-                accumulateKineticPower(node, effectivePower);
-            } else if (eType == CoreModelTypes.Energy.ELECTRIC_FE) {
+            if (eType == CoreModelTypes.Energy.KINETIC_SU) { accumulateKineticPower(node, effectivePower); } else if (eType == CoreModelTypes.Energy.ELECTRIC_FE) {
                 accumulateFePower(node, effectivePower, nominalPower);
             } else if (eType == CoreModelTypes.Energy.ELECTRIC_EU) { accumulateEuPower(node, effectivePower, nominalPower); }
         }
-
         private void accumulateKineticPower(CoreModelNode node, double rawPower) {
             if (node.isGenerator()) { generatedSU += rawPower; } else { consumedSU += rawPower; }
         }
-
         private void accumulateFePower(CoreModelNode node, double effectivePower, double nominalPower) {
             if (node.isGenerator()) {
                 generatedFE += effectivePower;
@@ -464,7 +377,6 @@ public final class CoreSolverSummary {
                 peakConsumedEUt += nominalPower / 4.0;
             }
         }
-
         private void accumulateEuPower(CoreModelNode node, double effectivePower, double nominalPower) {
             if (node.isGenerator()) {
                 generatedEUt += effectivePower;
@@ -476,12 +388,10 @@ public final class CoreSolverSummary {
             if (node.getTargetTier().ordinal() > highestTier.ordinal()) { highestTier = node.getTargetTier(); }
         }
     }
-
     private static final class FusionAccumulator {
         long totalFusionStartupEU = 0L;
         final Map<Integer, Integer> fusionTierCounts = new LinkedHashMap<>();
         final Map<Integer, Long> fusionTierStartupEU = new LinkedHashMap<>();
-
         void mergeSubSummaryFusion(Balance subSummary, int moduleCount) {
             if (subSummary.totalFusionStartupEU() <= 0) return;
             totalFusionStartupEU += subSummary.totalFusionStartupEU() * moduleCount;
@@ -492,7 +402,6 @@ public final class CoreSolverSummary {
                 fusionTierStartupEU.put(entry.getKey(), fusionTierStartupEU.getOrDefault(entry.getKey(), 0L) + entry.getValue() * moduleCount);
             }
         }
-
         void addNodeFusion(CoreModelNode node) {
             if (node.getEuToStart() <= 0 || !node.isFusion()) return;
             int fTier = node.getFusionTier();
@@ -504,7 +413,6 @@ public final class CoreSolverSummary {
             fusionTierStartupEU.put(fTier, fusionTierStartupEU.getOrDefault(fTier, 0L) + totalNodeStartEU);
         }
     }
-
     public static CoreSolver.PortFlowStats getBatchInputPortStats(CoreModelGraph graph, CoreModelNode node, int inputIndex) {
         if (graph == null || node == null || inputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         if (!node.isJunction() && inputIndex >= node.inputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
@@ -523,7 +431,6 @@ public final class CoreSolverSummary {
         }
         return new CoreSolver.PortFlowStats(reqBatch, totalSupplied, count, count > 0, reqBatch, false);
     }
-
     public static CoreSolver.PortFlowStats getBatchOutputPortStats(CoreModelGraph graph, CoreModelNode node, int outputIndex) {
         if (graph == null || node == null || outputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         if (!node.isJunction() && outputIndex >= node.outputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
@@ -542,29 +449,24 @@ public final class CoreSolverSummary {
         }
         return new CoreSolver.PortFlowStats(prodBatch, totalDemanded, count, count > 0, prodBatch, false);
     }
-
     private static double resolveAllocatedBatchSupply(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, CoreModelNode producer, double consumerReqBatch) {
         if (producer == null || !producer.role.isOperational(null)) return 0.0;
         double prodBatch = getEffectiveProducerBatchAmount(graph, producer, edge.outputIndex(), new HashSet<>());
         if (prodBatch <= 0.00001) return 0.0;
-
         double totalPortDemanded = calculateTotalBatchPortDemand(graph, producer, edge.outputIndex());
         if (totalPortDemanded > 0.0001) { return prodBatch * (consumerReqBatch / totalPortDemanded); }
         int edgeCount = countOutgoingEdges(graph, producer.id, edge.outputIndex());
         return edgeCount > 0 ? prodBatch / edgeCount : prodBatch;
     }
-
     private static double resolveAllocatedBatchDemand(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, CoreModelNode consumer, double producerProdBatch) {
         if (consumer == null || !consumer.role.isOperational(null)) return 0.0;
         double reqBatch = getEffectiveConsumerBatchAmount(graph, consumer, edge.inputIndex(), new HashSet<>());
         if (reqBatch <= 0.00001) return 0.0;
-
         double totalPortSupplied = calculateTotalBatchPortSupply(graph, consumer, edge.inputIndex());
         if (totalPortSupplied > 0.0001) { return reqBatch * (producerProdBatch / totalPortSupplied); }
         int edgeCount = countIncomingEdges(graph, consumer.id, edge.inputIndex());
         return edgeCount > 0 ? reqBatch / edgeCount : reqBatch;
     }
-
     private static double getEffectiveProducerBatchAmount(CoreModelGraph graph, CoreModelNode producer, int outputIndex, Set<String> visited) {
         if (producer == null || outputIndex < 0 || !visited.add(producer.id)) { return 0.0; }
         try {
@@ -573,7 +475,6 @@ public final class CoreSolverSummary {
                 CoreModelRecipe.Stack s = producer.outputs.get(outputIndex);
                 return s.amount * s.chance;
             }
-
             boolean hasIncoming = false;
             double totalIncoming = 0.0;
             for (CoreModelGraph.ConnectionEdge inEdge : graph.getConnections()) {
@@ -583,21 +484,13 @@ public final class CoreSolverSummary {
                     totalIncoming += getEffectiveProducerBatchAmount(graph, p, inEdge.outputIndex(), visited);
                 }
             }
-
             if (producer.isInfiniteSupply()) { return calculateTotalBatchPortDemand(graph, producer, outputIndex); }
-
             if (producer.isExternalSupply() && producer.getExternalSupplyRate() > 0.0) { return totalIncoming + producer.getExternalSupplyRate(); }
-
-            if (producer.isFixedDrain() && producer.getExternalDrainRate() > 0.0) {
-                return Math.max(0.0, totalIncoming - producer.getExternalDrainRate());
-            }
-
+            if (producer.isFixedDrain() && producer.getExternalDrainRate() > 0.0) { return Math.max(0.0, totalIncoming - producer.getExternalDrainRate()); }
             if (!hasIncoming) { return calculateTotalBatchPortDemand(graph, producer, outputIndex); }
-
             return totalIncoming;
         } finally { visited.remove(producer.id); }
     }
-
     private static double getEffectiveConsumerBatchAmount(CoreModelGraph graph, CoreModelNode consumer, int inputIndex, Set<String> visited) {
         if (consumer == null || inputIndex < 0 || !visited.add(consumer.id)) { return 0.0; }
         try {
@@ -616,7 +509,6 @@ public final class CoreSolverSummary {
             return totalOutgoing;
         } finally { visited.remove(consumer.id); }
     }
-
     private static double calculateTotalBatchPortDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
         double demand = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -627,7 +519,6 @@ public final class CoreSolverSummary {
         }
         return demand;
     }
-
     private static double calculateTotalBatchPortSupply(CoreModelGraph graph, CoreModelNode consumer, int inputIndex) {
         double supply = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -638,7 +529,6 @@ public final class CoreSolverSummary {
         }
         return supply;
     }
-
     private static int countOutgoingEdges(CoreModelGraph graph, String producerId, int outputIndex) {
         int count = 0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -646,7 +536,6 @@ public final class CoreSolverSummary {
         }
         return count;
     }
-
     private static int countIncomingEdges(CoreModelGraph graph, String consumerId, int inputIndex) {
         int count = 0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -654,7 +543,6 @@ public final class CoreSolverSummary {
         }
         return count;
     }
-
     private static void aggregateRerouteNode(
             CoreModelGraph graph,
             CoreModelNode node,
@@ -670,19 +558,16 @@ public final class CoreSolverSummary {
         if (node.isFixedDrain()) { aggregateFixedDrainReroute(node, totalConsumption); }
         if (node.getAllocatedExportRate() > 0.0) { aggregateExportFlowReroute(node, totalConsumption); }
     }
-
     private static void aggregateExportFlowReroute(CoreModelNode node, Map<CoreModelRecipe.Stack, Double> totalConsumption) {
         CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
         if (rStack == null || node.getAllocatedExportRate() <= 0.0) return;
         mergeRate(totalConsumption, rStack, node.getAllocatedExportRate());
     }
-
     private static void aggregateFixedDrainReroute(CoreModelNode node, Map<CoreModelRecipe.Stack, Double> totalConsumption) {
         CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
         if (rStack == null || node.getExternalDrainRate() <= 0.0) return;
         mergeRate(totalConsumption, rStack, node.getExternalDrainRate());
     }
-
     private static void aggregateExternalSupplyReroute(CoreModelGraph graph, CoreModelNode node, Map<CoreModelRecipe.Stack, Double> totalProduction) {
         CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
         if (rStack == null) return;
@@ -691,13 +576,11 @@ public final class CoreSolverSummary {
             if (downstreamDemand > 0.0) { mergeRate(totalProduction, rStack, downstreamDemand); }
         } else if (node.getExternalSupplyRate() > 0.0) { mergeRate(totalProduction, rStack, node.getExternalSupplyRate()); }
     }
-
     private static void aggregateVoidSinkReroute(CoreModelGraph graph, CoreModelNode node, Map<CoreModelRecipe.Stack, Double> totalVoided) {
         for (CoreModelGraph.ConnectionEdge inEdge : graph.getConnections()) {
             if (!inEdge.toNodeId().equals(node.id)) continue;
             CoreModelNode producer = graph.findNodeById(inEdge.fromNodeId());
             if (producer == null || inEdge.outputIndex() >= producer.outputs.size()) continue;
-
             CoreModelRecipe.Stack outStack = producer.outputs.get(inEdge.outputIndex());
             double pRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, inEdge.outputIndex(), null);
             double totalPortDemand = computeConnectedNonVoidPortDemand(graph, producer.id, inEdge.outputIndex());
@@ -705,7 +588,6 @@ public final class CoreSolverSummary {
             if (voidRate > 0.0001) { mergeRate(totalVoided, outStack, voidRate); }
         }
     }
-
     private static double computeConnectedNonVoidPortDemand(CoreModelGraph graph, String producerId, int outputIndex) {
         double totalPortDemand = 0.0;
         for (CoreModelGraph.ConnectionEdge outEdge : graph.getConnections()) {
@@ -716,7 +598,6 @@ public final class CoreSolverSummary {
         }
         return totalPortDemand;
     }
-
     public record Balance(
         double totalEUt,
         double totalSU,
@@ -754,7 +635,6 @@ public final class CoreSolverSummary {
         ) {
             this(totalEUt, totalSU, totalFE, highestVoltageTier, totalMachineCount, machineBreakdown, rawInputs, netOutputs, fullyBalanced, totalProduction, totalConsumption, voidedOutputs, totalFusionStartupEU, fusionTierCounts, fusionTierStartupEU, totalEUt);
         }
-
         public Balance(
                 double totalEUt,
                 double totalSU,
@@ -773,7 +653,6 @@ public final class CoreSolverSummary {
         ) {
             this(totalEUt, totalSU, totalFE, highestVoltageTier, totalMachineCount, machineBreakdown, rawInputs, netOutputs, fullyBalanced, totalProduction, totalConsumption, Map.of(), totalFusionStartupEU, fusionTierCounts, fusionTierStartupEU, totalEUt);
         }
-
         public Balance(
                 double totalEUt,
                 double totalSU,
@@ -789,7 +668,6 @@ public final class CoreSolverSummary {
         ) {
             this(totalEUt, totalSU, totalFE, highestVoltageTier, totalMachineCount, machineBreakdown, rawInputs, netOutputs, fullyBalanced, totalProduction, totalConsumption, Map.of(), 0L, Map.of(), Map.of());
         }
-
         public Balance(
                 double totalEUt,
                 CoreModelTypes.Voltage highestVoltageTier,
@@ -803,13 +681,9 @@ public final class CoreSolverSummary {
         ) {
             this(totalEUt, 0.0, 0.0, highestVoltageTier, totalMachineCount, machineBreakdown, rawInputs, netOutputs, fullyBalanced, totalProduction, totalConsumption, Map.of(), 0L, Map.of(), Map.of());
         }
-
         public boolean hasDeficits() { return !rawInputs.isEmpty(); }
-
         public boolean hasOutputs() { return !netOutputs.isEmpty(); }
-
         public boolean hasVoidedOutputs() { return voidedOutputs != null && !voidedOutputs.isEmpty(); }
-
         /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
         public Map<CoreModelRecipe.Stack, Double> usedInside() {
             Map<CoreModelRecipe.Stack, Double> result = new java.util.LinkedHashMap<>();
@@ -821,76 +695,51 @@ public final class CoreSolverSummary {
             return result;
         }
     }
-
-    /**
-     * Pure calculation engine for aggregating multi-page process balances, cross-page flows,
-     * total power production/consumption, and per-item source/sink contributions.
-     */
+    /** Pure calculation engine for aggregating multi-page process balances, cross-page flows, total power production/consumption, and per-item source/sink contributions. */
     public static final class Global {
-
         private Global() {}
-
-        /**
-         * Aggregates process summaries across the specified collection of CoreStoragePages.Page instances.
-         */
+        /** Aggregates process summaries across the specified collection of CoreStoragePages.Page instances. */
         public static GlobalSummary compute(Collection<CoreStoragePages.Page> pages) {
             if (pages == null || pages.isEmpty()) { return GlobalSummary.empty(); }
-
             List<CoreStoragePages.Page> selectedPagesList = new ArrayList<>(pages);
             double totalGeneratedEUt = 0.0;
             double totalConsumedEUt = 0.0;
             CoreModelTypes.Voltage highestTier = CoreModelTypes.Voltage.ULV;
             int totalMachineCount = 0;
             Map<String, Integer> machineBreakdown = new LinkedHashMap<>();
-
             Map<CoreModelRecipe.Stack, Double> totalProduction = new LinkedHashMap<>();
             Map<CoreModelRecipe.Stack, Double> totalConsumption = new LinkedHashMap<>();
-
             // Tracks per-item page contribution records (normalized by matching CoreModelRecipe.Stack key)
             Map<CoreModelRecipe.Stack, List<GlobalSummary.PageContribution>> itemContributions = new LinkedHashMap<>();
-
             for (CoreStoragePages.Page page : selectedPagesList) {
                 if (page == null || page.graph == null || page.isModuleSubPage()) continue;
-
                 CoreModelGraph graph = page.graph;
-                Balance pageSummary = (!graph.isSummaryDirty() && graph.cachedSummary != null)
-                    ? graph.cachedSummary : CoreSolverSummary.computeSummary(graph);
-
+                Balance pageSummary = (!graph.isSummaryDirty() && graph.cachedSummary != null) ? graph.cachedSummary : CoreSolverSummary.computeSummary(graph);
                 totalMachineCount += pageSummary.totalMachineCount();
                 for (Map.Entry<String, Integer> entry : pageSummary.machineBreakdown().entrySet()) {
                     machineBreakdown.put(entry.getKey(), machineBreakdown.getOrDefault(entry.getKey(), 0) + entry.getValue());
                 }
-
-                if (pageSummary.highestVoltageTier() != null && pageSummary.highestVoltageTier().ordinal() > highestTier.ordinal()) {
-                    highestTier = pageSummary.highestVoltageTier();
-                }
-
+                if (pageSummary.highestVoltageTier() != null && pageSummary.highestVoltageTier().ordinal() > highestTier.ordinal()) { highestTier = pageSummary.highestVoltageTier(); }
                 for (CoreModelNode node : graph.getNodes()) {
                     double nodeEffectiveEUt = node.getEffectiveTotalEUt();
                     if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
                         nodeEffectiveEUt = nodeEffectiveEUt / 4.0;
                     } else if (node.getEnergyType() != CoreModelTypes.Energy.ELECTRIC_EU) { nodeEffectiveEUt = 0.0; }
-
                     if (node.isGenerator()) { totalGeneratedEUt += nodeEffectiveEUt; } else { totalConsumedEUt += nodeEffectiveEUt; }
                     if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && node.getTargetTier() != null && node.getTargetTier().ordinal() > highestTier.ordinal()) {
                         highestTier = node.getTargetTier();
                     }
                 }
-
                 Map<CoreModelRecipe.Stack, Double> pageProd = pageSummary.totalProduction();
                 Map<CoreModelRecipe.Stack, Double> pageCons = pageSummary.totalConsumption();
-
                 List<CoreModelRecipe.Stack> pageStacks = new ArrayList<>();
                 for (CoreModelRecipe.Stack s : pageProd.keySet()) { if (!containsMatching(pageStacks, s)) pageStacks.add(s); }
                 for (CoreModelRecipe.Stack s : pageCons.keySet()) { if (!containsMatching(pageStacks, s)) pageStacks.add(s); }
-
                 for (CoreModelRecipe.Stack stack : pageStacks) {
                     double prodRate = findRate(pageProd, stack);
                     double consRate = findRate(pageCons, stack);
-
                     if (prodRate > 0.0001) { mergeRate(totalProduction, stack, prodRate); }
                     if (consRate > 0.0001) { mergeRate(totalConsumption, stack, consRate); }
-
                     if (prodRate > 0.0001 || consRate > 0.0001) {
                         CoreModelRecipe.Stack canonicalKey = findOrCreateCanonicalKey(itemContributions.keySet(), stack);
                         List<GlobalSummary.PageContribution> contribList = itemContributions.computeIfAbsent(canonicalKey, k -> new ArrayList<>());
@@ -898,25 +747,18 @@ public final class CoreSolverSummary {
                     }
                 }
             }
-
             Map<CoreModelRecipe.Stack, Double> rawInputs = new LinkedHashMap<>();
             Map<CoreModelRecipe.Stack, Double> netOutputs = new LinkedHashMap<>();
             Map<CoreModelRecipe.Stack, Double> fullyBalanced = new LinkedHashMap<>();
-
             List<CoreModelRecipe.Stack> allUniqueStacks = new ArrayList<>();
             for (CoreModelRecipe.Stack s : totalProduction.keySet()) { if (!containsMatching(allUniqueStacks, s)) allUniqueStacks.add(s); }
             for (CoreModelRecipe.Stack s : totalConsumption.keySet()) { if (!containsMatching(allUniqueStacks, s)) allUniqueStacks.add(s); }
-
             for (CoreModelRecipe.Stack stack : allUniqueStacks) {
                 double produced = findRate(totalProduction, stack);
                 double consumed = findRate(totalConsumption, stack);
                 double delta = produced - consumed;
-
-                if (Math.abs(delta) < 0.0001) { fullyBalanced.put(stack, produced); } else if (delta > 0) {
-                    netOutputs.put(stack, delta);
-                } else { rawInputs.put(stack, -delta); }
+                if (Math.abs(delta) < 0.0001) { fullyBalanced.put(stack, produced); } else if (delta > 0) { netOutputs.put(stack, delta); } else { rawInputs.put(stack, -delta); }
             }
-
             double netEUt = totalConsumedEUt - totalGeneratedEUt;
             return new GlobalSummary(
                 selectedPagesList,
@@ -934,7 +776,6 @@ public final class CoreSolverSummary {
                 itemContributions
             );
         }
-
         private static boolean containsMatching(List<CoreModelRecipe.Stack> list, CoreModelRecipe.Stack target) {
             if (target == null) return false;
             for (CoreModelRecipe.Stack s : list) {
@@ -942,7 +783,6 @@ public final class CoreSolverSummary {
             }
             return false;
         }
-
         private static CoreModelRecipe.Stack findOrCreateCanonicalKey(Set<CoreModelRecipe.Stack> set, CoreModelRecipe.Stack target) {
             if (target == null) return null;
             for (CoreModelRecipe.Stack s : set) {
@@ -950,7 +790,6 @@ public final class CoreSolverSummary {
             }
             return target;
         }
-
         private static void mergeRate(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack stack, double rate) {
             if (stack == null) return;
             for (Map.Entry<CoreModelRecipe.Stack, Double> entry : map.entrySet()) {
@@ -961,21 +800,15 @@ public final class CoreSolverSummary {
             }
             map.put(stack, rate);
         }
-
         private static double findRate(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack stack) {
             if (stack == null) return 0.0;
             for (Map.Entry<CoreModelRecipe.Stack, Double> entry : map.entrySet()) {
-                if (entry.getKey().equals(stack) || entry.getKey().matchesOrAlternative(stack) || stack.matchesOrAlternative(entry.getKey())) {
-                    return entry.getValue();
-                }
+                if (entry.getKey().equals(stack) || entry.getKey().matchesOrAlternative(stack) || stack.matchesOrAlternative(entry.getKey())) { return entry.getValue(); }
             }
             return 0.0;
         }
     }
-
-    /**
-     * Data transfer record representing the aggregated net balance and power statistics across multiple board pages.
-     */
+    /** Data transfer record representing the aggregated net balance and power statistics across multiple board pages. */
     public record GlobalSummary(
         List<CoreStoragePages.Page> selectedPages,
         double totalGeneratedEUt,
@@ -991,17 +824,12 @@ public final class CoreSolverSummary {
         Map<CoreModelRecipe.Stack, Double> fullyBalanced,
         Map<CoreModelRecipe.Stack, List<PageContribution>> itemContributions
     ) {
-        /**
-         * Individual page contribution breakdown for a specific ingredient.
-         */
+        /** Individual page contribution breakdown for a specific ingredient. */
         public record PageContribution(String pageId, String pageName, double producedRate, double consumedRate) {
             public double netRate() { return producedRate - consumedRate; }
-
             public boolean hasProduction() { return producedRate > 0.0001; }
-
             public boolean hasConsumption() { return consumedRate > 0.0001; }
         }
-
         public static GlobalSummary empty() {
             return new GlobalSummary(
                 Collections.emptyList(),
@@ -1019,23 +847,15 @@ public final class CoreSolverSummary {
                 Collections.emptyMap()
             );
         }
-
         public boolean hasDeficits() { return !rawInputs.isEmpty(); }
-
         public boolean hasOutputs() { return !netOutputs.isEmpty(); }
-
         public boolean isPowerSurplus() { return totalGeneratedEUt >= totalConsumedEUt; }
-
         public boolean isPowerDeficit() { return totalConsumedEUt > totalGeneratedEUt; }
-
         public double getNetPower() { return totalGeneratedEUt - totalConsumedEUt; }
-
         public List<PageContribution> getContributionsFor(CoreModelRecipe.Stack stack) {
             if (stack == null) return Collections.emptyList();
             for (Map.Entry<CoreModelRecipe.Stack, List<PageContribution>> entry : itemContributions.entrySet()) {
-                if (entry.getKey().equals(stack) || entry.getKey().matchesOrAlternative(stack) || stack.matchesOrAlternative(entry.getKey())) {
-                    return entry.getValue();
-                }
+                if (entry.getKey().equals(stack) || entry.getKey().matchesOrAlternative(stack) || stack.matchesOrAlternative(entry.getKey())) { return entry.getValue(); }
             }
             return Collections.emptyList();
         }

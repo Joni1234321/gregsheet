@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -8,15 +7,9 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
-
-/**
- * Handles keyboard input routing, dialog escapes, global shortcuts (Undo/Redo, Cut/Copy/Paste/Duplicate/Group),
- * and EMI recipe lookups for ClientGuiScreen.
- */
+/** Handles keyboard input routing, dialog escapes, global shortcuts (Undo/Redo, Cut/Copy/Paste/Duplicate/Group), and EMI recipe lookups for ClientGuiScreen. */
 public final class ClientGuiHotkeys {
-
     private ClientGuiHotkeys() {}
-
     public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, double lastMouseX, double lastMouseY) {
         if (Viewer.isAnySearchFocused()) return false;
         ClientGuiInput canvas = screen.canvasHandler;
@@ -29,7 +22,6 @@ public final class ClientGuiHotkeys {
             screen.onClose();
             return true;
         }
-
         boolean isControl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown();
         boolean isAlt = (modifiers & GLFW.GLFW_MOD_ALT) != 0 || Screen.hasAltDown();
         boolean isShift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 || Screen.hasShiftDown();
@@ -41,7 +33,6 @@ public final class ClientGuiHotkeys {
         if (isAlt && !isControl && handleAltHotkeys(screen, keyCode, isShift)) return true;
         double mx = screen.toCanvasX(lastMouseX), my = screen.toCanvasY(lastMouseY);
         ClientSearchDialog search = screen.dialogManager.searchDialog;
-
         switch (keyCode) {
             case GLFW.GLFW_KEY_C -> {
                 if (!isShift || isControl || isAlt) break;
@@ -122,7 +113,6 @@ public final class ClientGuiHotkeys {
         }
         return isPanKey(screen, keyCode, modifiers);
     }
-
     /** Escape closes the topmost thing that is open, in this order. */
     private static boolean closeTopmost(ClientGuiScreen screen, ClientGuiInput canvas, int keyCode, int scanCode, int modifiers) {
         if (canvas.ctx.contextMenu.open) canvas.ctx.contextMenu.close();
@@ -135,12 +125,10 @@ public final class ClientGuiHotkeys {
         else return false;
         return true;
     }
-
     private static boolean isSubPage() {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
         return page != null && page.isModuleSubPage();
     }
-
     private static void cycleUnit(boolean fluid) {
         CoreStorage storage = CoreStorage.getInstance();
         if (fluid) {
@@ -157,7 +145,6 @@ public final class ClientGuiHotkeys {
         }
         storage.saveForCurrentContext();
     }
-
     /** WASD and the arrow keys pan the canvas elsewhere; here they are only swallowed when panning applies. */
     private static boolean isPanKey(ClientGuiScreen screen, int keyCode, int modifiers) {
         if ((modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) != 0) return false;
@@ -171,7 +158,6 @@ public final class ClientGuiHotkeys {
             default -> false;
         };
     }
-
     private static boolean handleControlHotkeys(ClientGuiScreen screen, int keyCode, boolean shift, double lastMouseX, double lastMouseY) {
         switch (keyCode) {
             case GLFW.GLFW_KEY_K, GLFW.GLFW_KEY_P -> {
@@ -201,21 +187,17 @@ public final class ClientGuiHotkeys {
                 CoreStorage.getInstance().toggleDebugInfo();
                 CoreStorage.getInstance().saveForCurrentContext();
                 boolean enabled = CoreStorage.getInstance().isShowDebugInfo();
-                ClientGuiWidgets.Notice.show(Component.translatable(
-                        enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled"));
+                ClientGuiWidgets.Notice.show(Component.translatable(enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled"));
                 playClick();
             }
             default -> { return false; }
         }
         return true;
     }
-
     private static boolean handleAltHotkeys(ClientGuiScreen screen, int keyCode, boolean isShift) {
         if (keyCode == GLFW.GLFW_KEY_R) {
             closePopups(screen);
-            if (isShift) { screen.toolbarWidget.actionHandler.performAutoRatio(false, true); } else {
-                screen.toolbarWidget.actionHandler.performDefaultAutoRatio();
-            }
+            if (isShift) { screen.toolbarWidget.actionHandler.performAutoRatio(false, true); } else { screen.toolbarWidget.actionHandler.performDefaultAutoRatio(); }
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_P) {
@@ -225,14 +207,11 @@ public final class ClientGuiHotkeys {
         }
         return false;
     }
-
     private static void closePopups(ClientGuiScreen screen) {
         screen.toolbarWidget.closeDropdown();
         if (screen.canvasHandler.ctx.contextMenu.open) { screen.canvasHandler.ctx.contextMenu.close(); }
     }
-
     private static void playClick() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
-
     private static boolean handleHoveredRecipeLookup(ClientGuiCard widget, double canvasX, double canvasY, int keyCode) {
         if (!widget.isPointInside(canvasX, canvasY)) return false;
         CoreModelRecipe.Stack hovered = widget.getHoveredIngredient(canvasX, canvasY);
@@ -245,10 +224,8 @@ public final class ClientGuiHotkeys {
         }
         return false;
     }
-
     /** Key and character routing: dialogs first, then the page tabs and the left dock, then the board shortcuts. */
     public static class Keybinds {
-
         public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, int lastMouseX, int lastMouseY) {
             if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers) || screen.dialogManager.isAnyModalOpen()) return true;
             ClientGuiPages.Tabs tabs = screen.pageTabBar;
@@ -257,14 +234,12 @@ public final class ClientGuiHotkeys {
             if (tabs.keyPressed(keyCode, scanCode, modifiers)) return true;
             if (Viewer.isAnySearchFocused()) return false;
             ClientTutorial tutorial = ClientTutorial.INSTANCE;
-            if (tutorial.active && tutorial.stepActionCompleted
-                    && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+            if (tutorial.active && tutorial.stepActionCompleted && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
                 tutorial.nextStep();
                 return true;
             }
             return ClientGuiHotkeys.handleKeyPressed(screen, keyCode, scanCode, modifiers, lastMouseX, lastMouseY);
         }
-
         public static boolean handleCharTyped(ClientGuiScreen screen, char codePoint, int modifiers) {
             if (screen.dialogManager.handleCharTyped(codePoint, modifiers) || screen.dialogManager.isAnyModalOpen()) return true;
             ClientGuiPages.Tabs tabs = screen.pageTabBar;

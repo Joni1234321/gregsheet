@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import appeng.api.crafting.*;
 import appeng.api.stacks.*;
 import appeng.menu.me.items.PatternEncodingTermMenu;
@@ -11,51 +10,37 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
-
 /** Applied Energistics 2: pattern pages, pattern-to-page links, and the crafting time estimate. */
 public final class CompatAe2 {
     private CompatAe2() {}
-
     /** Estimates how long an AE2 crafting plan takes, using the board pages linked to its patterns. */
     public static final class PlanEvaluator {
-
         private PlanEvaluator() {}
-
         /** Crafts needed of one page (or of one unlinked pattern), summed over the plan. */
         private static class PagePlanDemand {
             private final CoreStoragePages.Page page;
             private final PatternId patternId;
             private long maxBatches = 0L;
             private long totalCount = 0L;
-
             private PagePlanDemand(CoreStoragePages.Page page, PatternId patternId) {
                 this.page = page;
                 this.patternId = patternId;
             }
         }
-
         public static PlanResult evaluatePatternCounts(Map<PatternId, Long> patternCounts, int coProcessors) {
             if (patternCounts == null || patternCounts.isEmpty()) return PlanResult.EMPTY;
-
             Patterns registry = Patterns.getInstance();
             Map<String, PagePlanDemand> demandMap = new LinkedHashMap<>();
-
             // Outputs that a directly linked page makes besides its main one; those patterns are planned last.
             Set<ResourceLocation> secondaryByproducts = new HashSet<>();
             for (PatternId pid : patternCounts.keySet()) {
                 registry.getDirectBoundPage(pid).ifPresent(page -> {
-                    for (ResourceLocation outId : Patterns.extractAllPageOutputs(page).keySet()) {
-                        if (!Objects.equals(outId, pid.primaryOutputId())) secondaryByproducts.add(outId);
-                    }
+                    for (ResourceLocation outId : Patterns.extractAllPageOutputs(page).keySet()) { if (!Objects.equals(outId, pid.primaryOutputId())) secondaryByproducts.add(outId); }
                 });
             }
-
             List<Map.Entry<PatternId, Long>> sortedEntries = new ArrayList<>();
-            for (Map.Entry<PatternId, Long> e : patternCounts.entrySet()) {
-                if (e.getKey() != null && e.getValue() != null && e.getValue() > 0) sortedEntries.add(e);
-            }
+            for (Map.Entry<PatternId, Long> e : patternCounts.entrySet()) { if (e.getKey() != null && e.getValue() != null && e.getValue() > 0) sortedEntries.add(e); }
             sortedEntries.sort(Comparator.comparing(e -> secondaryByproducts.contains(e.getKey().primaryOutputId())));
-
             // Directly linked pages first: their byproducts pay for the rest.
             Map<ResourceLocation, Double> byproductPool = new HashMap<>();
             for (Map.Entry<PatternId, Long> entry : sortedEntries) {
@@ -65,26 +50,20 @@ public final class CompatAe2 {
                 ResourceLocation outId = pid.primaryOutputId();
                 double netNeeded = netNeeded(entry.getValue(), outId, byproductPool);
                 if (netNeeded > 0.0) {
-                    long batches = addDemand(demandMap, direct.get().id, direct.get(), pid, netNeeded,
-                            Patterns.findPageBatchOutputAmount(direct.get(), outId));
+                    long batches = addDemand(demandMap, direct.get().id, direct.get(), pid, netNeeded, Patterns.findPageBatchOutputAmount(direct.get(), outId));
                     for (Map.Entry<ResourceLocation, Double> po : Patterns.extractPageOutputsForPrimary(direct.get(), outId).entrySet()) {
                         if (!Objects.equals(po.getKey(), outId)) byproductPool.merge(po.getKey(), batches * po.getValue(), Double::sum);
                     }
                 }
             }
-
             for (Map.Entry<PatternId, Long> entry : sortedEntries) {
                 PatternId pid = entry.getKey();
                 if (registry.getDirectBoundPage(pid).isPresent()) continue;
                 ResourceLocation outId = pid.primaryOutputId();
                 double netNeeded = netNeeded(entry.getValue(), outId, byproductPool);
                 if (netNeeded <= 0.0) continue;
-
                 Optional<CoreStoragePages.Page> secondary = registry.getBoundPage(pid);
-                if (secondary.isPresent()) {
-                    addDemand(demandMap, secondary.get().id, secondary.get(), pid, netNeeded,
-                            Patterns.findPageBatchOutputAmount(secondary.get(), outId));
-                } else {
+                if (secondary.isPresent()) { addDemand(demandMap, secondary.get().id, secondary.get(), pid, netNeeded, Patterns.findPageBatchOutputAmount(secondary.get(), outId)); } else {
                     // An unlinked pattern: big counts are assumed to run in batches of 1000.
                     long count = (long) Math.ceil(netNeeded);
                     PagePlanDemand demand = demandMap.computeIfAbsent("fallback:" + pid.key(), k -> new PagePlanDemand(null, pid));
@@ -92,40 +71,30 @@ public final class CompatAe2 {
                     demand.totalCount += count;
                 }
             }
-
             List<PagePlanDemand> demands = new ArrayList<>();
             List<PlanStep> steps = new ArrayList<>();
             for (PagePlanDemand demand : demandMap.values()) {
                 if (demand.maxBatches <= 0) continue;
-                ProcessingSpec spec = demand.page != null
-                        ? PageDuration.evaluate(demand.page) : new ProcessingSpec(20.0, 1, "", "Standard Crafting", demand.patternId.displayName());
+                ProcessingSpec spec = demand.page != null ? PageDuration.evaluate(demand.page) : new ProcessingSpec(20.0, 1, "", "Standard Crafting", demand.patternId.displayName());
                 int batches = (int) Math.ceil((double) demand.maxBatches / spec.effectiveParallel());
                 demands.add(demand);
-                steps.add(new PlanStep(spec.primaryOutputName(), demand.totalCount, spec.unitDurationTicks(),
-                        batches * spec.unitDurationTicks(), spec.pageId(), spec.pageName()));
+                steps.add(new PlanStep(spec.primaryOutputName(), demand.totalCount, spec.unitDurationTicks(), batches * spec.unitDurationTicks(), spec.pageId(), spec.pageName()));
             }
             if (steps.isEmpty()) return PlanResult.EMPTY;
             return buildPipelinedResult(demands, steps, coProcessors);
         }
-
         private static double netNeeded(long count, ResourceLocation outId, Map<ResourceLocation, Double> byproductPool) {
             double credit = outId != null ? byproductPool.getOrDefault(outId, 0.0) : 0.0;
             return Math.max(0.0, count - credit);
         }
-
-        private static long addDemand(Map<String, PagePlanDemand> demandMap, String key, CoreStoragePages.Page page, PatternId pid,
-                                      double netNeeded, double batchAmount) {
+        private static long addDemand(Map<String, PagePlanDemand> demandMap, String key, CoreStoragePages.Page page, PatternId pid, double netNeeded, double batchAmount) {
             long batches = (long) Math.ceil(netNeeded / Math.max(1.0, batchAmount));
             PagePlanDemand demand = demandMap.computeIfAbsent(key, k -> new PagePlanDemand(page, pid));
             demand.maxBatches += batches;
             demand.totalCount += (long) Math.ceil(netNeeded);
             return batches;
         }
-
-        /**
-         * Steps overlap: a step can start once each step feeding it has finished one unit, and ends no earlier than
-         * one unit after its last feeder ends. The bottleneck is the longest step.
-         */
+        /** Steps overlap: a step can start once each step feeding it has finished one unit, and ends no earlier than one unit after its last feeder ends. The bottleneck is the longest step. */
         private static PlanResult buildPipelinedResult(List<PagePlanDemand> demands, List<PlanStep> steps, int coProcessors) {
             int n = steps.size();
             List<List<Integer>> predecessors = new ArrayList<>();
@@ -138,32 +107,26 @@ public final class CompatAe2 {
                 }
                 predecessors.add(preds);
             }
-
             double[] tStart = new double[n];
             double[] tFinish = new double[n];
             boolean[] done = new boolean[n];
             boolean[] inStack = new boolean[n];
             for (int i = 0; i < n; i++) { computeStepTiming(i, steps, predecessors, tStart, tFinish, done, inStack); }
-
             double pipelinedTotalTicks = 0.0;
             PlanStep bottleneck = null;
             for (int i = 0; i < n; i++) {
                 pipelinedTotalTicks = Math.max(pipelinedTotalTicks, tFinish[i]);
                 if (steps.get(i).totalDurationTicks() > (bottleneck == null ? 0.0 : bottleneck.totalDurationTicks())) bottleneck = steps.get(i);
             }
-
             long finalEtaTicks = (long) Math.ceil(pipelinedTotalTicks);
             return new PlanResult(finalEtaTicks, formatEtaDuration(finalEtaTicks / 20.0),
                     bottleneck != null ? bottleneck.stepName() : "", bottleneck != null ? bottleneck.boundPageId() : "", steps, coProcessors);
         }
-
-        private static void computeStepTiming(int i, List<PlanStep> steps, List<List<Integer>> predecessors,
-                                              double[] tStart, double[] tFinish, boolean[] done, boolean[] inStack) {
+        private static void computeStepTiming(int i, List<PlanStep> steps, List<List<Integer>> predecessors, double[] tStart, double[] tFinish, boolean[] done, boolean[] inStack) {
             if (done[i] || inStack[i]) return;
             inStack[i] = true;
             PlanStep step = steps.get(i);
             List<Integer> preds = predecessors.get(i);
-
             double maxPredStartPlusUnit = 0.0;
             double maxPredFinish = 0.0;
             for (int p : preds) {
@@ -171,14 +134,12 @@ public final class CompatAe2 {
                 maxPredStartPlusUnit = Math.max(maxPredStartPlusUnit, tStart[p] + steps.get(p).unitDurationTicks());
                 maxPredFinish = Math.max(maxPredFinish, tFinish[p]);
             }
-
             tStart[i] = maxPredStartPlusUnit;
             double selfFinish = tStart[i] + step.totalDurationTicks();
             tFinish[i] = preds.isEmpty() ? selfFinish : Math.max(selfFinish, maxPredFinish + step.unitDurationTicks());
             inStack[i] = false;
             done[i] = true;
         }
-
         public static String formatEtaDuration(double seconds) {
             if (seconds <= 0.05) return "< 1s";
             if (seconds < 60.0) return String.format(Locale.ROOT, "~%.1fs", seconds);
@@ -188,22 +149,15 @@ public final class CompatAe2 {
             long secs = totalSec % 60;
             return hours > 0 ? String.format(Locale.ROOT, "~%dh %dm %ds", hours, mins, secs) : String.format(Locale.ROOT, "~%dm %ds", mins, secs);
         }
-
         private static boolean demandProducesInput(PagePlanDemand demand, ResourceLocation reqIn) {
             return demand.page != null ? Patterns.pageProducesOutput(demand.page, reqIn) : Objects.equals(demand.patternId.primaryOutputId(), reqIn);
         }
     }
-
     /** How long one run of a page takes and how many run at once: its slowest machine decides. */
     public static final class PageDuration {
-
         private PageDuration() {}
-
         public static ProcessingSpec evaluate(CoreStoragePages.Page page) {
-            if (page == null || page.graph == null || page.graph.getNodes().isEmpty()) {
-                return new ProcessingSpec(20.0, 1, "", "Standard Crafting", "Item");
-            }
-
+            if (page == null || page.graph == null || page.graph.getNodes().isEmpty()) { return new ProcessingSpec(20.0, 1, "", "Standard Crafting", "Item"); }
             CoreModelNode criticalNode = null;
             double maxTimePerBatch = 0.0;
             for (CoreModelNode node : page.graph.getNodes()) {
@@ -218,23 +172,17 @@ public final class CompatAe2 {
             String outputName = !criticalNode.outputs.isEmpty() ? criticalNode.outputs.get(0).getDisplayName() : criticalNode.getMachineDisplayName();
             return new ProcessingSpec(unitTicks(criticalNode), parallel(criticalNode), page.id, page.name, outputName);
         }
-
         private static double unitTicks(CoreModelNode node) {
             double unitTicks = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node);
             return unitTicks > 0.0 ? unitTicks : Math.max(1.0, node.getBaseDurationTicks());
         }
-
         private static int parallel(CoreModelNode node) { return Math.max(1, (int) Math.round(node.getTotalParallel() * node.getMachineCount())); }
     }
-
     /** Makes a board page for a pattern, with input and output slots, in the "ae2" folder, and links it. */
     public static final class PageGenerator {
-
         private PageGenerator() {}
-
         public static CoreStoragePages.Page createPageFromPatternStack(ItemStack stack, Level level) {
             if (stack == null || stack.isEmpty()) return null;
-
             IPatternDetails decoded = PatternDetailsHelper.decodePattern(stack, level);
             if (decoded != null) {
                 List<CoreModelRecipe.Stack> inputs = new ArrayList<>();
@@ -248,17 +196,13 @@ public final class CompatAe2 {
                 if (decoded.getOutputs() != null) { for (var out : decoded.getOutputs()) addIfPresent(outputs, convertGenericStack(out)); }
                 return buildAndRegisterPage(PatternId.of(decoded), inputs, outputs);
             }
-
             ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
             CoreModelRecipe.Stack output = CoreModelRecipe.Stack.item(itemId, stack.getHoverName().getString(), 1.0, 1.0);
             return buildAndRegisterPage(PatternId.of(stack, level), List.of(), List.of(output));
         }
-
         private static void addIfPresent(List<CoreModelRecipe.Stack> list, CoreModelRecipe.Stack stack) { if (stack != null) list.add(stack); }
-
         /** What the pattern terminal is encoding right now. */
         record TerminalPattern(PatternId patternId, List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs) {}
-
         static TerminalPattern readTerminal(PatternEncodingTermMenu menu) {
             List<CoreModelRecipe.Stack> inputs = new ArrayList<>();
             List<CoreModelRecipe.Stack> outputs = new ArrayList<>();
@@ -289,26 +233,17 @@ public final class CompatAe2 {
             String primaryName = !outputs.isEmpty() ? outputs.get(0).getDisplayName() : "Pattern";
             return new TerminalPattern(PatternId.ofIngredients(inputs, outputs, primaryName, representative), inputs, outputs);
         }
-
-        static CoreStoragePages.Page createPage(TerminalPattern pattern) {
-            return buildAndRegisterPage(pattern.patternId(), pattern.inputs(), pattern.outputs());
-        }
-
+        static CoreStoragePages.Page createPage(TerminalPattern pattern) { return buildAndRegisterPage(pattern.patternId(), pattern.inputs(), pattern.outputs()); }
         private static void readProcessingSlots(Slot[] slots, List<CoreModelRecipe.Stack> targetList) {
             if (slots == null) return;
-            for (Slot slot : slots) {
-                if (slot != null && slot.hasItem()) addIfPresent(targetList, convertGenericStack(GenericStack.fromItemStack(slot.getItem())));
-            }
+            for (Slot slot : slots) { if (slot != null && slot.hasItem()) addIfPresent(targetList, convertGenericStack(GenericStack.fromItemStack(slot.getItem()))); }
         }
-
         private static CoreStoragePages.Page buildAndRegisterPage(PatternId patternId, List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs) {
             String name = patternId.displayName();
             if (name.isEmpty() || name.equals("AE2 Pattern")) { name = !outputs.isEmpty() ? outputs.get(0).getDisplayName() : "Pattern"; }
-
             CoreStoragePages.Page page = CoreStoragePages.Page.createDefault("[AE2] " + name);
             page.setFolderPath("ae2");
             if (!patternId.outputIcon().isEmpty()) { page.setRepresentativeIcon(patternId.outputIcon()); }
-
             // Input slots down the left, output slots down the right.
             CoreModelGraph graph = page.graph;
             for (int i = 0; i < inputs.size() + outputs.size(); i++) {
@@ -320,40 +255,23 @@ public final class CompatAe2 {
                 junction.setTargetBatchAmount(stack.amount);
                 graph.addNode(junction);
             }
-
             CoreStorage.getInstance().pageManager.addPage(page);
             Patterns.getInstance().bind(patternId, page);
             return page;
         }
-
         private static CoreModelRecipe.Stack convertGenericStack(GenericStack gs) {
             if (gs == null) return null;
-            if (gs.what() instanceof AEItemKey ak) {
-                return CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(ak.getItem()), ak.getItem().getDescription().getString(), gs.amount(), 1.0);
-            }
-            if (gs.what() instanceof AEFluidKey fk) {
-                return CoreModelRecipe.Stack.fluid(ForgeRegistries.FLUIDS.getKey(fk.getFluid()), fk.getDisplayName().getString(), (int) gs.amount(), 1.0);
-            }
+            if (gs.what() instanceof AEItemKey ak) { return CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(ak.getItem()), ak.getItem().getDescription().getString(), gs.amount(), 1.0); }
+            if (gs.what() instanceof AEFluidKey fk) { return CoreModelRecipe.Stack.fluid(ForgeRegistries.FLUIDS.getKey(fk.getFluid()), fk.getDisplayName().getString(), (int) gs.amount(), 1.0); }
             return null;
         }
     }
-
     /** A crafting time estimate: the total, the slowest step, and each step. */
-    public record PlanResult(
-            long totalDurationTicks,
-            String formattedEta,
-            String bottleneckName,
-            String bottleneckPageId,
-            List<PlanStep> steps,
-            int coProcessors
-    ) {
+    public record PlanResult(long totalDurationTicks, String formattedEta, String bottleneckName, String bottleneckPageId, List<PlanStep> steps, int coProcessors) {
         public static final PlanResult EMPTY = new PlanResult(0L, "0s", "", "", List.of(), 0);
-
         public PlanResult { steps = Collections.unmodifiableList(steps); }
-
         public boolean hasBottleneckPage() { return !bottleneckPageId.isEmpty(); }
     }
-
     /** One step of a crafting estimate: a linked page, or an unlinked pattern. */
     public record PlanStep(
             String stepName,
@@ -363,7 +281,6 @@ public final class CompatAe2 {
             String boundPageId,
             String boundPageName
     ) {}
-
     /** How long one run of a page takes and how many run at once. */
     public record ProcessingSpec(double unitDurationTicks, int effectiveParallel, String pageId, String pageName, String primaryOutputName) {
         public ProcessingSpec {
@@ -374,7 +291,6 @@ public final class CompatAe2 {
             primaryOutputName = primaryOutputName != null ? primaryOutputName : "Output";
         }
     }
-
     /** A pattern linked to a board page. Saved with the boards. */
     public record Binding(PatternId patternId, String pageId, String pageName, long boundTimestamp) {
         public Binding {
@@ -382,7 +298,6 @@ public final class CompatAe2 {
             Objects.requireNonNull(pageId, "PageId cannot be null");
             pageName = pageName != null ? pageName : "Page";
         }
-
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
             tag.put("patternId", patternId.serializeNBT());
@@ -391,13 +306,10 @@ public final class CompatAe2 {
             tag.putLong("timestamp", boundTimestamp);
             return tag;
         }
-
         public static Binding deserializeNBT(CompoundTag tag) {
-            return new Binding(PatternId.deserializeNBT(tag.getCompound("patternId")), tag.getString("pageId"),
-                    tag.getString("pageName"), tag.getLong("timestamp"));
+            return new Binding(PatternId.deserializeNBT(tag.getCompound("patternId")), tag.getString("pageId"), tag.getString("pageName"), tag.getLong("timestamp"));
         }
     }
-
     /** Identifies a pattern by what it makes from what. Two ids are equal when their keys are. */
     public record PatternId(String key, String displayName, ItemStack outputIcon, ResourceLocation primaryOutputId) {
         public PatternId {
@@ -405,14 +317,12 @@ public final class CompatAe2 {
             if (displayName == null) displayName = "AE2 Pattern";
             outputIcon = outputIcon != null ? outputIcon.copy() : ItemStack.EMPTY;
         }
-
         public static PatternId ofKey(String key, String displayName, ItemStack outputIcon) {
             ResourceLocation outputId = null;
             if (outputIcon != null && !outputIcon.isEmpty()) { outputId = ForgeRegistries.ITEMS.getKey(outputIcon.getItem()); }
             if (outputId == null && key != null && !key.isEmpty()) { outputId = ResourceLocation.tryParse(key); }
             return new PatternId(key, displayName, outputIcon, outputId);
         }
-
         public static PatternId of(IPatternDetails pattern) {
             GenericStack primaryOut = pattern.getPrimaryOutput();
             ItemStack icon = ItemStack.EMPTY;
@@ -430,20 +340,16 @@ public final class CompatAe2 {
             }
             return new PatternId(computePatternSignature(pattern), name, icon, outputId);
         }
-
         public static PatternId of(ItemStack patternStack) { return of(patternStack, resolveClientLevel()); }
-
         public static PatternId of(ItemStack patternStack, Level level) {
             if (patternStack == null || patternStack.isEmpty()) { return ofKey("empty", "Empty Pattern", ItemStack.EMPTY); }
             var decoded = PatternDetailsHelper.decodePattern(patternStack, level != null ? level : resolveClientLevel());
             if (decoded != null) return of(decoded);
-
             ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(patternStack.getItem());
             CompoundTag tag = patternStack.getTag();
             String key = tag != null ? "tag:" + tag.toString().hashCode() : "item:" + itemId;
             return new PatternId(key, patternStack.getHoverName().getString(), patternStack, itemId);
         }
-
         public static PatternId ofIngredients(List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs, String displayName, ItemStack representative) {
             StringBuilder sb = new StringBuilder();
             appendStacks(sb, "out:", outputs);
@@ -451,17 +357,12 @@ public final class CompatAe2 {
             ResourceLocation primaryOutputId = !outputs.isEmpty() && outputs.get(0) != null ? outputs.get(0).id : null;
             return new PatternId(sb.length() > 0 ? sb.toString() : "empty", displayName, representative, primaryOutputId);
         }
-
         private static void appendStacks(StringBuilder sb, String prefix, List<CoreModelRecipe.Stack> stacks) {
-            for (CoreModelRecipe.Stack s : stacks) {
-                if (s != null && s.id != null) sb.append(prefix).append(s.id).append("x").append((long) s.amount).append(";");
-            }
+            for (CoreModelRecipe.Stack s : stacks) { if (s != null && s.id != null) sb.append(prefix).append(s.id).append("x").append((long) s.amount).append(";"); }
         }
-
         private static void appendGeneric(StringBuilder sb, String prefix, GenericStack s) {
             if (s != null && s.what() != null) sb.append(prefix).append(s.what().getId()).append("x").append(s.amount()).append(";");
         }
-
         private static String computePatternSignature(IPatternDetails pattern) {
             StringBuilder sb = new StringBuilder();
             if (pattern.getOutputs() != null) { for (GenericStack out : pattern.getOutputs()) appendGeneric(sb, "out:", out); }
@@ -475,19 +376,14 @@ public final class CompatAe2 {
             var def = pattern.getDefinition();
             return def != null ? def.toString() : "pattern:" + pattern.hashCode();
         }
-
         private static Level resolveClientLevel() {
             try {
-                if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
-                    return net.minecraft.client.Minecraft.getInstance().level;
-                }
+                if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) { return net.minecraft.client.Minecraft.getInstance().level; }
             } catch (Throwable ignored) {
             }
             return null;
         }
-
         @Override public ItemStack outputIcon() { return outputIcon.copy(); }
-
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
             tag.putString("key", key);
@@ -496,34 +392,26 @@ public final class CompatAe2 {
             if (primaryOutputId != null) tag.putString("outputId", primaryOutputId.toString());
             return tag;
         }
-
         public static PatternId deserializeNBT(CompoundTag tag) {
             ItemStack icon = tag.contains("icon") ? ItemStack.of(tag.getCompound("icon")) : ItemStack.EMPTY;
             ResourceLocation outputId = tag.contains("outputId") ? ResourceLocation.tryParse(tag.getString("outputId")) : null;
             return new PatternId(tag.getString("key"), tag.getString("displayName"), icon, outputId);
         }
-
         @Override public boolean equals(Object o) { return this == o || (o instanceof PatternId other && key.equals(other.key)); }
-
         @Override public int hashCode() { return Objects.hash(key); }
-
         @Override public String toString() { return "PatternId[" + key + " (" + displayName + ")]"; }
     }
-
     /** The pattern-to-page links, one page per pattern, saved with the boards. Also reads what a page makes and uses. */
     public static final class Patterns {
         private static final Patterns INSTANCE = new Patterns();
-
         private final Map<String, Binding> bindingsByPatternKey = new ConcurrentHashMap<>();
         private final Map<String, String> pageIdToPatternKey = new ConcurrentHashMap<>();
-
         private Patterns() {
             CoreStorage.getInstance().pageManager.addPageLifecycleListener(new CoreStorage.PageListener() {
                 @Override public void onPageRemoved(CoreStoragePages.Page page, int index) { if (page != null) unbindPage(page.id); }
             });
             CoreStorage.getInstance().registerStorageExtension("ae2Bindings", new CoreStorage.Extension() {
                 @Override public void onReset() { clear(); }
-
                 @Override public CompoundTag serialize() {
                     CompoundTag tag = new CompoundTag();
                     ListTag list = new ListTag();
@@ -531,7 +419,6 @@ public final class CompatAe2 {
                     tag.put("bindings", list);
                     return tag;
                 }
-
                 @Override public void deserialize(CompoundTag tag) {
                     clear();
                     if (tag == null || !tag.contains("bindings", Tag.TAG_LIST)) return;
@@ -544,9 +431,7 @@ public final class CompatAe2 {
                 }
             });
         }
-
         public static Patterns getInstance() { return INSTANCE; }
-
         /** Links the pattern to the page, dropping any older link of either. */
         public void bind(PatternId patternId, CoreStoragePages.Page page) {
             if (patternId == null || page == null || page.id == null || page.id.isEmpty()) return;
@@ -555,17 +440,14 @@ public final class CompatAe2 {
             if (existingForPattern != null) pageIdToPatternKey.remove(existingForPattern.pageId());
             String existingPatternKey = pageIdToPatternKey.get(pageId);
             if (existingPatternKey != null) bindingsByPatternKey.remove(existingPatternKey);
-
             bindingsByPatternKey.put(patternId.key(), new Binding(patternId, pageId, page.name, System.currentTimeMillis()));
             pageIdToPatternKey.put(pageId, patternId.key());
         }
-
         public void unbindPage(String pageId) {
             if (pageId == null || pageId.isEmpty()) return;
             String patternKey = pageIdToPatternKey.remove(pageId);
             if (patternKey != null) bindingsByPatternKey.remove(patternKey);
         }
-
         /** The page linked to this pattern, or else to another pattern with the same main output. */
         public Optional<CoreStoragePages.Page> getDirectBoundPage(PatternId patternId) {
             if (patternId == null) return Optional.empty();
@@ -573,14 +455,11 @@ public final class CompatAe2 {
             if (entry != null) return CoreStorage.getInstance().pageManager.getPage(entry.pageId());
             if (patternId.primaryOutputId() != null) {
                 for (Binding candidate : bindingsByPatternKey.values()) {
-                    if (Objects.equals(candidate.patternId().primaryOutputId(), patternId.primaryOutputId())) {
-                        return CoreStorage.getInstance().pageManager.getPage(candidate.pageId());
-                    }
+                    if (Objects.equals(candidate.patternId().primaryOutputId(), patternId.primaryOutputId())) { return CoreStorage.getInstance().pageManager.getPage(candidate.pageId()); }
                 }
             }
             return Optional.empty();
         }
-
         /** As {@link #getDirectBoundPage}, or else any linked page that makes the main output. */
         public Optional<CoreStoragePages.Page> getBoundPage(PatternId patternId) {
             Optional<CoreStoragePages.Page> direct = getDirectBoundPage(patternId);
@@ -591,25 +470,20 @@ public final class CompatAe2 {
             }
             return Optional.empty();
         }
-
         public Optional<CoreStoragePages.Page> getBoundPage(ItemStack patternStack) {
             if (patternStack == null || patternStack.isEmpty()) return Optional.empty();
             return getBoundPage(PatternId.of(patternStack));
         }
-
         public Optional<Binding> getBindingForPage(String pageId) {
             if (pageId == null || pageId.isEmpty()) return Optional.empty();
             String patternKey = pageIdToPatternKey.get(pageId);
             return patternKey == null ? Optional.empty() : Optional.ofNullable(bindingsByPatternKey.get(patternKey));
         }
-
         public boolean isPageBound(String pageId) { return pageId != null && !pageId.isEmpty() && pageIdToPatternKey.containsKey(pageId); }
-
         public void clear() {
             bindingsByPatternKey.clear();
             pageIdToPatternKey.clear();
         }
-
         /** A slot with wires coming in and none going out: an output of the page. */
         private static boolean isOutputJunction(CoreModelGraph graph, CoreModelNode node) {
             if (!node.isJunction()) return false;
@@ -621,34 +495,25 @@ public final class CompatAe2 {
             }
             return hasIncoming && !hasOutgoing;
         }
-
         private static boolean isOutputSlotFor(CoreModelGraph graph, CoreModelNode node, ResourceLocation outputId) {
-            return node.isJunction() && node.getRerouteIngredient() != null
-                    && outputId.equals(node.getRerouteIngredient().id) && isOutputJunction(graph, node);
+            return node.isJunction() && node.getRerouteIngredient() != null && outputId.equals(node.getRerouteIngredient().id) && isOutputJunction(graph, node);
         }
-
         private static double machineOutputAmount(CoreModelNode node, ResourceLocation outputId) {
             if (node.isJunction()) return 0.0;
             for (CoreModelRecipe.Stack out : node.outputs) { if (out != null && outputId.equals(out.id) && out.amount > 0) return out.amount; }
             return 0.0;
         }
-
         private static List<CoreModelNode> nodes(CoreStoragePages.Page page) {
             if (page == null || page.graph == null) return List.of();
             return page.graph.getNodes().stream().filter(Objects::nonNull).toList();
         }
-
         public static boolean pageProducesOutput(CoreStoragePages.Page page, ResourceLocation outputId) {
             if (outputId == null) return false;
             for (CoreModelNode node : nodes(page)) {
-                if (node.isJunction() ? isOutputSlotFor(page.graph, node, outputId)
-                        : node.outputs.stream().anyMatch(out -> out != null && outputId.equals(out.id))) {
-                    return true;
-                }
+                if (node.isJunction() ? isOutputSlotFor(page.graph, node, outputId) : node.outputs.stream().anyMatch(out -> out != null && outputId.equals(out.id))) { return true; }
             }
             return false;
         }
-
         /** How much one run of the page makes: from its output slot, else from the machine making it, else 1. */
         public static double findPageBatchOutputAmount(CoreStoragePages.Page page, ResourceLocation outputId) {
             if (outputId == null) return 1.0;
@@ -664,7 +529,6 @@ public final class CompatAe2 {
             }
             return 1.0;
         }
-
         /** The page's output slots, or when it has none, everything its machines make. */
         public static Map<ResourceLocation, Double> extractAllPageOutputs(CoreStoragePages.Page page) {
             Map<ResourceLocation, Double> junctionOutputs = new HashMap<>();
@@ -677,14 +541,11 @@ public final class CompatAe2 {
                     double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(1.0, node.getRerouteIngredient().amount);
                     junctionOutputs.merge(id, amount, Double::sum);
                 } else {
-                    for (CoreModelRecipe.Stack out : node.outputs) {
-                        if (out != null && out.id != null) machineOutputs.merge(out.id, Math.max(1.0, out.amount), Double::sum);
-                    }
+                    for (CoreModelRecipe.Stack out : node.outputs) { if (out != null && out.id != null) machineOutputs.merge(out.id, Math.max(1.0, out.amount), Double::sum); }
                 }
             }
             return !junctionOutputs.isEmpty() ? junctionOutputs : machineOutputs;
         }
-
         /** Everything the machine making this output makes, or the whole page's outputs. */
         public static Map<ResourceLocation, Double> extractPageOutputsForPrimary(CoreStoragePages.Page page, ResourceLocation primaryId) {
             for (CoreModelNode node : nodes(page)) {
@@ -695,15 +556,12 @@ public final class CompatAe2 {
             }
             return extractAllPageOutputs(page);
         }
-
         /** The page's input slots and everything its machines use. */
         public static Set<ResourceLocation> extractAllPageInputs(CoreStoragePages.Page page) {
             Set<ResourceLocation> inputs = new HashSet<>();
             for (CoreModelNode node : nodes(page)) {
                 if (node.isJunction()) {
-                    if (node.getRerouteIngredient() != null && !isOutputJunction(page.graph, node) && node.getRerouteIngredient().id != null) {
-                        inputs.add(node.getRerouteIngredient().id);
-                    }
+                    if (node.getRerouteIngredient() != null && !isOutputJunction(page.graph, node) && node.getRerouteIngredient().id != null) { inputs.add(node.getRerouteIngredient().id); }
                 } else {
                     for (CoreModelRecipe.Stack in : node.inputs) { if (in != null && in.id != null) inputs.add(in.id); }
                 }

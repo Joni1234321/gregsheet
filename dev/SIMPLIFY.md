@@ -33,6 +33,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Packed formatting | Blocks with one statement on one line with their braces, `@Override` on the method's line, and wrapped statements joined when the whole statement fits in 150 characters (script, no code changed). Code lines after this: 52593 |
 
+| Tighter formatting | No blank lines in Java files, short comments on one line, and the packing re-run at 200 characters wide. Code lines after this: 48240 |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

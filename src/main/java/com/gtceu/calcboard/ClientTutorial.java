@@ -1,5 +1,4 @@
 package com.gtceu.calcboard;
-
 import java.util.*;
 import java.util.function.*;
 import net.minecraft.client.Minecraft;
@@ -10,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.common.MinecraftForge;
 import com.gtceu.calcboard.ClientGui.Theme;
-
 /**
  * The tutorial: the step-by-step basic tutorial, the fast track and the academy chapters
  * ({@link ClientTutorial.Tracks}). Board actions report in through the on... methods, and the board asks
@@ -19,40 +17,28 @@ import com.gtceu.calcboard.ClientGui.Theme;
 public class ClientTutorial {
     private static final ResourceLocation ELECTRIC_BLAST_FURNACE_ID = ResourceLocation.tryParse("gtceu:electric_blast_furnace");
     public static final ClientTutorial INSTANCE = new ClientTutorial();
-
     static {
         // Each event also looks up the tutorial page, which stops the tutorial if that page was deleted.
         var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener((CoreModelTypes.Events.Graph.WireConnected e) -> {
-            if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onWireConnected(e.shiftDown);
-        });
-        bus.addListener((CoreModelTypes.Events.Graph.WireDisconnected e) -> {
-            if (INSTANCE.isTutorialGraph(e.graph) && INSTANCE.currentScreen != null) INSTANCE.currentScreen.rebuildWidgets();
-        });
-        bus.addListener((CoreModelTypes.Events.Graph.JunctionInserted e) -> {
-            if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onJunctionInserted();
-        });
+        bus.addListener((CoreModelTypes.Events.Graph.WireConnected e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onWireConnected(e.shiftDown); });
+        bus.addListener((CoreModelTypes.Events.Graph.WireDisconnected e) -> { if (INSTANCE.isTutorialGraph(e.graph) && INSTANCE.currentScreen != null) INSTANCE.currentScreen.rebuildWidgets(); });
+        bus.addListener((CoreModelTypes.Events.Graph.JunctionInserted e) -> { if (INSTANCE.isTutorialGraph(e.graph)) INSTANCE.onJunctionInserted(); });
         bus.addListener((CoreModelTypes.Events.Graph.JunctionConfigured e) -> INSTANCE.isTutorialGraph(e.graph));
         bus.addListener((CoreModelTypes.Events.Graph.PostSolve e) -> INSTANCE.isTutorialGraph(e.graph));
     }
-
     public boolean active = false;
     public Step currentStep = Step.STEP_1_ADD_RECIPE;
     private ClientGuiScreen currentScreen = null;
     private String tutorialPageId = null;
-
     private boolean fastTrackActive = false;
     public int fastTrackStepIndex = 0;
     public String activeChapterId = null;
     public int activeChapterStepIndex = 0;
-
     public String boilerNodeId = null;
     public String turbineNodeId = null;
     private String selectorNodeId = null;
-
     public boolean stepActionCompleted = false;
     public String stepResultDescKey = null;
-
     /** The user did what the step asks: show its result text, or move on when no board is open. */
     private void markStepActionCompleted(String resultDescKey) {
         if (!active || stepActionCompleted) return;
@@ -65,31 +51,25 @@ public class ClientTutorial {
         playUiSound(1, 1.2f);
         currentScreen.rebuildWidgets();
     }
-
     /** Completes the basic tutorial step if it is the current one. */
     private boolean complete(Step step) {
         if (currentStep != step) return false;
         markStepActionCompleted(step.getResultKey());
         return true;
     }
-
     private boolean inChapter(String chapterId, int index) { return chapterId.equals(activeChapterId) && activeChapterStepIndex == index; }
-
     /** Completes a chapter step if it is the current one. */
     private boolean completeChapter(String chapterId, int index) {
         if (!inChapter(chapterId, index)) return false;
         markStepActionCompleted(ClientTutorial.Tracks.INSTANCE.getChapterSteps(chapterId).get(index).resultDescKey());
         return true;
     }
-
     private boolean completeFastTrack(int index) {
         if (!fastTrackActive || fastTrackStepIndex != index) return false;
         markStepActionCompleted(ClientTutorial.Tracks.INSTANCE.fastTrackSteps.get(index).resultDescKey());
         return true;
     }
-
     public boolean isTutorialPage(String pageId) { return active && tutorialPageId != null && tutorialPageId.equals(pageId); }
-
     /** The tutorial's page. If it was deleted, the tutorial stops and this returns null. */
     private CoreStoragePages.Page getTutorialPage() {
         if (!active || tutorialPageId == null) return null;
@@ -97,29 +77,24 @@ public class ClientTutorial {
         stopTutorial();
         return null;
     }
-
     private boolean isTutorialGraph(CoreModelGraph graph) {
         if (!active || graph == null) return false;
         CoreStoragePages.Page page = getTutorialPage();
         return page != null && page.graph == graph;
     }
-
     public void startTutorial(ClientGuiScreen screen) {
         begin(screen, false, null, Component.translatable("gui.gtcalcboard.tutorial.page_name").getString());
         onStepEnter(currentStep);
     }
-
     public void startFastTrack(ClientGuiScreen screen) {
         begin(screen, true, null, Component.translatable("gui.gtcalcboard.tutorial.fast_track.page_name").getString());
         setupTrackStep(ClientTutorial.Tracks.INSTANCE.fastTrackSteps, 0);
     }
-
     public void startChapter(ClientGuiScreen screen, String chapterId) {
         Chapter chapter = ClientTutorial.Tracks.INSTANCE.chapters.get(chapterId);
         begin(screen, false, chapterId, chapter != null ? chapter.title().getString() : "Academy Chapter");
         setupTrackStep(ClientTutorial.Tracks.INSTANCE.getChapterSteps(chapterId), 0);
     }
-
     /** Resets progress and makes a new page for the tutorial, so the user's own pages are never touched. */
     private void begin(ClientGuiScreen screen, boolean fastTrack, String chapterId, String pageName) {
         currentScreen = screen;
@@ -132,7 +107,6 @@ public class ClientTutorial {
         stepActionCompleted = false;
         stepResultDescKey = null;
         tutorialPageId = CoreStorage.getInstance().pageManager.addPage(pageName).id;
-
         if (screen != null) {
             screen.dock.setFolded(true);
             screen.setPanX(screen.width / 2.0);
@@ -142,7 +116,6 @@ public class ClientTutorial {
         }
         playUiSound(0, 1.0f);
     }
-
     public void stopTutorial() {
         active = false;
         fastTrackActive = false;
@@ -157,11 +130,9 @@ public class ClientTutorial {
         stepActionCompleted = false;
         stepResultDescKey = null;
     }
-
     public void nextStep() {
         stepActionCompleted = false;
         stepResultDescKey = null;
-
         if (fastTrackActive || activeChapterId != null) {
             List<StepDef> steps = trackSteps();
             int index = fastTrackActive ? ++fastTrackStepIndex : ++activeChapterStepIndex;
@@ -171,7 +142,6 @@ public class ClientTutorial {
             }
             return;
         }
-
         // The basic tutorial ends after the module step.
         if (currentStep == Step.STEP_9_COMPOUND_MODULE || currentStep == Step.COMPLETED) {
             completeTutorial();
@@ -181,56 +151,44 @@ public class ClientTutorial {
         playUiSound(1, 1.2f);
         onStepEnter(currentStep);
     }
-
-    private List<StepDef> trackSteps() {
-        return fastTrackActive ? ClientTutorial.Tracks.INSTANCE.fastTrackSteps : ClientTutorial.Tracks.INSTANCE.getChapterSteps(activeChapterId);
-    }
-
+    private List<StepDef> trackSteps() { return fastTrackActive ? ClientTutorial.Tracks.INSTANCE.fastTrackSteps : ClientTutorial.Tracks.INSTANCE.getChapterSteps(activeChapterId); }
     public boolean hasPreviousStep() {
         if (!active || currentStep == Step.COMPLETED) return false;
         if (fastTrackActive) return fastTrackStepIndex > 0;
         if (activeChapterId != null) return activeChapterStepIndex > 0;
         return currentStep.ordinal() > Step.STEP_1_ADD_RECIPE.ordinal();
     }
-
     public void previousStep() {
         if (!hasPreviousStep()) return;
         stepActionCompleted = false;
         stepResultDescKey = null;
         playUiSound(1, 0.9f);
-        if (fastTrackActive || activeChapterId != null) {
-            setupTrackStep(trackSteps(), fastTrackActive ? --fastTrackStepIndex : --activeChapterStepIndex);
-        } else {
+        if (fastTrackActive || activeChapterId != null) { setupTrackStep(trackSteps(), fastTrackActive ? --fastTrackStepIndex : --activeChapterStepIndex); } else {
             currentStep = Step.values()[currentStep.ordinal() - 1];
             onStepEnter(currentStep);
         }
     }
-
     private void completeTutorial() {
         stepActionCompleted = false;
         stepResultDescKey = null;
         currentStep = Step.COMPLETED;
         playUiSound(2, 1.0f);
     }
-
     private void setupTrackStep(List<StepDef> steps, int index) {
         CoreStoragePages.Page tutPage = getTutorialPage();
         if (tutPage == null || index < 0 || index >= steps.size()) return;
         steps.get(index).setupAction().accept(tutPage);
         if (currentScreen != null) currentScreen.rebuildWidgets();
     }
-
     /** Switches to the tutorial page and builds the practice board for a basic tutorial step. */
     private void onStepEnter(Step step) {
         CoreStoragePages.Page tutPage = getTutorialPage();
         if (tutPage == null) return;
-
         CoreStorage bm = CoreStorage.getInstance();
         if (bm.pageManager.getActivePage() != tutPage) {
             int idx = bm.pageManager.getPages().indexOf(tutPage);
             if (idx >= 0) bm.pageManager.switchPage(idx);
         }
-
         CoreModelGraph graph = tutPage.graph;
         if (step == Step.STEP_2_DRAG_TO_SEARCH) {
             // Reuse a boiler, else anything that makes steam, else the first card, else add a boiler.
@@ -287,8 +245,7 @@ public class ClientTutorial {
                 case STEP_8_GROUP_FRAME -> graph.clearFrames();
                 case STEP_9_COMPOUND_MODULE -> {
                     if (graph.getFrames().isEmpty()) {
-                        graph.addFrame(CoreModelBox.createFromNodes(Component.translatable("gui.gtcalcboard.default_frame_name").getString(),
-                                List.of(boiler, turbine), CoreModelBox.COLOR_BLUE));
+                        graph.addFrame(CoreModelBox.createFromNodes(Component.translatable("gui.gtcalcboard.default_frame_name").getString(), List.of(boiler, turbine), CoreModelBox.COLOR_BLUE));
                     }
                     if (currentScreen != null) currentScreen.dock.show(ClientGuiDock.Tab.OVERVIEW);
                 }
@@ -297,7 +254,6 @@ public class ClientTutorial {
         } else { return; }
         if (currentScreen != null) currentScreen.rebuildWidgets();
     }
-
     private void ensureBoilerAndTurbineExist(CoreModelGraph graph) {
         if (boilerNodeId == null || graph.findNodeById(boilerNodeId) == null) {
             CoreModelNode boiler = newBoiler(-180, -50);
@@ -310,7 +266,6 @@ public class ClientTutorial {
             graph.addNode(turbine);
         }
     }
-
     /** A junction right of the boiler, carrying its first output and wired from it. */
     private static CoreModelNode addJunctionAfter(CoreModelGraph graph, CoreModelNode boiler) {
         CoreModelNode junction = CoreModelNode.createReroute(boiler.posX + 180, boiler.posY + 20);
@@ -319,7 +274,6 @@ public class ClientTutorial {
         graph.addConnection(boiler.id, 0, junction.id, 0);
         return junction;
     }
-
     static CoreModelNode newBoiler(double x, double y) {
         CoreModelNode boiler = CoreModelNode.create("Boiler (Tutorial)", 20.0, 0.0, CoreModelTypes.Voltage.LV);
         boiler.setEnergyType(CoreModelTypes.Energy.HEAT_OR_SELF);
@@ -328,7 +282,6 @@ public class ClientTutorial {
         boiler.setMachineCount(1.0);
         return boiler;
     }
-
     static CoreModelNode newTurbine(double x, double y) {
         CoreModelNode turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV);
         turbine.setGenerator(true);
@@ -337,42 +290,21 @@ public class ClientTutorial {
         turbine.setMachineCount(1.0);
         return turbine;
     }
-
-    static boolean connected(CoreModelGraph graph, String fromId, String toId) {
-        return graph.getConnections().stream().anyMatch(c -> c.fromNodeId().equals(fromId) && c.toNodeId().equals(toId));
-    }
-
+    static boolean connected(CoreModelGraph graph, String fromId, String toId) { return graph.getConnections().stream().anyMatch(c -> c.fromNodeId().equals(fromId) && c.toNodeId().equals(toId)); }
     /** The first card (not a junction) with this name, or null. */
-    static CoreModelNode findNode(CoreModelGraph graph, String name) {
-        return graph.getNodes().stream().filter(n -> !n.isJunction() && name.equals(n.name)).findFirst().orElse(null);
-    }
-
-    private static CoreModelNode firstJunction(CoreModelGraph graph) {
-        return graph.getNodes().stream().filter(CoreModelNode::isJunction).findFirst().orElse(null);
-    }
-
+    static CoreModelNode findNode(CoreModelGraph graph, String name) { return graph.getNodes().stream().filter(n -> !n.isJunction() && name.equals(n.name)).findFirst().orElse(null); }
+    private static CoreModelNode firstJunction(CoreModelGraph graph) { return graph.getNodes().stream().filter(CoreModelNode::isJunction).findFirst().orElse(null); }
     // --- What the user did. Each may complete the current step. ---
-
     public void onPanOrZoom() {}
-
     public void onRecipeLookup() {}
-
     public void onNodeRenamed() {}
-
     public void onNodeRemoved(CoreModelNode node) {}
-
     public void onSubpageEntered() {}
-
     public void onSelectAll() {}
-
     public void onPasted() {}
-
     public void onCut() {}
-
     public void onUndo() {}
-
     public void onRedo() {}
-
     public void onNodeAdded(CoreModelNode node) {
         if (!active || stepActionCompleted || completeFastTrack(0)) return;
         if (currentStep == Step.STEP_1_ADD_RECIPE) { complete(Step.STEP_1_ADD_RECIPE); } else if (currentStep == Step.STEP_2_DRAG_TO_SEARCH) {
@@ -380,95 +312,49 @@ public class ClientTutorial {
             if (node != null && !node.id.equals(boilerNodeId)) turbineNodeId = node.id;
         } else if (node != null && node.isJunction()) { complete(Step.STEP_3_JUNCTION); }
     }
-
-    public void onWireConnected(boolean shiftDown) {
-        if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING);
-    }
-
+    public void onWireConnected(boolean shiftDown) { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING); }
     private void onJunctionInserted() { if (!completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION); }
-
-    public void onAutoRatioTriggered() {
-        if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING);
-    }
-
+    public void onAutoRatioTriggered() { if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING); }
     public void onRateUnitToggled() { completeFastTrack(3); }
-
     public void onIntegerRatioTriggered() { completeChapter("ch1_solver", 2); }
-
     public void onFractionalRatioTriggered() { if (!completeChapter("ch1_solver", 2)) completeChapter("ch1_solver", 3); }
-
     public void onAnchorConfigured() { completeChapter("ch1_solver", 0); }
-
     public void onLoopScaled() { completeChapter("ch1_solver", 3); }
-
     public void onWirePriorityChanged(CoreModelGraph.ConnectionEdge edge, int priority) { completeChapter("ch2_wiring", 1); }
-
     public void onPortVoidConfigured() { completeChapter("ch2_wiring", 2); }
-
     public void onPortTagCycled() { completeChapter("ch2_wiring", 3); }
-
     public void onSubpageExited() { completeChapter("ch3_packaging", 2); }
-
     public void onPageSettingsConfigured() { completeChapter("ch4_workspace", 0); }
-
     public void onGlobalBalanceOpened() { completeChapter("ch4_workspace", 2); }
-
     public void onTargetBatchConfigured(CoreModelNode node, double amount) { complete(Step.STEP_5_JUNCTION_ETA); }
-
     public void onMachineSwitched(CoreModelNode node, ResourceLocation newWs) {
         if (node != null && (node.isMultiblock() || ELECTRIC_BLAST_FURNACE_ID.equals(newWs))) complete(Step.STEP_6_MACHINE_SELECTOR);
     }
-
     public void onMachineConfigOpened() { complete(Step.STEP_7_MACHINE_CONFIG); }
-
     public void onGroupFramed() { complete(Step.STEP_8_GROUP_FRAME); }
-
     public void onModuleGrouped() { if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_9_COMPOUND_MODULE); }
-
     public void onModuleExpanded() { complete(Step.STEP_9_COMPOUND_MODULE); }
-
     public void onShared() { completeChapter("ch3_packaging", 0); }
-
     public void onBOMOpened() { completeChapter("ch3_packaging", 3); }
-
     public void onPagesTabOpened() { if (!completeChapter("ch4_workspace", 1)) complete(Step.STEP_13_FOLDER_BROWSER); }
-
     public boolean isFastTrackActive() { return active && fastTrackActive; }
-
     public boolean isChapterActive() { return active && activeChapterId != null; }
-
     public Chapter getActiveChapter() { return activeChapterId != null ? ClientTutorial.Tracks.INSTANCE.chapters.get(activeChapterId) : null; }
-
     // --- Highlights ---
-
     private boolean waiting() { return active && !stepActionCompleted; }
-
     public boolean isNodeCloseButtonGlowing(String nodeId) { return false; }
-
     public boolean isNodeBaseTargetButtonGlowing(String nodeId) {
         if (!waiting() || nodeId == null || !inChapter("ch1_solver", 0)) return false;
         CoreStoragePages.Page tutPage = getTutorialPage();
         CoreModelNode target = tutPage != null ? findNode(tutPage.graph, "Plate Bender") : null;
         return target != null && target.id.equals(nodeId);
     }
-
-    public boolean isMachineIconGlowing(String nodeId) {
-        return waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && selectorNodeId != null && selectorNodeId.equals(nodeId);
-    }
-
-    public boolean isMachineSelectorRowGlowing(ResourceLocation machineId) {
-        return waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && ELECTRIC_BLAST_FURNACE_ID.equals(machineId);
-    }
-
-    public boolean isMachineConfigButtonGlowing(String nodeId) {
-        return waiting() && currentStep == Step.STEP_7_MACHINE_CONFIG && turbineNodeId != null && turbineNodeId.equals(nodeId);
-    }
-
+    public boolean isMachineIconGlowing(String nodeId) { return waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && selectorNodeId != null && selectorNodeId.equals(nodeId); }
+    public boolean isMachineSelectorRowGlowing(ResourceLocation machineId) { return waiting() && currentStep == Step.STEP_6_MACHINE_SELECTOR && ELECTRIC_BLAST_FURNACE_ID.equals(machineId); }
+    public boolean isMachineConfigButtonGlowing(String nodeId) { return waiting() && currentStep == Step.STEP_7_MACHINE_CONFIG && turbineNodeId != null && turbineNodeId.equals(nodeId); }
     /** The junction step of the old advanced tutorial no longer exists, so no junction glows. */
     public boolean isJunctionGlowing(String nodeId) { return false; }
-
     public boolean isFrameCollapseButtonGlowing(String frameId) { return waiting() && currentStep == Step.STEP_9_COMPOUND_MODULE; }
-
     public boolean isWireGlowing(String fromNodeId, String toNodeId) {
         if (!waiting()) return false;
         if (fastTrackActive && (fastTrackStepIndex == 2 || fastTrackStepIndex == 3)) return true;
@@ -477,13 +363,11 @@ public class ClientTutorial {
         if (currentStep == Step.STEP_3_JUNCTION) return toTurbine || (boilerNodeId != null && boilerNodeId.equals(fromNodeId));
         return currentStep == Step.STEP_4_SHIFT_WIRING && toTurbine;
     }
-
     public boolean isPortGlowing(String nodeId, boolean isInput, int portIdx) {
         if (!waiting() || nodeId == null) return false;
         boolean firstOutput = !isInput && portIdx == 0;
         boolean firstInput = isInput && portIdx == 0;
         if (fastTrackActive && fastTrackStepIndex == 1 && firstOutput && nodeId.equals(boilerNodeId)) return true;
-
         if (inChapter("ch1_solver", 3)) {
             CoreStoragePages.Page tutPage = getTutorialPage();
             if (tutPage != null) {
@@ -496,42 +380,33 @@ public class ClientTutorial {
                 }
             }
         }
-
         if ("ch2_wiring".equals(activeChapterId)) {
             CoreStoragePages.Page tutPage = getTutorialPage();
             if (tutPage != null) {
-                String name = activeChapterStepIndex == 2 && !isInput && portIdx == 1 ? "Air Separator"
-                        : activeChapterStepIndex == 3 && firstInput ? "Plate Extruder" : null;
+                String name = activeChapterStepIndex == 2 && !isInput && portIdx == 1 ? "Air Separator" : activeChapterStepIndex == 3 && firstInput ? "Plate Extruder" : null;
                 CoreModelNode target = name != null ? findNode(tutPage.graph, name) : null;
                 if (target != null && target.id.equals(nodeId)) return true;
             }
         }
-
         if (currentStep == Step.STEP_2_DRAG_TO_SEARCH && firstOutput && nodeId.equals(boilerNodeId)) return true;
-
         if (currentStep != Step.STEP_4_SHIFT_WIRING) return false;
         CoreStoragePages.Page tutPage = getTutorialPage();
         CoreModelNode junction = tutPage != null ? firstJunction(tutPage.graph) : null;
         String sourceId = junction != null ? junction.id : boilerNodeId;
         return (firstOutput && nodeId.equals(sourceId)) || (firstInput && nodeId.equals(turbineNodeId));
     }
-
     /** Pulsing border colour for highlighted buttons, between POWER and TEXT. */
     public static int getGlowBorderColor(int defaultBorder) {
         float f = glowFactor();
         int a = Theme.POWER, b = Theme.TEXT;
         return Theme.alpha((lerp((a >> 16) & 0xFF, (b >> 16) & 0xFF, f) << 16) | (lerp((a >> 8) & 0xFF, (b >> 8) & 0xFF, f) << 8) | lerp(a & 0xFF, b & 0xFF, f), 0xFF);
     }
-
     public static int getGlowBgColor(int defaultBg) { return Theme.alpha(Theme.POWER, lerp(0x30, 0x60, glowFactor())); }
-
     private static float glowFactor() {
         float time = (System.currentTimeMillis() % 1200) / 600.0f;
         return (float) (0.5 + 0.5 * Math.sin(time * Math.PI));
     }
-
     private static int lerp(int a, int b, float f) { return (int) (a * (1 - f) + b * f); }
-
     private void playUiSound(int soundType, float pitch) {
         var sound = switch (soundType) {
             case 1 -> SoundEvents.EXPERIENCE_ORB_PICKUP;
@@ -540,11 +415,7 @@ public class ClientTutorial {
         };
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
     }
-
-    /**
-     * Steps of the basic tutorial. It ends after STEP_9; the later steps belonged to an advanced tutorial
-     * that nothing starts any more, but they still count in the "Step n/13" shown on the card.
-     */
+    /** Steps of the basic tutorial. It ends after STEP_9; the later steps belonged to an advanced tutorial that nothing starts any more, but they still count in the "Step n/13" shown on the card. */
     public enum Step {
         STEP_1_ADD_RECIPE(1, "step1"),
         STEP_2_DRAG_TO_SEARCH(2, "step2"),
@@ -555,31 +426,23 @@ public class ClientTutorial {
         STEP_7_MACHINE_CONFIG(7, "step5"),
         STEP_8_GROUP_FRAME(8, "step6"),
         STEP_9_COMPOUND_MODULE(9, "step7"),
-        STEP_10_SHARED_MACHINE(10, "step8"),
-        STEP_11_BOM_INSPECTION(11, "step9"), STEP_12_JUNCTION_SUPPLY(12, "step10"), STEP_13_FOLDER_BROWSER(13, "step11"), COMPLETED(14, "completed");
-
+        STEP_10_SHARED_MACHINE(10, "step8"), STEP_11_BOM_INSPECTION(11, "step9"), STEP_12_JUNCTION_SUPPLY(12, "step10"), STEP_13_FOLDER_BROWSER(13, "step11"), COMPLETED(14, "completed");
         public final int stepNumber;
         private final String key;
-
         /** Lang keys are gui.gtcalcboard.tutorial.KEY_title, KEY_desc and KEY_result. */
         Step(int stepNumber, String key) {
             this.stepNumber = stepNumber;
             this.key = "gui.gtcalcboard.tutorial." + key;
         }
-
         public String getTitleKey() { return key + "_title"; }
-
         public String getDescKey() { return key + "_desc"; }
-
         /** COMPLETED has no result text of its own and uses its description. */
         public String getResultKey() { return this == COMPLETED ? getDescKey() : key + "_result"; }
     }
-
     /** One-time tips shown while using the board outside the tutorial. Clicking one opens the matching chapter. */
     public static class Nudges {
         public static final Nudges INSTANCE = new Nudges();
         private static final long NUDGE_DISPLAY_DURATION_MS = 5000L;
-
         private final List<Nudge> nudges = List.of(
                 new Nudge("nudge_auto_connect", Component.translatable("gui.gtcalcboard.nudge.auto_connect"), "Shift+C", "ch2_wiring",
                         g -> g.getNodes().stream().filter(n -> !n.isJunction()).count() >= 2 && g.getConnections().isEmpty()),
@@ -595,24 +458,19 @@ public class ClientTutorial {
         public boolean nudgesEnabled = true;
         private Nudge activeNudge = null;
         private long activeNudgeTimestamp = 0L;
-
         private Nudges() {}
-
         public void setNudgesEnabled(boolean enabled) {
             nudgesEnabled = enabled;
             if (!enabled) dismissActiveNudge();
         }
-
         private Nudge getActiveNudge() {
             if (activeNudge != null && System.currentTimeMillis() - activeNudgeTimestamp > NUDGE_DISPLAY_DURATION_MS) activeNudge = null;
             return activeNudge;
         }
-
         private void dismissActiveNudge() {
             activeNudge = null;
             activeNudgeTimestamp = 0L;
         }
-
         /** Shows the first tip not seen yet whose situation is on the page. */
         public void checkTriggers(CoreStoragePages.Page page) {
             if (!nudgesEnabled || page == null || page.graph == null) return;
@@ -626,7 +484,6 @@ public class ClientTutorial {
                 }
             }
         }
-
         private static boolean hasLongWire(CoreModelGraph graph) {
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 CoreModelNode from = graph.findNodeById(edge.fromNodeId());
@@ -635,7 +492,6 @@ public class ClientTutorial {
             }
             return false;
         }
-
         private static boolean hasDampedLoop(CoreModelGraph graph) {
             for (CoreModelNode n : graph.getNodes()) {
                 if (n.isJunction()) continue;
@@ -646,7 +502,6 @@ public class ClientTutorial {
             }
             return false;
         }
-
         private static boolean hasUnusedByproduct(CoreModelGraph graph) {
             for (CoreModelNode node : graph.getNodes()) {
                 if (node.isJunction()) continue;
@@ -658,18 +513,14 @@ public class ClientTutorial {
             return false;
         }
     }
-
     /** The tip box in the bottom-right corner. */
     public static class NudgeToast {
         private static final int TOAST_WIDTH = 300;
         private static final int TOAST_HEIGHT = 48;
-
         private static final ClientDialog.Kit KIT = new ClientDialog.Kit();
-
         public static void render(GuiGraphics graphics, ClientGuiScreen screen, int mouseX, int mouseY) {
             Nudge nudge = Nudges.INSTANCE.getActiveNudge();
             if (nudge == null) return;
-
             int x = screen.width - TOAST_WIDTH - 16;
             int y = screen.height - TOAST_HEIGHT - 16;
             ClientDialog.Kit k = KIT.begin(graphics, mouseX, mouseY);
@@ -681,42 +532,28 @@ public class ClientTutorial {
             k.text(ClientDialog.text("gui.gtcalcboard.nudge.tip_tag"), x + 8, y + 6, Theme.TEXT);
             k.textRight(nudge.shortcut(), x + TOAST_WIDTH - 22, y + 6, Theme.FAINT);
             k.closeBox(x + TOAST_WIDTH - 18, y + 3, Nudges.INSTANCE::dismissActiveNudge);
-
             List<net.minecraft.util.FormattedCharSequence> lines = k.font.split(nudge.message(), TOAST_WIDTH - 16);
-            for (int i = 0; i < Math.min(2, lines.size()); i++) {
-                graphics.drawString(k.font, lines.get(i), x + 8, y + 20 + i * 11, Theme.MUTED, false);
-            }
+            for (int i = 0; i < Math.min(2, lines.size()); i++) { graphics.drawString(k.font, lines.get(i), x + 8, y + 20 + i * 11, Theme.MUTED, false); }
         }
-
-        public static boolean mouseClicked(double mouseX, double mouseY, int button) {
-            return button == 0 && Nudges.INSTANCE.getActiveNudge() != null && KIT.click(mouseX, mouseY);
-        }
+        public static boolean mouseClicked(double mouseX, double mouseY, int button) { return button == 0 && Nudges.INSTANCE.getActiveNudge() != null && KIT.click(mouseX, mouseY); }
     }
-
     /** A tip: its text, the shortcut shown on it, the chapter it opens, and when it shows. */
     private record Nudge(String id, Component message, String shortcut, String chapterId, Predicate<CoreModelGraph> trigger) {}
-
     /** An academy chapter, as listed in the tutorial launcher. */
     public record Chapter(String id, Component title, Component description) {}
-
     /** One step of the fast track or a chapter: its lang keys and what to put on the page first. */
     public record StepDef(String titleKey, String descKey, String resultDescKey, Consumer<CoreStoragePages.Page> setupAction) {
         public Component getTitle() { return Component.translatable(titleKey); }
-
         public Component getDescription() { return Component.translatable(descKey); }
-
         public Component getResultDescription() { return Component.translatable(resultDescKey); }
     }
-
     /** The fast track and the academy chapters: their steps and the practice board each step starts with. */
     public static class Tracks {
         public static final Tracks INSTANCE = new Tracks();
-
         public final Map<String, ClientTutorial.Chapter> chapters = new LinkedHashMap<>();
         private final Map<String, List<ClientTutorial.StepDef>> chapterStepDefs = new LinkedHashMap<>();
         public final List<ClientTutorial.StepDef> fastTrackSteps = steps("gui.gtcalcboard.tutorial.fast_track",
                 page -> page.graph.clear(), this::setupFastTrackStep2, this::setupFastTrackStep3, this::setupFastTrackStep4);
-
         private Tracks() {
             chapter("ch1_solver", "gui.gtcalcboard.tutorial.chapter.ch1", Component.translatable("gui.gtcalcboard.tutorial.chapter.ch1.title"),
                     Component.translatable("gui.gtcalcboard.tutorial.chapter.ch1.desc"),
@@ -731,19 +568,13 @@ public class ClientTutorial {
                     Component.translatable("gui.gtcalcboard.tutorial.chapter.ch4.desc"),
                     this::setupCh4Step1, page -> page.setFolderPath("Factory/Refining"), this::setupCh4Step3);
         }
-
         public List<ClientTutorial.Chapter> getChapters() { return new ArrayList<>(chapters.values()); }
-
-        public List<ClientTutorial.StepDef> getChapterSteps(String chapterId) {
-            return chapterStepDefs.getOrDefault(chapterId, Collections.emptyList());
-        }
-
+        public List<ClientTutorial.StepDef> getChapterSteps(String chapterId) { return chapterStepDefs.getOrDefault(chapterId, Collections.emptyList()); }
         @SafeVarargs
         private void chapter(String id, String keyPrefix, Component title, Component description, Consumer<CoreStoragePages.Page>... setups) {
             chapterStepDefs.put(id, steps(keyPrefix, setups));
             chapters.put(id, new ClientTutorial.Chapter(id, title, description));
         }
-
         /** Step n uses the lang keys PREFIX.stepN_title, PREFIX.stepN_desc and PREFIX.stepN_result. */
         @SafeVarargs
         private static List<ClientTutorial.StepDef> steps(String keyPrefix, Consumer<CoreStoragePages.Page>... setups) {
@@ -754,24 +585,15 @@ public class ClientTutorial {
             }
             return List.copyOf(steps);
         }
-
         // --- Small builders for the practice boards ---
-
-        private static CoreModelRecipe.Stack item(String id, String name, double amount) {
-            return CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, amount);
-        }
-
-        private static CoreModelRecipe.Stack fluid(String id, String name, double amount) {
-            return CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse(id), name, amount, 1.0);
-        }
-
+        private static CoreModelRecipe.Stack item(String id, String name, double amount) { return CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, amount); }
+        private static CoreModelRecipe.Stack fluid(String id, String name, double amount) { return CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse(id), name, amount, 1.0); }
         /** An LV machine at (x, y). Ports and machine count are set by the caller before it is added. */
         private static CoreModelNode machine(String name, double duration, double eut, double x, double y) {
             CoreModelNode node = CoreModelNode.create(name, duration, eut, CoreModelTypes.Voltage.LV);
             node.setPos(x, y);
             return node;
         }
-
         /** Empties the page and puts these machines on it. */
         private static CoreModelGraph fresh(CoreStoragePages.Page page, CoreModelNode... nodes) {
             CoreModelGraph graph = page.graph;
@@ -779,114 +601,89 @@ public class ClientTutorial {
             for (CoreModelNode node : nodes) graph.addNode(node);
             return graph;
         }
-
         private static void wire(CoreModelGraph graph, CoreModelNode from, CoreModelNode to) { graph.addConnection(from.id, 0, to.id, 0); }
-
         // --- Fast track ---
-
         private void setupFastTrackStep2(CoreStoragePages.Page page) {
             CoreModelNode existingBoiler = page.graph.getNodes().stream()
-                    .filter(n -> !n.isJunction() && n.outputs.stream().anyMatch(o -> o.isFluid() && "Steam".equalsIgnoreCase(o.getDisplayName())))
-                    .findFirst().orElse(null);
+                    .filter(n -> !n.isJunction() && n.outputs.stream().anyMatch(o -> o.isFluid() && "Steam".equalsIgnoreCase(o.getDisplayName()))).findFirst().orElse(null);
             if (existingBoiler == null) {
                 existingBoiler = ClientTutorial.newBoiler(-160, -40);
                 fresh(page, existingBoiler);
             }
             ClientTutorial.INSTANCE.boilerNodeId = existingBoiler.id;
         }
-
         private void setupFastTrackStep3(CoreStoragePages.Page page) {
             ClientTutorial tutorial = ClientTutorial.INSTANCE;
             CoreModelGraph graph = page.graph;
             String bId = tutorial.boilerNodeId;
             String tId = tutorial.turbineNodeId;
-            if (bId != null && tId != null && graph.findNodeById(bId) != null && graph.findNodeById(tId) != null
-                    && ClientTutorial.connected(graph, bId, tId)) {
-                return;
-            }
-
+            if (bId != null && tId != null && graph.findNodeById(bId) != null && graph.findNodeById(tId) != null && ClientTutorial.connected(graph, bId, tId)) { return; }
             CoreModelNode boiler = ClientTutorial.newBoiler(-160, -40);
             CoreModelNode turbine = ClientTutorial.newTurbine(100, -40);
             wire(fresh(page, boiler, turbine), boiler, turbine);
             tutorial.boilerNodeId = boiler.id;
             tutorial.turbineNodeId = turbine.id;
         }
-
         private void setupFastTrackStep4(CoreStoragePages.Page page) {
             String tId = ClientTutorial.INSTANCE.turbineNodeId;
             CoreModelNode turbine = tId != null ? page.graph.findNodeById(tId) : null;
             if (turbine != null && Math.abs(turbine.getMachineCount() - 5.0) < 0.001) return;
-
             setupFastTrackStep3(page);
             page.graph.getNodes().stream().filter(n -> !n.isJunction() && n.isGenerator()).findFirst().ifPresent(t -> {
                 t.setMachineCount(5.0);
                 ClientTutorial.INSTANCE.turbineNodeId = t.id;
             });
         }
-
         // --- Chapter 1: the solver ---
-
         private void setupCh1Step1(CoreStoragePages.Page page) {
             CoreModelNode smelter = machine("Iron Smelter", 20.0, 32.0, -160, -40);
             smelter.addInput(item("minecraft:iron_ore", "Iron Ore", 1.0));
             smelter.addOutput(item("minecraft:iron_ingot", "Iron Ingot", 1.0));
             smelter.setMachineCount(1.0);
-
             CoreModelNode bender = machine("Plate Bender", 20.0, 32.0, 120, -40);
             bender.addInput(item("minecraft:iron_ingot", "Iron Ingot", 1.0));
             bender.addOutput(item("gtceu:iron_plate", "Iron Plate", 1.0));
             bender.setMachineCount(2.0);
-
             wire(fresh(page, smelter, bender), smelter, bender);
         }
-
         private void setupCh1Step2(CoreStoragePages.Page page) {
             if (ClientTutorial.findNode(page.graph, "Plate Bender") == null) setupCh1Step1(page);
             CoreModelNode bender = ClientTutorial.findNode(page.graph, "Plate Bender");
             if (bender != null) bender.isBaseNode = true;
         }
-
         private void setupCh1Step3(CoreStoragePages.Page page) {
             CoreModelNode wiremill = machine("Wire Mill", 40.0, 30.0, -160, -40);
             wiremill.addInput(item("minecraft:copper_ingot", "Copper Ingot", 1.0));
             wiremill.addOutput(item("gtceu:copper_single_wire", "Copper Wire", 2.0));
             wiremill.setMachineCount(2.0);
-
             CoreModelNode assembler = machine("Cable Assembler", 40.0, 30.0, 120, -40);
             assembler.addInput(item("gtceu:copper_single_wire", "Copper Wire", 3.0));
             assembler.addOutput(item("gtceu:copper_single_cable", "Copper Cable", 1.0));
             assembler.setMachineCount(1.0);
             assembler.isBaseNode = true;
-
             wire(fresh(page, wiremill, assembler), wiremill, assembler);
         }
-
         private void setupCh1Step4(CoreStoragePages.Page page) {
             CoreModelNode feed = machine("Acid Supply Tank", 20.0, 30.0, -240, 40);
             feed.addOutput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 10.0));
             feed.setMachineCount(1.0);
-
             CoreModelNode bath = machine("Chemical Bath", 20.0, 30.0, -20, -70);
             bath.addInput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 100.0));
             bath.addInput(item("minecraft:raw_iron", "Raw Iron", 1.0));
             bath.addOutput(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0));
             bath.addOutput(item("gtceu:purified_iron_ore", "Purified Iron", 1.0));
             bath.setMachineCount(1.0);
-
             CoreModelNode centrifuge = machine("Acid Centrifuge", 20.0, 30.0, 160, 40);
             centrifuge.addInput(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0));
             centrifuge.addOutput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 80.0));
             centrifuge.addOutput(item("gtceu:iron_dust", "Iron Dust", 1.0));
             centrifuge.setMachineCount(1.0);
-
             // The tank is left unwired: the user wires it into the loop.
             CoreModelGraph graph = fresh(page, feed, bath, centrifuge);
             wire(graph, bath, centrifuge);
             wire(graph, centrifuge, bath);
         }
-
         // --- Chapter 2: wiring ---
-
         private void setupCh2Step1(CoreStoragePages.Page page) {
             CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -240, -40);
             pump.addOutput(fluid("gtceu:water", "Water", 1000.0));
@@ -894,7 +691,6 @@ public class ClientTutorial {
             consumer.addInput(fluid("gtceu:water", "Water", 1000.0));
             wire(fresh(page, pump, consumer), pump, consumer);
         }
-
         private void setupCh2Step2(CoreStoragePages.Page page) {
             CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -200, -40);
             pump.addOutput(fluid("gtceu:water", "Water", 1000.0));
@@ -904,13 +700,11 @@ public class ClientTutorial {
             lineA.addInput(fluid("gtceu:water", "Water", 600.0));
             CoreModelNode lineB = machine("Line B (Surplus)", 20.0, 16.0, 200, 30);
             lineB.addInput(fluid("gtceu:water", "Water", 600.0));
-
             CoreModelGraph graph = fresh(page, pump, junction, lineA, lineB);
             wire(graph, pump, junction);
             wire(graph, junction, lineA);
             wire(graph, junction, lineB);
         }
-
         private void setupCh2Step3(CoreStoragePages.Page page) {
             CoreModelNode separator = machine("Air Separator", 20.0, 30.0, -160, -40);
             separator.addInput(fluid("gtceu:air", "Air", 200.0));
@@ -920,7 +714,6 @@ public class ClientTutorial {
             consumer.addInput(fluid("gtceu:nitrogen", "Nitrogen", 150.0));
             wire(fresh(page, separator, consumer), separator, consumer);
         }
-
         private void setupCh2Step4(CoreStoragePages.Page page) {
             CoreModelNode extruder = machine("Plate Extruder", 20.0, 30.0, 0, -40);
             CoreModelRecipe.Stack ingot = item("minecraft:iron_ingot", "Iron Ingot", 1.0);
@@ -930,9 +723,7 @@ public class ClientTutorial {
             extruder.addOutput(item("gtceu:iron_plate", "Plate", 1.0));
             fresh(page, extruder);
         }
-
         // --- Chapter 3: packaging ---
-
         private void setupCh3Step1(CoreStoragePages.Page page) {
             ResourceLocation icon = ResourceLocation.tryParse("gtceu:lv_cutter");
             CoreModelNode[] cutters = new CoreModelNode[3];
@@ -944,18 +735,15 @@ public class ClientTutorial {
             }
             fresh(page, cutters);
         }
-
         private void setupCh3Step2(CoreStoragePages.Page page) {
             if (!page.graph.getFrames().isEmpty()) return;
             CoreModelNode a = machine("Module Step A", 20.0, 30.0, -120, -40);
             CoreModelNode b = machine("Module Step B", 20.0, 30.0, 120, -40);
             fresh(page, a, b).addFrame(CoreModelBox.createFromNodes("Factory Block", List.of(a, b), CoreModelBox.COLOR_BLUE));
         }
-
         private void setupCh3Step3(CoreStoragePages.Page page) {
             page.graph.clear();
-            CoreStoragePages.Page subPage = CoreStorage.getInstance().pageManager.getPages().stream()
-                    .filter(p -> p.isModuleSubPage() && page.id.equals(p.parentPageId)).findFirst().orElse(null);
+            CoreStoragePages.Page subPage = CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> p.isModuleSubPage() && page.id.equals(p.parentPageId)).findFirst().orElse(null);
             if (subPage == null) {
                 subPage = CoreStorage.getInstance().pageManager.addPage("Sub Module Page");
                 subPage.setPageType(CoreStorage.PageType.MODULE);
@@ -963,7 +751,6 @@ public class ClientTutorial {
             } else { subPage.graph.clear(); }
             subPage.graph.addNode(machine("Sub Inner A", 20.0, 30.0, -100, -30));
             subPage.graph.addNode(machine("Sub Inner B", 20.0, 30.0, 100, -30));
-
             CoreModelNode moduleNode = machine("Compound Module Card", 20.0, 30.0, 0, 0);
             moduleNode.setModule(true);
             moduleNode.setSubPageId(subPage.id);
@@ -971,7 +758,6 @@ public class ClientTutorial {
             subPage.setParentModuleNodeId(moduleNode.id);
             page.graph.addNode(moduleNode);
         }
-
         private void setupCh3Step4(CoreStoragePages.Page page) {
             CoreModelNode furnace = CoreModelNode.create(ResourceLocation.tryParse("gtceu:electric_blast_furnace"), "Electric Blast Furnace", 200.0, 120.0, CoreModelTypes.Voltage.LV);
             furnace.setMultiblock(true);
@@ -979,15 +765,12 @@ public class ClientTutorial {
             furnace.setPos(0, -40);
             fresh(page, furnace);
         }
-
         // --- Chapter 4: workspace ---
-
         private void setupCh4Step1(CoreStoragePages.Page page) {
             page.graph.clear();
             page.defaultVoltageTier = CoreModelTypes.Voltage.LV;
             page.graph.addNode(machine("LV Wiremill", 20.0, 30.0, 0, -40));
         }
-
         private void setupCh4Step3(CoreStoragePages.Page page) {
             CoreModelNode gen = machine("Page A Generator", 20.0, 100.0, 0, -40);
             gen.addOutput(fluid("gtceu:steam", "Steam", 500.0));
