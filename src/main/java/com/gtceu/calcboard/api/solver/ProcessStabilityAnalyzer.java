@@ -389,22 +389,6 @@ public final class ProcessStabilityAnalyzer {
         return false;
     }
 
-    public static boolean hasSccExternalFeed(FlowGraph graph, Set<String> sccNodeIds) {
-        if (graph == null || sccNodeIds == null || sccNodeIds.isEmpty()) return false;
-        for (String nodeId : sccNodeIds) {
-            RecipeNode node = graph.findNodeById(nodeId);
-            if (node == null || node.isReroute()) continue;
-            for (int inIdx = 0; inIdx < node.getInputs().size(); inIdx++) {
-                Set<RecipeNode> feeders = new HashSet<>();
-                FlowGraphTopologyAnalyzer.collectFeedingProducers(graph, nodeId, inIdx, feeders);
-                if (feeders.stream().anyMatch(f -> !sccNodeIds.contains(f.getId()))) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     private static int countPortOutDegree(FlowGraph graph, String srcId, int outIdx) {
         int count = 0;
         for (FlowGraph.ConnectionEdge edge : graph.getConnections()) {

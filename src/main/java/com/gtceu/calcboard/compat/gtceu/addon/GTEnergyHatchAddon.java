@@ -57,40 +57,20 @@ public class GTEnergyHatchAddon extends MachineAddon {
         return amperage;
     }
 
-    public void setAmperage(int amperage) {
-        this.amperage = Math.max(1, amperage);
-    }
-
     public boolean isLaser() {
         return isLaser;
-    }
-
-    public void setLaser(boolean laser) {
-        isLaser = laser;
     }
 
     public boolean isSubstation() {
         return isSubstation;
     }
 
-    public void setSubstation(boolean substation) {
-        isSubstation = substation;
-    }
-
     public boolean isDualLowerTier() {
         return isDualLowerTier;
     }
 
-    public void setDualLowerTier(boolean dualLowerTier) {
-        isDualLowerTier = dualLowerTier;
-    }
-
     public boolean isDynamo() {
         return isDynamo;
-    }
-
-    public void setDynamo(boolean dynamo) {
-        isDynamo = dynamo;
     }
 
     @Override

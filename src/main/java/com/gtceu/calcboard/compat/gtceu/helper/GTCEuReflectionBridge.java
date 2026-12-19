@@ -190,16 +190,6 @@ public final class GTCEuReflectionBridge {
         return null;
     }
 
-    public static double getTurbineBaseEnergy(Object def, GTVoltageTier tier) {
-        double defaultEnergy = tier != null ? (double) (tier.getVoltage() * 2L) : 1024.0;
-        if (def == null) return defaultEnergy;
-        Object val = invokeMethodQuietly(GET_BASE_ENERGY_METHOD, def, Object.class);
-        if (val instanceof Number num && num.doubleValue() > 0) {
-            return num.doubleValue();
-        }
-        return defaultEnergy;
-    }
-
     public record TurbineSpecs(GTVoltageTier tier, double baseEnergy) {}
 
     public static TurbineSpecs deductTurbineSpecs(Object def) {
@@ -679,7 +669,7 @@ public final class GTCEuReflectionBridge {
         return null;
     }
 
-    private static Field findField(Class<?> targetClass, String fieldName) {
+    public static Field findField(Class<?> targetClass, String fieldName) {
         if (targetClass == null || fieldName == null) return null;
         Class<?> current = targetClass;
         while (current != null && current != Object.class) {

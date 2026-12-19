@@ -42,10 +42,6 @@ public class CompositeNodeInspector implements INodeSubInspector {
         return targetWidget;
     }
 
-    public List<IInspectorSection> getSections() {
-        return sections;
-    }
-
     public List<IInspectorSection> getApplicableSections(RecipeNode node) {
         if (node == null) return List.of();
         List<IInspectorSection> applicable = new ArrayList<>();

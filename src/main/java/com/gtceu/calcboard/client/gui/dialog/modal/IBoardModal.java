@@ -63,8 +63,4 @@ public interface IBoardModal {
     default boolean closesOnOutsideClick() {
         return false;
     }
-
-    default int getZOrder() {
-        return 100;
-    }
 }

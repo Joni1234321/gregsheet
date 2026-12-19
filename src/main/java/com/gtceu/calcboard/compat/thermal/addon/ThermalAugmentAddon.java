@@ -43,17 +43,8 @@ public class ThermalAugmentAddon extends MachineAddon {
         return isUpgradeKit;
     }
 
-    public void setUpgradeKit(boolean upgradeKit) {
-        this.isUpgradeKit = upgradeKit;
-        setUpgradeTierKit(upgradeKit);
-    }
-
     public AugmentTarget getTarget() {
         return target;
-    }
-
-    public void setTarget(AugmentTarget target) {
-        this.target = target != null ? target : AugmentTarget.ALL;
     }
 
     @Override

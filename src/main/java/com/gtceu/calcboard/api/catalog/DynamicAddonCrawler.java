@@ -16,7 +16,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.lang.reflect.Field;
@@ -350,14 +349,6 @@ public class DynamicAddonCrawler {
             unique.putIfAbsent(a.getId(), a);
         }
         return new ArrayList<>(unique.values());
-    }
-
-    public static List<MachineAddon> crawlDynamicAddons() {
-        return crawlFastRegistries();
-    }
-
-    public static List<MachineAddon> crawlAllAddons() {
-        return crawlFastRegistries();
     }
 
     public static void extractItemStacks(Object obj, List<ItemStack> outputStacks) {

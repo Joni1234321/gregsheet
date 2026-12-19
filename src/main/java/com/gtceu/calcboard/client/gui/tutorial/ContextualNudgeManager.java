@@ -85,12 +85,6 @@ public class ContextualNudgeManager {
         return seenNudges.contains(nudgeId);
     }
 
-    public void markNudgeSeen(String nudgeId) {
-        if (nudgeId != null) {
-            seenNudges.add(nudgeId);
-        }
-    }
-
     public void resetSeenNudges() {
         seenNudges.clear();
         dismissActiveNudge();

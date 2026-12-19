@@ -36,10 +36,6 @@ public class InlineTextEditor {
         this.maxLength = maxLength;
     }
 
-    public void setCharFilter(Predicate<Character> charFilter) {
-        this.charFilter = charFilter != null ? charFilter : c -> true;
-    }
-
     public boolean isEditing() {
         return isEditing;
     }

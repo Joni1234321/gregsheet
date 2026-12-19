@@ -72,21 +72,6 @@ public final class RecipeViewerBridgeRegistry {
         return null;
     }
 
-    public static IRecipeViewerBridge getBridge(String viewerId) {
-        init();
-        return BRIDGE_MAP.get(viewerId);
-    }
-
-    public static boolean isAnyRecipeBakingComplete() {
-        init();
-        for (IRecipeViewerBridge b : BRIDGES) {
-            if (b.isAvailable() && b.isRecipeBakingComplete()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     public static void invalidateAllTextCaches() {
         for (IRecipeViewerBridge b : getActiveBridges()) {
             b.invalidateTextCaches();

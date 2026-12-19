@@ -27,8 +27,4 @@ public final class ParsedQuerySpecification implements RecipeSpecification {
     public int getCost() {
         return 100;
     }
-
-    public ParsedQuery getParsedQuery() {
-        return parsedQuery;
-    }
 }

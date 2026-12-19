@@ -1,5 +1,7 @@
 package com.gtceu.calcboard.client.gui.compat.gtceu;
 
+import com.gtceu.calcboard.client.gui.inspector.section.BoilerThrottleSection;
+
 import com.gtceu.calcboard.api.catalog.MachineAddon;
 import com.gtceu.calcboard.api.catalog.MultiblockDetector;
 import com.gtceu.calcboard.api.model.FlowGraph;
@@ -14,7 +16,6 @@ import com.gtceu.calcboard.api.type.SteamMode;
 import com.gtceu.calcboard.client.gui.compat.GenericModGuiHandler;
 import com.gtceu.calcboard.client.gui.render.NodeCardRenderer;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
-import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 import com.gtceu.calcboard.compat.gtceu.GTCEuProperties;
 import com.gtceu.calcboard.compat.gtceu.GTTurbineHelper;
 import com.gtceu.calcboard.compat.gtceu.handler.GTAddonCompatibilityHandler;
@@ -45,13 +46,6 @@ public class GTCEuNodeCardGuiHandler {
 
     public GTCEuNodeCardGuiHandler(GenericModGuiHandler fallbackHandler) {
         this.fallbackHandler = fallbackHandler;
-    }
-
-    public static boolean isBoiler(RecipeNode node) {
-        if (node == null) return false;
-        if (node.isLiquidBoilerRecipe()) return true;
-        var adapter = ModAdapterRegistry.getAdapterForNode(node);
-        return adapter != null && adapter.isBoilerRecipe(node);
     }
 
     public static boolean isFusionMachine(RecipeNode node) {
@@ -108,7 +102,7 @@ public class GTCEuNodeCardGuiHandler {
         }
 
         int nextRelX = 6;
-        if (isBoiler(node)) {
+        if (BoilerThrottleSection.isBoiler(node)) {
             GTBoilerTier boilerTier = GTBoilerTier.getBoilerTier(node);
             String boilerText = boilerTier.getDisplayName();
             if (boilerTier.isMultiblock() && node.getBoilerThrottle() < 100) {
@@ -299,7 +293,7 @@ public class GTCEuNodeCardGuiHandler {
     }
 
     private int calculateTierButtonEndX(RecipeNode node, int x) {
-        if (isBoiler(node)) {
+        if (BoilerThrottleSection.isBoiler(node)) {
             GTBoilerTier boilerTier = GTBoilerTier.getBoilerTier(node);
             String boilerText = boilerTier.getDisplayName();
             if (boilerTier.isMultiblock() && node.getBoilerThrottle() < 100) {

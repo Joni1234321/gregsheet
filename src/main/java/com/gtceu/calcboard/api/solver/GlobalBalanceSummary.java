@@ -72,10 +72,6 @@ public record GlobalBalanceSummary(
         return !netOutputs.isEmpty();
     }
 
-    public boolean hasBalanced() {
-        return !fullyBalanced.isEmpty();
-    }
-
     public boolean isPowerSurplus() {
         return totalGeneratedEUt >= totalConsumedEUt;
     }

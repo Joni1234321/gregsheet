@@ -12,16 +12,4 @@ public interface RecipeSpecification {
     default int getCost() {
         return 50;
     }
-
-    default RecipeSpecification and(RecipeSpecification other) {
-        return new AndSpecification(this, other);
-    }
-
-    default RecipeSpecification or(RecipeSpecification other) {
-        return new OrSpecification(this, other);
-    }
-
-    default RecipeSpecification not() {
-        return new NotSpecification(this);
-    }
 }

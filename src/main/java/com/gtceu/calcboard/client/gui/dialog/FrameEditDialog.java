@@ -360,14 +360,6 @@ public class FrameEditDialog implements IBoardModal {
         return true;
     }
 
-    public EditBox getTitleInput() {
-        return titleInput;
-    }
-
-    public EditBox getTargetCapacityInput() {
-        return targetCapacityInput;
-    }
-
     public boolean isTitleFocused() {
         return titleInput != null && titleInput.isFocused();
     }

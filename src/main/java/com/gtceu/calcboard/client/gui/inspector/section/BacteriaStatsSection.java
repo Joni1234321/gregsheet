@@ -176,7 +176,7 @@ public class BacteriaStatsSection implements IInspectorSection {
         screen.markSummaryDirty();
     }
 
-    private static void playClickSound() {
+    static void playClickSound() {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getSoundManager() != null) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));

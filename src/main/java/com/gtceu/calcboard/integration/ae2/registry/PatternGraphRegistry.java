@@ -341,10 +341,6 @@ public final class PatternGraphRegistry {
         return bindingsByPatternKey.containsKey(patternId.getKey());
     }
 
-    public Map<String, PatternBindingEntry> getAllBindings() {
-        return Collections.unmodifiableMap(bindingsByPatternKey);
-    }
-
     private Optional<BoardPage> findPageById(String pageId) {
         return BoardManager.getInstance().getPage(pageId);
     }

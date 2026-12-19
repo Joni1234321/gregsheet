@@ -398,7 +398,7 @@ public final class EmiFavoritesDockRenderer {
             }
         }
         if (preferredWs != null) {
-            return EmiRecipeConverter.formatName(preferredWs.getPath());
+            return com.gtceu.calcboard.api.util.RecipeConversionHelper.formatName(preferredWs.getPath());
         }
         return getRecipeWorkstationName(recipe);
     }

@@ -189,10 +189,6 @@ public class MachineAddon {
         return category != null ? category : AddonCategory.CUSTOM;
     }
 
-    public void setCategory(AddonCategory category) {
-        this.category = category != null ? category : AddonCategory.CUSTOM;
-    }
-
     public String getDescription() {
         if (cachedResolvedDescription != null) {
             return cachedResolvedDescription;
@@ -272,12 +268,6 @@ public class MachineAddon {
 
     public ResourceLocation getItemIcon() {
         return itemIcon;
-    }
-
-    public void setItemIcon(ResourceLocation itemIcon) {
-        this.itemIcon = itemIcon;
-        this.cachedResolvedName = null;
-        this.cachedResolvedDescription = null;
     }
 
     public ItemStack getItemStackSample() {

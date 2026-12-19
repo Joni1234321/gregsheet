@@ -439,10 +439,6 @@ public final class GTTurbineHelper {
         return getRotorHolderMaxEUt(tier, 130);
     }
 
-    public static double getRotorMaterialMaxEUt(String rotorName) {
-        return TurbineRotorHelper.getRotorStats(rotorName).durability();
-    }
-
     /**
      * Calculates the maximum generator EU/t capacity based on min(RotorHolderCap, DynamoCap).
      */

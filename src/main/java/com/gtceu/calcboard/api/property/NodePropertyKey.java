@@ -2,7 +2,6 @@ package com.gtceu.calcboard.api.property;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -126,18 +125,6 @@ public final class NodePropertyKey<T> {
                     if (val != null) tag.putString(id, val);
                 },
                 tag -> tag.contains(id, Tag.TAG_STRING) ? tag.getString(id) : defaultValue
-        );
-    }
-
-    public static NodePropertyKey<ResourceLocation> ofResourceLocation(String id, ResourceLocation defaultValue) {
-        return new NodePropertyKey<>(
-                id,
-                ResourceLocation.class,
-                defaultValue,
-                (tag, val) -> {
-                    if (val != null) tag.putString(id, val.toString());
-                },
-                tag -> tag.contains(id, Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString(id)) : defaultValue
         );
     }
 

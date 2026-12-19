@@ -85,7 +85,7 @@ public class CanvasStickyNoteRenderer {
 
         // [✦ Color]
         boolean colorHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
-        drawColorCycleButton(graphics, curBtnX, btnY, BTN_SIZE, BTN_SIZE, colorHover, color);
+        CanvasGroupFrameRenderer.drawColorCycleButton(graphics, curBtnX, btnY, BTN_SIZE, BTN_SIZE, colorHover, color);
 
         // 5. Multi-line note content
         if (note.getContent() != null && !note.getContent().isEmpty()) {
@@ -131,20 +131,13 @@ public class CanvasStickyNoteRenderer {
         }
     }
 
-    private static void drawIconButton(GuiGraphics graphics, Font font, String icon, int bx, int by, int bw, int bh, boolean hover, int textCol, int hoverBg) {
+    static void drawIconButton(GuiGraphics graphics, Font font, String icon, int bx, int by, int bw, int bh, boolean hover, int textCol, int hoverBg) {
         int bg = hover ? (hoverBg != 0 ? hoverBg : 0x66FFFFFF) : 0x33000000;
         int border = hover ? 0xFFFFFFFF : 0x55FFFFFF;
         graphics.fill(bx, by, bx + bw, by + bh, bg);
         graphics.renderOutline(bx, by, bw, bh, border);
         int textW = font.width(icon);
         graphics.drawString(font, icon, bx + (bw - textW) / 2, by + (bh - 8) / 2, textCol, false);
-    }
-
-    private static void drawColorCycleButton(GuiGraphics graphics, int bx, int by, int bw, int bh, boolean hover, int color) {
-        int border = hover ? 0xFFFFFFFF : 0x88FFFFFF;
-        graphics.fill(bx, by, bx + bw, by + bh, 0x44000000);
-        graphics.fill(bx + 2, by + 2, bx + bw - 2, by + bh - 2, color);
-        graphics.renderOutline(bx, by, bw, bh, border);
     }
 
     private static void drawResizeGrip(GuiGraphics graphics, int gx, int gy, int col) {

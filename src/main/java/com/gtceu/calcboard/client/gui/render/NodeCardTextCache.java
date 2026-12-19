@@ -103,10 +103,6 @@ public class NodeCardTextCache {
         return rightPortTexts;
     }
 
-    public List<NodeBadge> getBadges() {
-        return badges;
-    }
-
     public List<Row2Button> getRow2Buttons() {
         return row2Buttons;
     }

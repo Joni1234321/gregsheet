@@ -2,12 +2,6 @@ package com.gtceu.calcboard.client.gui.interaction;
 
 import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
-import com.gtceu.calcboard.client.gui.BoardScreen;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 
 /**
  * Handles the contextual Quick Add Marker (+) triggered by empty-space double clicks
@@ -19,9 +13,6 @@ public class CanvasQuickAddMarkerHandler {
     private double quickAddMarkerCanvasX = 0;
     private double quickAddMarkerCanvasY = 0;
     private long quickAddMarkerTime = 0;
-    private long lastEmptyClickTime = 0;
-    private double lastEmptyClickCanvasX = 0;
-    private double lastEmptyClickCanvasY = 0;
     private long lastMarkerHoverTime = 0;
 
     // Quick Add Contextual Wire Binding
@@ -115,19 +106,5 @@ public class CanvasQuickAddMarkerHandler {
         this.quickAddWireIsInput = isInput;
         this.quickAddWireStack = stack;
         this.quickAddWireShiftAutoRatio = shiftAutoRatio;
-    }
-
-    public boolean handleEmptyCanvasClick(double canvasX, double canvasY, BoardScreen screen) {
-        long now = System.currentTimeMillis();
-        if (now - lastEmptyClickTime < 350 && Math.hypot(canvasX - lastEmptyClickCanvasX, canvasY - lastEmptyClickCanvasY) < 15.0) {
-            triggerContextualMarker(canvasX, canvasY, null, -1, false, null, false);
-            lastEmptyClickTime = 0;
-            return true;
-        } else {
-            lastEmptyClickTime = now;
-            lastEmptyClickCanvasX = canvasX;
-            lastEmptyClickCanvasY = canvasY;
-            return false;
-        }
     }
 }

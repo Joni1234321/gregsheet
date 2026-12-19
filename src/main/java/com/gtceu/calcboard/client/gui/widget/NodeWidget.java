@@ -170,10 +170,6 @@ public class NodeWidget {
         return countEditor;
     }
 
-    public NodeParallelEditor getParallelEditor() {
-        return parallelEditor;
-    }
-
     public NodeNameEditor getNameEditor() {
         return nameEditor;
     }
@@ -449,28 +445,6 @@ public class NodeWidget {
         return node.getOutputSlotRate(index, true);
     }
 
-    public double getNominalInputRate(int index) {
-        return node.getInputSlotRate(index, false);
-    }
-
-    public double getNominalOutputRate(int index) {
-        return node.getOutputSlotRate(index, false);
-    }
-
-    public Map<IngredientStack, Double> getCachedInputRates() {
-        if (cachedInputRates == null) {
-            cachedInputRates = node.calculateEffectiveInputRates();
-        }
-        return cachedInputRates;
-    }
-
-    public Map<IngredientStack, Double> getCachedOutputRates() {
-        if (cachedOutputRates == null) {
-            cachedOutputRates = node.calculateEffectiveOutputRates();
-        }
-        return cachedOutputRates;
-    }
-
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         NodeCardRenderer.render(this, graphics, mouseX, mouseY, partialTicks);
     }
@@ -500,14 +474,6 @@ public class NodeWidget {
         if (isAddonTrayHovered(mouseX, mouseY)) return true;
         var handler = com.gtceu.calcboard.client.gui.compat.ModGuiHandlerRegistry.getHandlerForNode(node);
         return handler.isMachineConfigHovered(this, node, mouseX, mouseY);
-    }
-
-    public boolean isRotorButtonHovered(double mouseX, double mouseY) {
-        return isMachineConfigButtonHovered(mouseX, mouseY);
-    }
-
-    public boolean isParallelButtonHovered(double mouseX, double mouseY) {
-        return isMachineConfigButtonHovered(mouseX, mouseY);
     }
 
     public boolean changeTier(int direction) {

@@ -53,10 +53,6 @@ public class ModCompatHelper {
         return isModLoaded("createaddition");
     }
 
-    public static boolean isCreateVintageImprovementsLoaded() {
-        return isModLoaded("vintageimprovements") || isModLoaded("vintage_improvements") || isModLoaded("create_vintage_improvements") || isModLoaded("vintage");
-    }
-
     public static boolean isCreateDieselGeneratorsLoaded() {
         return isModLoaded("createdieselgenerators");
     }
@@ -121,10 +117,6 @@ public class ModCompatHelper {
 
     public static boolean isBoMSupported() {
         return isRecipeViewerLoaded();
-    }
-
-    public static boolean isEnderIOLoaded() {
-        return isModLoaded("enderio");
     }
 
     public static boolean isAe2Loaded() {

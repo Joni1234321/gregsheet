@@ -1,12 +1,10 @@
 package com.gtceu.calcboard.client.gui.compat.gtceu;
 
-import com.gtceu.calcboard.api.catalog.MachineAddon;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.spi.IModAdapter;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.client.gui.dialog.MachineConfigDialog;
-import com.gtceu.calcboard.client.gui.render.BoardTooltipRenderer;
 import com.gtceu.calcboard.client.gui.util.FormatUtil;
 import com.gtceu.calcboard.compat.gtceu.GTTurbineHelper;
 import com.gtceu.calcboard.compat.gtceu.physics.GTPowerCalculator;
@@ -27,14 +25,6 @@ import java.util.Locale;
 public final class GTCEuTurbineHeaderRenderer {
 
     private GTCEuTurbineHeaderRenderer() {}
-
-    private static void showTooltip(MachineConfigDialog dialog, GuiGraphics graphics, Font font, List<Component> tooltip, int mouseX, int mouseY) {
-        if (dialog != null) {
-            dialog.setDeferredTooltip(tooltip);
-        } else {
-            BoardTooltipRenderer.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY);
-        }
-    }
 
     public static void renderTurbineDialogHeader(MachineConfigDialog dialog, GuiGraphics graphics, Font font, RecipeNode node,
                                                  int x, int y, int dialogW, int mouseX, int mouseY) {
@@ -164,13 +154,13 @@ public final class GTCEuTurbineHeaderRenderer {
                 tt.add(Component.literal("§a" + Component.translatable("gui.gtcalcboard.tooltip.pmax_fully_utilized").getString()));
                 tt.add(Component.literal(String.format(Locale.ROOT, "§7" + Component.translatable("gui.gtcalcboard.tooltip.pmax_max_cap").getString(), FormatUtil.formatCompactNumber(cap))));
             }
-            showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+            GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
         } else if ((dynamoHover || ampsHover) && isDynamoBottleneck) {
             List<Component> tt = new ArrayList<>();
             double holderCap = GTTurbineHelper.getRotorHolderCapacity(node);
             double dynamoCap = GTTurbineHelper.getDynamoMaxCapacity(node);
             tt.add(Component.literal(String.format(Locale.ROOT, "§c" + Component.translatable("gui.gtcalcboard.tooltip.pmax_dynamo_bottleneck_hatch").getString(), FormatUtil.formatCompactNumber(dynamoCap), FormatUtil.formatCompactNumber(holderCap))));
-            showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+            GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
         } else if (rotorInfoHover) {
             List<Component> tt = new ArrayList<>();
             tt.add(Component.literal("§6~ §f" + rName));
@@ -182,12 +172,12 @@ public final class GTCEuTurbineHeaderRenderer {
             if (GTTurbineHelper.hasRotorAddon(node)) {
                 appendRotorLifespanTooltip(tt, node);
             }
-            showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+            GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
         } else if (boostHover && supportsBoost && adapter != null) {
             List<Component> tt = new ArrayList<>();
             adapter.buildBoosterTooltip(node, tt);
             if (!tt.isEmpty()) {
-                showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+                GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
             }
         }
     }

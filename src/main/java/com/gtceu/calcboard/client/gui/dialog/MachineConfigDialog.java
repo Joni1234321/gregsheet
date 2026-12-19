@@ -103,30 +103,6 @@ public class MachineConfigDialog implements IBoardModal {
         return parent;
     }
 
-    public ActiveAddonsView getActiveAddonsView() {
-        return activeAddonsView;
-    }
-
-    public AddonCatalogView getAddonCatalogView() {
-        return addonCatalogView;
-    }
-
-    public com.gtceu.calcboard.client.gui.compat.create.CreateBoilerConfigView getCreateBoilerConfigView() {
-        return createBoilerConfigView;
-    }
-
-    public CustomAddonBuilderView getCustomAddonBuilderView() {
-        return customAddonBuilderView;
-    }
-
-    public RecipeOverrideView getRecipeOverrideView() {
-        return recipeOverrideView;
-    }
-
-    public ThreadingHelixView getThreadingHelixView() {
-        return threadingHelixView;
-    }
-
     public boolean isCustomBuilderActive() {
         return isCustomBuilderActive;
     }
@@ -148,10 +124,6 @@ public class MachineConfigDialog implements IBoardModal {
 
     public void setDeferredTooltip(List<Component> tooltip) {
         this.deferredTooltip = tooltip;
-    }
-
-    public List<Component> getDeferredTooltip() {
-        return deferredTooltip;
     }
 
     private Runnable onCloseCallback = null;
@@ -280,14 +252,6 @@ public class MachineConfigDialog implements IBoardModal {
                 }
             } catch (NumberFormatException ignored) {}
         });
-    }
-
-    public EditBox getParallelBox() {
-        return parallelBox;
-    }
-
-    public void setParallelBox(EditBox parallelBox) {
-        this.parallelBox = parallelBox;
     }
 
     public static void syncThreadingAddons(RecipeNode node) {

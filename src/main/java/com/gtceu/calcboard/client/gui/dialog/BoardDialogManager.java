@@ -451,10 +451,7 @@ public class BoardDialogManager {
     public AutoConnectFilterDialog getAutoConnectDialog() { return autoConnectDialog; }
     public PatternBindingDialog getPatternBindingDialog() { return patternBindingDialog; }
     public JunctionSupplyDialog getJunctionSupplyDialog() { return junctionSupplyDialog; }
-    public TargetOutputRateDialog getTargetOutputRateDialog() { return targetOutputRateDialog; }
     public PageSettingsDialog getPageSettingsDialog() { return pageSettingsDialog; }
-
-    public TutorialLauncherDialog getTutorialLauncherDialog() { return tutorialLauncherDialog; }
 
     public void openTutorialLauncher() {
         tutorialLauncherDialog.open();
@@ -482,10 +479,6 @@ public class BoardDialogManager {
         }
         batchRunDialog.open(preselected, isInput);
         modalStack.push(batchRunDialog);
-    }
-
-    public CrossPageSourceSearchDialog getCrossPageSourceSearchDialog() {
-        return crossPageSourceSearchDialog;
     }
 
     public void openCrossPageSourceSearchDialog(RecipeNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {

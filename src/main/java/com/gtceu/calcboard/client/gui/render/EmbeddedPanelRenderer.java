@@ -145,34 +145,34 @@ public final class EmbeddedPanelRenderer {
         int curBtnX = x + w - BTN_SIZE - 5;
 
         boolean delHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
-        drawIconButton(graphics, font, "✕", curBtnX, btnY, BTN_SIZE, BTN_SIZE, delHover, 0xFFFF5555, 0x55FF0000);
+        CanvasStickyNoteRenderer.drawIconButton(graphics, font, "✕", curBtnX, btnY, BTN_SIZE, BTN_SIZE, delHover, 0xFFFF5555, 0x55FF0000);
         curBtnX -= (BTN_SIZE + BTN_SPACING);
 
         boolean foldHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
-        drawIconButton(graphics, font, "⤡", curBtnX, btnY, BTN_SIZE, BTN_SIZE, foldHover, 0xFF38BDF8, 0x550284C7);
+        CanvasStickyNoteRenderer.drawIconButton(graphics, font, "⤡", curBtnX, btnY, BTN_SIZE, BTN_SIZE, foldHover, 0xFF38BDF8, 0x550284C7);
         curBtnX -= (BTN_SIZE + BTN_SPACING);
 
         boolean expandHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
-        drawIconButton(graphics, font, "⛶", curBtnX, btnY, BTN_SIZE, BTN_SIZE, expandHover, 0xFF4ADE80, 0x5516A34A);
+        CanvasStickyNoteRenderer.drawIconButton(graphics, font, "⛶", curBtnX, btnY, BTN_SIZE, BTN_SIZE, expandHover, 0xFF4ADE80, 0x5516A34A);
         curBtnX -= (BTN_SIZE + BTN_SPACING);
 
         boolean flipHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
         String flipIcon = frame.isFlipped() ? "⬅" : "➔";
-        drawIconButton(graphics, font, flipIcon, curBtnX, btnY, BTN_SIZE, BTN_SIZE, flipHover, 0xFF38BDF8, 0x550284C7);
+        CanvasStickyNoteRenderer.drawIconButton(graphics, font, flipIcon, curBtnX, btnY, BTN_SIZE, BTN_SIZE, flipHover, 0xFF38BDF8, 0x550284C7);
         curBtnX -= (BTN_SIZE + BTN_SPACING);
 
         boolean colorHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
-        drawColorCycleButton(graphics, curBtnX, btnY, BTN_SIZE, BTN_SIZE, colorHover, color);
+        CanvasGroupFrameRenderer.drawColorCycleButton(graphics, curBtnX, btnY, BTN_SIZE, BTN_SIZE, colorHover, color);
         curBtnX -= (BTN_SIZE + BTN_SPACING);
 
         boolean cfgHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
         int cfgColor = hasWarning ? 0xFFFF5555 : 0xFFFCD34D;
         int cfgHoverBg = hasWarning ? 0x77FF0000 : 0x55F59E0B;
-        drawIconButton(graphics, font, "⚙", curBtnX, btnY, BTN_SIZE, BTN_SIZE, cfgHover, cfgColor, cfgHoverBg);
+        CanvasStickyNoteRenderer.drawIconButton(graphics, font, "⚙", curBtnX, btnY, BTN_SIZE, BTN_SIZE, cfgHover, cfgColor, cfgHoverBg);
         curBtnX -= (BTN_SIZE + BTN_SPACING);
 
         boolean ratioHover = isMouseOver(mouseX, mouseY, curBtnX, btnY, BTN_SIZE, BTN_SIZE);
-        drawIconButton(graphics, font, "⚖", curBtnX, btnY, BTN_SIZE, BTN_SIZE, ratioHover, 0xFF60A5FA, 0x553B82F6);
+        CanvasStickyNoteRenderer.drawIconButton(graphics, font, "⚖", curBtnX, btnY, BTN_SIZE, BTN_SIZE, ratioHover, 0xFF60A5FA, 0x553B82F6);
     }
 
     private static void renderSummaryBar(
@@ -223,7 +223,7 @@ public final class EmbeddedPanelRenderer {
         int syncBtnW = 16;
         int syncBtnH = 14;
         boolean syncHover = isMouseOver(mouseX, mouseY, syncBtnX, y + 3, syncBtnW, syncBtnH);
-        drawIconButton(graphics, font, "⚡", syncBtnX, y + 3, syncBtnW, syncBtnH, syncHover, 0xFF38BDF8, 0x550284C7);
+        CanvasStickyNoteRenderer.drawIconButton(graphics, font, "⚡", syncBtnX, y + 3, syncBtnW, syncBtnH, syncHover, 0xFF38BDF8, 0x550284C7);
 
         double eut = frame.computeSharedTotalEUt(graph);
         String eutStr = String.format(Locale.ROOT, "%.1f EU/t", eut);
@@ -420,22 +420,6 @@ public final class EmbeddedPanelRenderer {
 
     private static boolean isMouseOver(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
-    }
-
-    private static void drawIconButton(GuiGraphics graphics, Font font, String icon, int bx, int by, int bw, int bh, boolean hover, int textCol, int hoverBg) {
-        int bg = hover ? (hoverBg != 0 ? hoverBg : 0x66FFFFFF) : 0x33000000;
-        int border = hover ? 0xFFFFFFFF : 0x55FFFFFF;
-        graphics.fill(bx, by, bx + bw, by + bh, bg);
-        graphics.renderOutline(bx, by, bw, bh, border);
-        int textW = font.width(icon);
-        graphics.drawString(font, icon, bx + (bw - textW) / 2, by + (bh - 8) / 2, textCol, false);
-    }
-
-    private static void drawColorCycleButton(GuiGraphics graphics, int bx, int by, int bw, int bh, boolean hover, int color) {
-        int border = hover ? 0xFFFFFFFF : 0x88FFFFFF;
-        graphics.fill(bx, by, bx + bw, by + bh, 0x44000000);
-        graphics.fill(bx + 2, by + 2, bx + bw - 2, by + bh - 2, color);
-        graphics.renderOutline(bx, by, bw, bh, border);
     }
 
     private static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, double mouseX, double mouseY, int textCol) {

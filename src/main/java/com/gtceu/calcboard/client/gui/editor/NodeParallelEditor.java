@@ -1,7 +1,6 @@
 package com.gtceu.calcboard.client.gui.editor;
 
 import com.gtceu.calcboard.api.history.BoardCommand;
-import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -88,28 +87,6 @@ public class NodeParallelEditor {
 
     public void onDrag(net.minecraft.client.gui.Font font, double mouseX, double textStartX) {
         editor.onDrag(font, mouseX - textStartX);
-    }
-
-    public void stepParallel(int direction, boolean fineStep) {
-        int cur = widget.getNode().getParallel();
-        int next;
-        if (fineStep) {
-            next = Math.max(1, Math.min(65536, cur + direction));
-        } else {
-            next = direction > 0 ? Math.min(65536, cur * 2) : Math.max(1, cur / 2);
-        }
-        applyParallelChange(cur, next, false);
-        widget.invalidateCache();
-    }
-
-    public void setMaxParallel() {
-        var node = widget.getNode();
-        if (node == null) return;
-        var adapter = ModAdapterRegistry.getAdapterForNode(node);
-        int maxPar = adapter != null ? adapter.getMaxParallelCapacity(node) : 1;
-        if (maxPar >= 1) {
-            applyParallelChange(node.getParallel(), maxPar, true);
-        }
     }
 
     private void applyParallelChange(int oldVal, int newVal, boolean recordHistory) {

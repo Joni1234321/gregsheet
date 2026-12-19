@@ -20,10 +20,6 @@ public final class ClientCraftingEtaHolder {
         return currentResult != null ? currentResult : Ae2PlanEvaluationResult.EMPTY;
     }
 
-    public void setCurrentResult(Ae2PlanEvaluationResult result) {
-        this.currentResult = result != null ? result : Ae2PlanEvaluationResult.EMPTY;
-    }
-
     public void clear() {
         this.currentResult = Ae2PlanEvaluationResult.EMPTY;
     }

@@ -64,10 +64,6 @@ public class MCFModuleSlot {
         this.oxidizerBoosted = oxidizerBoosted;
     }
 
-    public double getFuelRecipeEUt() {
-        return fuel != null ? fuel.getRecipeEUt() : 160.0;
-    }
-
     public JsonObject toJson() {
         JsonObject json = new JsonObject();
         json.addProperty("slot", slotIndex);

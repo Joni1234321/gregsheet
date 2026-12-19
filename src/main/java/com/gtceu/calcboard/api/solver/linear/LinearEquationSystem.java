@@ -2,7 +2,6 @@ package com.gtceu.calcboard.api.solver.linear;
 
 import com.gtceu.calcboard.api.model.CanvasGroupFrame;
 import com.gtceu.calcboard.api.model.FlowGraph;
-import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
 
 import java.util.*;
@@ -94,10 +93,6 @@ public final class LinearEquationSystem {
         return variableNodeIds.size();
     }
 
-    public int getEquationCount() {
-        return equationsA.size();
-    }
-
     public void addConservationEquation(String resourceLabel, Map<String, Double> coefficients, double constant) {
         if (coefficients == null || coefficients.isEmpty()) return;
         double[] row = new double[variableNodeIds.size()];
@@ -174,10 +169,6 @@ public final class LinearEquationSystem {
             return equationLabels.get(index);
         }
         return "unknown";
-    }
-
-    public Integer getNodeIndex(String nodeId) {
-        return nodeIndexMap.get(nodeId);
     }
 
     public String getNodeId(int index) {

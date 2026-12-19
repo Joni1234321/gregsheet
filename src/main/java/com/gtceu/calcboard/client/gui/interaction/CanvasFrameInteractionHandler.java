@@ -43,14 +43,6 @@ public class CanvasFrameInteractionHandler {
     private double dragStartMouseCanvasX, dragStartMouseCanvasY;
     private CanvasGroupFrame lastClickedFrame = null;
 
-    public CanvasGroupFrame getDraggingFrame() {
-        return draggingFrame;
-    }
-
-    public CanvasGroupFrame getResizingFrame() {
-        return resizingFrame;
-    }
-
     public boolean isInteracting() {
         return draggingFrame != null || resizingFrame != null;
     }

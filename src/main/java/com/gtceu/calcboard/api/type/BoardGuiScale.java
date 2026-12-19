@@ -19,10 +19,6 @@ public enum BoardGuiScale {
         this.translationKey = translationKey;
     }
 
-    public int getScaleFactor() {
-        return scaleFactor;
-    }
-
     public String getTranslationKey() {
         return translationKey;
     }

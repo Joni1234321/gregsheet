@@ -692,10 +692,6 @@ public class RecipeNode {
         properties.set(NodeProperties.TARGET_BATCH_TIME_SEC, Math.max(0.0, seconds));
     }
 
-    public boolean isOutputPort() {
-        return properties.get(NodeProperties.IS_OUTPUT_PORT);
-    }
-
     public void setOutputPort(boolean isOutput) {
         properties.set(NodeProperties.IS_OUTPUT_PORT, isOutput);
     }
@@ -1179,10 +1175,6 @@ public class RecipeNode {
         markOverclockDirty();
     }
 
-    public boolean isPortsDirty() {
-        return portsDirty;
-    }
-
     public void ensurePortsProjected() {
         if (!portsDirty && projectedInputs != null) {
             return;
@@ -1405,7 +1397,6 @@ public class RecipeNode {
         return icon != null && com.gtceu.calcboard.api.catalog.MultiblockDetector.isThreadingMultiblock(icon);
     }
     public boolean hasThreading() { return ModAdapterRegistry.getAdapterForNode(this).hasThreading(this); }
-    public boolean isThreadingActive() { return hasThreading(); }
     public void setThreadingActive(boolean active) { ModAdapterRegistry.getAdapterForNode(this).setThreadingActive(this, active); }
 
     public int getRequiredReflectorTier() {

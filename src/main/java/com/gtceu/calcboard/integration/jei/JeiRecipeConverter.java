@@ -451,7 +451,7 @@ public class JeiRecipeConverter {
         }
     }
 
-    private static ItemStack extractCatalystItemStack(Object cat) {
+    static ItemStack extractCatalystItemStack(Object cat) {
         if (cat instanceof mezz.jei.api.ingredients.ITypedIngredient<?> typed) {
             ItemStack is = typed.getItemStack().orElse(ItemStack.EMPTY);
             if (!is.isEmpty()) return is;

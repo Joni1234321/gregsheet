@@ -1,9 +1,6 @@
 package com.gtceu.calcboard.api.catalog;
 
 import com.gtceu.calcboard.api.event.CatalogLifecycleEvent;
-import com.gtceu.calcboard.api.model.RecipeNode;
-import com.gtceu.calcboard.api.spi.IModAdapter;
-import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 
 import net.minecraft.Util;
 import java.util.ArrayList;
@@ -61,14 +58,6 @@ public class MachineAddonCatalog {
 
     public double getExhaustiveProgress() {
         return exhaustiveProgress;
-    }
-
-    public LoadingProgress getProgress() {
-        return currentProgress;
-    }
-
-    public void setProgress(int currentPhase, int totalPhases, String phaseKey, String detail) {
-        this.currentProgress = new LoadingProgress(currentPhase, totalPhases, phaseKey, detail != null ? detail : "");
     }
 
     public void markDirty() {
@@ -249,27 +238,6 @@ public class MachineAddonCatalog {
             customAddons.add(customAddon);
             allAddons.add(customAddon);
         }
-    }
-
-    /**
-     * Recommends the best matching addons based on the target RecipeNode.
-     * Categorizes accurately between Thermal Expansion machines/dynamos, GregTech Turbines,
-     * and GregTech Multiblock/Standard processing machines.
-     */
-    public List<MachineAddon> getRecommendedAddons(RecipeNode node) {
-        List<MachineAddon> rec = new ArrayList<>();
-        if (node == null) return rec;
-
-        IModAdapter adapter = ModAdapterRegistry.getAdapterForNode(node);
-        List<MachineAddon> all = getAllAddons();
-
-        for (MachineAddon addon : all) {
-            if (adapter.isAddonCompatible(node, addon)) {
-                rec.add(addon);
-            }
-        }
-
-        return rec;
     }
 }
 

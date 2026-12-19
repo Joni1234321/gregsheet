@@ -1,5 +1,7 @@
 package com.gtceu.calcboard.compat.start;
 
+import com.gtceu.calcboard.compat.gtceu.helper.GTCEuReflectionBridge;
+
 import com.gtceu.calcboard.api.catalog.MultiblockDetector;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import net.minecraft.resources.ResourceLocation;
@@ -157,7 +159,7 @@ public final class StarTReflectionBridge {
                 Object id = mGetId.invoke(modifier);
                 if (id != null) return id.toString().toUpperCase(Locale.ROOT);
             }
-            Field idField = findField(modifier.getClass(), "id");
+            Field idField = GTCEuReflectionBridge.findField(modifier.getClass(), "id");
             if (idField != null) {
                 idField.setAccessible(true);
                 Object id = idField.get(modifier);
@@ -186,7 +188,7 @@ public final class StarTReflectionBridge {
     private static ResourceLocation extractResourceLocation(Object obj) {
         if (obj instanceof ResourceLocation rl) return rl;
         try {
-            Field regNameField = findField(obj.getClass(), "registryName");
+            Field regNameField = GTCEuReflectionBridge.findField(obj.getClass(), "registryName");
             if (regNameField != null) {
                 regNameField.setAccessible(true);
                 Object id = regNameField.get(obj);
@@ -243,18 +245,4 @@ public final class StarTReflectionBridge {
         return null;
     }
 
-    private static Field findField(Class<?> targetClass, String fieldName) {
-        if (targetClass == null || fieldName == null) return null;
-        Class<?> current = targetClass;
-        while (current != null && current != Object.class) {
-            try {
-                Field f = current.getDeclaredField(fieldName);
-                f.setAccessible(true);
-                return f;
-            } catch (NoSuchFieldException e) {
-                current = current.getSuperclass();
-            }
-        }
-        return null;
-    }
 }

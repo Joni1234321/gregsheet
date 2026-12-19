@@ -108,8 +108,4 @@ public class NodeTargetBatchEditor {
     public void onDrag(net.minecraft.client.gui.Font font, double mouseX, double textStartX) {
         editor.onDrag(font, mouseX - textStartX);
     }
-
-    public static String formatAmount(double amount) {
-        return FormatUtil.formatCleanNumber(amount);
-    }
 }

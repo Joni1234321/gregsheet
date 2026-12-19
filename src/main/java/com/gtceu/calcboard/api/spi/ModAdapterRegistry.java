@@ -181,17 +181,6 @@ public class ModAdapterRegistry {
         return adapter.getExtension(extensionClass);
     }
 
-    public static <T extends IModExtension> List<T> getAllExtensions(Class<T> extensionClass) {
-        init();
-        List<T> result = new ArrayList<>();
-        for (IModAdapter adapter : ADAPTERS) {
-            if (adapter.isLoaded()) {
-                adapter.getExtension(extensionClass).ifPresent(result::add);
-            }
-        }
-        return Collections.unmodifiableList(result);
-    }
-
     public static void accumulateStructureSlots(ResourceLocation itemId, PartCategory category, int amount, MultiblockStructureCatalog.StructureSlotCounts slots) {
         init();
         for (IModAdapter a : ADAPTERS) {

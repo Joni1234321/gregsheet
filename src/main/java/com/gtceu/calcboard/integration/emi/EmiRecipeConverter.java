@@ -38,7 +38,7 @@ public class EmiRecipeConverter {
         if (recipe.getCategory() != null && recipe.getCategory().getId() != null) {
             String catPath = recipe.getCategory().getId().getPath();
             if (!catPath.equals("default") && !catPath.isEmpty()) {
-                catName = formatName(catPath);
+                catName = RecipeConversionHelper.formatName(catPath);
             }
         }
 
@@ -56,7 +56,7 @@ public class EmiRecipeConverter {
 
         String name;
         if (preferredWorkstation != null) {
-            String wsName = formatName(preferredWorkstation.getPath());
+            String wsName = RecipeConversionHelper.formatName(preferredWorkstation.getPath());
             if (inputItemName != null && !inputItemName.isEmpty()) {
                 name = wsName + " (" + inputItemName + ")";
             } else {
@@ -69,7 +69,7 @@ public class EmiRecipeConverter {
                 name = catName;
             }
         } else if (!isHash && !rawIdPath.isEmpty()) {
-            name = formatName(rawIdPath);
+            name = RecipeConversionHelper.formatName(rawIdPath);
         } else if (inputItemName != null && !inputItemName.isEmpty()) {
             name = inputItemName + " Recipe";
         } else {
@@ -582,18 +582,6 @@ public class EmiRecipeConverter {
 
     private static List<SlotChance> extractSlotChances(EmiRecipe recipe, boolean isInput) {
         return EmiSlotChanceExtractor.extractSlotChances(recipe, isInput);
-    }
-
-    public static String formatName(String raw) {
-        if (raw == null || raw.isEmpty()) return "Unknown Machine";
-        String[] parts = raw.split("[_\\-.]");
-        StringBuilder sb = new StringBuilder();
-        for (String part : parts) {
-            if (!part.isEmpty()) {
-                sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1)).append(" ");
-            }
-        }
-        return sb.toString().trim();
     }
 
     public static Object unwrapBackingRecipe(EmiRecipe recipe) {

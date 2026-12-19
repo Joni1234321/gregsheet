@@ -87,10 +87,6 @@ public class CanvasInteractionContext {
         return screen;
     }
 
-    public CanvasInteractionHandler getInteractionHandler() {
-        return interactionHandler;
-    }
-
     public CanvasPanZoomHandler getPanZoomHandler() {
         return panZoomHandler;
     }

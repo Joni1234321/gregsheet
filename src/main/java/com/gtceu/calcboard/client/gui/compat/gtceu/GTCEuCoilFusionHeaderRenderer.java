@@ -6,10 +6,8 @@ import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.client.gui.dialog.MachineConfigDialog;
-import com.gtceu.calcboard.client.gui.render.BoardTooltipRenderer;
 import com.gtceu.calcboard.client.gui.util.BoardScissorHelper;
 import com.gtceu.calcboard.client.gui.util.FormatUtil;
-import com.gtceu.calcboard.compat.gtceu.GTCEuModAdapter;
 import com.gtceu.calcboard.compat.gtceu.GTCEuProperties;
 import com.gtceu.calcboard.compat.gtceu.addon.GTCoilAddon;
 import com.gtceu.calcboard.compat.gtceu.helper.CoilHelper;
@@ -34,14 +32,6 @@ import java.util.Locale;
 public final class GTCEuCoilFusionHeaderRenderer {
 
     private GTCEuCoilFusionHeaderRenderer() {}
-
-    private static void showTooltip(MachineConfigDialog dialog, GuiGraphics graphics, Font font, List<Component> tooltip, int mouseX, int mouseY) {
-        if (dialog != null) {
-            dialog.setDeferredTooltip(tooltip);
-        } else {
-            BoardTooltipRenderer.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY);
-        }
-    }
 
     public static void renderFusionReflectorHeader(
             MachineConfigDialog dialog, GuiGraphics graphics, Font font, RecipeNode node,
@@ -212,7 +202,7 @@ public final class GTCEuCoilFusionHeaderRenderer {
             } else {
                 tt.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.action.click_to_select")));
             }
-            showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+            GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
         } else if (hoveredReflectorTier >= 0) {
             List<Component> tt = new ArrayList<>();
             if (hoveredReflectorTier == 0) {
@@ -228,7 +218,7 @@ public final class GTCEuCoilFusionHeaderRenderer {
             } else {
                 tt.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.action.click_to_equip")));
             }
-            showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+            GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
         }
     }
 
@@ -416,7 +406,7 @@ public final class GTCEuCoilFusionHeaderRenderer {
             } else {
                 tt.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.action.click_to_select")));
             }
-            showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+            GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
         } else if (hoveredCoil != null) {
             List<Component> tt = new ArrayList<>();
             tt.add(Component.literal("§6♨ " + hoveredCoil.getName()));
@@ -430,7 +420,7 @@ public final class GTCEuCoilFusionHeaderRenderer {
             } else {
                 tt.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.action.click_to_equip")));
             }
-            showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
+            GTCEuHardwareStatusRenderer.showTooltip(dialog, graphics, font, tt, mouseX, mouseY);
         }
     }
 

@@ -121,7 +121,6 @@ public class EmiFavoritesDockImpl implements IFavoritesDockHandler {
     int getActivePreviewRowY() { return activePreviewRowY; }
     void setActivePreviewRowY(int activePreviewRowY) { this.activePreviewRowY = activePreviewRowY; }
 
-    EmiRecipe getHoveredFlyoutRecipe() { return hoveredFlyoutRecipe; }
     void setHoveredFlyoutRecipe(EmiRecipe hoveredFlyoutRecipe) { this.hoveredFlyoutRecipe = hoveredFlyoutRecipe; }
 
     boolean isDraggingScrollBar() { return isDraggingScrollBar; }

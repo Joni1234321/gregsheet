@@ -1,7 +1,6 @@
 package com.gtceu.calcboard.client.gui.tutorial;
 
 import com.gtceu.calcboard.client.gui.BoardScreen;
-import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -216,16 +215,6 @@ public class TutorialOverlay {
         int prevBtnW,
         int prevBtnH
     ) {}
-
-    private static NodeWidget findWidget(BoardScreen screen, String nodeId) {
-        if (nodeId == null || screen == null) return null;
-        for (NodeWidget w : screen.getNodeWidgets()) {
-            if (w.getNode().getId().equals(nodeId)) {
-                return w;
-            }
-        }
-        return null;
-    }
 
     private static void drawTutorialBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textColor, boolean highlighted) {
         boolean hover = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;

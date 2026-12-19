@@ -201,10 +201,6 @@ public final class StarTHellForgeHelper {
         return machineId != null && HELLFORGE_MACHINES.contains(machineId);
     }
 
-    public static boolean isBoostedHellForgeMachine(ResourceLocation machineId) {
-        return machineId != null && BOOSTED_HELLFORGE_MACHINES.contains(machineId);
-    }
-
     public static boolean isHellForge(RecipeNode node) {
         if (node == null) return false;
         if (isHellForgeCategory(node.getRecipeCategoryId())) return true;

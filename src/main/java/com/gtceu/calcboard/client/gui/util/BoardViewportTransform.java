@@ -49,10 +49,6 @@ public class BoardViewportTransform {
         return Math.abs(scaleRatio - 1.0) > 1e-4;
     }
 
-    public double getScaleRatio() {
-        return scaleRatio;
-    }
-
     public int getVirtualWidth() {
         return virtualWidth;
     }

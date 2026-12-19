@@ -90,10 +90,6 @@ public class GTCEuMachineDialogState {
         this.dragStartX = x;
     }
 
-    public double getDragStartScrollX() {
-        return dragStartScrollX;
-    }
-
     public void setDragStartScrollX(double scrollX) {
         this.dragStartScrollX = scrollX;
     }

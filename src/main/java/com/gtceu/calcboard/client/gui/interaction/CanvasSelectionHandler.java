@@ -10,7 +10,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Handles marquee / box selection of multiple canvas entities (nodes, group frames, sticky notes).
@@ -65,16 +64,6 @@ public class CanvasSelectionHandler {
 
     public void stopBoxSelection() {
         this.isBoxSelecting = false;
-    }
-
-    public void captureDragStartPositions(Set<String> selectedNodeIds, List<NodeWidget> widgets) {
-        dragStartPositions.clear();
-        if (selectedNodeIds == null || widgets == null) return;
-        for (NodeWidget w : widgets) {
-            if (selectedNodeIds.contains(w.getNode().getId())) {
-                dragStartPositions.put(w.getNode().getId(), new double[]{w.getNode().getPosX(), w.getNode().getPosY()});
-            }
-        }
     }
 
     public void finishBoxSelection(BoardScreen screen, boolean shiftOrCtrlDown) {

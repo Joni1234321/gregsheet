@@ -5,12 +5,9 @@ import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import com.gtceu.calcboard.compat.start.StarTHellForgeHelper;
 import com.gtceu.calcboard.compat.start.StarTHellForgeHelper.HeatingFluid;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 
 import java.util.Locale;
 
@@ -117,13 +114,13 @@ public class HellForgeHeatSection implements IInspectorSection {
     }
 
     private void stepTemperature(int delta) {
-        playClickSound();
+        BacteriaStatsSection.playClickSound();
         StarTHellForgeHelper.cycleTemperature(node, delta);
         notifyChanged();
     }
 
     private void resetToRequiredMinimum() {
-        playClickSound();
+        BacteriaStatsSection.playClickSound();
         int req = StarTHellForgeHelper.getRequiredTemperature(node);
         StarTHellForgeHelper.setOperatingTemperature(node, StarTHellForgeHelper.getFluidForTemperature(req).maxTempMK());
         notifyChanged();
@@ -137,13 +134,6 @@ public class HellForgeHeatSection implements IInspectorSection {
             screen.rebuildBoardWidgets();
         }
         screen.markSummaryDirty();
-    }
-
-    private static void playClickSound() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getSoundManager() != null) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        }
     }
 
     private static boolean isMouseOver(double mouseX, double mouseY, int x, int y, int w, int h) {

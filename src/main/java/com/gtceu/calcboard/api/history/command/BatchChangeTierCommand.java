@@ -87,14 +87,6 @@ public class BatchChangeTierCommand implements BoardCommand {
         return "Batch apply " + (targetTier != null ? targetTier.getName() : "tier") + " to " + newSnapshots.size() + " nodes";
     }
 
-    public List<NodeTierSnapshot> getPreviousSnapshots() {
-        return previousSnapshots;
-    }
-
-    public List<NodeTierSnapshot> getNewSnapshots() {
-        return newSnapshots;
-    }
-
     public GTVoltageTier getTargetTier() {
         return targetTier;
     }

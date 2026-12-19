@@ -152,11 +152,6 @@ public record SearchableRecipe(
         return outputIndex != null ? outputIndex : "";
     }
 
-    public boolean hasWorkstation(String token) {
-        if (token == null || token.isEmpty()) return false;
-        return workstationIndex != null && workstationIndex.contains(token.toLowerCase(Locale.ROOT));
-    }
-
     public String workstationSearchIndex() {
         return workstationIndex != null ? workstationIndex : "";
     }

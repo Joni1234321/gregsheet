@@ -4,15 +4,12 @@ import com.gtceu.calcboard.api.bom.MultiblockStructureCatalog;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.api.type.SteamMode;
-import com.gtceu.calcboard.api.util.ModCompatHelper;
 
 import com.gtceu.calcboard.api.spi.IModAdapter;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 import com.gtceu.calcboard.api.spi.viewer.RecipeViewerBridgeRegistry;
 import net.minecraft.resources.ResourceLocation;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -624,12 +621,6 @@ public class MultiblockDetector {
         }
     }
 
-    public static void registerTurbineCategory(ResourceLocation categoryId) {
-        if (categoryId != null) {
-            TURBINE_RECIPE_CATEGORIES.add(categoryId);
-        }
-    }
-
     public static boolean isCoilRecipeCategory(ResourceLocation categoryId) {
         if (categoryId == null) return false;
         if (!initialized && !initializing) {
@@ -682,10 +673,6 @@ public class MultiblockDetector {
         return TURBINE_RECIPE_CATEGORIES.contains(categoryId);
     }
 
-    public static Set<ResourceLocation> getAllCoilControllers() {
-        return java.util.Collections.unmodifiableSet(COIL_MULTIBLOCK_CONTROLLERS);
-    }
-
     public static Set<ResourceLocation> getAllCoilCategories() {
         return java.util.Collections.unmodifiableSet(COIL_RECIPE_CATEGORIES);
     }
@@ -696,10 +683,6 @@ public class MultiblockDetector {
 
     public static Set<ResourceLocation> getAllTurbineCategories() {
         return java.util.Collections.unmodifiableSet(TURBINE_RECIPE_CATEGORIES);
-    }
-
-    public static Set<ResourceLocation> getAllMultiblockControllers() {
-        return java.util.Collections.unmodifiableSet(MULTIBLOCK_RECIPE_CONTROLLERS);
     }
 
     public static int getMaxHelixCount(ResourceLocation id) {

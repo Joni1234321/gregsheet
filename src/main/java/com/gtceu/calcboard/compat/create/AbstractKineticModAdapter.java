@@ -52,11 +52,6 @@ public abstract class AbstractKineticModAdapter implements IModAdapter {
         return false;
     }
 
-    public static ResourceLocation getEmiCategoryId(Object emiRecipe) {
-        if (emiRecipe == null || !com.gtceu.calcboard.api.util.ModCompatHelper.isEmiLoaded()) return null;
-        return EmiHelper.extractCategoryId(emiRecipe);
-    }
-
     private static class EmiHelper {
         private static ResourceLocation extractCategoryId(Object emiRecipe) {
             if (emiRecipe instanceof dev.emi.emi.api.recipe.EmiRecipe recipe && recipe.getCategory() != null) {

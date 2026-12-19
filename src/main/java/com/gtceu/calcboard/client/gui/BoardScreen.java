@@ -32,7 +32,6 @@ import com.gtceu.calcboard.client.gui.util.BoardViewportTransform;
 import com.gtceu.calcboard.client.gui.widget.*;
 import com.gtceu.calcboard.client.web.IconPrewarmer;
 import com.gtceu.calcboard.integration.emi.BoardMenu;
-import com.gtceu.calcboard.integration.spi.RecipeViewerRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -53,16 +52,6 @@ import java.util.*;
 public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements IBoardScreenContext {
     public static final int LEFT_MARGIN = 48;
     private static long lastBoardScreenActiveTime = 0;
-
-    public static boolean isBoardContext() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.screen == null) return false;
-        if (mc.screen instanceof BoardScreen) return true;
-        if (RecipeViewerRegistry.isAnyViewerScreen(mc.screen)) {
-            return (System.currentTimeMillis() - lastBoardScreenActiveTime) < 30000;
-        }
-        return false;
-    }
 
     public static double lastPanX = 0, lastPanY = 0;
     public static double lastZoom = 1.0;
@@ -156,10 +145,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
 
     public Screen getPreviousScreen() {
         return previousScreen;
-    }
-
-    public void setPreviousScreen(Screen previousScreen) {
-        this.previousScreen = previousScreen;
     }
 
     @Override
@@ -685,11 +670,7 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public void requestPngCapture() { pngCaptureRequested = true; }
 
     public BoardDialogManager getDialogManager() { return dialogManager; }
-    public BoardCanvasRenderer getCanvasRenderer() { return canvasRenderer; }
     public BoardActionHandler getActionHandler() { return actionHandler; }
-    public BoardNavigationHandler getNavigationHandler() { return navigationHandler; }
-    public BoardInputRouter getInputRouter() { return inputRouter; }
-    public BoardWidgetLayerRenderer getWidgetLayerRenderer() { return widgetLayerRenderer; }
     public CanvasInteractionHandler getCanvasHandler() { return canvasHandler; }
     public CanvasFrameInteractionHandler getFrameInteractionHandler() {
         return canvasHandler != null ? canvasHandler.getFrameHandler() : null;

@@ -15,8 +15,4 @@ public class ModuleOutputPin extends BoundaryPinNode {
             addInput(ingredient.copy());
         }
     }
-
-    public IngredientStack getCollectedIngredient() {
-        return getBoundIngredient();
-    }
 }

@@ -97,18 +97,6 @@ public class SelectionFloatingToolbarWidget {
         return visible;
     }
 
-    public int getBarX() {
-        return barX;
-    }
-
-    public int getBarY() {
-        return barY;
-    }
-
-    public int getBarWidth() {
-        return barWidth;
-    }
-
     public int getBarHeight() {
         return BAR_HEIGHT;
     }

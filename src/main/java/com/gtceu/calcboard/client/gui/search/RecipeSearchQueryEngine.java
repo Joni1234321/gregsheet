@@ -42,14 +42,6 @@ public final class RecipeSearchQueryEngine {
 
     public RecipeSearchQueryEngine() {}
 
-    public int incrementVersion() {
-        return searchVersion.incrementAndGet();
-    }
-
-    public int getCurrentVersion() {
-        return searchVersion.get();
-    }
-
     public ResourceLocation getCurrentContextualDefaultRecipeId() {
         return currentContextualDefaultRecipeId;
     }

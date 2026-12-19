@@ -132,14 +132,6 @@ public enum MCFModuleType {
             MCFFuel.SORBITOL_HYPERGOLIC_FUEL
     );
 
-    public static MCFModuleType fromMachineId(ResourceLocation id) {
-        if (id == null) return UCM;
-        for (MCFModuleType t : values()) {
-            if (t.machineId.equals(id)) return t;
-        }
-        return UCM;
-    }
-
     public static MCFModuleType fromNameOrDefault(String name) {
         if (name == null || name.isBlank()) return UCM;
         for (MCFModuleType t : values()) {

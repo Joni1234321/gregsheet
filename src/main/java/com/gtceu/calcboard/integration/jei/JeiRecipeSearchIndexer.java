@@ -2,11 +2,8 @@ package com.gtceu.calcboard.integration.jei;
 
 import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.SearchableRecipe;
-import com.gtceu.calcboard.client.gui.search.RecipeSearchEngine;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
-import com.gtceu.calcboard.compat.gtceu.GTCEuLayeredRecipeExtractor;
 import com.gtceu.calcboard.compat.gtceu.GTCEuRecipeHandler;
-import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.network.chat.Component;
@@ -193,7 +190,7 @@ public final class JeiRecipeSearchIndexer {
 
     private static void indexSingleCatalyst(Object cat, StringBuilder sb) {
         if (cat == null) return;
-        ItemStack is = extractCatalystItemStack(cat);
+        ItemStack is = JeiRecipeConverter.extractCatalystItemStack(cat);
         if (is.isEmpty()) return;
         ResourceLocation iId = ForgeRegistries.ITEMS.getKey(is.getItem());
         if (iId == null) return;
@@ -204,15 +201,6 @@ public final class JeiRecipeSearchIndexer {
         if (!name.isEmpty()) {
             sb.append(' ').append(name.toLowerCase(Locale.ROOT));
         }
-    }
-
-    private static ItemStack extractCatalystItemStack(Object cat) {
-        if (cat instanceof mezz.jei.api.ingredients.ITypedIngredient<?> typed) {
-            ItemStack is = typed.getItemStack().orElse(ItemStack.EMPTY);
-            if (!is.isEmpty()) return is;
-            if (typed.getIngredient() instanceof ItemStack s) return s;
-        }
-        return ItemStack.EMPTY;
     }
 
     private static void indexIngredientStack(IngredientStack stack, StringBuilder sb, List<ResourceLocation> ids, List<String> names) {

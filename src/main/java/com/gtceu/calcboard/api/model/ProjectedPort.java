@@ -24,10 +24,6 @@ public record ProjectedPort(
         return new ProjectedPort(stack, PortRole.AUXILIARY_INPUT, -1, sourceAddonId);
     }
 
-    public static ProjectedPort ofAuxOutput(IngredientStack stack, String sourceAddonId) {
-        return new ProjectedPort(stack, PortRole.AUXILIARY_OUTPUT, -1, sourceAddonId);
-    }
-
     public boolean isCore() {
         return role == PortRole.CORE_RECIPE;
     }

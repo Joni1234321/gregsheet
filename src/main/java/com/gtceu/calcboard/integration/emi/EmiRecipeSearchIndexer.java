@@ -270,7 +270,7 @@ public final class EmiRecipeSearchIndexer {
             if (path.contains("/")) {
                 path = path.substring(path.lastIndexOf('/') + 1);
             }
-            return EmiRecipeConverter.formatName(path);
+            return com.gtceu.calcboard.api.util.RecipeConversionHelper.formatName(path);
         }
         return "Unknown Recipe";
     }

@@ -515,7 +515,7 @@ public class CanvasGroupFrameRenderer {
         graphics.drawString(font, icon, bx + (bw - textW) / 2, by + (bh - 8) / 2, textCol, false);
     }
 
-    private static void drawColorCycleButton(GuiGraphics graphics, int bx, int by, int bw, int bh, boolean hover, int color) {
+    static void drawColorCycleButton(GuiGraphics graphics, int bx, int by, int bw, int bh, boolean hover, int color) {
         int border = hover ? 0xFFFFFFFF : 0x88FFFFFF;
         graphics.fill(bx, by, bx + bw, by + bh, 0x44000000);
         graphics.fill(bx + 2, by + 2, bx + bw - 2, by + bh - 2, color);

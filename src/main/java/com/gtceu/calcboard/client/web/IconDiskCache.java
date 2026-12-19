@@ -179,10 +179,6 @@ public final class IconDiskCache {
         return new IconResult(placeholder, true);
     }
 
-    public byte[] getOrRenderFluidIcon(String fluidId, Integer tint) {
-        return getOrRenderFluidIconResult(fluidId, tint).data();
-    }
-
     public byte[] generatePlaceholderIcon(String label, int bgColor, int fgColor) {
         BufferedImage image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2d = image.createGraphics();

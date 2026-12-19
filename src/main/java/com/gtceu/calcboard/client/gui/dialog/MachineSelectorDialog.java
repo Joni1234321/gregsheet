@@ -6,7 +6,6 @@ import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.client.gui.BoardScreen;
 import com.gtceu.calcboard.client.gui.util.BoardScissorHelper;
-import com.gtceu.calcboard.client.gui.widget.BoardToast;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -68,7 +67,6 @@ public class MachineSelectorDialog implements IBoardModal {
 
     private static final int PADDING_HORIZONTAL = 12;
     private static final int PADDING_TOP = 8;
-    private static final int PADDING_BOTTOM = 10;
     private static final int ELEMENT_SPACING = 6;
 
     private static final int CLOSE_BUTTON_SIZE = 12;

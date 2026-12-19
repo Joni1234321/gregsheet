@@ -80,13 +80,6 @@ public final class RecipeViewerRegistry {
         return FALLBACK_ADAPTER;
     }
 
-    public static List<IRecipeViewerAdapter> getAllAdapters() {
-        if (!initialized) {
-            init();
-        }
-        return List.copyOf(ADAPTERS);
-    }
-
     public static boolean isAnySearchFocused() {
         if (!initialized) {
             init();

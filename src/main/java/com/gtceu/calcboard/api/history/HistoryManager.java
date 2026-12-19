@@ -38,22 +38,6 @@ public class HistoryManager {
         return cmd;
     }
 
-    public boolean canUndo() {
-        return !undoStack.isEmpty();
-    }
-
-    public boolean canRedo() {
-        return !redoStack.isEmpty();
-    }
-
-    public BoardCommand peekUndo() {
-        return undoStack.peek();
-    }
-
-    public BoardCommand peekRedo() {
-        return redoStack.peek();
-    }
-
     public void clear() {
         undoStack.clear();
         redoStack.clear();

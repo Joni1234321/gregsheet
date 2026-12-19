@@ -13,13 +13,6 @@ public final class RecipeQuerySpecificationBuilder {
 
     private final List<RecipeSpecification> specifications = new ArrayList<>();
 
-    public RecipeQuerySpecificationBuilder withSpecification(RecipeSpecification specification) {
-        if (specification != null) {
-            this.specifications.add(specification);
-        }
-        return this;
-    }
-
     public RecipeQuerySpecificationBuilder withDefaultFilters(ParsedQuery parsedQuery, SearchExecutionContext context) {
         if (context != null) {
             if (context.filterConfig() != null && !context.filterConfig().getExcludedCategories().isEmpty()) {

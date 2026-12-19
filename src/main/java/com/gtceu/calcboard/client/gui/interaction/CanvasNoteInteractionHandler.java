@@ -26,14 +26,6 @@ public class CanvasNoteInteractionHandler {
     private long lastNoteHeaderClickTime = 0;
     private CanvasStickyNote lastClickedNote = null;
 
-    public CanvasStickyNote getDraggingNote() {
-        return draggingNote;
-    }
-
-    public CanvasStickyNote getResizingNote() {
-        return resizingNote;
-    }
-
     public boolean isInteracting() {
         return draggingNote != null || resizingNote != null;
     }

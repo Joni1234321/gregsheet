@@ -7,7 +7,6 @@ import net.minecraft.nbt.NbtIo;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 public class BlueprintCodec {
@@ -109,17 +108,6 @@ public class BlueprintCodec {
         } catch (Exception e) {
             e.printStackTrace();
             return new byte[0];
-        }
-    }
-
-    public static CompoundTag decompressTag(byte[] bytes) {
-        if (bytes == null || bytes.length == 0) return new CompoundTag();
-        try {
-            ByteArrayInputStream bais = new ByteArrayInputStream(bytes);
-            return NbtIo.readCompressed(bais);
-        } catch (Exception e) {
-            e.printStackTrace();
-            return new CompoundTag();
         }
     }
 }

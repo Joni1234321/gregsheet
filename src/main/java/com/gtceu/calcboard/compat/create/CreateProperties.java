@@ -188,12 +188,6 @@ public final class CreateProperties {
         applyBoilerLevel(node, next);
     }
 
-    public static void toggleBoilerFluidMode(com.gtceu.calcboard.api.model.RecipeNode node) {
-        if (node == null) return;
-        node.getProperties().set(BOILER_WATER_MODE, true);
-        recalculateAndApplyBoiler(node);
-    }
-
     public static int calculateTotalHeatFromAddons(com.gtceu.calcboard.api.model.RecipeNode node) {
         if (node == null) return 0;
         int heat = 0;

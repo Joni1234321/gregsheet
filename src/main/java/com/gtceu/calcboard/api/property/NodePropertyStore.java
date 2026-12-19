@@ -48,15 +48,6 @@ public class NodePropertyStore {
     }
 
     /**
-     * Retrieves the property value, or {@code null} if not explicitly set.
-     */
-    @SuppressWarnings("unchecked")
-    public <T> T getOrNull(NodePropertyKey<T> key) {
-        if (key == null) return null;
-        return (T) values.get(key);
-    }
-
-    /**
      * Sets the property value. If the value is equal to the default or null, it removes the entry.
      */
     public <T> void set(NodePropertyKey<T> key, T value) {

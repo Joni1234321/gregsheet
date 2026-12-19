@@ -38,10 +38,6 @@ public enum MCFFuel {
         return energyPerMb;
     }
 
-    public double getRecipeEUt() {
-        return energyPerMb;
-    }
-
     public MCFFuel next() {
         MCFFuel[] vals = values();
         return vals[(ordinal() + 1) % vals.length];

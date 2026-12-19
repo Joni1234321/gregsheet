@@ -41,7 +41,6 @@ public class ToolbarWidget {
 
     private DropdownMenu activeDropdown = DropdownMenu.NONE;
     private int dropdownX = 0;
-    private int dropdownY = 0;
     private int dropdownW = 160;
     private final List<DropdownItem> currentDropdownItems = new ArrayList<>();
 

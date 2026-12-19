@@ -35,7 +35,7 @@ public final class GTCEuHardwareStatusRenderer {
 
     private GTCEuHardwareStatusRenderer() {}
 
-    private static void showTooltip(MachineConfigDialog dialog, GuiGraphics graphics, Font font, List<Component> tooltip, int mouseX, int mouseY) {
+    static void showTooltip(MachineConfigDialog dialog, GuiGraphics graphics, Font font, List<Component> tooltip, int mouseX, int mouseY) {
         if (dialog != null) {
             dialog.setDeferredTooltip(tooltip);
         } else {

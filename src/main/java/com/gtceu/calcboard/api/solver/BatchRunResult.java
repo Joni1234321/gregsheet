@@ -47,14 +47,6 @@ public record BatchRunResult(
         return Double.isInfinite(durationSeconds) || Double.isNaN(durationSeconds);
     }
 
-    public boolean hasRequiredInputs() {
-        return requiredInputs != null && !requiredInputs.isEmpty();
-    }
-
-    public boolean hasProducedOutputs() {
-        return producedOutputs != null && !producedOutputs.isEmpty();
-    }
-
     public boolean hasVoidedOutputs() {
         return voidedOutputs != null && !voidedOutputs.isEmpty();
     }

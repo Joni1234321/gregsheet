@@ -38,10 +38,6 @@ public enum EnergyType {
         return unitLabel;
     }
 
-    public int getAccentColor() {
-        return accentColor;
-    }
-
     public boolean supportsGtVoltageTiers() {
         return supportsGtVoltageTiers;
     }

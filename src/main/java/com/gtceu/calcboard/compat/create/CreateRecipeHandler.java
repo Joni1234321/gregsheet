@@ -235,19 +235,6 @@ public class CreateRecipeHandler {
         return null;
     }
 
-    public static double getDynamicStressCapacity(net.minecraft.world.level.block.Block block, double fallback) {
-        if (block == null) return fallback;
-        try {
-            Class<?> bsvClass = Class.forName("com.simibubi.create.content.kinetics.BlockStressValues");
-            java.lang.reflect.Method getCapacityMethod = bsvClass.getMethod("getCapacity", net.minecraft.world.level.block.Block.class);
-            Object res = getCapacityMethod.invoke(null, block);
-            if (res instanceof Number num) {
-                double cap = num.doubleValue();
-                if (cap > 0) return cap;
-            }
-        } catch (Throwable ignored) {}
-        return fallback;
-    }
     public static void collectNativeCatalogRecipes(List<SearchableRecipe> collector) {
         if (!ModCompatHelper.isCreateLoaded() && !ModCompatHelper.isCreateAdditionsLoaded()) return;
 
@@ -295,7 +282,7 @@ public class CreateRecipeHandler {
         }
     }
 
-    private static boolean isRealModLoaded(String modId) {
+    public static boolean isRealModLoaded(String modId) {
         try {
             var list = net.minecraftforge.fml.ModList.get();
             return list != null && list.isLoaded(modId);

@@ -61,16 +61,6 @@ public final class OklabColorUtil {
         return lut;
     }
 
-    public static int[] createOklchLut(int colorA, int colorB, int steps) {
-        int safeSteps = Math.max(2, steps);
-        int[] lut = new int[safeSteps];
-        for (int i = 0; i < safeSteps; i++) {
-            float t = (float) i / (float) (safeSteps - 1);
-            lut[i] = interpolateOklch(colorA, colorB, t);
-        }
-        return lut;
-    }
-
     public static synchronized int[] getWireColorLut(int defColor, int matchedColor) {
         if (cachedWireLut != null && cachedDefColor == defColor && cachedMatchedColor == matchedColor) {
             return cachedWireLut;

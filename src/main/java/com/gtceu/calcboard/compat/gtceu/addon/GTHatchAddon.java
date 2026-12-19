@@ -84,10 +84,6 @@ public class GTHatchAddon extends MachineAddon {
         return hatchType;
     }
 
-    public void setHatchType(HatchType hatchType) {
-        this.hatchType = hatchType != null ? hatchType : HatchType.GENERIC_HATCH;
-    }
-
     public GTVoltageTier getTier() {
         return tier;
     }
@@ -100,24 +96,12 @@ public class GTHatchAddon extends MachineAddon {
         return slotCapacity;
     }
 
-    public void setSlotCapacity(int slotCapacity) {
-        this.slotCapacity = Math.max(1, slotCapacity);
-    }
-
     public long getTankCapacityMB() {
         return tankCapacityMB;
     }
 
-    public void setTankCapacityMB(long tankCapacityMB) {
-        this.tankCapacityMB = Math.max(0L, tankCapacityMB);
-    }
-
     public boolean isME() {
         return isME;
-    }
-
-    public void setME(boolean me) {
-        this.isME = me;
     }
 
     public java.util.Set<String> getAbilities() {
@@ -139,11 +123,6 @@ public class GTHatchAddon extends MachineAddon {
         if (ability != null && !ability.isBlank()) {
             this.abilities.add(ability.trim().toUpperCase(Locale.ROOT));
         }
-    }
-
-    public boolean hasAbility(String ability) {
-        if (ability == null) return false;
-        return this.abilities.contains(ability.trim().toUpperCase(Locale.ROOT));
     }
 
     @Override

@@ -29,16 +29,8 @@ public class BlueprintPackage {
         return metadata;
     }
 
-    public void setMetadata(BlueprintMetadata metadata) {
-        this.metadata = metadata != null ? metadata : new BlueprintMetadata();
-    }
-
     public FlowGraph getGraph() {
         return graph;
-    }
-
-    public void setGraph(FlowGraph graph) {
-        this.graph = graph != null ? graph : new FlowGraph();
     }
 
     public double getPanX() {

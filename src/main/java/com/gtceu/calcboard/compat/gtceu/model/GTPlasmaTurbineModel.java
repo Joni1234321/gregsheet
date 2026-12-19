@@ -75,10 +75,6 @@ public enum GTPlasmaTurbineModel {
         return parallelMultiplier;
     }
 
-    public double getBaseProductionEUt() {
-        return baseProductionEUt;
-    }
-
     public int getColor() {
         return color;
     }

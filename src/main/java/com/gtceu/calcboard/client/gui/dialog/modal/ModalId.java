@@ -23,10 +23,6 @@ public final class ModalId<T extends IBoardModal> {
         return id;
     }
 
-    public Class<T> getModalClass() {
-        return modalClass;
-    }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

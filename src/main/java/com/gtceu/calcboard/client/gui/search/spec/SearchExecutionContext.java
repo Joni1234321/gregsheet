@@ -22,8 +22,4 @@ public record SearchExecutionContext(
             favoriteRecipeIds = Collections.emptySet();
         }
     }
-
-    public boolean hasWireContext() {
-        return contextualWireTarget != null && contextualWireTarget.sourceStack != null;
-    }
 }

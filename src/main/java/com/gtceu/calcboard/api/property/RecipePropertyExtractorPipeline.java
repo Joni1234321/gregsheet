@@ -3,12 +3,8 @@ package com.gtceu.calcboard.api.property;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Registry and execution pipeline for {@link IRecipePropertyExtractor}.
@@ -23,10 +19,6 @@ public final class RecipePropertyExtractorPipeline {
         if (extractor != null && !EXTRACTORS.contains(extractor)) {
             EXTRACTORS.add(extractor);
         }
-    }
-
-    public static List<IRecipePropertyExtractor> getExtractors() {
-        return Collections.unmodifiableList(EXTRACTORS);
     }
 
     /**

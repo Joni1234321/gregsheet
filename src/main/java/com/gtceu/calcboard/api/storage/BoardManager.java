@@ -81,10 +81,6 @@ public class BoardManager {
         return INSTANCE;
     }
 
-    public BoardSettings getSettings() {
-        return settings;
-    }
-
     public BoardPageManager getPageManager() {
         return pageManager;
     }

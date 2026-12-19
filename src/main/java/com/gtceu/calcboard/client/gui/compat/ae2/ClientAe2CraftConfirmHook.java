@@ -92,7 +92,7 @@ public class ClientAe2CraftConfirmHook {
         reflectionInitialized = true;
     }
 
-    private static Class<?> resolveClass(String... candidates) {
+    static Class<?> resolveClass(String... candidates) {
         for (String candidate : candidates) {
             try {
                 return Class.forName(candidate);

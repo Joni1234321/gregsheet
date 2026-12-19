@@ -8,7 +8,6 @@ import com.gtceu.calcboard.api.solver.FlowGraphSolver;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
 
@@ -38,10 +37,6 @@ public class FlowGraph {
             return captureSnapshot();
         }
         return snap;
-    }
-
-    public void updateSnapshot(FlowGraphSnapshot snapshot) {
-        this.currentSnapshot.set(snapshot != null ? snapshot : FlowGraphSnapshot.EMPTY);
     }
 
     public FlowGraphSnapshot captureSnapshot() {
@@ -602,14 +597,6 @@ public class FlowGraph {
         return removed;
     }
 
-    public void removeConnections(Collection<ConnectionEdge> edges) {
-        if (edges == null || edges.isEmpty()) return;
-        boolean removed = connections.removeAll(edges);
-        if (removed) {
-            invalidatePortStatsCache();
-        }
-    }
-
     public void clearConnections() {
         connections.clear();
         invalidatePortStatsCache();
@@ -617,10 +604,6 @@ public class FlowGraph {
 
     public void clearFrames() {
         frames.clear();
-    }
-
-    public void clearStickyNotes() {
-        stickyNotes.clear();
     }
 
     public boolean setConnectionFixedLimit(ConnectionEdge targetEdge, double fixedLimit) {

@@ -30,11 +30,6 @@ public class GTParallelHatchAddon extends MachineAddon {
         return isAbsolute;
     }
 
-    public void setAbsolute(boolean absolute) {
-        isAbsolute = absolute;
-        setPowerConstant(absolute);
-    }
-
     @Override
     public MachineAddon copy() {
         GTParallelHatchAddon cp = new GTParallelHatchAddon(getId(), getName(), getDescription(), getItemIcon(), getParallelMultiplier(), isAbsolute);

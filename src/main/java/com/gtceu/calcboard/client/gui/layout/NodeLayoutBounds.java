@@ -257,35 +257,22 @@ public class NodeLayoutBounds {
     }
 
     public RectBounds getCardBounds() { return cardBounds; }
-    public RectBounds getHeaderBounds() { return headerBounds; }
-    public RectBounds getMachineIconBounds() { return machineIconBounds; }
-    public RectBounds getNameBounds() { return nameBounds; }
     public RectBounds getCountMinusBtnBounds() { return countMinusBtnBounds; }
     public RectBounds getCountBoxBounds() { return countBoxBounds; }
     public RectBounds getCountPlusBtnBounds() { return countPlusBtnBounds; }
     public RectBounds getCountHalfBtnBounds() { return countHalfBtnBounds; }
     public RectBounds getCountDoubleBtnBounds() { return countDoubleBtnBounds; }
     public RectBounds getCircuitIconBounds() { return circuitIconBounds; }
-    public RectBounds getLinkedBadgeBounds() { return linkedBadgeBounds; }
-    public RectBounds getSwitchBtnBounds() { return switchBtnBounds; }
-    public RectBounds getExpandBtnBounds() { return expandBtnBounds; }
-    public RectBounds getFlipBtnBounds() { return flipBtnBounds; }
-    public RectBounds getTargetBtnBounds() { return targetBtnBounds; }
-    public RectBounds getCloseBtnBounds() { return closeBtnBounds; }
-    public RectBounds getResizeHandleBounds() { return resizeHandleBounds; }
     public boolean hasRow2Controls() { return hasRow2Controls; }
     public RectBounds getTierBtnBounds() { return tierBtnBounds; }
     public RectBounds getSecondaryBtnBounds() { return secondaryBtnBounds; }
     public RectBounds getConfigBtnBounds() { return configBtnBounds; }
-    public RectBounds getAddonTrayBounds() { return addonTrayBounds; }
-    public RectBounds getModuleBadgeBounds() { return moduleBadgeBounds; }
     public int getSeparatorY() { return separatorY; }
     public int getContentStartY() { return contentStartY; }
     public int getAutoHeight() { return autoHeight; }
     public int getCardHeight() { return cardHeight; }
     public List<PortBounds> getInputPorts() { return inputPorts; }
     public List<PortBounds> getOutputPorts() { return outputPorts; }
-    public RectBounds getHiddenPortsBadgeBounds() { return hiddenPortsBadgeBounds; }
     public RectBounds getTargetBatchBadgeBounds() { return targetBatchBadgeBounds; }
 
     public boolean isPointInside(double mouseX, double mouseY) {
@@ -402,10 +389,6 @@ public class NodeLayoutBounds {
 
     public boolean isTierButtonHovered(double mouseX, double mouseY) {
         return hasRow2Controls && tierBtnBounds.contains(mouseX, mouseY);
-    }
-
-    public boolean isSecondaryButtonHovered(double mouseX, double mouseY) {
-        return hasRow2Controls && secondaryBtnBounds.contains(mouseX, mouseY);
     }
 
     public boolean isMachineConfigButtonHovered(double mouseX, double mouseY) {

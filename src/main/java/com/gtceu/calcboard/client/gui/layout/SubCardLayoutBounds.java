@@ -33,14 +33,6 @@ public record SubCardLayoutBounds(
         public boolean isHovered(double x, double y) {
             return totalHitBox != null && totalHitBox.contains(x, y);
         }
-
-        public boolean isPinHovered(double x, double y) {
-            return pinHitBox != null && pinHitBox.contains(x, y);
-        }
-
-        public boolean isSlotHovered(double x, double y) {
-            return slotHitBox != null && slotHitBox.contains(x, y);
-        }
     }
 
     public SubCardPortBounds findHoveredPort(double x, double y) {

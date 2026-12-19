@@ -797,7 +797,7 @@ public class EnergyHatchHelper {
         return DUMMY_HOLDER_PROXY;
     }
 
-    private static int extractInt(Object target, String... methodNames) {
+    static int extractInt(Object target, String... methodNames) {
         if (target == null) return 0;
         for (String mName : methodNames) {
             try {
@@ -814,7 +814,7 @@ public class EnergyHatchHelper {
         return 0;
     }
 
-    private static boolean extractBoolean(Object target, String... methodNames) {
+    static boolean extractBoolean(Object target, String... methodNames) {
         if (target == null) return false;
         for (String mName : methodNames) {
             try {

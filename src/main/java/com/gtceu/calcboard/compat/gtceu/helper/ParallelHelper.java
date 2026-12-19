@@ -176,8 +176,8 @@ public class ParallelHelper {
             return dummyStats;
         }
 
-        int maxPar = extractInt(machineDef, "getCurrentParallel", "getMaxParallel", "getParallel", "getMaxParallelAmount");
-        boolean isAbsolute = extractBoolean(machineDef, "isAbsolute", "isExact", "isFixedEnergy", "isPowerConstant");
+        int maxPar = EnergyHatchHelper.extractInt(machineDef, "getCurrentParallel", "getMaxParallel", "getParallel", "getMaxParallelAmount");
+        boolean isAbsolute = EnergyHatchHelper.extractBoolean(machineDef, "isAbsolute", "isExact", "isFixedEnergy", "isPowerConstant");
         return maxPar > 0 ? new ParallelStats(maxPar, isAbsolute) : null;
     }
 
@@ -209,8 +209,8 @@ public class ParallelHelper {
     public static ParallelStats extractStatsFromMachineInstance(Object machine) {
         if (machine == null) return null;
 
-        int maxPar = extractInt(machine, "getCurrentParallel", "getMaxParallel", "getParallel", "getMaxParallelAmount");
-        boolean isAbsolute = extractBoolean(machine, "isAbsolute", "isExact", "isFixedEnergy", "isPowerConstant", "isEnergyFree", "hasFixedEnergy");
+        int maxPar = EnergyHatchHelper.extractInt(machine, "getCurrentParallel", "getMaxParallel", "getParallel", "getMaxParallelAmount");
+        boolean isAbsolute = EnergyHatchHelper.extractBoolean(machine, "isAbsolute", "isExact", "isFixedEnergy", "isPowerConstant", "isEnergyFree", "hasFixedEnergy");
 
         maxPar = inspectInstanceFieldsForParallel(machine, maxPar);
         isAbsolute = inspectInstanceFieldsForAbsolute(machine, isAbsolute);
@@ -324,40 +324,6 @@ public class ParallelHelper {
             }
         }
         return DUMMY_HOLDER_PROXY;
-    }
-
-    private static int extractInt(Object target, String... methodNames) {
-        if (target == null) return 0;
-        for (String mName : methodNames) {
-            try {
-                Method m = target.getClass().getMethod(mName);
-                if (m.getParameterCount() == 0) {
-                    m.setAccessible(true);
-                    Object val = m.invoke(target);
-                    if (val instanceof Number n && n.intValue() > 0) {
-                        return n.intValue();
-                    }
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-        }
-        return 0;
-    }
-
-    private static boolean extractBoolean(Object target, String... methodNames) {
-        if (target == null) return false;
-        for (String mName : methodNames) {
-            try {
-                Method m = target.getClass().getMethod(mName);
-                if (m.getParameterCount() == 0) {
-                    m.setAccessible(true);
-                    Object val = m.invoke(target);
-                    if (val instanceof Boolean b) {
-                        return b;
-                    }
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-        }
-        return false;
     }
 
     public static void discoverGTCEuParallelHatches(List<MachineAddon> collector) {

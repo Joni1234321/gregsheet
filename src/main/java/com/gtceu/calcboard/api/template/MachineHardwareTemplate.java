@@ -2,7 +2,6 @@ package com.gtceu.calcboard.api.template;
 
 import com.gtceu.calcboard.api.catalog.MachineAddon;
 import com.gtceu.calcboard.api.model.RecipeNode;
-import com.gtceu.calcboard.api.property.NodeProperties;
 import com.gtceu.calcboard.api.property.NodePropertyStore;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.api.type.OverclockMode;
@@ -13,7 +12,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -98,16 +96,8 @@ public class MachineHardwareTemplate {
         return displayName;
     }
 
-    public void setDisplayName(String displayName) {
-        this.displayName = displayName;
-    }
-
     public ResourceLocation getMachineId() {
         return machineId;
-    }
-
-    public void setMachineId(ResourceLocation machineId) {
-        this.machineId = machineId;
     }
 
     public GTVoltageTier getVoltageTier() {
@@ -128,10 +118,6 @@ public class MachineHardwareTemplate {
 
     public int getParallelLimit() {
         return parallelLimit;
-    }
-
-    public void setParallelLimit(int parallelLimit) {
-        this.parallelLimit = Math.max(1, parallelLimit);
     }
 
     public SteamMode getSteamMode() {

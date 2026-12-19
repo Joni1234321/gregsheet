@@ -1,5 +1,7 @@
 package com.gtceu.calcboard.compat.createdieselgenerators;
 
+import com.gtceu.calcboard.compat.create.CreateRecipeHandler;
+
 import com.gtceu.calcboard.api.catalog.DynamicAddonCrawler;
 import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
@@ -362,7 +364,7 @@ public class CDGRecipeHandler {
             ResourceLocation itemId = items[i];
             String name = defaultNames[i];
 
-            if (isRealModLoaded(MOD_ID) && ForgeRegistries.ITEMS != null) {
+            if (CreateRecipeHandler.isRealModLoaded(MOD_ID) && ForgeRegistries.ITEMS != null) {
                 var item = ForgeRegistries.ITEMS.getValue(itemId);
                 if (item == null || item == net.minecraft.world.item.Items.AIR) continue;
                 if (DynamicAddonCrawler.isItemDisabledOrHidden(item, null)) continue;
@@ -386,12 +388,4 @@ public class CDGRecipeHandler {
         }
     }
 
-    private static boolean isRealModLoaded(String modId) {
-        try {
-            var list = net.minecraftforge.fml.ModList.get();
-            return list != null && list.isLoaded(modId);
-        } catch (Throwable t) {
-            return false;
-        }
-    }
 }

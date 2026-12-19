@@ -9,7 +9,6 @@ import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.tutorial.model.ITutorialChapter;
-import com.gtceu.calcboard.client.gui.tutorial.model.TutorialChapterStepDef;
 import com.gtceu.calcboard.client.gui.tutorial.model.TutorialTrackType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -1067,10 +1066,6 @@ public class TutorialManager {
 
     public void setTurbineNodeId(String id) {
         this.turbineNodeId = id;
-    }
-
-    public String getPracticeNodeId() {
-        return practiceNodeId;
     }
 
     public String getSelectorNodeId() {

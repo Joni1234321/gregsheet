@@ -4,7 +4,6 @@ import com.gtceu.calcboard.api.model.FlowGraph;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.solver.FlowGraphSolver;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -257,10 +256,6 @@ public final class NodeBadgeRegistry {
 
     public static synchronized void register(IGraphNodeBadgeProvider provider) {
         register((INodeBadgeProvider) provider);
-    }
-
-    public static List<INodeBadgeProvider> getProviders() {
-        return Collections.unmodifiableList(PROVIDERS);
     }
 
     /**
