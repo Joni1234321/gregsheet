@@ -1,5 +1,6 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.ClientGui.Theme;
 import com.gtceu.calcboard.CoreSolverOres.OreChoice;
 import com.gtceu.calcboard.CoreSolverOres.OreSlot;
 import java.util.ArrayList;
@@ -838,24 +839,13 @@ public final class ClientDialogEdit {
         }
     }
 
-    public static class TargetRate implements ClientDialog.Modal {
-
-        private static final int DIALOG_WIDTH = 280;
-        private static final int DIALOG_HEIGHT = 155;
-
-        private final ClientGuiScreen parent;
+    public static class TargetRate extends ClientDialog.Popup {
         private CoreModelNode targetNode;
         private int outputIndex = -1;
-        private boolean visible = false;
         private EditBox rateEditBox;
 
         public TargetRate(ClientGuiScreen parent) {
-            this.parent = parent;
-        }
-
-        @Override
-        public boolean isVisible() {
-            return visible;
+            super(parent, 280, 155);
         }
 
         public void open(CoreModelNode node, int outputIndex) {
@@ -863,14 +853,10 @@ public final class ClientDialogEdit {
             this.targetNode = node;
             this.outputIndex = outputIndex;
             this.visible = true;
-
-            int x = (parent.width - DIALOG_WIDTH) / 2;
-            int y = (parent.height - DIALOG_HEIGHT) / 2;
-            this.rateEditBox = new EditBox(Minecraft.getInstance().font, x + 16, y + 80, DIALOG_WIDTH - 32, 16,
+            this.rateEditBox = new EditBox(Minecraft.getInstance().font, x() + 16, y() + 80, w - 32, 16,
                     Component.translatable("gui.gtcalcboard.editor.target_rate_title"));
             this.rateEditBox.setMaxLength(32);
             this.rateEditBox.setFocused(true);
-
             CoreModelRecipe.Stack outStack = node.outputs.get(outputIndex);
             double currentRate = singleMachineRate(node, outStack) * node.getMachineCount();
             this.rateEditBox.setValue(currentRate <= 0.0001 ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack).replace("§r", "").trim());
@@ -878,9 +864,8 @@ public final class ClientDialogEdit {
 
         @Override
         public void close() {
-            this.visible = false;
+            super.close();
             this.targetNode = null;
-            this.outputIndex = -1;
             this.rateEditBox = null;
         }
 
@@ -898,70 +883,28 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        public void renderModal(ClientDialog.ModalContext context) {
-            if (!visible || targetNode == null || outputIndex < 0) return;
-            GuiGraphics graphics = context.graphics();
-            int mouseX = context.mouseX();
-            int mouseY = context.mouseY();
-            Font font = Minecraft.getInstance().font;
-            int x = (parent.width - DIALOG_WIDTH) / 2;
-            int y = (parent.height - DIALOG_HEIGHT) / 2;
-
-            graphics.fill(0, 0, parent.width, parent.height, 0x77000000);
-            graphics.fill(x, y, x + DIALOG_WIDTH, y + DIALOG_HEIGHT, 0xEE161B22);
-            graphics.renderOutline(x, y, DIALOG_WIDTH, DIALOG_HEIGHT, 0xFF35445E);
-            graphics.fill(x, y, x + DIALOG_WIDTH, y + 20, 0xFF222834);
-            graphics.renderOutline(x, y, DIALOG_WIDTH, 20, 0xFF35445E);
-            graphics.drawString(font, "§e🎯 " + Component.translatable("gui.gtcalcboard.editor.target_rate_title").getString(), x + 8, y + 6, 0xFFFFFFFF, false);
-
+        protected void draw(ClientDialog.Kit k, int x, int y) {
+            k.frame(x, y, w, h, "🎯 " + ClientDialog.text("gui.gtcalcboard.editor.target_rate_title"));
             CoreModelRecipe.Stack stack = targetNode.outputs.get(outputIndex);
-            ClientRender.Ingredients.render(graphics, stack, x + 16, y + 26);
-            graphics.drawString(font, stack.getDisplayName(), x + 38, y + 30, 0xFFFFFFFF, false);
+            ClientRender.Ingredients.render(k.g, stack, x + 16, y + 26);
+            k.text(stack.getDisplayName(), x + 38, y + 30, Theme.TEXT);
             String singleStr = ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack);
-            graphics.drawString(font, Component.translatable("gui.gtcalcboard.editor.target_rate_single", singleStr).getString(), x + 16, y + 48, 0xFFAABBCC, false);
-            graphics.drawString(font, Component.translatable("gui.gtcalcboard.editor.target_rate_current",
-                    String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())).getString(), x + 16, y + 60, 0xFFAABBCC, false);
-
-            rateEditBox.render(graphics, mouseX, mouseY, 0);
-
+            k.text(ClientDialog.text("gui.gtcalcboard.editor.target_rate_single", singleStr), x + 16, y + 48, Theme.MUTED);
+            k.text(ClientDialog.text("gui.gtcalcboard.editor.target_rate_current", String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
+            rateEditBox.render(k.g, k.mouseX, k.mouseY, 0);
             OptionalDouble count = requiredCount(stack);
             if (count.isPresent()) {
-                String preview = Component.translatable("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())).getString();
-                graphics.drawString(font, "§a✔ " + preview, x + 16, y + 102, 0xFF55FF88, false);
+                k.text("✔ " + ClientDialog.text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER);
             } else {
-                graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.editor.target_rate_hint").getString(), x + 16, y + 102, 0xFF888888, false);
+                k.text(ClientDialog.text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT);
             }
-
-            int btnY = y + DIALOG_HEIGHT - 26;
-            drawButton(graphics, font, Component.translatable("gui.gtcalcboard.apply_btn").getString(), x + DIALOG_WIDTH - 120, btnY, 54, mouseX, mouseY, 0xFF355E3B, 0xFF55FF88);
-            drawButton(graphics, font, Component.translatable("gui.gtcalcboard.cancel_btn").getString(), x + DIALOG_WIDTH - 60, btnY, 48, mouseX, mouseY, 0xFF4A2B2B, 0xFFFF7777);
-        }
-
-        private static void drawButton(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int mouseX, int mouseY, int bg, int border) {
-            boolean hover = inside(mouseX, mouseY, bx, by, bw, 18);
-            graphics.fill(bx, by, bx + bw, by + 18, hover ? 0xFF3A475C : bg);
-            graphics.renderOutline(bx, by, bw, 18, hover ? 0xFFFFFFFF : border);
-            graphics.drawCenteredString(font, text, bx + bw / 2, by + 5, hover ? 0xFFFFFFFF : 0xFFDDDDDD);
+            k.button(ClientDialog.text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, ClientDialog.Kit.Style.PRIMARY, this::apply);
+            k.button(ClientDialog.text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
         }
 
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible) return false;
-            int x = (parent.width - DIALOG_WIDTH) / 2;
-            int y = (parent.height - DIALOG_HEIGHT) / 2;
-            if (rateEditBox.mouseClicked(mouseX, mouseY, button)) {
-                return true;
-            }
-            int btnY = y + DIALOG_HEIGHT - 26;
-            if (button == 0 && inside(mouseX, mouseY, x + DIALOG_WIDTH - 120, btnY, 54, 18)) {
-                apply();
-                return true;
-            }
-            if (button == 0 && inside(mouseX, mouseY, x + DIALOG_WIDTH - 60, btnY, 48, 18)) {
-                close();
-                return true;
-            }
-            return inside(mouseX, mouseY, x, y, DIALOG_WIDTH, DIALOG_HEIGHT);
+            return visible && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button));
         }
 
         @Override

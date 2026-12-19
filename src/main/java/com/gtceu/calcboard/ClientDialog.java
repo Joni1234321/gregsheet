@@ -4,7 +4,10 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import com.gtceu.calcboard.ClientGui.Theme;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
@@ -365,6 +368,169 @@ public class ClientDialog {
 
     static void clickSound(float pitch) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
+    }
+
+    /** The translated text of a full lang key. */
+    static String text(String key, Object... args) {
+        return Component.translatable(key, args).getString();
+    }
+
+    /**
+     * Draws pop-up parts in the Theme colours and remembers what each one does when clicked.
+     * Call begin() at the start of every draw, draw the parts with their actions, and let click() handle the mouse:
+     * positions are worked out once, while drawing.
+     */
+    static final class Kit {
+        enum Style { NORMAL, PRIMARY, DANGER }
+
+        private record Hit(int x, int y, int w, int h, Runnable action) {}
+
+        private final List<Hit> hits = new ArrayList<>();
+        GuiGraphics g;
+        Font font;
+        int mouseX, mouseY;
+
+        Kit begin(GuiGraphics graphics, int mouseX, int mouseY) {
+            hits.clear();
+            this.g = graphics;
+            this.font = Minecraft.getInstance().font;
+            this.mouseX = mouseX;
+            this.mouseY = mouseY;
+            return this;
+        }
+
+        boolean hover(int x, int y, int w, int h) {
+            return inside(mouseX, mouseY, x, y, w, h);
+        }
+
+        /** Makes a box clickable without drawing it. A null action is ignored. Returns whether it is hovered. */
+        boolean hit(int x, int y, int w, int h, Runnable action) {
+            if (action != null) hits.add(new Hit(x, y, w, h, action));
+            return hover(x, y, w, h);
+        }
+
+        /** Runs the topmost clickable under the mouse, as drawn last frame. */
+        boolean click(double mx, double my) {
+            for (int i = hits.size() - 1; i >= 0; i--) {
+                Hit hit = hits.get(i);
+                if (inside(mx, my, hit.x, hit.y, hit.w, hit.h)) {
+                    clickSound(1.0F);
+                    hit.action.run();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void box(int x, int y, int w, int h, int fill, int border) {
+            g.fill(x, y, x + w, y + h, fill);
+            g.renderOutline(x, y, w, h, border);
+        }
+
+        /** The pop-up itself: dimmed board, panel and a title bar 20 high. */
+        void frame(int x, int y, int w, int h, String title) {
+            g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x77000000);
+            panel(x, y, w, h);
+            box(x, y, w, 20, Theme.BAR, Theme.LINE);
+            g.drawString(font, title, x + 8, y + 6, Theme.TEXT, false);
+        }
+
+        /** A plain panel, for the pop-up body or an inner section. */
+        void panel(int x, int y, int w, int h) {
+            box(x, y, w, h, Theme.PANEL, Theme.LINE);
+        }
+
+        boolean button(String label, int x, int y, int w, int h, Runnable action) {
+            return button(label, x, y, w, h, Style.NORMAL, action);
+        }
+
+        boolean button(String label, int x, int y, int w, int h, Style style, Runnable action) {
+            boolean hov = hit(x, y, w, h, action);
+            int accent = switch (style) {
+                case PRIMARY -> Theme.POWER;
+                case DANGER -> Theme.PROBLEM;
+                case NORMAL -> hov ? Theme.HOVER_LINE : Theme.CARD_LINE;
+            };
+            box(x, y, w, h, hov ? Theme.CARD_LINE : Theme.CARD, accent);
+            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, style == Style.NORMAL || hov ? Theme.TEXT : accent);
+            return hov;
+        }
+
+        /** A button that is lit while it is the current choice: tabs, chips and toggles. */
+        boolean tab(String label, int x, int y, int w, int h, boolean selected, Runnable action) {
+            boolean hov = hit(x, y, w, h, action);
+            box(x, y, w, h, selected || hov ? Theme.CARD_LINE : Theme.CARD, selected ? Theme.SELECTED : hov ? Theme.HOVER_LINE : Theme.CARD_LINE);
+            g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, selected ? Theme.SELECTED : hov ? Theme.TEXT : Theme.MUTED);
+            return hov;
+        }
+
+        /** The 14x14 close box, usually at x + width - 18, y + 3. */
+        boolean closeBox(int x, int y, Runnable action) {
+            boolean hov = hit(x, y, 14, 14, action);
+            g.drawCenteredString(font, "✕", x + 7, y + 3, hov ? Theme.PROBLEM : Theme.MUTED);
+            return hov;
+        }
+
+        boolean checkbox(String label, int x, int y, int w, int h, boolean checked, Runnable action) {
+            boolean hov = hit(x, y, w, h, action);
+            int by = y + (h - 12) / 2;
+            box(x + 4, by, 12, 12, Theme.SLOT, checked ? Theme.POWER : hov ? Theme.HOVER_LINE : Theme.SLOT_LINE);
+            if (checked) g.drawCenteredString(font, "✔", x + 10, by + 2, Theme.POWER);
+            g.drawString(font, label, x + 22, y + (h - 8) / 2, hov ? Theme.TEXT : Theme.MUTED, false);
+            return hov;
+        }
+
+        /** A list row background: lit when selected, lighter when hovered. */
+        boolean row(int x, int y, int w, int h, boolean selected, Runnable action) {
+            boolean hov = hit(x, y, w, h, action);
+            if (selected || hov) g.fill(x, y, x + w, y + h, selected ? Theme.CARD_LINE : Theme.ROW_HOVER);
+            if (selected) g.fill(x, y, x + 2, y + h, Theme.SELECTED);
+            return hov;
+        }
+
+        void text(String s, int x, int y, int color) {
+            g.drawString(font, s, x, y, color, false);
+        }
+
+        void textRight(String s, int right, int y, int color) {
+            g.drawString(font, s, right - font.width(s), y, color, false);
+        }
+    }
+
+    /**
+     * A centred pop-up: keeps the open flag, the Kit and the size, and sends clicks to the parts drawn.
+     * Subclasses set w and h and draw themselves in draw().
+     */
+    abstract static class Popup implements Modal {
+        protected final ClientGuiScreen parent;
+        protected final Kit kit = new Kit();
+        protected boolean visible;
+        protected int w, h;
+
+        protected Popup(ClientGuiScreen parent, int w, int h) {
+            this.parent = parent;
+            this.w = w;
+            this.h = h;
+        }
+
+        protected int x() { return (parent.width - w) / 2; }
+        protected int y() { return (parent.height - h) / 2; }
+
+        @Override public boolean isVisible() { return visible; }
+        @Override public void close() { visible = false; }
+
+        @Override
+        public void renderModal(ModalContext context) {
+            if (visible) draw(kit.begin(context.graphics(), context.mouseX(), context.mouseY()), x(), y());
+        }
+
+        protected abstract void draw(Kit k, int x, int y);
+
+        /** Left clicks go to the parts drawn; any click inside the pop-up is swallowed. */
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            return visible && ((button == 0 && kit.click(mouseX, mouseY)) || inside(mouseX, mouseY, x(), y(), w, h));
+        }
     }
 
     /**

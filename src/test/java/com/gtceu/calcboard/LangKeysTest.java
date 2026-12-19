@@ -20,7 +20,7 @@ class LangKeysTest {
     @Test
     void codeKeysExist() throws Exception {
         Pattern[] patterns = {
-            Pattern.compile("translatable\\(\\s*\"((?:gui|message|item|block)\\.gtcalcboard\\.[^\"]+)\""),
+            Pattern.compile("(?:translatable|\\btext)\\(\\s*\"((?:gui|message|item|block)\\.gtcalcboard\\.[^\"]+)\""),
             Pattern.compile("\"(gui\\.gtcalcboard\\.hotkey_hud\\.[^\"]+)\""),
         };
         TreeSet<String> keys = new TreeSet<>();
