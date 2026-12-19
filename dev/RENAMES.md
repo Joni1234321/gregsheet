@@ -194,11 +194,11 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `api/util/ModCompatHelper` | `CoreUtil.ModCompat` |
 | `api/util/NumberFormatUtil` | `CoreUtil.Numbers` |
 | `api/util/RecipeConversionHelper` | `CoreUtil.RecipeConversion` |
-| `client/ClientLevelHelper` | `CalcBoardClient` |
-| `client/ClientSaveHelper` | `CalcBoardClient.Saves` |
+| `client/ClientLevelHelper` | `CalcBoard.LevelRecipes` |
+| `client/ClientSaveHelper` | `CalcBoard.Saves` |
 | `client/command/CalcBoardClientCommands` | `CalcBoard.ChatCommands` |
-| `client/event/ClientForgeEvents` | `CalcBoardEvents` |
-| `client/event/ClientModBusEvents` | `CalcBoardSetup` |
+| `client/event/ClientForgeEvents` | `CalcBoard.Events` |
+| `client/event/ClientModBusEvents` | `CalcBoard.Setup` |
 | `client/gui/BoardHotkeyHandler` | `ClientGuiHotkeys` |
 | `client/gui/BoardInputRouter` | `ClientGuiScreen.InputRouter` |
 | `client/gui/BoardNavigationHandler` | `ClientGuiScreen.Navigation` |
@@ -425,7 +425,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/widget/ToolbarWidget` | `ClientGuiToolbar` |
 | `client/key/KeyBindings` | `CalcBoard.Keys` |
 | `client/storage/ClientPreferenceManager` | `ClientPrefs` |
-| `client/util/ClientSafetyHelper` | `CalcBoardClient.Safety` |
+| `client/util/ClientSafetyHelper` | `CalcBoard.Safety` |
 | `client/web/BoardEdits` | `ClientWeb.Edits` |
 | `client/web/BoardJsonSerializer` | `ClientWebJson` |
 | `client/web/GameThread` | `ClientWeb.GameThread` |

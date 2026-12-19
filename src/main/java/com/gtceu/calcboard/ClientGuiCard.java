@@ -435,7 +435,7 @@ public class ClientGuiCard {
                 parent.rebuildWidgets();
                 parent.markSummaryDirty();
                 ClientTutorial.INSTANCE.onModuleExpanded();
-                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2F));
+                CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2F));
             }
             return true;
         }
@@ -451,7 +451,7 @@ public class ClientGuiCard {
             if (nowBase) {
                 ClientTutorial.INSTANCE.onAnchorConfigured();
                 ClientGuiWidgets.Notice.show(Component.literal("§6⌖ ").append(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node))));
-                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+                CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             } else {
                 ClientGuiWidgets.Notice.show(Component.literal("§7").append(Component.translatable("message.gtcalcboard.base_cleared")));
             }
@@ -476,7 +476,7 @@ public class ClientGuiCard {
             Font font = Minecraft.getInstance().font;
 
             if (bounds.countMinusBtnBounds.contains(mouseX, mouseY)) {
-                return adjustMachineCount(widget, parent, node, -1, CalcBoardClient.Safety.isShiftDown());
+                return adjustMachineCount(widget, parent, node, -1, CalcBoard.Safety.isShiftDown());
             }
             if (button == 0 && widget.nameEditor.editor.isEditing) {
                 Integer textX = null;
@@ -494,12 +494,12 @@ public class ClientGuiCard {
                 if (!widget.countEditor.editor.isEditing) {
                     widget.countEditor.startEditing();
                 } else {
-                    widget.countEditor.onClick(font, mouseX, bounds.countBoxBounds.x() + 2, CalcBoardClient.Safety.isShiftDown());
+                    widget.countEditor.onClick(font, mouseX, bounds.countBoxBounds.x() + 2, CalcBoard.Safety.isShiftDown());
                 }
                 return true;
             }
             if (bounds.countPlusBtnBounds.contains(mouseX, mouseY)) {
-                return adjustMachineCount(widget, parent, node, 1, CalcBoardClient.Safety.isShiftDown());
+                return adjustMachineCount(widget, parent, node, 1, CalcBoard.Safety.isShiftDown());
             }
             if (bounds.circuitIconBounds.contains(mouseX, mouseY)) {
                 playClickSound(1.1F);
@@ -579,7 +579,7 @@ public class ClientGuiCard {
                 return handleInputPortScroll(widget, inIdx, delta);
             }
             if (bounds.countBoxBounds.contains(mouseX, mouseY) && (node.isMachine() || node.isModule())) {
-                return adjustMachineCount(widget, widget.parent, node, delta > 0 ? 1 : -1, CalcBoardClient.Safety.isShiftDown());
+                return adjustMachineCount(widget, widget.parent, node, delta > 0 ? 1 : -1, CalcBoard.Safety.isShiftDown());
             }
             return false;
         }

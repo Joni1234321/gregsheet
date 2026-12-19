@@ -922,13 +922,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                 node.setMachineCount(matched);
                 ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("⚡ ").withStyle(s -> s.withColor(Theme.POWER))).append(
                         Component.translatable("message.gtcalcboard.shift_connect_matched", node.name, String.format(Locale.ROOT, "%.0f", matched))));
-                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+                CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             } else {
                 CoreModelNode from = forward ? sourceNode : node;
                 CoreModelNode to = forward ? node : sourceNode;
                 ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("✔ ").withStyle(s -> s.withColor(Theme.POWER))).append(
                         Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", from.name, to.name)));
-                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+                CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
             parent.recordCommand(new CoreHistoryCommands.ConnectWire(newEdge, target.shiftAutoRatio() ? node.id : null, oldMachineCount, newMachineCount));
             ClientTutorial.INSTANCE.onWireConnected(target.shiftAutoRatio());

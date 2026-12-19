@@ -155,7 +155,7 @@ public final class ClientGuiWires {
             List<CoreModelGraph.ConnectionEdge> createdEdges = new ArrayList<>();
             List<CoreHistory.Command> subCmds = new ArrayList<>();
             int connectedCount = 0;
-            boolean shiftDown = CalcBoardClient.Safety.isShiftDown();
+            boolean shiftDown = CalcBoard.Safety.isShiftDown();
 
             for (ClientGui.PortRef pref : ports) {
                 CoreModelNode srcNode = graph.findNodeById(pref.nodeId());
@@ -388,7 +388,7 @@ public final class ClientGuiWires {
             CoreModelGraph.ConnectionEdge newEdge = new CoreModelGraph.ConnectionEdge(fromNode.id, outIdx, toNode.id, inIdx);
             graph.addConnection(newEdge);
 
-            boolean shiftDown = CalcBoardClient.Safety.isShiftDown();
+            boolean shiftDown = CalcBoard.Safety.isShiftDown();
             CoreModelNode adjusted = targetWidget.node;
             Double oldMachineCount = shiftDown ? adjusted.getMachineCount() : null;
             Double newMachineCount = null;
@@ -403,9 +403,9 @@ public final class ClientGuiWires {
                 targetWidget.invalidateCache();
                 ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(
                         Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount))));
-                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+                CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             } else {
-                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+                CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
 
             screen.recordCommand(new CoreHistoryCommands.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
@@ -455,9 +455,9 @@ public final class ClientGuiWires {
             }
             if (Math.hypot(canvasMouseX - startPort[0], canvasMouseY - startPort[1]) < 15.0) return;
 
-            boolean shiftDown = CalcBoardClient.Safety.isShiftDown();
+            boolean shiftDown = CalcBoard.Safety.isShiftDown();
             CoreModelRecipe.Stack stack = stackAt(srcNode, wireStartIsInput, wireStartPortIdx);
-            if (CalcBoardClient.Safety.isControlDown()) {
+            if (CalcBoard.Safety.isControlDown()) {
                 quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartIsInput, stack, shiftDown);
             } else {
                 screen.dialogManager.searchDialog.openForContextualWire(srcNode, wireStartPortIdx, wireStartIsInput, stack, canvasMouseX, canvasMouseY, shiftDown);
@@ -534,7 +534,7 @@ public final class ClientGuiWires {
             }
             if (targetFrame.isSharedMachineFrame) {
                 screen.dialogManager.openRecipeSearchForSharedFrameWithWireContext(targetFrame, srcNode, wireStartPortIdx, wireStartIsInput,
-                        stackAt(srcNode, wireStartIsInput, wireStartPortIdx), CalcBoardClient.Safety.isShiftDown());
+                        stackAt(srcNode, wireStartIsInput, wireStartPortIdx), CalcBoard.Safety.isShiftDown());
                 return true;
             }
             return false;
@@ -612,7 +612,7 @@ public final class ClientGuiWires {
 
         private boolean handleSlotClick(ClientGuiCard widget, int idx, boolean isInput, int button, ClientGuiScreen screen) {
             if (button == 1) {
-                if (isInput && CalcBoardClient.Safety.isShiftDown()) {
+                if (isInput && CalcBoard.Safety.isShiftDown()) {
                     // Shift+right-click on a loop input scales the loop to its steady state.
                     CoreModelGraph graph = screen.getGraph();
                     if (graph != null) {
@@ -634,7 +634,7 @@ public final class ClientGuiWires {
             if (button != 0) return false;
 
             String nodeId = widget.node.id;
-            if (CalcBoardClient.Safety.isControlDown()) {
+            if (CalcBoard.Safety.isControlDown()) {
                 if (isInput) {
                     screen.selectionModel.togglePort(nodeId, true, idx);
                 } else {
@@ -642,7 +642,7 @@ public final class ClientGuiWires {
                 }
                 return true;
             }
-            if (CalcBoardClient.Safety.isShiftDown()) {
+            if (CalcBoard.Safety.isShiftDown()) {
                 screen.selectionModel.selectPortRange(nodeId, isInput, idx);
                 return true;
             }

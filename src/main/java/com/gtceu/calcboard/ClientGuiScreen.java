@@ -687,7 +687,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             if (sub != null) loadViewFrom(sub);
             rebuildWidgets();
             ClientTutorial.INSTANCE.onSubpageEntered();
-            CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+            CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
         }
     }
 
@@ -717,7 +717,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
         rebuildWidgets();
         ClientTutorial.INSTANCE.onSubpageExited();
-        CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
+        CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
     }
     public void setPanX(double panX) {
         this.panX = panX;
@@ -750,7 +750,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             dt = 0.016;
         }
 
-        long window = isSmoothPanBlocked() ? 0L : CalcBoardClient.Safety.getWindowHandleSafely();
+        long window = isSmoothPanBlocked() ? 0L : CalcBoard.Safety.getWindowHandleSafely();
         if (window == 0L) {
             wasdVelX = 0.0;
             wasdVelY = 0.0;
@@ -766,7 +766,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
 
         if (dirX != 0.0 || dirY != 0.0) {
-            double speed = (CalcBoardClient.Safety.isShiftDown() ? 850.0 : 420.0) / Math.max(0.2, zoom);
+            double speed = (CalcBoard.Safety.isShiftDown() ? 850.0 : 420.0) / Math.max(0.2, zoom);
             double blend = Math.min(1.0, dt * 22.0);
             wasdVelX += (dirX * speed - wasdVelX) * blend;
             wasdVelY += (dirY * speed - wasdVelY) * blend;

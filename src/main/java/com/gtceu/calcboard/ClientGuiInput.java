@@ -194,7 +194,7 @@ public class ClientGuiInput {
                     && Math.abs(handler.boxSelectCurY - handler.boxSelectStartY) <= 6) return;
 
             ClientGuiScreen screen = ctx.screen;
-            handler.finishBoxSelection(screen, CalcBoardClient.Safety.isShiftDown());
+            handler.finishBoxSelection(screen, CalcBoard.Safety.isShiftDown());
             boolean onlyNodes = screen.selectionModel.selectedNoteIds.isEmpty() && screen.selectionModel.selectedFrameIds.isEmpty();
             if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) {
                 screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), false);
@@ -287,7 +287,7 @@ public class ClientGuiInput {
             if (button == 0) {
                 ctx.quickAdd.clearQuickAddMarker();
                 ctx.selection.startBoxSelection(canvasX, canvasY);
-                if (!CalcBoardClient.Safety.isShiftDown()) screen.clearSelection();
+                if (!CalcBoard.Safety.isShiftDown()) screen.clearSelection();
                 ctx.stateMachine.transitionTo(new BoxSelecting());
                 return true;
             }
@@ -422,7 +422,7 @@ public class ClientGuiInput {
 
                 if (button == 0) {
                     String id = widget.node.id;
-                    if (CalcBoardClient.Safety.isShiftDown()) {
+                    if (CalcBoard.Safety.isShiftDown()) {
                         screen.selectionModel.toggle(id);
                     } else if (!screen.selectionModel.isSelected(id)) {
                         screen.selectNode(id, false);
@@ -601,7 +601,7 @@ public class ClientGuiInput {
         @Override
         public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             if (ctx.draggingNode == null || button != 0) return false;
-            if (CalcBoardClient.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
+            if (CalcBoard.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
                 // Snap the grabbed machine to the grid and move everything else by the same amount from where it started.
                 int gridSize = Math.max(16, CoreStorage.getInstance().getGridSnapSize());
                 CoreModelNode primary = ctx.draggingNode.node;
@@ -692,7 +692,7 @@ public class ClientGuiInput {
             double rawDeltaY = canvasY - ctx.resizeStartY;
             double newWidth = ctx.origNodeWidth + rawDeltaX;
             double newHeight = ctx.origNodeHeight + rawDeltaY;
-            if (CalcBoardClient.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
+            if (CalcBoard.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
                 // Snap the card's right and bottom edges to the grid.
                 int gridSize = Math.max(16, CoreStorage.getInstance().getGridSnapSize());
                 newWidth = Math.round((origX + ctx.origNodeWidth + rawDeltaX) / (double) gridSize) * (double) gridSize - origX;
