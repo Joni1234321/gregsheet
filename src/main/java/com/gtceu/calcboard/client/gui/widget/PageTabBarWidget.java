@@ -31,6 +31,8 @@ public class PageTabBarWidget {
     public static final int TAB_HEIGHT = 18;
     public static final int TAB_Y = 22;
     private final IBoardScreenContext screen;
+    private int addPinsButtonX = 0;
+    private int addPinsButtonWidth = 0;
 
     private int editingPageIndex = -1;
     private EditBox renameBox = null;
@@ -800,7 +802,24 @@ public class PageTabBarWidget {
         String modName = "📦 " + activePage.getName();
         graphics.drawString(font, modName, curX, tabY + 5, 0xFFE0E7FF, false);
 
+        renderAddPinsButton(graphics, font, curX + font.width(modName) + 10, tabY, mouseX, mouseY);
+
         graphics.pose().popPose();
+    }
+
+    private void renderAddPinsButton(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
+        String label = "⇄ " + Component.translatable("gui.gtcalcboard.menu.add_module_pins").getString();
+        addPinsButtonX = x;
+        addPinsButtonWidth = font.width(label) + 10;
+        boolean hover = isAddPinsButtonHovered(mouseX, mouseY, y);
+        graphics.fill(x, y, x + addPinsButtonWidth, y + TAB_HEIGHT, hover ? 0xFF1F4D3A : 0xFF16352A);
+        graphics.renderOutline(x, y, addPinsButtonWidth, TAB_HEIGHT, hover ? 0xFF34D399 : 0xFF10B981);
+        graphics.drawString(font, label, x + 5, y + 5, hover ? 0xFFFFFFFF : 0xFFA7F3D0, false);
+    }
+
+    private boolean isAddPinsButtonHovered(double mouseX, double mouseY, int y) {
+        return addPinsButtonWidth > 0 && mouseX >= addPinsButtonX && mouseX <= addPinsButtonX + addPinsButtonWidth
+                && mouseY >= y && mouseY <= y + TAB_HEIGHT;
     }
 
     private boolean handleBreadcrumbClick(BoardPage activePage, double mouseX, double mouseY, int button, int tabY, int browserBtnW) {
@@ -810,6 +829,12 @@ public class PageTabBarWidget {
                 screen.getPageBrowserDrawer().toggle();
                 playClickSound();
             }
+            return true;
+        }
+
+        if (button == 0 && isAddPinsButtonHovered(mouseX, mouseY, tabY)) {
+            screen.addMissingModulePins();
+            playClickSound();
             return true;
         }
 

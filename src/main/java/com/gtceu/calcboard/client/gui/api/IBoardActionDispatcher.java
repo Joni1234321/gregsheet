@@ -81,6 +81,18 @@ public interface IBoardActionDispatcher {
 
     void returnToParentPage();
 
+    /**
+     * Gives every unwired slot on a module sub-page its own module input or output pin.
+     */
+    default void addMissingModulePins() {}
+
+    /**
+     * Opens the right-click menu for a machine slot. Returns false when no menu is available.
+     */
+    default boolean openPortMenu(NodeWidget widget, boolean isInput, int portIndex) {
+        return false;
+    }
+
     void performAutoRatio();
 
     default void performAutoConnectForSelection() {}

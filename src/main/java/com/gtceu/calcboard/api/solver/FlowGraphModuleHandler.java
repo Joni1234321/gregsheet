@@ -620,7 +620,49 @@ public final class FlowGraphModuleHandler {
 
     public static void syncModulePortsFromSubPage(RecipeNode moduleNode, BoardPage subPage) {
         if (moduleNode == null || subPage == null) return;
+        List<String> inputPinsBefore = List.copyOf(moduleNode.getInputPinNodeIds());
+        List<String> outputPinsBefore = List.copyOf(moduleNode.getOutputPinNodeIds());
         syncModulePortsFromSubGraph(moduleNode, subPage.getGraph());
+
+        BoardPage parentPage = com.gtceu.calcboard.api.storage.WorkspacePageRegistry.resolvePage(subPage.getParentPageId());
+        if (parentPage != null) {
+            rewireMovedModulePorts(parentPage.getGraph(), moduleNode, inputPinsBefore, outputPinsBefore);
+        }
+    }
+
+    /**
+     * Refreshes the module card on the parent page after its sub-page gained or lost pins.
+     */
+    public static void syncParentModule(BoardPage subPage) {
+        if (subPage == null || !subPage.isModuleSubPage()) return;
+        BoardPage parentPage = com.gtceu.calcboard.api.storage.WorkspacePageRegistry.resolvePage(subPage.getParentPageId());
+        if (parentPage == null) return;
+        syncModulePortsFromSubPage(parentPage.getGraph().findNodeById(subPage.getParentModuleNodeId()), subPage);
+    }
+
+    /**
+     * Ports follow the height of their pins, so adding or removing a pin shifts the ports below it.
+     * Wires on the parent page are moved along with their pin, and dropped when that pin is gone.
+     */
+    private static void rewireMovedModulePorts(FlowGraph parentGraph, RecipeNode moduleNode, List<String> inputPinsBefore, List<String> outputPinsBefore) {
+        List<FlowGraph.ConnectionEdge> edges = new ArrayList<>(parentGraph.getConnections());
+        List<FlowGraph.ConnectionEdge> rewired = new ArrayList<>();
+        for (FlowGraph.ConnectionEdge edge : edges) {
+            boolean entersModule = edge.toNodeId().equals(moduleNode.getId());
+            boolean leavesModule = edge.fromNodeId().equals(moduleNode.getId());
+            int inputIndex = entersModule ? findMovedPort(edge.inputIndex(), inputPinsBefore, moduleNode.getInputPinNodeIds()) : edge.inputIndex();
+            int outputIndex = leavesModule ? findMovedPort(edge.outputIndex(), outputPinsBefore, moduleNode.getOutputPinNodeIds()) : edge.outputIndex();
+            if (inputIndex < 0 || outputIndex < 0) continue;
+            rewired.add(new FlowGraph.ConnectionEdge(edge.fromNodeId(), outputIndex, edge.toNodeId(), inputIndex, edge.fixedFlowLimit(), edge.priority(), edge.weight()));
+        }
+        if (rewired.equals(edges)) return;
+        parentGraph.clearConnections();
+        parentGraph.addConnections(rewired);
+    }
+
+    private static int findMovedPort(int portIndex, List<String> pinsBefore, List<String> pinsAfter) {
+        if (portIndex < 0 || portIndex >= pinsBefore.size()) return portIndex;
+        return pinsAfter.indexOf(pinsBefore.get(portIndex));
     }
 
     public static void syncModulePortsFromSubGraph(RecipeNode moduleNode, FlowGraph subGraph) {

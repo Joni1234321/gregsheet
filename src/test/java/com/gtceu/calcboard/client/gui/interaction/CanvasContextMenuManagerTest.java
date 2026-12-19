@@ -1,11 +1,15 @@
 package com.gtceu.calcboard.client.gui.interaction;
 
+import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.client.gui.BoardScreen;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 public class CanvasContextMenuManagerTest {
 
@@ -83,5 +87,41 @@ public class CanvasContextMenuManagerTest {
         menuManager.openForSelection(100, 100);
         Assertions.assertTrue(menuManager.getItems().stream()
                 .anyMatch(item -> "gui.gtcalcboard.menu.auto_connect".equals(item.labelKey())));
+    }
+
+    private static RecipeNode createMachineWithPorts() {
+        RecipeNode node = RecipeNode.create("Ore Washer", 100, 20, GTVoltageTier.LV);
+        node.addInput(IngredientStack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 1.0));
+        node.addOutput(IngredientStack.item(ResourceLocation.tryParse("gtceu:stone_dust"), "Stone Dust", 1.0));
+        return node;
+    }
+
+    private static List<String> labelKeys(CanvasContextMenuManager menuManager) {
+        return menuManager.getItems().stream().map(CanvasContextMenuManager.ContextMenuItem::labelKey).toList();
+    }
+
+    @Test
+    public void testPortMenuOnlyOffersActionsThatApply() {
+        CanvasContextMenuManager menuManager = new CanvasContextMenuManager(null);
+        NodeWidget widget = new NodeWidget(createMachineWithPorts());
+
+        menuManager.openForPort(100, 100, widget, true, 0);
+        Assertions.assertEquals(List.of("gui.gtcalcboard.menu.hide_port"), labelKeys(menuManager),
+                "A plain input has no alternatives to cycle and is not on a module page");
+
+        menuManager.openForPort(100, 100, widget, false, 0);
+        Assertions.assertEquals(List.of(
+                "gui.gtcalcboard.menu.void_port",
+                "gui.gtcalcboard.menu.target_rate",
+                "gui.gtcalcboard.menu.hide_port"), labelKeys(menuManager));
+    }
+
+    @Test
+    public void testOpeningThePortMenuDoesNotHideThePort() {
+        CanvasContextMenuManager menuManager = new CanvasContextMenuManager(null);
+        RecipeNode node = createMachineWithPorts();
+        menuManager.openForPort(100, 100, new NodeWidget(node), false, 0);
+        Assertions.assertFalse(node.isOutputPortHidden(0));
+        Assertions.assertFalse(node.isOutputPortVoided(0));
     }
 }

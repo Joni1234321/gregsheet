@@ -10,8 +10,11 @@ import com.gtceu.calcboard.api.model.FlowGraph;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.BoardPage;
+import com.gtceu.calcboard.api.storage.WorkspacePageRegistry;
 import com.gtceu.calcboard.compat.gtceu.helper.EnergyHatchHelper;
 import com.gtceu.calcboard.api.solver.FixedPointEfficiencySolver;
+import com.gtceu.calcboard.api.solver.FlowGraphModuleHandler;
+import com.gtceu.calcboard.api.solver.ModuleBoundaryPins;
 import com.gtceu.calcboard.api.spi.IModAdapter;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
@@ -556,6 +559,33 @@ public class BoardActionHandler {
         if (nodeIds.isEmpty()) return;
 
         groupNodesIntoModule(nodeIds, frame.getTitle(), frame);
+    }
+
+    public boolean isModuleSubPage() {
+        BoardPage page = WorkspacePageRegistry.findPageForGraph(screen.getGraph());
+        return page != null && page.isModuleSubPage();
+    }
+
+    public void addMissingModulePins() {
+        if (!isModuleSubPage() || !screen.ensureEditPermission()) return;
+        recordAddedPins(ModuleBoundaryPins.addMissing(screen.getGraph()));
+    }
+
+    public void addModulePin(RecipeNode node, boolean isInput, int portIndex) {
+        if (!isModuleSubPage() || !screen.ensureEditPermission()) return;
+        recordAddedPins(ModuleBoundaryPins.addForPort(screen.getGraph(), node, isInput, portIndex));
+    }
+
+    private void recordAddedPins(ModuleBoundaryPins.Added added) {
+        if (added.isEmpty()) {
+            BoardToast.show(Component.literal("§7").append(Component.translatable("message.gtcalcboard.module_pins_none")));
+            return;
+        }
+        screen.recordCommand(new BoardCommand.AddNodesCommand(added.pins(), added.edges(), "Add module inputs and outputs"));
+        FlowGraphModuleHandler.syncParentModule(WorkspacePageRegistry.findPageForGraph(screen.getGraph()));
+        screen.rebuildWidgets();
+        screen.markSummaryDirty();
+        BoardToast.show(Component.literal("§a⇄ ").append(Component.translatable("message.gtcalcboard.module_pins_added", added.edges().size())));
     }
 
     public void bringNodeToFront(RecipeNode node) {

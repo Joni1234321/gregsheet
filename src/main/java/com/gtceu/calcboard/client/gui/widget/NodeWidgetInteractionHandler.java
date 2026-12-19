@@ -99,7 +99,7 @@ public final class NodeWidgetInteractionHandler {
             if (net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
                 return scaleLoopOnShiftClick(widget, inPort);
             }
-            widget.hidePortAndDisconnectWires(true, inPort);
+            widget.handlePortRightClick(true, inPort);
             return true;
         }
         int outPort = widget.getHoveredOutputPortIndex(mouseX, mouseY);
@@ -108,7 +108,7 @@ public final class NodeWidgetInteractionHandler {
                 widget.toggleOutputPortVoid(outPort);
                 return true;
             }
-            widget.hidePortAndDisconnectWires(false, outPort);
+            widget.handlePortRightClick(false, outPort);
             return true;
         }
         return false;

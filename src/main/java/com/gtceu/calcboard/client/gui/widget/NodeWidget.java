@@ -1,5 +1,6 @@
 package com.gtceu.calcboard.client.gui.widget;
 
+import com.gtceu.calcboard.api.history.BoardCommand;
 import com.gtceu.calcboard.api.type.GTBoilerTier;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.editor.NodeCountEditor;
@@ -336,6 +337,14 @@ public class NodeWidget {
         return getLayoutBounds().isHiddenPortsBadgeHovered(canvasMouseX, canvasMouseY);
     }
 
+    /**
+     * Right-clicking a slot offers its options. Pins and junctions have none, so there it only cuts the wires.
+     */
+    public void handlePortRightClick(boolean isInput, int portIndex) {
+        if (parent != null && parent.openPortMenu(this, isInput, portIndex)) return;
+        hidePortAndDisconnectWires(isInput, portIndex);
+    }
+
     public void hidePortAndDisconnectWires(boolean isInput, int portIndex) {
         if (parent != null && !parent.ensureEditPermission()) return;
         if (parent != null && parent.getGraph() != null) {
@@ -363,16 +372,41 @@ public class NodeWidget {
         );
     }
 
-    private void disconnectPortWires(com.gtceu.calcboard.api.model.FlowGraph graph, boolean isInput, int portIndex) {
-        List<com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge> toRemove = new ArrayList<>();
-        for (com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge e : graph.getConnections()) {
-            if (isConnectionMatchingPort(e, isInput, portIndex)) {
-                toRemove.add(e);
-            }
+    public boolean isPortWired(boolean isInput, int portIndex) {
+        return parent != null && parent.getGraph() != null && !findPortWires(parent.getGraph(), isInput, portIndex).isEmpty();
+    }
+
+    /**
+     * Cuts the wires of one slot as a single undo step and keeps the slot visible.
+     */
+    public void cutPortWires(boolean isInput, int portIndex) {
+        if (parent == null || parent.getGraph() == null || !parent.ensureEditPermission()) return;
+        List<BoardCommand> cuts = new ArrayList<>();
+        for (com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), isInput, portIndex)) {
+            cuts.add(new BoardCommand.DisconnectWireCommand(edge));
         }
-        for (com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge edge : toRemove) {
+        if (cuts.isEmpty()) return;
+        parent.recordCommand(new BoardCommand.CompoundCommand(cuts, "Cut wires"));
+        invalidateCache();
+        parent.markSummaryDirty();
+    }
+
+    private List<com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge> disconnectPortWires(com.gtceu.calcboard.api.model.FlowGraph graph, boolean isInput, int portIndex) {
+        List<com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge> wires = findPortWires(graph, isInput, portIndex);
+        for (com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge edge : wires) {
             graph.removeConnection(edge);
         }
+        return wires;
+    }
+
+    private List<com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge> findPortWires(com.gtceu.calcboard.api.model.FlowGraph graph, boolean isInput, int portIndex) {
+        List<com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge> wires = new ArrayList<>();
+        for (com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge e : graph.getConnections()) {
+            if (isConnectionMatchingPort(e, isInput, portIndex)) {
+                wires.add(e);
+            }
+        }
+        return wires;
     }
 
     private boolean isConnectionMatchingPort(com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge e, boolean isInput, int portIndex) {

@@ -72,7 +72,6 @@ public class SelectionFloatingToolbarWidget {
         Runnable onModule = screen != null ? screen::performGroupIntoModule : () -> {};
         Runnable onShared = screen != null ? screen::createSharedMachineFrameFromSelection : () -> {};
         Runnable onRatio = screen != null ? screen::performAutoRatio : () -> {};
-        Runnable onCopy = screen != null ? screen::copySelection : () -> {};
         Runnable onDelete = screen != null ? screen::deleteSelection : () -> {};
 
         actions.add(new ToolbarAction("↔", Component.translatable("gui.gtcalcboard.floating_bar.auto_connect"),
@@ -86,8 +85,6 @@ public class SelectionFloatingToolbarWidget {
                 Component.translatable("gui.gtcalcboard.floating_bar.tooltip.shared_frame"), onShared, false));
         actions.add(new ToolbarAction("⚖", Component.translatable("gui.gtcalcboard.floating_bar.auto_ratio"),
                 Component.translatable("gui.gtcalcboard.floating_bar.tooltip.auto_ratio"), onRatio, false));
-        actions.add(new ToolbarAction("📋", Component.translatable("gui.gtcalcboard.floating_bar.copy"),
-                Component.translatable("gui.gtcalcboard.floating_bar.tooltip.copy"), onCopy, false));
         actions.add(new ToolbarAction("✕", Component.translatable("gui.gtcalcboard.floating_bar.delete"),
                 Component.translatable("gui.gtcalcboard.floating_bar.tooltip.delete"), onDelete, true));
     }

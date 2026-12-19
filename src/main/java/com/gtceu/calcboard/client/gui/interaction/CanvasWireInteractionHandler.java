@@ -104,7 +104,7 @@ public class CanvasWireInteractionHandler {
                 widget.toggleOutputPortVoid(outPortIdx);
                 return true;
             }
-            widget.hidePortAndDisconnectWires(false, outPortIdx);
+            widget.handlePortRightClick(false, outPortIdx);
             return true;
         }
 
@@ -141,7 +141,7 @@ public class CanvasWireInteractionHandler {
             if (ClientSafetyHelper.isShiftDown()) {
                 return scaleLoopOnShiftClick(widget, inPortIdx, screen);
             }
-            widget.hidePortAndDisconnectWires(true, inPortIdx);
+            widget.handlePortRightClick(true, inPortIdx);
             return true;
         }
 

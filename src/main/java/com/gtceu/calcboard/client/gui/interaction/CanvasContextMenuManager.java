@@ -5,6 +5,7 @@ import com.gtceu.calcboard.api.model.FlowGraph;
 import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.solver.FlowGraphSolver;
+import com.gtceu.calcboard.api.solver.ModuleBoundaryPins;
 import com.gtceu.calcboard.client.gui.BoardScreen;
 import com.gtceu.calcboard.client.gui.widget.BoardToast;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
@@ -73,6 +74,9 @@ public class CanvasContextMenuManager {
                 screen.getSearchDialog().openAt(canvasX, canvasY);
             }
         }));
+        if (screen != null && screen.isModuleSubPage()) {
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.add_module_pins", "⇄", null, screen::addMissingModulePins));
+        }
         this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.add_junction", "J", "J", () -> {
             if (screen != null) screen.addRerouteNodeAt(canvasX, canvasY);
         }));
@@ -322,9 +326,10 @@ public class CanvasContextMenuManager {
             }));
             this.items.add(ContextMenuItem.separator());
         }
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.hide_port", "👁", "R-Click", () -> {
-            widget.hidePortAndDisconnectWires(isInput, portIndex);
-        }));
+        if (screen != null && screen.isModuleSubPage() && !ModuleBoundaryPins.hasPin(screen.getGraph(), widget.getNode(), isInput, portIndex)) {
+            String pinLabelKey = isInput ? "gui.gtcalcboard.menu.make_module_input" : "gui.gtcalcboard.menu.make_module_output";
+            this.items.add(ContextMenuItem.item(pinLabelKey, "⇄", null, () -> screen.addModulePin(widget.getNode(), isInput, portIndex)));
+        }
         if (!isInput) {
             boolean isVoided = widget.getNode().isOutputPortVoided(portIndex);
             String voidLabelKey = isVoided ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port";
@@ -335,15 +340,19 @@ public class CanvasContextMenuManager {
                 screen.openTargetOutputRateDialog(widget.getNode(), portIndex);
             }));
         }
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.cycle_alternative", "🔄", "Wheel", () -> {
-            if (isInput && portIndex >= 0 && portIndex < widget.getNode().getInputs().size()) {
-                var in = widget.getNode().getInputs().get(portIndex);
-                if (in.hasAlternatives()) {
-                    in.cycleAlternative(1);
-                    widget.invalidateCache();
-                    screen.markSummaryDirty();
-                }
-            }
+        if (isInput && portIndex >= 0 && portIndex < widget.getNode().getInputs().size()
+                && widget.getNode().getInputs().get(portIndex).hasAlternatives()) {
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.cycle_alternative", "🔄", "Wheel", () -> {
+                widget.getNode().getInputs().get(portIndex).cycleAlternative(1);
+                widget.invalidateCache();
+                if (screen != null) screen.markSummaryDirty();
+            }));
+        }
+        if (widget.isPortWired(isInput, portIndex)) {
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.cut_port_wires", "✂", null, () -> widget.cutPortWires(isInput, portIndex)));
+        }
+        this.items.add(ContextMenuItem.danger("gui.gtcalcboard.menu.hide_port", "👁", null, () -> {
+            widget.hidePortAndDisconnectWires(isInput, portIndex);
         }));
 
         this.menuX = (int) screenX;

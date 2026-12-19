@@ -648,6 +648,17 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CanvasGroupFrame primaryFrame) { actionHandler.groupNodesIntoModule(targetNodeIds, moduleName, primaryFrame); }
     public void collapseFrameIntoModule(CanvasGroupFrame frame) { actionHandler.collapseFrameIntoModule(frame); }
     public void bringNodeToFront(RecipeNode node) { actionHandler.bringNodeToFront(node); }
+    public boolean isModuleSubPage() { return actionHandler.isModuleSubPage(); }
+    @Override
+    public void addMissingModulePins() { actionHandler.addMissingModulePins(); }
+    public void addModulePin(RecipeNode node, boolean isInput, int portIndex) { actionHandler.addModulePin(node, isInput, portIndex); }
+    @Override
+    public boolean openPortMenu(NodeWidget widget, boolean isInput, int portIndex) {
+        CanvasContextMenuManager menu = getContextMenuManager();
+        if (menu == null || widget.getNode().isBoundaryPin() || widget.getNode().isReroute()) return false;
+        menu.openForPort(lastMouseX, lastMouseY, widget, isInput, portIndex);
+        return true;
+    }
     public void undo() { actionHandler.undo(); }
     public void redo() { actionHandler.redo(); }
     public void fitToView() { actionHandler.fitToView(); }
