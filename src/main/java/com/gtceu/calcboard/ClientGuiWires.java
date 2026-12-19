@@ -636,7 +636,7 @@ public final class ClientGuiWires {
             }
 
             if (!connected && screen.getSearchDialog() != null) {
-                handleContextualWireDrag(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, quickAddMarkerHandler);
+                handleContextualWireDrag(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, screen, quickAddMarkerHandler);
             }
             screen.clearPortSelection();
         }
@@ -787,6 +787,7 @@ public final class ClientGuiWires {
                 boolean wireStartIsInput,
                 double canvasMouseX,
                 double canvasMouseY,
+                ClientGuiScreen screen,
                 ClientGuiCanvas.QuickAdd quickAddMarkerHandler
         ) {
             double[] startPort = getWireStartPortCoordinates(wireStartNode, wireStartPortIdx, wireStartIsInput);
@@ -796,7 +797,12 @@ public final class ClientGuiWires {
             ApiModelNode srcNode = wireStartNode.getNode();
             boolean shiftDown = CalcBoardClient.Safety.isShiftDown();
             ApiModelRecipe.Stack stack = extractWireStartStack(wireStartNode, wireStartPortIdx, wireStartIsInput, srcNode);
-            quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartIsInput, stack, shiftDown);
+            // Ctrl on release keeps the small popup, for junctions, drains and voiding.
+            if (CalcBoardClient.Safety.isControlDown()) {
+                quickAddMarkerHandler.triggerContextualMarker(canvasMouseX, canvasMouseY, srcNode, wireStartPortIdx, wireStartIsInput, stack, shiftDown);
+            } else {
+                screen.getSearchDialog().openForContextualWire(srcNode, wireStartPortIdx, wireStartIsInput, stack, canvasMouseX, canvasMouseY, shiftDown);
+            }
         }
 
         private static double[] getWireStartPortCoordinates(ClientGuiNode wireStartNode, int wireStartPortIdx, boolean wireStartIsInput) {

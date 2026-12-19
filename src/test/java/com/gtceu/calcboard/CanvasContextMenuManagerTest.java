@@ -4,6 +4,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 public class CanvasContextMenuManagerTest {
@@ -101,11 +102,13 @@ public class CanvasContextMenuManagerTest {
         ClientGuiNode widget = new ClientGuiNode(createMachineWithPorts());
 
         menuManager.openForPort(100, 100, widget, true, 0);
-        Assertions.assertEquals(List.of("gui.gtcalcboard.menu.swap_ore", "gui.gtcalcboard.menu.hide_port"), labelKeys(menuManager),
+        Assertions.assertEquals(Arrays.asList("gui.gtcalcboard.menu.find_maker", null, "gui.gtcalcboard.menu.swap_ore", "gui.gtcalcboard.menu.hide_port"), labelKeys(menuManager),
                 "An ore input can be swapped, but has no alternatives to cycle and is not on a module page");
 
         menuManager.openForPort(100, 100, widget, false, 0);
-        Assertions.assertEquals(List.of(
+        Assertions.assertEquals(Arrays.asList(
+                "gui.gtcalcboard.menu.find_user",
+                null,
                 "gui.gtcalcboard.menu.void_port",
                 "gui.gtcalcboard.menu.target_rate",
                 "gui.gtcalcboard.menu.hide_port"), labelKeys(menuManager));

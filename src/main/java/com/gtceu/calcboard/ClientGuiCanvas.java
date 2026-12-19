@@ -288,6 +288,9 @@ public final class ClientGuiCanvas {
 
         public void openForPort(double screenX, double screenY, ClientGuiNode widget, boolean isInput, int portIndex) {
             this.items.clear();
+            this.items.add(ContextMenuItem.item(isInput ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", "🔍", null,
+                    () -> openSearchFromSlot(widget, isInput, portIndex)));
+            this.items.add(ContextMenuItem.separator());
             ApiSolver.PortFlowStats portStats = isInput && screen != null && screen.getGraph() != null && widget != null
                     ? screen.getGraph().getInputPortStats(widget.getNode(), portIndex)
                     : null;
@@ -333,6 +336,17 @@ public final class ClientGuiCanvas {
             this.menuX = (int) screenX;
             this.menuY = (int) screenY;
             this.open = true;
+        }
+
+        /** Searches recipes for one slot. The pick lands beside the card, already wired. */
+        private void openSearchFromSlot(ClientGuiNode widget, boolean isInput, int portIndex) {
+            if (screen == null || screen.getSearchDialog() == null) return;
+            ApiModelNode node = widget.getNode();
+            List<ApiModelRecipe.Stack> stacks = isInput ? node.getInputs() : node.getOutputs();
+            if (portIndex < 0 || portIndex >= stacks.size()) return;
+            double x = isInput ? node.getPosX() - 40 : node.getPosX() + widget.getWidth() + 40;
+            double y = isInput ? widget.getInputPortY(portIndex) : widget.getOutputPortY(portIndex);
+            screen.getSearchDialog().openForContextualWire(node, portIndex, isInput, stacks.get(portIndex), x, y, false);
         }
 
         public void openForFrame(double screenX, double screenY, com.gtceu.calcboard.ApiModelBox frame) {
