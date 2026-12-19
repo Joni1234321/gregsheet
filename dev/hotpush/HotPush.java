@@ -28,20 +28,27 @@ public final class HotPush {
         Map<String, byte[]> before = readEntries(runningJar);
         Map<String, byte[]> after = readEntries(newJar);
         Map<String, byte[]> changed = new LinkedHashMap<>();
-        boolean assetsChanged = false;
+        boolean textChanged = false;
+        boolean imagesChanged = false;
         for (Map.Entry<String, byte[]> entry : after.entrySet()) {
             if (Arrays.equals(entry.getValue(), before.get(entry.getKey()))) continue;
             if (entry.getKey().startsWith(OUR_CLASSES) && entry.getKey().endsWith(".class")) {
                 changed.put(entry.getKey(), entry.getValue());
+            } else if (entry.getKey().startsWith("assets/gtcalcboard/lang/")) {
+                textChanged = true;
             } else if (entry.getKey().startsWith("assets/")) {
-                assetsChanged = true;
+                imagesChanged = true;
             }
         }
-        if (assetsChanged) {
-            System.out.println("NOTE: button text or images changed too. Those only show up after a restart.");
+        if (textChanged) {
+            System.out.println("NOTE: button text changed. Press F3+T in the game to load it.");
+        }
+        if (imagesChanged) {
+            System.out.println("NOTE: images changed. Those only show up after a restart.");
         }
         if (changed.isEmpty()) {
             System.out.println("No code changes to push.");
+            Files.copy(newJar, runningJar, StandardCopyOption.REPLACE_EXISTING);
             return;
         }
 

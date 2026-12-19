@@ -31,3 +31,28 @@ function Get-InstalledJar {
     if ($jars.Count -ne 1) { throw "Expected one calculator mod in the mods folder but found $($jars.Count)." }
     $jars[0]
 }
+
+# Button text reaches a running game through a resource pack, because the game keeps the mod file open.
+$TextPackName = 'Calcboard live text'
+$TextPack = Join-Path $Game "resourcepacks\$TextPackName"
+$TextPackLang = Join-Path $TextPack 'assets\gtcalcboard\lang'
+
+function Write-LiveText {
+    New-Item -ItemType Directory -Force $TextPackLang | Out-Null
+    # 15 is the pack format of Minecraft 1.20.1.
+    $about = '{"pack":{"pack_format":15,"description":"Button text sent by dev/push.ps1. Safe to leave on."}}'
+    [IO.File]::WriteAllText((Join-Path $TextPack 'pack.mcmeta'), $about)
+    Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\lang\*.json') $TextPackLang -Force
+}
+
+# Text in the pack wins over the mod's own, so old text must go when a new mod file is installed.
+# The files stay, empty, so the pack does not have to be switched on again.
+function Clear-LiveText {
+    if (-not (Test-Path $TextPackLang)) { return }
+    Get-ChildItem $TextPackLang -Filter '*.json' | ForEach-Object { [IO.File]::WriteAllText($_.FullName, '{}') }
+}
+
+function Test-LiveTextOn {
+    $options = Join-Path $Game 'options.txt'
+    (Test-Path $options) -and [bool](Select-String -Path $options -Pattern "^resourcePacks:.*$([regex]::Escape($TextPackName))")
+}

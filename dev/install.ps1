@@ -22,4 +22,5 @@ foreach ($old in @(Get-ChildItem $Mods -Filter 'gtcalcboard-*.jar')) {
     }
 }
 Copy-Item $source $Mods
+Clear-LiveText
 Write-Host "Installed $(Split-Path $source -Leaf). Start Monifactory to use it."

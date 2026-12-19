@@ -1,4 +1,4 @@
-# Sends code changes into the running game, without a restart.
+# Sends code and button text changes into the running game, without a restart.
 . (Join-Path $PSScriptRoot 'common.ps1')
 
 $process = Get-RunningGame
@@ -28,4 +28,6 @@ if (-not (Test-Path $agent)) {
 
 & "$Java\bin\java.exe" -cp $classes HotPush $process.ProcessId $agent $running $jar
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Write-LiveText
+if (-not (Test-LiveTextOn)) { Write-Host "For button text: switch on '$TextPackName' once in the game, under Options > Resource Packs." }
 Write-Host 'To keep these changes after a restart, run install.ps1 once the game is closed.'

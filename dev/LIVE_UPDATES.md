@@ -7,9 +7,10 @@ For any AI or person working on this mod. `dev\push.ps1` builds the mod and swap
 | Change | Game open: `push.ps1` | Game closed: `install.ps1` |
 |---|---|---|
 | Code inside existing methods (colors, positions, menu order, fixes) | Works, done several times on the real game | Works |
-| New classes | Supported by the tool, not tried on the real game | Works |
-| New or removed methods, fields and lambdas | Needs the special Java below, not tried on the real game | Works |
-| Button text, hover text, images (`assets/`) | Does not work, needs a restart | Works |
+| New classes | Works, checked on the real game 2026-12-19 | Works |
+| New or removed methods and fields | Works with the special Java below, checked on the real game 2026-12-19 | Works |
+| Button text and hover text (lang files) | Works through a resource pack, see below. The user presses F3+T. | Works |
+| Images | Needs a restart | Works |
 
 A push lasts only until the game closes. Run `install.ps1` afterwards to keep the change.
 
@@ -24,7 +25,8 @@ A push lasts only until the game closes. Run `install.ps1` afterwards to keep th
 | Output | Meaning |
 |---|---|
 | `OK: swapped N classes and added M` | Done. The user closes and reopens the calculator to see it. |
-| `NOTE: button text or images changed too` | The code went in. The text will not show until an install and a restart. |
+| `NOTE: button text changed` | The user presses F3+T to load it, about 12 seconds in this pack. |
+| `NOTE: images changed` | Those need an install and a restart. |
 | `RESTART NEEDED` | The change adds or removes methods or fields and this Java cannot do that. No existing code was swapped. |
 | `FAILED` | Read the error. Check that the game still responds before trying again. |
 | `No code changes to push` | The game already has this code. |
@@ -55,6 +57,12 @@ To check which Java a running game uses:
 Get-CimInstance Win32_Process -Filter "Name='javaw.exe'" | Select-Object ProcessId, ExecutablePath, CommandLine
 ```
 
+## Button text
+
+`push.ps1` copies the lang files into the resource pack `resourcepacks\Calcboard live text` in the Monifactory folder. The user switches it on once, under Options > Resource Packs, and the script says so if it is off.
+
+Text in the pack wins over the text inside the mod. `install.ps1` therefore empties the pack's files, so old text cannot hide new text. If a button shows the wrong name after a restart, an earlier push without an install is the likely cause.
+
 ## Limits to expect
 
 - Swapped code does not rerun setup. A new field is empty (`null`, `0` or `false`) in objects that already exist, and changed static values keep their old value. Reopening the calculator recreates the screen, but not long-lived objects such as `BoardManager`.
@@ -66,7 +74,3 @@ Get-CimInstance Win32_Process -Filter "Name='javaw.exe'" | Select-Object Process
 - `dev\hotpush\HotPush.java` compares the new build with what this game session is running, and sends only the changed classes.
 - `dev\hotpush\HotPushAgent.java` runs inside the game and swaps the changed classes all at once.
 - `.tools\hotpush\running-*.jar` records what the current game session is running. Do not edit or delete it while the game is open.
-
-## Not done yet
-
-Sending button text live. The idea is for `push.ps1` to write the lang files into a small resource pack, which the user loads with F3+T.
