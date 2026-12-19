@@ -272,7 +272,6 @@ public class ClientDialogSettings implements ClientDialog.Modal {
     /** GUI scale, HUD overlays, animations and card layout. */
     private class Hud extends Tab {
         private final List<Check> checks = List.of(
-                check("gui.gtcalcboard.settings.show_hotkey_hud", CoreStorage::isShowHotkeyHud, CoreStorage::setShowHotkeyHud),
                 check("gui.gtcalcboard.settings.addon_catalog_list_view", CoreStorage::isAddonCatalogListView, CoreStorage::setAddonCatalogListView),
                 new Check(() -> tr("gui.gtcalcboard.settings.show_pulse_anim") + ": §b" + bm().getWireAnimationMode().getDisplayName(),
                         () -> bm().isShowWirePulseAnimation(), () -> bm().cycleWireAnimationMode()),

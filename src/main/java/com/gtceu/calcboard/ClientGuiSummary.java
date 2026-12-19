@@ -44,6 +44,59 @@ public class ClientGuiSummary {
     private boolean hoveredStackIsVoid = false;
     private CoreSolverSummary.Balance lastSummary = null;
 
+    /** Machines lit up on the board by the row under the mouse. Clicking the row moves the view to them. */
+    public final Set<String> highlightIds = new HashSet<>();
+    private String hoveredRowSection = null;
+    private String hoveredMachineName = null;
+    private Problem hoveredProblem = null;
+    private List<Problem> problems = List.of();
+
+    /** A machine that can't run, or an input that gets less than it needs (then stack and percent are set). */
+    private record Problem(CoreModelNode node, CoreModelRecipe.Stack stack, int percent, List<Component> warnings) {}
+
+    private static List<Problem> findProblems(CoreModelGraph graph) {
+        List<Problem> found = new ArrayList<>();
+        for (CoreModelNode node : graph.getNodes()) {
+            if (node.isJunction() || node.isBoundaryPin()) continue;
+            List<Component> warnings = node.getOperationalWarnings(graph);
+            if (!warnings.isEmpty() || !node.role.isOperational(graph)) found.add(new Problem(node, null, 0, warnings));
+            for (int i = 0; i < node.inputs.size(); i++) {
+                float got = ClientRender.Wires.calculateSaturationRatio(graph, node, i);
+                if (got < 0.99f) found.add(new Problem(node, node.inputs.get(i), Math.round(got * 100), List.of()));
+            }
+        }
+        return found;
+    }
+
+    private static boolean has(List<CoreModelRecipe.Stack> stacks, CoreModelRecipe.Stack stack) {
+        for (CoreModelRecipe.Stack s : stacks) if (s != null && s.equals(stack)) return true;
+        return false;
+    }
+
+    /** Fills highlightIds from whatever row the mouse is on. */
+    private void updateHighlight() {
+        highlightIds.clear();
+        CoreModelGraph graph = screen.getGraph();
+        if (graph == null) return;
+        if (hoveredProblem != null) {
+            highlightIds.add(hoveredProblem.node().id);
+            return;
+        }
+        if (hoveredStack == null && hoveredMachineName == null) return;
+        for (CoreModelNode node : graph.getNodes()) {
+            if (node.isJunction() || node.isBoundaryPin()) continue;
+            boolean match;
+            if (hoveredMachineName != null) {
+                match = !node.isModule() && hoveredMachineName.equals(node.getMachineDisplayName());
+            } else {
+                boolean in = "inputs".equals(hoveredRowSection) || "inside".equals(hoveredRowSection);
+                boolean out = !"inputs".equals(hoveredRowSection);
+                match = (in && has(node.inputs, hoveredStack)) || (out && has(node.outputs, hoveredStack));
+            }
+            if (match) highlightIds.add(node.id);
+        }
+    }
+
     public ClientGuiSummary(ClientGuiScreen screen) {
         this.screen = screen;
     }
@@ -82,7 +135,6 @@ public class ClientGuiSummary {
     }
 
     public void render(GuiGraphics graphics, int screenWidth, int screenHeight, CoreSolverSummary.Balance summary, int mouseX, int mouseY) {
-        lastSummary = summary;
         Font font = Minecraft.getInstance().font;
 
         graphics.pose().pushPose();
@@ -93,8 +145,13 @@ public class ClientGuiSummary {
         int y = TOP;
         int height = panelBottom(screenHeight) - TOP;
         hoveredStack = null;
+        hoveredMachineName = null;
+        hoveredProblem = null;
+        if (summary != lastSummary) problems = screen.getGraph() == null ? List.of() : findProblems(screen.getGraph());
+        lastSummary = summary;
 
         if (collapsed) {
+            highlightIds.clear();
             boolean hover = mouseX >= x && mouseX <= x + TAB_W && mouseY >= y && mouseY <= y + height;
             graphics.fill(x, y, x + TAB_W, y + height, hover ? Theme.ROW_HOVER : Theme.PANEL);
             graphics.fill(x + TAB_W - 1, y, x + TAB_W, y + height, Theme.LINE);
@@ -159,6 +216,7 @@ public class ClientGuiSummary {
         ClientGui.Scissor.enableScissor(graphics, x + 1, area.top, x + w - 1, area.top + area.height);
 
         curY = area.top - (int) scrollY;
+        if (!problems.isEmpty()) curY = renderProblemsSection(area, curY);
         curY = renderStackSection(area, curY, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs",
                 summary.rawInputs(), -1, Theme.INPUT, false, false, true);
         curY = renderStackSection(area, curY, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs",
@@ -173,6 +231,7 @@ public class ClientGuiSummary {
         curY = renderMachinesSection(area, curY, summary);
 
         graphics.disableScissor();
+        updateHighlight();
 
         int totalContentH = curY + (int) scrollY - area.top;
         maxScrollY = Math.max(0, totalContentH - area.height);
@@ -216,7 +275,7 @@ public class ClientGuiSummary {
         return curY + 13;
     }
 
-    private void renderSummaryRow(Area area, int y, CoreModelRecipe.Stack stack, double rate, int rateColor,
+    private void renderSummaryRow(Area area, String key, int y, CoreModelRecipe.Stack stack, double rate, int rateColor,
                                   boolean isVoidSection, boolean hasActionButton, boolean isInput) {
         GuiGraphics graphics = area.graphics();
         Font font = area.font();
@@ -246,6 +305,7 @@ public class ClientGuiSummary {
 
         if (inContent && mouseX >= x + 1 && mouseX <= x + panelW - 2 && mouseY >= y - 1 && mouseY <= y + 16) {
             hoveredStack = stack;
+            hoveredRowSection = key;
             hoveredRate = rate;
             hoveredStackIsInput = isInput;
             hoveredStackIsVoid = isVoidSection;
@@ -292,12 +352,26 @@ public class ClientGuiSummary {
             tooltip.add(Component.literal("§e" + Component.translatable("gui.gtcalcboard.fusion_start_buffer_desc").getString()));
         } else if (hoveredActionStack != null) {
             tooltip.add(Component.translatable(hoveredActionIsRestore ? "gui.gtcalcboard.tooltip.unmark_void" : "gui.gtcalcboard.tooltip.mark_as_void"));
+        } else if (hoveredProblem != null) {
+            Problem p = hoveredProblem;
+            tooltip.add(Component.literal(p.node().getMachineDisplayName()));
+            if (p.stack() != null) {
+                tooltip.add(Component.literal("§c").append(Component.translatable("gui.gtcalcboard.summary.problem_short", p.percent(), p.stack().getDisplayName())));
+            } else if (p.warnings().isEmpty()) {
+                tooltip.add(Component.literal("§c").append(Component.translatable("gui.gtcalcboard.node_warning.inactive")));
+            }
+            for (Component w : p.warnings()) tooltip.add(Component.literal("§c").append(w));
+            tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.summary.click_show")));
+        } else if (hoveredMachineName != null) {
+            tooltip.add(Component.literal(hoveredMachineName));
+            tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.summary.click_select")));
         } else if (hoveredStack != null) {
             tooltip.add(Component.literal(hoveredStack.getDisplayName()));
             String rate = (hoveredRate > 0 ? "+" : "") + ClientGuiFormat.formatExactRate(hoveredRate, hoveredStack);
             tooltip.add(Component.literal("§7").append(Component.translatable("gui.gtcalcboard.summary.rate", "§f" + rate)));
+            tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.summary.click_show")));
             if (!hoveredStackIsVoid) {
-                tooltip.add(Component.literal("§e").append(Component.translatable("gui.gtcalcboard.dialog.batch_run.summary_hint")));
+                tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.dialog.batch_run.summary_hint")));
             }
             tooltip.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.tooltip.recipes_uses")));
         } else {
@@ -354,8 +428,20 @@ public class ClientGuiSummary {
             return true;
         }
 
-        // Ingredient row click opens the batch run calculator
-        if (hoveredStack != null && !hoveredStackIsVoid && button == 0) {
+        if (hoveredMachineName != null && button == 0 && !highlightIds.isEmpty()) {
+            screen.selectionModel.clear();
+            screen.selectionModel.selectedNodeIds.addAll(highlightIds);
+            click(1.0F);
+            return true;
+        }
+
+        // A row click shows its machines on the board; right-click opens the batch run calculator.
+        if ((hoveredProblem != null || hoveredStack != null) && button == 0) {
+            screen.actionHandler.showNodes(highlightIds);
+            click(1.0F);
+            return true;
+        }
+        if (hoveredStack != null && !hoveredStackIsVoid && button == 1) {
             screen.dialogManager.openBatchRunCalculator(hoveredStack, hoveredStackIsInput);
             click(1.0F);
             return true;
@@ -436,7 +522,33 @@ public class ClientGuiSummary {
         }
         for (Map.Entry<CoreModelRecipe.Stack, Double> entry : stacks.entrySet()) {
             if (area.shows(curY)) {
-                renderSummaryRow(area, curY, entry.getKey(), sign * entry.getValue(), rateColor, noBatchRun, hasActionButton, isInput);
+                renderSummaryRow(area, key, curY, entry.getKey(), sign * entry.getValue(), rateColor, noBatchRun, hasActionButton, isInput);
+            }
+            curY += 18;
+        }
+        return curY + 2;
+    }
+
+    private int renderProblemsSection(Area area, int curY) {
+        curY = renderSectionHeader(area, curY, "problems", Theme.PROBLEM, "gui.gtcalcboard.summary.problems", problems.size(), "");
+        if (foldedSections.contains("problems")) return curY;
+        Font font = area.font();
+        for (Problem p : problems) {
+            if (area.shows(curY)) {
+                if (area.hovers(curY, 14)) {
+                    hoveredProblem = p;
+                    area.graphics().fill(area.x() + 1, curY - 1, area.x() + area.width() - 2, curY + 17, Theme.ROW_HOVER);
+                }
+                String right = p.stack() != null ? p.percent() + "%" : "";
+                int rightW = font.width(right);
+                int textX = area.x() + 18;
+                if (p.stack() != null) {
+                    ClientRender.Ingredients.render(area.graphics(), p.stack(), textX, curY);
+                    textX += 20;
+                }
+                String name = font.plainSubstrByWidth(p.node().getMachineDisplayName(), area.x() + area.width() - 14 - rightW - textX);
+                area.graphics().drawString(font, name, textX, curY + 4, Theme.TEXT, false);
+                area.graphics().drawString(font, right, area.x() + area.width() - 10 - rightW, curY + 4, Theme.PROBLEM, false);
             }
             curY += 18;
         }
@@ -450,6 +562,10 @@ public class ClientGuiSummary {
         Font font = area.font();
         for (Map.Entry<String, Integer> entry : summary.machineBreakdown().entrySet()) {
             if (area.shows(curY)) {
+                if (area.hovers(curY, 12)) {
+                    hoveredMachineName = entry.getKey();
+                    area.graphics().fill(area.x() + 1, curY - 1, area.x() + area.width() - 2, curY + 12, Theme.ROW_HOVER);
+                }
                 String count = "×" + entry.getValue();
                 int countW = font.width(count);
                 String name = font.plainSubstrByWidth(entry.getKey(), area.width() - countW - 32);

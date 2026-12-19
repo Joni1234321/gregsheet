@@ -162,50 +162,46 @@ public class ClientGuiToolbar {
     private void buildMenu() {
         menuItems.clear();
         CoreStorage storage = CoreStorage.getInstance();
-        menuItems.add(new MenuItem("↔ " + text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this.actionHandler::performAutoConnect, false));
-        menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> actionHandler.performAutoRatio(false, true), false));
-        menuItems.add(new MenuItem("▲ " + text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, false));
-        menuItems.add(new MenuItem("⏱ " + text("gui.gtcalcboard.dialog.batch_run.title"), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.dialogManager.openBatchRunCalculator(null, true), false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this.actionHandler::performAutoConnect, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> actionHandler.performAutoRatio(false, true), false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.dialog.batch_run.title"), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.dialogManager.openBatchRunCalculator(null, true), false));
         menuItems.add(MenuItem.divider());
         if (fitInMenu) {
             menuItems.add(new MenuItem(text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, false));
         }
         if (rateInMenu) {
-            menuItems.add(new MenuItem("⏱ " + text("gui.gtcalcboard.toolbar.time_unit") + ": " + ClientGuiFormat.getActiveTimeUnit().suffix, "T", "gui.gtcalcboard.tooltip.btn_time_unit", this::cycleTimeUnit, true));
+            menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.time_unit") + ": " + ClientGuiFormat.getActiveTimeUnit().suffix, "T", "gui.gtcalcboard.tooltip.btn_time_unit", this::cycleTimeUnit, true));
         }
         var fluidMode = ClientGuiFormat.getActiveFluidUnitMode();
-        menuItems.add(new MenuItem("~ " + text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", () -> {
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", () -> {
             var next = fluidMode.next();
             ClientGuiFormat.setActiveFluidUnitMode(next);
             storage.setFluidUnitMode(next);
             storage.saveForCurrentContext();
             screen.markSummaryDirty();
         }, true));
-        menuItems.add(new MenuItem("▦ " + text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (storage.isGridSnapEnabled() ? "ON" : "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", () -> {
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (storage.isGridSnapEnabled() ? "ON" : "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", () -> {
             storage.setGridSnapEnabled(!storage.isGridSnapEnabled());
             storage.saveForCurrentContext();
         }, true));
         menuItems.add(MenuItem.divider());
-        menuItems.add(new MenuItem("🖼 " + text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, false));
-        menuItems.add(new MenuItem("» " + text("gui.gtcalcboard.export"), null, "gui.gtcalcboard.tooltip.btn_export", this.actionHandler::copyBlueprintToClipboard, false));
-        menuItems.add(new MenuItem("« " + text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", this.actionHandler::importBlueprintFromClipboard, false));
-        menuItems.add(new MenuItem("🌐 " + text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.export"), null, "gui.gtcalcboard.tooltip.btn_export", this.actionHandler::copyBlueprintToClipboard, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", this.actionHandler::importBlueprintFromClipboard, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, false));
         if (CoreUtil.ModCompat.isAe2Loaded()) {
             CoreStoragePages.Page activePage = CoreStorage.getInstance().pageManager.getActivePage();
-            menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> {
+            menuItems.add(new MenuItem(text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> {
                 if (screen.dialogManager.patternBindingDialog != null) screen.dialogManager.patternBindingDialog.open(activePage);
             }, false));
         }
         menuItems.add(MenuItem.divider());
-        menuItems.add(new MenuItem("📖 " + text("gui.gtcalcboard.guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {
             if (screen.dialogManager.guideDialog != null) screen.dialogManager.guideDialog.open();
         }, false));
-        menuItems.add(new MenuItem("▶ " + text("gui.gtcalcboard.tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, false));
-        menuItems.add(new MenuItem("⌨ " + text("gui.gtcalcboard.activity_bar.help"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, false));
-        menuItems.add(new MenuItem("🐛 " + text("gui.gtcalcboard.community.github_issues"), null, "gui.gtcalcboard.tooltip.btn_report_bug",
-                () -> openLink(CalcBoard.GITHUB_ISSUES_URL), false));
-        menuItems.add(new MenuItem("💬 " + text("gui.gtcalcboard.community.discord"), null, "gui.gtcalcboard.tooltip.btn_discord",
-                () -> openLink(CalcBoard.DISCORD_INVITE_URL), false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.activity_bar.help"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, false));
 
         Font font = Minecraft.getInstance().font;
         menuW = 160;
@@ -218,10 +214,6 @@ public class ClientGuiToolbar {
         menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24));
         menuX = Math.max(tbX, Math.min(moreBtnX, screen.width - menuW - 8));
         menuScroll = Math.max(0, Math.min(menuScroll, contentH - menuH));
-    }
-
-    private void openLink(String url) {
-        ClientGui.ConfirmLink.openExternalLink(screen, url);
     }
 
     private int menuTop() {

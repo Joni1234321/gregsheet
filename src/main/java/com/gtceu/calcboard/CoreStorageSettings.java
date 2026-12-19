@@ -19,7 +19,6 @@ public class CoreStorageSettings {
     CoreModelTypes.RateUnit timeUnit = CoreModelTypes.RateUnit.PER_SECOND;
     boolean pauseGameInSingleplayer = false;
     boolean summaryOverlayCollapsed = false;
-    boolean hotkeyHudExpanded = true;
     boolean favoritesDockExpanded = true;
     CoreModelTypes.GuiScale boardGuiScale = CoreModelTypes.GuiScale.AUTO;
     CoreModelTypes.ToolbarMode toolbarDisplayMode = CoreModelTypes.ToolbarMode.AUTO;
@@ -30,7 +29,6 @@ public class CoreStorageSettings {
     boolean showTimeUnitButton = true;
     boolean showFluidUnitButton = true;
     boolean showMultiblockBomButton = true;
-    boolean showHotkeyHud = true;
     CoreModelTypes.WireAnimation wireAnimationMode = CoreModelTypes.WireAnimation.RATE_MODULATED;
     int maxHarmonizeScale = 16;
     double harmonizeSurplusTolerance = 0.02;
@@ -56,7 +54,6 @@ public class CoreStorageSettings {
         tag.putString("timeUnit", timeUnit.name());
         tag.putBoolean("pauseGameInSingleplayer", pauseGameInSingleplayer);
         tag.putBoolean("summaryOverlayCollapsed", summaryOverlayCollapsed);
-        tag.putBoolean("hotkeyHudExpanded", hotkeyHudExpanded);
         tag.putBoolean("favoritesDockExpanded", favoritesDockExpanded);
         tag.putString("boardGuiScale", boardGuiScale.name());
         tag.putString("toolbarDisplayMode", toolbarDisplayMode.name());
@@ -66,7 +63,6 @@ public class CoreStorageSettings {
         tag.putBoolean("showTimeUnitButton", showTimeUnitButton);
         tag.putBoolean("showFluidUnitButton", showFluidUnitButton);
         tag.putBoolean("showMultiblockBomButton", showMultiblockBomButton);
-        tag.putBoolean("showHotkeyHud", showHotkeyHud);
         tag.putString("wireAnimationMode", wireAnimationMode.name());
         tag.putInt("maxHarmonizeScale", maxHarmonizeScale);
         tag.putDouble("harmonizeSurplusTolerance", harmonizeSurplusTolerance);
@@ -90,7 +86,6 @@ public class CoreStorageSettings {
         timeUnit = enumOf(t, "timeUnit", timeUnit);
         pauseGameInSingleplayer = bool(t, "pauseGameInSingleplayer", pauseGameInSingleplayer);
         summaryOverlayCollapsed = bool(t, "summaryOverlayCollapsed", summaryOverlayCollapsed);
-        hotkeyHudExpanded = bool(t, "hotkeyHudExpanded", hotkeyHudExpanded);
         favoritesDockExpanded = bool(t, "favoritesDockExpanded", favoritesDockExpanded);
         boardGuiScale = enumOf(t, "boardGuiScale", boardGuiScale);
         toolbarDisplayMode = enumOf(t, "toolbarDisplayMode", toolbarDisplayMode);
@@ -100,7 +95,6 @@ public class CoreStorageSettings {
         showTimeUnitButton = bool(t, "showTimeUnitButton", showTimeUnitButton);
         showFluidUnitButton = bool(t, "showFluidUnitButton", showFluidUnitButton);
         showMultiblockBomButton = bool(t, "showMultiblockBomButton", showMultiblockBomButton);
-        showHotkeyHud = bool(t, "showHotkeyHud", showHotkeyHud);
         if (t.contains("wireAnimationMode")) {
             wireAnimationMode = enumOf(t, "wireAnimationMode", wireAnimationMode);
         } else if (t.contains("showWirePulseAnimation")) {

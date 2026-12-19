@@ -112,6 +112,10 @@ public class ClientRenderCard {
         if (isNodeSelected(node)) {
             outline = Theme.SELECTED;
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.SELECTED, 0x88));
+        } else if (Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.summaryOverlay.highlightIds.contains(node.id)) {
+            // Lit up by the Overview row under the mouse.
+            outline = Theme.TEXT;
+            graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.TEXT, 0x88));
         } else if (!isOperational) {
             outline = Theme.PROBLEM;
         } else {

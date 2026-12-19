@@ -150,7 +150,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
 
         CoreStorage storage = CoreStorage.getInstance();
         this.summaryOverlay.setCollapsed(storage.isSummaryOverlayCollapsed() || this.width < 640);
-        this.hotkeyHudWidget.setExpanded(storage.isHotkeyHudExpanded());
         this.favoritesDockWidget.setExpanded(storage.isFavoritesDockExpanded());
 
         if (!storage.hasSeenWelcomePrompt() && getGraph().getNodes().isEmpty()) {
@@ -256,7 +255,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         if (showDebug) profiler.startSection("Background");
         graphics.fill(0, 0, width, height, ClientGui.Theme.CANVAS);
         ClientRender.Hud.renderGridBackground(graphics, width, height, panX, panY, zoom);
-        ClientRender.Hud.renderEmptyCanvasWatermark(graphics, font, width, height, getGraph().getNodes().size());
+        if (getGraph().getNodes().isEmpty()) ClientRender.Hud.renderEmptyStart(graphics, font, getCanvasLeft(), width, height, localMouseX, localMouseY);
 
         canvasRenderer.renderCanvasScene(graphics, this, getGraph(), nodeWidgets, wireRenderer, canvasHandler, panX, panY, zoom, width, height, localMouseX, localMouseY, partialTicks);
 
@@ -280,9 +279,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         pageTabBar.render(graphics, mouseX, mouseY, partialTicks);
         toolbarWidget.render(graphics, mouseX, mouseY);
         leftActivityBar.render(graphics, mouseX, mouseY, partialTicks);
-        if (CoreStorage.getInstance().isShowHotkeyHud()) {
-            hotkeyHudWidget.render(graphics, mouseX, mouseY, partialTicks);
-        }
+        hotkeyHudWidget.render(graphics, mouseX, mouseY, partialTicks);
         favoritesDockWidget.render(graphics, mouseX, mouseY, partialTicks);
         pageBrowserDrawer.render(graphics, mouseX, mouseY, partialTicks);
 
@@ -357,6 +354,21 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         rebuildWidgets();
     }
 
+    /** The three start rows in the middle of an empty page. */
+    private boolean emptyStartClicked(double vx, double vy, int button) {
+        if (button != 0 || !getGraph().getNodes().isEmpty()) return false;
+        switch (ClientRender.Hud.emptyStartRowAt(font, getCanvasLeft(), width, height, vx, vy)) {
+            case 0 -> {
+                double[] center = getScreenCenterCanvasPosition();
+                dialogManager.searchDialog.openAt(center[0], center[1]);
+            }
+            case 1 -> toolbarWidget.actionHandler.importBlueprintFromClipboard();
+            case 2 -> dialogManager.openTutorialLauncher();
+            default -> { return false; }
+        }
+        return true;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double vx = viewportTransform.toVirtualX(mouseX);
@@ -368,7 +380,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
                 || leftActivityBar.mouseClicked(vx, vy, button)
                 || pageTabBar.mouseClicked(vx, vy, button)
                 || favoritesDockWidget.mouseClicked(vx, vy, button)
-                || (CoreStorage.getInstance().isShowHotkeyHud() && hotkeyHudWidget.mouseClicked(vx, vy, button))) {
+                || hotkeyHudWidget.mouseClicked(vx, vy, button)) {
             return true;
         }
         if (nodeInspectorPanel.mouseClicked(vx, vy, button)
@@ -376,6 +388,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
                 || statusBar.mouseClicked(vx, vy, button)
                 || toolbarWidget.mouseClicked(vx, vy, button)
                 || selectionToolbarWidget.mouseClicked(vx, vy, button)
+                || emptyStartClicked(vx, vy, button)
                 || canvasHandler.mouseClicked(vx, vy, button)) {
             return true;
         }
@@ -430,7 +443,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         if (nodeInspectorPanel.mouseScrolled(vx, vy, delta)
                 || toolbarWidget.mouseScrolled(vx, vy, delta)
                 || summaryOverlay.mouseScrolled(vx, vy, delta, width, height)
-                || (CoreStorage.getInstance().isShowHotkeyHud() && hotkeyHudWidget.mouseScrolled(vx, vy, delta))) {
+                || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) {
             return true;
         }
         double canvasMouseX = toCanvasX(vx);
@@ -863,7 +876,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         CoreStorage storage = CoreStorage.getInstance();
         if (storage.pageManager.getActivePage() != null) saveViewTo(storage.pageManager.getActivePage());
         storage.setSummaryOverlayCollapsed(this.summaryOverlay.collapsed);
-        storage.setHotkeyHudExpanded(this.hotkeyHudWidget.expanded);
         storage.setFavoritesDockExpanded(this.favoritesDockWidget.expanded);
         storage.saveToFile(storage.getDefaultSaveFile(), this.panX, this.panY, this.zoom);
         CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientGuiScreen closed. State saved.");

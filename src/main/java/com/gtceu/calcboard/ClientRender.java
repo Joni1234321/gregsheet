@@ -607,14 +607,38 @@ public final class ClientRender {
             endQuads();
         }
 
-        public static void renderEmptyCanvasWatermark(GuiGraphics graphics, Font font, int width, int height, int nodeCount) {
-            if (nodeCount > 0) return;
-            String title = "GREGTECH CALCULATOR BOARD";
-            String hint = Component.translatable("gui.gtcalcboard.canvas.empty_watermark_hint").getString();
-            int cx = width / 2;
-            int cy = height / 2 - 10;
-            graphics.drawString(font, title, cx - font.width(title) / 2, cy - 8, 0x4494A3B8, false);
-            graphics.drawString(font, hint, cx - font.width(hint) / 2, cy + 6, 0x4464748B, false);
+        private static final String[] EMPTY_START_KEYS = {"gui.gtcalcboard.empty.search", "gui.gtcalcboard.empty.import", "gui.gtcalcboard.empty.tutorial"};
+        private static final int EMPTY_ROW_H = 18;
+
+        private static int emptyStartWidth(Font font) {
+            int w = 150;
+            for (String key : EMPTY_START_KEYS) w = Math.max(w, font.width(Component.translatable(key)) + 20);
+            return w;
+        }
+
+        /** Which start row of an empty page is under the mouse, or -1. */
+        public static int emptyStartRowAt(Font font, int canvasLeft, int width, int height, double mouseX, double mouseY) {
+            int w = emptyStartWidth(font);
+            int x = (canvasLeft + width - w) / 2;
+            int row = (int) Math.floor((mouseY - height / 2.0) / EMPTY_ROW_H);
+            return mouseX >= x && mouseX <= x + w && row >= 0 && row < EMPTY_START_KEYS.length ? row : -1;
+        }
+
+        /** An empty page shows three ways to start instead of a blank board. */
+        public static void renderEmptyStart(GuiGraphics graphics, Font font, int canvasLeft, int width, int height, int mouseX, int mouseY) {
+            int w = emptyStartWidth(font);
+            int x = (canvasLeft + width - w) / 2;
+            int y = height / 2;
+            String title = Component.translatable("gui.gtcalcboard.empty.title").getString();
+            graphics.drawString(font, title, x + (w - font.width(title)) / 2, y - 16, ClientGui.Theme.MUTED, false);
+            int hovered = emptyStartRowAt(font, canvasLeft, width, height, mouseX, mouseY);
+            for (int i = 0; i < EMPTY_START_KEYS.length; i++) {
+                int rowY = y + i * EMPTY_ROW_H;
+                graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, i == hovered ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.PANEL);
+                graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, ClientGui.Theme.LINE);
+                graphics.drawString(font, Component.translatable(EMPTY_START_KEYS[i]), x + 10, rowY + 4,
+                        i == hovered ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+            }
         }
 
         static void renderQuickAddMarker(GuiGraphics graphics, Font font, double qx, double qy, double canvasMouseX, double canvasMouseY,
@@ -962,7 +986,7 @@ public final class ClientRender {
             }
         }
 
-        private static float calculateSaturationRatio(CoreModelGraph graph, CoreModelNode toNode, int inputIndex) {
+        static float calculateSaturationRatio(CoreModelGraph graph, CoreModelNode toNode, int inputIndex) {
             var stats = graph.getInputPortStats(toNode, inputIndex);
             if (stats == null || !stats.isConnected()) return 1.0f;
             double targetReq = stats.effectiveRate() > 0.0001 ? stats.effectiveRate() : stats.requiredOrProducedRate();

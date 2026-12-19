@@ -222,7 +222,7 @@ public final class ClientGuiWidgets {
         }
 
         public void toggle() {
-            setExpanded(!this.expanded);
+            expanded = !expanded;
         }
 
         public boolean isEmiLoading() {
@@ -450,16 +450,10 @@ public final class ClientGuiWidgets {
 
         public HotkeyHud(ClientGuiScreen screen) {
             this.screen = screen;
-            this.expanded = CoreStorage.getInstance().isHotkeyHudExpanded();
-        }
-
-        public void setExpanded(boolean expanded) {
-            this.expanded = expanded;
-            CoreStorage.getInstance().setHotkeyHudExpanded(expanded);
         }
 
         public void toggle() {
-            setExpanded(!this.expanded);
+            expanded = !expanded;
         }
 
         private int panelHeight() {
@@ -523,9 +517,9 @@ public final class ClientGuiWidgets {
             if (!expanded || !hit(mouseX, mouseY, panelX(), panelY, EXPANDED_WIDTH, panelHeight())) return false;
             int minBtnX = panelX() + EXPANDED_WIDTH - 14;
             if (hit(mouseX, mouseY, minBtnX, panelY + 2, 12, 12)) {
-                setExpanded(false);
+                expanded = false;
             } else if (hit(mouseX, mouseY, minBtnX - 14, panelY + 2, 12, 12)) {
-                setExpanded(false);
+                expanded = false;
                 ClientTutorial.INSTANCE.startTutorial(screen);
             }
             return true;

@@ -109,14 +109,10 @@ public class CoreStorage {
 
     public Set<String> getCollapsedFolders() { return settings.collapsedFolders; }
 
-    public boolean isHotkeyHudExpanded() { return settings.hotkeyHudExpanded; }
-    public void setHotkeyHudExpanded(boolean expanded) { settings.hotkeyHudExpanded = expanded; }
 
     public boolean isFavoritesDockExpanded() { return settings.favoritesDockExpanded; }
     public void setFavoritesDockExpanded(boolean expanded) { settings.favoritesDockExpanded = expanded; }
 
-    public boolean isShowHotkeyHud() { return settings.showHotkeyHud; }
-    public void setShowHotkeyHud(boolean show) { settings.showHotkeyHud = show; }
 
     public CoreModelTypes.WireAnimation getWireAnimationMode() { return settings.wireAnimationMode; }
     public void cycleWireAnimationMode() { settings.wireAnimationMode = settings.wireAnimationMode.next(); }

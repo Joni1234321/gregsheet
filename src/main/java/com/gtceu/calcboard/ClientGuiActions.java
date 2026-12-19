@@ -507,7 +507,21 @@ public class ClientGuiActions {
             for (CoreModelNode n : nodes) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
         }
         if (b[0] == Double.MAX_VALUE) return;
+        fitBounds(b, 1.5);
+        notice("§b⌖ ", "gui.gtcalcboard.toast.fit_view");
+        playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
+    }
 
+    /** Moves the view so these machines are on screen. Used by the Overview rows. */
+    public void showNodes(java.util.Collection<String> nodeIds) {
+        double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        for (CoreModelNode n : screen.getGraph().getNodes()) {
+            if (nodeIds.contains(n.id)) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
+        }
+        if (b[0] != Double.MAX_VALUE) fitBounds(b, 1.0);
+    }
+
+    private void fitBounds(double[] b, double maxZoom) {
         double contentW = Math.max(60.0, b[2] - b[0]);
         double contentH = Math.max(60.0, b[3] - b[1]);
         // Fit into the board area: right of the Overview, left of the Details panel, between the top and bottom bars.
@@ -518,10 +532,8 @@ public class ClientGuiActions {
         double padding = 60.0;
         double availableW = Math.max(150.0, right - left - padding * 2);
         double availableH = Math.max(150.0, bottom - top - padding * 2);
-        double zoom = Math.max(0.25, Math.min(1.5, Math.min(availableW / contentW, availableH / contentH)));
+        double zoom = Math.max(0.25, Math.min(maxZoom, Math.min(availableW / contentW, availableH / contentH)));
         setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom);
-        notice("§b⌖ ", "gui.gtcalcboard.toast.fit_view");
-        playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
     }
 
     private static void grow(double[] b, double x, double y, double w, double h) {
