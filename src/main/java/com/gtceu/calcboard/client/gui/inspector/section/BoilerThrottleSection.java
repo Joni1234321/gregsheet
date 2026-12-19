@@ -6,7 +6,6 @@ import com.gtceu.calcboard.api.type.GTBoilerTier;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.widget.NodeTierChangeHandler;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
-import com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -129,7 +128,6 @@ public class BoilerThrottleSection implements IInspectorSection {
 
     private void applyThrottle(int throttle) {
         node.setBoilerThrottle(throttle);
-        TFGBoilerPhysics.syncDynamicPorts(node);
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getSoundManager() != null) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));

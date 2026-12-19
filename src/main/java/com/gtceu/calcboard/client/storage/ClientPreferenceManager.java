@@ -24,8 +24,6 @@ public final class ClientPreferenceManager {
     private static final String FILE_NAME = "client_preferences.json";
 
     private boolean hasSeenWelcomeMessage = false;
-    private String dismissedUpdateVersion = "";
-    private boolean hasSeenUpdateChatMessage = false;
     private boolean preserveUnitPreferences = true;
     private RateTimeUnit preferredTimeUnit = RateTimeUnit.PER_SECOND;
     private FluidUnitMode preferredFluidUnitMode = FluidUnitMode.AUTO;
@@ -59,36 +57,6 @@ public final class ClientPreferenceManager {
     public synchronized void setWelcomeMessageSeen(boolean seen) {
         ensureLoaded();
         this.hasSeenWelcomeMessage = seen;
-        save();
-    }
-
-    public synchronized String getDismissedUpdateVersion() {
-        ensureLoaded();
-        return dismissedUpdateVersion != null ? dismissedUpdateVersion : "";
-    }
-
-    public synchronized void setDismissedUpdateVersion(String version) {
-        ensureLoaded();
-        this.dismissedUpdateVersion = version != null ? version : "";
-        save();
-    }
-
-    public synchronized boolean isUpdateChatMessageSeen() {
-        ensureLoaded();
-        return hasSeenUpdateChatMessage;
-    }
-
-    public synchronized void markUpdateChatMessageSeen() {
-        ensureLoaded();
-        if (!this.hasSeenUpdateChatMessage) {
-            this.hasSeenUpdateChatMessage = true;
-            save();
-        }
-    }
-
-    public synchronized void setUpdateChatMessageSeen(boolean seen) {
-        ensureLoaded();
-        this.hasSeenUpdateChatMessage = seen;
         save();
     }
 
@@ -171,12 +139,6 @@ public final class ClientPreferenceManager {
             if (json.has("hasSeenWelcomeMessage")) {
                 this.hasSeenWelcomeMessage = json.get("hasSeenWelcomeMessage").getAsBoolean();
             }
-            if (json.has("dismissedUpdateVersion")) {
-                this.dismissedUpdateVersion = json.get("dismissedUpdateVersion").getAsString();
-            }
-            if (json.has("hasSeenUpdateChatMessage")) {
-                this.hasSeenUpdateChatMessage = json.get("hasSeenUpdateChatMessage").getAsBoolean();
-            }
             if (json.has("preserveUnitPreferences")) {
                 this.preserveUnitPreferences = json.get("preserveUnitPreferences").getAsBoolean();
             }
@@ -207,8 +169,6 @@ public final class ClientPreferenceManager {
 
             JsonObject json = new JsonObject();
             json.addProperty("hasSeenWelcomeMessage", this.hasSeenWelcomeMessage);
-            json.addProperty("dismissedUpdateVersion", this.dismissedUpdateVersion != null ? this.dismissedUpdateVersion : "");
-            json.addProperty("hasSeenUpdateChatMessage", this.hasSeenUpdateChatMessage);
             json.addProperty("preserveUnitPreferences", this.preserveUnitPreferences);
             json.addProperty("preferredTimeUnit", getPreferredTimeUnit().name());
             json.addProperty("preferredFluidUnitMode", getPreferredFluidUnitMode().name());
@@ -223,8 +183,6 @@ public final class ClientPreferenceManager {
 
     public synchronized void resetForTesting() {
         this.hasSeenWelcomeMessage = false;
-        this.dismissedUpdateVersion = "";
-        this.hasSeenUpdateChatMessage = false;
         this.preserveUnitPreferences = true;
         this.preferredTimeUnit = RateTimeUnit.PER_SECOND;
         this.preferredFluidUnitMode = FluidUnitMode.AUTO;

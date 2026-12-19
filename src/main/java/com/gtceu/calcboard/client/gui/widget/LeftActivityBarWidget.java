@@ -3,7 +3,6 @@ package com.gtceu.calcboard.client.gui.widget;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.render.BoardTooltipRenderer;
 import com.gtceu.calcboard.client.team.ClientWorkspaceState;
-import com.gtceu.calcboard.client.update.ClientUpdateNotifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -96,16 +95,6 @@ public class LeftActivityBarWidget {
 
         this.settingsBtnY = bottomY - BTN_SIZE - 4;
         renderButton(graphics, font, 2, settingsBtnY, "⚙", false, mouseX, mouseY, 0xFFF59E0B);
-        if (ClientUpdateNotifier.getInstance().isBadgeVisible()) {
-            renderUpdateBadge(graphics, 2, settingsBtnY);
-        }
-    }
-
-    private void renderUpdateBadge(GuiGraphics graphics, int btnX, int btnY) {
-        int dotX = btnX + BTN_SIZE - 5;
-        int dotY = btnY + 2;
-        graphics.fill(dotX, dotY, dotX + 4, dotY + 4, 0xFF10B981);
-        graphics.renderOutline(dotX, dotY, 4, 4, 0xFF064E3B);
     }
 
     private void renderButton(GuiGraphics graphics, Font font, int x, int y, String icon, boolean active, int mouseX, int mouseY, int iconColor) {
@@ -258,11 +247,7 @@ public class LeftActivityBarWidget {
             return;
         }
         if (isHovered(mouseX, mouseY, 2, settingsBtnY)) {
-            Component tooltip = Component.translatable("gui.gtcalcboard.activity_bar.settings");
-            if (ClientUpdateNotifier.getInstance().isBadgeVisible()) {
-                tooltip = tooltip.copy().append(" ").append(Component.translatable("gui.gtcalcboard.update.badge_tooltip", ClientUpdateNotifier.getInstance().getLatestVersion()));
-            }
-            BoardTooltipRenderer.renderTooltip(graphics, font, tooltip, mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
+            BoardTooltipRenderer.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.activity_bar.settings"), mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
         }
     }
 

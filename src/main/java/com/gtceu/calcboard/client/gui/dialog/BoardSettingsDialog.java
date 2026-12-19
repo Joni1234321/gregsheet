@@ -5,7 +5,6 @@ import com.gtceu.calcboard.client.gui.BoardScreen;
 import com.gtceu.calcboard.client.gui.dialog.modal.IBoardModal;
 import com.gtceu.calcboard.client.gui.dialog.modal.ModalRenderContext;
 import com.gtceu.calcboard.client.gui.dialog.settings.*;
-import com.gtceu.calcboard.client.update.ClientUpdateNotifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,7 +15,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Central Preferences & Customization Modal Dialog for GregTech Calculator Board.
- * Coordinates multi-tab settings for HUDs, units, auto-ratio solver, wire colors, and updates.
+ * Coordinates multi-tab settings for HUDs, units, auto-ratio solver, wire colors, and the web dashboard.
  */
 public class BoardSettingsDialog implements IBoardModal {
 
@@ -36,7 +35,7 @@ public class BoardSettingsDialog implements IBoardModal {
         RATIO("gui.gtcalcboard.settings.tab_ratio"),
         WIRES("gui.gtcalcboard.settings.tab_wires"),
         PRESETS("gui.gtcalcboard.settings.tab_presets"),
-        UPDATES("gui.gtcalcboard.settings.tab_updates");
+        WEB("gui.gtcalcboard.settings.tab_web");
 
         private final String nameKey;
 
@@ -57,7 +56,7 @@ public class BoardSettingsDialog implements IBoardModal {
                 new RatioSettingsTab(this, parent),
                 new WiresSettingsTab(this, parent),
                 new PresetsSettingsTab(this, parent),
-                new UpdatesSettingsTab(this, parent)
+                new WebSettingsTab(this, parent)
         };
     }
 
@@ -85,7 +84,6 @@ public class BoardSettingsDialog implements IBoardModal {
         for (ISettingsTab tab : tabHandlers) {
             tab.onOpen();
         }
-        ClientUpdateNotifier.getInstance().refresh();
     }
 
     public void close() {
@@ -175,13 +173,6 @@ public class BoardSettingsDialog implements IBoardModal {
 
         int textColor = isSelected ? 0xFFFFFFFF : (tabHover ? 0xFFDDDDDD : 0xFF99AABF);
         graphics.drawString(font, tab.getDisplayName(), dialogX + 8, tabY + 8, textColor, false);
-
-        if (tab == SettingsTab.UPDATES && ClientUpdateNotifier.getInstance().isBadgeVisible()) {
-            int dotX = dialogX + sidebarW - 14;
-            int dotY = tabY + 10;
-            graphics.fill(dotX, dotY, dotX + 4, dotY + 4, 0xFF10B981);
-            graphics.renderOutline(dotX, dotY, 4, 4, 0xFF064E3B);
-        }
     }
 
     private void renderActiveTabContent(GuiGraphics graphics, Font font, int dialogX, int dialogY,

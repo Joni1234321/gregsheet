@@ -681,7 +681,7 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
             com.gtceu.calcboard.client.gui.widget.BoardToast.show(
                     Component.literal("⚠ ").append(Component.translatable("gui.gtcalcboard.web.disabled_hint"))
             );
-            openSettingsDialog(com.gtceu.calcboard.client.gui.dialog.BoardSettingsDialog.SettingsTab.UPDATES);
+            openSettingsDialog(com.gtceu.calcboard.client.gui.dialog.BoardSettingsDialog.SettingsTab.WEB);
             return;
         }
 

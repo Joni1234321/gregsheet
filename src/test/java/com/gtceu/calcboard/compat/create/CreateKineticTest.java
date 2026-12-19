@@ -371,27 +371,6 @@ public class CreateKineticTest {
     }
 
     @Test
-    public void testSteamEngineTierCalculations() {
-        Assertions.assertEquals(2048.0, CreateStressHelper.calculateSteamEngineTotalSu(-1), 0.001);
-        Assertions.assertEquals(320.0, CreateStressHelper.calculateSteamConsumption(-1), 0.001);
-
-        Assertions.assertEquals(32.0, CreateStressHelper.calculateSteamEngineTotalSu(0), 0.001);
-        Assertions.assertEquals(80.0, CreateStressHelper.calculateSteamConsumption(0), 0.001);
-
-        Assertions.assertEquals(128.0, CreateStressHelper.calculateSteamEngineTotalSu(1), 0.001);
-        Assertions.assertEquals(320.0, CreateStressHelper.calculateSteamConsumption(1), 0.001);
-
-        Assertions.assertEquals(512.0, CreateStressHelper.calculateSteamEngineTotalSu(2), 0.001);
-        Assertions.assertEquals(1280.0, CreateStressHelper.calculateSteamConsumption(2), 0.001);
-
-        Assertions.assertEquals(2048.0, CreateStressHelper.calculateSteamEngineTotalSu(3), 0.001);
-        Assertions.assertEquals(5120.0, CreateStressHelper.calculateSteamConsumption(3), 0.001);
-
-        Assertions.assertEquals(8192.0, CreateStressHelper.calculateSteamEngineTotalSu(4), 0.001);
-        Assertions.assertEquals(20480.0, CreateStressHelper.calculateSteamConsumption(4), 0.001);
-    }
-
-    @Test
     public void testCreateBoilerLevelScaling() {
         RecipeNode boiler = CreateRecipeHandler.createCreateBoilerNode();
         Assertions.assertNotNull(boiler);

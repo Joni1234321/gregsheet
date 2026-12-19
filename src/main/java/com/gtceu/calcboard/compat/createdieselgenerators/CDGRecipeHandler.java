@@ -19,8 +19,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -52,7 +50,6 @@ public class CDGRecipeHandler {
 
     private static final Method GET_PROCESSING_DURATION_METHOD;
     private static final Method GET_PROCESSING_TIME_METHOD;
-    private static final Method GET_REQUIRED_HEAT_METHOD;
 
     private static final Method FUEL_NORMAL_METHOD;
     private static final Method FUEL_MODULAR_METHOD;
@@ -65,11 +62,9 @@ public class CDGRecipeHandler {
     static {
         Method durationMethod = null;
         Method timeMethod = null;
-        Method heatMethod = null;
         try {
             Class<?> processingRecipeCls = Class.forName("com.simibubi.create.content.processing.recipe.ProcessingRecipe");
             durationMethod = processingRecipeCls.getMethod("getProcessingDuration");
-            heatMethod = processingRecipeCls.getMethod("getRequiredHeat");
         } catch (Throwable ignored) {}
         try {
             Class<?> recipeCls = Class.forName("net.minecraft.world.item.crafting.Recipe");
@@ -77,7 +72,6 @@ public class CDGRecipeHandler {
         } catch (Throwable ignored) {}
         GET_PROCESSING_DURATION_METHOD = durationMethod;
         GET_PROCESSING_TIME_METHOD = timeMethod;
-        GET_REQUIRED_HEAT_METHOD = heatMethod;
 
         Method normM = null;
         Method modM = null;
@@ -113,10 +107,6 @@ public class CDGRecipeHandler {
         }
 
         int duration = extractDuration(backingRecipe);
-        String heatCondition = extractHeatCondition(backingRecipe);
-        if (heatCondition != null && !heatCondition.isEmpty()) {
-            details.heatCondition = heatCondition;
-        }
 
         String path = catId.getPath().toLowerCase(Locale.ROOT);
         return switch (path) {
@@ -224,17 +214,6 @@ public class CDGRecipeHandler {
             } catch (Throwable ignored) {}
         }
         return 0;
-    }
-
-    private static String extractHeatCondition(Object backingRecipe) {
-        if (backingRecipe == null || GET_REQUIRED_HEAT_METHOD == null) return "NONE";
-        try {
-            Object heatObj = GET_REQUIRED_HEAT_METHOD.invoke(backingRecipe);
-            if (heatObj instanceof Enum<?> e) {
-                return e.name();
-            }
-        } catch (Throwable ignored) {}
-        return "NONE";
     }
 
     public record EngineSpec(int rpm, double totalSu, double fuelMbPerSec) {}

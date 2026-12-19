@@ -2,13 +2,11 @@ package com.gtceu.calcboard.integration.emi;
 
 import com.gtceu.calcboard.api.catalog.CategoryCapability;
 import com.gtceu.calcboard.api.catalog.CategoryCapabilityMatrix;
-import com.gtceu.calcboard.api.spi.IModAdapter;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 
 import com.gtceu.calcboard.api.type.EnergyType;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.api.model.IngredientStack;
-import com.gtceu.calcboard.api.util.ModCompatHelper;
 import com.gtceu.calcboard.api.catalog.MultiblockDetector;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.model.RecipeSpec;
@@ -24,13 +22,9 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.registries.ForgeRegistries;
 import com.gtceu.calcboard.api.util.RecipeConversionHelper;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 public class EmiRecipeConverter {
@@ -153,22 +147,6 @@ public class EmiRecipeConverter {
             } else if (details.durationTicks > 0 && details.eut > 0) {
                 node.getProperties().set(com.gtceu.calcboard.compat.thermal.ThermalProperties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut);
             }
-        }
-
-        boolean isGreate = (catId != null && catId.getNamespace().equals("greate"))
-                || (recipe.getId() != null && recipe.getId().getNamespace().equals("greate"))
-                || !"NONE".equalsIgnoreCase(details.heatCondition);
-
-        if (isGreate) {
-            int initTier = details.tier != null ? details.tier.ordinal() : 0;
-            node.getProperties().set(com.gtceu.calcboard.compat.greate.GreateProperties.IS_GREATE, true);
-            node.getProperties().set(com.gtceu.calcboard.compat.greate.GreateProperties.MACHINE_TIER, initTier);
-            node.getProperties().set(com.gtceu.calcboard.compat.greate.GreateProperties.REQUIRED_RECIPE_TIER, initTier);
-            node.getProperties().set(com.gtceu.calcboard.compat.greate.GreateProperties.CIRCUIT_NUMBER, details.circuitNumber);
-            node.getProperties().set(com.gtceu.calcboard.compat.greate.GreateProperties.HEAT_CONDITION, details.heatCondition);
-            node.setTargetTier(GTVoltageTier.getByIndex(initTier));
-            node.setRpm(256);
-            com.gtceu.calcboard.compat.greate.GreateMachineHelper.syncMachineIconToTier(node, initTier);
         }
 
         if (details.circuitNumber >= 0) {

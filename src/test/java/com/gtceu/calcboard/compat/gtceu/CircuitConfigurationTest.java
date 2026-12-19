@@ -5,7 +5,6 @@ import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.property.NodeProperties;
 import com.gtceu.calcboard.api.property.NodePropertyStore;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
-import com.gtceu.calcboard.compat.greate.GreateProperties;
 import com.gtceu.calcboard.compat.gtceu.extractor.GTCEuCircuitNumberExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -29,11 +28,6 @@ public class CircuitConfigurationTest {
         node.setCircuitNumber(24);
         Assertions.assertEquals(24, node.getCircuitNumber());
         Assertions.assertEquals(24, node.getProperties().get(NodeProperties.CIRCUIT_NUMBER));
-
-        // Test standard circuit number on greate-scoped node
-        RecipeNode greateNode = RecipeNode.create(ResourceLocation.tryParse("greate:mechanical_press"), "Greate Press", 20.0, 30.0, GTVoltageTier.LV);
-        greateNode.setCircuitNumber(5);
-        Assertions.assertEquals(5, greateNode.getCircuitNumber());
     }
 
     @Test

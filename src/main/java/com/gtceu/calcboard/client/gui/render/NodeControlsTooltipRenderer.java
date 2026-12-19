@@ -17,7 +17,6 @@ import com.gtceu.calcboard.client.gui.dialog.MachineConfigDialog;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import com.gtceu.calcboard.api.spi.IModAdapter;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
-import com.gtceu.calcboard.compat.greate.GreateProperties;
 import com.gtceu.calcboard.compat.gtceu.GTTurbineHelper;
 import com.gtceu.calcboard.compat.gtceu.handler.GTAddonCompatibilityHandler;
 import com.gtceu.calcboard.compat.gtceu.handler.GTNodeValidator;
@@ -42,9 +41,7 @@ public final class NodeControlsTooltipRenderer {
 
         RecipeNode n = widget.getNode();
         List<Component> tooltipLines;
-        if (n.getProperties().get(GreateProperties.IS_GREATE)) {
-            tooltipLines = buildGreateTierTooltipLines(n);
-        } else if (SysteamsRecipeHandler.isDynamoToBoilerConvertible(n)) {
+        if (SysteamsRecipeHandler.isDynamoToBoilerConvertible(n)) {
             tooltipLines = buildSysteamsTierTooltipLines(n);
         } else if (n.isMultiblock()) {
             if (MultiblockDetector.isSteamMultiblock(n)) {
@@ -210,33 +207,6 @@ public final class NodeControlsTooltipRenderer {
         if (node.isMultiblock()) tierName = "▦ " + tierName;
         int tierBtnW = Math.max(32, font.width(tierName) + 8);
         return x + 6 + tierBtnW + 4;
-    }
-
-    private static List<Component> buildGreateTierTooltipLines(RecipeNode n) {
-        List<Component> list = new ArrayList<>();
-        int mTier = Math.max(0, n.getProperties().get(GreateProperties.MACHINE_TIER));
-        int rTier = Math.max(0, n.getProperties().get(GreateProperties.REQUIRED_RECIPE_TIER));
-        String tName = GreateProperties.getTierName(mTier);
-        double cap = GreateProperties.getShaftCapacityForTier(mTier);
-
-        list.add(Component.literal("§6⚙ " + Component.translatable("gui.gtcalcboard.greate.stress_tier").getString() + " §7(" + tName + ")"));
-        list.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.greate.shaft_capacity", String.format(Locale.ROOT, "%,.0f", cap)).getString()));
-
-        if (rTier >= 0) {
-            String reqName = GreateProperties.getTierName(rTier);
-            list.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.greate.tier_deficit_desc", tName, reqName).getString()));
-        }
-
-        IModAdapter adapter = ModAdapterRegistry.getAdapterForNode(n);
-        double stress = adapter.computeOverclock(n, n.getTargetTier(), false).eut() * n.getMachineCount() * n.getCombinedEutMultiplier();
-        if (stress > cap) {
-            list.add(Component.literal(String.format(Locale.ROOT, "§c⚠ " + Component.translatable("gui.gtcalcboard.greate.stress_deficit", String.format(Locale.ROOT, "%,.0f", stress - cap)).getString())));
-        } else {
-            list.add(Component.literal(String.format(Locale.ROOT, "§a✔ " + Component.translatable("gui.gtcalcboard.greate.stress_headroom", String.format(Locale.ROOT, "%,.0f", cap - stress)).getString())));
-        }
-
-        list.add(Component.literal("§7[Click / Scroll]: §f" + Component.translatable("gui.gtcalcboard.tooltip.cycle_tier").getString()));
-        return list;
     }
 
     private static List<Component> buildSysteamsTierTooltipLines(RecipeNode n) {

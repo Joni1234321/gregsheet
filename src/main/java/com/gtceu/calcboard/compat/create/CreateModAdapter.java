@@ -3,10 +3,7 @@ package com.gtceu.calcboard.compat.create;
 import com.gtceu.calcboard.api.catalog.CategoryCapabilityMatrix;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.model.SearchableRecipe;
-import com.gtceu.calcboard.api.type.EnergyType;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
-import com.gtceu.calcboard.api.type.OverclockMode;
-import com.gtceu.calcboard.api.spi.IModAdapter;
 import com.gtceu.calcboard.api.model.RecipeDetails;
 import com.gtceu.calcboard.api.util.RecipeConversionHelper;
 import com.gtceu.calcboard.compat.create.extractor.CreateKineticRpmExtractor;
@@ -16,15 +13,12 @@ import com.gtceu.calcboard.api.spi.extension.IEnergySimulationProvider;
 import com.gtceu.calcboard.api.spi.extension.IHardwareAddonProvider;
 import com.gtceu.calcboard.api.spi.extension.IModExtension;
 import com.gtceu.calcboard.api.spi.extension.IMultiblockBOMProvider;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLLoader;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -96,7 +90,6 @@ public class CreateModAdapter extends AbstractKineticModAdapter implements IHard
         if (categoryId == null) return false;
         String ns = categoryId.getNamespace();
         if (ns.equals("create_new_age")) return false; // Dedicated CreateNewAgeModAdapter handles this
-        if (ns.equals("greate")) return false; // Dedicated GreateModAdapter handles this
         if (ns.equals("createdieselgenerators")) return false; // Dedicated CreateDieselGeneratorsModAdapter handles this
         if (com.gtceu.calcboard.api.util.ModCompatHelper.isCreateFamilyNamespace(ns)) return true;
         return "gtcalcboard".equals(ns) && "kinetic_generation".equals(categoryId.getPath());
@@ -110,8 +103,6 @@ public class CreateModAdapter extends AbstractKineticModAdapter implements IHard
     @Override
     public boolean handlesNode(RecipeNode node) {
         if (node == null) return false;
-        if (node.getMachineIcon() != null && "greate".equals(node.getMachineIcon().getNamespace())) return false;
-        if (node.getRecipeCategoryId() != null && "greate".equals(node.getRecipeCategoryId().getNamespace())) return false;
         if (node.getMachineIcon() != null && "createdieselgenerators".equals(node.getMachineIcon().getNamespace())) return false;
         if (node.getRecipeCategoryId() != null && "createdieselgenerators".equals(node.getRecipeCategoryId().getNamespace())) return false;
         return com.gtceu.calcboard.api.util.ModCompatHelper.isCreateMachine(node);

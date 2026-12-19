@@ -2,10 +2,8 @@ package com.gtceu.calcboard.compat.gtceu.physics;
 
 import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
-import com.gtceu.calcboard.api.property.NodeProperties;
 import com.gtceu.calcboard.api.type.GTBoilerTier;
 
-import java.util.Locale;
 
 /**
  * Encapsulates physics, throttle modifiers, and steam generation rates for GTCEu boilers.
@@ -46,8 +44,6 @@ public final class GTBoilerPhysics {
             net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_steel_boiler"),
             net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_titanium_boiler"),
             net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_tungstensteel_boiler"),
-            net.minecraft.resources.ResourceLocation.tryParse("tfg:large_bronze_boiler"),
-            net.minecraft.resources.ResourceLocation.tryParse("tfg:large_steel_boiler"),
             net.minecraft.resources.ResourceLocation.tryParse("systeams:lapidary_boiler"),
             net.minecraft.resources.ResourceLocation.tryParse("systeams:stirling_boiler"),
             net.minecraft.resources.ResourceLocation.tryParse("systeams:compression_boiler"),
@@ -61,9 +57,7 @@ public final class GTBoilerPhysics {
             net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_bronze_boiler"),
             net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_steel_boiler"),
             net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_titanium_boiler"),
-            net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_tungstensteel_boiler"),
-            net.minecraft.resources.ResourceLocation.tryParse("tfg:large_bronze_boiler"),
-            net.minecraft.resources.ResourceLocation.tryParse("tfg:large_steel_boiler")
+            net.minecraft.resources.ResourceLocation.tryParse("gtceu:large_tungstensteel_boiler")
     );
 
     private static final java.util.Set<net.minecraft.resources.ResourceLocation> LIQUID_BOILER_MACHINES = java.util.Set.of(
@@ -122,9 +116,6 @@ public final class GTBoilerPhysics {
 
     public static double getBoilerSpeedMultiplier(RecipeNode node) {
         if (node == null) return 1.0;
-        if (com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics.isTFGLargeBoiler(node)) {
-            return com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics.getBoilerSpeedMultiplier(node);
-        }
         GTBoilerTier bt = GTBoilerTier.getBoilerTier(node);
         boolean isLiquid = isLiquidBoilerRecipe(node);
         boolean isLargeBoiler = isLargeBoilerRecipe(node);

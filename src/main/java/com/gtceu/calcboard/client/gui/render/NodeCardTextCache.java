@@ -203,22 +203,6 @@ public class NodeCardTextCache {
     private String formatUnoperationalPower(RecipeNode node) {
         EnergyType energyType = node.getEnergyType();
         if (energyType == EnergyType.KINETIC_SU) {
-            if (node.getProperties().get(com.gtceu.calcboard.compat.greate.GreateProperties.IS_GREATE)) {
-                int mTier = Math.max(0, node.getProperties().get(com.gtceu.calcboard.compat.greate.GreateProperties.MACHINE_TIER));
-                int rTier = Math.max(0, node.getProperties().get(com.gtceu.calcboard.compat.greate.GreateProperties.REQUIRED_RECIPE_TIER));
-                double singleCap = com.gtceu.calcboard.compat.greate.GreateProperties.getShaftCapacityForTier(mTier);
-                double totalCap = singleCap * Math.max(1.0, node.getMachineCount());
-                IModAdapter adapter = ModAdapterRegistry.getAdapterForNode(node);
-                double singleStress = adapter.computeOverclock(node, node.getTargetTier(), false).eut() * node.getCombinedEutMultiplier();
-                double totalStress = singleStress * node.getMachineCount();
-                if (singleStress > singleCap) {
-                    return String.format(Locale.ROOT, "§c%,.0f / %,.0f SU", totalStress, totalCap);
-                }
-                if (mTier < rTier) {
-                    return "§c0 SU §7(Req: " + com.gtceu.calcboard.compat.greate.GreateProperties.getTierName(rTier) + ")";
-                }
-                return String.format(Locale.ROOT, "§c0 / %,.0f SU", totalCap);
-            }
             return "§c0 SU";
         }
         if (energyType == EnergyType.ELECTRIC_FE) {

@@ -4,7 +4,6 @@ import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.client.gui.compat.create.CreateModGuiHandler;
 import com.gtceu.calcboard.client.gui.compat.createdieselgenerators.CreateDieselGeneratorsModGuiHandler;
 import com.gtceu.calcboard.client.gui.compat.createnewage.CreateNewAgeModGuiHandler;
-import com.gtceu.calcboard.client.gui.compat.greate.GreateModGuiHandler;
 import com.gtceu.calcboard.client.gui.compat.gtceu.GTCEuModGuiHandler;
 import com.gtceu.calcboard.client.gui.compat.systeams.SysteamsModGuiHandler;
 import com.gtceu.calcboard.client.gui.compat.thermal.ThermalModGuiHandler;
@@ -30,7 +29,6 @@ public final class ModGuiHandlerRegistry {
         register(new CreateModGuiHandler());
         register(new CreateDieselGeneratorsModGuiHandler());
         register(new CreateNewAgeModGuiHandler());
-        register(new GreateModGuiHandler());
         register(new SysteamsModGuiHandler());
         register(new ThermalModGuiHandler());
         register(new VanillaModGuiHandler());

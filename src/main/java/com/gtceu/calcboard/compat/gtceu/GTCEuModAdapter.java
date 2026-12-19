@@ -8,7 +8,6 @@ import com.gtceu.calcboard.api.catalog.AddonFactoryRegistry;
 import com.gtceu.calcboard.api.catalog.CategoryCapability;
 import com.gtceu.calcboard.api.catalog.CategoryCapabilityMatrix;
 import com.gtceu.calcboard.api.catalog.MachineAddon;
-import com.gtceu.calcboard.api.catalog.MachineAddonCatalog;
 import com.gtceu.calcboard.api.catalog.MultiblockDetector;
 import com.gtceu.calcboard.api.model.FlowGraph;
 import com.gtceu.calcboard.api.model.IngredientStack;
@@ -18,12 +17,6 @@ import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.api.type.OverclockMode;
 import com.gtceu.calcboard.api.type.SteamMode;
 import com.gtceu.calcboard.api.spi.IModAdapter;
-import com.gtceu.calcboard.api.spi.extension.IBoosterProvider;
-import com.gtceu.calcboard.api.spi.extension.ICapabilityMatrixProvider;
-import com.gtceu.calcboard.api.spi.extension.ICompoundRecipeProvider;
-import com.gtceu.calcboard.api.spi.extension.IEnergySimulationProvider;
-import com.gtceu.calcboard.api.spi.extension.IHardwareAddonProvider;
-import com.gtceu.calcboard.api.spi.extension.IMultiblockBOMProvider;
 import com.gtceu.calcboard.compat.gtceu.addon.GTCoilAddon;
 import com.gtceu.calcboard.compat.gtceu.addon.GTEnergyHatchAddon;
 import com.gtceu.calcboard.compat.gtceu.addon.GTHatchAddon;
@@ -41,7 +34,6 @@ import com.gtceu.calcboard.compat.gtceu.helper.GTCEuMachineLifecycleHandler;
 import com.gtceu.calcboard.compat.gtceu.helper.GTCEuMultiblockScanner;
 import com.gtceu.calcboard.compat.gtceu.helper.GTCEuMultiblockStructureScanner;
 import com.gtceu.calcboard.compat.gtceu.helper.GTCEuWorkstationResolver;
-import com.gtceu.calcboard.compat.gtceu.physics.GTBoilerPhysics;
 import com.gtceu.calcboard.compat.gtceu.physics.GTFusionHelper;
 import com.gtceu.calcboard.compat.gtceu.physics.GTMultiblockBOMResolver;
 import com.gtceu.calcboard.compat.gtceu.physics.GTPowerCalculator;
@@ -61,15 +53,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Mod Adapter facade for GregTech CEu Modern (GTCEu).
@@ -741,39 +728,5 @@ public class GTCEuModAdapter implements IModAdapter {
     @Override
     public List<com.gtceu.calcboard.api.model.IngredientStack> sanitizeLegacyCoreInputs(RecipeNode node, List<com.gtceu.calcboard.api.model.IngredientStack> savedInputs) {
         return com.gtceu.calcboard.compat.gtceu.projection.GTCEuPortProjector.getInstance().sanitizeLegacyCoreInputs(node, savedInputs);
-    }
-
-    @Override
-    public boolean supportsBoosterControl(RecipeNode node) {
-        return com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics.isTFGLargeBoiler(node);
-    }
-
-    @Override
-    public Component getBoosterDisplayComponent(RecipeNode node) {
-        if (com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics.isTFGLargeBoiler(node)) {
-            return com.gtceu.calcboard.compat.tfg.TFGBoilerBoosterProvider.getInstance().getBoosterDisplayComponent(node);
-        }
-        return null;
-    }
-
-    @Override
-    public void cycleBooster(RecipeNode node, int direction) {
-        if (com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics.isTFGLargeBoiler(node)) {
-            com.gtceu.calcboard.compat.tfg.TFGBoilerBoosterProvider.getInstance().cycleBooster(node, direction);
-        }
-    }
-
-    @Override
-    public void syncBoosterInputs(RecipeNode node) {
-        if (com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics.isTFGLargeBoiler(node)) {
-            com.gtceu.calcboard.compat.tfg.TFGBoilerBoosterProvider.getInstance().syncBoosterInputs(node);
-        }
-    }
-
-    @Override
-    public void buildBoosterTooltip(RecipeNode node, List<Component> tooltip) {
-        if (com.gtceu.calcboard.compat.tfg.TFGBoilerPhysics.isTFGLargeBoiler(node)) {
-            com.gtceu.calcboard.compat.tfg.TFGBoilerBoosterProvider.getInstance().buildBoosterTooltip(node, tooltip);
-        }
     }
 }

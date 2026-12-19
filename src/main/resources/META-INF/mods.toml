@@ -8,7 +8,6 @@ version="${mod_version}"
 displayName="${mod_name}"
 displayURL="https://modrinth.com/mod/gtcalcboard"
 issueTrackerURL="https://github.com/Amvermain/GregTechCalculatorBoard/issues"
-updateJSONURL="https://raw.githubusercontent.com/Amvermain/GregTechCalculatorBoard/main/update.json"
 authors="${mod_authors}"
 description='''${mod_description}'''
 

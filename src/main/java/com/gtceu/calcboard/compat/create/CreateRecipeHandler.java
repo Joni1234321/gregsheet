@@ -9,14 +9,11 @@ import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.model.SearchableRecipe;
 import com.gtceu.calcboard.api.model.RecipeDetails;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -142,10 +139,10 @@ public class CreateRecipeHandler {
 
     private static RecipeNode buildKineticNode(ResourceLocation itemId, String name, double fallbackCap, int fallbackRpm, GTVoltageTier tier) {
         CreateStressHelper.KineticStats stats = CreateStressHelper.deduceGeneratorStats(itemId, fallbackCap, fallbackRpm);
-        return buildDynamicKineticNode(itemId, name, stats.capacityPerRpm(), stats.rpm(), stats.greateTier(), false);
+        return buildDynamicKineticNode(itemId, name, stats.capacityPerRpm(), stats.rpm(), false);
     }
 
-    private static RecipeNode buildDynamicKineticNode(ResourceLocation itemId, String name, double capPerRpm, int rpm, int tier, boolean isSteam) {
+    private static RecipeNode buildDynamicKineticNode(ResourceLocation itemId, String name, double capPerRpm, int rpm, boolean isSteam) {
         double totalSu = capPerRpm * rpm;
         RecipeNode node = RecipeNode.create(name != null ? name : (itemId != null ? itemId.getPath() : ""), 20.0, totalSu, GTVoltageTier.LV);
         node.setEnergyType(EnergyType.KINETIC_SU);
@@ -155,10 +152,6 @@ public class CreateRecipeHandler {
         node.setMachineIcon(itemId);
         node.setRecipeCategoryId(ResourceLocation.tryParse("create:kinetic_generation"));
         node.addOutput(IngredientStack.stressUnit(totalSu));
-        if (tier >= 0) {
-            node.getProperties().set(com.gtceu.calcboard.compat.greate.GreateProperties.IS_GREATE, true);
-            node.getProperties().set(com.gtceu.calcboard.compat.greate.GreateProperties.MACHINE_TIER, tier);
-        }
         if (isSteam) {
             node.getProperties().set(CreateProperties.IS_CREATE_BOILER, true);
             node.getProperties().set(CreateProperties.BOILER_LEVEL, 0);
@@ -177,18 +170,13 @@ public class CreateRecipeHandler {
         String name = getItemDisplayName(itemId, displayName);
 
         net.minecraft.world.level.block.Block block = CreateStressHelper.findBlock(itemId);
-        int tier = CreateStressHelper.getGreateTier(block);
-        boolean isSteam = CreateStressHelper.isSteamEngine(block);
-
-        if (isSteam) {
-            double totalSu = CreateStressHelper.calculateSteamEngineTotalSu(tier);
-            int rpm = (tier < 0) ? 64 : 16;
-            double cap = totalSu / rpm;
-            return buildDynamicKineticNode(itemId, name, cap, rpm, tier, true);
+        if (CreateStressHelper.isSteamEngine(block)) {
+            double cap = CreateStressHelper.STEAM_ENGINE_TOTAL_SU / CreateStressHelper.STEAM_ENGINE_RPM;
+            return buildDynamicKineticNode(itemId, name, cap, CreateStressHelper.STEAM_ENGINE_RPM, true);
         }
 
         if ("create".equals(namespace) && "windmill_bearing".equals(path)) {
-            RecipeNode node = buildDynamicKineticNode(itemId, name, 512.0, 1, -1, false);
+            RecipeNode node = buildDynamicKineticNode(itemId, name, 512.0, 1, false);
             CreateProperties.applyWindmillSails(node, 8);
             return node;
         }
@@ -196,7 +184,7 @@ public class CreateRecipeHandler {
         double cap = CreateStressHelper.getCapacity(block, 0.0);
         if (cap > 0.0) {
             int rpm = CreateStressHelper.getGeneratedRpm(block, 16);
-            return buildDynamicKineticNode(itemId, name, cap, rpm, tier, false);
+            return buildDynamicKineticNode(itemId, name, cap, rpm, false);
         }
 
         if (namespace.equals("create")) {
@@ -217,7 +205,7 @@ public class CreateRecipeHandler {
             CreateProperties.applyWindmillSails(node, 8);
             return node;
         } else if (path.equals("steam_engine")) {
-            return buildDynamicKineticNode(itemId, name != null ? name : "Steam Engine", 32.0, 64, -1, true);
+            return buildDynamicKineticNode(itemId, name != null ? name : "Steam Engine", 32.0, 64, true);
         } else if (path.equals("hand_crank")) {
             return buildKineticNode(itemId, name != null ? name : "Hand Crank", 16.0, 16, GTVoltageTier.LV);
         } else if (path.equals("creative_motor")) {

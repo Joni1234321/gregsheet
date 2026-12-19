@@ -8,7 +8,6 @@ import com.gtceu.calcboard.api.type.EnergyType;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.api.type.SteamMode;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
-import com.gtceu.calcboard.client.gui.widget.NodeInspectorPanel;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import com.gtceu.calcboard.compat.gtceu.GTCEuModAdapter;
 import com.gtceu.calcboard.compat.gtceu.GTTurbineHelper;
@@ -49,7 +48,6 @@ public class SingleblockTierSection implements IInspectorSection {
     public static boolean supportsVoltageTier(RecipeNode node) {
         if (node == null || node.getTargetTier() == null || node.isModule()) return false;
         if (SteamModeSection.isSteamNode(node) || BoilerThrottleSection.isBoiler(node)) return false;
-        if (Boolean.TRUE.equals(node.getProperties().get(com.gtceu.calcboard.compat.greate.GreateProperties.IS_GREATE))) return true;
         return node.getEnergyType() == EnergyType.ELECTRIC_EU;
     }
 

@@ -47,8 +47,7 @@ public class ArchitectureTest {
             "com.gtceu.calcboard.compat.create..",
             "com.gtceu.calcboard.compat.createnewage..",
             "com.gtceu.calcboard.compat.thermal..",
-            "com.gtceu.calcboard.compat.systeams..",
-            "com.gtceu.calcboard.compat.tfg.."
+            "com.gtceu.calcboard.compat.systeams.."
         )
         .because("RecipeNode and FlowGraph are pure domain entities and must delegate mod-specific physics via SPI.");
 

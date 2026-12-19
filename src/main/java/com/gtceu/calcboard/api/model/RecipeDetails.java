@@ -18,7 +18,6 @@ public class RecipeDetails {
     public EnergyType energyType = EnergyType.NONE;
     public int backingRecipeTemp = 0;
     public int circuitNumber = -1;
-    public String heatCondition = "NONE";
     public List<IngredientStack> extraInputs = new ArrayList<>();
     public List<IngredientStack> extraOutputs = new ArrayList<>();
     public boolean overrideOutputs = false;
@@ -33,7 +32,6 @@ public class RecipeDetails {
         copy.energyType = this.energyType;
         copy.backingRecipeTemp = this.backingRecipeTemp;
         copy.circuitNumber = this.circuitNumber;
-        copy.heatCondition = this.heatCondition;
         copy.extraInputs = new ArrayList<>(this.extraInputs);
         copy.extraOutputs = new ArrayList<>(this.extraOutputs);
         copy.overrideOutputs = this.overrideOutputs;
