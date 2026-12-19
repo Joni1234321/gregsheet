@@ -20,9 +20,9 @@ The first push of a game session also starts a hidden helper (`dev\install-on-ex
 
 ## How to push
 
-Ask the user to push as soon as your change is merged into `dev`. Then each push holds one change: when merges pile up before a push, it swaps many classes at once, which is what crashed the game (see Limits to expect). If the game is closed, offer an install instead.
+Push as soon as your change is merged into `dev`, without asking: the user said on 2026-12-20 to always push. Then each push holds one change: when merges pile up before a push, it swaps many classes at once, which is what crashed the game (see Limits to expect). If the game is closed, offer an install instead.
 
-1. Tell the user first. The push saves their world before it swaps anything, like Save and Quit (`ClientGuiScreen.beforeHotPush`), so they do not need to save it themselves. Its `OK` line says `World saved first.`; if it says the world was not saved, tell them.
+1. Tell the user you are pushing. The push saves their world before it swaps anything, like Save and Quit (`ClientGuiScreen.beforeHotPush`), so they do not need to save it themselves. Its `OK` line says `World saved first.`; if it says the world was not saved, tell them.
 2. Push only from `gtcb` on a clean `dev`, holding the lock (`.git/folder-lock`, see `CLAUDE.md`). The build uses everything in the folder, including someone else's half-finished work. Work folders under `gtcb-work` cannot push: they have no `.tools`.
 3. Run the tests. The command is in `CLAUDE.md`.
 4. Run `powershell -ExecutionPolicy Bypass -File dev\push.ps1`.
