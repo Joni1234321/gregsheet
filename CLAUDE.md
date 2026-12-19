@@ -1,7 +1,15 @@
 # Our version of GregTech Calculator Board
 
 A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credit) used in the Monifactory modpack.
-Two branches only, never add others or extra worktrees: work on `dev`. `stable` is the last version the user confirmed in the game, and moves only when they say so. Make one commit per change, with no merge commits. The author's untouched 2.4.4 is `author/main`.
+The author's untouched 2.4.4 is `author/main`.
+
+## Branches
+Like GitHub's "squash and merge, then delete branch", done locally because there is no GitHub repo of our own. Only `dev` and `stable` are permanent.
+1. Never commit directly on `dev`. Start each change with `git switch -c <short-name> dev`, and commit there as often as you like.
+2. When it is done and the tests pass, run `git rebase dev` if `dev` has moved. Then `git switch dev`, `git merge --squash <short-name>` and `git commit`: one commit per change, no merge commits.
+3. Check that `git diff dev..<short-name> --` is empty (the dots and dashes matter, because there is also a `dev` folder), then delete the branch with `git branch -D <short-name>` (`-d` refuses after a squash).
+- One short-lived branch at a time in this folder, and no extra worktrees. Other AI chats share the folder, so switching branches changes the files under them: check `git status` and the current branch first, and wait or ask if another chat is mid-change. Never delete a branch you did not make.
+- `stable` is the last version the user confirmed in the game, and moves only when they say so.
 
 ## Working with the user
 - They play Monifactory on this PC and test changes in the game. Keep answers short and in plain words, and use the button names shown in the game.
