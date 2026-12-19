@@ -26,10 +26,10 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     private static final int DIALOG_HEIGHT = 295;
 
     private final ClientGuiScreen parent;
-    private ApiModelNode node;
+    private CoreModelNode node;
     private boolean visible = false;
 
-    private ApiCatalogAddon.Category selectedCategory = null;
+    private CoreCatalogAddon.Category selectedCategory = null;
     private boolean isCustomBuilderActive = false;
 
     private final ClientDialogAddons.ActiveAddons activeAddonsView;
@@ -116,13 +116,13 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         return isCustomBuilderActive;
     }
 
-    public ApiCatalogAddon.Category getSelectedCategory() {
+    public CoreCatalogAddon.Category getSelectedCategory() {
         return selectedCategory;
     }
 
-    public void setSelectedCategory(ApiCatalogAddon.Category category) {
+    public void setSelectedCategory(CoreCatalogAddon.Category category) {
         this.selectedCategory = category;
-        this.isCustomBuilderActive = (category == ApiCatalogAddon.Category.CUSTOM);
+        this.isCustomBuilderActive = (category == CoreCatalogAddon.Category.CUSTOM);
         invalidateFilteredCatalog();
         addonCatalogView.ensureCategoryVisible(node, category, DIALOG_WIDTH);
     }
@@ -135,31 +135,31 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         this.deferredTooltip = tooltip;
     }
 
-    public void open(ApiModelNode node, ApiCatalogAddon.Category initialCategory, Runnable onCloseCallback) {
+    public void open(CoreModelNode node, CoreCatalogAddon.Category initialCategory, Runnable onCloseCallback) {
         this.node = node;
         this.onCloseCallback = onCloseCallback;
         this.visible = true;
         this.selectedCategory = initialCategory != null ? initialCategory : getDefaultCategoryForNode(node);
-        this.isCustomBuilderActive = (selectedCategory == ApiCatalogAddon.Category.CUSTOM);
+        this.isCustomBuilderActive = (selectedCategory == CoreCatalogAddon.Category.CUSTOM);
 
-        ApiCatalogAddon.Catalog catalog = ApiCatalogAddon.Catalog.getInstance();
+        CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
         this.lastObservedCatalogVersion = catalog.getVersion();
-        this.wasReady = catalog.isReady() && ApiCatalogCapabilities.getInstance().isBaked();
+        this.wasReady = catalog.isReady() && CoreCatalogCapabilities.getInstance().isBaked();
         this.wasExhaustiveComplete = catalog.isExhaustiveScanComplete();
         rebind(node);
     }
 
-    public void rebind(ApiModelNode node) {
+    public void rebind(CoreModelNode node) {
         this.node = node;
         if (node == null) return;
 
         addonCatalogView.invalidateCache();
         // Keep the selected category only if this machine offers it
-        List<ApiCatalogAddon.Category> validCats = addonCatalogView.getAllCategoriesForFilter(node);
+        List<CoreCatalogAddon.Category> validCats = addonCatalogView.getAllCategoriesForFilter(node);
         if (selectedCategory != null && !validCats.contains(selectedCategory)) {
             selectedCategory = getDefaultCategoryForNode(node);
             if (selectedCategory != null && !validCats.contains(selectedCategory)) selectedCategory = null;
-            isCustomBuilderActive = (selectedCategory == ApiCatalogAddon.Category.CUSTOM);
+            isCustomBuilderActive = (selectedCategory == CoreCatalogAddon.Category.CUSTOM);
         }
         syncParallelBox();
 
@@ -169,16 +169,16 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         customAddonBuilderView.init();
         recipeOverrideView.init(node);
         invalidateFilteredCatalog();
-        CompatStart.syncThreadingAddons(node);
+        CompatStarTech.syncThreadingAddons(node);
     }
 
-    private static ApiCatalogAddon.Category getDefaultCategoryForNode(ApiModelNode node) {
-        if (Boolean.TRUE.equals(node.getProperties().get(ApiModelProps.IS_GENERIC_UNSUPPORTED))) return ApiCatalogAddon.Category.MANUAL_OVERRIDE;
-        if (CompatCreate.Properties.isCreateBoiler(node)) return ApiCatalogAddon.Category.HEATER;
-        if (ApiCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) return ApiCatalogAddon.Category.ROTOR;
-        if (CompatGregtechCombustion.isModularCombustionFrame(node)) return ApiCatalogAddon.Category.MCF_MODULE;
-        if (CompatStart.Ports.isBacterialHarvester(node)) return ApiCatalogAddon.Category.BACTERIA_STATS;
-        if (ApiCatalogAddon.isCombustionMachine(node) && node.isMultiblock()) return ApiCatalogAddon.Category.MULTIBLOCK_TRAIT;
+    private static CoreCatalogAddon.Category getDefaultCategoryForNode(CoreModelNode node) {
+        if (Boolean.TRUE.equals(node.getProperties().get(CoreModelProps.IS_GENERIC_UNSUPPORTED))) return CoreCatalogAddon.Category.MANUAL_OVERRIDE;
+        if (CompatCreate.Properties.isCreateBoiler(node)) return CoreCatalogAddon.Category.HEATER;
+        if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) return CoreCatalogAddon.Category.ROTOR;
+        if (CompatGregtechCombustion.isModularCombustionFrame(node)) return CoreCatalogAddon.Category.MCF_MODULE;
+        if (CompatStarTech.Ports.isBacterialHarvester(node)) return CoreCatalogAddon.Category.BACTERIA_STATS;
+        if (CoreCatalogAddon.isCombustionMachine(node) && node.isMultiblock()) return CoreCatalogAddon.Category.MULTIBLOCK_TRAIT;
         return null;
     }
 
@@ -233,11 +233,11 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     private Body body() {
         if (isCustomBuilderActive) return Body.CUSTOM;
-        if (selectedCategory == ApiCatalogAddon.Category.MANUAL_OVERRIDE) return Body.OVERRIDE;
-        if (selectedCategory == ApiCatalogAddon.Category.THREADING) return Body.THREADING;
-        if (selectedCategory == ApiCatalogAddon.Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) return Body.BOILER;
-        if (selectedCategory == ApiCatalogAddon.Category.MCF_MODULE && CompatGregtechCombustion.isModularCombustionFrame(node)) return Body.MCF;
-        if (selectedCategory == ApiCatalogAddon.Category.BACTERIA_STATS && CompatStart.Ports.isBacterialHarvester(node)) return Body.BACTERIA;
+        if (selectedCategory == CoreCatalogAddon.Category.MANUAL_OVERRIDE) return Body.OVERRIDE;
+        if (selectedCategory == CoreCatalogAddon.Category.THREADING) return Body.THREADING;
+        if (selectedCategory == CoreCatalogAddon.Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) return Body.BOILER;
+        if (selectedCategory == CoreCatalogAddon.Category.MCF_MODULE && CompatGregtechCombustion.isModularCombustionFrame(node)) return Body.MCF;
+        if (selectedCategory == CoreCatalogAddon.Category.BACTERIA_STATS && CompatStarTech.Ports.isBacterialHarvester(node)) return Body.BACTERIA;
         return Body.CATALOG;
     }
 
@@ -254,13 +254,13 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         this.deferredTooltip = null;
         Font font = Minecraft.getInstance().font;
 
-        ApiCatalogAddon.Catalog catalog = ApiCatalogAddon.Catalog.getInstance();
+        CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
         long currentVer = catalog.getVersion();
         if (currentVer != lastObservedCatalogVersion) {
             lastObservedCatalogVersion = currentVer;
             invalidateFilteredCatalog();
         }
-        if (!wasReady && catalog.isReady() && ApiCatalogCapabilities.getInstance().isBaked()) {
+        if (!wasReady && catalog.isReady() && CoreCatalogCapabilities.getInstance().isBaked()) {
             wasReady = true;
             invalidateFilteredCatalog();
         }
@@ -332,7 +332,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         // Category default preset
         ResourceLocation catId = presetCategoryId();
-        boolean hasPreset = catId != null && ApiModelPresets.getInstance().hasPreset(catId);
+        boolean hasPreset = catId != null && CoreModelPresets.getInstance().hasPreset(catId);
         int presetX = bx[4];
         boolean presetHover = in(mX, mY, presetX, y + 3, 76, 16);
         Component catLine = Component.translatable("gui.gtcalcboard.config.preset.category", "§b" + (catId != null ? catId.toString() : "Unknown"));
@@ -372,7 +372,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         if (mX >= x + 8 && mX <= presetX - 6 && mY >= y + 4 && mY <= y + 20) {
             List<Component> tt = new ArrayList<>();
             tt.add(Component.literal("⚙ ").append(Component.translatable("gui.gtcalcboard.config_dialog_title", node.getName())));
-            ApiModelGraph graph = parent.getGraph();
+            CoreModelGraph graph = parent.getGraph();
             if (!node.isOperational(graph)) {
                 tt.add(Component.literal("§c⚠ " + tr("gui.gtcalcboard.node_warning.inactive")));
                 for (Component w : node.getOperationalWarnings(graph)) tt.add(Component.literal("§c❌ ").append(w));
@@ -437,33 +437,33 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         ClientGui.Scissor.enableScissor(graphics, Math.max(0, sx1), Math.max(0, sy1), Math.min(screenW, sx2), Math.min(screenH, sy2));
     }
 
-    public String formatAddonBadge(ApiCatalogAddon addon) {
+    public String formatAddonBadge(CoreCatalogAddon addon) {
         return formatAddonBadge(addon, this.node);
     }
 
-    public static String formatAddonBadge(ApiCatalogAddon addon, ApiModelNode node) {
+    public static String formatAddonBadge(CoreCatalogAddon addon, CoreModelNode node) {
         if (addon == null) return "";
-        String badge = ApiMods.getAdapterForNode(node).formatAddonBadge(node, addon);
+        String badge = CoreMods.getAdapterForNode(node).formatAddonBadge(node, addon);
         if (!badge.isEmpty()) return badge;
 
         StringBuilder sb = new StringBuilder();
         if (addon.getParallelMultiplier() > 1) sb.append("§a⚡").append(addon.getParallelMultiplier()).append("x ");
-        if (addon.getDurationMultiplier() != 1.0) sb.append("§b⏱").append(ApiUtil.Numbers.formatMultiplier(addon.getDurationMultiplier())).append("x ");
-        if (addon.getEutMultiplier() != 1.0) sb.append("§e⚡").append(ApiUtil.Numbers.formatMultiplier(addon.getEutMultiplier())).append("x ");
+        if (addon.getDurationMultiplier() != 1.0) sb.append("§b⏱").append(CoreUtil.Numbers.formatMultiplier(addon.getDurationMultiplier())).append("x ");
+        if (addon.getEutMultiplier() != 1.0) sb.append("§e⚡").append(CoreUtil.Numbers.formatMultiplier(addon.getEutMultiplier())).append("x ");
         String res = sb.toString().trim();
         return !res.isEmpty() ? res : "§7" + tr("gui.gtcalcboard.addon.subtitle.default");
     }
 
-    public static String getAddonSubtitle(ApiCatalogAddon addon, ApiModelNode node) {
+    public static String getAddonSubtitle(CoreCatalogAddon addon, CoreModelNode node) {
         if (addon == null) return "";
-        String sub = ApiMods.getAdapterForNode(node).formatAddonSubtitle(node, addon);
+        String sub = CoreMods.getAdapterForNode(node).formatAddonSubtitle(node, addon);
         if (!sub.isEmpty()) return "§7" + sub;
         String desc = addon.getDescription();
         return "§7" + (desc != null && !desc.isEmpty() ? desc : addon.getName());
     }
 
-    public static void appendAdvancedTooltipDebugInfo(List<Component> tooltip, ApiCatalogAddon addon) {
-        if (!ApiStorage.getInstance().isShowDebugInfo()) return;
+    public static void appendAdvancedTooltipDebugInfo(List<Component> tooltip, CoreCatalogAddon addon) {
+        if (!CoreStorage.getInstance().isShowDebugInfo()) return;
         tooltip.add(Component.literal("§8§m------------------------"));
         tooltip.add(Component.literal("§7[Debug] §8ID: §7" + addon.getId()));
         if (addon.getItemIcon() != null) tooltip.add(Component.literal("§7[Debug] §8Icon: §e" + addon.getItemIcon()));
@@ -533,7 +533,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         if (mY >= y + 128 && mY <= y + 148 && mX >= x + 10 && mX <= x + dialogW - 10) {
             Font font = Minecraft.getInstance().font;
             int chipX = x + 10 - (int) addonCatalogView.getCategoryScrollX();
-            for (ApiCatalogAddon.Category cat : addonCatalogView.getAllCategoriesForFilter(node)) {
+            for (CoreCatalogAddon.Category cat : addonCatalogView.getAllCategoriesForFilter(node)) {
                 int bw = font.width(ClientDialogAddons.categoryLabel(cat)) + 12;
                 if (in(mX, mY, chipX, y + 130, bw, 16)) {
                     setSelectedCategory(cat);
@@ -551,7 +551,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                 return recipeOverrideView.mouseClicked(mX, mY, bodyX, bodyY, bodyW, bodyH);
             case THREADING:
                 if (threadingHelixView.mouseClicked(bodyX, bodyY, bodyW, bodyH, mX, mY, node)) {
-                    CompatStart.syncThreadingAddons(node);
+                    CompatStarTech.syncThreadingAddons(node);
                     invalidateFilteredCatalog();
                     parent.markSummaryDirty();
                 }
@@ -572,9 +572,9 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     private void toggleMultiblock() {
         boolean nextMb = !node.isMultiblock();
         node.setMultiblock(nextMb);
-        var adapter = ApiMods.getAdapterForNode(node);
+        var adapter = CoreMods.getAdapterForNode(node);
         if (nextMb) {
-            if (node.getSteamMode().isSteam()) node.setSteamMode(ApiModelTypes.SteamMode.NONE);
+            if (node.getSteamMode().isSteam()) node.setSteamMode(CoreModelTypes.SteamMode.NONE);
             var mbWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
             if (mbWs != null) node.setMachineIcon(mbWs);
             int defPar = adapter.getDefaultParallel(node);
@@ -584,8 +584,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             if (sbWs == null) sbWs = node.getSingleblockWorkstation();
             if (sbWs != null) node.setMachineIcon(sbWs);
         }
-        ApiModelNodeLogic.HardwareSync.purgeIncompatibleAddons(node);
-        ApiModelNodeLogic.HardwareSync.clampParallel(node);
+        CoreModelNodeLogic.HardwareSync.purgeIncompatibleAddons(node);
+        CoreModelNodeLogic.HardwareSync.clampParallel(node);
         rebind(node);
         parent.markSummaryDirty();
     }
@@ -674,13 +674,13 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     }
 
     private void handlePresetButtonClick(int button, ResourceLocation catId) {
-        ApiModelPresets presets = ApiModelPresets.getInstance();
+        CoreModelPresets presets = CoreModelPresets.getInstance();
         boolean hasPreset = presets.hasPreset(catId);
         String catDisplayName = catId.getPath();
         if (button == 1) {
             if (!hasPreset) return;
             presets.removePreset(catId);
-            ApiStorage.getInstance().saveForCurrentContext();
+            CoreStorage.getInstance().saveForCurrentContext();
             ClientGuiWidgets.Notice.show(Component.literal("§e↺ ").append(Component.translatable("message.gtcalcboard.preset_cleared", catDisplayName)));
             playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.9F);
         } else if ((Screen.hasAltDown() || Screen.hasShiftDown()) && hasPreset) {
@@ -691,8 +691,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.preset_reapplied", catDisplayName)));
             playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
         } else {
-            presets.setPreset(ApiModelPresets.Preset.fromNode(node));
-            ApiStorage.getInstance().saveForCurrentContext();
+            presets.setPreset(CoreModelPresets.Preset.fromNode(node));
+            CoreStorage.getInstance().saveForCurrentContext();
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.preset_saved", catDisplayName)));
             playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
         }

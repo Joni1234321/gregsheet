@@ -12,14 +12,14 @@ import java.util.Set;
  * Abstract base mod adapter for kinetic rotational energy (KINETIC_SU) machines and generators.
  * Encapsulates RPM-based overclock calculations, stress unit formatting, and tooltip generation.
  */
-public abstract class CompatKinetic implements ApiMods.Adapter {
+public abstract class CompatKinetic implements CoreMods.Adapter {
 
-    private static final Set<Class<? extends ApiMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
-            ApiMods.EnergySimulation.class
+    private static final Set<Class<? extends CoreMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
+            CoreMods.EnergySimulation.class
     );
 
     @Override
-    public Set<Class<? extends ApiMods.Extension>> getSupportedExtensions() {
+    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return SUPPORTED_EXTENSIONS;
     }
 
@@ -31,7 +31,7 @@ public abstract class CompatKinetic implements ApiMods.Adapter {
             "encased_fan", "fan"
     );
 
-    public static boolean isFanProcessingRecipe(ApiModelNode node) {
+    public static boolean isFanProcessingRecipe(CoreModelNode node) {
         if (node == null) return false;
         ResourceLocation catId = node.getRecipeCategoryId();
         if (catId != null && FAN_PROCESSING_PATHS.contains(catId.getPath().toLowerCase(Locale.ROOT))) {
@@ -54,23 +54,23 @@ public abstract class CompatKinetic implements ApiMods.Adapter {
     }
 
     @Override
-    public ApiModelTypes.Energy getEnergyType(ApiModelNode node) {
-        return ApiModelTypes.Energy.KINETIC_SU;
+    public CoreModelTypes.Energy getEnergyType(CoreModelNode node) {
+        return CoreModelTypes.Energy.KINETIC_SU;
     }
 
     @Override
-    public double computeSingleMachinePower(ApiModelNode node) {
+    public double computeSingleMachinePower(CoreModelNode node) {
         if (node == null) return 0.0;
         return node.getOverclockResult().eut();
     }
 
     @Override
-    public int computeEffectiveParallel(ApiModelNode node) {
+    public int computeEffectiveParallel(CoreModelNode node) {
         return node != null ? Math.max(1, node.getParallel()) : 1;
     }
 
     @Override
-    public ApiModelTypes.Overclock.OverclockResult computeOverclock(ApiModelNode node, ApiModelTypes.Voltage targetTier, boolean isGenerator) {
+    public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         int rpm = node.getRpm();
         double baseDuration = node.getBaseDurationTicks();
         double basePower = node.getBaseEUt();
@@ -101,11 +101,11 @@ public abstract class CompatKinetic implements ApiMods.Adapter {
             effectivePower = basePower * speedFactor;
         }
 
-        return new ApiModelTypes.Overclock.OverclockResult(durationTicks, effectivePower, batchesPerTick, 0);
+        return new CoreModelTypes.Overclock.OverclockResult(durationTicks, effectivePower, batchesPerTick, 0);
     }
 
     @Override
-    public String formatEnergyStats(ApiModelNode node, ApiModelTypes.PowerDisplay displayMode) {
+    public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
         double suRate = node.getEffectiveTotalEUt();
         return node.isGenerator()
@@ -114,7 +114,7 @@ public abstract class CompatKinetic implements ApiMods.Adapter {
     }
 
     @Override
-    public List<Component> buildEnergyTooltip(ApiModelNode node) {
+    public List<Component> buildEnergyTooltip(CoreModelNode node) {
         List<Component> tooltipLines = new ArrayList<>();
         if (node == null) return tooltipLines;
         double totSU = node.getEffectiveTotalEUt();

@@ -1,6 +1,6 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.ApiStorageBlueprints.Disk.SavedBlueprintEntry;
+import com.gtceu.calcboard.CoreStorageBlueprints.Disk.SavedBlueprintEntry;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -118,13 +118,13 @@ public final class ClientDialogBlueprints {
     }
 
     /** Draws the pages of a folder blueprint in a scrolling box and returns the height of the content. */
-    private static int drawPageList(GuiGraphics g, Font font, List<ApiStorageBlueprints.FolderBundle.FolderPageEntry> pages,
+    private static int drawPageList(GuiGraphics g, Font font, List<CoreStorageBlueprints.FolderBundle.FolderPageEntry> pages,
                                     int listX, int listY, int listW, int listH, double scrollY, boolean exportView, int mouseX, int mouseY) {
         g.fill(listX, listY, listX + listW, listY + listH, 0xFF10131B);
         g.renderOutline(listX, listY, listW, listH, 0xFF2B3347);
         ClientGui.Scissor.enableScissor(g, listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
         int curY = listY + 3 - (int) scrollY;
-        for (ApiStorageBlueprints.FolderBundle.FolderPageEntry entry : pages) {
+        for (CoreStorageBlueprints.FolderBundle.FolderPageEntry entry : pages) {
             if (ClientDialog.inside(mouseX, mouseY, listX + 2, curY, listW - 4, 18)) {
                 g.fill(listX + 2, curY, listX + listW - 2, curY + 18, 0xFF1C2433);
             }
@@ -208,9 +208,9 @@ public final class ClientDialogBlueprints {
         }
 
         /** Up to six ingredient icons in a row, with a tooltip on hover. */
-        void drawIcons(GuiGraphics g, Font font, List<ApiModelRecipe.Stack> stacks, int ix, int iy, int mouseX, int mouseY) {
+        void drawIcons(GuiGraphics g, Font font, List<CoreModelRecipe.Stack> stacks, int ix, int iy, int mouseX, int mouseY) {
             for (int i = 0; i < Math.min(6, stacks.size()); i++, ix += 20) {
-                ApiModelRecipe.Stack stack = stacks.get(i);
+                CoreModelRecipe.Stack stack = stacks.get(i);
                 g.fill(ix - 1, iy - 1, ix + 17, iy + 17, 0x44222222);
                 g.renderOutline(ix - 1, iy - 1, 18, 18, 0xFF445566);
                 ClientRender.Ingredients.render(g, stack, ix, iy);
@@ -267,7 +267,7 @@ public final class ClientDialogBlueprints {
         }
 
         private void refreshList() {
-            allEntries = ApiStorageBlueprints.Disk.listSavedBlueprints();
+            allEntries = CoreStorageBlueprints.Disk.listSavedBlueprints();
             updateFilter();
         }
 
@@ -324,7 +324,7 @@ public final class ClientDialogBlueprints {
             graphics.fill(x + 12, itemY, x + dialogW - 12, itemY + ITEM_H, itemHover ? 0xFF242A38 : 0xFF1E232E);
             graphics.renderOutline(x + 12, itemY, dialogW - 24, ITEM_H, 0xFF353C4D);
 
-            ApiStorageBlueprints.Metadata meta = entry.metadata();
+            CoreStorageBlueprints.Metadata meta = entry.metadata();
             String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : entry.fileName();
             graphics.drawString(font, "§f" + font.plainSubstrByWidth(title, 170), x + 16, itemY + 4, 0xFFFFFFFF, false);
             graphics.drawString(font, "§8" + DATE_FORMAT.format(new Date(entry.lastModified())), x + 16, itemY + 16, 0xFF888888, false);
@@ -357,7 +357,7 @@ public final class ClientDialogBlueprints {
                 return true;
             }
             if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 86, y + 3, 66, 16)) {
-                ApiStorageBlueprints.Disk.openBlueprintsFolder();
+                CoreStorageBlueprints.Disk.openBlueprintsFolder();
                 return true;
             }
             if (clickInput(searchInput, null, mouseX, mouseY, button)) return true;
@@ -381,7 +381,7 @@ public final class ClientDialogBlueprints {
                 }
                 if (ClientDialog.inside(mouseX, mouseY, btnX + 84, btnY, 28, 22)) {
                     if (pendingDeleteFile != null && pendingDeleteFile.equals(entry.file())) {
-                        ApiStorageBlueprints.Disk.deleteBlueprint(entry.file());
+                        CoreStorageBlueprints.Disk.deleteBlueprint(entry.file());
                         pendingDeleteFile = null;
                         refreshList();
                         ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.blueprint_deleted", entry.fileName())));
@@ -433,13 +433,13 @@ public final class ClientDialogBlueprints {
         }
 
         private void loadBlueprintEntry(SavedBlueprintEntry entry) {
-            ApiStorageBlueprints.FolderBundle folderPkg = ApiStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
+            CoreStorageBlueprints.FolderBundle folderPkg = CoreStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
             if (folderPkg != null) {
                 close();
                 screen.openImportFolderDialog(folderPkg);
                 return;
             }
-            ApiStorageBlueprints.Bundle pkg = ApiStorageBlueprints.Disk.loadBlueprint(entry.file());
+            CoreStorageBlueprints.Bundle pkg = CoreStorageBlueprints.Disk.loadBlueprint(entry.file());
             if (pkg == null) {
                 ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.import_fail")));
                 return;
@@ -451,18 +451,18 @@ public final class ClientDialogBlueprints {
         }
 
         private void copyBlueprintCode(SavedBlueprintEntry entry) {
-            ApiStorageBlueprints.FolderBundle folderPkg = ApiStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
+            CoreStorageBlueprints.FolderBundle folderPkg = CoreStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
             if (folderPkg != null) {
-                copiedToClipboard(ApiStorageBlueprints.FolderCodec.exportToString(folderPkg));
+                copiedToClipboard(CoreStorageBlueprints.FolderCodec.exportToString(folderPkg));
                 return;
             }
-            ApiStorageBlueprints.Bundle pkg = ApiStorageBlueprints.Disk.loadBlueprint(entry.file());
+            CoreStorageBlueprints.Bundle pkg = CoreStorageBlueprints.Disk.loadBlueprint(entry.file());
             if (pkg != null) {
-                ApiStorageBlueprints.Metadata meta = pkg.getMetadata();
+                CoreStorageBlueprints.Metadata meta = pkg.getMetadata();
                 String title = meta != null ? meta.getTitle() : entry.fileName();
                 String desc = meta != null ? meta.getDescription() : "";
                 String author = meta != null ? meta.getAuthor() : "";
-                copiedToClipboard(ApiStorageBlueprints.Codec.exportToString(pkg.getGraph(), title, desc, author, pkg.getPanX(), pkg.getPanY(), pkg.getZoom()));
+                copiedToClipboard(CoreStorageBlueprints.Codec.exportToString(pkg.getGraph(), title, desc, author, pkg.getPanX(), pkg.getPanY(), pkg.getZoom()));
             }
         }
     }
@@ -474,7 +474,7 @@ public final class ClientDialogBlueprints {
 
         private EditBox titleInput;
         private EditBox descInput;
-        private ApiStorageBlueprints.Metadata previewMeta;
+        private CoreStorageBlueprints.Metadata previewMeta;
 
         public Export(ClientGuiScreen screen) {
             super(screen, 340, 220);
@@ -484,9 +484,9 @@ public final class ClientDialogBlueprints {
             visible = true;
             layout();
             Font font = Minecraft.getInstance().font;
-            ApiStoragePages.Page page = ApiStorage.getInstance().getActivePage();
+            CoreStoragePages.Page page = CoreStorage.getInstance().getActivePage();
             String defaultTitle = page != null && page.getName() != null && !page.getName().isEmpty() ? page.getName() : "Factory Blueprint";
-            previewMeta = ApiStorageBlueprints.Metadata.fromGraph(screen.getGraph(), defaultTitle, "", author());
+            previewMeta = CoreStorageBlueprints.Metadata.fromGraph(screen.getGraph(), defaultTitle, "", author());
 
             titleInput = new EditBox(font, x + 14, y + 38, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
             titleInput.setMaxLength(64);
@@ -528,7 +528,7 @@ public final class ClientDialogBlueprints {
                 graphics.drawString(font, "§f" + stats, x + 20, panelY + 6, 0xFFFFFFFF, false);
                 drawPower(graphics, font, x + 20, panelY + 18, previewMeta.getNetEuPerTick(), previewMeta.getNetFePerTick(), previewMeta.getNetSuPerTick());
 
-                List<ApiModelRecipe.Stack> outputs = previewMeta.getPrimaryOutputs();
+                List<CoreModelRecipe.Stack> outputs = previewMeta.getPrimaryOutputs();
                 graphics.drawString(font, "§7" + dlg("bp_outputs") + ":", x + 20, panelY + 32, 0xFFAAAAAA, false);
                 if (outputs.isEmpty()) {
                     graphics.drawString(font, "§8(None)", x + 20, panelY + 48, 0xFF888888, false);
@@ -552,7 +552,7 @@ public final class ClientDialogBlueprints {
                 return true;
             }
             if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 80, y + 3, 60, 16)) {
-                ApiStorageBlueprints.Disk.openBlueprintsFolder();
+                CoreStorageBlueprints.Disk.openBlueprintsFolder();
                 return true;
             }
             if (clickInput(titleInput, descInput, mouseX, mouseY, button)) return true;
@@ -594,15 +594,15 @@ public final class ClientDialogBlueprints {
         }
 
         private void commitExportClipboard() {
-            copiedToClipboard(ApiStorageBlueprints.Codec.exportToString(screen.getGraph(), title(), trimmed(descInput), author(), screen.getPanX(), screen.getPanY(), screen.getZoom()));
+            copiedToClipboard(CoreStorageBlueprints.Codec.exportToString(screen.getGraph(), title(), trimmed(descInput), author(), screen.getPanX(), screen.getPanY(), screen.getZoom()));
             close();
         }
 
         private void commitExportDisk() {
             String title = title();
-            ApiStorageBlueprints.Metadata meta = ApiStorageBlueprints.Metadata.fromGraph(screen.getGraph(), title, trimmed(descInput), author());
-            ApiStorageBlueprints.Bundle pkg = new ApiStorageBlueprints.Bundle(meta, screen.getGraph(), screen.getPanX(), screen.getPanY(), screen.getZoom());
-            File savedFile = ApiStorageBlueprints.Disk.saveBlueprint(title, pkg);
+            CoreStorageBlueprints.Metadata meta = CoreStorageBlueprints.Metadata.fromGraph(screen.getGraph(), title, trimmed(descInput), author());
+            CoreStorageBlueprints.Bundle pkg = new CoreStorageBlueprints.Bundle(meta, screen.getGraph(), screen.getPanX(), screen.getPanY(), screen.getZoom());
+            File savedFile = CoreStorageBlueprints.Disk.saveBlueprint(title, pkg);
             if (savedFile != null) {
                 ClientGuiWidgets.Notice.show(Component.literal("§a✓ ").append(Component.translatable("message.gtcalcboard.disk_save_success", savedFile.getName())));
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
@@ -618,13 +618,13 @@ public final class ClientDialogBlueprints {
      */
     public static class Import extends Base {
 
-        private ApiStorageBlueprints.Bundle currentPackage;
+        private CoreStorageBlueprints.Bundle currentPackage;
 
         public Import(ClientGuiScreen screen) {
             super(screen, 330, 225);
         }
 
-        public void open(ApiStorageBlueprints.Bundle pkg) {
+        public void open(CoreStorageBlueprints.Bundle pkg) {
             if (pkg == null) return;
             currentPackage = pkg;
             visible = true;
@@ -645,7 +645,7 @@ public final class ClientDialogBlueprints {
             drawFrame(graphics, font, "« " + dlg("import_bp_title"), mouseX, mouseY);
             button(graphics, font, "≡ " + dlg("btn_disk_files"), x + dialogW - 90, y + 3, 70, 16, mouseX, mouseY, BLUE);
 
-            ApiStorageBlueprints.Metadata meta = currentPackage.getMetadata();
+            CoreStorageBlueprints.Metadata meta = currentPackage.getMetadata();
             String bpTitle = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : "Factory Blueprint";
             graphics.drawString(font, "§e★ §l" + bpTitle, x + 14, y + 28, 0xFFFFFFFF, false);
             String author = meta != null ? meta.getAuthor() : "";
@@ -662,7 +662,7 @@ public final class ClientDialogBlueprints {
             graphics.fill(x + 14, cardY, x + dialogW - 14, cardY + 92, 0x6610141D);
             graphics.renderOutline(x + 14, cardY, dialogW - 28, 92, 0xFF353E50);
 
-            ApiModelGraph graph = currentPackage.getGraph();
+            CoreModelGraph graph = currentPackage.getGraph();
             int nodeCount = meta != null ? meta.getNodeCount() : graph.getNodes().size();
             int machineCount = meta != null ? meta.getMachineCount() : graph.getNodes().size();
             int connCount = meta != null ? meta.getConnectionCount() : graph.getConnections().size();
@@ -720,12 +720,12 @@ public final class ClientDialogBlueprints {
                 close();
                 return;
             }
-            ApiStorageBlueprints.Metadata meta = currentPackage.getMetadata();
+            CoreStorageBlueprints.Metadata meta = currentPackage.getMetadata();
             String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : "Imported Factory";
 
             if (asNewPage) {
-                ApiStorage storage = ApiStorage.getInstance();
-                ApiStoragePages.Page newPage = new ApiStoragePages.Page(title);
+                CoreStorage storage = CoreStorage.getInstance();
+                CoreStoragePages.Page newPage = new CoreStoragePages.Page(title);
                 newPage.getGraph().copyFrom(currentPackage.getGraph());
                 newPage.setPanX(currentPackage.getPanX());
                 newPage.setPanY(currentPackage.getPanY());
@@ -757,7 +757,7 @@ public final class ClientDialogBlueprints {
         private String folderPath = "";
         private EditBox titleInput;
         private EditBox descInput;
-        private ApiStorageBlueprints.FolderBundle currentPackage;
+        private CoreStorageBlueprints.FolderBundle currentPackage;
         private double scrollY = 0;
         private double maxScrollY = 0;
 
@@ -771,7 +771,7 @@ public final class ClientDialogBlueprints {
             scrollY = 0;
             layout();
             Font font = Minecraft.getInstance().font;
-            currentPackage = ApiStorageBlueprints.FolderCodec.createFolderPackage(this.folderPath, this.folderPath, "", author());
+            currentPackage = CoreStorageBlueprints.FolderCodec.createFolderPackage(this.folderPath, this.folderPath, "", author());
 
             titleInput = new EditBox(font, x + 14, y + 30, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
             titleInput.setMaxLength(64);
@@ -848,7 +848,7 @@ public final class ClientDialogBlueprints {
 
         private void exportToClipboard() {
             syncPackageMeta();
-            Minecraft.getInstance().keyboardHandler.setClipboard(ApiStorageBlueprints.FolderCodec.exportToString(currentPackage));
+            Minecraft.getInstance().keyboardHandler.setClipboard(CoreStorageBlueprints.FolderCodec.exportToString(currentPackage));
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_export_success"));
             ClientDialog.clickSound(1.0F);
             close();
@@ -856,7 +856,7 @@ public final class ClientDialogBlueprints {
 
         private void exportToFile() {
             syncPackageMeta();
-            File saved = ApiStorageBlueprints.Disk.saveFolderBlueprint(currentPackage.getRootFolderName(), currentPackage);
+            File saved = CoreStorageBlueprints.Disk.saveFolderBlueprint(currentPackage.getRootFolderName(), currentPackage);
             if (saved != null) {
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_save_disk_success", saved.getName()));
             }
@@ -895,7 +895,7 @@ public final class ClientDialogBlueprints {
     }
 
     public static class ImportFolder extends Base {
-        private ApiStorageBlueprints.FolderBundle currentPackage;
+        private CoreStorageBlueprints.FolderBundle currentPackage;
         private double scrollY = 0;
         private double maxScrollY = 0;
 
@@ -906,14 +906,14 @@ public final class ClientDialogBlueprints {
         /** Opens with the folder blueprint on the clipboard, if there is one. */
         public void open() {
             String clipboard = Minecraft.getInstance().keyboardHandler.getClipboard();
-            ApiStorageBlueprints.FolderBundle pkg = null;
+            CoreStorageBlueprints.FolderBundle pkg = null;
             if (clipboard != null && !clipboard.trim().isEmpty()) {
-                pkg = ApiStorageBlueprints.FolderCodec.importPackageFromString(clipboard.trim());
+                pkg = CoreStorageBlueprints.FolderCodec.importPackageFromString(clipboard.trim());
             }
             open(pkg);
         }
 
-        public void open(ApiStorageBlueprints.FolderBundle pkg) {
+        public void open(CoreStorageBlueprints.FolderBundle pkg) {
             currentPackage = pkg;
             visible = true;
             scrollY = 0;
@@ -941,7 +941,7 @@ public final class ClientDialogBlueprints {
                 button(graphics, font, "» " + dlg("btn_paste_from_clipboard"), pasteX, y + 120, 140, 22, mouseX, mouseY, SKY);
                 button(graphics, font, "≡ " + dlg("btn_disk_files"), pasteX + 152, y + 120, 140, 22, mouseX, mouseY, BLUE_BRIGHT);
             } else {
-                List<ApiStorageBlueprints.FolderBundle.FolderPageEntry> pages = currentPackage.getPages();
+                List<CoreStorageBlueprints.FolderBundle.FolderPageEntry> pages = currentPackage.getPages();
                 int totalNodes = pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();
                 int totalWires = pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getConnections().size() : 0).sum();
                 graphics.drawString(font, "§e≡ §l" + currentPackage.getRootFolderName(), x + 14, y + 28, 0xFFFFFFFF, false);
@@ -986,9 +986,9 @@ public final class ClientDialogBlueprints {
 
         private void executeImport() {
             if (currentPackage == null) return;
-            int targetIdx = ApiStorageBlueprints.FolderCodec.importFolderToBoardManager(currentPackage, "");
+            int targetIdx = CoreStorageBlueprints.FolderCodec.importFolderToBoardManager(currentPackage, "");
             if (targetIdx >= 0) {
-                ApiStorage.getInstance().switchPage(targetIdx);
+                CoreStorage.getInstance().switchPage(targetIdx);
                 String pageCount = String.valueOf(currentPackage.getPages().size());
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_import_success", currentPackage.getRootFolderName(), pageCount));
                 screen.rebuildWidgets();
@@ -1018,15 +1018,15 @@ public final class ClientDialogBlueprints {
     public static class TemplateClone extends Base {
         private static final int RECIPE_ROW_HEIGHT = 22;
 
-        private ApiCatalog.Template template;
-        private ApiStoragePages.Page basePage;
+        private CoreCatalog.Template template;
+        private CoreStoragePages.Page basePage;
 
         private EditBox recipeSearchBox;
         private EditBox pageNameBox;
         private EditBox folderBox;
 
-        private ApiModelRecipe.Searchable selectedRecipe = null;
-        private final List<ApiModelRecipe.Searchable> searchResults = new ArrayList<>();
+        private CoreModelRecipe.Searchable selectedRecipe = null;
+        private final List<CoreModelRecipe.Searchable> searchResults = new ArrayList<>();
         private double searchScrollY = 0;
 
         public TemplateClone(ClientGuiScreen screen) {
@@ -1034,17 +1034,17 @@ public final class ClientDialogBlueprints {
         }
 
         /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
-        public void open(ApiStoragePages.Page page) {
-            basePage = page != null ? page : ApiStorage.getInstance().getActivePage();
-            ApiModelNode baseNode = null;
+        public void open(CoreStoragePages.Page page) {
+            basePage = page != null ? page : CoreStorage.getInstance().getActivePage();
+            CoreModelNode baseNode = null;
             if (basePage != null && basePage.getGraph() != null) {
                 baseNode = basePage.getGraph().findBaseNode();
                 if (baseNode == null && !basePage.getGraph().getNodes().isEmpty()) {
                     baseNode = basePage.getGraph().getNodes().get(0);
                 }
             }
-            ApiCatalog.Template fromNode = baseNode != null ? ApiCatalog.Template.fromNode(baseNode) : null;
-            template = fromNode != null ? fromNode : new ApiCatalog.Template(null, "Standard", null, null, null, 1, null, false);
+            CoreCatalog.Template fromNode = baseNode != null ? CoreCatalog.Template.fromNode(baseNode) : null;
+            template = fromNode != null ? fromNode : new CoreCatalog.Template(null, "Standard", null, null, null, 1, null, false);
             visible = true;
             selectedRecipe = null;
             searchScrollY = 0;
@@ -1151,7 +1151,7 @@ public final class ClientDialogBlueprints {
             }
             int startIdx = (int) searchScrollY;
             for (int i = startIdx; i < searchResults.size() && i - startIdx < visibleRows + 1; i++) {
-                ApiModelRecipe.Searchable r = searchResults.get(i);
+                CoreModelRecipe.Searchable r = searchResults.get(i);
                 int rowY = listY + 2 + (i - startIdx) * RECIPE_ROW_HEIGHT;
                 boolean isSelected = r == selectedRecipe;
                 boolean isHovered = mouseX >= listX + 2 && mouseX <= listX + listW - 2 && mouseY >= rowY && mouseY < rowY + RECIPE_ROW_HEIGHT - 2;
@@ -1252,18 +1252,18 @@ public final class ClientDialogBlueprints {
                 pageName = selectedRecipe.displayName() + " Line";
             }
 
-            ApiStorage storage = ApiStorage.getInstance();
-            ApiStoragePages.Page cur = storage.getActivePage();
+            CoreStorage storage = CoreStorage.getInstance();
+            CoreStoragePages.Page cur = storage.getActivePage();
             if (cur != null) {
                 cur.setPanX(screen.getPanX());
                 cur.setPanY(screen.getPanY());
                 cur.setZoom(screen.getZoom());
             }
 
-            ApiStoragePages.Page newPage = storage.addPage(pageName, trimmed(folderBox));
-            ApiModelNode templateNode = Integration.getActiveAdapter().convertToNode(selectedRecipe.recipe());
+            CoreStoragePages.Page newPage = storage.addPage(pageName, trimmed(folderBox));
+            CoreModelNode templateNode = Viewer.getActiveAdapter().convertToNode(selectedRecipe.recipe());
             if (newPage != null && templateNode != null) {
-                ApiModelNode appliedNode = template.applyToRecipe(templateNode, 40.0, 40.0);
+                CoreModelNode appliedNode = template.applyToRecipe(templateNode, 40.0, 40.0);
                 if (appliedNode != null) {
                     newPage.getGraph().addNode(appliedNode);
                 }

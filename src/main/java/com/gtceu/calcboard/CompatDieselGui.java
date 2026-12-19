@@ -18,8 +18,8 @@ public class CompatDieselGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
-        if (node.getEnergyType() == ApiModelTypes.Energy.NONE) {
+    public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+        if (node.getEnergyType() == CoreModelTypes.Energy.NONE) {
             String bannerText = "~ " + Component.translatable("gui.gtcalcboard.energy_passive_banner").getString();
             int bannerW = cardW - 12;
             ClientRenderCard.drawBtn(graphics, font, bannerText, x + 6, row2Y, bannerW, 14, mouseX, mouseY, 0xFF88D49E, false, false);
@@ -47,8 +47,8 @@ public class CompatDieselGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
-        if (node.isGenerator() || node.getEnergyType() == ApiModelTypes.Energy.NONE) return false;
+    public boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
+        if (node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.NONE) return false;
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         int ctrlY = y + 20 + 6;
@@ -59,17 +59,17 @@ public class CompatDieselGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isSecondaryControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isSecondaryControlHovered(CoreModelNode node, double mouseX, double mouseY) {
         return false;
     }
 
     @Override
-    public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
         return false;
     }
 
     @Override
-    public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+    public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
         if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
             widget.commitCountEdit();
             com.gtceu.calcboard.CompatCreate.Properties.cycleRpm(node, button == 1 ? -1 : 1);
@@ -84,7 +84,7 @@ public class CompatDieselGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleControlScroll(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, double delta) {
+    public boolean handleControlScroll(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, double delta) {
         if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
             widget.commitCountEdit();
             com.gtceu.calcboard.CompatCreate.Properties.cycleRpm(node, delta > 0 ? 1 : -1);

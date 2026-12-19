@@ -45,11 +45,11 @@ A browser board (`dev/WEB_EDITOR_PLAN.md`) may replace these screens, so leave t
 ### Next: the old second card row (dead since the compact cards)
 Cards no longer have the second row of tier, overclock, badge and config buttons; those settings are in the Details panel. The code that drew and clicked that row is still there but never runs:
 - in `CompatGui.Handler` and every `Compat*Gui`: `populateRow2Buttons`, `renderCardControls`, `handleControlClick`, `handleControlScroll`, `isTierOrSpeedControlHovered`, `isSecondaryControlHovered`, `isMachineConfigHovered`, and what only they use
-- the `Row2Button` stub and `getRow2Buttons` in `ClientRenderCard.TextCache`, and `ClientGuiNode.HEADER_HEIGHT`
+- the `Row2Button` stub and `getRow2Buttons` in `ClientRenderCard.TextCache`, and `ClientGuiCard.HEADER_HEIGHT`
 Keep the `renderDialogHeader` / `handleDialogHeader*` methods: the machine pop-up uses them.
 
 ### Step 3: what is left
-- Bigger copy-paste that is not word for word: `CompatSteam`/`CompatThermal` water and steam rates, `ApiModelRoles.BoundaryPin`/`ApiModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `IntegrationJeiAdapter`/`Integration.Vanilla`.
+- Bigger copy-paste that is not word for word: `CompatSteam`/`CompatThermal` water and steam rates, `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `ViewerJeiAdapter`/`Integration.Vanilla`.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
 ### Step 4: what is left
@@ -61,8 +61,8 @@ Items 1, 2 and 6 are done. The rest are on hold (see above), because the browser
 
 ## Traps
 
-- **Keep JEI support.** It looks unused because EMI handles recipes, but Too Many Recipe Viewers switches it on in Monifactory, and `ApiCatalogCapabilities` uses it to learn which machines run which recipes.
-- **Keep the booster controls** (`ApiMods.Boosters`). They look like TerraFirmaGreg leftovers, but Star Technology turbines use them.
+- **Keep JEI support.** It looks unused because EMI handles recipes, but Too Many Recipe Viewers switches it on in Monifactory, and `CoreCatalogCapabilities` uses it to learn which machines run which recipes.
+- **Keep the booster controls** (`CoreMods.Boosters`). They look like TerraFirmaGreg leftovers, but Star Technology turbines use them.
 - Do not run the tests in parallel groups. Some share leftover state and fail at random. One normal run takes about 20 seconds.
-- Leave the `ApiSolver*` files, the rate calculations, alone.
+- Leave the `CoreSolver*` files, the rate calculations, alone.
 - The author's docs in `docs/` and the changelogs still describe the removed features.

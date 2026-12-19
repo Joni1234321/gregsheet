@@ -8,19 +8,19 @@ public class FractionalAutoRatioTest {
 
     @Test
     public void testFractionalAutoRatioExactDecimals() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
         ResourceLocation plateId = ResourceLocation.tryParse("gtceu:aerogel_sheet");
 
         // Fast supplier (1 plate per second: 20 ticks duration, 1.0 amount)
-        ApiModelNode extractor = ApiModelNode.create(ResourceLocation.tryParse("gtceu:extractor"), "Extractor", 20, 30, ApiModelTypes.Voltage.LV);
-        extractor.getOutputs().add(ApiModelRecipe.Stack.item(plateId, "Aerogel Sheet", 1.0));
+        CoreModelNode extractor = CoreModelNode.create(ResourceLocation.tryParse("gtceu:extractor"), "Extractor", 20, 30, CoreModelTypes.Voltage.LV);
+        extractor.getOutputs().add(CoreModelRecipe.Stack.item(plateId, "Aerogel Sheet", 1.0));
         graph.addNode(extractor);
 
         // Slow consumer (1 plate per 12 seconds: 240 ticks duration, 1.0 amount) -> ~0.0833 demand/s
-        ApiModelNode reactor = ApiModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Reactor", 240, 30, ApiModelTypes.Voltage.LV);
+        CoreModelNode reactor = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Reactor", 240, 30, CoreModelTypes.Voltage.LV);
         reactor.setBaseNode(true);
         reactor.setMachineCount(1.0);
-        reactor.getInputs().add(ApiModelRecipe.Stack.item(plateId, "Aerogel Sheet", 1.0));
+        reactor.getInputs().add(CoreModelRecipe.Stack.item(plateId, "Aerogel Sheet", 1.0));
         graph.addNode(reactor);
 
         graph.addConnection(extractor.getId(), 0, reactor.getId(), 0);
@@ -41,23 +41,23 @@ public class FractionalAutoRatioTest {
 
     @Test
     public void testPreserveFractionalAnchorWhenEnabled() {
-        ApiStorage bm = ApiStorage.getInstance();
+        CoreStorage bm = CoreStorage.getInstance();
         boolean origPreserve = bm.isPreserveFractionalAnchor();
         try {
             bm.setPreserveFractionalAnchor(true);
 
-            ApiModelGraph graph = new ApiModelGraph();
+            CoreModelGraph graph = new CoreModelGraph();
             ResourceLocation itemId = ResourceLocation.tryParse("gtceu:silicon_ingot");
 
-            ApiModelNode supplier = ApiModelNode.create(ResourceLocation.tryParse("gtceu:ebf"), "EBF", 20, 120, ApiModelTypes.Voltage.MV);
-            supplier.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", ResourceLocation.tryParse("gtceu:mv_energy_hatch"), ApiModelTypes.Voltage.MV, 1, false, false, false));
-            supplier.getOutputs().add(ApiModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
+            CoreModelNode supplier = CoreModelNode.create(ResourceLocation.tryParse("gtceu:ebf"), "EBF", 20, 120, CoreModelTypes.Voltage.MV);
+            supplier.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", ResourceLocation.tryParse("gtceu:mv_energy_hatch"), CoreModelTypes.Voltage.MV, 1, false, false, false));
+            supplier.getOutputs().add(CoreModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
             graph.addNode(supplier);
 
-            ApiModelNode anchor = ApiModelNode.create(ResourceLocation.tryParse("gtceu:cutter"), "Cutter", 20, 30, ApiModelTypes.Voltage.LV);
+            CoreModelNode anchor = CoreModelNode.create(ResourceLocation.tryParse("gtceu:cutter"), "Cutter", 20, 30, CoreModelTypes.Voltage.LV);
             anchor.setBaseNode(true);
             anchor.setMachineCount(0.125);
-            anchor.getInputs().add(ApiModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
+            anchor.getInputs().add(CoreModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
             graph.addNode(anchor);
 
             graph.addConnection(supplier.getId(), 0, anchor.getId(), 0);
@@ -78,23 +78,23 @@ public class FractionalAutoRatioTest {
 
     @Test
     public void testPreserveFractionalAnchorWhenDisabled() {
-        ApiStorage bm = ApiStorage.getInstance();
+        CoreStorage bm = CoreStorage.getInstance();
         boolean origPreserve = bm.isPreserveFractionalAnchor();
         try {
             bm.setPreserveFractionalAnchor(false);
 
-            ApiModelGraph graph = new ApiModelGraph();
+            CoreModelGraph graph = new CoreModelGraph();
             ResourceLocation itemId = ResourceLocation.tryParse("gtceu:silicon_ingot");
 
-            ApiModelNode supplier = ApiModelNode.create(ResourceLocation.tryParse("gtceu:ebf"), "EBF", 20, 120, ApiModelTypes.Voltage.MV);
-            supplier.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", ResourceLocation.tryParse("gtceu:mv_energy_hatch"), ApiModelTypes.Voltage.MV, 1, false, false, false));
-            supplier.getOutputs().add(ApiModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
+            CoreModelNode supplier = CoreModelNode.create(ResourceLocation.tryParse("gtceu:ebf"), "EBF", 20, 120, CoreModelTypes.Voltage.MV);
+            supplier.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:mv_energy_hatch", "MV Energy Hatch", "", ResourceLocation.tryParse("gtceu:mv_energy_hatch"), CoreModelTypes.Voltage.MV, 1, false, false, false));
+            supplier.getOutputs().add(CoreModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
             graph.addNode(supplier);
 
-            ApiModelNode anchor = ApiModelNode.create(ResourceLocation.tryParse("gtceu:cutter"), "Cutter", 20, 30, ApiModelTypes.Voltage.LV);
+            CoreModelNode anchor = CoreModelNode.create(ResourceLocation.tryParse("gtceu:cutter"), "Cutter", 20, 30, CoreModelTypes.Voltage.LV);
             anchor.setBaseNode(true);
             anchor.setMachineCount(0.125);
-            anchor.getInputs().add(ApiModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
+            anchor.getInputs().add(CoreModelRecipe.Stack.item(itemId, "Silicon Ingot", 1.0));
             graph.addNode(anchor);
 
             graph.addConnection(supplier.getId(), 0, anchor.getId(), 0);
@@ -112,31 +112,31 @@ public class FractionalAutoRatioTest {
 
     @Test
     public void testDownstreamContinuousFlowPreservationInIntegerAutoRatio() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
         ResourceLocation slurry = ResourceLocation.tryParse("gtceu:apatite_slurry");
         ResourceLocation distilled = ResourceLocation.tryParse("gtceu:apatite_distilled");
         ResourceLocation diamond = ResourceLocation.tryParse("minecraft:diamond");
 
-        ApiModelNode brewery = ApiModelNode.create(ResourceLocation.tryParse("gtceu:brewery"), "Brewery", 200, 30, ApiModelTypes.Voltage.HV);
+        CoreModelNode brewery = CoreModelNode.create(ResourceLocation.tryParse("gtceu:brewery"), "Brewery", 200, 30, CoreModelTypes.Voltage.HV);
         brewery.setBaseNode(true);
         brewery.setMachineCount(1.0);
-        brewery.getOutputs().add(ApiModelRecipe.Stack.fluid(slurry, "Slurry", 1000));
+        brewery.getOutputs().add(CoreModelRecipe.Stack.fluid(slurry, "Slurry", 1000));
         graph.addNode(brewery);
 
-        ApiModelNode dt = ApiModelNode.create(ResourceLocation.tryParse("gtceu:distillation_tower"), "DT", 12, 120, ApiModelTypes.Voltage.ZPM);
-        dt.getInputs().add(ApiModelRecipe.Stack.fluid(slurry, "Slurry", 1000));
-        dt.getOutputs().add(ApiModelRecipe.Stack.fluid(distilled, "Distilled", 750));
+        CoreModelNode dt = CoreModelNode.create(ResourceLocation.tryParse("gtceu:distillation_tower"), "DT", 12, 120, CoreModelTypes.Voltage.ZPM);
+        dt.getInputs().add(CoreModelRecipe.Stack.fluid(slurry, "Slurry", 1000));
+        dt.getOutputs().add(CoreModelRecipe.Stack.fluid(distilled, "Distilled", 750));
         graph.addNode(dt);
 
-        ApiModelNode solidifier = ApiModelNode.create(ResourceLocation.tryParse("gtceu:fluid_solidifier"), "Solidifier", 200, 30, ApiModelTypes.Voltage.HV);
-        solidifier.getInputs().add(ApiModelRecipe.Stack.fluid(distilled, "Distilled", 250));
-        solidifier.getOutputs().add(ApiModelRecipe.Stack.item(diamond, "Diamond", 1.0));
+        CoreModelNode solidifier = CoreModelNode.create(ResourceLocation.tryParse("gtceu:fluid_solidifier"), "Solidifier", 200, 30, CoreModelTypes.Voltage.HV);
+        solidifier.getInputs().add(CoreModelRecipe.Stack.fluid(distilled, "Distilled", 250));
+        solidifier.getOutputs().add(CoreModelRecipe.Stack.item(diamond, "Diamond", 1.0));
         graph.addNode(solidifier);
 
         graph.addConnection(brewery.getId(), 0, dt.getId(), 0);
         graph.addConnection(dt.getId(), 0, solidifier.getId(), 0);
 
-        ApiModelNode independentMacerator = ApiModelNode.create(ResourceLocation.tryParse("gtceu:macerator"), "Macerator", 20, 30, ApiModelTypes.Voltage.LV);
+        CoreModelNode independentMacerator = CoreModelNode.create(ResourceLocation.tryParse("gtceu:macerator"), "Macerator", 20, 30, CoreModelTypes.Voltage.LV);
         graph.addNode(independentMacerator);
 
         graph.autoRatioFractional(brewery);
@@ -152,7 +152,7 @@ public class FractionalAutoRatioTest {
 
     @Test
     public void testDownstreamMachineCountGreaterThanOneCeilsInIntegerAutoRatio() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
         ResourceLocation dustA = ResourceLocation.tryParse("gtceu:dust_a");
         ResourceLocation dustB = ResourceLocation.tryParse("gtceu:dust_b");
         ResourceLocation dustC = ResourceLocation.tryParse("gtceu:dust_c");
@@ -161,41 +161,41 @@ public class FractionalAutoRatioTest {
         ResourceLocation dustF = ResourceLocation.tryParse("gtceu:dust_f");
         ResourceLocation ingotFinal = ResourceLocation.tryParse("gtceu:ingot_final");
 
-        ApiModelNode electromagnet = ApiModelNode.create(ResourceLocation.tryParse("gtceu:electromagnet"), "Large Electromagnet", 20, 30, ApiModelTypes.Voltage.LuV);
+        CoreModelNode electromagnet = CoreModelNode.create(ResourceLocation.tryParse("gtceu:electromagnet"), "Large Electromagnet", 20, 30, CoreModelTypes.Voltage.LuV);
         electromagnet.setBaseNode(true);
         electromagnet.setMachineCount(1.0);
-        electromagnet.getOutputs().add(ApiModelRecipe.Stack.item(dustA, "Dust A", 2.4));
-        electromagnet.getOutputs().add(ApiModelRecipe.Stack.item(dustB, "Dust B", 1.2));
+        electromagnet.getOutputs().add(CoreModelRecipe.Stack.item(dustA, "Dust A", 2.4));
+        electromagnet.getOutputs().add(CoreModelRecipe.Stack.item(dustB, "Dust B", 1.2));
         graph.addNode(electromagnet);
 
-        ApiModelNode centrifugal = ApiModelNode.create(ResourceLocation.tryParse("gtceu:centrifugal"), "Large Centrifugal Unit", 20, 30, ApiModelTypes.Voltage.ZPM);
-        centrifugal.getInputs().add(ApiModelRecipe.Stack.item(dustA, "Dust A", 9.6));
-        centrifugal.getOutputs().add(ApiModelRecipe.Stack.item(dustC, "Dust C", 4.2667));
+        CoreModelNode centrifugal = CoreModelNode.create(ResourceLocation.tryParse("gtceu:centrifugal"), "Large Centrifugal Unit", 20, 30, CoreModelTypes.Voltage.ZPM);
+        centrifugal.getInputs().add(CoreModelRecipe.Stack.item(dustA, "Dust A", 9.6));
+        centrifugal.getOutputs().add(CoreModelRecipe.Stack.item(dustC, "Dust C", 4.2667));
         graph.addNode(centrifugal);
 
-        ApiModelNode electrolysis = ApiModelNode.create(ResourceLocation.tryParse("gtceu:electrolysis"), "Large Electrolysis Chamber", 20, 30, ApiModelTypes.Voltage.ZPM);
-        electrolysis.getInputs().add(ApiModelRecipe.Stack.item(dustC, "Dust C", 4.2667));
-        electrolysis.getOutputs().add(ApiModelRecipe.Stack.item(dustD, "Dust D", 2.1333));
+        CoreModelNode electrolysis = CoreModelNode.create(ResourceLocation.tryParse("gtceu:electrolysis"), "Large Electrolysis Chamber", 20, 30, CoreModelTypes.Voltage.ZPM);
+        electrolysis.getInputs().add(CoreModelRecipe.Stack.item(dustC, "Dust C", 4.2667));
+        electrolysis.getOutputs().add(CoreModelRecipe.Stack.item(dustD, "Dust D", 2.1333));
         graph.addNode(electrolysis);
 
-        ApiModelNode ecrBottom = ApiModelNode.create(ResourceLocation.tryParse("gtceu:ecr_bottom"), "Extreme Chemical Reactor 1", 20, 30, ApiModelTypes.Voltage.ZPM);
-        ecrBottom.getInputs().add(ApiModelRecipe.Stack.item(dustB, "Dust B", 5.0));
-        ecrBottom.getOutputs().add(ApiModelRecipe.Stack.item(dustD, "Dust D", 2.0));
+        CoreModelNode ecrBottom = CoreModelNode.create(ResourceLocation.tryParse("gtceu:ecr_bottom"), "Extreme Chemical Reactor 1", 20, 30, CoreModelTypes.Voltage.ZPM);
+        ecrBottom.getInputs().add(CoreModelRecipe.Stack.item(dustB, "Dust B", 5.0));
+        ecrBottom.getOutputs().add(CoreModelRecipe.Stack.item(dustD, "Dust D", 2.0));
         graph.addNode(ecrBottom);
 
-        ApiModelNode ecrMid = ApiModelNode.create(ResourceLocation.tryParse("gtceu:ecr_mid"), "Extreme Chemical Reactor 2", 20, 30, ApiModelTypes.Voltage.ZPM);
-        ecrMid.getInputs().add(ApiModelRecipe.Stack.item(dustD, "Dust D", 2.9804));
-        ecrMid.getOutputs().add(ApiModelRecipe.Stack.item(dustE, "Dust E", 4.4706));
+        CoreModelNode ecrMid = CoreModelNode.create(ResourceLocation.tryParse("gtceu:ecr_mid"), "Extreme Chemical Reactor 2", 20, 30, CoreModelTypes.Voltage.ZPM);
+        ecrMid.getInputs().add(CoreModelRecipe.Stack.item(dustD, "Dust D", 2.9804));
+        ecrMid.getOutputs().add(CoreModelRecipe.Stack.item(dustE, "Dust E", 4.4706));
         graph.addNode(ecrMid);
 
-        ApiModelNode ecrRight = ApiModelNode.create(ResourceLocation.tryParse("gtceu:ecr_right"), "Extreme Chemical Reactor 3", 20, 30, ApiModelTypes.Voltage.ZPM);
-        ecrRight.getInputs().add(ApiModelRecipe.Stack.item(dustE, "Dust E", 4.6061));
-        ecrRight.getOutputs().add(ApiModelRecipe.Stack.item(dustF, "Dust F", 7.6757));
+        CoreModelNode ecrRight = CoreModelNode.create(ResourceLocation.tryParse("gtceu:ecr_right"), "Extreme Chemical Reactor 3", 20, 30, CoreModelTypes.Voltage.ZPM);
+        ecrRight.getInputs().add(CoreModelRecipe.Stack.item(dustE, "Dust E", 4.6061));
+        ecrRight.getOutputs().add(CoreModelRecipe.Stack.item(dustF, "Dust F", 7.6757));
         graph.addNode(ecrRight);
 
-        ApiModelNode rotaryHearth = ApiModelNode.create(ResourceLocation.tryParse("gtceu:rotary_hearth"), "Rotary Hearth Furnace", 20, 30, ApiModelTypes.Voltage.UV);
-        rotaryHearth.getInputs().add(ApiModelRecipe.Stack.item(dustF, "Dust F", 1.5445));
-        rotaryHearth.getOutputs().add(ApiModelRecipe.Stack.item(ingotFinal, "Final Ingot", 0.3089));
+        CoreModelNode rotaryHearth = CoreModelNode.create(ResourceLocation.tryParse("gtceu:rotary_hearth"), "Rotary Hearth Furnace", 20, 30, CoreModelTypes.Voltage.UV);
+        rotaryHearth.getInputs().add(CoreModelRecipe.Stack.item(dustF, "Dust F", 1.5445));
+        rotaryHearth.getOutputs().add(CoreModelRecipe.Stack.item(ingotFinal, "Final Ingot", 0.3089));
         graph.addNode(rotaryHearth);
 
         graph.addConnection(electromagnet.getId(), 0, centrifugal.getId(), 0);
@@ -227,7 +227,7 @@ public class FractionalAutoRatioTest {
 
     @Test
     public void testStarTechDeionizedWaterDualLoopFractionalAutoRatio() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
         ResourceLocation impureWater = ResourceLocation.tryParse("gtceu:impure_water");
         ResourceLocation filteredWater = ResourceLocation.tryParse("gtceu:filtered_water");
@@ -242,46 +242,46 @@ public class FractionalAutoRatioTest {
         ResourceLocation styrene = ResourceLocation.tryParse("gtceu:styrene");
         ResourceLocation divinyl = ResourceLocation.tryParse("gtceu:divinylbenzene");
 
-        ApiModelNode topLcb = ApiModelNode.create(ResourceLocation.tryParse("gtceu:top_lcb"), "Large Chemical Bath (Regen)", 20, 30, ApiModelTypes.Voltage.UV);
-        topLcb.getInputs().add(ApiModelRecipe.Stack.item(dirtyResin, "Dirty Ion Exchange Resin", 32.0));
-        topLcb.getInputs().add(ApiModelRecipe.Stack.fluid(acid1, "Sulfuric Acid", 1000));
-        topLcb.getOutputs().add(ApiModelRecipe.Stack.item(regenResin, "Regenerated Resin", 32.0));
+        CoreModelNode topLcb = CoreModelNode.create(ResourceLocation.tryParse("gtceu:top_lcb"), "Large Chemical Bath (Regen)", 20, 30, CoreModelTypes.Voltage.UV);
+        topLcb.getInputs().add(CoreModelRecipe.Stack.item(dirtyResin, "Dirty Ion Exchange Resin", 32.0));
+        topLcb.getInputs().add(CoreModelRecipe.Stack.fluid(acid1, "Sulfuric Acid", 1000));
+        topLcb.getOutputs().add(CoreModelRecipe.Stack.item(regenResin, "Regenerated Resin", 32.0));
         graph.addNode(topLcb);
 
-        ApiModelNode topEcr = ApiModelNode.create(ResourceLocation.tryParse("gtceu:top_ecr"), "Extreme Chemical Reactor (Matrix)", 20, 30, ApiModelTypes.Voltage.LuV);
-        topEcr.getInputs().add(ApiModelRecipe.Stack.fluid(styrene, "Styrene", 692.3));
-        topEcr.getInputs().add(ApiModelRecipe.Stack.fluid(divinyl, "Divinylbenzene", 1384.6));
-        topEcr.getOutputs().add(ApiModelRecipe.Stack.fluid(polyMatrix, "Polystyrene Sulfonate Matrix", 692.3));
+        CoreModelNode topEcr = CoreModelNode.create(ResourceLocation.tryParse("gtceu:top_ecr"), "Extreme Chemical Reactor (Matrix)", 20, 30, CoreModelTypes.Voltage.LuV);
+        topEcr.getInputs().add(CoreModelRecipe.Stack.fluid(styrene, "Styrene", 692.3));
+        topEcr.getInputs().add(CoreModelRecipe.Stack.fluid(divinyl, "Divinylbenzene", 1384.6));
+        topEcr.getOutputs().add(CoreModelRecipe.Stack.fluid(polyMatrix, "Polystyrene Sulfonate Matrix", 692.3));
         graph.addNode(topEcr);
 
-        ApiModelNode botEcr = ApiModelNode.create(ResourceLocation.tryParse("gtceu:bot_ecr"), "Extreme Chemical Reactor (Resin)", 20, 30, ApiModelTypes.Voltage.ZPM);
-        botEcr.getInputs().add(ApiModelRecipe.Stack.fluid(acid2, "Nitric Acid", 2307.7));
-        botEcr.getInputs().add(ApiModelRecipe.Stack.fluid(polyMatrix, "Polystyrene Sulfonate Matrix", 230.77));
-        botEcr.getOutputs().add(ApiModelRecipe.Stack.item(regenResin, "Regenerated Resin", 9.2308));
+        CoreModelNode botEcr = CoreModelNode.create(ResourceLocation.tryParse("gtceu:bot_ecr"), "Extreme Chemical Reactor (Resin)", 20, 30, CoreModelTypes.Voltage.ZPM);
+        botEcr.getInputs().add(CoreModelRecipe.Stack.fluid(acid2, "Nitric Acid", 2307.7));
+        botEcr.getInputs().add(CoreModelRecipe.Stack.fluid(polyMatrix, "Polystyrene Sulfonate Matrix", 230.77));
+        botEcr.getOutputs().add(CoreModelRecipe.Stack.item(regenResin, "Regenerated Resin", 9.2308));
         graph.addNode(botEcr);
 
-        ApiModelNode midLcb = ApiModelNode.create(ResourceLocation.tryParse("gtceu:mid_lcb"), "Large Chemical Bath (Activate)", 20, 30, ApiModelTypes.Voltage.UV);
-        midLcb.getInputs().add(ApiModelRecipe.Stack.item(regenResin, "Regenerated Resin", 68.0));
-        midLcb.getOutputs().add(ApiModelRecipe.Stack.item(activeResin, "Active Ion Exchange Resin", 68.0));
+        CoreModelNode midLcb = CoreModelNode.create(ResourceLocation.tryParse("gtceu:mid_lcb"), "Large Chemical Bath (Activate)", 20, 30, CoreModelTypes.Voltage.UV);
+        midLcb.getInputs().add(CoreModelRecipe.Stack.item(regenResin, "Regenerated Resin", 68.0));
+        midLcb.getOutputs().add(CoreModelRecipe.Stack.item(activeResin, "Active Ion Exchange Resin", 68.0));
         graph.addNode(midLcb);
 
-        ApiModelNode sifter = ApiModelNode.create(ResourceLocation.tryParse("gtceu:cyclonic_sifter"), "Cyclonic Sifter", 20, 30, ApiModelTypes.Voltage.UV);
-        sifter.getInputs().add(ApiModelRecipe.Stack.fluid(impureWater, "Impure Water", 63750));
-        sifter.getOutputs().add(ApiModelRecipe.Stack.fluid(filteredWater, "Filtered Water", 42500));
+        CoreModelNode sifter = CoreModelNode.create(ResourceLocation.tryParse("gtceu:cyclonic_sifter"), "Cyclonic Sifter", 20, 30, CoreModelTypes.Voltage.UV);
+        sifter.getInputs().add(CoreModelRecipe.Stack.fluid(impureWater, "Impure Water", 63750));
+        sifter.getOutputs().add(CoreModelRecipe.Stack.fluid(filteredWater, "Filtered Water", 42500));
         graph.addNode(sifter);
 
-        ApiModelNode dcv = ApiModelNode.create(ResourceLocation.tryParse("gtceu:dcv"), "Dual-Chambered Vacuum", 20, 30, ApiModelTypes.Voltage.UEV);
-        dcv.getInputs().add(ApiModelRecipe.Stack.item(activeResin, "Active Ion Exchange Resin", 31.25));
-        dcv.getInputs().add(ApiModelRecipe.Stack.fluid(filteredWater, "Filtered Water", 78125));
-        dcv.getOutputs().add(ApiModelRecipe.Stack.item(dirtyResin, "Dirty Ion Exchange Resin", 15.625, 1.0));
-        dcv.getOutputs().add(ApiModelRecipe.Stack.item(dirtyResin, "Dirty Ion Exchange Resin", 15.625, 0.8));
-        dcv.getOutputs().add(ApiModelRecipe.Stack.fluid(deionizedWaterFeed, "Deionized Water Feed", 78125));
+        CoreModelNode dcv = CoreModelNode.create(ResourceLocation.tryParse("gtceu:dcv"), "Dual-Chambered Vacuum", 20, 30, CoreModelTypes.Voltage.UEV);
+        dcv.getInputs().add(CoreModelRecipe.Stack.item(activeResin, "Active Ion Exchange Resin", 31.25));
+        dcv.getInputs().add(CoreModelRecipe.Stack.fluid(filteredWater, "Filtered Water", 78125));
+        dcv.getOutputs().add(CoreModelRecipe.Stack.item(dirtyResin, "Dirty Ion Exchange Resin", 15.625, 1.0));
+        dcv.getOutputs().add(CoreModelRecipe.Stack.item(dirtyResin, "Dirty Ion Exchange Resin", 15.625, 0.8));
+        dcv.getOutputs().add(CoreModelRecipe.Stack.fluid(deionizedWaterFeed, "Deionized Water Feed", 78125));
         graph.addNode(dcv);
 
-        ApiModelNode dt = ApiModelNode.create(ResourceLocation.tryParse("gtceu:dt"), "Distillation Tower", 20, 30, ApiModelTypes.Voltage.UV);
-        dt.getInputs().add(ApiModelRecipe.Stack.fluid(deionizedWaterFeed, "Deionized Water Feed", 6000));
-        dt.getOutputs().add(ApiModelRecipe.Stack.fluid(pureDeionizedWater, "Deionized Water", 4500));
-        dt.getOutputs().add(ApiModelRecipe.Stack.fluid(filteredWater, "Filtered Water", 1000));
+        CoreModelNode dt = CoreModelNode.create(ResourceLocation.tryParse("gtceu:dt"), "Distillation Tower", 20, 30, CoreModelTypes.Voltage.UV);
+        dt.getInputs().add(CoreModelRecipe.Stack.fluid(deionizedWaterFeed, "Deionized Water Feed", 6000));
+        dt.getOutputs().add(CoreModelRecipe.Stack.fluid(pureDeionizedWater, "Deionized Water", 4500));
+        dt.getOutputs().add(CoreModelRecipe.Stack.fluid(filteredWater, "Filtered Water", 1000));
         dt.setMachineCount(20.0);
         graph.addNode(dt);
 

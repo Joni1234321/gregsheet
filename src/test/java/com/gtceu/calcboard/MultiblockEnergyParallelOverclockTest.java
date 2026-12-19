@@ -11,19 +11,19 @@ public class MultiblockEnergyParallelOverclockTest {
     public static void setUp() {
         ResourceLocation destabilizer = ResourceLocation.tryParse("gtceu:molten_destabilizer");
         ResourceLocation lcr = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
-        ApiCatalogMultiblocks.registerMultiblock(destabilizer);
-        ApiCatalogMultiblocks.registerParallelHatchController(destabilizer);
-        ApiCatalogMultiblocks.registerMultiblock(lcr);
-        ApiCatalogMultiblocks.registerParallelHatchController(lcr);
+        CoreCatalogMultiblocks.registerMultiblock(destabilizer);
+        CoreCatalogMultiblocks.registerParallelHatchController(destabilizer);
+        CoreCatalogMultiblocks.registerMultiblock(lcr);
+        CoreCatalogMultiblocks.registerParallelHatchController(lcr);
     }
 
     @Test
     public void testUV4AEnergyHatchLimits64xParallelTo8x() {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:molten_destabilizer");
         // Recipe consuming 245,760 EU/t (0.47 A UV), 42.0s duration
-        ApiModelNode node = ApiModelNode.create(machineId, "Molten Destabilizing", 840.0, 245760.0, ApiModelTypes.Voltage.UV);
+        CoreModelNode node = CoreModelNode.create(machineId, "Molten Destabilizing", 840.0, 245760.0, CoreModelTypes.Voltage.UV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.UV);
+        node.setTargetTier(CoreModelTypes.Voltage.UV);
 
         // Install 64x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:luv_parallel_hatch");
@@ -36,7 +36,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:uv_energy_input_hatch_4a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "4A UV Energy Hatch", "Energy Hatch", energyHatchId,
-                ApiModelTypes.Voltage.UV, 4, false, false, false
+                CoreModelTypes.Voltage.UV, 4, false, false, false
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -57,9 +57,9 @@ public class MultiblockEnergyParallelOverclockTest {
     public void testLVRecipeWith64xParallelInEVMultiblockRunsAtLVSpeed() {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
         // Recipe consuming 30 EU/t (LV), 5.0s duration (100 ticks)
-        ApiModelNode node = ApiModelNode.create(machineId, "LV Recipe in EV Multiblock", 100.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create(machineId, "LV Recipe in EV Multiblock", 100.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.EV);
+        node.setTargetTier(CoreModelTypes.Voltage.EV);
 
         // Install 64x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:luv_parallel_hatch");
@@ -71,7 +71,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:ev_energy_input_hatch_2a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "2A EV Energy Hatch", "Energy Hatch", energyHatchId,
-                ApiModelTypes.Voltage.EV, 2, false, false, false
+                CoreModelTypes.Voltage.EV, 2, false, false, false
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -92,9 +92,9 @@ public class MultiblockEnergyParallelOverclockTest {
     public void testLVRecipeWith4xParallelInEVMultiblockOverclocksTwice() {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
         // Recipe consuming 30 EU/t (LV), 5.0s duration (100 ticks)
-        ApiModelNode node = ApiModelNode.create(machineId, "LV Recipe with 4x Parallel", 100.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create(machineId, "LV Recipe with 4x Parallel", 100.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.EV);
+        node.setTargetTier(CoreModelTypes.Voltage.EV);
 
         // Install 4x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:ev_parallel_hatch");
@@ -106,7 +106,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:ev_energy_input_hatch_2a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "2A EV Energy Hatch", "Energy Hatch", energyHatchId,
-                ApiModelTypes.Voltage.EV, 2, false, false, false
+                CoreModelTypes.Voltage.EV, 2, false, false, false
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -124,9 +124,9 @@ public class MultiblockEnergyParallelOverclockTest {
     @Test
     public void testLVRecipeInLVMultiblockWith2AEnergyHatchDoesNotParallel() {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
-        ApiModelNode node = ApiModelNode.create(machineId, "Ammonia Borane Dust", 80.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create(machineId, "Ammonia Borane Dust", 80.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.LV);
+        node.setTargetTier(CoreModelTypes.Voltage.LV);
 
         // Install 4x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:ev_parallel_hatch");
@@ -139,7 +139,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:lv_energy_input_hatch");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "LV Energy Hatch", "2A LV", energyHatchId,
-                ApiModelTypes.Voltage.LV, 2, false, false, false
+                CoreModelTypes.Voltage.LV, 2, false, false, false
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -154,9 +154,9 @@ public class MultiblockEnergyParallelOverclockTest {
     @Test
     public void testLVRecipeInLVMultiblockWith4AEnergyHatchAllows4xParallel() {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
-        ApiModelNode node = ApiModelNode.create(machineId, "Ammonia Borane Dust", 80.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create(machineId, "Ammonia Borane Dust", 80.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.LV);
+        node.setTargetTier(CoreModelTypes.Voltage.LV);
 
         // Install 4x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:ev_parallel_hatch");
@@ -169,7 +169,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:lv_energy_input_hatch_4a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "4A LV Energy Hatch", "4A LV", energyHatchId,
-                ApiModelTypes.Voltage.LV, 4, false, false, false
+                CoreModelTypes.Voltage.LV, 4, false, false, false
         );
         node.getAddons().add(energyHatch);
         node.markOverclockDirty();
@@ -184,9 +184,9 @@ public class MultiblockEnergyParallelOverclockTest {
     public void testEnergyDiscountDoesNotIncreaseParallelAmount() {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
         // Recipe consuming 500 EU/t (HV tier, 512V)
-        ApiModelNode node = ApiModelNode.create(machineId, "HV Recipe with Coil Discount", 100.0, 500.0, ApiModelTypes.Voltage.HV);
+        CoreModelNode node = CoreModelNode.create(machineId, "HV Recipe with Coil Discount", 100.0, 500.0, CoreModelTypes.Voltage.HV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.HV);
+        node.setTargetTier(CoreModelTypes.Voltage.HV);
 
         // Install 4x parallel hatch
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:ev_parallel_hatch");
@@ -199,13 +199,13 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:hv_energy_input_hatch");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "HV Energy Hatch", "2A HV", energyHatchId,
-                ApiModelTypes.Voltage.HV, 2, false, false, false
+                CoreModelTypes.Voltage.HV, 2, false, false, false
         );
         node.getAddons().add(energyHatch);
 
         // Install custom addon with 50% EU/t discount (simulating coil discount)
-        com.gtceu.calcboard.ApiCatalogAddon coilAddon = new com.gtceu.calcboard.ApiCatalogAddon(
-                "custom:discount_coil", "Super Coil", com.gtceu.calcboard.ApiCatalogAddon.Category.COIL,
+        com.gtceu.calcboard.CoreCatalogAddon coilAddon = new com.gtceu.calcboard.CoreCatalogAddon(
+                "custom:discount_coil", "Super Coil", com.gtceu.calcboard.CoreCatalogAddon.Category.COIL,
                 "50% EU/t discount", ResourceLocation.tryParse("minecraft:iron_block")
         );
         coilAddon.setEutMultiplier(0.5);
@@ -223,15 +223,15 @@ public class MultiblockEnergyParallelOverclockTest {
     @Test
     public void testUltraBarrelDurationAndBatching() {
         ResourceLocation ultraBarrelId = ResourceLocation.tryParse("gtceu:ultra_barrel");
-        ApiCatalogMultiblocks.registerMultiblock(ultraBarrelId);
-        ApiCatalogMultiblocks.registerParallelHatchController(ultraBarrelId);
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(ultraBarrelId);
-        ApiCatalogMultiblocks.registerBulkProcessingMultiblock(ultraBarrelId);
-        ApiCatalogMultiblocks.registerBatchModeMultiblock(ultraBarrelId);
+        CoreCatalogMultiblocks.registerMultiblock(ultraBarrelId);
+        CoreCatalogMultiblocks.registerParallelHatchController(ultraBarrelId);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(ultraBarrelId);
+        CoreCatalogMultiblocks.registerBulkProcessingMultiblock(ultraBarrelId);
+        CoreCatalogMultiblocks.registerBatchModeMultiblock(ultraBarrelId);
 
-        ApiModelNode node = ApiModelNode.create(ultraBarrelId, "Magmatic Industrial Barrel", 64.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create(ultraBarrelId, "Magmatic Industrial Barrel", 64.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.UEV);
+        node.setTargetTier(CoreModelTypes.Voltage.UEV);
 
         // 1024x UEV parallel hatch
         ResourceLocation phId = ResourceLocation.tryParse("gtceu:uev_parallel_hatch");
@@ -239,7 +239,7 @@ public class MultiblockEnergyParallelOverclockTest {
         node.getAddons().add(ph);
 
         // Throughput boosting
-        ApiCatalogAddon tpb = new ApiCatalogAddon("gtceu:throughput_boosting", "Throughput Boosting", ApiCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
+        CoreCatalogAddon tpb = new CoreCatalogAddon("gtceu:throughput_boosting", "Throughput Boosting", CoreCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
         tpb.setParallelMultiplier(4);
         tpb.setDurationMultiplier(1.6);
         tpb.setEutMultiplier(0.95);
@@ -247,7 +247,7 @@ public class MultiblockEnergyParallelOverclockTest {
         node.getAddons().add(tpb);
 
         // Bulk processing 4:3.25
-        ApiCatalogAddon bulk4 = new ApiCatalogAddon("gtceu:bulk_processing_4_3", "Bulk Processing 4:3.25", ApiCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
+        CoreCatalogAddon bulk4 = new CoreCatalogAddon("gtceu:bulk_processing_4_3", "Bulk Processing 4:3.25", CoreCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
         bulk4.setParallelMultiplier(4);
         bulk4.setDurationMultiplier(3.25);
         bulk4.setEutMultiplier(1.0);
@@ -256,14 +256,14 @@ public class MultiblockEnergyParallelOverclockTest {
 
         // UEV 16A Energy Hatch (134,217,728 EU/t capacity to power 1024 parallels at 119,537,664 EU/t)
         ResourceLocation ehId = ResourceLocation.tryParse("gtceu:uev_energy_input_hatch_16a");
-        CompatGregtechAddons.EnergyHatch eh = new CompatGregtechAddons.EnergyHatch(ehId.toString(), "UEV 16A Energy Hatch", "16A", ehId, ApiModelTypes.Voltage.UEV, 16);
+        CompatGregtechAddons.EnergyHatch eh = new CompatGregtechAddons.EnergyHatch(ehId.toString(), "UEV 16A Energy Hatch", "16A", ehId, CoreModelTypes.Voltage.UEV, 16);
         node.getAddons().add(eh);
 
-        node.getOutputs().add(com.gtceu.calcboard.ApiModelRecipe.Stack.item(
+        node.getOutputs().add(com.gtceu.calcboard.CoreModelRecipe.Stack.item(
                 ResourceLocation.tryParse("exnihilosequentia:andesite_pebble"), "Andesite Pebble", 64.0, 1.0));
 
         node.markOverclockDirty();
-        var ocNoBatch = CompatGregtechPower.computeOverclock(node, ApiModelTypes.Voltage.UEV, false);
+        var ocNoBatch = CompatGregtechPower.computeOverclock(node, CoreModelTypes.Voltage.UEV, false);
         Assertions.assertEquals(3.0, ocNoBatch.durationTicks(), 1e-4, "Base 1 tick + 1.6x Throughput (1 tick) + 3.25x Bulking (3 ticks) must equal 3.0 ticks");
         Assertions.assertEquals(16384, CompatGregtechPower.computeEffectiveParallel(node), "1024 parallel hatch * 4x throughput * 4x bulking must equal 16,384");
         Assertions.assertEquals(1024, CompatGregtechPower.computePowerEffectiveParallel(node), "Power parallel must only count power-consuming parallel: 1024");
@@ -271,11 +271,11 @@ public class MultiblockEnergyParallelOverclockTest {
         double rateNoBatch = node.calculateSingleMachineOutputRate(node.getOutputs().get(0));
         Assertions.assertEquals(6990506.67, rateNoBatch, 1.0, "Production rate must equal 6,990,506.67 items/s");
 
-        ApiCatalogAddon batch = new ApiCatalogAddon("gtceu:batch_processing", "Batch Mode", ApiCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
+        CoreCatalogAddon batch = new CoreCatalogAddon("gtceu:batch_processing", "Batch Mode", CoreCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
         node.getAddons().add(batch);
         node.markOverclockDirty();
 
-        var ocWithBatch = CompatGregtechPower.computeOverclock(node, ApiModelTypes.Voltage.UEV, false);
+        var ocWithBatch = CompatGregtechPower.computeOverclock(node, CoreModelTypes.Voltage.UEV, false);
         Assertions.assertEquals(99.0, ocWithBatch.durationTicks(), 1e-4, "3.0 ticks * 33 batch multiplier must equal 99.0 ticks");
         Assertions.assertEquals(4.95, node.getEffectiveDurationSeconds(), 1e-4, "99 ticks is 4.95 seconds");
         Assertions.assertEquals(540672, CompatGregtechPower.computeEffectiveParallel(node), "16,384 * 33 batching must equal 540,672 parallels");
@@ -287,12 +287,12 @@ public class MultiblockEnergyParallelOverclockTest {
     @Test
     public void testLargeCentrifuge16xParallelWith2AHVEnergyHatchDoesNotOverclockIntoSecondAmp() {
         ResourceLocation centrifugeId = ResourceLocation.tryParse("gtceu:large_centrifuge");
-        ApiCatalogMultiblocks.registerMultiblock(centrifugeId);
-        ApiCatalogMultiblocks.registerParallelHatchController(centrifugeId);
+        CoreCatalogMultiblocks.registerMultiblock(centrifugeId);
+        CoreCatalogMultiblocks.registerParallelHatchController(centrifugeId);
 
-        ApiModelNode node = ApiModelNode.create(centrifugeId, "Sea Water Centrifuging", 50.0, 15.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create(centrifugeId, "Sea Water Centrifuging", 50.0, 15.0, CoreModelTypes.Voltage.LV);
         node.setMultiblock(true);
-        node.setTargetTier(ApiModelTypes.Voltage.HV);
+        node.setTargetTier(CoreModelTypes.Voltage.HV);
 
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:advanced_parallel_hatch");
         CompatGregtechAddons.ParallelHatch parHatch = new CompatGregtechAddons.ParallelHatch(
@@ -303,11 +303,11 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation energyHatchId = ResourceLocation.tryParse("gtceu:hv_energy_input_hatch_2a");
         CompatGregtechAddons.EnergyHatch energyHatch = new CompatGregtechAddons.EnergyHatch(
                 energyHatchId.toString(), "2A HV Energy Hatch", "2A HV", energyHatchId,
-                ApiModelTypes.Voltage.HV, 2, false, false, false
+                CoreModelTypes.Voltage.HV, 2, false, false, false
         );
         node.getAddons().add(energyHatch);
 
-        node.getOutputs().add(com.gtceu.calcboard.ApiModelRecipe.Stack.item(
+        node.getOutputs().add(com.gtceu.calcboard.CoreModelRecipe.Stack.item(
                 ResourceLocation.tryParse("minecraft:sand"), "Mineral Sand", 1.0, 1.0));
 
         node.markOverclockDirty();
@@ -324,15 +324,15 @@ public class MultiblockEnergyParallelOverclockTest {
     @Test
     public void testConfigHatchPreOverclockDurationOnNonSubtickKubesAndIndustrialBarrel() {
         ResourceLocation kubeCentrifugeId = ResourceLocation.tryParse("gtceu:t_large_centrifuge");
-        ApiModelNode kubeNode = ApiModelNode.create(kubeCentrifugeId, "Debrominated Brine Decomposition", 60.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode kubeNode = CoreModelNode.create(kubeCentrifugeId, "Debrominated Brine Decomposition", 60.0, 30.0, CoreModelTypes.Voltage.LV);
         kubeNode.setMultiblock(false);
-        kubeNode.setOverclockMode(com.gtceu.calcboard.ApiModelTypes.Overclock.PERFECT);
-        kubeNode.setTargetTier(ApiModelTypes.Voltage.HV);
+        kubeNode.setOverclockMode(com.gtceu.calcboard.CoreModelTypes.Overclock.PERFECT);
+        kubeNode.setTargetTier(CoreModelTypes.Voltage.HV);
 
-        ApiCatalogAddon configHatchFast = new ApiCatalogAddon(
+        CoreCatalogAddon configHatchFast = new CoreCatalogAddon(
                 "gtceu:configurable_maintenance_hatch_fast",
                 "Configurable Maintenance Hatch (0.9x)",
-                ApiCatalogAddon.Category.MAINTENANCE,
+                CoreCatalogAddon.Category.MAINTENANCE,
                 "-10% Duration",
                 ResourceLocation.tryParse("gtceu:configurable_maintenance_hatch")
         );
@@ -344,7 +344,7 @@ public class MultiblockEnergyParallelOverclockTest {
                 "60t recipe with 0.9x config hatch (54t pre-OC) after 2 perfect OCs must remain 3t, not floor(3 * 0.9) = 2t");
         Assertions.assertEquals(0.15, kubeNode.getEffectiveDurationSeconds(), 1e-6);
 
-        ApiCatalogAddon batch = new ApiCatalogAddon("gtceu:batch_processing", "Batch Mode", ApiCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
+        CoreCatalogAddon batch = new CoreCatalogAddon("gtceu:batch_processing", "Batch Mode", CoreCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
         kubeNode.getAddons().add(batch);
         kubeNode.markOverclockDirty();
 
@@ -353,26 +353,26 @@ public class MultiblockEnergyParallelOverclockTest {
         Assertions.assertEquals(99.0, kubeNode.getOverclockResult().durationTicks(), 1e-6);
 
         ResourceLocation barrelId = ResourceLocation.tryParse("gtceu:industrial_barrel");
-        ApiModelNode clayBarrel = ApiModelNode.create(barrelId, "Clay From Dust", 5.0, 7.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode clayBarrel = CoreModelNode.create(barrelId, "Clay From Dust", 5.0, 7.0, CoreModelTypes.Voltage.LV);
         clayBarrel.setMultiblock(false);
-        clayBarrel.setTargetTier(ApiModelTypes.Voltage.LV);
+        clayBarrel.setTargetTier(CoreModelTypes.Voltage.LV);
         clayBarrel.getAddons().add(configHatchFast);
         clayBarrel.markOverclockDirty();
 
         Assertions.assertEquals(5.0, clayBarrel.getOverclockResult().durationTicks(), 1e-6,
                 "5t recipe with 0.9x config hatch must round(5 * 0.9) = 5t at LV, not floor to 4t");
 
-        clayBarrel.setTargetTier(ApiModelTypes.Voltage.MV);
+        clayBarrel.setTargetTier(CoreModelTypes.Voltage.MV);
         clayBarrel.markOverclockDirty();
         Assertions.assertEquals(2.0, clayBarrel.getOverclockResult().durationTicks(), 1e-6,
                 "5t recipe with 0.9x config hatch at 1 OC must remain 2t, not floor(2 * 0.9) = 1t");
 
-        ApiModelNode seaWaterBarrel = ApiModelNode.create(barrelId, "Sea Water", 80.0, 15.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode seaWaterBarrel = CoreModelNode.create(barrelId, "Sea Water", 80.0, 15.0, CoreModelTypes.Voltage.LV);
         seaWaterBarrel.setMultiblock(false);
-        seaWaterBarrel.setTargetTier(ApiModelTypes.Voltage.LuV);
+        seaWaterBarrel.setTargetTier(CoreModelTypes.Voltage.LuV);
         seaWaterBarrel.getAddons().add(configHatchFast);
 
-        ApiCatalogAddon tpb = new ApiCatalogAddon("gtceu:throughput_boosting", "Throughput Boosting", ApiCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
+        CoreCatalogAddon tpb = new CoreCatalogAddon("gtceu:throughput_boosting", "Throughput Boosting", CoreCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null);
         tpb.setParallelMultiplier(4);
         tpb.setDurationMultiplier(1.6);
         tpb.setEutMultiplier(0.95);

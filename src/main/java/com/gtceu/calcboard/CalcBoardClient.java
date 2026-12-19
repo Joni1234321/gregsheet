@@ -16,7 +16,7 @@ import net.minecraft.world.level.storage.LevelResource;
 /**
  * Client-only helper for accessing client level, recipe manager, and language manager safely.
  */
-public final class CalcBoardClient implements com.gtceu.calcboard.ApiCatalog.LevelRecipes {
+public final class CalcBoardClient implements com.gtceu.calcboard.CoreCatalog.LevelRecipes {
 
     public static final CalcBoardClient INSTANCE = new CalcBoardClient();
 
@@ -26,7 +26,7 @@ public final class CalcBoardClient implements com.gtceu.calcboard.ApiCatalog.Lev
     public boolean isRecipeBakingComplete() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) return false;
-        return com.gtceu.calcboard.Integration.getActiveAdapter().isRecipeBakingComplete();
+        return com.gtceu.calcboard.Viewer.getActiveAdapter().isRecipeBakingComplete();
     }
 
     @Override
@@ -45,7 +45,7 @@ public final class CalcBoardClient implements com.gtceu.calcboard.ApiCatalog.Lev
     private void collectRecipeOutputs(Recipe<?> r, RegistryAccess access, Consumer<ItemStack> collector) {
         try {
             List<ItemStack> temp = new java.util.ArrayList<>();
-            com.gtceu.calcboard.ApiCatalogCrawler.extractRecipeOutputs(r, temp);
+            com.gtceu.calcboard.CoreCatalogCrawler.extractRecipeOutputs(r, temp);
             if (temp.isEmpty()) {
                 addFallbackRecipeResult(r, access, temp);
             }

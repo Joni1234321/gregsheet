@@ -20,12 +20,12 @@ import net.minecraftforge.registries.ForgeRegistries;
  */
 public class CompatDiesel extends CompatKinetic {
 
-    private static final Set<Class<? extends ApiMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
-            ApiMods.EnergySimulation.class
+    private static final Set<Class<? extends CoreMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
+            CoreMods.EnergySimulation.class
     );
 
     @Override
-    public Set<Class<? extends ApiMods.Extension>> getSupportedExtensions() {
+    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return SUPPORTED_EXTENSIONS;
     }
 
@@ -60,7 +60,7 @@ public class CompatDiesel extends CompatKinetic {
     }
 
     @Override
-    public boolean handlesNode(ApiModelNode node) {
+    public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
         if (node.getMachineIcon() != null && MOD_ID.equals(node.getMachineIcon().getNamespace())) {
             return true;
@@ -69,32 +69,32 @@ public class CompatDiesel extends CompatKinetic {
     }
 
     @Override
-    public boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, ApiModelRecipe.Details details) {
+    public boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
         return Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details);
     }
 
     @Override
-    public ApiModelTypes.Energy getEnergyType(ApiModelNode node) {
+    public CoreModelTypes.Energy getEnergyType(CoreModelNode node) {
         if (node != null && node.getRecipeCategoryId() != null) {
             String path = node.getRecipeCategoryId().getPath();
             if (path.equals("basin_fermenting") || path.equals("bulk_fermenting") || path.equals("casting") || path.equals("distillation") || path.equals("hammering") || path.equals("wire_cutting")) {
-                return ApiModelTypes.Energy.NONE;
+                return CoreModelTypes.Energy.NONE;
             }
         }
-        return ApiModelTypes.Energy.KINETIC_SU;
+        return CoreModelTypes.Energy.KINETIC_SU;
     }
 
     @Override
-    public String formatEnergyStats(ApiModelNode node, com.gtceu.calcboard.ApiModelTypes.PowerDisplay displayMode) {
-        if (node != null && getEnergyType(node) == ApiModelTypes.Energy.NONE) {
+    public String formatEnergyStats(CoreModelNode node, com.gtceu.calcboard.CoreModelTypes.PowerDisplay displayMode) {
+        if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) {
             return net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
         }
         return super.formatEnergyStats(node, displayMode);
     }
 
     @Override
-    public List<net.minecraft.network.chat.Component> buildEnergyTooltip(ApiModelNode node) {
-        if (node != null && getEnergyType(node) == ApiModelTypes.Energy.NONE) {
+    public List<net.minecraft.network.chat.Component> buildEnergyTooltip(CoreModelNode node) {
+        if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) {
             List<net.minecraft.network.chat.Component> tooltip = new java.util.ArrayList<>();
             tooltip.add(net.minecraft.network.chat.Component.literal("§a~ " + net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()));
             tooltip.add(net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
@@ -104,7 +104,7 @@ public class CompatDiesel extends CompatKinetic {
     }
 
     @Override
-    public void collectNativeCatalogRecipes(List<ApiModelRecipe.Searchable> collector) {
+    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
         Recipes.collectNativeCatalogRecipes(collector);
     }
 
@@ -186,7 +186,7 @@ public class CompatDiesel extends CompatKinetic {
             FUEL_TYPE_REGISTRY_KEY = fuelKey;
         }
 
-        public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, ApiModelRecipe.Details details) {
+        public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
             ResourceLocation catId = extractCategoryId(emiRecipe, backingRecipe);
             if (catId == null || !MOD_ID.equals(catId.getNamespace())) {
                 return false;
@@ -207,74 +207,74 @@ public class CompatDiesel extends CompatKinetic {
             };
         }
 
-        private static boolean adaptBasinFermenting(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptBasinFermenting(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 200;
-            details.energyType = ApiModelTypes.Energy.NONE;
+            details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
-            details.tier = ApiModelTypes.Voltage.ULV;
+            details.tier = CoreModelTypes.Voltage.ULV;
             return true;
         }
 
-        private static boolean adaptBulkFermenting(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptBulkFermenting(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 200;
-            details.energyType = ApiModelTypes.Energy.NONE;
+            details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
-            details.tier = ApiModelTypes.Voltage.ULV;
+            details.tier = CoreModelTypes.Voltage.ULV;
             return true;
         }
 
-        private static boolean adaptCompressionMolding(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptCompressionMolding(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = ApiModelTypes.Energy.KINETIC_SU;
+            details.energyType = CoreModelTypes.Energy.KINETIC_SU;
             net.minecraft.world.level.block.Block pressBlock = CompatCreate.Stress.findBlock(ResourceLocation.tryParse("create:mechanical_press"));
             double impact = CompatCreate.Stress.getImpact(pressBlock, 8.0);
             details.eut = impact * 32.0;
-            details.tier = ApiModelTypes.Voltage.ULV;
+            details.tier = CoreModelTypes.Voltage.ULV;
             double durationSec = details.durationTicks / 20.0;
-            details.extraInputs.add(ApiModelRecipe.Stack.stressUnit(details.eut * durationSec));
+            details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(details.eut * durationSec));
             return true;
         }
 
-        private static boolean adaptCasting(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptCasting(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = ApiModelTypes.Energy.NONE;
+            details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
-            details.tier = ApiModelTypes.Voltage.ULV;
+            details.tier = CoreModelTypes.Voltage.ULV;
             return true;
         }
 
-        private static boolean adaptDistillation(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptDistillation(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = ApiModelTypes.Energy.NONE;
+            details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
-            details.tier = ApiModelTypes.Voltage.ULV;
+            details.tier = CoreModelTypes.Voltage.ULV;
             return true;
         }
 
-        private static boolean adaptDieselCombustion(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptDieselCombustion(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 20;
-            details.energyType = ApiModelTypes.Energy.KINETIC_SU;
+            details.energyType = CoreModelTypes.Energy.KINETIC_SU;
             details.isGenerator = true;
             EngineSpec spec = deduceEngineSpec(ITEM_DIESEL_ENGINE, 96, 6144.0, 1.0);
             details.eut = spec.totalSu();
-            details.tier = ApiModelTypes.Voltage.LV;
-            details.extraOutputs.add(ApiModelRecipe.Stack.stressUnit(details.eut));
+            details.tier = CoreModelTypes.Voltage.LV;
+            details.extraOutputs.add(CoreModelRecipe.Stack.stressUnit(details.eut));
             return true;
         }
 
-        private static boolean adaptManualTool(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptManualTool(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 20;
-            details.energyType = ApiModelTypes.Energy.NONE;
+            details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
-            details.tier = ApiModelTypes.Voltage.ULV;
+            details.tier = CoreModelTypes.Voltage.ULV;
             return true;
         }
 
-        private static boolean adaptGenericCDG(ApiModelRecipe.Details details, int duration) {
+        private static boolean adaptGenericCDG(CoreModelRecipe.Details details, int duration) {
             details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = ApiModelTypes.Energy.NONE;
+            details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
-            details.tier = ApiModelTypes.Voltage.ULV;
+            details.tier = CoreModelTypes.Voltage.ULV;
             return true;
         }
 
@@ -312,7 +312,7 @@ public class CompatDiesel extends CompatKinetic {
                 }
             } catch (Throwable ignored) {}
             try {
-                var provider = ApiCatalogCrawler.getLevelRecipeProvider();
+                var provider = CoreCatalogCrawler.getLevelRecipeProvider();
                 if (provider != null) {
                     RegistryAccess access = provider.getRegistryAccess();
                     if (access != null) return access;
@@ -326,7 +326,7 @@ public class CompatDiesel extends CompatKinetic {
         }
 
         public static EngineSpec deduceEngineSpec(ResourceLocation itemId, ResourceLocation fuelId, int fallbackRpm, double fallbackSu, double fallbackBurnMbPerSec) {
-            if (itemId == null || !ApiUtil.ModCompat.isCreateDieselGeneratorsLoaded()) {
+            if (itemId == null || !CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded()) {
                 return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
             }
             RegistryAccess regAccess = getClientRegistryAccess();
@@ -387,7 +387,7 @@ public class CompatDiesel extends CompatKinetic {
             return FUEL_NORMAL_METHOD;
         }
 
-        public static ApiModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
+        public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
             if (itemId == null) return null;
             String path = itemId.getPath();
             return switch (path) {
@@ -407,17 +407,17 @@ public class CompatDiesel extends CompatKinetic {
             };
         }
 
-        private static ApiModelNode buildEngineNode(ResourceLocation itemId, String displayName, String fallbackName, int rpm, double totalSu, double fuelMbPerSec) {
+        private static CoreModelNode buildEngineNode(ResourceLocation itemId, String displayName, String fallbackName, int rpm, double totalSu, double fuelMbPerSec) {
             String name = resolveDisplayName(itemId, displayName, fallbackName);
-            ApiModelNode node = ApiModelNode.create(name, 20.0, totalSu, ApiModelTypes.Voltage.LV);
-            node.setEnergyType(ApiModelTypes.Energy.KINETIC_SU);
+            CoreModelNode node = CoreModelNode.create(name, 20.0, totalSu, CoreModelTypes.Voltage.LV);
+            node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
             node.setGenerator(true);
             node.setRpm(rpm);
             node.getProperties().set(CompatCreate.Properties.BASE_GENERATOR_RPM, rpm);
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(CAT_DIESEL_COMBUSTION);
-            node.addOutput(ApiModelRecipe.Stack.stressUnit(totalSu));
-            node.addInput(ApiModelRecipe.Stack.fluid(FLUID_DIESEL, "Diesel", fuelMbPerSec, 1.0));
+            node.addOutput(CoreModelRecipe.Stack.stressUnit(totalSu));
+            node.addInput(CoreModelRecipe.Stack.fluid(FLUID_DIESEL, "Diesel", fuelMbPerSec, 1.0));
             return node;
         }
 
@@ -435,8 +435,8 @@ public class CompatDiesel extends CompatKinetic {
             return fallback;
         }
 
-        public static void collectNativeCatalogRecipes(List<ApiModelRecipe.Searchable> collector) {
-            if (!ApiUtil.ModCompat.isCreateDieselGeneratorsLoaded()) return;
+        public static void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
+            if (!CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded()) return;
 
             ResourceLocation[] items = { ITEM_DIESEL_ENGINE, ITEM_MODULAR_DIESEL_ENGINE, ITEM_HUGE_DIESEL_ENGINE };
             String[] defaultNames = { "Diesel Engine", "Modular Diesel Engine", "Huge Diesel Engine" };
@@ -451,7 +451,7 @@ public class CompatDiesel extends CompatKinetic {
                 if (CompatCreate.Recipes.isRealModLoaded(MOD_ID) && ForgeRegistries.ITEMS != null) {
                     var item = ForgeRegistries.ITEMS.getValue(itemId);
                     if (item == null || item == net.minecraft.world.item.Items.AIR) continue;
-                    if (ApiCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
+                    if (CoreCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
                     String hover = new ItemStack(item).getHoverName().getString();
                     if (hover != null && !hover.isEmpty()) {
                         name = hover;
@@ -459,10 +459,10 @@ public class CompatDiesel extends CompatKinetic {
                 }
 
                 final String finalName = name;
-                ApiModelNode templateNode = createKineticGeneratorNode(itemId, finalName);
+                CoreModelNode templateNode = createKineticGeneratorNode(itemId, finalName);
                 if (templateNode == null) continue;
 
-                collector.add(com.gtceu.calcboard.ApiCatalog.NativeSearch.createRecipe(
+                collector.add(com.gtceu.calcboard.CoreCatalog.NativeSearch.createRecipe(
                         templateNode,
                         itemId,
                         catId,

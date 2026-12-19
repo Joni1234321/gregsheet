@@ -35,20 +35,20 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     private boolean visible = false;
     private boolean isInputMode = true;
 
-    private ApiModelRecipe.Stack selectedIngredient = null;
+    private CoreModelRecipe.Stack selectedIngredient = null;
     private EditBox amountEditBox;
-    private ApiSolverBatch.Result currentResult = ApiSolverBatch.Result.empty();
+    private CoreSolverBatch.Result currentResult = CoreSolverBatch.Result.empty();
 
     private int candidateOffset = 0;
     /** Scroll position and limit of the inputs column [0] and outputs column [1]. */
     private final double[] scrollY = new double[2];
     private final double[] maxScrollY = new double[2];
 
-    private ApiModelRecipe.Stack hoveredStack = null;
+    private CoreModelRecipe.Stack hoveredStack = null;
     private double hoveredAmount = 0.0;
-    private ApiModelRecipe.Stack hoveredCandidate = null;
+    private CoreModelRecipe.Stack hoveredCandidate = null;
 
-    private record Row(ApiModelRecipe.Stack stack, double amount, int kind) {}
+    private record Row(CoreModelRecipe.Stack stack, double amount, int kind) {}
 
     public ClientDialogBatchRun(ClientGuiScreen parent) {
         this.parent = parent;
@@ -59,14 +59,14 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         return visible;
     }
 
-    public void open(ApiModelRecipe.Stack preselected, boolean isInput) {
+    public void open(CoreModelRecipe.Stack preselected, boolean isInput) {
         visible = true;
         isInputMode = isInput;
         resetScroll();
 
-        List<ApiModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
+        List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
         if (preselected != null) {
-            ApiModelRecipe.Stack match = findMatchingStack(candidates, preselected);
+            CoreModelRecipe.Stack match = findMatchingStack(candidates, preselected);
             selectedIngredient = match != null ? match : preselected;
         } else {
             selectedIngredient = candidates.isEmpty() ? null : candidates.get(0);
@@ -111,7 +111,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         scrollY[1] = 0.0;
     }
 
-    private String getDefaultAmountString(ApiModelRecipe.Stack stack) {
+    private String getDefaultAmountString(CoreModelRecipe.Stack stack) {
         if (stack == null) return "100";
         if (stack.isFluid()) {
             return stack.getAmount() >= 1000.0 ? ClientGuiFormat.formatEditAmount(stack.getAmount(), true) : "10000mB";
@@ -120,13 +120,13 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     }
 
     private void recalculate() {
-        ApiSolverSummary.Balance summary = getEffectiveSummary();
+        CoreSolverSummary.Balance summary = getEffectiveSummary();
         if (summary == null || selectedIngredient == null || amountEditBox == null) {
-            currentResult = ApiSolverBatch.Result.empty();
+            currentResult = CoreSolverBatch.Result.empty();
             return;
         }
         double parsedAmount = ClientGuiFormat.parseBatchAmount(amountEditBox.getValue(), selectedIngredient.isFluid());
-        currentResult = ApiSolverBatch.calculate(summary, selectedIngredient, parsedAmount, isInputMode);
+        currentResult = CoreSolverBatch.calculate(summary, selectedIngredient, parsedAmount, isInputMode);
     }
 
     private void switchMode(boolean inputMode) {
@@ -134,7 +134,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         isInputMode = inputMode;
         resetScroll();
 
-        List<ApiModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
+        List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
         if (findMatchingStack(candidates, selectedIngredient) == null) {
             selectedIngredient = candidates.isEmpty() ? null : candidates.get(0);
             if (amountEditBox != null) amountEditBox.setValue(getDefaultAmountString(selectedIngredient));
@@ -144,7 +144,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         playClickSound();
     }
 
-    private void selectCandidate(ApiModelRecipe.Stack stack) {
+    private void selectCandidate(CoreModelRecipe.Stack stack) {
         if (stack.equals(selectedIngredient)) return;
         selectedIngredient = stack;
         if (amountEditBox != null) amountEditBox.setValue(getDefaultAmountString(stack));
@@ -194,7 +194,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
             g.drawCenteredString(font, text, tx + TAB_W / 2, ty + 5, active ? 0xFFFFFFFF : 0xFF94A3B8);
         }
 
-        ApiSolverSummary.Balance summary = getEffectiveSummary();
+        CoreSolverSummary.Balance summary = getEffectiveSummary();
         renderCandidateSelector(g, font, x, y, getCandidates(summary), summary, mouseX, mouseY);
 
         g.drawString(font, "§7" + tr("gui.gtcalcboard.dialog.batch_run.amount_label"), x + 322, y + 48, 0xFFAAAAAA, false);
@@ -226,8 +226,8 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         renderTooltips(g, font, mouseX, mouseY);
     }
 
-    private void renderCandidateSelector(GuiGraphics g, Font font, int x, int y, List<ApiModelRecipe.Stack> candidates,
-                                         ApiSolverSummary.Balance summary, int mouseX, int mouseY) {
+    private void renderCandidateSelector(GuiGraphics g, Font font, int x, int y, List<CoreModelRecipe.Stack> candidates,
+                                         CoreSolverSummary.Balance summary, int mouseX, int mouseY) {
         int areaX = x + 12;
         int stripY = y + 62;
         g.drawString(font, "§7" + tr("gui.gtcalcboard.dialog.batch_run.select_resource"), areaX, y + 48, 0xFFAAAAAA, false);
@@ -260,8 +260,8 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         g.drawCenteredString(font, symbol, bx + 6, by + 11, enabled ? 0xFFE2E8F0 : 0xFF475569);
     }
 
-    private void renderCandidateChip(GuiGraphics g, Font font, int cx, int cy, ApiModelRecipe.Stack candidate,
-                                     ApiSolverSummary.Balance summary, int mouseX, int mouseY) {
+    private void renderCandidateChip(GuiGraphics g, Font font, int cx, int cy, CoreModelRecipe.Stack candidate,
+                                     CoreSolverSummary.Balance summary, int mouseX, int mouseY) {
         boolean selected = candidate.equals(selectedIngredient);
         boolean hover = in(mouseX, mouseY, cx, cy, CHIP_W, CHIP_H);
         if (hover) hoveredCandidate = candidate;
@@ -276,11 +276,11 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         g.drawString(font, "§7" + rateStr, cx + 22, cy + 16, 0xFF94A3B8, false);
     }
 
-    private double rateOf(ApiSolverSummary.Balance summary, ApiModelRecipe.Stack stack) {
+    private double rateOf(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack stack) {
         return (isInputMode ? summary.rawInputs() : summary.netOutputs()).getOrDefault(stack, 0.0);
     }
 
-    private String formatDurationDisplay(ApiSolverBatch.Result result) {
+    private String formatDurationDisplay(CoreSolverBatch.Result result) {
         String prefix = "⏱ " + tr("gui.gtcalcboard.dialog.batch_run.duration") + ": ";
         if (result.durationSeconds() <= 0.0) return prefix + "§70s";
         if (result.isInfinite()) return prefix + "§c" + tr("gui.gtcalcboard.dialog.batch_run.duration_infinite");
@@ -288,7 +288,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         return prefix + "§e" + ClientGuiFormat.formatETA(result.durationSeconds()) + " §7(" + details + ")";
     }
 
-    private String formatEnergyDisplay(ApiSolverBatch.Result result) {
+    private String formatEnergyDisplay(CoreSolverBatch.Result result) {
         StringBuilder sb = new StringBuilder();
         double eu = result.totalEnergyEU(), fe = result.totalEnergyFE(), su = result.totalEnergySU();
         appendEnergy(sb, eu, eu < 0, "§a⚡ +", "§e⚡ -", " EU  ");
@@ -351,7 +351,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     }
 
     private void renderRow(GuiGraphics g, Font font, int rx, int ry, int rw, Row row, int mouseX, int mouseY, int clipY, int clipH) {
-        ApiModelRecipe.Stack stack = row.stack();
+        CoreModelRecipe.Stack stack = row.stack();
         boolean voided = row.kind() == ROW_VOIDED;
         boolean isRef = !voided && (stack.matchesOrAlternative(selectedIngredient)
                 || (selectedIngredient != null && selectedIngredient.matchesOrAlternative(stack)));
@@ -384,7 +384,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
             tooltip.add(Component.literal("§7" + tr("gui.gtcalcboard.amount") + " §f" + exact));
         } else if (hoveredCandidate != null) {
             tooltip.add(Component.literal(hoveredCandidate.getDisplayName()));
-            ApiSolverSummary.Balance summary = getEffectiveSummary();
+            CoreSolverSummary.Balance summary = getEffectiveSummary();
             if (summary != null) {
                 String rate = ClientGuiFormat.formatExactRate(rateOf(summary, hoveredCandidate), hoveredCandidate);
                 tooltip.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.summary.rate", rate).getString()));
@@ -430,7 +430,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     }
 
     private boolean handleCandidateClick(double mouseX, double mouseY, int x, int y) {
-        List<ApiModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
+        List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
         int stripY = y + 62;
         if (candidates.isEmpty() || mouseY < stripY || mouseY > stripY + CHIP_H) return false;
 
@@ -501,27 +501,27 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         return visible && amountEditBox != null && amountEditBox.isFocused() && amountEditBox.charTyped(codePoint, modifiers);
     }
 
-    private ApiSolverSummary.Balance getEffectiveSummary() {
-        ApiSolverSummary.Balance cached = parent.getCachedSummary();
+    private CoreSolverSummary.Balance getEffectiveSummary() {
+        CoreSolverSummary.Balance cached = parent.getCachedSummary();
         if (cached != null) return cached;
-        return parent.getGraph() != null ? ApiSolverSummary.computeSummary(parent.getGraph()) : null;
+        return parent.getGraph() != null ? CoreSolverSummary.computeSummary(parent.getGraph()) : null;
     }
 
-    private List<ApiModelRecipe.Stack> getCandidates(ApiSolverSummary.Balance summary) {
+    private List<CoreModelRecipe.Stack> getCandidates(CoreSolverSummary.Balance summary) {
         if (summary == null) return List.of();
-        Map<ApiModelRecipe.Stack, Double> pool = isInputMode ? summary.rawInputs() : summary.netOutputs();
+        Map<CoreModelRecipe.Stack, Double> pool = isInputMode ? summary.rawInputs() : summary.netOutputs();
         return pool == null ? List.of() : new ArrayList<>(pool.keySet());
     }
 
-    private ApiModelRecipe.Stack findMatchingStack(List<ApiModelRecipe.Stack> candidates, ApiModelRecipe.Stack target) {
+    private CoreModelRecipe.Stack findMatchingStack(List<CoreModelRecipe.Stack> candidates, CoreModelRecipe.Stack target) {
         if (target == null) return null;
-        for (ApiModelRecipe.Stack c : candidates) {
+        for (CoreModelRecipe.Stack c : candidates) {
             if (c.equals(target) || c.matchesOrAlternative(target) || target.matchesOrAlternative(c)) return c;
         }
         return null;
     }
 
-    private void adjustCandidateOffsetToSelected(List<ApiModelRecipe.Stack> candidates) {
+    private void adjustCandidateOffsetToSelected(List<CoreModelRecipe.Stack> candidates) {
         if (selectedIngredient == null) return;
         for (int i = 0; i < candidates.size(); i++) {
             if (candidates.get(i).equals(selectedIngredient) || candidates.get(i).matchesOrAlternative(selectedIngredient)) {

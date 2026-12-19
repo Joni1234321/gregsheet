@@ -350,12 +350,12 @@ public final class ClientTutorialUi {
 
         private void exitAndSwitch() {
             ClientTutorial.getInstance().stopTutorial();
-            ApiStorage bm = ApiStorage.getInstance();
+            CoreStorage bm = CoreStorage.getInstance();
             if (isCreateNewPage) {
                 bm.addPage("Page " + (bm.getPages().size() + 1));
                 parent.rebuildWidgets();
             } else if (targetPageIndex >= 0) {
-                List<ApiStoragePages.Page> openPages = bm.getOpenPages();
+                List<CoreStoragePages.Page> openPages = bm.getOpenPages();
                 if (targetPageIndex < openPages.size()) parent.openPage(openPages.get(targetPageIndex).getId());
             }
             close();

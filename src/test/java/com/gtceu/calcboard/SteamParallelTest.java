@@ -11,24 +11,24 @@ public class SteamParallelTest {
 
     @BeforeEach
     public void setUp() {
-        ApiCatalogMultiblocks.reinitialize();
+        CoreCatalogMultiblocks.reinitialize();
         com.gtceu.calcboard.TestMultiblockFixtures.initTestEnvironmentDefaults();
     }
 
     @Test
     public void testInnateSteamMultiblockParallelDetection() {
-        Assertions.assertEquals(8, ApiCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_grinder")));
-        Assertions.assertEquals(8, ApiCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_oven")));
-        Assertions.assertEquals(8, ApiCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_compressor")));
-        Assertions.assertEquals(6, ApiCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_ore_factory")));
-        Assertions.assertEquals(8, ApiCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_hammer")));
-        Assertions.assertEquals(8, ApiCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_alloy_smelter")));
-        Assertions.assertEquals(1, ApiCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:lv_macerator")));
+        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_grinder")));
+        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_oven")));
+        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_compressor")));
+        Assertions.assertEquals(6, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_ore_factory")));
+        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_hammer")));
+        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_alloy_smelter")));
+        Assertions.assertEquals(1, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:lv_macerator")));
     }
 
     @Test
     public void testNodeAutoParallelInitializationForSteamMultiblock() {
-        ApiModelNode node = ApiModelNode.create("Macerate Gravel", 100.0, 32.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create("Macerate Gravel", 100.0, 32.0, CoreModelTypes.Voltage.LV);
         node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
         node.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_grinder"));
 
@@ -42,16 +42,16 @@ public class SteamParallelTest {
 
     @Test
     public void testSteamParallelsCalculationExactRate() {
-        ApiModelNode node = ApiModelNode.create("Crushed Ore Processing", 100.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode node = CoreModelNode.create("Crushed Ore Processing", 100.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
         node.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_grinder"));
-        node.setSteamMode(ApiModelTypes.SteamMode.HIGH_PRESSURE); // HP Steam: 1.0x duration, consumes 2 mB Steam/EU
+        node.setSteamMode(CoreModelTypes.SteamMode.HIGH_PRESSURE); // HP Steam: 1.0x duration, consumes 2 mB Steam/EU
 
-        node.getInputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:iron_ore"), "Iron Ore", 1.0));
-        node.getOutputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2.0));
+        node.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:iron_ore"), "Iron Ore", 1.0));
+        node.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2.0));
 
         // Effective parallel = 8
-        CompatGregtech adapter = (CompatGregtech) ApiMods.getAdapterForNode(node);
+        CompatGregtech adapter = (CompatGregtech) CoreMods.getAdapterForNode(node);
         Assertions.assertEquals(8, adapter.computeEffectiveParallel(node));
 
         // Duration: 100 ticks = 5.0 seconds
@@ -60,10 +60,10 @@ public class SteamParallelTest {
         // Iron Ore rate: 1.0 * 8 / 5.0 = 1.6 items/sec
         // Crushed Iron Ore rate: 2.0 * 8 / 5.0 = 3.2 items/sec
         // Steam rate: 64 mB/t * 20 ticks/sec = 1280.0 mB Steam/sec (64 mB/t)
-        Map<ApiModelRecipe.Stack, Double> inputRates = node.calculateEffectiveInputRates();
-        Map<ApiModelRecipe.Stack, Double> outputRates = node.calculateEffectiveOutputRates();
+        Map<CoreModelRecipe.Stack, Double> inputRates = node.calculateEffectiveInputRates();
+        Map<CoreModelRecipe.Stack, Double> outputRates = node.calculateEffectiveOutputRates();
 
-        for (Map.Entry<ApiModelRecipe.Stack, Double> entry : inputRates.entrySet()) {
+        for (Map.Entry<CoreModelRecipe.Stack, Double> entry : inputRates.entrySet()) {
             if (entry.getKey().isFluid()) {
                 Assertions.assertEquals(1280.0, entry.getValue(), 0.01, "Steam multiblock must consume flat 64 mB/t (1280 mB/s) in HP mode");
             } else {
@@ -71,14 +71,14 @@ public class SteamParallelTest {
             }
         }
 
-        for (Map.Entry<ApiModelRecipe.Stack, Double> entry : outputRates.entrySet()) {
+        for (Map.Entry<CoreModelRecipe.Stack, Double> entry : outputRates.entrySet()) {
             Assertions.assertEquals(3.2, entry.getValue(), 0.01, "Crushed Iron Ore output rate must scale by 8x");
         }
 
         // Test LP Steam multiblock
-        node.setSteamMode(ApiModelTypes.SteamMode.LOW_PRESSURE);
-        Map<ApiModelRecipe.Stack, Double> lpInputRates = node.calculateEffectiveInputRates();
-        for (Map.Entry<ApiModelRecipe.Stack, Double> entry : lpInputRates.entrySet()) {
+        node.setSteamMode(CoreModelTypes.SteamMode.LOW_PRESSURE);
+        Map<CoreModelRecipe.Stack, Double> lpInputRates = node.calculateEffectiveInputRates();
+        for (Map.Entry<CoreModelRecipe.Stack, Double> entry : lpInputRates.entrySet()) {
             if (entry.getKey().isFluid()) {
                 Assertions.assertEquals(640.0, entry.getValue(), 0.01, "Steam multiblock must consume flat 32 mB/t (640 mB/s) in LP mode");
             }
@@ -87,16 +87,16 @@ public class SteamParallelTest {
 
     @Test
     public void testSteamMultiblockAutoConfigAndValidation() {
-        ApiModelNode node = ApiModelNode.create("Tin Dust", 72.2 * 20.0, 2.0, ApiModelTypes.Voltage.ULV);
+        CoreModelNode node = CoreModelNode.create("Tin Dust", 72.2 * 20.0, 2.0, CoreModelTypes.Voltage.ULV);
         node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
-        node.getInputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:huge_restrictive_tin_item_pipe"), "Pipe", 1.0));
-        node.getOutputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:tin_dust"), "Tin Dust", 1.0));
+        node.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:huge_restrictive_tin_item_pipe"), "Pipe", 1.0));
+        node.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:tin_dust"), "Tin Dust", 1.0));
 
         // Set machine icon to steam_grinder
         node.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_grinder"));
 
         Assertions.assertTrue(node.isMultiblock(), "Steam grinder must be multiblock");
-        Assertions.assertEquals(ApiModelTypes.SteamMode.HIGH_PRESSURE, node.getSteamMode(), "Steam grinder must auto-set HP steam mode");
+        Assertions.assertEquals(CoreModelTypes.SteamMode.HIGH_PRESSURE, node.getSteamMode(), "Steam grinder must auto-set HP steam mode");
         Assertions.assertEquals(8, node.getParallel(), "Steam grinder must have 8x default parallel");
         Assertions.assertEquals(0.0, node.getTotalEUt(), "Steam grinder consumes steam instead of EU");
         Assertions.assertTrue(node.isOperational(), "Steam grinder must be operational without energy hatch");
@@ -107,12 +107,12 @@ public class SteamParallelTest {
 
     @Test
     public void testZeroChanceByproductSlotRequirement() {
-        ApiModelNode node = ApiModelNode.create("Macerate Pipe", 100.0, 2.0, ApiModelTypes.Voltage.ULV);
+        CoreModelNode node = CoreModelNode.create("Macerate Pipe", 100.0, 2.0, CoreModelTypes.Voltage.ULV);
         node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
-        node.getInputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:huge_restrictive_tin_item_pipe"), "Pipe", 1.0));
+        node.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:huge_restrictive_tin_item_pipe"), "Pipe", 1.0));
 
-        ApiModelRecipe.Stack mainOut = ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:tin_dust"), "Tin Dust", 12.0);
-        ApiModelRecipe.Stack byprod = ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:zinc_dust"), "Zinc Dust", 2.0, 0.15);
+        CoreModelRecipe.Stack mainOut = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:tin_dust"), "Tin Dust", 12.0);
+        CoreModelRecipe.Stack byprod = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:zinc_dust"), "Zinc Dust", 2.0, 0.15);
         byprod.setTierChanceBoost(0.1); // +10% per tier above HV
 
         node.getOutputs().add(mainOut);
@@ -121,10 +121,10 @@ public class SteamParallelTest {
         // Equip 1-slot ULV Item Output Bus
         com.gtceu.calcboard.CompatGregtechAddons.Hatch outBus = new com.gtceu.calcboard.CompatGregtechAddons.Hatch(
                 "gtceu:ulv_item_output_bus", "ULV Output Bus", "", null,
-                com.gtceu.calcboard.CompatGregtechAddons.Hatch.HatchType.ITEM_OUTPUT, ApiModelTypes.Voltage.ULV, 1, 0L, false);
+                com.gtceu.calcboard.CompatGregtechAddons.Hatch.HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 1, 0L, false);
         node.getAddons().add(outBus);
 
-        CompatGregtech adapter = (CompatGregtech) ApiMods.getAdapterForNode(node);
+        CompatGregtech adapter = (CompatGregtech) CoreMods.getAdapterForNode(node);
         java.util.List<net.minecraft.network.chat.Component> warnings = new java.util.ArrayList<>();
 
         // 1. At ULV (tierDelta = 0), byproduct chance is 0.0 -> reqItemOut = 1, equipped = 1 -> VALID!
@@ -133,7 +133,7 @@ public class SteamParallelTest {
         Assertions.assertTrue(warnings.isEmpty());
 
         // 2. Overclock to HV (tierDelta = 3), byproduct chance is 0.3 (30%) -> reqItemOut = 2, equipped = 1 -> DEFICIT!
-        node.setTargetTier(ApiModelTypes.Voltage.HV);
+        node.setTargetTier(CoreModelTypes.Voltage.HV);
         warnings.clear();
         boolean validAtHv = adapter.validateNode(node, warnings);
         Assertions.assertFalse(validAtHv, "At HV, active 30% byproduct must trigger item slot deficit for 1-slot bus");
@@ -142,13 +142,13 @@ public class SteamParallelTest {
 
     @Test
     public void testSteamKilnFixedDemandCalculation() {
-        ApiModelNode kiln = ApiModelNode.create("Bake Bricks", 200.0, 30.0, ApiModelTypes.Voltage.LV);
+        CoreModelNode kiln = CoreModelNode.create("Bake Bricks", 200.0, 30.0, CoreModelTypes.Voltage.LV);
         kiln.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:kiln"));
         kiln.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_kiln"));
 
         Assertions.assertTrue(kiln.isMultiblock(), "Steam Kiln must be recognized as multiblock");
         Assertions.assertEquals(8, kiln.getParallel(), "Steam Kiln must have 8x default parallel");
-        Assertions.assertEquals(ApiModelTypes.SteamMode.HIGH_PRESSURE, kiln.getSteamMode(), "Steam Kiln must default to HP steam mode");
+        Assertions.assertEquals(CoreModelTypes.SteamMode.HIGH_PRESSURE, kiln.getSteamMode(), "Steam Kiln must default to HP steam mode");
 
         // 1. Single machine steam demand must be exactly 64 mB/t (1280 mB/s)
         Assertions.assertEquals(1280.0, kiln.getInputSlotRate(0, true), 0.01, "Steam demand must be exactly 64 mB/t (1280 mB/s)");
@@ -158,7 +158,7 @@ public class SteamParallelTest {
         Assertions.assertEquals(2560.0, kiln.getInputSlotRate(0, true), 0.01, "2 Steam Kilns must demand 128 mB/t (2560 mB/s)");
 
         // 3. Single machine input rate query for solver must be 1280 mB/s
-        ApiModelRecipe.Stack steamStack = kiln.getInputs().get(0);
+        CoreModelRecipe.Stack steamStack = kiln.getInputs().get(0);
         Assertions.assertEquals(1280.0, kiln.calculateSingleMachineInputRate(steamStack), 0.01);
     }
 }

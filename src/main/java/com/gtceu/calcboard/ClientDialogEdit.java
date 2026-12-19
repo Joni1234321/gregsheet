@@ -1,7 +1,7 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.ApiSolverOres.OreChoice;
-import com.gtceu.calcboard.ApiSolverOres.OreSlot;
+import com.gtceu.calcboard.CoreSolverOres.OreChoice;
+import com.gtceu.calcboard.CoreSolverOres.OreSlot;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -107,7 +107,7 @@ public final class ClientDialogEdit {
 
         private final ClientGuiScreen parent;
         private boolean visible = false;
-        private ApiModelBox targetFrame = null;
+        private CoreModelBox targetFrame = null;
 
         private EditBox titleInput;
         private EditBox targetCapacityInput;
@@ -126,7 +126,7 @@ public final class ClientDialogEdit {
             return sharedMachineMode ? 186 : 158;
         }
 
-        public void open(ApiModelBox frame) {
+        public void open(CoreModelBox frame) {
             if (frame == null) return;
             this.targetFrame = frame;
             this.selectedColor = frame.getColor();
@@ -190,7 +190,7 @@ public final class ClientDialogEdit {
             renderEditorFrame(graphics, font, context.screenWidth(), context.screenHeight(), x, y, DIALOG_W, dialogH, selectedColor, "gui.gtcalcboard.frame_edit_title");
             graphics.drawString(font, Component.translatable("gui.gtcalcboard.frame_label_title").getString(), x + 16, y + 31, 0xFF94A3B8, false);
             graphics.drawString(font, Component.translatable("gui.gtcalcboard.frame_label_color").getString(), x + 16, y + 68, 0xFF94A3B8, false);
-            renderSwatches(graphics, ApiModelBox.PALETTE, x + 16, y + 80, selectedColor, mouseX, mouseY);
+            renderSwatches(graphics, CoreModelBox.PALETTE, x + 16, y + 80, selectedColor, mouseX, mouseY);
 
             // Shared machine pool checkbox
             int cbY = y + 104;
@@ -241,9 +241,9 @@ public final class ClientDialogEdit {
                 return true;
             }
 
-            int swatch = swatchAt(ApiModelBox.PALETTE, x + 16, y + 80, mouseX, mouseY);
+            int swatch = swatchAt(CoreModelBox.PALETTE, x + 16, y + 80, mouseX, mouseY);
             if (swatch >= 0) {
-                selectedColor = ApiModelBox.PALETTE[swatch];
+                selectedColor = CoreModelBox.PALETTE[swatch];
                 playClick(1.2F);
                 return true;
             }
@@ -334,12 +334,12 @@ public final class ClientDialogEdit {
                         || Math.abs(initialTargetCapacity - newCapacity) > 0.0001;
 
                 if (changed) {
-                    ApiHistoryCommands.LayoutSnapshot layoutBefore = ApiHistoryCommands.LayoutSnapshot.capture(parent.getGraph(), targetFrame);
+                    CoreHistoryCommands.LayoutSnapshot layoutBefore = CoreHistoryCommands.LayoutSnapshot.capture(parent.getGraph(), targetFrame);
                     targetFrame.setTitle(newTitle);
                     targetFrame.setColor(selectedColor);
                     targetFrame.setSharedMachineFrame(sharedMachineMode);
                     targetFrame.setTargetPoolCapacity(newCapacity);
-                    ApiHistory.Command command = new ApiHistoryCommands.ModifyFrame(
+                    CoreHistory.Command command = new CoreHistoryCommands.ModifyFrame(
                             targetFrame.getId(),
                             initialTitle, newTitle,
                             initialColor, selectedColor,
@@ -348,7 +348,7 @@ public final class ClientDialogEdit {
                     );
                     // Turning the shared machine layout on or off restacks the machines, so undo must restore their positions.
                     parent.recordCommand(initialSharedMode != sharedMachineMode
-                            ? new ApiHistoryCommands.RestoreLayoutOnUndo(command, layoutBefore)
+                            ? new CoreHistoryCommands.RestoreLayoutOnUndo(command, layoutBefore)
                             : command);
                     parent.markSummaryDirty();
                 }
@@ -367,35 +367,35 @@ public final class ClientDialogEdit {
         }
 
         private void executeAutoRatioFromDialog(double targetCapacity) {
-            ApiModelGraph graph = parent.getGraph();
+            CoreModelGraph graph = parent.getGraph();
             if (graph == null || targetFrame == null) return;
 
             Map<String, Double> oldCounts = new HashMap<>();
-            for (ApiModelNode n : graph.getNodes()) {
+            for (CoreModelNode n : graph.getNodes()) {
                 oldCounts.put(n.getId(), n.getMachineCount());
             }
 
-            ApiSolverBalance.Mode mode = Screen.hasAltDown() ? ApiSolverBalance.Mode.FRACTIONAL
-                    : (Screen.hasShiftDown() ? ApiSolverBalance.Mode.HARMONIZED
-                    : (ApiStorage.getInstance().isAutoRatioFractionalDefault() ? ApiSolverBalance.Mode.FRACTIONAL : ApiSolverBalance.Mode.INTEGER_CEIL));
+            CoreSolverBalance.Mode mode = Screen.hasAltDown() ? CoreSolverBalance.Mode.FRACTIONAL
+                    : (Screen.hasShiftDown() ? CoreSolverBalance.Mode.HARMONIZED
+                    : (CoreStorage.getInstance().isAutoRatioFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL));
 
-            int changed = ApiSolver.autoRatioFromSharedPool(graph, targetFrame, targetCapacity, mode);
+            int changed = CoreSolver.autoRatioFromSharedPool(graph, targetFrame, targetCapacity, mode);
             if (changed <= 0) {
                 ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable("message.gtcalcboard.pool_auto_ratio_empty")));
                 playClick(0.8F);
                 return;
             }
 
-            List<ApiHistory.Command> subCmds = new ArrayList<>();
-            for (ApiModelNode n : graph.getNodes()) {
+            List<CoreHistory.Command> subCmds = new ArrayList<>();
+            for (CoreModelNode n : graph.getNodes()) {
                 double oldC = oldCounts.getOrDefault(n.getId(), 1.0);
                 double newC = n.getMachineCount();
                 if (Math.abs(oldC - newC) > 0.0001) {
-                    subCmds.add(ApiHistoryCommands.ModifyProperty.machineCount(n.getId(), oldC, newC));
+                    subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.getId(), oldC, newC));
                 }
             }
             if (!subCmds.isEmpty()) {
-                parent.recordCommand(new ApiHistoryCommands.Compound(subCmds, "Pool Auto Ratio: " + targetFrame.getTitle()));
+                parent.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Pool Auto Ratio: " + targetFrame.getTitle()));
             }
 
             String capStr = String.format(Locale.ROOT, "%.1f", targetCapacity);
@@ -414,7 +414,7 @@ public final class ClientDialogEdit {
 
         private final ClientGuiScreen parent;
         private boolean visible = false;
-        private ApiModelBox.Note targetNote = null;
+        private CoreModelBox.Note targetNote = null;
 
         private EditBox titleInput;
         private ClientGuiWidgets.BoardEditBox contentInput;
@@ -427,7 +427,7 @@ public final class ClientDialogEdit {
             this.parent = parent;
         }
 
-        public void open(ApiModelBox.Note note) {
+        public void open(CoreModelBox.Note note) {
             if (note == null) return;
             this.targetNote = note;
             this.selectedColor = note.getColor();
@@ -479,7 +479,7 @@ public final class ClientDialogEdit {
             graphics.drawString(font, Component.translatable("gui.gtcalcboard.note_label_title").getString(), x + 16, y + 31, 0xFF94A3B8, false);
             graphics.drawString(font, Component.translatable("gui.gtcalcboard.note_label_content").getString(), x + 16, y + 71, 0xFF94A3B8, false);
             graphics.drawString(font, Component.translatable("gui.gtcalcboard.frame_label_color").getString(), x + 16, y + 180, 0xFF94A3B8, false);
-            renderSwatches(graphics, ApiModelBox.Note.PALETTE, x + 16, y + 192, selectedColor, mouseX, mouseY);
+            renderSwatches(graphics, CoreModelBox.Note.PALETTE, x + 16, y + 192, selectedColor, mouseX, mouseY);
 
             titleInput.setX(x + 16);
             titleInput.setY(y + 42);
@@ -503,9 +503,9 @@ public final class ClientDialogEdit {
                 return true;
             }
 
-            int swatch = swatchAt(ApiModelBox.Note.PALETTE, x + 16, y + 192, mouseX, mouseY);
+            int swatch = swatchAt(CoreModelBox.Note.PALETTE, x + 16, y + 192, mouseX, mouseY);
             if (swatch >= 0) {
-                selectedColor = ApiModelBox.Note.PALETTE[swatch];
+                selectedColor = CoreModelBox.Note.PALETTE[swatch];
                 playClick(1.2F);
                 return true;
             }
@@ -609,7 +609,7 @@ public final class ClientDialogEdit {
                     targetNote.setTitle(newTitle);
                     targetNote.setContent(newContent);
                     targetNote.setColor(selectedColor);
-                    parent.recordCommand(new ApiHistoryCommands.ModifyNote(
+                    parent.recordCommand(new CoreHistoryCommands.ModifyNote(
                             targetNote.getId(),
                             initialTitle, newTitle,
                             initialContent, newContent,
@@ -675,7 +675,7 @@ public final class ClientDialogEdit {
                 return;
             }
             loading = false;
-            for (OreChoice choice : new ApiSolverOres(screen.getGraph(), new ClientSearch.Source()).listOres(slot)) {
+            for (OreChoice choice : new CoreSolverOres(screen.getGraph(), new ClientSearch.Source()).listOres(slot)) {
                 var item = ForgeRegistries.ITEMS.getValue(choice.itemId());
                 ItemStack icon = item != null && item != Items.AIR ? new ItemStack(item) : ItemStack.EMPTY;
                 String name = icon.isEmpty() ? choice.material().replace('_', ' ') : icon.getHoverName().getString();
@@ -844,7 +844,7 @@ public final class ClientDialogEdit {
         private static final int DIALOG_HEIGHT = 155;
 
         private final ClientGuiScreen parent;
-        private ApiModelNode targetNode;
+        private CoreModelNode targetNode;
         private int outputIndex = -1;
         private boolean visible = false;
         private EditBox rateEditBox;
@@ -858,7 +858,7 @@ public final class ClientDialogEdit {
             return visible;
         }
 
-        public void open(ApiModelNode node, int outputIndex) {
+        public void open(CoreModelNode node, int outputIndex) {
             if (node == null || outputIndex < 0 || outputIndex >= node.getOutputs().size()) return;
             this.targetNode = node;
             this.outputIndex = outputIndex;
@@ -871,7 +871,7 @@ public final class ClientDialogEdit {
             this.rateEditBox.setMaxLength(32);
             this.rateEditBox.setFocused(true);
 
-            ApiModelRecipe.Stack outStack = node.getOutputs().get(outputIndex);
+            CoreModelRecipe.Stack outStack = node.getOutputs().get(outputIndex);
             double currentRate = singleMachineRate(node, outStack) * node.getMachineCount();
             this.rateEditBox.setValue(currentRate <= 0.0001 ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack).replace("§r", "").trim());
         }
@@ -884,13 +884,13 @@ public final class ClientDialogEdit {
             this.rateEditBox = null;
         }
 
-        private static double singleMachineRate(ApiModelNode node, ApiModelRecipe.Stack stack) {
+        private static double singleMachineRate(CoreModelNode node, CoreModelRecipe.Stack stack) {
             double singleCps = node.getEffectiveCyclesPerSecond() / Math.max(0.0001, node.getMachineCount());
             return stack.getAmount() * stack.getChance() * singleCps;
         }
 
         /** Machine count that gives the typed rate, rounded to 4 decimals; empty when the text is not a rate. */
-        private OptionalDouble requiredCount(ApiModelRecipe.Stack stack) {
+        private OptionalDouble requiredCount(CoreModelRecipe.Stack stack) {
             OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), stack.isFluid(), ClientGuiFormat.getActiveTimeUnit());
             double singleRate = singleMachineRate(targetNode, stack);
             if (parsed.isEmpty() || singleRate <= 0.00001) return OptionalDouble.empty();
@@ -914,7 +914,7 @@ public final class ClientDialogEdit {
             graphics.renderOutline(x, y, DIALOG_WIDTH, 20, 0xFF35445E);
             graphics.drawString(font, "§e🎯 " + Component.translatable("gui.gtcalcboard.editor.target_rate_title").getString(), x + 8, y + 6, 0xFFFFFFFF, false);
 
-            ApiModelRecipe.Stack stack = targetNode.getOutputs().get(outputIndex);
+            CoreModelRecipe.Stack stack = targetNode.getOutputs().get(outputIndex);
             ClientRender.Ingredients.render(graphics, stack, x + 16, y + 26);
             graphics.drawString(font, stack.getDisplayName(), x + 38, y + 30, 0xFFFFFFFF, false);
             String singleStr = ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack);
@@ -994,7 +994,7 @@ public final class ClientDialogEdit {
             if (targetNode.isCompoundNode() && parent.getGraph() != null) {
                 parent.getGraph().syncCompoundParameters(targetNode);
             }
-            parent.recordCommand(ApiHistoryCommands.ModifyProperty.machineCount(targetNode.getId(), oldC, finalCount));
+            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(targetNode.getId(), oldC, finalCount));
             parent.markSummaryDirty();
 
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));

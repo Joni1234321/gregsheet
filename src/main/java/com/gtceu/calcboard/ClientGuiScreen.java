@@ -23,7 +23,7 @@ import org.lwjgl.opengl.GL11;
  * Main GUI Screen for GregTech Calculator Board.
  * Acts as the master orchestrator coordinating canvas rendering, dialog management, and editor actions.
  */
-public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu> implements ClientGui.ScreenContext {
+public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> implements ClientGui.ScreenContext {
     public static double lastPanX = 0, lastPanY = 0;
     public static double lastZoom = 1.0;
 
@@ -31,9 +31,9 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     private double panY = lastPanY;
     private double zoom = lastZoom;
 
-    private final List<ClientGuiNode> nodeWidgets = new ArrayList<>();
-    private final Map<ApiModelNode, ClientGuiNode> widgetByNode = new HashMap<>();
-    private final Map<String, ClientGuiNode> widgetByNodeId = new HashMap<>();
+    private final List<ClientGuiCard> nodeWidgets = new ArrayList<>();
+    private final Map<CoreModelNode, ClientGuiCard> widgetByNode = new HashMap<>();
+    private final Map<String, ClientGuiCard> widgetByNodeId = new HashMap<>();
 
     private final ClientGuiSelection selectionModel = new ClientGuiSelection();
     private final ClientGui.ViewportTransform viewportTransform = new ClientGui.ViewportTransform();
@@ -54,8 +54,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     private final ClientRender.Canvas canvasRenderer = new ClientRender.Canvas();
     private final ClientGuiActions actionHandler = new ClientGuiActions(this);
 
-    private ApiSolverSummary.Balance cachedSummary = null;
-    private ApiSolverSummary.Balance cachedSelectionSummary = null;
+    private CoreSolverSummary.Balance cachedSummary = null;
+    private CoreSolverSummary.Balance cachedSelectionSummary = null;
     private Set<String> lastSelectedNodeIds = Collections.emptySet();
     private boolean summaryDirty = true;
     private double lastMouseX, lastMouseY;
@@ -71,13 +71,13 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     private boolean returningToPreviousScreen = false;
 
     public ClientGuiScreen(Screen previousScreen) {
-        super(new IntegrationEmiMenu(0, Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getInventory() : null),
+        super(new ViewerEmiMenu(0, Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getInventory() : null),
                 Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getInventory() : new Inventory(null),
                 Component.translatable("gui.gtcalcboard.title"));
         this.previousScreen = previousScreen;
         this.imageWidth = 0;
         this.imageHeight = 0;
-        ApiStoragePages.Page activePage = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page activePage = CoreStorage.getInstance().getActivePage();
         if (activePage != null) {
             this.panX = activePage.getPanX();
             this.panY = activePage.getPanY();
@@ -119,8 +119,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {}
 
-    public ApiModelGraph getGraph() {
-        return ApiStorage.getInstance().getActiveGraph();
+    public CoreModelGraph getGraph() {
+        return CoreStorage.getInstance().getActiveGraph();
     }
 
     /** Sizes the screen to the board's own GUI scale when it differs from the game's. */
@@ -143,7 +143,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         applyViewportSize();
         dialogManager.init();
 
-        ApiStorage.getInstance().setPageRemovalListener(page -> {
+        CoreStorage.getInstance().setPageRemovalListener(page -> {
             if (ClientTutorial.getInstance().isTutorialPage(page.getId())) {
                 ClientTutorial.getInstance().stopTutorial();
             }
@@ -152,7 +152,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         ClientWebIcons.Prewarmer.getInstance().enqueue(getGraph());
         ClientSearchDialog.ensureGlobalRecipesCachedAsync(null);
 
-        ApiStorage storage = ApiStorage.getInstance();
+        CoreStorage storage = CoreStorage.getInstance();
         this.summaryOverlay.setCollapsed(storage.isSummaryOverlayCollapsed() || this.width < 640);
         this.hotkeyHudWidget.setExpanded(storage.isHotkeyHudExpanded());
         this.favoritesDockWidget.setExpanded(storage.isFavoritesDockExpanded());
@@ -186,13 +186,13 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         nodeWidgets.clear();
         widgetByNode.clear();
         widgetByNodeId.clear();
-        for (ApiModelNode node : getGraph().getNodes()) {
-            ClientGuiNode nw = new ClientGuiNode(node, this);
+        for (CoreModelNode node : getGraph().getNodes()) {
+            ClientGuiCard nw = new ClientGuiCard(node, this);
             nodeWidgets.add(nw);
             widgetByNode.put(node, nw);
             widgetByNodeId.put(node.getId(), nw);
         }
-        ClientGuiNode oldTarget = nodeInspectorPanel.getTargetWidget();
+        ClientGuiCard oldTarget = nodeInspectorPanel.getTargetWidget();
         if (nodeInspectorPanel.isVisible() && oldTarget != null) {
             nodeInspectorPanel.setTargetWidget(widgetByNodeId.get(oldTarget.getNode().getId()));
         }
@@ -211,7 +211,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         }
         wireRenderer.markDirty();
         dialogManager.markDirty();
-        for (ClientGuiNode nw : nodeWidgets) {
+        for (ClientGuiCard nw : nodeWidgets) {
             nw.getTextCache().markDirty();
         }
     }
@@ -230,13 +230,13 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         dialogManager.tick();
         pageBrowserDrawer.tick();
         if (++nudgeScanTicks % 20 == 0) {
-            ClientTutorial.Nudges.getInstance().checkTriggers(ApiStorage.getInstance().getActivePage());
+            ClientTutorial.Nudges.getInstance().checkTriggers(CoreStorage.getInstance().getActivePage());
         }
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        boolean showDebug = ApiStorage.getInstance().isShowDebugInfo();
+        boolean showDebug = CoreStorage.getInstance().isShowDebugInfo();
         ClientGui.Profiler profiler = ClientGui.Profiler.getInstance();
         if (showDebug) {
             profiler.startFrame();
@@ -289,7 +289,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         pageTabBar.render(graphics, mouseX, mouseY, partialTicks);
         toolbarWidget.render(graphics, mouseX, mouseY);
         leftActivityBar.render(graphics, mouseX, mouseY, partialTicks);
-        if (ApiStorage.getInstance().isShowHotkeyHud()) {
+        if (CoreStorage.getInstance().isShowHotkeyHud()) {
             hotkeyHudWidget.render(graphics, mouseX, mouseY, partialTicks);
         }
         favoritesDockWidget.render(graphics, mouseX, mouseY, partialTicks);
@@ -345,13 +345,13 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     public void updateGraphSummaryIfDirty() {
         if (summaryDirty || cachedSummary == null) {
             getGraph().cleanupInvalidConnections();
-            List<ApiStoragePages.Page> pages = ApiStorage.getInstance().getPages();
+            List<CoreStoragePages.Page> pages = CoreStorage.getInstance().getPages();
             if (pages != null && !pages.isEmpty()) {
-                ApiSolverWorkspace.coordinate(pages);
+                CoreSolverWorkspace.coordinate(pages);
             }
-            cachedSummary = ApiSolver.computeSummary(getGraph());
+            cachedSummary = CoreSolver.computeSummary(getGraph());
             summaryDirty = false;
-            ClientTutorial.Nudges.getInstance().checkTriggers(ApiStorage.getInstance().getActivePage());
+            ClientTutorial.Nudges.getInstance().checkTriggers(CoreStorage.getInstance().getActivePage());
         }
     }
 
@@ -396,7 +396,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
                 || leftActivityBar.mouseClicked(vx, vy, button)
                 || pageTabBar.mouseClicked(vx, vy, button)
                 || favoritesDockWidget.mouseClicked(vx, vy, button)
-                || (ApiStorage.getInstance().isShowHotkeyHud() && hotkeyHudWidget.mouseClicked(vx, vy, button))) {
+                || (CoreStorage.getInstance().isShowHotkeyHud() && hotkeyHudWidget.mouseClicked(vx, vy, button))) {
             return true;
         }
         if (nodeInspectorPanel.mouseClicked(vx, vy, button)
@@ -458,7 +458,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         if (nodeInspectorPanel.mouseScrolled(vx, vy, delta)
                 || toolbarWidget.mouseScrolled(vx, vy, delta)
                 || summaryOverlay.mouseScrolled(vx, vy, delta, width, height)
-                || (ApiStorage.getInstance().isShowHotkeyHud() && hotkeyHudWidget.mouseScrolled(vx, vy, delta))) {
+                || (CoreStorage.getInstance().isShowHotkeyHud() && hotkeyHudWidget.mouseScrolled(vx, vy, delta))) {
             return true;
         }
         double canvasMouseX = toCanvasX(vx);
@@ -553,8 +553,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         return nodeInspectorPanel.isVisible() ? nodeInspectorPanel.getPanelWidth() + 6 : 0;
     }
 
-    public void recordCommand(ApiHistory.Command cmd) {
-        ApiStoragePages.Page page = ApiStorage.getInstance().getActivePage();
+    public void recordCommand(CoreHistory.Command cmd) {
+        CoreStoragePages.Page page = CoreStorage.getInstance().getActivePage();
         if (page != null) page.getHistoryManager().record(cmd);
     }
 
@@ -572,19 +572,19 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         actionHandler.batchApplyPageTargetVoltage();
     }
 
-    public ApiModelGraph.ConnectionEdge findHoveredWire(double canvasMouseX, double canvasMouseY, double maxDist) {
+    public CoreModelGraph.ConnectionEdge findHoveredWire(double canvasMouseX, double canvasMouseY, double maxDist) {
         return wireRenderer.findHoveredWire(canvasMouseX, canvasMouseY, maxDist);
     }
 
     public ClientRender.Wires getWireRenderer() { return wireRenderer; }
     public ClientGuiCanvas.ContextMenu getContextMenuManager() { return canvasHandler.getContextMenuManager(); }
-    public List<ClientGuiNode> getNodeWidgets() { return nodeWidgets; }
-    public ClientGuiNode findWidgetForNode(ApiModelNode node) {
+    public List<ClientGuiCard> getNodeWidgets() { return nodeWidgets; }
+    public ClientGuiCard findWidgetForNode(CoreModelNode node) {
         if (node == null) return null;
-        ClientGuiNode w = widgetByNode.get(node);
+        ClientGuiCard w = widgetByNode.get(node);
         return w != null ? w : widgetByNodeId.get(node.getId());
     }
-    public ClientGuiNode findWidgetByNodeId(String nodeId) { return widgetByNodeId.get(nodeId); }
+    public ClientGuiCard findWidgetByNodeId(String nodeId) { return widgetByNodeId.get(nodeId); }
 
     public ClientGuiSelection getSelectionModel() { return selectionModel; }
     public Set<String> getSelectedNodeIds() { return selectionModel.getSelectedNodeIds(); }
@@ -607,7 +607,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
             nodeInspectorPanel.close();
         }
     }
-    public void openNodeInspector(ClientGuiNode widget) { nodeInspectorPanel.setTargetWidget(widget); }
+    public void openNodeInspector(ClientGuiCard widget) { nodeInspectorPanel.setTargetWidget(widget); }
     public ClientGuiWidgets.DetailsPanel getNodeInspectorPanel() { return nodeInspectorPanel; }
 
     public void onNodeInspectorOpened() {
@@ -658,29 +658,29 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         return canvasHandler.getSelectionHandler().isBoxSelecting();
     }
 
-    public void addNode(ApiModelNode node) { actionHandler.addNode(node); }
-    public void removeNode(ClientGuiNode widget) { actionHandler.removeNode(widget); }
+    public void addNode(CoreModelNode node) { actionHandler.addNode(node); }
+    public void removeNode(ClientGuiCard widget) { actionHandler.removeNode(widget); }
     public void flipSelectedNodes() { actionHandler.flipSelectedNodes(lastMouseX, lastMouseY); }
-    public void switchMachineWorkstation(ApiModelNode node, ResourceLocation newWs) { actionHandler.switchMachineWorkstation(node, newWs); }
-    public void switchMachineWorkstation(ApiModelNode node, ResourceLocation newWs, String newMachineDisplayName) { actionHandler.switchMachineWorkstation(node, newWs, newMachineDisplayName); }
-    public void switchNodeRecipe(ApiModelNode targetNode, ApiModelNode newRecipeTemplate) { actionHandler.switchNodeRecipe(targetNode, newRecipeTemplate); }
+    public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs) { actionHandler.switchMachineWorkstation(node, newWs); }
+    public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs, String newMachineDisplayName) { actionHandler.switchMachineWorkstation(node, newWs, newMachineDisplayName); }
+    public void switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate) { actionHandler.switchNodeRecipe(targetNode, newRecipeTemplate); }
     @Override
-    public void swapOre(ApiSolverOres.OreSlot slot, ApiSolverOres.OreChoice ore, String oreName) { actionHandler.swapOre(slot, ore, oreName); }
+    public void swapOre(CoreSolverOres.OreSlot slot, CoreSolverOres.OreChoice ore, String oreName) { actionHandler.swapOre(slot, ore, oreName); }
     public void createFrameFromSelection() { actionHandler.createFrameFromSelection(); }
     public void createSharedMachineFrameFromSelection() { actionHandler.createSharedMachineFrameFromSelection(); }
     public void createFrameAt(double canvasX, double canvasY) { actionHandler.createFrameAt(canvasX, canvasY); }
     public void createNoteAt(double canvasX, double canvasY) { actionHandler.createNoteAt(canvasX, canvasY); }
     public void addRerouteNodeAt(double canvasX, double canvasY) { actionHandler.addRerouteNodeAt(canvasX, canvasY); }
     public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName) { actionHandler.groupNodesIntoModule(targetNodeIds, moduleName, null); }
-    public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, ApiModelBox primaryFrame) { actionHandler.groupNodesIntoModule(targetNodeIds, moduleName, primaryFrame); }
-    public void collapseFrameIntoModule(ApiModelBox frame) { actionHandler.collapseFrameIntoModule(frame); }
-    public void bringNodeToFront(ApiModelNode node) { actionHandler.bringNodeToFront(node); }
+    public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame) { actionHandler.groupNodesIntoModule(targetNodeIds, moduleName, primaryFrame); }
+    public void collapseFrameIntoModule(CoreModelBox frame) { actionHandler.collapseFrameIntoModule(frame); }
+    public void bringNodeToFront(CoreModelNode node) { actionHandler.bringNodeToFront(node); }
     public boolean isModuleSubPage() { return actionHandler.isModuleSubPage(); }
     @Override
     public void addMissingModulePins() { actionHandler.addMissingModulePins(); }
-    public void addModulePin(ApiModelNode node, boolean isInput, int portIndex) { actionHandler.addModulePin(node, isInput, portIndex); }
+    public void addModulePin(CoreModelNode node, boolean isInput, int portIndex) { actionHandler.addModulePin(node, isInput, portIndex); }
     @Override
-    public boolean openPortMenu(ClientGuiNode widget, boolean isInput, int portIndex) {
+    public boolean openPortMenu(ClientGuiCard widget, boolean isInput, int portIndex) {
         ClientGuiCanvas.ContextMenu menu = getContextMenuManager();
         if (menu == null || widget.getNode().isBoundaryPin() || widget.getNode().isReroute()) return false;
         menu.openForPort(lastMouseX, lastMouseY, widget, isInput, portIndex);
@@ -738,16 +738,16 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     public ClientGuiPages.Browser getPageBrowserDrawer() { return pageBrowserDrawer; }
     public ClientGuiWidgets.ActivityBar getLeftActivityBar() { return leftActivityBar; }
     public Font getMinecraftFont() { return this.font; }
-    public ApiSolverSummary.Balance getCachedSummary() { return cachedSummary; }
+    public CoreSolverSummary.Balance getCachedSummary() { return cachedSummary; }
 
     @Override
-    public ApiSolverSummary.Balance getActiveSummary() {
+    public CoreSolverSummary.Balance getActiveSummary() {
         Set<String> selected = getSelectedNodeIds();
         if (selected.isEmpty()) {
             return getCachedSummary();
         }
         if (cachedSelectionSummary == null || summaryDirty || !selected.equals(lastSelectedNodeIds)) {
-            cachedSelectionSummary = ApiSolver.computeSubsetSummary(getGraph(), selected);
+            cachedSelectionSummary = CoreSolver.computeSubsetSummary(getGraph(), selected);
             lastSelectedNodeIds = new HashSet<>(selected);
         }
         return cachedSelectionSummary;
@@ -774,42 +774,42 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     public ClientDialogPages.PatternBinding getPatternBindingDialog() { return dialogManager.getPatternBindingDialog(); }
     public ClientDialogBatchRun getBatchRunDialog() { return dialogManager.getBatchRunDialog(); }
 
-    public void openBatchRunCalculator(ApiModelRecipe.Stack preselected, boolean isInput) { dialogManager.openBatchRunCalculator(preselected, isInput); }
+    public void openBatchRunCalculator(CoreModelRecipe.Stack preselected, boolean isInput) { dialogManager.openBatchRunCalculator(preselected, isInput); }
     public void openSettingsDialog() { dialogManager.openSettingsDialog(); }
     public void openSettingsDialog(ClientDialogSettings.SettingsTab tab) { dialogManager.openSettingsDialog(tab); }
     public void openExportFolderDialog(String folderPath) { dialogManager.openExportFolderDialog(folderPath); }
     public void openImportFolderDialog() { dialogManager.openImportFolderDialog(); }
-    public void openImportFolderDialog(ApiStorageBlueprints.FolderBundle pkg) { dialogManager.openImportFolderDialog(pkg); }
+    public void openImportFolderDialog(CoreStorageBlueprints.FolderBundle pkg) { dialogManager.openImportFolderDialog(pkg); }
     public void openDeletePageDialog(int pageIndex, String pageName) { dialogManager.openDeletePageDialog(pageIndex, pageName); }
     public void openDeleteMultiplePagesDialog(List<String> pageIds) { dialogManager.openDeleteMultiplePagesDialog(pageIds); }
-    public void openJunctionSupplyDialog(ApiModelNode node) { dialogManager.openJunctionSupplyDialog(node); }
+    public void openJunctionSupplyDialog(CoreModelNode node) { dialogManager.openJunctionSupplyDialog(node); }
     @Override
-    public void openCrossPageSourceSearchDialog(ApiModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
+    public void openCrossPageSourceSearchDialog(CoreModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
         dialogManager.openCrossPageSourceSearchDialog(consumerNode, initialPageId, initialNodeId, onSelect);
     }
     public void openTutorialExitDialog(int targetPageIndex) { dialogManager.openTutorialExitDialog(targetPageIndex); }
     public void openTutorialExitDialogForNewPage() { dialogManager.openTutorialExitDialogForNewPage(); }
     public void openQuickPageSwitcher() { dialogManager.openQuickPageSwitcher(); }
-    public void openTemplateCloneDialog(ApiStoragePages.Page page) { dialogManager.openTemplateCloneDialog(page); }
-    public void openMachineSelectorDialog(ApiModelNode node) { dialogManager.openMachineSelectorDialog(node); }
+    public void openTemplateCloneDialog(CoreStoragePages.Page page) { dialogManager.openTemplateCloneDialog(page); }
+    public void openMachineSelectorDialog(CoreModelNode node) { dialogManager.openMachineSelectorDialog(node); }
     public void openAutoConnectDialog() { dialogManager.openAutoConnectDialog(); }
-    public void openRecipeSwitchDialog(ApiModelNode node) { dialogManager.openRecipeSwitchDialog(node); }
+    public void openRecipeSwitchDialog(CoreModelNode node) { dialogManager.openRecipeSwitchDialog(node); }
     @Override
-    public void openSwapOreDialog(ApiSolverOres.OreSlot slot) { dialogManager.openSwapOreDialog(slot); }
-    public void openMachineConfigDialog(ApiModelNode node) { dialogManager.openMachineConfigDialog(node); }
-    public void openMachineConfigDialog(ApiModelNode node, ApiCatalogAddon.Category initialCategory) { dialogManager.openMachineConfigDialog(node, initialCategory); }
-    public void openMachineConfigDialog(ApiModelNode node, ApiCatalogAddon.Category initialCategory, Runnable onCloseCallback) { dialogManager.openMachineConfigDialog(node, initialCategory, onCloseCallback); }
-    public void openSharedFrameConfigDialog(ApiModelBox frame) { dialogManager.openSharedFrameConfigDialog(frame); }
+    public void openSwapOreDialog(CoreSolverOres.OreSlot slot) { dialogManager.openSwapOreDialog(slot); }
+    public void openMachineConfigDialog(CoreModelNode node) { dialogManager.openMachineConfigDialog(node); }
+    public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory) { dialogManager.openMachineConfigDialog(node, initialCategory); }
+    public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory, Runnable onCloseCallback) { dialogManager.openMachineConfigDialog(node, initialCategory, onCloseCallback); }
+    public void openSharedFrameConfigDialog(CoreModelBox frame) { dialogManager.openSharedFrameConfigDialog(frame); }
     @Override
-    public void openRecipeSearchForSharedFrame(ApiModelBox frame) { dialogManager.openRecipeSearchForSharedFrame(frame); }
+    public void openRecipeSearchForSharedFrame(CoreModelBox frame) { dialogManager.openRecipeSearchForSharedFrame(frame); }
     @Override
-    public void openRecipeSearchForSharedFrameWithWireContext(ApiModelBox frame, ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
+    public void openRecipeSearchForSharedFrameWithWireContext(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
         dialogManager.openRecipeSearchForSharedFrameWithWireContext(frame, sourceNode, sourcePortIdx, sourceIsInput, sourceStack, shiftAutoRatio);
     }
-    public void openFrameEditDialog(ApiModelBox frame) { dialogManager.openFrameEditDialog(frame); }
-    public void openNoteEditDialog(ApiModelBox.Note note) { dialogManager.openNoteEditDialog(note); }
-    public void openTargetOutputRateDialog(ApiModelNode node, int outputIndex) { dialogManager.openTargetOutputRateDialog(node, outputIndex); }
-    public void openPageSettingsDialog(ApiStoragePages.Page page) { dialogManager.openPageSettingsDialog(page); }
+    public void openFrameEditDialog(CoreModelBox frame) { dialogManager.openFrameEditDialog(frame); }
+    public void openNoteEditDialog(CoreModelBox.Note note) { dialogManager.openNoteEditDialog(note); }
+    public void openTargetOutputRateDialog(CoreModelNode node, int outputIndex) { dialogManager.openTargetOutputRateDialog(node, outputIndex); }
+    public void openPageSettingsDialog(CoreStoragePages.Page page) { dialogManager.openPageSettingsDialog(page); }
     @Override
     public void openPageSettingsDialog() { dialogManager.openPageSettingsDialog(getActiveBoardPage()); }
     public ClientDialogPages.Settings getPageSettingsDialog() { return dialogManager.getPageSettingsDialog(); }
@@ -822,13 +822,13 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         canvasHandler.getWireHandler().cancelWireDrag();
     }
 
-    private void saveViewTo(ApiStoragePages.Page page) {
+    private void saveViewTo(CoreStoragePages.Page page) {
         page.setPanX(panX);
         page.setPanY(panY);
         page.setZoom(zoom);
     }
 
-    private void loadViewFrom(ApiStoragePages.Page page) {
+    private void loadViewFrom(CoreStoragePages.Page page) {
         setPanX(page.getPanX());
         setPanY(page.getPanY());
         setZoom(page.getZoom());
@@ -837,7 +837,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     public void openPage(String pageId) {
         if (pageId == null || pageId.isEmpty()) return;
         stopCanvasInteraction();
-        ApiStorage bm = ApiStorage.getInstance();
+        CoreStorage bm = CoreStorage.getInstance();
         if (bm.getActivePage() != null) saveViewTo(bm.getActivePage());
         if (!bm.openPage(pageId)) return;
         if (bm.getActivePage() != null) loadViewFrom(bm.getActivePage());
@@ -854,22 +854,22 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         if (pageId == null || pageId.isEmpty()) return;
         openPage(pageId);
         if (nodeId == null || nodeId.isEmpty() || getGraph() == null) return;
-        ApiModelNode node = getGraph().findNodeById(nodeId);
+        CoreModelNode node = getGraph().findNodeById(nodeId);
         if (node != null) {
             setPanX((this.width / 2.0) - ((node.getPosX() + 16.0) * this.zoom));
             setPanY((this.height / 2.0) - ((node.getPosY() + 16.0) * this.zoom));
         }
     }
 
-    public void openModuleSubPage(ApiModelNode moduleNode) {
+    public void openModuleSubPage(CoreModelNode moduleNode) {
         if (moduleNode == null || !moduleNode.isModule()) return;
         String subPageId = moduleNode.getSubPageId();
         if (subPageId == null || subPageId.isEmpty()) return;
         stopCanvasInteraction();
-        ApiStoragePages.Page current = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page current = CoreStorage.getInstance().getActivePage();
         if (current != null) saveViewTo(current);
-        if (ApiStorage.getInstance().openPage(subPageId)) {
-            ApiStoragePages.Page sub = ApiStorage.getInstance().getActivePage();
+        if (CoreStorage.getInstance().openPage(subPageId)) {
+            CoreStoragePages.Page sub = CoreStorage.getInstance().getActivePage();
             if (sub != null) loadViewFrom(sub);
             rebuildWidgets();
             ClientTutorial.getInstance().onSubpageEntered();
@@ -878,25 +878,25 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     }
 
     public void returnToParentPage() {
-        ApiStoragePages.Page current = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page current = CoreStorage.getInstance().getActivePage();
         if (current == null || !current.isModuleSubPage()) return;
         stopCanvasInteraction();
         saveViewTo(current);
 
         String parentPageId = current.getParentPageId();
         String parentModuleNodeId = current.getParentModuleNodeId();
-        if (parentPageId == null || parentPageId.isEmpty() || !ApiStorage.getInstance().openPage(parentPageId)) {
-            ApiStorage.getInstance().cleanupOrphanSubpages();
+        if (parentPageId == null || parentPageId.isEmpty() || !CoreStorage.getInstance().openPage(parentPageId)) {
+            CoreStorage.getInstance().cleanupOrphanSubpages();
             rebuildWidgets();
             return;
         }
 
-        ApiStoragePages.Page parentPage = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page parentPage = CoreStorage.getInstance().getActivePage();
         if (parentPage != null) {
             loadViewFrom(parentPage);
-            ApiModelNode parentNode = parentPage.getGraph().findNodeById(parentModuleNodeId);
+            CoreModelNode parentNode = parentPage.getGraph().findNodeById(parentModuleNodeId);
             if (parentNode != null) {
-                ApiSolverModules.syncModulePortsFromSubPage(parentNode, current);
+                CoreSolverModules.syncModulePortsFromSubPage(parentNode, current);
                 setPanX((width / 2.0) - (parentNode.getPosX() * zoom));
                 setPanY((height / 2.0) - (parentNode.getPosY() * zoom));
             }
@@ -910,21 +910,21 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     public void setPanX(double panX) {
         this.panX = panX;
         lastPanX = panX;
-        ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
         if (active != null) active.setPanX(panX);
     }
     public double getPanY() { return panY; }
     public void setPanY(double panY) {
         this.panY = panY;
         lastPanY = panY;
-        ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
         if (active != null) active.setPanY(panY);
     }
     public double getZoom() { return zoom; }
     public void setZoom(double zoom) {
         this.zoom = zoom;
         lastZoom = zoom;
-        ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
         if (active != null) active.setZoom(zoom);
     }
 
@@ -979,7 +979,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     private boolean isSmoothPanBlocked() {
         if (Screen.hasControlDown() || Screen.hasAltDown() || isAnyModalOpen() || pageBrowserDrawer.isOpen() || pageTabBar.isEditing()) return true;
         if (dialogManager.getSearchDialog() != null && dialogManager.getSearchDialog().isVisible()) return true;
-        if (Integration.isAnySearchFocused()) return true;
+        if (Viewer.isAnySearchFocused()) return true;
         if (getFocused() instanceof EditBox editBox && editBox.canConsumeInput()) return true;
         for (var nw : nodeWidgets) {
             if (nw.isAnyEditorActive()) return true;
@@ -1004,7 +1004,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     }
 
     public static double[] getNextNodeCenterPosition(int screenW, int screenH) {
-        return freeSpotNear(ApiStorage.getInstance().getActiveGraph(),
+        return freeSpotNear(CoreStorage.getInstance().getActiveGraph(),
                 (screenW / 2.0 - lastPanX) / lastZoom - 100.0, (screenH / 2.0 - lastPanY) / lastZoom - 40.0);
     }
 
@@ -1013,7 +1013,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     }
 
     /** Steps diagonally away from (x, y) until no machine sits there, so new machines do not stack. */
-    private static double[] freeSpotNear(ApiModelGraph graph, double x, double y) {
+    private static double[] freeSpotNear(CoreModelGraph graph, double x, double y) {
         while (graph != null && isNodeAt(graph, x, y)) {
             x += 24.0;
             y += 24.0;
@@ -1021,8 +1021,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         return new double[]{x, y};
     }
 
-    private static boolean isNodeAt(ApiModelGraph graph, double x, double y) {
-        for (ApiModelNode n : graph.getNodes()) {
+    private static boolean isNodeAt(CoreModelGraph graph, double x, double y) {
+        for (CoreModelNode n : graph.getNodes()) {
             if (Math.abs(n.getPosX() - x) < 20.0 && Math.abs(n.getPosY() - y) < 20.0) return true;
         }
         return false;
@@ -1033,7 +1033,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         lastPanX = this.panX;
         lastPanY = this.panY;
         lastZoom = this.zoom;
-        ApiStorage storage = ApiStorage.getInstance();
+        CoreStorage storage = CoreStorage.getInstance();
         if (storage.getActivePage() != null) saveViewTo(storage.getActivePage());
         storage.setSummaryOverlayCollapsed(this.summaryOverlay.isCollapsed());
         storage.setHotkeyHudExpanded(this.hotkeyHudWidget.isExpanded());
@@ -1058,6 +1058,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
 
     @Override
     public boolean isPauseScreen() {
-        return ApiStorage.getInstance().isPauseGameInSingleplayer();
+        return CoreStorage.getInstance().isPauseGameInSingleplayer();
     }
 }

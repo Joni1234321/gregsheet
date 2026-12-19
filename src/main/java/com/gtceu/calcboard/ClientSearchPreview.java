@@ -19,24 +19,24 @@ import java.util.Map;
 public class ClientSearchPreview {
 
     /** One ingredient slot of the simple card, with the amount text drawn next to it. */
-    private record Slot(ApiModelRecipe.Stack stack, int x, int y, String text, int textX, int textW) {
+    private record Slot(CoreModelRecipe.Stack stack, int x, int y, String text, int textX, int textW) {
         boolean hovered(int mouseX, int mouseY) {
             return mouseX >= x && mouseX <= x + 16 && mouseY >= y && mouseY <= y + 16;
         }
     }
 
     private static boolean isEmi(Object recipe) {
-        return ApiUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(recipe);
+        return CoreUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(recipe);
     }
 
     /** The recipe as a board machine, for recipes that are not EMI ones. */
-    private static ApiModelNode nodeOf(Object recipe) {
-        if (recipe instanceof ApiModelNode node) return node;
-        if (recipe instanceof IntegrationJei.Wrapper<?> wrapper) return IntegrationJeiConverter.convert(wrapper);
+    private static CoreModelNode nodeOf(Object recipe) {
+        if (recipe instanceof CoreModelNode node) return node;
+        if (recipe instanceof ViewerJei.Wrapper<?> wrapper) return ViewerJeiConverter.convert(wrapper);
         return null;
     }
 
-    public static int[] calculatePreviewBounds(ApiModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
+    public static int[] calculatePreviewBounds(CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
                                                int hoveredRowY, int screenW, int screenH) {
         if (sr == null || sr.recipe() == null) return null;
 
@@ -49,7 +49,7 @@ public class ClientSearchPreview {
                 contentH = dim[1];
             }
         } else {
-            ApiModelNode rn = nodeOf(sr.recipe());
+            CoreModelNode rn = nodeOf(sr.recipe());
             if (rn != null) {
                 int inCount = rn.getInputs().size();
                 int outCount = rn.getOutputs().size();
@@ -78,14 +78,14 @@ public class ClientSearchPreview {
         return new int[]{cardX, cardY, cardW, cardH};
     }
 
-    public static Object getHoveredIngredient(ApiModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
+    public static Object getHoveredIngredient(CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
                                               int hoveredRowY, int mouseX, int mouseY, int screenW, int screenH) {
         if (sr == null || sr.recipe() == null) return null;
         int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
         if (isEmi(sr.recipe())) {
             return EmiPreviewRendererImpl.hoveredIngredient(sr.recipe(), bounds[0] + 8, bounds[1] + 22, mouseX, mouseY);
         }
-        ApiModelNode rn = nodeOf(sr.recipe());
+        CoreModelNode rn = nodeOf(sr.recipe());
         if (rn == null) return null;
         for (Slot slot : slots(rn, bounds)) {
             if (slot.hovered(mouseX, mouseY)) return slot.stack();
@@ -93,7 +93,7 @@ public class ClientSearchPreview {
         return null;
     }
 
-    public static void renderPreview(GuiGraphics graphics, ApiModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
+    public static void renderPreview(GuiGraphics graphics, CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
                                      int hoveredRowY, int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
         if (sr == null || sr.recipe() == null) return;
         Font font = Minecraft.getInstance().font;
@@ -103,12 +103,12 @@ public class ClientSearchPreview {
                     mouseX, mouseY, partialTick, screenW, screenH);
             return;
         }
-        ApiModelNode rn = nodeOf(sr.recipe());
+        CoreModelNode rn = nodeOf(sr.recipe());
         if (rn != null) renderRecipeNodePreview(graphics, font, sr, rn, bounds, mouseX, mouseY, screenW, screenH);
     }
 
     public static int[] calculateEmiPreviewBounds(Object emiRecipeObj, int anchorX, int anchorY, int screenW, int screenH) {
-        if (!ApiUtil.ModCompat.isEmiLoaded() || emiRecipeObj == null) return null;
+        if (!CoreUtil.ModCompat.isEmiLoaded() || emiRecipeObj == null) return null;
         return EmiPreviewRendererImpl.calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH);
     }
 
@@ -126,7 +126,7 @@ public class ClientSearchPreview {
                 EmiPreviewRendererImpl.title(emiRecipeObj), false, mouseX, mouseY, partialTick, screenW, screenH);
     }
 
-    private static String title(ApiModelRecipe.Searchable sr, String name) {
+    private static String title(CoreModelRecipe.Searchable sr, String name) {
         String catName = !sr.categoryName().isEmpty() ? sr.categoryName() : sr.categoryId();
         return title(catName, name);
     }
@@ -157,12 +157,12 @@ public class ClientSearchPreview {
         graphics.drawString(font, font.plainSubstrByWidth(wDesc, cardW - 12), cardX + 6, warnY + 12, 0xFFAAAAAA, false);
     }
 
-    private static boolean twoColumns(ApiModelNode rn) {
+    private static boolean twoColumns(CoreModelNode rn) {
         int in = rn.getInputs().size(), out = rn.getOutputs().size();
         return !(in == 0 && out > 0) && !(out == 0 && in > 0);
     }
 
-    private static String amount(ApiModelRecipe.Stack stack, boolean withChance) {
+    private static String amount(CoreModelRecipe.Stack stack, boolean withChance) {
         String text = stack.isFluid() ? String.format("%.0f mB", stack.getAmount()) : String.format("%.0f", stack.getAmount());
         if (withChance && stack.getChance() < 0.999) text += String.format(" §d(%.0f%%)", stack.getChance() * 100.0);
         return text;
@@ -172,13 +172,13 @@ public class ClientSearchPreview {
      * Where each ingredient goes: one column when the recipe has only inputs or only outputs,
      * otherwise inputs on the left and outputs right of the arrow.
      */
-    private static List<Slot> slots(ApiModelNode rn, int[] b) {
+    private static List<Slot> slots(CoreModelNode rn, int[] b) {
         int cardX = b[0], cardW = b[2], contentY = b[1] + 22;
-        List<ApiModelRecipe.Stack> ins = rn.getInputs(), outs = rn.getOutputs();
+        List<CoreModelRecipe.Stack> ins = rn.getInputs(), outs = rn.getOutputs();
         List<Slot> slots = new ArrayList<>();
         if (!twoColumns(rn)) {
             boolean outputs = ins.isEmpty();
-            List<ApiModelRecipe.Stack> list = outputs ? outs : ins;
+            List<CoreModelRecipe.Stack> list = outputs ? outs : ins;
             for (int i = 0; i < list.size(); i++) {
                 String text = amount(list.get(i), outputs) + (outputs ? "  §a(Output)" : "  §c(Input)");
                 slots.add(new Slot(list.get(i), cardX + 10, contentY + i * 18, text, cardX + 30, cardW - 36));
@@ -194,12 +194,12 @@ public class ClientSearchPreview {
         return slots;
     }
 
-    private static void renderRecipeNodePreview(GuiGraphics graphics, Font font, ApiModelRecipe.Searchable sr, ApiModelNode rn, int[] b,
+    private static void renderRecipeNodePreview(GuiGraphics graphics, Font font, CoreModelRecipe.Searchable sr, CoreModelNode rn, int[] b,
                                                 int mouseX, int mouseY, int screenW, int screenH) {
         int cardX = b[0], cardY = b[1], cardW = b[2], cardH = b[3];
         drawCard(graphics, font, b, title(sr, rn.getName()));
 
-        ApiModelRecipe.Stack hoveredIngredient = null;
+        CoreModelRecipe.Stack hoveredIngredient = null;
         if (twoColumns(rn)) {
             int rows = Math.max(1, Math.max(rn.getInputs().size(), rn.getOutputs().size()));
             for (int i = 0; i < rows; i++) {
@@ -219,7 +219,7 @@ public class ClientSearchPreview {
         int footerY = cardY + cardH - 16 - (sr.isSupported() ? 0 : 24);
         graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, 0xFF1E293B);
         String stats = String.format("§b⏱ %.2fs  %s", rn.getBaseDurationTicks() / 20.0,
-                ApiMods.getAdapterForNode(rn).formatEnergyStats(rn, ApiStorage.getInstance().getPowerDisplayMode()));
+                CoreMods.getAdapterForNode(rn).formatEnergyStats(rn, CoreStorage.getInstance().getPowerDisplayMode()));
         graphics.drawString(font, font.plainSubstrByWidth(stats, cardW - 8), cardX + 6, footerY + 2, 0xFF94A3B8, false);
 
         if (!sr.isSupported()) drawUnsupportedWarning(graphics, font, b);
@@ -228,7 +228,7 @@ public class ClientSearchPreview {
         if (hoveredIngredient != null) renderIngredientTooltip(graphics, font, hoveredIngredient, mouseX, mouseY, screenW, screenH);
     }
 
-    private static void renderIngredientTooltip(GuiGraphics graphics, Font font, ApiModelRecipe.Stack stack, int mouseX, int mouseY, int screenW, int screenH) {
+    private static void renderIngredientTooltip(GuiGraphics graphics, Font font, CoreModelRecipe.Stack stack, int mouseX, int mouseY, int screenW, int screenH) {
         if (stack.getId() == null) return;
         Minecraft mc = Minecraft.getInstance();
         List<Component> lines = new ArrayList<>();
@@ -268,10 +268,10 @@ public class ClientSearchPreview {
 
         private static final int MAX_CACHE_SIZE = 40;
 
-        private static final Map<Object, IntegrationEmi.PreviewWidget> WIDGET_CACHE =
+        private static final Map<Object, ViewerEmi.PreviewWidget> WIDGET_CACHE =
                 new LinkedHashMap<>(MAX_CACHE_SIZE, 0.75f, true) {
                     @Override
-                    protected boolean removeEldestEntry(Map.Entry<Object, IntegrationEmi.PreviewWidget> eldest) {
+                    protected boolean removeEldestEntry(Map.Entry<Object, ViewerEmi.PreviewWidget> eldest) {
                         return size() > MAX_CACHE_SIZE;
                     }
                 };
@@ -286,14 +286,14 @@ public class ClientSearchPreview {
             return new int[]{holder.getWidth(), holder.getHeight()};
         }
 
-        private static IntegrationEmi.PreviewWidget getOrCreateHolder(dev.emi.emi.api.recipe.EmiRecipe er) {
+        private static ViewerEmi.PreviewWidget getOrCreateHolder(dev.emi.emi.api.recipe.EmiRecipe er) {
             return WIDGET_CACHE.computeIfAbsent(er, r -> {
                 try {
-                    IntegrationEmi.PreviewWidget h = new IntegrationEmi.PreviewWidget(er.getDisplayWidth(), er.getDisplayHeight());
+                    ViewerEmi.PreviewWidget h = new ViewerEmi.PreviewWidget(er.getDisplayWidth(), er.getDisplayHeight());
                     er.addWidgets(h);
                     return h;
                 } catch (Throwable t) {
-                    return new IntegrationEmi.PreviewWidget(Math.max(120, er.getDisplayWidth()), Math.max(40, er.getDisplayHeight()));
+                    return new ViewerEmi.PreviewWidget(Math.max(120, er.getDisplayWidth()), Math.max(40, er.getDisplayHeight()));
                 }
             });
         }

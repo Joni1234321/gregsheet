@@ -24,7 +24,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+    public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
         if (node.isGenerator()) {
             if (com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) {
                 renderBoilerCardControls(graphics, font, node, x, row2Y, cardW, mouseX, mouseY);
@@ -49,7 +49,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         }
     }
 
-    private void renderBoilerCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY) {
+    private void renderBoilerCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY) {
         String levelText = getBoilerLevelText(node);
         int levelW = Math.max(48, font.width(levelText) + 8);
         ClientRenderCard.drawBtn(graphics, font, levelText, x + 6, row2Y, levelW, 14, mouseX, mouseY, 0xFFFF8822);
@@ -66,7 +66,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         ClientRenderCard.drawBtn(graphics, font, cfgText, cfgX, row2Y, cfgW, 14, mouseX, mouseY, hasAddons ? 0xFF55FFFF : 0xFF58D3FF);
     }
 
-    private static String getBoilerLevelText(ApiModelNode node) {
+    private static String getBoilerLevelText(CoreModelNode node) {
         int level = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.BOILER_LEVEL);
         int size = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.BOILER_SIZE_BLOCKS);
         int heat = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.BOILER_HEAT_LEVEL);
@@ -82,7 +82,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
         if (node.isGenerator()) {
             if (!com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) return false;
             int x = (int) node.getPosX();
@@ -99,7 +99,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
         if (!com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) return false;
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
@@ -111,7 +111,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+    public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
         if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
             widget.commitCountEdit();
             if (com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) {
@@ -134,7 +134,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleControlScroll(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, double delta) {
+    public boolean handleControlScroll(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, double delta) {
         if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
             widget.commitCountEdit();
             if (com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) {
@@ -162,7 +162,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     private static final int[] WINDMILL_SAIL_PRESETS = {8, 16, 32, 64, 128};
 
     @Override
-    public void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int dialogW,
+    public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
                                    int mouseX, int mouseY, float partialTicks, EditBox parallelBox, ClientGuiScreen parent) {
         if (CompatCreate.isFanProcessingRecipe(node)) {
             graphics.drawString(font, "§6⚙ " + Component.translatable("gui.gtcalcboard.encased_fan").getString(), x + 10, y + 32, 0xFFFFFFFF, false);
@@ -191,7 +191,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         renderRpmPresetButtons(graphics, font, node, x + 10, y + 44, mouseX, mouseY, GENERATOR_RPM_PRESETS);
     }
 
-    private void renderWindmillDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int mouseX, int mouseY) {
+    private void renderWindmillDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int mouseX, int mouseY) {
         int sails = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.WINDMILL_SAILS);
         if (sails <= 0) sails = 8;
         int rpm = node.getRpm();
@@ -205,7 +205,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         renderWindmillPresetButtons(graphics, font, node, x + 10, y + 44, mouseX, mouseY);
     }
 
-    private void renderWindmillPresetButtons(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int mouseX, int mouseY) {
+    private void renderWindmillPresetButtons(GuiGraphics graphics, Font font, CoreModelNode node, int startX, int startY, int mouseX, int mouseY) {
         int curSails = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.WINDMILL_SAILS);
         if (curSails <= 0) curSails = 8;
         int btnX = startX;
@@ -223,7 +223,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         drawPresetButton(graphics, font, "+8", btnX, startY, 24, false, mouseX, mouseY);
     }
 
-    private void renderBoilerDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int mouseX, int mouseY) {
+    private void renderBoilerDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int mouseX, int mouseY) {
         int level = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.BOILER_LEVEL);
         int size = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.BOILER_SIZE_BLOCKS);
         int heat = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.BOILER_HEAT_LEVEL);
@@ -247,7 +247,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         renderBoilerPresetButtons(graphics, font, node, x + 10, y + 44, mouseX, mouseY);
     }
 
-    private void renderBoilerPresetButtons(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int mouseX, int mouseY) {
+    private void renderBoilerPresetButtons(GuiGraphics graphics, Font font, CoreModelNode node, int startX, int startY, int mouseX, int mouseY) {
         int curLevel = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.BOILER_LEVEL);
         int btnX = startX;
 
@@ -273,7 +273,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         graphics.drawCenteredString(font, label, btnX + w / 2, startY + 4, active ? 0xFFFFD28C : 0xFFB0B8C8);
     }
 
-    private static void renderRpmPresetButtons(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int mouseX, int mouseY, int[] presets) {
+    private static void renderRpmPresetButtons(GuiGraphics graphics, Font font, CoreModelNode node, int startX, int startY, int mouseX, int mouseY, int[] presets) {
         int btnX = startX;
         for (int r : presets) {
             boolean active = node.getRpm() == r;
@@ -286,7 +286,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                            double mouseX, double mouseY, int button, EditBox parallelBox, ClientGuiScreen parent) {
         if (CompatCreate.isFanProcessingRecipe(node)) return false;
         if (com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) {
@@ -299,7 +299,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         return handleRpmButtonClick(node, x + 10, y + 44, mouseX, mouseY, presets, parent);
     }
 
-    private boolean handleWindmillHeaderClick(ApiModelNode node, int startX, int startY, double mouseX, double mouseY, ClientGuiScreen parent) {
+    private boolean handleWindmillHeaderClick(CoreModelNode node, int startX, int startY, double mouseX, double mouseY, ClientGuiScreen parent) {
         int curSails = node.getProperties().get(com.gtceu.calcboard.CompatCreate.Properties.WINDMILL_SAILS);
         if (curSails <= 0) curSails = 8;
         int btnX = startX;
@@ -332,7 +332,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         return false;
     }
 
-    private boolean handleBoilerHeaderClick(ApiModelNode node, int startX, int startY, double mouseX, double mouseY, ClientGuiScreen parent) {
+    private boolean handleBoilerHeaderClick(CoreModelNode node, int startX, int startY, double mouseX, double mouseY, ClientGuiScreen parent) {
         int btnX = startX;
         for (int lvl : BOILER_LEVEL_PRESETS) {
             int w = lvl == 0 ? 44 : 32;
@@ -360,7 +360,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         return false;
     }
 
-    private static boolean handleRpmButtonClick(ApiModelNode node, int startX, int startY, double mouseX, double mouseY, int[] presets, ClientGuiScreen parent) {
+    private static boolean handleRpmButtonClick(CoreModelNode node, int startX, int startY, double mouseX, double mouseY, int[] presets, ClientGuiScreen parent) {
         int btnX = startX;
         for (int r : presets) {
             if (mouseX >= btnX && mouseX <= btnX + 44 && mouseY >= startY && mouseY <= startY + 16) {
@@ -389,7 +389,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             this.dialog = dialog;
         }
 
-        public void render(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+        public void render(GuiGraphics graphics, Font font, CoreModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
             renderHeaderSummary(graphics, font, node, startX, startY, width, mouseX, mouseY);
             renderSizeControlRow(graphics, font, node, startX, startY + 38, width, mouseX, mouseY);
             renderHeatControlRow(graphics, font, node, startX, startY + 68, width, mouseX, mouseY);
@@ -397,7 +397,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             renderQuickAddonRow(graphics, font, node, startX, startY + 128, width, mouseX, mouseY);
         }
 
-        private void renderHeaderSummary(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int w, int mx, int my) {
+        private void renderHeaderSummary(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int w, int mx, int my) {
             int size = node.getProperties().get(CompatCreate.Properties.BOILER_SIZE_BLOCKS);
             int heat = node.getProperties().get(CompatCreate.Properties.BOILER_HEAT_LEVEL);
             int water = node.getProperties().get(CompatCreate.Properties.BOILER_WATER_MB_TICK);
@@ -443,7 +443,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             graphics.drawCenteredString(font, text, bx + bw / 2, by + 2, 0xFFE0E6F0);
         }
 
-        private void renderSizeControlRow(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int w, int mx, int my) {
+        private void renderSizeControlRow(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int w, int mx, int my) {
             int size = node.getProperties().get(CompatCreate.Properties.BOILER_SIZE_BLOCKS);
             int cap = CompatCreate.Properties.getSizeLevel(size);
 
@@ -467,7 +467,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             }
         }
 
-        private void renderHeatControlRow(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int w, int mx, int my) {
+        private void renderHeatControlRow(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int w, int mx, int my) {
             int heat = node.getProperties().get(CompatCreate.Properties.BOILER_HEAT_LEVEL);
             String heatName = heat == 0
                     ? Component.translatable("gui.gtcalcboard.create.boiler_passive").getString()
@@ -495,7 +495,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             }
         }
 
-        private void renderWaterControlRow(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int w, int mx, int my) {
+        private void renderWaterControlRow(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int w, int mx, int my) {
             int water = node.getProperties().get(CompatCreate.Properties.BOILER_WATER_MB_TICK);
             double flowSec = water * 20.0;
 
@@ -517,7 +517,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             renderButton(graphics, font, matchLabel, bx, y + 5, matchW, 16, mx, my, false);
         }
 
-        private void renderQuickAddonRow(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int w, int mx, int my) {
+        private void renderQuickAddonRow(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int w, int mx, int my) {
             long heatedBurners = node.getAddons().stream().filter(a -> a instanceof CompatCreate.HeaterAddon h && !h.isSuperheated()).count();
             long superheatedBurners = node.getAddons().stream().filter(a -> a instanceof CompatCreate.HeaterAddon h && h.isSuperheated()).count();
             long totalBurners = heatedBurners + superheatedBurners;
@@ -555,7 +555,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             graphics.drawCenteredString(font, text, bx + bw / 2, by + (bh - 8) / 2, txtColor);
         }
 
-        public boolean mouseClicked(ApiModelNode node, int startX, int startY, int width, int height, double mouseX, double mouseY, int button, ClientGuiScreen parent) {
+        public boolean mouseClicked(CoreModelNode node, int startX, int startY, int width, int height, double mouseX, double mouseY, int button, ClientGuiScreen parent) {
             if (mouseY >= startY + 38 && mouseY <= startY + 64) {
                 return handleSizeRowClick(node, startX, startY + 38, width, mouseX, mouseY, parent);
             }
@@ -571,7 +571,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             return false;
         }
 
-        private boolean handleSizeRowClick(ApiModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
+        private boolean handleSizeRowClick(CoreModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
             int cur = node.getProperties().get(CompatCreate.Properties.BOILER_SIZE_BLOCKS);
             int bx = x + w - 176;
 
@@ -599,7 +599,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             return false;
         }
 
-        private boolean handleHeatRowClick(ApiModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
+        private boolean handleHeatRowClick(CoreModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
             int cur = node.getProperties().get(CompatCreate.Properties.BOILER_HEAT_LEVEL);
             int bx = x + w - 212;
 
@@ -628,7 +628,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             return false;
         }
 
-        private boolean handleWaterRowClick(ApiModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
+        private boolean handleWaterRowClick(CoreModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
             int cur = node.getProperties().get(CompatCreate.Properties.BOILER_WATER_MB_TICK);
             int matchW = Math.max(50, Minecraft.getInstance().font.width(Component.translatable("gui.gtcalcboard.create.boiler_auto_match").getString()) + 8);
             int bx = x + w - (48 + matchW);
@@ -657,13 +657,13 @@ public class CompatCreateGui implements CompatGui.Handler {
             return false;
         }
 
-        private boolean handleQuickAddonRowClick(ApiModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
-            CompatCreate adapter = (CompatCreate) ApiMods.getAdapterForNode(node);
+        private boolean handleQuickAddonRowClick(CoreModelNode node, int x, int y, int w, double mx, double my, ClientGuiScreen parent) {
+            CompatCreate adapter = (CompatCreate) CoreMods.getAdapterForNode(node);
             if (adapter == null) return false;
 
             int bx = x + w - 212;
             if (isInside(mx, my, bx, y + 5, 54, 16)) {
-                ApiCatalogAddon heater = new CompatCreate.HeaterAddon("create:blaze_burner_heated", "gui.gtcalcboard.addon.create_heater", "gui.gtcalcboard.addon.create_heater_desc", ResourceLocation.tryParse("create:blaze_burner"), 1);
+                CoreCatalogAddon heater = new CompatCreate.HeaterAddon("create:blaze_burner_heated", "gui.gtcalcboard.addon.create_heater", "gui.gtcalcboard.addon.create_heater_desc", ResourceLocation.tryParse("create:blaze_burner"), 1);
                 if (adapter.canInstallAddon(node, heater)) {
                     adapter.onAddonInstalled(node, heater);
                     triggerUpdate(parent);
@@ -672,7 +672,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             }
             bx += 58;
             if (isInside(mx, my, bx, y + 5, 52, 16)) {
-                ApiCatalogAddon superheated = new CompatCreate.HeaterAddon("create:blaze_burner_superheated", "gui.gtcalcboard.addon.create_superheated_heater", "gui.gtcalcboard.addon.create_superheated_heater_desc", ResourceLocation.tryParse("create:blaze_burner"), 2);
+                CoreCatalogAddon superheated = new CompatCreate.HeaterAddon("create:blaze_burner_superheated", "gui.gtcalcboard.addon.create_superheated_heater", "gui.gtcalcboard.addon.create_superheated_heater_desc", ResourceLocation.tryParse("create:blaze_burner"), 2);
                 if (adapter.canInstallAddon(node, superheated)) {
                     adapter.onAddonInstalled(node, superheated);
                     triggerUpdate(parent);
@@ -681,7 +681,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             }
             bx += 56;
             if (isInside(mx, my, bx, y + 5, 26, 16) && !node.getAddons().isEmpty()) {
-                ApiCatalogAddon removed = node.getAddons().remove(node.getAddons().size() - 1);
+                CoreCatalogAddon removed = node.getAddons().remove(node.getAddons().size() - 1);
                 adapter.onAddonRemoved(node, removed);
                 triggerUpdate(parent);
                 return true;

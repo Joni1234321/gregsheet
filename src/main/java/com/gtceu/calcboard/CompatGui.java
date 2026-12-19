@@ -57,10 +57,10 @@ public final class CompatGui {
         return HANDLERS.getOrDefault(modId, FALLBACK_HANDLER);
     }
 
-    public static Handler getHandlerForNode(ApiModelNode node) {
+    public static Handler getHandlerForNode(CoreModelNode node) {
         if (node == null) return FALLBACK_HANDLER;
 
-        var adapter = ApiMods.getAdapterForNode(node);
+        var adapter = CoreMods.getAdapterForNode(node);
         if (adapter != null) {
             Handler handler = HANDLERS.get(adapter.getModId());
             if (handler != null) return handler;
@@ -93,14 +93,14 @@ public final class CompatGui {
         /**
          * Precomputes Row 2 control buttons for caching in ClientRenderCard.TextCache.
          */
-        default void populateRow2Buttons(ClientGuiNode widget, Font font, ApiModelNode node, int cardW, boolean isOperational, List<ClientRenderCard.TextCache.Row2Button> buttons) {}
+        default void populateRow2Buttons(ClientGuiCard widget, Font font, CoreModelNode node, int cardW, boolean isOperational, List<ClientRenderCard.TextCache.Row2Button> buttons) {}
 
         /**
          * Renders row 2 machine controls (tiers, speeds, overclock modes, generator badges, parallel buttons).
          */
-        void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing);
+        void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing);
 
-        default void renderCardControls(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+        default void renderCardControls(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
             List<ClientRenderCard.TextCache.Row2Button> buttons = (widget != null && widget.getTextCache() != null)
                     ? widget.getTextCache().getRow2Buttons()
                     : null;
@@ -118,19 +118,19 @@ public final class CompatGui {
         /**
          * Handles clicking on row 2 controls for this node.
          */
-        boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button);
+        boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button);
 
         /**
          * Handles mouse wheel scrolling on row 2 controls for this node.
          */
-        default boolean handleControlScroll(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, double delta) {
+        default boolean handleControlScroll(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, double delta) {
             return false;
         }
 
         /**
          * Renders Section 1 (Top Header / Machine Base Settings) inside ClientDialogMachine.
          */
-        default void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int dialogW,
+        default void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
                                         int mouseX, int mouseY, float partialTicks,
                                         EditBox parallelBox, ClientGuiScreen parent) {
             renderDialogHeader(graphics, font, node, x, y, dialogW, mouseX, mouseY, partialTicks, parallelBox, parent);
@@ -139,14 +139,14 @@ public final class CompatGui {
         /**
          * Renders Section 1 (Top Header / Machine Base Settings) inside ClientDialogMachine (legacy fallback).
          */
-        default void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int dialogW,
+        default void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
                                         int mouseX, int mouseY, float partialTicks,
                                         EditBox parallelBox, ClientGuiScreen parent) {}
 
         /**
          * Handles clicks on Section 1 controls inside ClientDialogMachine.
          */
-        default boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+        default boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                 double mouseX, double mouseY, int button,
                                                 EditBox parallelBox, ClientGuiScreen parent) {
             return false;
@@ -155,7 +155,7 @@ public final class CompatGui {
         /**
          * Handles mouse drag on Section 1 header inside ClientDialogMachine.
          */
-        default boolean handleDialogHeaderDrag(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+        default boolean handleDialogHeaderDrag(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                double mouseX, double mouseY, int button, double dragX, double dragY) {
             return false;
         }
@@ -163,7 +163,7 @@ public final class CompatGui {
         /**
          * Handles mouse release on Section 1 header inside ClientDialogMachine.
          */
-        default boolean handleDialogHeaderRelease(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+        default boolean handleDialogHeaderRelease(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                   double mouseX, double mouseY, int button,
                                                   EditBox parallelBox, ClientGuiScreen parent) {
             return false;
@@ -172,7 +172,7 @@ public final class CompatGui {
         /**
          * Handles mouse wheel scroll on Section 1 header inside ClientDialogMachine.
          */
-        default boolean handleDialogHeaderScroll(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+        default boolean handleDialogHeaderScroll(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                  double mouseX, double mouseY, double delta) {
             return false;
         }
@@ -180,33 +180,33 @@ public final class CompatGui {
         /**
          * Checks if the primary tier / speed selector button on row 2 is hovered.
          */
-        default boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+        default boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
             return false;
         }
 
-        default boolean isTierOrSpeedControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        default boolean isTierOrSpeedControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             return isTierOrSpeedControlHovered(node, mouseX, mouseY);
         }
 
         /**
          * Checks if the secondary mode button (e.g. Overclock Mode STD/PERF) is hovered.
          */
-        default boolean isSecondaryControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+        default boolean isSecondaryControlHovered(CoreModelNode node, double mouseX, double mouseY) {
             return false;
         }
 
-        default boolean isSecondaryControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        default boolean isSecondaryControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             return isSecondaryControlHovered(node, mouseX, mouseY);
         }
 
         /**
          * Checks if the machine configuration / parallel button on row 2 is hovered.
          */
-        default boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
+        default boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
             return false;
         }
 
-        default boolean isMachineConfigHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        default boolean isMachineConfigHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             return isMachineConfigHovered(node, mouseX, mouseY);
         }
     }
@@ -223,13 +223,13 @@ public final class CompatGui {
         }
 
         @Override
-        public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+        public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
             renderCardControls(null, graphics, font, node, x, row2Y, cardW, mouseX, mouseY, isGlowing);
         }
 
         @Override
-        public void populateRow2Buttons(ClientGuiNode widget, Font font, ApiModelNode node, int cardW, boolean isOperational, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
-            if (node.getEnergyType() == ApiModelTypes.Energy.NONE) {
+        public void populateRow2Buttons(ClientGuiCard widget, Font font, CoreModelNode node, int cardW, boolean isOperational, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
+            if (node.getEnergyType() == CoreModelTypes.Energy.NONE) {
                 String bannerText = "~ " + Component.translatable("gui.gtcalcboard.energy_passive_banner").getString();
                 int bannerW = cardW - 12;
                 int textW = font.width(bannerText);
@@ -237,7 +237,7 @@ public final class CompatGui {
                 return;
             }
 
-            ApiModelTypes.Voltage tier = node.getTargetTier();
+            CoreModelTypes.Voltage tier = node.getTargetTier();
             String tierName = tier != null ? tier.getName() : "LV";
             int tierTextW = font.width(tierName);
             int tierBtnW = 32;
@@ -245,9 +245,9 @@ public final class CompatGui {
             buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(6, tierBtnW, tierName, tierTextW, tierColor, false, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.TIER, null));
 
             int nextRelX = 6 + tierBtnW + 4;
-            ApiModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : (node != null ? node.getParentGraph() : null);
-            List<com.gtceu.calcboard.ApiModelProps.Badge> badges = com.gtceu.calcboard.ApiModelProps.Badges.getBadgesForNode(node, graph);
-            for (com.gtceu.calcboard.ApiModelProps.Badge badge : badges) {
+            CoreModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : (node != null ? node.getParentGraph() : null);
+            List<com.gtceu.calcboard.CoreModelProps.Badge> badges = com.gtceu.calcboard.CoreModelProps.Badges.getBadgesForNode(node, graph);
+            for (com.gtceu.calcboard.CoreModelProps.Badge badge : badges) {
                 int textW = font.width(badge.text());
                 int badgeW = textW + 8;
                 if (nextRelX + badgeW > cardW - 46) break;
@@ -271,9 +271,9 @@ public final class CompatGui {
                 int parCol = !node.getAddons().isEmpty() ? 0xFF55FFFF : 0xFF58D3FF;
                 buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(nextRelX, parW, dynamoPar, parTextW, parCol, false, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.CONFIG, null));
             } else {
-                String ocKey = node.getOverclockMode() == ApiModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
+                String ocKey = node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
                 String ocText = Component.translatable(ocKey).getString();
-                int ocColor = node.getOverclockMode() == ApiModelTypes.Overclock.PERFECT ? 0xFF55FF55 : 0xFFAAAAAA;
+                int ocColor = node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT ? 0xFF55FF55 : 0xFFAAAAAA;
                 int ocTextW = font.width(ocText);
                 int ocW = Math.max(50, ocTextW + 6);
                 buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(nextRelX, ocW, ocText, ocTextW, ocColor, false, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.OC, null));
@@ -291,18 +291,18 @@ public final class CompatGui {
         }
 
         @Override
-        public void renderCardControls(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+        public void renderCardControls(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
             Handler.super.renderCardControls(widget, graphics, font, node, x, row2Y, cardW, mouseX, mouseY, isGlowing);
         }
 
         @Override
-        public boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
             if (node == null) return false;
             int x = (int) node.getPosX();
             int y = (int) node.getPosY();
             int ctrlY = y + 20 + 6;
             int row2Y = ctrlY + 18;
-            if (node.getEnergyType() == ApiModelTypes.Energy.NONE) {
+            if (node.getEnergyType() == CoreModelTypes.Energy.NONE) {
                 int cardW = node.getCardWidth();
                 return mouseX >= x + 6 && mouseX <= x + cardW - 6 && mouseY >= row2Y && mouseY <= row2Y + 14;
             }
@@ -310,10 +310,10 @@ public final class CompatGui {
             return mouseX >= x + 6 && mouseX <= x + 6 + btnW && mouseY >= row2Y && mouseY <= row2Y + 14;
         }
 
-        private static int computeTierButtonWidth(ApiModelNode node) {
-            var adapter = ApiMods.getAdapterForNode(node);
+        private static int computeTierButtonWidth(CoreModelNode node) {
+            var adapter = CoreMods.getAdapterForNode(node);
             if (node.isLiquidBoilerRecipe() || (adapter != null && adapter.isBoilerRecipe(node))) {
-                ApiModelTypes.BoilerTier bTier = ApiModelTypes.BoilerTier.getBoilerTier(node);
+                CoreModelTypes.BoilerTier bTier = CoreModelTypes.BoilerTier.getBoilerTier(node);
                 return Math.max(54, safeFontWidth(bTier.getDisplayName(), 46) + 8);
             }
             if (node.getSteamMode() != null && node.getSteamMode().isSteam()) {
@@ -321,21 +321,21 @@ public final class CompatGui {
                 String steamText = prefix + node.getSteamMode().getDisplayName();
                 return Math.max(48, safeFontWidth(steamText, 40) + 8);
             }
-            ApiModelTypes.Voltage tier = node.getTargetTier();
+            CoreModelTypes.Voltage tier = node.getTargetTier();
             String tierText = (tier != null ? tier.getName() : "LV");
             if (node.isMultiblock()) tierText = "▦ " + tierText;
             return Math.max(32, safeFontWidth(tierText, 24) + 8);
         }
 
-        private static int computePostTierStartX(ApiModelNode node, int x) {
+        private static int computePostTierStartX(CoreModelNode node, int x) {
             return x + 6 + computeTierButtonWidth(node) + 4;
         }
 
-        private static int computePostBadgeStartX(ApiModelNode node, ApiModelGraph graph, int x) {
+        private static int computePostBadgeStartX(CoreModelNode node, CoreModelGraph graph, int x) {
             int nextCtrlX = computePostTierStartX(node, x);
-            ApiModelGraph effectiveGraph = graph != null ? graph : (node != null ? node.getParentGraph() : null);
-            List<com.gtceu.calcboard.ApiModelProps.Badge> badges = com.gtceu.calcboard.ApiModelProps.Badges.getBadgesForNode(node, effectiveGraph);
-            for (com.gtceu.calcboard.ApiModelProps.Badge badge : badges) {
+            CoreModelGraph effectiveGraph = graph != null ? graph : (node != null ? node.getParentGraph() : null);
+            List<com.gtceu.calcboard.CoreModelProps.Badge> badges = com.gtceu.calcboard.CoreModelProps.Badges.getBadgesForNode(node, effectiveGraph);
+            for (com.gtceu.calcboard.CoreModelProps.Badge badge : badges) {
                 int badgeW = safeFontWidth(badge.text(), 30) + 8;
                 if (nextCtrlX + badgeW > x + node.getCardWidth() - 46) break;
                 nextCtrlX += badgeW + 3;
@@ -344,7 +344,7 @@ public final class CompatGui {
         }
 
         @Override
-        public boolean isTierOrSpeedControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isTierOrSpeedControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             if (node == null) return false;
             if (hasCachedButtons(widget)) {
                 return isCachedButtonHovered(widget, node, mouseX, mouseY,
@@ -355,14 +355,14 @@ public final class CompatGui {
         }
 
         @Override
-        public boolean isSecondaryControlHovered(ApiModelNode node, double mouseX, double mouseY) {
-            if (node == null || node.getEnergyType() == ApiModelTypes.Energy.NONE || node.isGenerator() || node.isFusion() || node.getEnergyType() == ApiModelTypes.Energy.HEAT_OR_SELF || (node.getSteamMode() != null && node.getSteamMode().isSteam())) return false;
+        public boolean isSecondaryControlHovered(CoreModelNode node, double mouseX, double mouseY) {
+            if (node == null || node.getEnergyType() == CoreModelTypes.Energy.NONE || node.isGenerator() || node.isFusion() || node.getEnergyType() == CoreModelTypes.Energy.HEAT_OR_SELF || (node.getSteamMode() != null && node.getSteamMode().isSteam())) return false;
             int x = (int) node.getPosX();
             int y = (int) node.getPosY();
             int ctrlY = y + 20 + 6;
             int row2Y = ctrlY + 18;
             int ocX = computePostBadgeStartX(node, null, x);
-            String ocKey = node.getOverclockMode() == ApiModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
+            String ocKey = node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
             String ocText = Component.translatable(ocKey).getString();
             int ocW = Math.max(50, safeFontWidth(ocText, 44) + 6);
             if (ocX + ocW > x + node.getCardWidth() - 46) return false;
@@ -370,7 +370,7 @@ public final class CompatGui {
         }
 
         @Override
-        public boolean isSecondaryControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isSecondaryControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             if (node == null) return false;
             if (hasCachedButtons(widget)) {
                 return isCachedButtonHovered(widget, node, mouseX, mouseY,
@@ -380,8 +380,8 @@ public final class CompatGui {
         }
 
         @Override
-        public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
-            if (node == null || node.getEnergyType() == ApiModelTypes.Energy.NONE) return false;
+        public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
+            if (node == null || node.getEnergyType() == CoreModelTypes.Energy.NONE) return false;
             int x = (int) node.getPosX();
             int y = (int) node.getPosY();
             int ctrlY = y + 20 + 6;
@@ -391,7 +391,7 @@ public final class CompatGui {
             return mouseX >= configStartX && mouseX <= x + node.getCardWidth() - 6 && mouseY >= row2Y && mouseY <= row2Y + 14;
         }
 
-        private static int computeConfigStartX(ApiModelNode node, int x, int postBadgeX) {
+        private static int computeConfigStartX(CoreModelNode node, int x, int postBadgeX) {
             int maxMidEndX = x + node.getCardWidth() - 46;
             if (node.isGenerator()) {
                 if (node.isFusion()) return postBadgeX;
@@ -400,17 +400,17 @@ public final class CompatGui {
                 return (postBadgeX + genW <= maxMidEndX) ? postBadgeX + genW + 3 : postBadgeX;
             }
             boolean isSteam = node.getSteamMode() != null && node.getSteamMode().isSteam();
-            if (node.isFusion() || node.getEnergyType() == ApiModelTypes.Energy.HEAT_OR_SELF || isSteam) {
+            if (node.isFusion() || node.getEnergyType() == CoreModelTypes.Energy.HEAT_OR_SELF || isSteam) {
                 return postBadgeX;
             }
-            String ocKey = node.getOverclockMode() == ApiModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
+            String ocKey = node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
             String ocText = Component.translatable(ocKey).getString();
             int ocW = Math.max(50, safeFontWidth(ocText, 44) + 6);
             return (postBadgeX + ocW <= maxMidEndX) ? postBadgeX + ocW + 3 : postBadgeX;
         }
 
         @Override
-        public boolean isMachineConfigHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isMachineConfigHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             if (node == null) return false;
             if (hasCachedButtons(widget)) {
                 return isCachedButtonHovered(widget, node, mouseX, mouseY,
@@ -419,11 +419,11 @@ public final class CompatGui {
             return isMachineConfigHovered(node, mouseX, mouseY);
         }
 
-        private static boolean hasCachedButtons(ClientGuiNode widget) {
+        private static boolean hasCachedButtons(ClientGuiCard widget) {
             return widget != null && widget.getTextCache() != null && !widget.getTextCache().getRow2Buttons().isEmpty();
         }
 
-        private static boolean isCachedButtonHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY,
+        private static boolean isCachedButtonHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY,
                                                      java.util.function.Predicate<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> filter) {
             int x = (int) node.getPosX();
             int row2Y = (int) node.getPosY() + 20 + 6 + 18;
@@ -438,7 +438,7 @@ public final class CompatGui {
         }
 
         @Override
-        public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+        public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
             if (node == null) return false;
             if (isBadgeHovered(widget, node, mouseX, mouseY)) {
                 return handleHoveredBadgeClick(widget, node, mouseX, mouseY);
@@ -446,10 +446,10 @@ public final class CompatGui {
 
             if (isTierOrSpeedControlHovered(widget, node, mouseX, mouseY)) {
                 widget.commitCountEdit();
-                var adapter = ApiMods.getAdapterForNode(node);
+                var adapter = CoreMods.getAdapterForNode(node);
                 if (node.isMultiblock() && !node.isGenerator() && !node.isTurbine() && adapter != null && adapter.supportsAddons(node)) {
                     if (widget.getParent() != null) {
-                        widget.getParent().openMachineConfigDialog(node, ApiCatalogAddon.Category.ENERGY_HATCH);
+                        widget.getParent().openMachineConfigDialog(node, CoreCatalogAddon.Category.ENERGY_HATCH);
                     }
                     return true;
                 }
@@ -459,11 +459,11 @@ public final class CompatGui {
 
             if (isSecondaryControlHovered(widget, node, mouseX, mouseY)) {
                 widget.commitCountEdit();
-                ApiModelTypes.Overclock oldOc = node.getOverclockMode();
-                ApiModelTypes.Overclock newOc = (oldOc == ApiModelTypes.Overclock.STANDARD) ? ApiModelTypes.Overclock.PERFECT : ApiModelTypes.Overclock.STANDARD;
+                CoreModelTypes.Overclock oldOc = node.getOverclockMode();
+                CoreModelTypes.Overclock newOc = (oldOc == CoreModelTypes.Overclock.STANDARD) ? CoreModelTypes.Overclock.PERFECT : CoreModelTypes.Overclock.STANDARD;
                 node.setOverclockMode(newOc);
                 if (widget.getParent() != null) {
-                    widget.getParent().recordCommand(ApiHistoryCommands.ModifyProperty.overclockMode(node.getId(), oldOc, newOc));
+                    widget.getParent().recordCommand(CoreHistoryCommands.ModifyProperty.overclockMode(node.getId(), oldOc, newOc));
                     var frame = widget.getParent().getGraph().findFrameEnclosingNode(node);
                     if (frame != null && frame.isSharedMachineFrame()) {
                         frame.syncHardwareConfig(node, widget.getParent().getGraph());
@@ -486,7 +486,7 @@ public final class CompatGui {
             return false;
         }
 
-        private boolean isBadgeHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        private boolean isBadgeHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             if (hasCachedButtons(widget)) {
                 return isCachedButtonHovered(widget, node, mouseX, mouseY,
                         btn -> btn.role() == com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.BADGE);
@@ -494,7 +494,7 @@ public final class CompatGui {
             return findHoveredUncachedBadge(widget, node, mouseX, mouseY) != null;
         }
 
-        private boolean handleHoveredBadgeClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        private boolean handleHoveredBadgeClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             if (hasCachedButtons(widget)) {
                 int x = (int) node.getPosX();
                 int row2Y = (int) node.getPosY() + 20 + 6 + 18;
@@ -507,18 +507,18 @@ public final class CompatGui {
                 }
                 return false;
             }
-            com.gtceu.calcboard.ApiModelProps.Badge badge = findHoveredUncachedBadge(widget, node, mouseX, mouseY);
+            com.gtceu.calcboard.CoreModelProps.Badge badge = findHoveredUncachedBadge(widget, node, mouseX, mouseY);
             return badge != null && triggerBadgeClick(widget, badge);
         }
 
-        private com.gtceu.calcboard.ApiModelProps.Badge findHoveredUncachedBadge(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        private com.gtceu.calcboard.CoreModelProps.Badge findHoveredUncachedBadge(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             int x = (int) node.getPosX();
             int row2Y = (int) node.getPosY() + 20 + 6 + 18;
             if (mouseY < row2Y || mouseY > row2Y + 14) return null;
             int nextCtrlX = computePostTierStartX(node, x);
-            ApiModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : node.getParentGraph();
-            List<com.gtceu.calcboard.ApiModelProps.Badge> badges = com.gtceu.calcboard.ApiModelProps.Badges.getBadgesForNode(node, graph);
-            for (com.gtceu.calcboard.ApiModelProps.Badge badge : badges) {
+            CoreModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : node.getParentGraph();
+            List<com.gtceu.calcboard.CoreModelProps.Badge> badges = com.gtceu.calcboard.CoreModelProps.Badges.getBadgesForNode(node, graph);
+            for (com.gtceu.calcboard.CoreModelProps.Badge badge : badges) {
                 int badgeW = safeFontWidth(badge.text(), 30) + 8;
                 if (nextCtrlX + badgeW > x + node.getCardWidth() - 46) break;
                 if (mouseX >= nextCtrlX && mouseX <= nextCtrlX + badgeW) {
@@ -529,7 +529,7 @@ public final class CompatGui {
             return null;
         }
 
-        private boolean triggerBadgeClick(ClientGuiNode widget, com.gtceu.calcboard.ApiModelProps.Badge badge) {
+        private boolean triggerBadgeClick(ClientGuiCard widget, com.gtceu.calcboard.CoreModelProps.Badge badge) {
             if (badge.onClick() == null) return false;
             widget.commitCountEdit();
             badge.onClick().run();
@@ -541,7 +541,7 @@ public final class CompatGui {
             return true;
         }
 
-        private void notifyWidgetParentUpdated(ClientGuiNode widget) {
+        private void notifyWidgetParentUpdated(ClientGuiCard widget) {
             if (widget.getParent() == null) return;
             if (widget.getNode() != null && widget.getNode().isBaseNode() && widget.getParent().getGraph() != null) {
                 widget.getParent().getGraph().setBaseNode(widget.getNode());
@@ -551,7 +551,7 @@ public final class CompatGui {
         }
 
         @Override
-        public boolean handleControlScroll(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, double delta) {
+        public boolean handleControlScroll(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, double delta) {
             if (isTierOrSpeedControlHovered(widget, node, mouseX, mouseY)) {
                 widget.commitCountEdit();
                 return widget.changeTier(delta > 0 ? 1 : -1);
@@ -560,10 +560,10 @@ public final class CompatGui {
         }
 
         @Override
-        public void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int dialogW,
+        public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
                                        int mouseX, int mouseY, float partialTicks,
                                        EditBox parallelBox, ClientGuiScreen parent) {
-            var adapter = ApiMods.getAdapterForNode(node);
+            var adapter = CoreMods.getAdapterForNode(node);
             if (!node.isMultiblock() && (adapter == null || !adapter.supportsAddons(node))) {
                 graphics.drawString(font, "§b" + Component.translatable("gui.gtcalcboard.config.singleblock_parallel_fixed").getString(), x + 10, y + 32, 0xFFFFFFFF, false);
                 graphics.drawString(font, "§8" + Component.translatable("gui.gtcalcboard.config.singleblock_parallel_desc").getString(), x + 10, y + 48, 0xFF888888, false);
@@ -601,10 +601,10 @@ public final class CompatGui {
         }
 
         @Override
-        public boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+        public boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                double mouseX, double mouseY, int button,
                                                EditBox parallelBox, ClientGuiScreen parent) {
-            var adapter = ApiMods.getAdapterForNode(node);
+            var adapter = CoreMods.getAdapterForNode(node);
             if (!node.isMultiblock() && (adapter == null || !adapter.supportsAddons(node))) {
                 return false;
             }
@@ -654,7 +654,7 @@ public final class CompatGui {
                 + "  \"com.gtceu.calcboard.ClientGuiScreen\": {\n"
                 + "    \"ignore\": true\n"
                 + "  },\n"
-                + "  \"com.gtceu.calcboard.IntegrationEmiMenu\": {\n"
+                + "  \"com.gtceu.calcboard.ViewerEmiMenu\": {\n"
                 + "    \"ignore\": true\n"
                 + "  }\n"
                 + "}\n";
@@ -732,25 +732,25 @@ public final class CompatGui {
         }
 
         @Override
-        public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+        public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
             String bannerText = "~ " + Component.translatable("gui.gtcalcboard.energy_passive_banner").getString();
             int bannerW = cardW - 12;
             ClientRenderCard.drawBtn(graphics, font, bannerText, x + 6, row2Y, bannerW, 14, mouseX, mouseY, 0xFF88D49E, false, false);
         }
 
         @Override
-        public boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
             if (node == null || node.isModule()) return false;
             int x = (int) node.getPosX();
             int y = (int) node.getPosY();
-            int ctrlY = y + ClientGuiNode.HEADER_HEIGHT + 6;
+            int ctrlY = y + ClientGuiCard.HEADER_HEIGHT + 6;
             int row2Y = ctrlY + 18;
             int cardW = node.getCardWidth();
             return mouseX >= x + 6 && mouseX <= x + cardW - 6 && mouseY >= row2Y && mouseY <= row2Y + 14;
         }
 
         @Override
-        public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+        public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
             if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
                 return widget.changeTier(button == 1 ? -1 : 1);
             }
@@ -758,14 +758,14 @@ public final class CompatGui {
         }
 
         @Override
-        public void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int dialogW,
+        public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int dialogW,
                                        int mouseX, int mouseY, float partialTicks, EditBox parallelBox, ClientGuiScreen parent) {
             graphics.drawString(font, "§b" + Component.translatable("gui.gtcalcboard.config.singleblock_parallel_fixed").getString(), x + 10, y + 32, 0xFFFFFFFF, false);
             graphics.drawString(font, "§8" + Component.translatable("gui.gtcalcboard.config.singleblock_parallel_desc").getString(), x + 10, y + 48, 0xFF888888, false);
         }
 
         @Override
-        public boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+        public boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                double mouseX, double mouseY, int button, EditBox parallelBox, ClientGuiScreen parent) {
             return false;
         }

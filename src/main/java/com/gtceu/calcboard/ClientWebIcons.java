@@ -221,19 +221,19 @@ public final class ClientWebIcons {
             return INSTANCE;
         }
 
-        public void enqueue(ApiModelGraph graph) {
+        public void enqueue(CoreModelGraph graph) {
             if (graph == null || !ClientWeb.getInstance().isRunning()) return;
-            for (ApiModelNode node : graph.getNodes()) enqueue(node);
+            for (CoreModelNode node : graph.getNodes()) enqueue(node);
         }
 
-        public void enqueue(ApiModelNode node) {
+        public void enqueue(CoreModelNode node) {
             if (node == null || !ClientWeb.getInstance().isRunning()) return;
             enqueue(ClientWebJson.machineId(node), false);
-            for (ApiModelRecipe.Stack stack : node.getInputs()) enqueue(stack);
-            for (ApiModelRecipe.Stack stack : node.getOutputs()) enqueue(stack);
+            for (CoreModelRecipe.Stack stack : node.getInputs()) enqueue(stack);
+            for (CoreModelRecipe.Stack stack : node.getOutputs()) enqueue(stack);
         }
 
-        private void enqueue(ApiModelRecipe.Stack stack) {
+        private void enqueue(CoreModelRecipe.Stack stack) {
             if (stack != null && stack.getId() != null) enqueue(stack.getId().toString(), stack.isFluid());
         }
 

@@ -19,8 +19,8 @@ class GaussJordanEliminatorTest {
         };
         double[] b = {5.0, 5.0};
 
-        ApiSolverLinear.GaussJordan.Solution sol = ApiSolverLinear.GaussJordan.solve(a, b);
-        assertEquals(ApiSolverLinear.GaussJordan.ResultStatus.SOLVED, sol.status());
+        CoreSolverLinear.GaussJordan.Solution sol = CoreSolverLinear.GaussJordan.solve(a, b);
+        assertEquals(CoreSolverLinear.GaussJordan.ResultStatus.SOLVED, sol.status());
         assertNotNull(sol.values());
         assertEquals(2.0, sol.values()[0], 1e-6);
         assertEquals(1.0, sol.values()[1], 1e-6);
@@ -43,8 +43,8 @@ class GaussJordanEliminatorTest {
         };
         double[] b = {2.0, 0.0, 0.0};
 
-        ApiSolverLinear.GaussJordan.Solution sol = ApiSolverLinear.GaussJordan.solve(a, b);
-        assertEquals(ApiSolverLinear.GaussJordan.ResultStatus.SOLVED, sol.status());
+        CoreSolverLinear.GaussJordan.Solution sol = CoreSolverLinear.GaussJordan.solve(a, b);
+        assertEquals(CoreSolverLinear.GaussJordan.ResultStatus.SOLVED, sol.status());
         assertEquals(2.0, sol.values()[0], 1e-6);
         assertEquals(4.0, sol.values()[1], 1e-6);
         assertEquals(2.0, sol.values()[2], 1e-6);
@@ -61,8 +61,8 @@ class GaussJordanEliminatorTest {
         };
         double[] b = {2.0, 5.0};
 
-        ApiSolverLinear.GaussJordan.Solution sol = ApiSolverLinear.GaussJordan.solve(a, b);
-        assertEquals(ApiSolverLinear.GaussJordan.ResultStatus.INFEASIBLE, sol.status());
+        CoreSolverLinear.GaussJordan.Solution sol = CoreSolverLinear.GaussJordan.solve(a, b);
+        assertEquals(CoreSolverLinear.GaussJordan.ResultStatus.INFEASIBLE, sol.status());
     }
 
     @Test
@@ -77,7 +77,7 @@ class GaussJordanEliminatorTest {
         };
         double[] b = {10.0, 15.0};
 
-        ApiSolverLinear.GaussJordan.Solution sol = ApiSolverLinear.GaussJordan.solve(a, b);
-        assertEquals(ApiSolverLinear.GaussJordan.ResultStatus.UNDER_DETERMINED, sol.status());
+        CoreSolverLinear.GaussJordan.Solution sol = CoreSolverLinear.GaussJordan.solve(a, b);
+        assertEquals(CoreSolverLinear.GaussJordan.ResultStatus.UNDER_DETERMINED, sol.status());
     }
 }

@@ -18,7 +18,7 @@ public final class ClientGuiHotkeys {
     private ClientGuiHotkeys() {}
 
     public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, double lastMouseX, double lastMouseY) {
-        if (Integration.isAnySearchFocused()) return false;
+        if (Viewer.isAnySearchFocused()) return false;
         ClientGuiInput canvas = screen.getCanvasHandler();
         ClientGuiPages.Browser drawer = screen.getPageBrowserDrawer();
 
@@ -45,7 +45,7 @@ public final class ClientGuiHotkeys {
                 return true;
             }
             if (screen.getDialogManager().handleKeyPressed(keyCode, scanCode, modifiers)) return true;
-            ApiStoragePages.Page page = ApiStorage.getInstance().getActivePage();
+            CoreStoragePages.Page page = CoreStorage.getInstance().getActivePage();
             if (page != null && page.isModuleSubPage()) {
                 screen.returnToParentPage();
                 return true;
@@ -59,7 +59,7 @@ public final class ClientGuiHotkeys {
         if (screen.getDialogManager().handleKeyPressed(keyCode, scanCode, modifiers)) return true;
         if (screen.getFavoritesDockWidget().keyPressed(keyCode, scanCode, modifiers)) return true;
 
-        for (ClientGuiNode w : screen.getNodeWidgets()) {
+        for (ClientGuiCard w : screen.getNodeWidgets()) {
             if (w.isAnyEditorActive()) {
                 w.keyPressed(keyCode, scanCode, modifiers);
                 return true;
@@ -93,9 +93,9 @@ public final class ClientGuiHotkeys {
         }
 
         if (keyCode == GLFW.GLFW_KEY_G && noMods) {
-            boolean snap = !ApiStorage.getInstance().isGridSnapEnabled();
-            ApiStorage.getInstance().setGridSnapEnabled(snap);
-            ApiStorage.getInstance().saveForCurrentContext();
+            boolean snap = !CoreStorage.getInstance().isGridSnapEnabled();
+            CoreStorage.getInstance().setGridSnapEnabled(snap);
+            CoreStorage.getInstance().saveForCurrentContext();
             ClientGuiWidgets.Notice.show(Component.literal(snap ? "§a▦ " : "§7▦ ")
                     .append(Component.translatable("gui.gtcalcboard.toolbar.grid_snap"))
                     .append(": " + (snap ? "ON" : "OFF")));
@@ -128,7 +128,7 @@ public final class ClientGuiHotkeys {
             if (screen.getSummaryOverlay().keyPressed(keyCode, scanCode, modifiers)) return true;
             double canvasMouseX = screen.toCanvasX(lastMouseX);
             double canvasMouseY = screen.toCanvasY(lastMouseY);
-            List<ClientGuiNode> nodeWidgets = screen.getNodeWidgets();
+            List<ClientGuiCard> nodeWidgets = screen.getNodeWidgets();
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 if (handleHoveredRecipeLookup(nodeWidgets.get(i), canvasMouseX, canvasMouseY, keyCode)) return true;
             }
@@ -146,7 +146,7 @@ public final class ClientGuiHotkeys {
 
         // Parts list: Shift+B or M
         if ((keyCode == GLFW.GLFW_KEY_B && shiftBit) || (keyCode == GLFW.GLFW_KEY_M && !ctrlBit)) {
-            if (!ApiUtil.ModCompat.isBoMSupported()) return false;
+            if (!CoreUtil.ModCompat.isBoMSupported()) return false;
             ClientDialogParts parts = screen.getMultiblockBOMDialog();
             if (parts != null) {
                 if (parts.isVisible()) parts.close();
@@ -168,17 +168,17 @@ public final class ClientGuiHotkeys {
         // T cycles the time unit, Shift+T the fluid unit
         if (keyCode == GLFW.GLFW_KEY_T && !ctrlBit) {
             if (shiftBit) {
-                ApiModelTypes.FluidUnit next = ClientGuiFormat.getActiveFluidUnitMode().next();
+                CoreModelTypes.FluidUnit next = ClientGuiFormat.getActiveFluidUnitMode().next();
                 ClientGuiFormat.setActiveFluidUnitMode(next);
-                ApiStorage.getInstance().setFluidUnitMode(next);
-                ApiStorage.getInstance().saveForCurrentContext();
+                CoreStorage.getInstance().setFluidUnitMode(next);
+                CoreStorage.getInstance().saveForCurrentContext();
                 ClientGuiWidgets.Notice.show(Component.literal("§b~ ").append(Component.translatable(
                         "gui.gtcalcboard.toast.fluid_unit_changed", Component.translatable(next.getTranslationKey()).getString())));
             } else {
-                ApiModelTypes.RateUnit next = ClientGuiFormat.getActiveTimeUnit().next();
+                CoreModelTypes.RateUnit next = ClientGuiFormat.getActiveTimeUnit().next();
                 ClientGuiFormat.setActiveTimeUnit(next);
-                ApiStorage.getInstance().setTimeUnit(next);
-                ApiStorage.getInstance().saveForCurrentContext();
+                CoreStorage.getInstance().setTimeUnit(next);
+                CoreStorage.getInstance().saveForCurrentContext();
                 ClientGuiWidgets.Notice.show(Component.literal("§e⏱ ").append(Component.translatable(
                         "gui.gtcalcboard.toast.time_unit_changed", next.getSuffix(), Component.translatable(next.getTranslationKey()).getString())));
                 ClientTutorial.getInstance().onRateUnitToggled();
@@ -211,8 +211,8 @@ public final class ClientGuiHotkeys {
         if ((modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) != 0) return false;
         if (screen.isAnyModalOpen() || screen.getPageBrowserDrawer().isOpen() || screen.getPageTabBar().isEditing()) return false;
         if (screen.getSearchDialog() != null && screen.getSearchDialog().isVisible()) return false;
-        if (Integration.isAnySearchFocused()) return false;
-        for (ClientGuiNode w : screen.getNodeWidgets()) {
+        if (Viewer.isAnySearchFocused()) return false;
+        for (ClientGuiCard w : screen.getNodeWidgets()) {
             if (w.isAnyEditorActive()) return false;
         }
         return switch (keyCode) {
@@ -247,9 +247,9 @@ public final class ClientGuiHotkeys {
                 screen.createSharedMachineFrameFromSelection();
             }
             case GLFW.GLFW_KEY_F3 -> {
-                ApiStorage.getInstance().toggleDebugInfo();
-                ApiStorage.getInstance().saveForCurrentContext();
-                boolean enabled = ApiStorage.getInstance().isShowDebugInfo();
+                CoreStorage.getInstance().toggleDebugInfo();
+                CoreStorage.getInstance().saveForCurrentContext();
+                boolean enabled = CoreStorage.getInstance().isShowDebugInfo();
                 ClientGuiWidgets.Notice.show(Component.literal(enabled ? "§a⚙ " : "§7⚙ ").append(Component.translatable(
                         enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled")));
                 playClick();
@@ -290,11 +290,11 @@ public final class ClientGuiHotkeys {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
-    private static boolean handleHoveredRecipeLookup(ClientGuiNode widget, double canvasX, double canvasY, int keyCode) {
+    private static boolean handleHoveredRecipeLookup(ClientGuiCard widget, double canvasX, double canvasY, int keyCode) {
         if (!widget.isPointInside(canvasX, canvasY)) return false;
-        ApiModelRecipe.Stack hovered = widget.getHoveredIngredient(canvasX, canvasY);
+        CoreModelRecipe.Stack hovered = widget.getHoveredIngredient(canvasX, canvasY);
         if (hovered == null) return false;
-        var adapter = Integration.getActiveAdapter();
+        var adapter = Viewer.getActiveAdapter();
         if (adapter == null) return false;
         if (keyCode == GLFW.GLFW_KEY_R ? adapter.displayRecipes(hovered) : adapter.displayUses(hovered)) {
             ClientTutorial.getInstance().onRecipeLookup();
@@ -312,7 +312,7 @@ public final class ClientGuiHotkeys {
             if (tabs.isEditing()) return tabs.keyPressed(keyCode, scanCode, modifiers);
             if (screen.getPageBrowserDrawer().isOpen() && screen.getPageBrowserDrawer().keyPressed(keyCode, scanCode, modifiers)) return true;
             if (tabs.keyPressed(keyCode, scanCode, modifiers)) return true;
-            if (Integration.isAnySearchFocused()) return false;
+            if (Viewer.isAnySearchFocused()) return false;
             ClientTutorial tutorial = ClientTutorial.getInstance();
             if (tutorial.isActive() && tutorial.isStepActionCompleted()
                     && (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
@@ -328,8 +328,8 @@ public final class ClientGuiHotkeys {
             if (tabs.isEditing()) return tabs.charTyped(codePoint, modifiers);
             if (screen.getPageBrowserDrawer().isOpen() && screen.getPageBrowserDrawer().charTyped(codePoint, modifiers)) return true;
             if (tabs.charTyped(codePoint, modifiers)) return true;
-            if (Integration.isAnySearchFocused()) return false;
-            for (ClientGuiNode w : screen.getNodeWidgets()) {
+            if (Viewer.isAnySearchFocused()) return false;
+            for (ClientGuiCard w : screen.getNodeWidgets()) {
                 if (w.charTyped(codePoint, modifiers)) return true;
             }
             return false;

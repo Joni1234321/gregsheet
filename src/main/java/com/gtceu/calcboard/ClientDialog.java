@@ -230,7 +230,7 @@ public class ClientDialog {
         show(importFolderDialog, d -> d.open());
     }
 
-    public void openImportFolderDialog(ApiStorageBlueprints.FolderBundle pkg) {
+    public void openImportFolderDialog(CoreStorageBlueprints.FolderBundle pkg) {
         show(importFolderDialog, d -> d.open(pkg));
     }
 
@@ -242,7 +242,7 @@ public class ClientDialog {
         show(deletePageDialog, d -> d.openMultiple(pageIds));
     }
 
-    public void openJunctionSupplyDialog(ApiModelNode node) {
+    public void openJunctionSupplyDialog(CoreModelNode node) {
         if (node != null) show(junctionSupplyDialog, d -> d.open(node));
     }
 
@@ -258,11 +258,11 @@ public class ClientDialog {
         quickPageSwitcherDialog = show(quickPageSwitcherDialog, () -> new ClientDialogPages.QuickSwitcher(screen), ClientDialogPages.QuickSwitcher::open);
     }
 
-    public void openTemplateCloneDialog(ApiStoragePages.Page page) {
+    public void openTemplateCloneDialog(CoreStoragePages.Page page) {
         templateCloneDialog = show(templateCloneDialog, () -> new ClientDialogBlueprints.TemplateClone(screen), d -> d.open(page));
     }
 
-    public void openMachineSelectorDialog(ApiModelNode node) {
+    public void openMachineSelectorDialog(CoreModelNode node) {
         if (node == null) return;
         machineSelectorDialog = show(machineSelectorDialog, () -> new ClientDialogMachinePicker(screen), d -> d.open(node));
     }
@@ -271,39 +271,39 @@ public class ClientDialog {
         autoConnectDialog = show(autoConnectDialog, () -> new ClientDialogAutoConnectFilter(screen), ClientDialogAutoConnectFilter::open);
     }
 
-    public void openRecipeSwitchDialog(ApiModelNode node) {
+    public void openRecipeSwitchDialog(CoreModelNode node) {
         show(searchDialog, d -> d.openForSwitch(node));
     }
 
-    public void openSwapOreDialog(ApiSolverOres.OreSlot slot) {
+    public void openSwapOreDialog(CoreSolverOres.OreSlot slot) {
         show(swapOreDialog, d -> d.open(slot));
     }
 
-    public void openRecipeSearchForSharedFrame(ApiModelBox frame) {
+    public void openRecipeSearchForSharedFrame(CoreModelBox frame) {
         if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame));
     }
 
-    public void openRecipeSearchForSharedFrameWithWireContext(ApiModelBox frame, ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
+    public void openRecipeSearchForSharedFrameWithWireContext(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
         if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame, sourceNode, sourcePortIdx, sourceIsInput, sourceStack, shiftAutoRatio));
     }
 
-    public void openMachineConfigDialog(ApiModelNode node) {
+    public void openMachineConfigDialog(CoreModelNode node) {
         openMachineConfigDialog(node, null, null);
     }
 
-    public void openMachineConfigDialog(ApiModelNode node, ApiCatalogAddon.Category initialCategory) {
+    public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory) {
         openMachineConfigDialog(node, initialCategory, null);
     }
 
-    public void openMachineConfigDialog(ApiModelNode node, ApiCatalogAddon.Category initialCategory, Runnable onCloseCallback) {
+    public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory, Runnable onCloseCallback) {
         if (node == null) return;
         if (machineConfigDialog == null) {
             machineConfigDialog = new ClientDialogMachine(screen);
             trackModal(machineConfigDialog);
         }
         ClientTutorial.getInstance().onMachineConfigOpened();
-        ApiModelGraph graph = screen.getGraph();
-        ApiModelBox frame = graph != null ? graph.findFrameEnclosingNode(node) : null;
+        CoreModelGraph graph = screen.getGraph();
+        CoreModelBox frame = graph != null ? graph.findFrameEnclosingNode(node) : null;
         machineConfigDialog.open(node, initialCategory, () -> {
             if (frame != null && frame.isSharedMachineFrame()) frame.syncHardwareConfig(node, graph);
             screen.markSummaryDirty();
@@ -313,10 +313,10 @@ public class ClientDialog {
         push(machineConfigDialog);
     }
 
-    public void openSharedFrameConfigDialog(ApiModelBox frame) {
+    public void openSharedFrameConfigDialog(CoreModelBox frame) {
         if (frame == null) return;
-        ApiModelGraph graph = screen.getGraph();
-        ApiModelNode master = frame.getFirstOperationalNode(graph);
+        CoreModelGraph graph = screen.getGraph();
+        CoreModelNode master = frame.getFirstOperationalNode(graph);
         if (master != null) {
             openMachineConfigDialog(master, null, () -> {
                 frame.syncHardwareConfig(master, graph);
@@ -326,17 +326,17 @@ public class ClientDialog {
         }
     }
 
-    public void openFrameEditDialog(ApiModelBox frame) {
+    public void openFrameEditDialog(CoreModelBox frame) {
         if (frame == null) return;
         frameEditDialog = show(frameEditDialog, () -> new ClientDialogEdit.Box(screen), d -> d.open(frame));
     }
 
-    public void openNoteEditDialog(ApiModelBox.Note note) {
+    public void openNoteEditDialog(CoreModelBox.Note note) {
         if (note == null) return;
         noteEditDialog = show(noteEditDialog, () -> new ClientDialogEdit.Note(screen), d -> d.open(note));
     }
 
-    public void openTargetOutputRateDialog(ApiModelNode node, int outputIndex) {
+    public void openTargetOutputRateDialog(CoreModelNode node, int outputIndex) {
         if (node == null) return;
         targetOutputRateDialog = show(targetOutputRateDialog, () -> new ClientDialogEdit.TargetRate(screen), d -> d.open(node, outputIndex));
     }
@@ -345,16 +345,16 @@ public class ClientDialog {
         show(tutorialLauncherDialog, ClientTutorialUi.Launcher::open);
     }
 
-    public void openPageSettingsDialog(ApiStoragePages.Page page) {
+    public void openPageSettingsDialog(CoreStoragePages.Page page) {
         if (page == null) return;
         pageSettingsDialog = show(pageSettingsDialog, () -> new ClientDialogPages.Settings(screen), d -> d.open(page));
     }
 
-    public void openBatchRunCalculator(ApiModelRecipe.Stack preselected, boolean isInput) {
+    public void openBatchRunCalculator(CoreModelRecipe.Stack preselected, boolean isInput) {
         batchRunDialog = show(batchRunDialog, () -> new ClientDialogBatchRun(screen), d -> d.open(preselected, isInput));
     }
 
-    public void openCrossPageSourceSearchDialog(ApiModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
+    public void openCrossPageSourceSearchDialog(CoreModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
         crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, () -> new ClientDialogPages.SourceSearch(screen), d -> d.open(consumerNode, initialPageId, initialNodeId, onSelect));
     }
 

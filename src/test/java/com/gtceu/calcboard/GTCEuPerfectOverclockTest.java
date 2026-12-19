@@ -20,19 +20,19 @@ public class GTCEuPerfectOverclockTest {
 
     @BeforeEach
     public void setup() {
-        ApiUtil.ModCompat.setTestOverride("start_core", false);
-        ApiUtil.ModCompat.setTestOverride("start", false);
+        CoreUtil.ModCompat.setTestOverride("start_core", false);
+        CoreUtil.ModCompat.setTestOverride("start", false);
         CompatGregtechHardware.CoilModifiers.clearCache();
-        ApiCatalogMultiblocks.reinitialize();
+        CoreCatalogMultiblocks.reinitialize();
         TestMultiblockFixtures.initTestEnvironmentDefaults();
         adapter = new CompatGregtech();
     }
 
     @AfterEach
     public void tearDown() {
-        ApiUtil.ModCompat.clearTestOverrides();
+        CoreUtil.ModCompat.clearTestOverrides();
         CompatGregtechHardware.CoilModifiers.clearCache();
-        ApiCatalogMultiblocks.reinitialize();
+        CoreCatalogMultiblocks.reinitialize();
     }
 
     @Test
@@ -58,9 +58,9 @@ public class GTCEuPerfectOverclockTest {
     @Test
     @DisplayName("LCR is recognized as perfect overclock in baseline GTCEu")
     public void testBaselineLcrIsPerfectOverclockMachine() {
-        Assertions.assertTrue(ApiCatalogMultiblocks.isPerfectOverclockMachine(LCR_ID));
+        Assertions.assertTrue(CoreCatalogMultiblocks.isPerfectOverclockMachine(LCR_ID));
         Assertions.assertTrue(adapter.hasNativePerfectOverclock(LCR_ID));
-        Assertions.assertFalse(ApiCatalogMultiblocks.isPerfectOverclockMachine(EBF_ID));
+        Assertions.assertFalse(CoreCatalogMultiblocks.isPerfectOverclockMachine(EBF_ID));
         Assertions.assertFalse(adapter.hasNativePerfectOverclock(EBF_ID));
     }
 
@@ -68,20 +68,20 @@ public class GTCEuPerfectOverclockTest {
     @DisplayName("In Star Technology, LCR is a coil reactor and NOT a POC machine")
     public void testStarTLcrIsNotPerfectOverclockMachine() {
         try {
-            ApiUtil.ModCompat.setTestOverride("start_core", true);
+            CoreUtil.ModCompat.setTestOverride("start_core", true);
             CompatGregtechHardware.CoilModifiers.clearCache();
-            ApiCatalogMultiblocks.reinitialize();
+            CoreCatalogMultiblocks.reinitialize();
             TestMultiblockFixtures.initTestEnvironmentDefaults();
 
-            Assertions.assertFalse(ApiCatalogMultiblocks.isPerfectOverclockMachine(LCR_ID));
+            Assertions.assertFalse(CoreCatalogMultiblocks.isPerfectOverclockMachine(LCR_ID));
             Assertions.assertFalse(adapter.hasNativePerfectOverclock(LCR_ID));
 
-            ApiModelNode lcrNode = ApiModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-            Assertions.assertEquals(ApiModelTypes.Overclock.STANDARD, lcrNode.getOverclockMode());
+            CoreModelNode lcrNode = CoreModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+            Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, lcrNode.getOverclockMode());
         } finally {
-            ApiUtil.ModCompat.setTestOverride("start_core", false);
+            CoreUtil.ModCompat.setTestOverride("start_core", false);
             CompatGregtechHardware.CoilModifiers.clearCache();
-            ApiCatalogMultiblocks.reinitialize();
+            CoreCatalogMultiblocks.reinitialize();
             TestMultiblockFixtures.initTestEnvironmentDefaults();
         }
     }
@@ -89,109 +89,109 @@ public class GTCEuPerfectOverclockTest {
     @Test
     @DisplayName("Custom machine registered via scanner or catalog is recognized as POC")
     public void testCustomMachineRegistration() {
-        Assertions.assertFalse(ApiCatalogMultiblocks.isPerfectOverclockMachine(CUSTOM_POC_ID));
+        Assertions.assertFalse(CoreCatalogMultiblocks.isPerfectOverclockMachine(CUSTOM_POC_ID));
 
-        ApiCatalogMultiblocks.registerPerfectOverclockMachine(CUSTOM_POC_ID);
-        Assertions.assertTrue(ApiCatalogMultiblocks.isPerfectOverclockMachine(CUSTOM_POC_ID));
+        CoreCatalogMultiblocks.registerPerfectOverclockMachine(CUSTOM_POC_ID);
+        Assertions.assertTrue(CoreCatalogMultiblocks.isPerfectOverclockMachine(CUSTOM_POC_ID));
 
-        ApiCatalogMultiblocks.unregisterPerfectOverclockMachine(CUSTOM_POC_ID);
-        Assertions.assertFalse(ApiCatalogMultiblocks.isPerfectOverclockMachine(CUSTOM_POC_ID));
+        CoreCatalogMultiblocks.unregisterPerfectOverclockMachine(CUSTOM_POC_ID);
+        Assertions.assertFalse(CoreCatalogMultiblocks.isPerfectOverclockMachine(CUSTOM_POC_ID));
     }
 
     @Test
-    @DisplayName("Creating node with POC machine defaults to ApiModelTypes.Overclock.PERFECT")
+    @DisplayName("Creating node with POC machine defaults to CoreModelTypes.Overclock.PERFECT")
     public void testNodeCreationSetsDefaultPerfectOverclock() {
-        ApiModelNode lcrNode = ApiModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        Assertions.assertEquals(ApiModelTypes.Overclock.PERFECT, lcrNode.getOverclockMode());
+        CoreModelNode lcrNode = CoreModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, lcrNode.getOverclockMode());
 
-        ApiModelNode ebfNode = ApiModelNode.create(EBF_ID, "EBF Smelting", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        Assertions.assertEquals(ApiModelTypes.Overclock.STANDARD, ebfNode.getOverclockMode());
+        CoreModelNode ebfNode = CoreModelNode.create(EBF_ID, "EBF Smelting", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, ebfNode.getOverclockMode());
     }
 
     @Test
     @DisplayName("Icon transition from non-POC to POC sets PERFECT, and POC to non-POC reverts to STANDARD")
     public void testIconTransitionUpdatesOverclockMode() {
-        ApiModelNode node = ApiModelNode.create(EBF_ID, "Processing Node", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        Assertions.assertEquals(ApiModelTypes.Overclock.STANDARD, node.getOverclockMode());
+        CoreModelNode node = CoreModelNode.create(EBF_ID, "Processing Node", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, node.getOverclockMode());
 
         node.setMachineIcon(LCR_ID);
-        Assertions.assertEquals(ApiModelTypes.Overclock.PERFECT, node.getOverclockMode());
+        Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, node.getOverclockMode());
 
         node.setMachineIcon(EBF_ID);
-        Assertions.assertEquals(ApiModelTypes.Overclock.STANDARD, node.getOverclockMode());
+        Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, node.getOverclockMode());
     }
 
     @Test
     @DisplayName("Icon transition from POC to another POC preserves overclock mode")
     public void testPocToPocPreservesOverclockMode() {
-        ApiCatalogMultiblocks.registerPerfectOverclockMachine(CUSTOM_POC_ID);
+        CoreCatalogMultiblocks.registerPerfectOverclockMachine(CUSTOM_POC_ID);
 
-        ApiModelNode node = ApiModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        Assertions.assertEquals(ApiModelTypes.Overclock.PERFECT, node.getOverclockMode());
+        CoreModelNode node = CoreModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, node.getOverclockMode());
 
         node.setMachineIcon(CUSTOM_POC_ID);
-        Assertions.assertEquals(ApiModelTypes.Overclock.PERFECT, node.getOverclockMode());
+        Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, node.getOverclockMode());
     }
 
     @Test
     @DisplayName("Non-standard non-perfect mode is preserved when switching away from POC")
     public void testCustomOverclockPreservedOnNonPocTransition() {
-        ApiModelNode node = ApiModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        node.setOverclockMode(ApiModelTypes.Overclock.LOSSLESS);
+        CoreModelNode node = CoreModelNode.create(LCR_ID, "LCR Synthesis", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        node.setOverclockMode(CoreModelTypes.Overclock.LOSSLESS);
 
         node.setMachineIcon(EBF_ID);
-        Assertions.assertEquals(ApiModelTypes.Overclock.LOSSLESS, node.getOverclockMode());
+        Assertions.assertEquals(CoreModelTypes.Overclock.LOSSLESS, node.getOverclockMode());
     }
 
     @Test
     @DisplayName("Manual override to STANDARD on POC machine is preserved across NBT roundtrip")
     public void testNbtRoundtripPreservesExplicitStandardOverride() {
-        ApiModelNode node = ApiModelNode.create(LCR_ID, "LCR Node", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        Assertions.assertEquals(ApiModelTypes.Overclock.PERFECT, node.getOverclockMode());
+        CoreModelNode node = CoreModelNode.create(LCR_ID, "LCR Node", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, node.getOverclockMode());
 
-        node.setOverclockMode(ApiModelTypes.Overclock.STANDARD);
-        Assertions.assertEquals(ApiModelTypes.Overclock.STANDARD, node.getOverclockMode());
+        node.setOverclockMode(CoreModelTypes.Overclock.STANDARD);
+        Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, node.getOverclockMode());
 
-        CompoundTag tag = ApiStorageNodes.serialize(node);
+        CompoundTag tag = CoreStorageNodes.serialize(node);
         Assertions.assertTrue(tag.contains("overclockMode"));
         Assertions.assertEquals("STANDARD", tag.getString("overclockMode"));
 
-        ApiModelNode loaded = ApiStorageNodes.deserialize(tag);
-        Assertions.assertEquals(ApiModelTypes.Overclock.STANDARD, loaded.getOverclockMode());
+        CoreModelNode loaded = CoreStorageNodes.deserialize(tag);
+        Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, loaded.getOverclockMode());
     }
 
     @Test
     @DisplayName("Legacy save without overclockMode tag defaults to PERFECT for POC machine")
     public void testLegacySaveWithoutTagDefaultsToPerfect() {
-        ApiModelNode node = ApiModelNode.create(LCR_ID, "LCR Node", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        CompoundTag tag = ApiStorageNodes.serialize(node);
+        CoreModelNode node = CoreModelNode.create(LCR_ID, "LCR Node", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        CompoundTag tag = CoreStorageNodes.serialize(node);
         tag.remove("overclockMode");
 
-        ApiModelNode loaded = ApiStorageNodes.deserialize(tag);
-        Assertions.assertEquals(ApiModelTypes.Overclock.PERFECT, loaded.getOverclockMode());
+        CoreModelNode loaded = CoreStorageNodes.deserialize(tag);
+        Assertions.assertEquals(CoreModelTypes.Overclock.PERFECT, loaded.getOverclockMode());
     }
 
     @Test
     @DisplayName("Corrupted or invalid overclockMode in NBT does not crash deserializer")
     public void testCorruptedOverclockModeTagDoesNotThrow() {
-        ApiModelNode node = ApiModelNode.create(EBF_ID, "EBF Node", 100.0, 30.0, ApiModelTypes.Voltage.LV);
-        CompoundTag tag = ApiStorageNodes.serialize(node);
+        CoreModelNode node = CoreModelNode.create(EBF_ID, "EBF Node", 100.0, 30.0, CoreModelTypes.Voltage.LV);
+        CompoundTag tag = CoreStorageNodes.serialize(node);
         tag.putString("overclockMode", "NON_EXISTENT_MODE_123");
 
-        ApiModelNode loaded = Assertions.assertDoesNotThrow(() -> ApiStorageNodes.deserialize(tag));
+        CoreModelNode loaded = Assertions.assertDoesNotThrow(() -> CoreStorageNodes.deserialize(tag));
         Assertions.assertNotNull(loaded);
-        Assertions.assertEquals(ApiModelTypes.Overclock.STANDARD, loaded.getOverclockMode());
+        Assertions.assertEquals(CoreModelTypes.Overclock.STANDARD, loaded.getOverclockMode());
     }
 
     @Test
     @DisplayName("Registering a POC machine does not automatically mark it as a multiblock")
     public void testSingleblockPocMachineIsNotForcedToMultiblock() {
         ResourceLocation singleblockPoc = ResourceLocation.tryParse("gtceu:singleblock_poc_machine");
-        ApiCatalogMultiblocks.registerPerfectOverclockMachine(singleblockPoc);
+        CoreCatalogMultiblocks.registerPerfectOverclockMachine(singleblockPoc);
 
-        Assertions.assertTrue(ApiCatalogMultiblocks.isPerfectOverclockMachine(singleblockPoc));
-        Assertions.assertFalse(ApiCatalogMultiblocks.isMultiblock(singleblockPoc));
+        Assertions.assertTrue(CoreCatalogMultiblocks.isPerfectOverclockMachine(singleblockPoc));
+        Assertions.assertFalse(CoreCatalogMultiblocks.isMultiblock(singleblockPoc));
 
-        ApiCatalogMultiblocks.unregisterPerfectOverclockMachine(singleblockPoc);
+        CoreCatalogMultiblocks.unregisterPerfectOverclockMachine(singleblockPoc);
     }
 }

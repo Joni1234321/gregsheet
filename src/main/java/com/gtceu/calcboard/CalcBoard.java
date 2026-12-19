@@ -32,7 +32,7 @@ public class CalcBoard {
         );
 
         var modBus = context.getModEventBus();
-        com.gtceu.calcboard.IntegrationEmiMenu.Types.MENUS.register(modBus);
+        com.gtceu.calcboard.ViewerEmiMenu.Types.MENUS.register(modBus);
 
         context.registerConfig(
                 net.minecraftforge.fml.config.ModConfig.Type.CLIENT,

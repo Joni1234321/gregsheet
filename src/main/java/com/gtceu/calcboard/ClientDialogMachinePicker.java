@@ -35,7 +35,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
             boolean supportsRotor,
             int helixCapacity,
             int defaultParallel,
-            ApiModelTypes.Voltage tier,
+            CoreModelTypes.Voltage tier,
             boolean isCurrent
     ) {}
 
@@ -58,7 +58,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
     private static final int LIST_H = DIALOG_HEIGHT - LIST_Y - 10;
 
     private final ClientGuiScreen parent;
-    private ApiModelNode node;
+    private CoreModelNode node;
     private boolean visible = false;
 
     private String searchQuery = "";
@@ -87,7 +87,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
         return visible;
     }
 
-    public void open(ApiModelNode node) {
+    public void open(CoreModelNode node) {
         if (node == null) return;
         this.node = node;
         this.visible = true;
@@ -107,19 +107,19 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
     private void populateEntries() {
         allEntries.clear();
 
-        Set<ResourceLocation> wsSet = new LinkedHashSet<>(ApiModelNodeLogic.Workstations.getMultiblockWorkstations(node));
-        boolean multiblockOnly = ApiModelNodeLogic.Workstations.isMultiblockOnly(node);
+        Set<ResourceLocation> wsSet = new LinkedHashSet<>(CoreModelNodeLogic.Workstations.getMultiblockWorkstations(node));
+        boolean multiblockOnly = CoreModelNodeLogic.Workstations.isMultiblockOnly(node);
         for (ResourceLocation ws : node.getAvailableWorkstations()) {
-            if (ws != null && (!multiblockOnly || ApiCatalogMultiblocks.isMultiblock(ws))) wsSet.add(ws);
+            if (ws != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(ws))) wsSet.add(ws);
         }
         ResourceLocation currentIcon = node.getMachineIcon();
-        if (currentIcon != null && (!multiblockOnly || ApiCatalogMultiblocks.isMultiblock(currentIcon))) {
+        if (currentIcon != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(currentIcon))) {
             wsSet.add(currentIcon);
         }
 
         boolean isLiveRegistry = !ForgeRegistries.ITEMS.isEmpty();
         for (ResourceLocation ws : wsSet) {
-            if (ws == null || (multiblockOnly && !ApiCatalogMultiblocks.isMultiblock(ws))) continue;
+            if (ws == null || (multiblockOnly && !CoreCatalogMultiblocks.isMultiblock(ws))) continue;
             var item = ForgeRegistries.ITEMS.getValue(ws);
             ItemStack stack = (item != null && item != Items.AIR) ? new ItemStack(item) : ItemStack.EMPTY;
             if (stack.isEmpty()) {
@@ -128,13 +128,13 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
             }
             // In the live game, skip IDs with no registered item or block (unmapped placeholders)
             if (isLiveRegistry && stack.isEmpty()) continue;
-            allEntries.add(entry(ws, stack, !stack.isEmpty() ? stack.getHoverName().getString() : ApiModelNodeLogic.Workstations.formatId(ws), currentIcon));
+            allEntries.add(entry(ws, stack, !stack.isEmpty() ? stack.getHoverName().getString() : CoreModelNodeLogic.Workstations.formatId(ws), currentIcon));
         }
 
         // Fallback when nothing resolved (e.g. empty registries): list the raw IDs
         if (allEntries.isEmpty()) {
             for (ResourceLocation ws : wsSet) {
-                if (ws != null) allEntries.add(entry(ws, ItemStack.EMPTY, ApiModelNodeLogic.Workstations.formatId(ws), currentIcon));
+                if (ws != null) allEntries.add(entry(ws, ItemStack.EMPTY, CoreModelNodeLogic.Workstations.formatId(ws), currentIcon));
             }
         }
 
@@ -148,17 +148,17 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
     private static MachineEntry entry(ResourceLocation ws, ItemStack stack, String name, ResourceLocation currentIcon) {
         return new MachineEntry(
                 ws, stack, name,
-                ApiCatalogMultiblocks.isMultiblock(ws),
-                ApiCatalogMultiblocks.isCoilMultiblock(ws),
-                ApiCatalogMultiblocks.isSteamMultiblock(ws),
-                ApiCatalogMultiblocks.supportsParallelHatch(ws, null, null),
-                ApiCatalogMultiblocks.supportsBatchMode(ws, null),
-                ApiCatalogMultiblocks.supportsThroughputBoosting(ws),
-                ApiCatalogMultiblocks.supportsBulkProcessing(ws),
-                ApiCatalogMultiblocks.supportsLaserHatch(ws, null),
-                ApiCatalogMultiblocks.supportsTurbineRotor(ws, null),
-                ApiCatalogMultiblocks.getMaxHelixCount(ws),
-                ApiCatalogMultiblocks.getDefaultParallel(ws),
+                CoreCatalogMultiblocks.isMultiblock(ws),
+                CoreCatalogMultiblocks.isCoilMultiblock(ws),
+                CoreCatalogMultiblocks.isSteamMultiblock(ws),
+                CoreCatalogMultiblocks.supportsParallelHatch(ws, null, null),
+                CoreCatalogMultiblocks.supportsBatchMode(ws, null),
+                CoreCatalogMultiblocks.supportsThroughputBoosting(ws),
+                CoreCatalogMultiblocks.supportsBulkProcessing(ws),
+                CoreCatalogMultiblocks.supportsLaserHatch(ws, null),
+                CoreCatalogMultiblocks.supportsTurbineRotor(ws, null),
+                CoreCatalogMultiblocks.getMaxHelixCount(ws),
+                CoreCatalogMultiblocks.getDefaultParallel(ws),
                 extractTier(ws),
                 ws.equals(currentIcon));
     }
@@ -174,9 +174,9 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
         }
     }
 
-    private static ApiModelTypes.Voltage extractTier(ResourceLocation ws) {
+    private static CoreModelTypes.Voltage extractTier(ResourceLocation ws) {
         String path = ws.getPath().toLowerCase(Locale.ROOT);
-        for (ApiModelTypes.Voltage tier : ApiModelTypes.Voltage.values()) {
+        for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
             String name = tier.name().toLowerCase(Locale.ROOT);
             if (path.startsWith(name + "_") || path.contains("_" + name + "_") || path.endsWith("_" + name)) return tier;
         }

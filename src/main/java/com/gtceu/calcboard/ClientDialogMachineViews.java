@@ -58,14 +58,14 @@ public final class ClientDialogMachineViews {
             this.dialog = dialog;
         }
 
-        public void render(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+        public void render(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
             panel(g, startX, startY, LEFT_W, height);
             g.drawString(font, "§d✦ " + tr("gui.gtcalcboard.bacteria_stats.title"), startX + 6, startY + 6, 0xFFFFFFFF, false);
 
             int x = startX + 6;
             int w = LEFT_W - 12;
-            int prod = CompatStart.Bacteria.getProduction(node);
-            int meta = CompatStart.Bacteria.getMetabolism(node);
+            int prod = CompatStarTech.Bacteria.getProduction(node);
+            int meta = CompatStarTech.Bacteria.getMetabolism(node);
 
             renderStatControl(g, font, "gui.gtcalcboard.bacteria_stats.production", prod, true, "§e", x, startY + 22, mouseX, mouseY);
             String multText = String.format(Locale.ROOT, "%,dx", prod);
@@ -108,7 +108,7 @@ public final class ClientDialogMachineViews {
             g.drawCenteredString(font, text, x + 10, y + 3, 0xFFFFFFFF);
         }
 
-        private static void renderPreview(GuiGraphics g, Font font, ApiModelNode node, int rightX, int startY, int rightW, int height) {
+        private static void renderPreview(GuiGraphics g, Font font, CoreModelNode node, int rightX, int startY, int rightW, int height) {
             panel(g, rightX, startY, rightW, height);
             g.drawString(font, "§b▦ " + tr("gui.gtcalcboard.bacteria_stats.preview_title"), rightX + 6, startY + 6, 0xFFFFFFFF, false);
             g.drawString(font, "§78.0s (160t) | ZPM 65.5k EU/t", rightX + 6, startY + 18, 0xFF888888, false);
@@ -117,7 +117,7 @@ public final class ClientDialogMachineViews {
             int cy = startY + 34;
             g.drawString(font, "§6↳ " + tr("gui.gtcalcboard.bacteria_stats.inputs_header") + ":", rightX + 6, cy, 0xFFDDDDDD, false);
             cy += 12;
-            for (ApiModelPorts.Projected p : node.getProjectedInputs()) {
+            for (CoreModelPorts.Projected p : node.getProjectedInputs()) {
                 String line = String.format(Locale.ROOT, "  §7- §f%s: §e%,.0f%s", p.stack().getDisplayName(), p.stack().getAmount(), p.stack().isFluid() ? " mB" : "x");
                 g.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
                 cy += 11;
@@ -127,18 +127,18 @@ public final class ClientDialogMachineViews {
             cy += 7;
             g.drawString(font, "§a↳ " + tr("gui.gtcalcboard.bacteria_stats.outputs_header") + ":", rightX + 6, cy, 0xFFDDDDDD, false);
             cy += 12;
-            for (ApiModelPorts.Projected p : node.getProjectedOutputs()) {
+            for (CoreModelPorts.Projected p : node.getProjectedOutputs()) {
                 String line = String.format(Locale.ROOT, "  §7- §f%s: §a%,.0f mB", p.stack().getDisplayName(), p.stack().getAmount());
                 g.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
                 cy += 11;
             }
         }
 
-        public boolean mouseClicked(int startX, int startY, double mouseX, double mouseY, int button, ApiModelNode node) {
+        public boolean mouseClicked(int startX, int startY, double mouseX, double mouseY, int button, CoreModelNode node) {
             if (button != 0) return false;
             int x = startX + 6;
-            int prod = CompatStart.Bacteria.getProduction(node);
-            int meta = CompatStart.Bacteria.getMetabolism(node);
+            int prod = CompatStarTech.Bacteria.getProduction(node);
+            int meta = CompatStarTech.Bacteria.getMetabolism(node);
 
             if (in(mouseX, mouseY, x, startY + 34, 20, 14)) return setStats(node, prod - 1, meta);
             if (in(mouseX, mouseY, x + 68, startY + 34, 20, 14)) return setStats(node, prod + 1, meta);
@@ -150,10 +150,10 @@ public final class ClientDialogMachineViews {
             return false;
         }
 
-        private boolean setStats(ApiModelNode node, int prod, int meta) {
+        private boolean setStats(CoreModelNode node, int prod, int meta) {
             playClickSound();
-            CompatStart.Bacteria.setProduction(node, prod);
-            CompatStart.Bacteria.setMetabolism(node, meta);
+            CompatStarTech.Bacteria.setProduction(node, prod);
+            CompatStarTech.Bacteria.setMetabolism(node, meta);
             node.syncProjectedPorts();
             dialog.getParent().markSummaryDirty();
             return true;
@@ -195,7 +195,7 @@ public final class ClientDialogMachineViews {
             this.dialog = dialog;
         }
 
-        public void render(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+        public void render(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
             renderLeftPanel(g, font, node, startX, startY, height, mouseX, mouseY);
             int rightX = startX + LEFT_W + 4;
             int rightW = width - LEFT_W - 4;
@@ -212,7 +212,7 @@ public final class ClientDialogMachineViews {
             renderSlotRows(g, font, CompatGregtechCombustion.getMCFConfiguration(node), rightX, startY, rightW, height, mouseX, mouseY);
         }
 
-        private void renderLeftPanel(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int height, int mouseX, int mouseY) {
+        private void renderLeftPanel(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int height, int mouseX, int mouseY) {
             panel(g, startX, startY, LEFT_W, height);
             int x = startX + 4;
             int w = LEFT_W - 8;
@@ -302,7 +302,7 @@ public final class ClientDialogMachineViews {
             g.drawCenteredString(font, font.plainSubstrByWidth(label, bw - 2), bx + bw / 2, by + 2, active ? textColor : 0xFF666666);
         }
 
-        public boolean mouseClicked(int startX, int startY, int width, int height, double mX, double mY, int button, ApiModelNode node) {
+        public boolean mouseClicked(int startX, int startY, int width, int height, double mX, double mY, int button, CoreModelNode node) {
             // Left panel: coolant choice
             if (mX >= startX + 4 && mX <= startX + LEFT_W - 4) {
                 for (int i = 0; i < COOLANTS.length; i++) {
@@ -361,12 +361,12 @@ public final class ClientDialogMachineViews {
             return false;
         }
 
-        private static void saveAndNotify(CompatGregtechMcf.SlotConfig cfg, ApiModelNode node) {
+        private static void saveAndNotify(CompatGregtechMcf.SlotConfig cfg, CoreModelNode node) {
             cfg.saveToNode(node);
             onConfigChanged(node);
         }
 
-        private static void onConfigChanged(ApiModelNode node) {
+        private static void onConfigChanged(CoreModelNode node) {
             CompatGregtechCombustion.syncCombustionInputs(node);
             playClickSound();
         }
@@ -396,7 +396,7 @@ public final class ClientDialogMachineViews {
         private static final int RESET_W = 104;
 
         private final ClientDialogMachine dialog;
-        private ApiModelNode node;
+        private CoreModelNode node;
 
         private final EditBox durationBox;
         private final EditBox powerBox;
@@ -465,7 +465,7 @@ public final class ClientDialogMachineViews {
             return box;
         }
 
-        public void init(ApiModelNode node) {
+        public void init(CoreModelNode node) {
             this.node = node;
             this.inputScroll = 0;
             this.outputScroll = 0;
@@ -502,7 +502,7 @@ public final class ClientDialogMachineViews {
         }
 
         private void syncAmountBox() {
-            ApiModelRecipe.Stack stack = getSelectedStack();
+            CoreModelRecipe.Stack stack = getSelectedStack();
             amountBox.setValue(stack != null && !isSelectedAuxiliary() ? formatNumber(stack.getAmount()) : "");
         }
 
@@ -513,9 +513,9 @@ public final class ClientDialogMachineViews {
             isSyncing = false;
         }
 
-        private ApiModelRecipe.Stack getSelectedStack() {
+        private CoreModelRecipe.Stack getSelectedStack() {
             if (selectedIngredientIndex < 0) return null;
-            List<ApiModelRecipe.Stack> list = isInputSelected ? node.getInputs() : node.getOutputs();
+            List<CoreModelRecipe.Stack> list = isInputSelected ? node.getInputs() : node.getOutputs();
             return selectedIngredientIndex < list.size() ? list.get(selectedIngredientIndex) : null;
         }
 
@@ -622,7 +622,7 @@ public final class ClientDialogMachineViews {
             String title = isInput ? "§b⬇ " + tr("gui.gtcalcboard.config.override.inputs") : "§a⬆ " + tr("gui.gtcalcboard.config.override.outputs");
             g.drawString(font, title, x + 2, y + 2, 0xFFFFFFFF, false);
 
-            List<ApiModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
+            List<CoreModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
             if (list.isEmpty()) {
                 String empty = tr(isInput ? "gui.gtcalcboard.config.override.no_inputs" : "gui.gtcalcboard.config.override.no_outputs");
                 g.drawString(font, "§7" + empty, x + 4, y + 18, 0xFF777777, false);
@@ -634,7 +634,7 @@ public final class ClientDialogMachineViews {
             }
         }
 
-        private void renderIngredientRow(GuiGraphics g, Font font, int x, int y, int width, ApiModelRecipe.Stack stack, int index, boolean isInput, int mouseX, int mouseY) {
+        private void renderIngredientRow(GuiGraphics g, Font font, int x, int y, int width, CoreModelRecipe.Stack stack, int index, boolean isInput, int mouseX, int mouseY) {
             boolean selected = isInputSelected == isInput && selectedIngredientIndex == index;
             boolean hover = in(mouseX, mouseY, x, y, width, 18);
             boolean isAux = isAux(isInput, index);
@@ -668,7 +668,7 @@ public final class ClientDialogMachineViews {
         private void renderBottomBar(GuiGraphics g, Font font, int startX, int startY, int width, int mouseX, int mouseY) {
             String prefix = tr("gui.gtcalcboard.config.override.amount");
             int amtBoxX = startX + 30 + font.width(prefix);
-            ApiModelRecipe.Stack selected = getSelectedStack();
+            CoreModelRecipe.Stack selected = getSelectedStack();
 
             if (selected != null) {
                 ClientRender.Ingredients.render(g, selected, startX + 4, startY + 2);
@@ -754,7 +754,7 @@ public final class ClientDialogMachineViews {
         }
 
         private boolean clickIngredientList(double mX, double mY, int x, int y, int width, boolean isInput) {
-            List<ApiModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
+            List<CoreModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
             int scroll = isInput ? inputScroll : outputScroll;
             for (int idx = scroll; idx < Math.min(list.size(), scroll + 3); idx++) {
                 if (!in(mX, mY, x, y + 14 + (idx - scroll) * 19, width, 18)) continue;
@@ -775,7 +775,7 @@ public final class ClientDialogMachineViews {
         }
 
         /** +/- one item, or 100 mB for fluids; also selects that ingredient. */
-        private void stepAmount(boolean isInput, int idx, ApiModelRecipe.Stack stack, double step) {
+        private void stepAmount(boolean isInput, int idx, CoreModelRecipe.Stack stack, double step) {
             if (isAux(isInput, idx)) return;
             double delta = stack.isFluid() ? step * 100.0 : step;
             overrideAmount(isInput, idx, Math.max(stack.isFluid() ? 1.0 : 0.01, stack.getAmount() + delta));
@@ -827,7 +827,7 @@ public final class ClientDialogMachineViews {
             return false;
         }
 
-        private static String formatStackAmount(ApiModelRecipe.Stack stack) {
+        private static String formatStackAmount(CoreModelRecipe.Stack stack) {
             double amt = stack.getAmount();
             if (stack.isFluid()) return String.format(Locale.ROOT, "%.0fmB", amt);
             return String.format(Locale.ROOT, amt == Math.floor(amt) ? "%.0fx" : "%.2fx", amt);
@@ -858,44 +858,44 @@ public final class ClientDialogMachineViews {
                 "gui.gtcalcboard.threading.cat.coprocessor",
                 "gui.gtcalcboard.threading.cat.weaving"
         };
-        private static final ApiModelTypes.ThreadingHelix[][] TAB_TIERS = {
-                {ApiModelTypes.ThreadingHelix.UEV_SUPREME, ApiModelTypes.ThreadingHelix.UXV_SUPREME, ApiModelTypes.ThreadingHelix.MAX_SUPREME},
-                {ApiModelTypes.ThreadingHelix.UHV_OVERDRIVE, ApiModelTypes.ThreadingHelix.UIV_OVERDRIVE, ApiModelTypes.ThreadingHelix.OPV_OVERDRIVE},
-                {ApiModelTypes.ThreadingHelix.UHV_COPROCESSOR, ApiModelTypes.ThreadingHelix.UIV_COPROCESSOR, ApiModelTypes.ThreadingHelix.OPV_COPROCESSOR},
-                {ApiModelTypes.ThreadingHelix.UHV_WEAVING, ApiModelTypes.ThreadingHelix.UIV_WEAVING, ApiModelTypes.ThreadingHelix.OPV_WEAVING},
+        private static final CoreModelTypes.ThreadingHelix[][] TAB_TIERS = {
+                {CoreModelTypes.ThreadingHelix.UEV_SUPREME, CoreModelTypes.ThreadingHelix.UXV_SUPREME, CoreModelTypes.ThreadingHelix.MAX_SUPREME},
+                {CoreModelTypes.ThreadingHelix.UHV_OVERDRIVE, CoreModelTypes.ThreadingHelix.UIV_OVERDRIVE, CoreModelTypes.ThreadingHelix.OPV_OVERDRIVE},
+                {CoreModelTypes.ThreadingHelix.UHV_COPROCESSOR, CoreModelTypes.ThreadingHelix.UIV_COPROCESSOR, CoreModelTypes.ThreadingHelix.OPV_COPROCESSOR},
+                {CoreModelTypes.ThreadingHelix.UHV_WEAVING, CoreModelTypes.ThreadingHelix.UIV_WEAVING, CoreModelTypes.ThreadingHelix.OPV_WEAVING},
         };
 
         /** A helix stat: icon, name key, value. */
-        private record HelixStat(String icon, String key, ToIntFunction<ApiModelTypes.ThreadingHelix> value) {}
+        private record HelixStat(String icon, String key, ToIntFunction<CoreModelTypes.ThreadingHelix> value) {}
 
         private static final HelixStat[] HELIX_STATS = {
-                new HelixStat("§b⚛", "gui.gtcalcboard.threading.stat.gen", ApiModelTypes.ThreadingHelix::getGeneral),
-                new HelixStat("§a⚡", "gui.gtcalcboard.threading.stat.spd", ApiModelTypes.ThreadingHelix::getSpeed),
-                new HelixStat("§e★", "gui.gtcalcboard.threading.stat.eff", ApiModelTypes.ThreadingHelix::getEfficiency),
-                new HelixStat("§c⚙", "gui.gtcalcboard.threading.stat.par", ApiModelTypes.ThreadingHelix::getParallels),
-                new HelixStat("§9~", "gui.gtcalcboard.threading.stat.thrd", ApiModelTypes.ThreadingHelix::getThreading),
+                new HelixStat("§b⚛", "gui.gtcalcboard.threading.stat.gen", CoreModelTypes.ThreadingHelix::getGeneral),
+                new HelixStat("§a⚡", "gui.gtcalcboard.threading.stat.spd", CoreModelTypes.ThreadingHelix::getSpeed),
+                new HelixStat("§e★", "gui.gtcalcboard.threading.stat.eff", CoreModelTypes.ThreadingHelix::getEfficiency),
+                new HelixStat("§c⚙", "gui.gtcalcboard.threading.stat.par", CoreModelTypes.ThreadingHelix::getParallels),
+                new HelixStat("§9~", "gui.gtcalcboard.threading.stat.thrd", CoreModelTypes.ThreadingHelix::getThreading),
         };
 
         /** A stat that general points can be assigned to. */
-        private record Allocation(String labelKey, Function<CompatStart.ThreadingConfig, String> effect,
-                                  ToIntFunction<CompatStart.ThreadingConfig> get, ObjIntConsumer<CompatStart.ThreadingConfig> set) {}
+        private record Allocation(String labelKey, Function<CompatStarTech.ThreadingConfig, String> effect,
+                                  ToIntFunction<CompatStarTech.ThreadingConfig> get, ObjIntConsumer<CompatStarTech.ThreadingConfig> set) {}
 
         private static final Allocation[] ALLOCATIONS = {
                 new Allocation("gui.gtcalcboard.threading.stat.velocitas",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.speed",
                                 c.calculateDurationMultiplier(), 1.0 / Math.max(0.001, c.calculateDurationMultiplier())).getString(),
-                        CompatStart.ThreadingConfig::getAssignedSpeed, CompatStart.ThreadingConfig::setAssignedSpeed),
+                        CompatStarTech.ThreadingConfig::getAssignedSpeed, CompatStarTech.ThreadingConfig::setAssignedSpeed),
                 new Allocation("gui.gtcalcboard.threading.stat.efficienta",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.efficiency",
                                 c.calculateEnergyMultiplier(), c.calculateEnergyMultiplier() * 100.0).getString(),
-                        CompatStart.ThreadingConfig::getAssignedEfficiency, CompatStart.ThreadingConfig::setAssignedEfficiency),
+                        CompatStarTech.ThreadingConfig::getAssignedEfficiency, CompatStarTech.ThreadingConfig::setAssignedEfficiency),
                 new Allocation("gui.gtcalcboard.threading.stat.parallelismus",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.parallels",
                                 c.getEffectiveParallels(), (Math.sqrt(c.getEffectiveParallels()) - 1.0) * 100.0).getString(),
-                        CompatStart.ThreadingConfig::getAssignedParallels, CompatStart.ThreadingConfig::setAssignedParallels),
+                        CompatStarTech.ThreadingConfig::getAssignedParallels, CompatStarTech.ThreadingConfig::setAssignedParallels),
                 new Allocation("gui.gtcalcboard.threading.stat.filum",
                         c -> Component.translatable("gui.gtcalcboard.threading.effect.threads", c.getEffectiveThreads()).getString(),
-                        CompatStart.ThreadingConfig::getAssignedThreading, CompatStart.ThreadingConfig::setAssignedThreading),
+                        CompatStarTech.ThreadingConfig::getAssignedThreading, CompatStarTech.ThreadingConfig::setAssignedThreading),
         };
         private static final String[] ALLOC_LABELS = {"-10", "-1", "+1", "+10"};
         private static final int[] ALLOC_STEPS = {-10, -1, 1, 10};
@@ -922,9 +922,9 @@ public final class ClientDialogMachineViews {
             g.drawCenteredString(font, label, bx + bw / 2, by + 3, 0xFFE0E6F0);
         }
 
-        public void render(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
-            CompatStart.ThreadingConfig cfg = CompatStart.Threading.getThreadingConfig(node);
-            int maxHelix = ApiCatalogMultiblocks.getMaxHelixCount(node);
+        public void render(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+            CompatStarTech.ThreadingConfig cfg = CompatStarTech.Threading.getThreadingConfig(node);
+            int maxHelix = CoreCatalogMultiblocks.getMaxHelixCount(node);
             if (maxHelix > 0) cfg.setMaxHelixCapacity(maxHelix);
 
             int leftW = LEFT_PANEL_WIDTH;
@@ -946,7 +946,7 @@ public final class ClientDialogMachineViews {
             boolean atMax = maxHelix > 0 && totalInstalled >= maxHelix;
             int maxTextW = leftW - 76;
             int rowY = startY + 18;
-            for (ApiModelTypes.ThreadingHelix helix : TAB_TIERS[selectedHelixTab]) {
+            for (CoreModelTypes.ThreadingHelix helix : TAB_TIERS[selectedHelixTab]) {
                 int count = cfg.getHelixCount(helix);
                 g.drawString(font, font.plainSubstrByWidth(helix.getTier().getFormatCode() + helix.getDisplayName().getString(), maxTextW), startX + 4, rowY + 3, 0xFFFFFFFF, false);
 
@@ -1009,8 +1009,8 @@ public final class ClientDialogMachineViews {
             }
         }
 
-        public boolean mouseClicked(int startX, int startY, int width, int height, double mouseX, double mouseY, ApiModelNode node) {
-            CompatStart.ThreadingConfig cfg = CompatStart.Threading.getThreadingConfig(node);
+        public boolean mouseClicked(int startX, int startY, int width, int height, double mouseX, double mouseY, CoreModelNode node) {
+            CompatStarTech.ThreadingConfig cfg = CompatStarTech.Threading.getThreadingConfig(node);
             int leftW = LEFT_PANEL_WIDTH;
 
             if (in(mouseX, mouseY, startX, startY, leftW, height)) {
@@ -1022,7 +1022,7 @@ public final class ClientDialogMachineViews {
                     }
                 }
                 int rowY = startY + 18;
-                for (ApiModelTypes.ThreadingHelix helix : TAB_TIERS[selectedHelixTab]) {
+                for (CoreModelTypes.ThreadingHelix helix : TAB_TIERS[selectedHelixTab]) {
                     int btnX = startX + leftW - 68;
                     int btnY = rowY + 6;
                     if (in(mouseX, mouseY, btnX, btnY, 14, 14)) {

@@ -24,11 +24,11 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     private int dialogX, dialogY, dialogW, dialogH, subY, selAllX, deselAllX, listX, listY, listW, listH, bottomY, cancelX, connectX, connectW;
 
     private static class ResourceEntry {
-        final ApiModelRecipe.Stack stack;
+        final CoreModelRecipe.Stack stack;
         int wires;
         boolean selected = true;
 
-        ResourceEntry(ApiModelRecipe.Stack stack) {
+        ResourceEntry(CoreModelRecipe.Stack stack) {
             this.stack = stack;
         }
     }
@@ -38,7 +38,7 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     }
 
     public void open() {
-        ApiModelGraph graph = parent.getGraph();
+        CoreModelGraph graph = parent.getGraph();
         List<ResourceEntry> candidates = graph == null ? List.of() : scanCandidates(graph);
         if (candidates.isEmpty()) {
             ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("gui.gtcalcboard.dialog.auto_connect.no_connections")));
@@ -59,19 +59,19 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
         return visible;
     }
 
-    private static List<ResourceEntry> scanCandidates(ApiModelGraph graph) {
+    private static List<ResourceEntry> scanCandidates(CoreModelGraph graph) {
         Map<ResourceLocation, ResourceEntry> byId = new LinkedHashMap<>();
-        for (ApiModelNode from : graph.getNodes()) {
+        for (CoreModelNode from : graph.getNodes()) {
             for (int outIdx = 0; outIdx < from.getOutputs().size(); outIdx++) {
-                ApiModelRecipe.Stack out = from.getOutputs().get(outIdx);
+                CoreModelRecipe.Stack out = from.getOutputs().get(outIdx);
                 boolean fromFeedsReroute = !from.isReroute() && isOutputFeedingReroute(graph, from.getId(), outIdx);
-                for (ApiModelNode to : graph.getNodes()) {
+                for (CoreModelNode to : graph.getNodes()) {
                     if (from == to || (fromFeedsReroute && !to.isReroute())) continue;
                     for (int inIdx = 0; inIdx < to.getInputs().size(); inIdx++) {
-                        ApiModelRecipe.Stack in = to.getInputs().get(inIdx);
+                        CoreModelRecipe.Stack in = to.getInputs().get(inIdx);
                         if (!canConnectPort(graph, from, out, to, inIdx, in) || isPortConnected(graph, from.getId(), outIdx, to.getId(), inIdx)) continue;
                         if (!from.isReroute() && !to.isReroute()) {
-                            ApiModelNode feedingReroute = findFeedingRerouteNode(graph, to.getId(), inIdx);
+                            CoreModelNode feedingReroute = findFeedingRerouteNode(graph, to.getId(), inIdx);
                             if (feedingReroute != null && isPortConnected(graph, from.getId(), outIdx, feedingReroute.getId(), 0)) continue;
                         }
                         ResourceLocation key = out.getId() != null ? out.getId() : in.getId();
@@ -87,13 +87,13 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
     }
 
     /** True if the output already reaches that input, directly or through reroute nodes. */
-    private static boolean isPortConnected(ApiModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) {
+    private static boolean isPortConnected(CoreModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) {
         if (fromNodeId.equals(toNodeId)) return true;
         Set<String> visited = new HashSet<>();
         Queue<String> queue = new ArrayDeque<>();
         String current = null; // null: the starting output port itself
         do {
-            for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 boolean fromHere = current == null
                         ? edge.fromNodeId().equals(fromNodeId) && edge.outputIndex() == outIdx
                         : edge.fromNodeId().equals(current);
@@ -105,17 +105,17 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
         return false;
     }
 
-    private static boolean isReroute(ApiModelGraph graph, String nodeId) {
-        ApiModelNode node = graph.getNode(nodeId);
+    private static boolean isReroute(CoreModelGraph graph, String nodeId) {
+        CoreModelNode node = graph.getNode(nodeId);
         return node != null && node.isReroute();
     }
 
-    private static boolean isOutputFeedingReroute(ApiModelGraph graph, String fromNodeId, int outIdx) {
+    private static boolean isOutputFeedingReroute(CoreModelGraph graph, String fromNodeId, int outIdx) {
         return graph.getConnections().stream().anyMatch(e -> e.fromNodeId().equals(fromNodeId) && e.outputIndex() == outIdx && isReroute(graph, e.toNodeId()));
     }
 
-    private static ApiModelNode findFeedingRerouteNode(ApiModelGraph graph, String toNodeId, int inIdx) {
-        for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+    private static CoreModelNode findFeedingRerouteNode(CoreModelGraph graph, String toNodeId, int inIdx) {
+        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx && isReroute(graph, edge.fromNodeId())) {
                 return graph.getNode(edge.fromNodeId());
             }
@@ -123,13 +123,13 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
         return null;
     }
 
-    private static boolean isReachable(ApiModelGraph graph, String startNodeId, String targetNodeId) {
+    private static boolean isReachable(CoreModelGraph graph, String startNodeId, String targetNodeId) {
         if (startNodeId.equals(targetNodeId)) return true;
         Set<String> visited = new HashSet<>(Set.of(startNodeId));
         Queue<String> queue = new ArrayDeque<>(visited);
         while (!queue.isEmpty()) {
             String curr = queue.poll();
-            for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 if (!edge.fromNodeId().equals(curr)) continue;
                 if (edge.toNodeId().equals(targetNodeId)) return true;
                 if (visited.add(edge.toNodeId())) queue.add(edge.toNodeId());
@@ -138,7 +138,7 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
         return false;
     }
 
-    private static boolean canConnectPort(ApiModelGraph graph, ApiModelNode from, ApiModelRecipe.Stack out, ApiModelNode to, int inIdx, ApiModelRecipe.Stack in) {
+    private static boolean canConnectPort(CoreModelGraph graph, CoreModelNode from, CoreModelRecipe.Stack out, CoreModelNode to, int inIdx, CoreModelRecipe.Stack in) {
         if (out.equals(in) || Objects.equals(out.getId(), in.getId())) return true;
         boolean inputFed = graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(to.getId()) && e.inputIndex() == inIdx);
         return !inputFed && in.matchesOrAlternative(out) && !isReachable(graph, to.getId(), from.getId());

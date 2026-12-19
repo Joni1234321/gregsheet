@@ -168,12 +168,12 @@ public final class CompatGregtechHatches {
 
         private static Map<ResourceLocation, EnergyHatchStats> buildKnownHatchSpecs() {
             Map<ResourceLocation, EnergyHatchStats> map = new HashMap<>();
-            ApiModelTypes.Voltage[] tiers = ApiModelTypes.Voltage.values();
+            CoreModelTypes.Voltage[] tiers = CoreModelTypes.Voltage.values();
             int[] standardHighAmps = new int[]{4, 16};
             int[] laserAmps = new int[]{256, 1024, 4096};
             int[] dreamLinkAmps = new int[]{64, 256, 1024, 4096, 16384};
 
-            for (ApiModelTypes.Voltage tier : tiers) {
+            for (CoreModelTypes.Voltage tier : tiers) {
                 String t = tier.name().toLowerCase(Locale.ROOT);
                 putSpec(map, "gtceu:" + t + "_energy_input_hatch", new EnergyHatchStats(tier, 2, false, false, false));
                 putSpec(map, "gtceu:" + t + "_energy_output_hatch", new EnergyHatchStats(tier, 2, false, false, true));
@@ -213,13 +213,13 @@ public final class CompatGregtechHatches {
             }
         }
 
-        public record EnergyHatchStats(ApiModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation, boolean isDynamo) {
-            public EnergyHatchStats(ApiModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation) {
+        public record EnergyHatchStats(CoreModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation, boolean isDynamo) {
+            public EnergyHatchStats(CoreModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation) {
                 this(tier, amperage, isLaser, isSubstation, false);
             }
         }
 
-        public static void discoverGTCEuEnergyHatches(List<ApiCatalogAddon> collector) {
+        public static void discoverGTCEuEnergyHatches(List<CoreCatalogAddon> collector) {
             if (collector == null) return;
 
             boolean registrySuccess = scanHatchesFromMachinesRegistry(collector);
@@ -232,7 +232,7 @@ public final class CompatGregtechHatches {
             }
         }
 
-        private static boolean scanHatchesFromMachinesRegistry(List<ApiCatalogAddon> collector) {
+        private static boolean scanHatchesFromMachinesRegistry(List<CoreCatalogAddon> collector) {
             if (MACHINES_FIELD == null) return false;
             boolean foundAny = false;
             try {
@@ -249,7 +249,7 @@ public final class CompatGregtechHatches {
             return foundAny;
         }
 
-        private static boolean processMachineDefHatch(Object machineDef, List<ApiCatalogAddon> collector) {
+        private static boolean processMachineDefHatch(Object machineDef, List<CoreCatalogAddon> collector) {
             try {
                 Method mGetId = machineDef.getClass().getMethod("getId");
                 mGetId.setAccessible(true);
@@ -277,7 +277,7 @@ public final class CompatGregtechHatches {
             return false;
         }
 
-        private static boolean scanHatchesFromItemRegistry(List<ApiCatalogAddon> collector) {
+        private static boolean scanHatchesFromItemRegistry(List<CoreCatalogAddon> collector) {
             if (ForgeRegistries.ITEMS == null) return false;
             boolean foundAny = false;
             for (Map.Entry<net.minecraft.resources.ResourceKey<Item>, Item> entry : ForgeRegistries.ITEMS.getEntries()) {
@@ -353,21 +353,21 @@ public final class CompatGregtechHatches {
                     : String.format(Locale.ROOT, "Energy Input Hatch (%s, %,dA)", stats.tier().getName(), stats.amperage());
         }
 
-        public static ResourceLocation getDefaultHatchIdForTier(ApiModelTypes.Voltage tier) {
+        public static ResourceLocation getDefaultHatchIdForTier(CoreModelTypes.Voltage tier) {
             return getDefaultHatchIdForTier(tier, false);
         }
 
-        public static ResourceLocation getDefaultHatchIdForTier(ApiModelTypes.Voltage tier, boolean isDynamo) {
+        public static ResourceLocation getDefaultHatchIdForTier(CoreModelTypes.Voltage tier, boolean isDynamo) {
             if (tier == null) return null;
             String suffix = isDynamo ? "_energy_output_hatch" : "_energy_input_hatch";
             return ResourceLocation.tryParse("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + suffix);
         }
 
-        public static boolean installDefaultEnergyHatch(ApiModelNode node, ApiModelTypes.Voltage targetTier) {
+        public static boolean installDefaultEnergyHatch(CoreModelNode node, CoreModelTypes.Voltage targetTier) {
             if (node == null || targetTier == null || !node.isMultiblock()) return false;
             if (!EnergyCalculator.requiresEnergyHatch(node)) return false;
 
-            node.getAddons().removeIf(a -> a.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH);
+            node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH);
 
             boolean isDynamo = node.isGenerator();
             ResourceLocation hatchId = getDefaultHatchIdForTier(targetTier, isDynamo);
@@ -389,17 +389,17 @@ public final class CompatGregtechHatches {
             return true;
         }
 
-        private static void registerDefaultHatches(List<ApiCatalogAddon> collector) {
+        private static void registerDefaultHatches(List<CoreCatalogAddon> collector) {
             registerDefaultDirectionalHatches(collector, false);
             registerDefaultDirectionalHatches(collector, true);
         }
 
-        private static void registerDefaultDirectionalHatches(List<ApiCatalogAddon> collector, boolean isDynamo) {
-            ApiModelTypes.Voltage[] tiers = ApiModelTypes.Voltage.values();
+        private static void registerDefaultDirectionalHatches(List<CoreCatalogAddon> collector, boolean isDynamo) {
+            CoreModelTypes.Voltage[] tiers = CoreModelTypes.Voltage.values();
             String dirToken = isDynamo ? "output" : "input";
             String labelBase = isDynamo ? "Dynamo Hatch" : "Energy Input Hatch";
 
-            for (ApiModelTypes.Voltage tier : tiers) {
+            for (CoreModelTypes.Voltage tier : tiers) {
                 String tierLower = tier.name().toLowerCase(Locale.ROOT);
                 ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tierLower + "_energy_" + dirToken + "_hatch");
                 String name = tier.getName() + " " + labelBase + " (2A)";
@@ -409,8 +409,8 @@ public final class CompatGregtechHatches {
 
             int[] standardAmps = new int[]{4, 16};
             for (int amp : standardAmps) {
-                for (ApiModelTypes.Voltage tier : tiers) {
-                    if (tier.ordinal() < ApiModelTypes.Voltage.EV.ordinal()) continue;
+                for (CoreModelTypes.Voltage tier : tiers) {
+                    if (tier.ordinal() < CoreModelTypes.Voltage.EV.ordinal()) continue;
                     String tierLower = tier.name().toLowerCase(Locale.ROOT);
                     ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tierLower + "_energy_" + dirToken + "_hatch_" + amp + "a");
                     String name = tier.getName() + " " + amp + "A " + labelBase;
@@ -420,8 +420,8 @@ public final class CompatGregtechHatches {
             }
 
             String subLabel = isDynamo ? "64A Substation Dynamo Hatch" : "64A Substation Input Hatch";
-            for (ApiModelTypes.Voltage tier : tiers) {
-                if (tier.ordinal() < ApiModelTypes.Voltage.IV.ordinal()) continue;
+            for (CoreModelTypes.Voltage tier : tiers) {
+                if (tier.ordinal() < CoreModelTypes.Voltage.IV.ordinal()) continue;
                 String tierLower = tier.name().toLowerCase(Locale.ROOT);
                 ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tierLower + "_substation_" + dirToken + "_hatch_64a");
                 String name = tier.getName() + " " + subLabel;
@@ -432,12 +432,12 @@ public final class CompatGregtechHatches {
             registerDefaultLaserHatches(collector, tiers, isDynamo);
         }
 
-        private static void registerDefaultLaserHatches(List<ApiCatalogAddon> collector, ApiModelTypes.Voltage[] tiers, boolean isDynamo) {
+        private static void registerDefaultLaserHatches(List<CoreCatalogAddon> collector, CoreModelTypes.Voltage[] tiers, boolean isDynamo) {
             int[] laserAmps = new int[]{256, 1024, 4096};
             String kind = isDynamo ? "source" : "target";
             String label = isDynamo ? "Laser Source Hatch" : "Laser Target Hatch";
-            for (ApiModelTypes.Voltage tier : tiers) {
-                if (tier.ordinal() < ApiModelTypes.Voltage.IV.ordinal()) continue;
+            for (CoreModelTypes.Voltage tier : tiers) {
+                if (tier.ordinal() < CoreModelTypes.Voltage.IV.ordinal()) continue;
                 String tierLower = tier.name().toLowerCase(Locale.ROOT);
                 for (int amp : laserAmps) {
                     ResourceLocation id = ResourceLocation.tryParse("gtceu:" + tierLower + "_laser_" + kind + "_hatch_" + amp + "a");
@@ -451,7 +451,7 @@ public final class CompatGregtechHatches {
             }
         }
 
-        private static void addDefaultHatchIfAbsent(List<ApiCatalogAddon> collector, CompatGregtechAddons.EnergyHatch addon) {
+        private static void addDefaultHatchIfAbsent(List<CoreCatalogAddon> collector, CompatGregtechAddons.EnergyHatch addon) {
             if (!containsAddonId(collector, addon.getId())) {
                 collector.add(addon);
             }
@@ -543,7 +543,7 @@ public final class CompatGregtechHatches {
                     || "SubstationLaserTarget".equals(simpleName)
                     || (knownSpec != null && knownSpec.isSubstation());
 
-            ApiModelTypes.Voltage tier = resolveTier(def, machine, knownSpec);
+            CoreModelTypes.Voltage tier = resolveTier(def, machine, knownSpec);
             int amp = resolveAmperage(def, machine, knownSpec, isLaser, isSubstation);
 
             return new EnergyHatchStats(tier, amp, isLaser, isSubstation, isDynamo);
@@ -603,15 +603,15 @@ public final class CompatGregtechHatches {
             return null;
         }
 
-        private static ApiModelTypes.Voltage resolveTier(Object def, Object machine, EnergyHatchStats knownSpec) {
+        private static CoreModelTypes.Voltage resolveTier(Object def, Object machine, EnergyHatchStats knownSpec) {
             int tierInt = extractTierIndex(def);
             if (tierInt < 0 && machine != null) {
                 tierInt = extractTierIndex(machine);
             }
-            if (tierInt >= 0 && tierInt < ApiModelTypes.Voltage.values().length) {
-                return ApiModelTypes.Voltage.values()[tierInt];
+            if (tierInt >= 0 && tierInt < CoreModelTypes.Voltage.values().length) {
+                return CoreModelTypes.Voltage.values()[tierInt];
             }
-            return knownSpec != null ? knownSpec.tier() : ApiModelTypes.Voltage.LV;
+            return knownSpec != null ? knownSpec.tier() : CoreModelTypes.Voltage.LV;
         }
 
         private static int extractTierIndex(Object target) {
@@ -714,7 +714,7 @@ public final class CompatGregtechHatches {
             }
         }
 
-        public static ApiCatalogAddon parseEnergyHatch(ItemStack stack, ResourceLocation id) {
+        public static CoreCatalogAddon parseEnergyHatch(ItemStack stack, ResourceLocation id) {
             if (id == null) return null;
             EnergyHatchStats stats = stack != null && !stack.isEmpty()
                     ? resolveStatsForItem(stack.getItem(), id)
@@ -825,8 +825,8 @@ public final class CompatGregtechHatches {
             return false;
         }
 
-        private static boolean containsAddonId(List<ApiCatalogAddon> list, String id) {
-            for (ApiCatalogAddon a : list) {
+        private static boolean containsAddonId(List<CoreCatalogAddon> list, String id) {
+            for (CoreCatalogAddon a : list) {
                 if (a.getId().equals(id)) return true;
             }
             return false;
@@ -840,20 +840,20 @@ public final class CompatGregtechHatches {
 
         private EnergyCalculator() {}
 
-        public static int getMaxAllowedEnergyHatches(ApiModelNode node) {
+        public static int getMaxAllowedEnergyHatches(CoreModelNode node) {
             if (node == null || !node.isMultiblock()) return 1;
             if (node.isGenerator() && (node.isTurbine() || CompatGregtechCombustion.isCombustionFamily(node))) {
                 return 1;
             }
 
             ResourceLocation mbId = node.getMachineIcon();
-            ApiCatalogParts.StructureDef def = mbId != null ? ApiCatalogParts.Structures.getStructure(mbId) : null;
+            CoreCatalogParts.StructureDef def = mbId != null ? CoreCatalogParts.Structures.getStructure(mbId) : null;
             if (def == null && node.getMultiblockWorkstation() != null) {
                 mbId = node.getMultiblockWorkstation();
-                def = ApiCatalogParts.Structures.getStructure(mbId);
+                def = CoreCatalogParts.Structures.getStructure(mbId);
             }
 
-            if (mbId != null && ApiCatalogMultiblocks.isSteamMultiblock(mbId)) {
+            if (mbId != null && CoreCatalogMultiblocks.isSteamMultiblock(mbId)) {
                 return 0;
             }
 
@@ -864,10 +864,10 @@ public final class CompatGregtechHatches {
             return 2;
         }
 
-        public static ApiModelTypes.Voltage getPrimaryEnergyHatchTier(ApiModelNode node) {
+        public static CoreModelTypes.Voltage getPrimaryEnergyHatchTier(CoreModelNode node) {
             if (node == null) return null;
             List<CompatGregtechAddons.EnergyHatch> hatches = new ArrayList<>();
-            for (ApiCatalogAddon a : node.getAddons()) {
+            for (CoreCatalogAddon a : node.getAddons()) {
                 if (a instanceof CompatGregtechAddons.EnergyHatch eh) {
                     hatches.add(eh);
                 }
@@ -876,12 +876,12 @@ public final class CompatGregtechHatches {
                 return null;
             }
             if (hatches.size() == 2 && getMaxAllowedEnergyHatches(node) >= 2 && hatches.get(0).getTier() == hatches.get(1).getTier()) {
-                ApiModelTypes.Voltage base = hatches.get(0).getTier();
-                return base.ordinal() < ApiModelTypes.Voltage.MAX.ordinal()
-                        ? ApiModelTypes.Voltage.getByIndex(base.ordinal() + 1)
+                CoreModelTypes.Voltage base = hatches.get(0).getTier();
+                return base.ordinal() < CoreModelTypes.Voltage.MAX.ordinal()
+                        ? CoreModelTypes.Voltage.getByIndex(base.ordinal() + 1)
                         : base;
             }
-            ApiModelTypes.Voltage maxSingleHatchTier = ApiModelTypes.Voltage.ULV;
+            CoreModelTypes.Voltage maxSingleHatchTier = CoreModelTypes.Voltage.ULV;
             for (var h : hatches) {
                 if (h.getTier().ordinal() > maxSingleHatchTier.ordinal()) {
                     maxSingleHatchTier = h.getTier();
@@ -890,7 +890,7 @@ public final class CompatGregtechHatches {
             return maxSingleHatchTier;
         }
 
-        public static boolean requiresEnergyHatch(ApiModelNode node) {
+        public static boolean requiresEnergyHatch(CoreModelNode node) {
             if (node == null || !node.isMultiblock() || node.isModule()) {
                 return false;
             }
@@ -900,7 +900,7 @@ public final class CompatGregtechHatches {
             if (node.isFusion() || CompatGregtechHardware.Fusion.isFusion(node)) {
                 return false;
             }
-            if (node.getEnergyType() != ApiModelTypes.Energy.ELECTRIC_EU) {
+            if (node.getEnergyType() != CoreModelTypes.Energy.ELECTRIC_EU) {
                 return false;
             }
             if (CompatGregtechPower.isBoilerRecipe(node) || CompatGregtechCombustion.isCombustionFamily(node)) {
@@ -909,15 +909,15 @@ public final class CompatGregtechHatches {
             if (node.getSteamMode() != null && node.getSteamMode().isSteam()) {
                 return false;
             }
-            if (ApiCatalogMultiblocks.isSteamMultiblock(node)) {
+            if (CoreCatalogMultiblocks.isSteamMultiblock(node)) {
                 return false;
             }
             return true;
         }
 
-        public static void updateNodeTierFromEnergyHatches(ApiModelNode node) {
+        public static void updateNodeTierFromEnergyHatches(CoreModelNode node) {
             if (node == null) return;
-            ApiModelTypes.Voltage hatchTier = getPrimaryEnergyHatchTier(node);
+            CoreModelTypes.Voltage hatchTier = getPrimaryEnergyHatchTier(node);
             if (hatchTier == null) {
                 if (node.getRecipeTier() != null) {
                     node.setTargetTier(node.getRecipeTier());
@@ -929,7 +929,7 @@ public final class CompatGregtechHatches {
 
             if (com.gtceu.calcboard.CompatGregtechTurbines.isTurbine(node)) {
                 List<CompatGregtechAddons.EnergyHatch> hatches = new ArrayList<>();
-                for (ApiCatalogAddon a : node.getAddons()) {
+                for (CoreCatalogAddon a : node.getAddons()) {
                     if (a instanceof CompatGregtechAddons.EnergyHatch eh) {
                         hatches.add(eh);
                     }
@@ -943,10 +943,10 @@ public final class CompatGregtechHatches {
             }
         }
 
-        public static long getMaxEUtCapacity(ApiModelNode node) {
+        public static long getMaxEUtCapacity(CoreModelNode node) {
             if (node == null) return Long.MAX_VALUE;
             List<CompatGregtechAddons.EnergyHatch> hatches = new ArrayList<>();
-            for (ApiCatalogAddon a : node.getAddons()) {
+            for (CoreCatalogAddon a : node.getAddons()) {
                 if (a instanceof CompatGregtechAddons.EnergyHatch eh) {
                     hatches.add(eh);
                 }
@@ -960,7 +960,7 @@ public final class CompatGregtechHatches {
             }
             if (node.getTargetTier() != null) {
                 boolean hasParallelHatch = node.getAddons().stream().anyMatch(a ->
-                        a instanceof CompatGregtechAddons.ParallelHatch || a.getCategory() == ApiCatalogAddon.Category.PARALLEL);
+                        a instanceof CompatGregtechAddons.ParallelHatch || a.getCategory() == CoreCatalogAddon.Category.PARALLEL);
                 if (hasParallelHatch && node.getRecipeTier() != null && node.getTargetTier().ordinal() > node.getRecipeTier().ordinal()) {
                     return node.getTargetTier().getVoltage() * 16L;
                 }
@@ -968,10 +968,10 @@ public final class CompatGregtechHatches {
             return Long.MAX_VALUE;
         }
 
-        public static long getOverclockVoltage(ApiModelNode node) {
+        public static long getOverclockVoltage(CoreModelNode node) {
             if (node == null) return Long.MAX_VALUE;
             List<CompatGregtechAddons.EnergyHatch> hatches = new ArrayList<>();
-            for (ApiCatalogAddon a : node.getAddons()) {
+            for (CoreCatalogAddon a : node.getAddons()) {
                 if (a instanceof CompatGregtechAddons.EnergyHatch eh) {
                     hatches.add(eh);
                 }
@@ -993,7 +993,7 @@ public final class CompatGregtechHatches {
             }
             if (node.isMultiblock() && node.getTargetTier() != null) {
                 boolean hasParallelHatch = node.getAddons().stream().anyMatch(a ->
-                        a instanceof CompatGregtechAddons.ParallelHatch || a.getCategory() == ApiCatalogAddon.Category.PARALLEL);
+                        a instanceof CompatGregtechAddons.ParallelHatch || a.getCategory() == CoreCatalogAddon.Category.PARALLEL);
                 if (hasParallelHatch && node.getRecipeTier() != null && node.getTargetTier().ordinal() > node.getRecipeTier().ordinal()) {
                     return node.getTargetTier().getVoltage();
                 }
@@ -1018,7 +1018,7 @@ public final class CompatGregtechHatches {
             }
 
             if (amperage == 1) {
-                ApiModelTypes.Voltage floorTier = ApiModelTypes.Voltage.getMaxTierProvided(voltage);
+                CoreModelTypes.Voltage floorTier = CoreModelTypes.Voltage.getMaxTierProvided(voltage);
                 return floorTier != null ? floorTier.getVoltage() : voltage;
             }
             return voltage;
@@ -1044,10 +1044,10 @@ public final class CompatGregtechHatches {
             return (l & 0x55555555L) != 0;
         }
 
-        public static boolean hasEnergyHatch(ApiModelNode node) {
+        public static boolean hasEnergyHatch(CoreModelNode node) {
             if (node == null) return false;
-            for (ApiCatalogAddon a : node.getAddons()) {
-                if (a instanceof CompatGregtechAddons.EnergyHatch || a.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH) {
+            for (CoreCatalogAddon a : node.getAddons()) {
+                if (a instanceof CompatGregtechAddons.EnergyHatch || a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) {
                     return true;
                 }
             }
@@ -1077,23 +1077,23 @@ public final class CompatGregtechHatches {
 
         public record GTHatchStats(
             HatchType hatchType,
-            ApiModelTypes.Voltage tier,
+            CoreModelTypes.Voltage tier,
             int slotCapacity,
             long tankCapacityMB,
             boolean isME,
             Set<String> abilities
         ) {}
 
-        public static void discoverGTCEuHatches(List<ApiCatalogAddon> collector) {
+        public static void discoverGTCEuHatches(List<CoreCatalogAddon> collector) {
             if (collector == null) return;
 
             boolean registrySuccess = scanHatchesFromMachinesRegistry(collector);
-            if (!registrySuccess || collector.stream().noneMatch(a -> a.getCategory() == ApiCatalogAddon.Category.HATCH_BUS)) {
+            if (!registrySuccess || collector.stream().noneMatch(a -> a.getCategory() == CoreCatalogAddon.Category.HATCH_BUS)) {
                 registerDefaultHatches(collector);
             }
         }
 
-        private static boolean scanHatchesFromMachinesRegistry(List<ApiCatalogAddon> collector) {
+        private static boolean scanHatchesFromMachinesRegistry(List<CoreCatalogAddon> collector) {
             if (MACHINES_FIELD == null) return false;
             boolean foundAny = false;
             try {
@@ -1110,7 +1110,7 @@ public final class CompatGregtechHatches {
             return foundAny;
         }
 
-        private static boolean processMachineDefHatch(Object machineDef, List<ApiCatalogAddon> collector) {
+        private static boolean processMachineDefHatch(Object machineDef, List<CoreCatalogAddon> collector) {
             try {
                 Method mGetId = machineDef.getClass().getMethod("getId");
                 mGetId.setAccessible(true);
@@ -1157,7 +1157,7 @@ public final class CompatGregtechHatches {
                 return null;
             }
 
-            ApiModelTypes.Voltage tier = extractTierFromPath(path);
+            CoreModelTypes.Voltage tier = extractTierFromPath(path);
             boolean isME = path.contains("me_") || path.contains("ae2") || path.contains("pattern");
             boolean isSteam = path.contains("steam_") || path.startsWith("lp_steam_") || path.startsWith("hp_steam_");
             Set<String> abilities = new LinkedHashSet<>();
@@ -1197,7 +1197,7 @@ public final class CompatGregtechHatches {
 
         private record HatchTypeAndCapacity(HatchType hatchType, int slotCapacity, boolean isME) {}
 
-        private static HatchTypeAndCapacity resolveHatchTypeAndCapacity(String path, ApiModelTypes.Voltage tier, boolean isSteam, boolean isME, Set<String> abilities) {
+        private static HatchTypeAndCapacity resolveHatchTypeAndCapacity(String path, CoreModelTypes.Voltage tier, boolean isSteam, boolean isME, Set<String> abilities) {
             if (isSteam) {
                 return resolveSteamHatch(path, abilities);
             }
@@ -1306,7 +1306,7 @@ public final class CompatGregtechHatches {
             return false;
         }
 
-        public static int getBusSlotCount(ApiModelTypes.Voltage tier) {
+        public static int getBusSlotCount(CoreModelTypes.Voltage tier) {
             if (tier == null) return 1;
             return switch (tier) {
                 case ULV -> 1;
@@ -1316,7 +1316,7 @@ public final class CompatGregtechHatches {
             };
         }
 
-        public static long calculateTankCapacityMB(ApiModelTypes.Voltage tier) {
+        public static long calculateTankCapacityMB(CoreModelTypes.Voltage tier) {
             if (tier == null) return 16000L;
             int ord = tier.ordinal();
             return 8000L * (1L << Math.min(15, ord));
@@ -1329,15 +1329,15 @@ public final class CompatGregtechHatches {
             return 1;
         }
 
-        private static ApiModelTypes.Voltage extractTierFromPath(String path) {
-            for (ApiModelTypes.Voltage t : ApiModelTypes.Voltage.values()) {
+        private static CoreModelTypes.Voltage extractTierFromPath(String path) {
+            for (CoreModelTypes.Voltage t : CoreModelTypes.Voltage.values()) {
                 if (path.startsWith(t.name().toLowerCase(Locale.ROOT) + "_") ||
                     path.contains("_" + t.name().toLowerCase(Locale.ROOT) + "_") ||
                     path.endsWith("_" + t.name().toLowerCase(Locale.ROOT))) {
                     return t;
                 }
             }
-            return ApiModelTypes.Voltage.LV;
+            return CoreModelTypes.Voltage.LV;
         }
 
         private static String formatHatchDescription(GTHatchStats stats) {
@@ -1362,22 +1362,22 @@ public final class CompatGregtechHatches {
             }
         }
 
-        private static void registerDefaultHatches(List<ApiCatalogAddon> collector) {
-            registerDefaultHatch(collector, "gtceu:steam_input_bus", "Steam Input Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_INPUT, ApiModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_IMPORT_ITEMS"));
-            registerDefaultHatch(collector, "gtceu:steam_output_bus", "Steam Output Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_OUTPUT, ApiModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_EXPORT_ITEMS"));
-            registerDefaultHatch(collector, "gtceu:steam_input_hatch", "Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, ApiModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
-            registerDefaultHatch(collector, "gtceu:lp_steam_input_bus", "LP Steam Input Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_INPUT, ApiModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_IMPORT_ITEMS"));
-            registerDefaultHatch(collector, "gtceu:hp_steam_input_bus", "HP Steam Input Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_INPUT, ApiModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_IMPORT_ITEMS"));
-            registerDefaultHatch(collector, "gtceu:lp_steam_output_bus", "LP Steam Output Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_OUTPUT, ApiModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_EXPORT_ITEMS"));
-            registerDefaultHatch(collector, "gtceu:hp_steam_output_bus", "HP Steam Output Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_OUTPUT, ApiModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_EXPORT_ITEMS"));
-            registerDefaultHatch(collector, "gtceu:lp_steam_input_hatch", "LP Steam Input Hatch", "Steam Fluid Hatch (8,000 mB)", HatchType.FLUID_INPUT, ApiModelTypes.Voltage.ULV, 1, 8000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
-            registerDefaultHatch(collector, "gtceu:hp_steam_input_hatch", "HP Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, ApiModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
-            registerDefaultHatch(collector, "gtceu:lp_steam_output_hatch", "LP Steam Output Hatch", "Steam Fluid Hatch (8,000 mB)", HatchType.FLUID_OUTPUT, ApiModelTypes.Voltage.ULV, 1, 8000L, false, Set.of("STEAM_EXPORT_FLUIDS"));
-            registerDefaultHatch(collector, "gtceu:hp_steam_output_hatch", "HP Steam Output Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_OUTPUT, ApiModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_EXPORT_FLUIDS"));
-            registerDefaultHatch(collector, "gtceu:steam_hatch", "Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, ApiModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
+        private static void registerDefaultHatches(List<CoreCatalogAddon> collector) {
+            registerDefaultHatch(collector, "gtceu:steam_input_bus", "Steam Input Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_INPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_IMPORT_ITEMS"));
+            registerDefaultHatch(collector, "gtceu:steam_output_bus", "Steam Output Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_EXPORT_ITEMS"));
+            registerDefaultHatch(collector, "gtceu:steam_input_hatch", "Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, CoreModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
+            registerDefaultHatch(collector, "gtceu:lp_steam_input_bus", "LP Steam Input Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_INPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_IMPORT_ITEMS"));
+            registerDefaultHatch(collector, "gtceu:hp_steam_input_bus", "HP Steam Input Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_INPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_IMPORT_ITEMS"));
+            registerDefaultHatch(collector, "gtceu:lp_steam_output_bus", "LP Steam Output Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_EXPORT_ITEMS"));
+            registerDefaultHatch(collector, "gtceu:hp_steam_output_bus", "HP Steam Output Bus", "Steam Item Bus (4 Slots)", HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, Set.of("STEAM_EXPORT_ITEMS"));
+            registerDefaultHatch(collector, "gtceu:lp_steam_input_hatch", "LP Steam Input Hatch", "Steam Fluid Hatch (8,000 mB)", HatchType.FLUID_INPUT, CoreModelTypes.Voltage.ULV, 1, 8000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
+            registerDefaultHatch(collector, "gtceu:hp_steam_input_hatch", "HP Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, CoreModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
+            registerDefaultHatch(collector, "gtceu:lp_steam_output_hatch", "LP Steam Output Hatch", "Steam Fluid Hatch (8,000 mB)", HatchType.FLUID_OUTPUT, CoreModelTypes.Voltage.ULV, 1, 8000L, false, Set.of("STEAM_EXPORT_FLUIDS"));
+            registerDefaultHatch(collector, "gtceu:hp_steam_output_hatch", "HP Steam Output Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_OUTPUT, CoreModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_EXPORT_FLUIDS"));
+            registerDefaultHatch(collector, "gtceu:steam_hatch", "Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, CoreModelTypes.Voltage.ULV, 1, 16000L, false, Set.of("STEAM_IMPORT_FLUIDS"));
 
-            ApiModelTypes.Voltage[] tiers = ApiModelTypes.Voltage.values();
-            for (ApiModelTypes.Voltage tier : tiers) {
+            CoreModelTypes.Voltage[] tiers = CoreModelTypes.Voltage.values();
+            for (CoreModelTypes.Voltage tier : tiers) {
                 String tStr = tier.name().toLowerCase(Locale.ROOT);
                 int busSlots = getBusSlotCount(tier);
                 long tankMB = calculateTankCapacityMB(tier);
@@ -1387,28 +1387,28 @@ public final class CompatGregtechHatches {
                 registerDefaultHatch(collector, "gtceu:" + tStr + "_input_hatch", tier.getName() + " Input Hatch", String.format(Locale.ROOT, "%s Input Hatch (1x, %,d mB)", tier.getName(), tankMB), HatchType.FLUID_INPUT, tier, 1, tankMB, false, Set.of("IMPORT_FLUIDS"));
                 registerDefaultHatch(collector, "gtceu:" + tStr + "_output_hatch", tier.getName() + " Output Hatch", String.format(Locale.ROOT, "%s Output Hatch (1x, %,d mB)", tier.getName(), tankMB), HatchType.FLUID_OUTPUT, tier, 1, tankMB, false, Set.of("EXPORT_FLUIDS"));
 
-                if (tier.ordinal() >= ApiModelTypes.Voltage.EV.ordinal()) {
+                if (tier.ordinal() >= CoreModelTypes.Voltage.EV.ordinal()) {
                     registerDefaultHatch(collector, "gtceu:" + tStr + "_input_hatch_4x", tier.getName() + " 4x Input Hatch", String.format(Locale.ROOT, "%s 4x Input Hatch (4x, %,d mB)", tier.getName(), tankMB * 4), HatchType.FLUID_INPUT, tier, 4, tankMB * 4, false, Set.of("IMPORT_FLUIDS"));
                     registerDefaultHatch(collector, "gtceu:" + tStr + "_output_hatch_4x", tier.getName() + " 4x Output Hatch", String.format(Locale.ROOT, "%s 4x Output Hatch (4x, %,d mB)", tier.getName(), tankMB * 4), HatchType.FLUID_OUTPUT, tier, 4, tankMB * 4, false, Set.of("EXPORT_FLUIDS"));
                 }
 
-                if (tier.ordinal() >= ApiModelTypes.Voltage.IV.ordinal()) {
+                if (tier.ordinal() >= CoreModelTypes.Voltage.IV.ordinal()) {
                     registerDefaultHatch(collector, "gtceu:" + tStr + "_input_hatch_9x", tier.getName() + " 9x Input Hatch", String.format(Locale.ROOT, "%s 9x Input Hatch (9x, %,d mB)", tier.getName(), tankMB * 9), HatchType.FLUID_INPUT, tier, 9, tankMB * 9, false, Set.of("IMPORT_FLUIDS"));
                     registerDefaultHatch(collector, "gtceu:" + tStr + "_output_hatch_9x", tier.getName() + " 9x Output Hatch", String.format(Locale.ROOT, "%s 9x Output Hatch (9x, %,d mB)", tier.getName(), tankMB * 9), HatchType.FLUID_OUTPUT, tier, 9, tankMB * 9, false, Set.of("EXPORT_FLUIDS"));
                 }
 
-                if (tier.ordinal() >= ApiModelTypes.Voltage.LuV.ordinal()) {
+                if (tier.ordinal() >= CoreModelTypes.Voltage.LuV.ordinal()) {
                     registerDefaultHatch(collector, "gtceu:" + tStr + "_input_hatch_16x", tier.getName() + " 16x Input Hatch", String.format(Locale.ROOT, "%s 16x Input Hatch (16x, %,d mB)", tier.getName(), tankMB * 16), HatchType.FLUID_INPUT, tier, 16, tankMB * 16, false, Set.of("IMPORT_FLUIDS"));
                     registerDefaultHatch(collector, "gtceu:" + tStr + "_output_hatch_16x", tier.getName() + " 16x Output Hatch", String.format(Locale.ROOT, "%s 16x Output Hatch (16x, %,d mB)", tier.getName(), tankMB * 16), HatchType.FLUID_OUTPUT, tier, 16, tankMB * 16, false, Set.of("EXPORT_FLUIDS"));
                 }
             }
 
-            registerDefaultHatch(collector, "gtceu:me_dual_input_hatch", "ME Dual Input Hatch", "ME Integrated Item & Fluid Input Hatch (16 Slots)", HatchType.DUAL_INPUT, ApiModelTypes.Voltage.IV, 16, 10000000L, true, Set.of("IMPORT_ITEMS", "IMPORT_FLUIDS"));
-            registerDefaultHatch(collector, "gtceu:me_pattern_provider_hatch", "ME Pattern Provider Hatch", "AE2 Direct Pattern Automation Interface", HatchType.ME_PATTERN_PROVIDER, ApiModelTypes.Voltage.IV, 36, 10000000L, true, Set.of("IMPORT_ITEMS", "IMPORT_FLUIDS"));
+            registerDefaultHatch(collector, "gtceu:me_dual_input_hatch", "ME Dual Input Hatch", "ME Integrated Item & Fluid Input Hatch (16 Slots)", HatchType.DUAL_INPUT, CoreModelTypes.Voltage.IV, 16, 10000000L, true, Set.of("IMPORT_ITEMS", "IMPORT_FLUIDS"));
+            registerDefaultHatch(collector, "gtceu:me_pattern_provider_hatch", "ME Pattern Provider Hatch", "AE2 Direct Pattern Automation Interface", HatchType.ME_PATTERN_PROVIDER, CoreModelTypes.Voltage.IV, 36, 10000000L, true, Set.of("IMPORT_ITEMS", "IMPORT_FLUIDS"));
         }
 
-        private static void registerDefaultHatch(List<ApiCatalogAddon> collector, String idStr, String name, String desc,
-                                                HatchType hatchType, ApiModelTypes.Voltage tier, int slotCapacity, long tankCapacityMB,
+        private static void registerDefaultHatch(List<CoreCatalogAddon> collector, String idStr, String name, String desc,
+                                                HatchType hatchType, CoreModelTypes.Voltage tier, int slotCapacity, long tankCapacityMB,
                                                 boolean isME, Set<String> abilities) {
             ResourceLocation id = ResourceLocation.tryParse(idStr);
             if (id == null) return;
@@ -1436,9 +1436,9 @@ public final class CompatGregtechHatches {
             return ItemStack.EMPTY;
         }
 
-        private static boolean containsAddonId(List<ApiCatalogAddon> collector, String id) {
+        private static boolean containsAddonId(List<CoreCatalogAddon> collector, String id) {
             if (collector == null || id == null) return false;
-            for (ApiCatalogAddon a : collector) {
+            for (CoreCatalogAddon a : collector) {
                 if (a != null && id.equals(a.getId())) return true;
             }
             return false;

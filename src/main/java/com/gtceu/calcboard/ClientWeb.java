@@ -279,8 +279,8 @@ public final class ClientWeb {
     private static void serveBoard(HttpExchange exchange) throws IOException {
         Map<String, String> params = queryParams(exchange);
         String pageId = params.get("pageId");
-        ApiStorage bm = ApiStorage.getInstance();
-        ApiStoragePages.Page found = pageId != null && !pageId.isEmpty() ? bm.getPage(pageId).orElse(null)
+        CoreStorage bm = CoreStorage.getInstance();
+        CoreStoragePages.Page found = pageId != null && !pageId.isEmpty() ? bm.getPage(pageId).orElse(null)
                 : "true".equals(params.get("live")) ? bm.getActivePage() : null;
         String json;
         try {
@@ -294,12 +294,12 @@ public final class ClientWeb {
     }
 
     private static void servePages(HttpExchange exchange) throws IOException {
-        ApiStorage bm = ApiStorage.getInstance();
-        ApiStoragePages.Page active = bm.getActivePage();
+        CoreStorage bm = CoreStorage.getInstance();
+        CoreStoragePages.Page active = bm.getActivePage();
         String activeId = active != null ? active.getId() : "default";
 
         JsonArray pages = new JsonArray();
-        for (ApiStoragePages.Page p : bm.getPages()) {
+        for (CoreStoragePages.Page p : bm.getPages()) {
             JsonObject o = new JsonObject();
             o.addProperty("id", p.getId());
             o.addProperty("title", p.getName());
@@ -324,12 +324,12 @@ public final class ClientWeb {
         status.addProperty("activeClients", SyncBus.clients.size());
         status.addProperty("timestamp", System.currentTimeMillis());
 
-        ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
         status.addProperty("activePageId", active != null ? active.getId() : "default");
         status.addProperty("activePageTitle", active != null ? active.getName() : "Untitled Page");
 
         JsonArray pages = new JsonArray();
-        for (ApiStoragePages.Page p : ApiStorage.getInstance().getPages()) {
+        for (CoreStoragePages.Page p : CoreStorage.getInstance().getPages()) {
             JsonObject o = new JsonObject();
             o.addProperty("id", p.getId());
             o.addProperty("title", p.getName());
@@ -413,7 +413,7 @@ public final class ClientWeb {
 
     private static JsonObject applyEdit(JsonObject edit) {
         String pageId = edit.has("page") && edit.get("page").isJsonPrimitive() ? edit.get("page").getAsString() : "";
-        ApiStoragePages.Page page = ApiStorage.getInstance().getPage(pageId).orElse(null);
+        CoreStoragePages.Page page = CoreStorage.getInstance().getPage(pageId).orElse(null);
         if (page == null) return editAnswer(false, "That page no longer exists. Reload the page.");
         String message;
         try {
@@ -431,7 +431,7 @@ public final class ClientWeb {
         } catch (Throwable e) {
             CalcBoard.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e);
         }
-        ApiStorage.getInstance().saveForCurrentContext();
+        CoreStorage.getInstance().saveForCurrentContext();
         SyncBus.publishPageChanged(page.getId());
 
         JsonObject answer = editAnswer(true, message);
@@ -465,17 +465,17 @@ public final class ClientWeb {
         private Edits() {}
 
         /** Returns what was done, for example "Move 2 components". */
-        public static String apply(ApiStoragePages.Page page, JsonObject edit) throws EditException {
-            ApiModelGraph graph = page.getGraph();
-            ApiHistory history = page.getHistoryManager();
+        public static String apply(CoreStoragePages.Page page, JsonObject edit) throws EditException {
+            CoreModelGraph graph = page.getGraph();
+            CoreHistory history = page.getHistoryManager();
             String action = text(edit, "action");
             if (action.equals("undo") || action.equals("redo")) {
                 boolean undo = action.equals("undo");
-                ApiHistory.Command done = undo ? history.undo(graph) : history.redo(graph);
+                CoreHistory.Command done = undo ? history.undo(graph) : history.redo(graph);
                 if (done == null) throw new EditException("Nothing to " + action + ".");
                 return (undo ? "Undo: " : "Redo: ") + done.getDescription();
             }
-            ApiHistory.Command command = switch (action) {
+            CoreHistory.Command command = switch (action) {
                 case "move" -> move(graph, edit);
                 case "connect" -> connect(graph, edit);
                 case "disconnect" -> disconnect(graph, edit);
@@ -488,10 +488,10 @@ public final class ClientWeb {
             return command.getDescription();
         }
 
-        private static ApiHistory.Command move(ApiModelGraph graph, JsonObject edit) throws EditException {
+        private static CoreHistory.Command move(CoreModelGraph graph, JsonObject edit) throws EditException {
             Map<String, double[]> deltas = new HashMap<>();
             for (Map.Entry<String, JsonElement> entry : field(edit, "nodes", JsonElement::isJsonObject).getAsJsonObject().entrySet()) {
-                ApiModelNode node = node(graph, entry.getKey());
+                CoreModelNode node = node(graph, entry.getKey());
                 JsonArray xy = entry.getValue().isJsonArray() ? entry.getValue().getAsJsonArray() : null;
                 if (xy == null || xy.size() != 2) throw new EditException("A move needs [x, y] for each machine.");
                 double dx = finite(xy.get(0));
@@ -500,70 +500,70 @@ public final class ClientWeb {
             }
             if (deltas.isEmpty()) throw new EditException("Nothing moved.");
             deltas.forEach((id, d) -> {
-                ApiModelNode node = graph.findNodeById(id);
+                CoreModelNode node = graph.findNodeById(id);
                 node.setPosX(node.getPosX() + d[0]);
                 node.setPosY(node.getPosY() + d[1]);
             });
-            return new ApiHistoryCommands.MoveComponents(deltas);
+            return new CoreHistoryCommands.MoveComponents(deltas);
         }
 
-        private static ApiHistory.Command connect(ApiModelGraph graph, JsonObject edit) throws EditException {
-            ApiModelGraph.ConnectionEdge wanted = wire(graph, edit);
+        private static CoreHistory.Command connect(CoreModelGraph graph, JsonObject edit) throws EditException {
+            CoreModelGraph.ConnectionEdge wanted = wire(graph, edit);
             if (findWire(graph, wanted) != null) throw new EditException("These slots are already wired.");
-            ApiModelNode from = graph.findNodeById(wanted.fromNodeId());
-            ApiModelNode to = graph.findNodeById(wanted.toNodeId());
+            CoreModelNode from = graph.findNodeById(wanted.fromNodeId());
+            CoreModelNode to = graph.findNodeById(wanted.toNodeId());
             ClientGuiWires.Single.bindRerouteStacks(from, to, wanted.outputIndex(), wanted.inputIndex());
             ClientGuiWires.Single.alignAlternativeFluids(from, to, wanted.outputIndex(), wanted.inputIndex(), null, null);
             graph.addConnection(wanted);
-            return new ApiHistoryCommands.ConnectWire(wanted);
+            return new CoreHistoryCommands.ConnectWire(wanted);
         }
 
-        private static ApiHistory.Command disconnect(ApiModelGraph graph, JsonObject edit) throws EditException {
-            ApiModelGraph.ConnectionEdge existing = findWire(graph, wire(graph, edit));
+        private static CoreHistory.Command disconnect(CoreModelGraph graph, JsonObject edit) throws EditException {
+            CoreModelGraph.ConnectionEdge existing = findWire(graph, wire(graph, edit));
             if (existing == null) throw new EditException("There is no such wire.");
             graph.removeConnection(existing);
-            return new ApiHistoryCommands.DisconnectWire(existing);
+            return new CoreHistoryCommands.DisconnectWire(existing);
         }
 
-        private static ApiHistory.Command delete(ApiModelGraph graph, JsonObject edit) throws EditException {
+        private static CoreHistory.Command delete(CoreModelGraph graph, JsonObject edit) throws EditException {
             Set<String> ids = new LinkedHashSet<>();
             for (JsonElement id : field(edit, "nodes", JsonElement::isJsonArray).getAsJsonArray()) {
                 ids.add(node(graph, id.isJsonPrimitive() ? id.getAsString() : "").getId());
             }
-            ApiHistory.Command command = ids.isEmpty() ? null : ApiHistory.Deleter.delete(graph, ids, Set.of(), Set.of()).command();
+            CoreHistory.Command command = ids.isEmpty() ? null : CoreHistory.Deleter.delete(graph, ids, Set.of(), Set.of()).command();
             if (command == null) throw new EditException("Nothing to delete.");
             return command;
         }
 
-        private static ApiHistory.Command setCount(ApiModelGraph graph, JsonObject edit) throws EditException {
-            ApiModelNode node = node(graph, text(edit, "node"));
+        private static CoreHistory.Command setCount(CoreModelGraph graph, JsonObject edit) throws EditException {
+            CoreModelNode node = node(graph, text(edit, "node"));
             if (!node.isMachine() && !node.isModule()) throw new EditException("Only machines and modules have a count.");
             double count = finite(edit.get("count"));
             if (count <= 0 || count > MAX_MACHINE_COUNT) throw new EditException("The count must be above 0.");
             double old = node.getMachineCount();
             if (old == count) throw new EditException("The count is already " + count + ".");
             node.setMachineCount(count);
-            return ApiHistoryCommands.ModifyProperty.machineCount(node.getId(), old, count);
+            return CoreHistoryCommands.ModifyProperty.machineCount(node.getId(), old, count);
         }
 
-        private static ApiHistory.Command arrange(ApiModelGraph graph) throws EditException {
+        private static CoreHistory.Command arrange(CoreModelGraph graph) throws EditException {
             if (graph.getNodes().isEmpty()) throw new EditException("Nothing to arrange.");
-            ApiStorage storage = ApiStorage.getInstance();
+            CoreStorage storage = CoreStorage.getInstance();
             int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
-            return ApiLayout.arrange(graph, node -> ClientWebJson.cardSize(node, graph), grid);
+            return CoreLayout.arrange(graph, node -> ClientWebJson.cardSize(node, graph), grid);
         }
 
-        private static ApiModelGraph.ConnectionEdge wire(ApiModelGraph graph, JsonObject edit) throws EditException {
-            ApiModelNode from = node(graph, text(edit, "from"));
-            ApiModelNode to = node(graph, text(edit, "to"));
+        private static CoreModelGraph.ConnectionEdge wire(CoreModelGraph graph, JsonObject edit) throws EditException {
+            CoreModelNode from = node(graph, text(edit, "from"));
+            CoreModelNode to = node(graph, text(edit, "to"));
             int out = index(edit, "out", from.getOutputs().size());
             int in = index(edit, "in", to.getInputs().size());
             if (from == to) throw new EditException("A machine cannot be wired to itself.");
-            return new ApiModelGraph.ConnectionEdge(from.getId(), out, to.getId(), in);
+            return new CoreModelGraph.ConnectionEdge(from.getId(), out, to.getId(), in);
         }
 
-        private static ApiModelGraph.ConnectionEdge findWire(ApiModelGraph graph, ApiModelGraph.ConnectionEdge wanted) {
-            for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+        private static CoreModelGraph.ConnectionEdge findWire(CoreModelGraph graph, CoreModelGraph.ConnectionEdge wanted) {
+            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 if (edge.fromNodeId().equals(wanted.fromNodeId()) && edge.outputIndex() == wanted.outputIndex()
                         && edge.toNodeId().equals(wanted.toNodeId()) && edge.inputIndex() == wanted.inputIndex()) {
                     return edge;
@@ -572,8 +572,8 @@ public final class ClientWeb {
             return null;
         }
 
-        private static ApiModelNode node(ApiModelGraph graph, String id) throws EditException {
-            ApiModelNode node = graph.findNodeById(id);
+        private static CoreModelNode node(CoreModelGraph graph, String id) throws EditException {
+            CoreModelNode node = graph.findNodeById(id);
             if (node == null) throw new EditException("That machine is no longer on this page. Reload the page.");
             return node;
         }
@@ -661,7 +661,7 @@ public final class ClientWeb {
 
         private SyncBus() {}
 
-        public static void publishSnapshot(ApiModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
+        public static void publishSnapshot(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
             currentSnapshot.set(ClientWebJson.serialize(graph, pageId, pageTitle, panX, panY, zoom));
             ClientWebIcons.Prewarmer.getInstance().enqueue(graph);
             broadcastPageUpdated(pageId != null ? pageId : "default");
@@ -669,7 +669,7 @@ public final class ClientWeb {
 
         /** Tells open web pages that a page changed. The active page's stored copy is refreshed too. */
         public static void publishPageChanged(String pageId) {
-            ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
+            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
             if (active != null && active.getId().equals(pageId)) {
                 publishCurrentBoard();
             } else {
@@ -684,7 +684,7 @@ public final class ClientWeb {
         public static void publishCurrentBoard() {
             if (!ClientWeb.getInstance().isRunning()) return;
 
-            ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
+            CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
             try {
                 Minecraft mc = GameThread.gameOrNull();
                 if (mc != null && mc.screen instanceof ClientGuiScreen bs) {
@@ -697,7 +697,7 @@ public final class ClientWeb {
             if (active != null) {
                 publishSnapshot(active.getGraph(), active.getId(), active.getName(), active.getPanX(), active.getPanY(), active.getZoom());
             } else {
-                publishSnapshot(new ApiModelGraph(), "default", "Untitled Page", 40.0, 40.0, 1.0);
+                publishSnapshot(new CoreModelGraph(), "default", "Untitled Page", 40.0, 40.0, 1.0);
             }
         }
 

@@ -40,82 +40,82 @@ public class CompatGregtechGui extends CompatGui.Generic {
     }
 
     @Override
-    public void populateRow2Buttons(ClientGuiNode widget, Font font, ApiModelNode node, int cardW, boolean isOperational, java.util.List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
+    public void populateRow2Buttons(ClientGuiCard widget, Font font, CoreModelNode node, int cardW, boolean isOperational, java.util.List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
         cardHandler.populateRow2Buttons(widget, font, node, cardW, isOperational, buttons);
     }
 
     @Override
-    public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node,
+    public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
         cardHandler.renderCardControls(graphics, font, node, x, row2Y, cardW, mouseX, mouseY, isGlowing);
     }
 
     @Override
-    public void renderCardControls(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node,
+    public void renderCardControls(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
         cardHandler.renderCardControls(widget, graphics, font, node, x, row2Y, cardW, mouseX, mouseY, isGlowing);
     }
 
     @Override
-    public boolean isTierOrSpeedControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isTierOrSpeedControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
         return cardHandler.isTierOrSpeedControlHovered(widget, node, mouseX, mouseY);
     }
 
     @Override
-    public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+    public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
         return cardHandler.handleControlClick(widget, node, mouseX, mouseY, button);
     }
 
     @Override
-    public boolean isSecondaryControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isSecondaryControlHovered(CoreModelNode node, double mouseX, double mouseY) {
         return cardHandler.isSecondaryControlHovered(node, mouseX, mouseY);
     }
 
     @Override
-    public boolean isSecondaryControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isSecondaryControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
         return cardHandler.isSecondaryControlHovered(widget, node, mouseX, mouseY);
     }
 
     @Override
-    public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
         return cardHandler.isMachineConfigHovered(node, mouseX, mouseY);
     }
 
     @Override
-    public boolean isMachineConfigHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isMachineConfigHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
         return cardHandler.isMachineConfigHovered(widget, node, mouseX, mouseY);
     }
 
     @Override
-    public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+    public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                    EditBox parallelBox, ClientGuiScreen parent) {
         headerRenderer.renderDialogHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY, partialTicks, parallelBox, parent);
     }
 
     @Override
-    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node,
+    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node,
                                            int x, int y, int dialogW, double mouseX, double mouseY, int button,
                                            EditBox parallelBox, ClientGuiScreen parent) {
         return headerHandler.handleDialogHeaderClick(dialog, node, x, y, dialogW, mouseX, mouseY, button, parallelBox, parent);
     }
 
     @Override
-    public boolean handleDialogHeaderDrag(ClientDialogMachine dialog, ApiModelNode node,
+    public boolean handleDialogHeaderDrag(ClientDialogMachine dialog, CoreModelNode node,
                                           int x, int y, int dialogW, double mouseX, double mouseY, int button,
                                           double dragX, double dragY) {
         return headerHandler.handleDialogHeaderDrag(dialog, node, x, y, dialogW, mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
-    public boolean handleDialogHeaderRelease(ClientDialogMachine dialog, ApiModelNode node,
+    public boolean handleDialogHeaderRelease(ClientDialogMachine dialog, CoreModelNode node,
                                              int x, int y, int dialogW, double mouseX, double mouseY, int button,
                                              EditBox parallelBox, ClientGuiScreen parent) {
         return headerHandler.handleDialogHeaderRelease(dialog, node, x, y, dialogW, mouseX, mouseY, button, parallelBox, parent);
     }
 
     @Override
-    public boolean handleDialogHeaderScroll(ClientDialogMachine dialog, ApiModelNode node,
+    public boolean handleDialogHeaderScroll(ClientDialogMachine dialog, CoreModelNode node,
                                             int x, int y, int dialogW, double mouseX, double mouseY, double delta) {
         return headerHandler.handleDialogHeaderScroll(dialog, node, x, y, dialogW, mouseX, mouseY, delta);
     }
@@ -129,9 +129,9 @@ public class CompatGregtechGui extends CompatGui.Generic {
         private CoilFusionHeader() {}
 
         public static void renderFusionReflectorHeader(
-                ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+                ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                 int x, int y, int dialogW, int mouseX, int mouseY, DialogState state) {
-            List<ResourceLocation> mbWorkstations = ApiMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+            List<ResourceLocation> mbWorkstations = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
             if (mbWorkstations.isEmpty() && node.getMachineIcon() != null) {
                 mbWorkstations = List.of(node.getMachineIcon());
             }
@@ -140,7 +140,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             int curReflectorTier = node.getInstalledReflectorTier();
             int reqReflectorTier = node.getProperties().get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
             long reqStartEU = node.getProperties().get(CompatGregtech.Properties.FUSION_START_EU);
-            ApiModelTypes.Voltage minTier = node.getMinFusionVoltageTier();
+            CoreModelTypes.Voltage minTier = node.getMinFusionVoltageTier();
 
             String mbHeader = "§b⚛ " + Component.translatable("gui.gtcalcboard.config.multiblock_controller_title").getString() + " & " + Component.translatable("gui.gtcalcboard.config.reflector_tier_title").getString();
             graphics.drawString(font, mbHeader, x + 10, y + 28, 0xFFFFFFFF, false);
@@ -189,7 +189,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
                     else if (path.contains("mk4") || path.contains("iv")) rTierNum = 4;
                     else if (path.contains("mk5") || path.contains("v")) rTierNum = 5;
 
-                    int minReqTierNum = (minTier == ApiModelTypes.Voltage.LuV) ? 1 : ((minTier == ApiModelTypes.Voltage.ZPM) ? 2 : ((minTier == ApiModelTypes.Voltage.UV) ? 3 : ((minTier == ApiModelTypes.Voltage.UHV) ? 4 : 5)));
+                    int minReqTierNum = (minTier == CoreModelTypes.Voltage.LuV) ? 1 : ((minTier == CoreModelTypes.Voltage.ZPM) ? 2 : ((minTier == CoreModelTypes.Voltage.UV) ? 3 : ((minTier == CoreModelTypes.Voltage.UHV) ? 4 : 5)));
                     if (rTierNum < minReqTierNum) {
                         locked = true;
                         reqText = "Requires Fusion MK" + minReqTierNum + " (" + minTier.getName() + "+)";
@@ -318,23 +318,23 @@ public class CompatGregtechGui extends CompatGui.Generic {
         }
 
         public static void renderCoilDialogHeader(
-                ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+                ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                 int x, int y, int dialogW, int mouseX, int mouseY, DialogState state) {
-            List<ResourceLocation> mbWorkstations = ApiMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+            List<ResourceLocation> mbWorkstations = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
             if (mbWorkstations.isEmpty() && node.getMachineIcon() != null) {
                 mbWorkstations = List.of(node.getMachineIcon());
             }
 
-            int defPar = ApiMods.getAdapterForNode(node).getDefaultParallel(node);
+            int defPar = CoreMods.getAdapterForNode(node).getDefaultParallel(node);
             int totalCount = mbWorkstations.size();
-            boolean supportsParHatch = ApiCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
+            boolean supportsParHatch = CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
             int parBtnW = supportsParHatch ? 120 : 0;
             int parBtnX = x + dialogW - 10 - parBtnW;
             int controllersAreaW = supportsParHatch ? (parBtnX - (x + 10) - 6) : (dialogW - 20);
 
-            ApiCatalogAddon equippedParallel = null;
-            for (ApiCatalogAddon a : node.getAddons()) {
-                if (a != null && a.getCategory() == ApiCatalogAddon.Category.PARALLEL) {
+            CoreCatalogAddon equippedParallel = null;
+            for (CoreCatalogAddon a : node.getAddons()) {
+                if (a != null && a.getCategory() == CoreCatalogAddon.Category.PARALLEL) {
                     equippedParallel = a;
                     break;
                 }
@@ -421,12 +421,12 @@ public class CompatGregtechGui extends CompatGui.Generic {
                 }
             }
 
-            List<ApiCatalogAddon> allCoils = CompatGregtechHardware.Coils.getAllCoils();
+            List<CoreCatalogAddon> allCoils = CompatGregtechHardware.Coils.getAllCoils();
             int coilAreaW = dialogW - 20;
 
             List<Integer> coilWidths = new ArrayList<>();
             int totalCoilsW = 0;
-            for (ApiCatalogAddon coil : allCoils) {
+            for (CoreCatalogAddon coil : allCoils) {
                 String label = CompatGregtechHardware.Coils.getCoilShortLabel(coil);
                 int w = Math.max(54, font.width(label) + 12);
                 coilWidths.add(w);
@@ -437,7 +437,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             state.setMaxHeaderRow2ScrollX(Math.max(0, totalCoilsW - coilAreaW));
             state.setHeaderRow2ScrollX(Math.max(0, Math.min(state.getMaxHeaderRow2ScrollX(), state.getHeaderRow2ScrollX())));
 
-            ApiCatalogAddon hoveredCoil = null;
+            CoreCatalogAddon hoveredCoil = null;
             boolean hoveredCoilLocked = false;
 
             ClientGui.Scissor.enableScissor(graphics, x + 10, y + 51, x + 10 + coilAreaW, y + 66);
@@ -446,7 +446,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
 
             int cCurX = x + 10;
             for (int cIdx = 0; cIdx < allCoils.size(); cIdx++) {
-                ApiCatalogAddon coil = allCoils.get(cIdx);
+                CoreCatalogAddon coil = allCoils.get(cIdx);
                 int w = coilWidths.get(cIdx);
                 int cTemp = (coil instanceof CompatGregtechAddons.Coil gtCoil) ? gtCoil.getCoilTemperature() : 1800;
                 boolean isSelected = (cTemp == curCoilTemp);
@@ -520,7 +520,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
         }
 
         public static void appendReflectorDescription(List<Component> tt, int hoveredReflectorTier) {
-            ApiCatalogAddon refAddon = CompatGregtechHardware.Reflectors.getReflectorForTier(hoveredReflectorTier);
+            CoreCatalogAddon refAddon = CompatGregtechHardware.Reflectors.getReflectorForTier(hoveredReflectorTier);
             String titleName = (refAddon != null) ? refAddon.getName() : Component.translatable("gui.gtcalcboard.addon.reflector_tier_name", hoveredReflectorTier).getString();
             tt.add(Component.literal("§b✦ " + titleName));
             if (refAddon != null && refAddon.getDescription() != null) {
@@ -550,11 +550,11 @@ public class CompatGregtechGui extends CompatGui.Generic {
             }
         }
 
-        public static void renderCombustionDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+        public static void renderCombustionDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                                                         int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                                         EditBox parallelBox, ClientGuiScreen parent) {
             double totEUt = node.getEffectiveTotalEUt();
-            ApiModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : ApiModelTypes.Voltage.EV;
+            CoreModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : CoreModelTypes.Voltage.EV;
             double amps = totEUt / (double) Math.max(1L, tier.getVoltage());
             String name = node.getName() != null && !node.getName().isEmpty() ? node.getName() : "Combustion Engine";
 
@@ -647,10 +647,10 @@ public class CompatGregtechGui extends CompatGui.Generic {
             }
         }
 
-        public static void renderBoilerDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+        public static void renderBoilerDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                                                     int x, int y, int dialogW, int mouseX, int mouseY) {
             graphics.drawString(font, "§6♨ " + Component.translatable("gui.gtcalcboard.boiler_type_title").getString(), x + 10, y + 30, 0xFFFFFFFF, false);
-            ApiModelTypes.BoilerTier curTier = ApiModelTypes.BoilerTier.getBoilerTier(node);
+            CoreModelTypes.BoilerTier curTier = CoreModelTypes.BoilerTier.getBoilerTier(node);
 
             if (curTier.isMultiblock()) {
                 int curThrottle = node.getBoilerThrottle();
@@ -689,14 +689,14 @@ public class CompatGregtechGui extends CompatGui.Generic {
                 }
             }
 
-            ApiModelTypes.BoilerTier[] bTiers = ApiModelTypes.BoilerTier.values();
+            CoreModelTypes.BoilerTier[] bTiers = CoreModelTypes.BoilerTier.values();
             boolean isLiquid = node.isLiquidBoilerRecipe();
             int btnW = 70;
             int gap = 4;
             int btnY = y + 44;
-            ApiModelTypes.BoilerTier hoveredTier = null;
+            CoreModelTypes.BoilerTier hoveredTier = null;
             for (int i = 0; i < bTiers.length; i++) {
-                ApiModelTypes.BoilerTier bt = bTiers[i];
+                CoreModelTypes.BoilerTier bt = bTiers[i];
                 boolean active = curTier == bt;
                 int btnX = x + 10 + i * (btnW + gap);
                 boolean hov = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + 16;
@@ -720,27 +720,27 @@ public class CompatGregtechGui extends CompatGui.Generic {
             }
         }
 
-        public static void renderSteamModeDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int mouseX, int mouseY) {
+        public static void renderSteamModeDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int mouseX, int mouseY) {
             if (node.supportsSteamMode()) {
                 graphics.drawString(font, "§6♨ " + Component.translatable("gui.gtcalcboard.config.steam_mode_title").getString(), x + 10, y + 30, 0xFFFFFFFF, false);
                 int btnX = x + 10;
-                ApiModelTypes.SteamMode curSteam = node.getSteamMode();
+                CoreModelTypes.SteamMode curSteam = node.getSteamMode();
 
-                boolean lpActive = curSteam == ApiModelTypes.SteamMode.LOW_PRESSURE;
+                boolean lpActive = curSteam == CoreModelTypes.SteamMode.LOW_PRESSURE;
                 boolean lpHover = mouseX >= btnX && mouseX <= btnX + 110 && mouseY >= y + 44 && mouseY <= y + 60;
                 graphics.fill(btnX, y + 44, btnX + 110, y + 60, lpActive ? 0xFF5D3E1A : (lpHover ? 0xFF3D4558 : 0xFF282D3B));
                 graphics.renderOutline(btnX, y + 44, 110, 16, lpActive ? 0xFFD28C38 : 0xFF3F4658);
                 graphics.drawCenteredString(font, "♨ LP Steam (0.5x)", btnX + 55, y + 48, lpActive ? 0xFFFFD28C : 0xFFB0B8C8);
                 btnX += 116;
 
-                boolean hpActive = curSteam == ApiModelTypes.SteamMode.HIGH_PRESSURE;
+                boolean hpActive = curSteam == CoreModelTypes.SteamMode.HIGH_PRESSURE;
                 boolean hpHover = mouseX >= btnX && mouseX <= btnX + 110 && mouseY >= y + 44 && mouseY <= y + 60;
                 graphics.fill(btnX, y + 44, btnX + 110, y + 60, hpActive ? 0xFF4A4A4A : (hpHover ? 0xFF3D4558 : 0xFF282D3B));
                 graphics.renderOutline(btnX, y + 44, 110, 16, hpActive ? 0xFFAAAAAA : 0xFF3F4658);
                 graphics.drawCenteredString(font, "♨ HP Steam (1.0x)", btnX + 55, y + 48, hpActive ? 0xFFFFFFFF : 0xFFB0B8C8);
                 btnX += 116;
 
-                boolean elecActive = curSteam == ApiModelTypes.SteamMode.NONE;
+                boolean elecActive = curSteam == CoreModelTypes.SteamMode.NONE;
                 boolean elecHover = mouseX >= btnX && mouseX <= btnX + 90 && mouseY >= y + 44 && mouseY <= y + 60;
                 graphics.fill(btnX, y + 44, btnX + 90, y + 60, elecActive ? 0xFF2A5288 : (elecHover ? 0xFF3D4558 : 0xFF282D3B));
                 graphics.renderOutline(btnX, y + 44, 90, 16, elecActive ? 0xFF589CFF : 0xFF3F4658);
@@ -752,24 +752,24 @@ public class CompatGregtechGui extends CompatGui.Generic {
         }
 
         public static void renderGenericMultiblockControllerHeader(
-                ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+                ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                 int x, int y, int dialogW, int mouseX, int mouseY) {
-            List<ResourceLocation> mbWorkstations = ApiMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+            List<ResourceLocation> mbWorkstations = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
             if (mbWorkstations.isEmpty() && node.getMachineIcon() != null) {
                 mbWorkstations = List.of(node.getMachineIcon());
             }
 
-            ApiCatalogAddon equippedParallel = null;
-            for (ApiCatalogAddon a : node.getAddons()) {
-                if (a != null && a.getCategory() == ApiCatalogAddon.Category.PARALLEL) {
+            CoreCatalogAddon equippedParallel = null;
+            for (CoreCatalogAddon a : node.getAddons()) {
+                if (a != null && a.getCategory() == CoreCatalogAddon.Category.PARALLEL) {
                     equippedParallel = a;
                     break;
                 }
             }
 
-            int defPar = ApiMods.getAdapterForNode(node).getDefaultParallel(node);
+            int defPar = CoreMods.getAdapterForNode(node).getDefaultParallel(node);
             int totalCount = mbWorkstations.size();
-            boolean supportsParHatch = ApiCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
+            boolean supportsParHatch = CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
             int parBtnW = supportsParHatch ? 130 : 0;
             int parBtnX = x + dialogW - 10 - parBtnW;
             int controllersAreaW = supportsParHatch ? (parBtnX - (x + 10) - 8) : (dialogW - 20);
@@ -935,27 +935,27 @@ public class CompatGregtechGui extends CompatGui.Generic {
             this.state = state;
         }
 
-        public void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node,
+        public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node,
                                        int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                        EditBox parallelBox, ClientGuiScreen parent) {
             renderDialogHeader(null, graphics, font, node, x, y, dialogW, mouseX, mouseY, partialTicks, parallelBox, parent);
         }
 
-        public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+        public void renderDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                                        int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                        EditBox parallelBox, ClientGuiScreen parent) {
-            if (ApiCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) {
+            if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) {
                 TurbineHeader.renderTurbineDialogHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY);
             } else if (CompatGregtechCombustion.isCombustionEngine(node)) {
                 HardwareStatus.renderCombustionDialogHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY, partialTicks, parallelBox, parent);
-            } else if (node.isLiquidBoilerRecipe() || (ApiMods.getAdapterForNode(node) != null && ApiMods.getAdapterForNode(node).isBoilerRecipe(node))) {
+            } else if (node.isLiquidBoilerRecipe() || (CoreMods.getAdapterForNode(node) != null && CoreMods.getAdapterForNode(node).isBoilerRecipe(node))) {
                 HardwareStatus.renderBoilerDialogHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY);
             } else if (!node.isMultiblock()) {
                 HardwareStatus.renderSteamModeDialogHeader(dialog, graphics, font, node, x, y, mouseX, mouseY);
             } else if (NodeCard.isFusionMachine(node)) {
                 CoilFusionHeader.renderFusionReflectorHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY, state);
-            } else if (com.gtceu.calcboard.CompatStart.HellForge.isHellForge(node)) {
-                CompatStartGui.renderHellForgeHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY, state);
+            } else if (com.gtceu.calcboard.CompatStarTech.HellForge.isHellForge(node)) {
+                CompatStarTechGui.renderHellForgeHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY, state);
             } else if (NodeCard.isCoilMultiblock(node)) {
                 CoilFusionHeader.renderCoilDialogHeader(dialog, graphics, font, node, x, y, dialogW, mouseX, mouseY, state);
             } else {
@@ -1080,35 +1080,35 @@ public class CompatGregtechGui extends CompatGui.Generic {
             this.fallbackHandler = fallbackHandler;
         }
 
-        public static boolean isFusionMachine(ApiModelNode node) {
+        public static boolean isFusionMachine(CoreModelNode node) {
             if (node == null) return false;
             return node.isFusion() || CompatGregtechHardware.Fusion.isFusion(node);
         }
 
-        public static boolean isCoilMultiblock(ApiModelNode node) {
+        public static boolean isCoilMultiblock(CoreModelNode node) {
             if (node == null || !node.isMultiblock()) return false;
-            if (isFusionMachine(node) || com.gtceu.calcboard.CompatStart.HellForge.isHellForge(node)) return false;
+            if (isFusionMachine(node) || com.gtceu.calcboard.CompatStarTech.HellForge.isHellForge(node)) return false;
             if (node.getMachineIcon() != null) {
-                return ApiCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon())
+                return CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon())
                         || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(node.getMachineIcon()).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
             }
             if (node.getMultiblockWorkstation() != null) {
-                return ApiCatalogMultiblocks.isCoilMultiblock(node.getMultiblockWorkstation())
+                return CoreCatalogMultiblocks.isCoilMultiblock(node.getMultiblockWorkstation())
                         || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(node.getMultiblockWorkstation()).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
             }
-            if (ApiCatalogMultiblocks.isCoilRecipeCategory(node.getRecipeCategoryId())) return true;
+            if (CoreCatalogMultiblocks.isCoilRecipeCategory(node.getRecipeCategoryId())) return true;
             if (node.getRecipeTemperature() > 0) return true;
             return node.getProperties().get(CompatGregtech.Properties.EBF_TEMPERATURE) > 0;
         }
 
         public void renderCardControls(GuiGraphics graphics, Font font,
-                                       ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY,
+                                       CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY,
                                        boolean isGlowing) {
             renderCardControls(null, graphics, font, node, x, row2Y, cardW, mouseX, mouseY, isGlowing);
         }
 
-        public void renderCardControls(ClientGuiNode widget, GuiGraphics graphics, Font font,
-                                       ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY,
+        public void renderCardControls(ClientGuiCard widget, GuiGraphics graphics, Font font,
+                                       CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY,
                                        boolean isGlowing) {
             List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons = (widget != null && widget.getTextCache() != null)
                     ? widget.getTextCache().getRow2Buttons()
@@ -1124,8 +1124,8 @@ public class CompatGregtechGui extends CompatGui.Generic {
             fallbackHandler.renderCardControls(widget, graphics, font, node, x, row2Y, cardW, mouseX, mouseY, isGlowing);
         }
 
-        public void populateRow2Buttons(ClientGuiNode widget, Font font, ApiModelNode node, int cardW, boolean isOperational, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
-            if (node.getEnergyType() == ApiModelTypes.Energy.NONE) {
+        public void populateRow2Buttons(ClientGuiCard widget, Font font, CoreModelNode node, int cardW, boolean isOperational, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
+            if (node.getEnergyType() == CoreModelTypes.Energy.NONE) {
                 String bannerText = "~ " + Component.translatable("gui.gtcalcboard.energy_passive_banner").getString();
                 int bannerW = cardW - 12;
                 int textW = font.width(bannerText);
@@ -1135,7 +1135,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
 
             int nextRelX = 6;
             if (ClientDialogDetailsSections.BoilerThrottle.isBoiler(node)) {
-                ApiModelTypes.BoilerTier boilerTier = ApiModelTypes.BoilerTier.getBoilerTier(node);
+                CoreModelTypes.BoilerTier boilerTier = CoreModelTypes.BoilerTier.getBoilerTier(node);
                 String boilerText = boilerTier.getDisplayName();
                 if (boilerTier.isMultiblock() && node.getBoilerThrottle() < 100) {
                     boilerText += " (" + node.getBoilerThrottle() + "%)";
@@ -1146,7 +1146,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
                 buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(nextRelX, tierBtnW, boilerText, textW, boilerColor, !isOperational, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.TIER, null));
                 nextRelX += tierBtnW + 4;
             } else if (isSteamNode(node)) {
-                ApiModelTypes.SteamMode mode = (node.getSteamMode() != null && node.getSteamMode().isSteam()) ? node.getSteamMode() : ApiModelTypes.SteamMode.HIGH_PRESSURE;
+                CoreModelTypes.SteamMode mode = (node.getSteamMode() != null && node.getSteamMode().isSteam()) ? node.getSteamMode() : CoreModelTypes.SteamMode.HIGH_PRESSURE;
                 String prefix = node.isMultiblock() ? "▦ " : "";
                 String steamText = prefix + mode.getDisplayName();
                 int textW = font.width(steamText);
@@ -1155,14 +1155,14 @@ public class CompatGregtechGui extends CompatGui.Generic {
                 buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(nextRelX, tierBtnW, steamText, textW, steamColor, !isOperational, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.TIER, null));
                 nextRelX += tierBtnW + 4;
             } else {
-                ApiModelTypes.Voltage tier = node.getTargetTier();
+                CoreModelTypes.Voltage tier = node.getTargetTier();
                 if (node.isLargeTurbine()) {
                     tier = CompatGregtechTurbines.getRotorHolderTier(node);
                     if (tier != null && (node.getTargetTier() == null || node.getTargetTier().ordinal() < tier.ordinal())) {
                         node.setTargetTier(tier);
                     }
                 }
-                ApiModelTypes.Voltage reqTier = CompatGregtechMachines.Validator.getRequiredRecipeTier(node);
+                CoreModelTypes.Voltage reqTier = CompatGregtechMachines.Validator.getRequiredRecipeTier(node);
                 boolean isTierDeficit = (node.isGenerator() && node.isMultiblock() && CompatGregtechAddons.Compatibility.requiresEnergyHatch(node))
                         ? !CompatGregtechMachines.Validator.isGeneratorDynamoCapacitySufficient(node)
                         : (reqTier != null && tier != null && tier.ordinal() < reqTier.ordinal());
@@ -1178,9 +1178,9 @@ public class CompatGregtechGui extends CompatGui.Generic {
                 nextRelX += btnW + 4;
             }
 
-            ApiModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : (node != null ? node.getParentGraph() : null);
-            List<ApiModelProps.Badge> badges = ApiModelProps.Badges.getBadgesForNode(node, graph);
-            for (ApiModelProps.Badge badge : badges) {
+            CoreModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : (node != null ? node.getParentGraph() : null);
+            List<CoreModelProps.Badge> badges = CoreModelProps.Badges.getBadgesForNode(node, graph);
+            for (CoreModelProps.Badge badge : badges) {
                 int textW = font.width(badge.text());
                 int badgeW = textW + 8;
                 if (nextRelX + badgeW > cardW - 46) break;
@@ -1196,7 +1196,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             }
         }
 
-        private void populateGeneratorButtons(ApiModelNode node, int cardW, boolean isOperational, int nextRelX, Font font, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
+        private void populateGeneratorButtons(CoreModelNode node, int cardW, boolean isOperational, int nextRelX, Font font, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
             if (!node.isFusion()) {
                 String genBadge = Component.translatable("gui.gtcalcboard.gen_badge").getString();
                 int genTextW = font.width(genBadge);
@@ -1221,10 +1221,10 @@ public class CompatGregtechGui extends CompatGui.Generic {
             }
         }
 
-        private void populateRotorButtons(ApiModelNode node, int cardW, boolean isOperational, int nextRelX, Font font, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
+        private void populateRotorButtons(CoreModelNode node, int cardW, boolean isOperational, int nextRelX, Font font, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
             int activeEff = node.getRotorEfficiency();
-            for (ApiCatalogAddon a : node.getAddons()) {
-                if (a.getCategory() == ApiCatalogAddon.Category.ROTOR) {
+            for (CoreCatalogAddon a : node.getAddons()) {
+                if (a.getCategory() == CoreCatalogAddon.Category.ROTOR) {
                     activeEff = (int) Math.round(a.getDurationMultiplier() * 100.0);
                     break;
                 }
@@ -1235,7 +1235,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             } else if (node.getTotalParallel() > 1) {
                 rotorText = "⚙ " + node.getTotalParallel() + "x (" + activeEff + "%)";
             } else {
-                long nonRotorAddons = node.getAddons().stream().filter(a -> a.getCategory() != ApiCatalogAddon.Category.ROTOR).count();
+                long nonRotorAddons = node.getAddons().stream().filter(a -> a.getCategory() != CoreCatalogAddon.Category.ROTOR).count();
                 if (nonRotorAddons > 0) {
                     rotorText += " (+" + nonRotorAddons + ")";
                 }
@@ -1246,14 +1246,14 @@ public class CompatGregtechGui extends CompatGui.Generic {
             buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(nextRelX, rotorW, rotorText, rotorTextW, rotorColor, !isOperational, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.CONFIG, null));
         }
 
-        private void populateConsumerButtons(ApiModelNode node, int cardW, boolean isOperational, int nextRelX, Font font, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
+        private void populateConsumerButtons(CoreModelNode node, int cardW, boolean isOperational, int nextRelX, Font font, List<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> buttons) {
             boolean isSteam = isSteamNode(node);
-            if (!node.isFusion() && node.getEnergyType() != ApiModelTypes.Energy.HEAT_OR_SELF && !isSteam) {
-                String ocKey = node.getOverclockMode() == ApiModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
+            if (!node.isFusion() && node.getEnergyType() != CoreModelTypes.Energy.HEAT_OR_SELF && !isSteam) {
+                String ocKey = node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT ? "gui.gtcalcboard.oc_perf" : "gui.gtcalcboard.oc_std";
                 String ocText = Component.translatable(ocKey).getString();
                 int ocTextW = font.width(ocText);
                 int ocW = Math.max(50, ocTextW + 6);
-                int ocColor = !isOperational ? 0xFFFF8888 : (node.getOverclockMode() == ApiModelTypes.Overclock.PERFECT ? 0xFF55FF55 : 0xFFAAAAAA);
+                int ocColor = !isOperational ? 0xFFFF8888 : (node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT ? 0xFF55FF55 : 0xFFAAAAAA);
                 if (nextRelX + ocW <= cardW - 46) {
                     buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(nextRelX, ocW, ocText, ocTextW, ocColor, !isOperational, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.OC, null));
                     nextRelX += ocW + 3;
@@ -1271,7 +1271,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             buttons.add(new com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button(nextRelX, parW, parLabel, parTextW, configColor, !isOperational, false, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.CONFIG, null));
         }
 
-        public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+        public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
             if (node == null) return false;
             if (hasCachedButtons(widget)) {
                 if (handleClickCachedButtons(widget, node, mouseX, mouseY)) {
@@ -1283,7 +1283,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return fallbackHandler.handleControlClick(widget, node, mouseX, mouseY, button);
         }
 
-        private boolean handleClickCachedButtons(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        private boolean handleClickCachedButtons(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             if (widget == null || widget.getTextCache() == null) return false;
             int x = (int) node.getPosX();
             int row2Y = (int) node.getPosY() + 20 + 6 + 18;
@@ -1295,14 +1295,14 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return false;
         }
 
-        private boolean handleClickUncachedBadges(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        private boolean handleClickUncachedBadges(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             int x = (int) node.getPosX();
             int row2Y = (int) node.getPosY() + 20 + 6 + 18;
             if (mouseY < row2Y || mouseY > row2Y + 14) return false;
             int nextCtrlX = calculateTierButtonEndX(node, x);
-            ApiModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : node.getParentGraph();
-            List<ApiModelProps.Badge> badges = ApiModelProps.Badges.getBadgesForNode(node, graph);
-            for (ApiModelProps.Badge badge : badges) {
+            CoreModelGraph graph = (widget != null && widget.getParent() != null) ? widget.getParent().getGraph() : node.getParentGraph();
+            List<CoreModelProps.Badge> badges = CoreModelProps.Badges.getBadgesForNode(node, graph);
+            for (CoreModelProps.Badge badge : badges) {
                 int badgeW = safeFontWidth(badge.text(), 30) + 8;
                 if (nextCtrlX + badgeW > x + node.getCardWidth() - 46) break;
                 if (mouseX >= nextCtrlX && mouseX <= nextCtrlX + badgeW) {
@@ -1313,7 +1313,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return false;
         }
 
-        private boolean tryClickRow2Button(ClientGuiNode widget, ApiModelNode node, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button btn, int x, int row2Y, double mouseX, double mouseY) {
+        private boolean tryClickRow2Button(ClientGuiCard widget, CoreModelNode node, com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button btn, int x, int row2Y, double mouseX, double mouseY) {
             int btnX = x + btn.relX();
             if (mouseX < btnX || mouseX > btnX + btn.width() || mouseY < row2Y || mouseY > row2Y + 14) {
                 return false;
@@ -1324,9 +1324,9 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return triggerBadgeClick(widget, btn.badge()) || handleSpecialBadgeClick(widget, node, btn.badge());
         }
 
-        private int calculateTierButtonEndX(ApiModelNode node, int x) {
+        private int calculateTierButtonEndX(CoreModelNode node, int x) {
             if (ClientDialogDetailsSections.BoilerThrottle.isBoiler(node)) {
-                ApiModelTypes.BoilerTier boilerTier = ApiModelTypes.BoilerTier.getBoilerTier(node);
+                CoreModelTypes.BoilerTier boilerTier = CoreModelTypes.BoilerTier.getBoilerTier(node);
                 String boilerText = boilerTier.getDisplayName();
                 if (boilerTier.isMultiblock() && node.getBoilerThrottle() < 100) {
                     boilerText += " (" + node.getBoilerThrottle() + "%)";
@@ -1339,7 +1339,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
                 int tierBtnW = Math.max(48, safeFontWidth(steamText, 40) + 8);
                 return x + 6 + tierBtnW + 4;
             } else {
-                ApiModelTypes.Voltage tier = node.getTargetTier();
+                CoreModelTypes.Voltage tier = node.getTargetTier();
                 String tierText = (tier != null ? tier.getName() : "LV");
                 if (node.isMultiblock()) tierText = "▦ " + tierText;
                 int tierBtnW = Math.max(32, safeFontWidth(tierText, 24) + 8);
@@ -1347,7 +1347,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             }
         }
 
-        private boolean handleSpecialBadgeClick(ClientGuiNode widget, ApiModelNode node, ApiModelProps.Badge badge) {
+        private boolean handleSpecialBadgeClick(ClientGuiCard widget, CoreModelNode node, CoreModelProps.Badge badge) {
             widget.commitCountEdit();
             if (badge.text().startsWith("♨")) {
                 CompatGregtechHardware.Coils.cycleCoil(node);
@@ -1369,7 +1369,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             );
         }
 
-        private void refreshWidgetAndFrame(ClientGuiNode widget, ApiModelNode node) {
+        private void refreshWidgetAndFrame(ClientGuiCard widget, CoreModelNode node) {
             widget.invalidateCache();
             if (widget.getParent() == null) return;
             if (node != null && node.isCompoundNode() && widget.getParent().getGraph() != null) {
@@ -1384,7 +1384,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             widget.getParent().markSummaryDirty();
         }
 
-        private boolean triggerBadgeClick(ClientGuiNode widget, ApiModelProps.Badge badge) {
+        private boolean triggerBadgeClick(ClientGuiCard widget, CoreModelProps.Badge badge) {
             if (badge.onClick() == null) return false;
             widget.commitCountEdit();
             badge.onClick().run();
@@ -1394,7 +1394,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return true;
         }
 
-        private void notifyWidgetParentUpdated(ClientGuiNode widget) {
+        private void notifyWidgetParentUpdated(ClientGuiCard widget) {
             if (widget.getParent() == null) return;
             if (widget.getNode() != null && widget.getNode().isBaseNode() && widget.getParent().getGraph() != null) {
                 widget.getParent().getGraph().setBaseNode(widget.getNode());
@@ -1403,7 +1403,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             widget.getParent().markSummaryDirty();
         }
 
-        public boolean isTierOrSpeedControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isTierOrSpeedControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
             if (node == null) return false;
             if (hasCachedButtons(widget)) {
                 return isCachedButtonHovered(widget, node, mouseX, mouseY,
@@ -1413,12 +1413,12 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return fallbackHandler.isTierOrSpeedControlHovered(widget, node, mouseX, mouseY);
         }
 
-        public boolean isSecondaryControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isSecondaryControlHovered(CoreModelNode node, double mouseX, double mouseY) {
             return isSecondaryControlHovered(null, node, mouseX, mouseY);
         }
 
-        public boolean isSecondaryControlHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
-            if (node == null || node.isGenerator() || node.isFusion() || node.getEnergyType() == ApiModelTypes.Energy.HEAT_OR_SELF || node.getEnergyType() == ApiModelTypes.Energy.NONE || (node.getSteamMode() != null && node.getSteamMode().isSteam())) return false;
+        public boolean isSecondaryControlHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
+            if (node == null || node.isGenerator() || node.isFusion() || node.getEnergyType() == CoreModelTypes.Energy.HEAT_OR_SELF || node.getEnergyType() == CoreModelTypes.Energy.NONE || (node.getSteamMode() != null && node.getSteamMode().isSteam())) return false;
             if (hasCachedButtons(widget)) {
                 return isCachedButtonHovered(widget, node, mouseX, mouseY,
                         btn -> btn.role() == com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.OC);
@@ -1426,12 +1426,12 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return fallbackHandler.isSecondaryControlHovered(widget, node, mouseX, mouseY);
         }
 
-        public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
+        public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
             return isMachineConfigHovered(null, node, mouseX, mouseY);
         }
 
-        public boolean isMachineConfigHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY) {
-            if (node == null || node.getEnergyType() == ApiModelTypes.Energy.NONE) return false;
+        public boolean isMachineConfigHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY) {
+            if (node == null || node.getEnergyType() == CoreModelTypes.Energy.NONE) return false;
             if (hasCachedButtons(widget)) {
                 return isCachedButtonHovered(widget, node, mouseX, mouseY,
                         btn -> btn.role() == com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button.ButtonRole.CONFIG);
@@ -1439,11 +1439,11 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return fallbackHandler.isMachineConfigHovered(widget, node, mouseX, mouseY);
         }
 
-        private static boolean hasCachedButtons(ClientGuiNode widget) {
+        private static boolean hasCachedButtons(ClientGuiCard widget) {
             return widget != null && widget.getTextCache() != null && !widget.getTextCache().getRow2Buttons().isEmpty();
         }
 
-        private static boolean isCachedButtonHovered(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY,
+        private static boolean isCachedButtonHovered(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY,
                                                      java.util.function.Predicate<com.gtceu.calcboard.ClientRenderCard.TextCache.Row2Button> filter) {
             int x = (int) node.getPosX();
             int row2Y = (int) node.getPosY() + 20 + 6 + 18;
@@ -1457,10 +1457,10 @@ public class CompatGregtechGui extends CompatGui.Generic {
             return false;
         }
 
-        public static boolean isSteamNode(ApiModelNode node) {
+        public static boolean isSteamNode(CoreModelNode node) {
             if (node == null) return false;
             if (node.isMultiblock()) {
-                return ApiCatalogMultiblocks.isSteamMultiblock(node);
+                return CoreCatalogMultiblocks.isSteamMultiblock(node);
             }
             return node.getSteamMode() != null && node.getSteamMode().isSteam();
         }
@@ -1484,7 +1484,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
 
         private TurbineHeader() {}
 
-        public static void renderTurbineDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+        public static void renderTurbineDialogHeader(ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                                                      int x, int y, int dialogW, int mouseX, int mouseY) {
             String rName = node.getRotorName();
             if (rName == null || rName.isEmpty() || rName.startsWith("Standard")) {
@@ -1495,8 +1495,8 @@ public class CompatGregtechGui extends CompatGui.Generic {
             int holderBonus = CompatGregtechTurbines.getTurbineHolderEfficiencyBonus(node);
             int totalEff = CompatGregtechTurbines.getTotalTurbineEfficiency(node);
 
-            ApiModelTypes.Voltage holderTier = CompatGregtechTurbines.getRotorHolderTier(node);
-            ApiModelTypes.Voltage dynamoTier = CompatGregtechTurbines.getDynamoTier(node);
+            CoreModelTypes.Voltage holderTier = CompatGregtechTurbines.getRotorHolderTier(node);
+            CoreModelTypes.Voltage dynamoTier = CompatGregtechTurbines.getDynamoTier(node);
             int dynamoAmps = CompatGregtechTurbines.getDynamoAmperage(node);
 
             int pmax = CompatGregtechPower.getMaxParallelCapacity(node);
@@ -1568,7 +1568,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.config.turbine_dynamo_amps", dynamoAmps).getString(), curX + dynamoAmpsBtnW / 2, btnY + 4, 0xFFFFE066);
             curX += dynamoAmpsBtnW + gap;
 
-            ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+            CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             boolean supportsBoost = adapter != null && adapter.supportsBoosterControl(node);
             boolean boostHover = false;
             if (supportsBoost) {
@@ -1591,10 +1591,10 @@ public class CompatGregtechGui extends CompatGui.Generic {
         }
 
         private static void renderTurbineTooltips(
-                ClientDialogMachine dialog, GuiGraphics graphics, Font font, ApiModelNode node,
+                ClientDialogMachine dialog, GuiGraphics graphics, Font font, CoreModelNode node,
                 int mouseX, int mouseY, int pmax, boolean isDynamoBottleneck,
                 boolean pmaxHover, boolean dynamoHover, boolean ampsHover, boolean rotorInfoHover,
-                boolean boostHover, boolean supportsBoost, ApiMods.Adapter adapter,
+                boolean boostHover, boolean supportsBoost, CoreMods.Adapter adapter,
                 String rName, int eff, int pwr, int holderBonus, int totalEff) {
             if (pmaxHover) {
                 List<Component> tt = new ArrayList<>();
@@ -1640,7 +1640,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
             }
         }
 
-        public static String formatRotorLifespan(ApiModelNode node, boolean compact) {
+        public static String formatRotorLifespan(CoreModelNode node, boolean compact) {
             if (!CompatGregtechTurbines.hasRotorAddon(node)) return "";
             double lifespanHours = CompatGregtechTurbines.calculateRotorLifespanHours(node);
             if (Double.isInfinite(lifespanHours) || lifespanHours <= 0) return "";
@@ -1649,7 +1649,7 @@ public class CompatGregtechGui extends CompatGui.Generic {
                     : String.format(Locale.ROOT, " §7| §6⌛ %.1fh", lifespanHours);
         }
 
-        public static void appendRotorLifespanTooltip(List<Component> tt, ApiModelNode node) {
+        public static void appendRotorLifespanTooltip(List<Component> tt, CoreModelNode node) {
             double wearPerSec = CompatGregtechTurbines.calculateRotorWearPerSecond(node);
             double lifespanHours = CompatGregtechTurbines.calculateRotorLifespanHours(node);
             double replacementRate = CompatGregtechTurbines.calculateRotorReplacementRatePerHour(node);

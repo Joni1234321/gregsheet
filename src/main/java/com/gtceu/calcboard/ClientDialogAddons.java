@@ -31,22 +31,22 @@ public final class ClientDialogAddons {
     }
 
     /** Placeholder cards that remove the rotor or reflector. */
-    private static boolean isResetCard(ApiCatalogAddon addon) {
+    private static boolean isResetCard(CoreCatalogAddon addon) {
         String id = addon.getId();
         return "gtceu:rotor_standard".equals(id) || "gtceu:reflector_none".equals(id);
     }
 
-    private static void resetRotor(ApiModelNode node) {
+    private static void resetRotor(CoreModelNode node) {
         node.setRotorEfficiency(100);
         node.setRotorPower(100);
         node.setRotorName("Standard (100%)");
     }
 
     /** Name, mod-specific lines, and the description when the mod adds nothing. */
-    private static List<Component> baseTooltip(ApiModelNode node, ApiCatalogAddon addon, boolean installed) {
+    private static List<Component> baseTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean installed) {
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(Component.literal("§f" + addon.getName()));
-        ApiMods.getAdapterForNode(node).buildAddonTooltip(node, addon, installed, tooltip);
+        CoreMods.getAdapterForNode(node).buildAddonTooltip(node, addon, installed, tooltip);
         String desc = addon.getDescription();
         if (tooltip.size() <= 1 && desc != null && !desc.isEmpty()) tooltip.add(Component.literal("§7" + desc));
         return tooltip;
@@ -82,11 +82,11 @@ public final class ClientDialogAddons {
             g.drawCenteredString(font, label, bx + 8, by + 2, enabled ? 0xFFFFFFFF : 0xFF666666);
         }
 
-        public void render(GuiGraphics g, Font font, ApiModelNode node, int x, int y, int dialogW, int mX, int mY) {
+        public void render(GuiGraphics g, Font font, CoreModelNode node, int x, int y, int dialogW, int mX, int mY) {
             g.fill(x + 6, y + 70, x + dialogW - 6, y + 124, 0xFF1A1C25);
             g.renderOutline(x + 6, y + 70, dialogW - 12, 54, 0xFF353C4D);
 
-            List<ApiCatalogAddon> active = node.getAddons();
+            List<CoreCatalogAddon> active = node.getAddons();
             int maxScroll = Math.max(0, active.size() - PER_PAGE);
             if (scrollOffset > maxScroll) scrollOffset = maxScroll;
 
@@ -109,12 +109,12 @@ public final class ClientDialogAddons {
                 navButton(g, font, navX + 40, y + 72, "▶", scrollOffset < maxScroll, mX, mY);
             }
 
-            ApiCatalogAddon hovered = null;
+            CoreCatalogAddon hovered = null;
             for (int i = scrollOffset; i < Math.min(active.size(), scrollOffset + PER_PAGE); i++) {
                 int sx = x + 10 + (i - scrollOffset) * 36;
                 int sy = y + 86;
                 boolean h = in(mX, mY, sx, sy, 32, 32);
-                ApiCatalogAddon addon = active.get(i);
+                CoreCatalogAddon addon = active.get(i);
                 g.fill(sx, sy, sx + 32, sy + 32, h ? 0xFF352B35 : 0xFF202430);
                 g.renderOutline(sx, sy, 32, 32, h ? 0xFFFF5555 : 0xFF384052);
 
@@ -136,16 +136,16 @@ public final class ClientDialogAddons {
             }
         }
 
-        public boolean mouseClicked(double mX, double mY, ApiModelNode node, int x, int y, int dialogW) {
-            List<ApiCatalogAddon> active = node.getAddons();
+        public boolean mouseClicked(double mX, double mY, CoreModelNode node, int x, int y, int dialogW) {
+            List<CoreCatalogAddon> active = node.getAddons();
             if (active.isEmpty()) return false;
-            ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+            CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
 
             if (in(mX, mY, x + dialogW - 80, y + 72, 72, 12)) {
-                for (ApiCatalogAddon a : new ArrayList<>(active)) adapter.handleUninstallAddon(node, a);
-                if (CompatStart.Threading.hasThreading(node)) {
-                    CompatStart.Threading.getThreadingConfig(node).getHelixCounts().clear();
-                    CompatStart.Threading.getThreadingConfig(node).reset();
+                for (CoreCatalogAddon a : new ArrayList<>(active)) adapter.handleUninstallAddon(node, a);
+                if (CompatStarTech.Threading.hasThreading(node)) {
+                    CompatStarTech.Threading.getThreadingConfig(node).getHelixCounts().clear();
+                    CompatStarTech.Threading.getThreadingConfig(node).reset();
                 }
                 node.getAddons().clear();
                 resetRotor(node);
@@ -169,9 +169,9 @@ public final class ClientDialogAddons {
 
             for (int i = scrollOffset; i < Math.min(active.size(), scrollOffset + PER_PAGE); i++) {
                 if (in(mX, mY, x + 10 + (i - scrollOffset) * 36, y + 86, 32, 32)) {
-                    ApiCatalogAddon addon = active.get(i);
+                    CoreCatalogAddon addon = active.get(i);
                     adapter.handleUninstallAddon(node, addon);
-                    if (addon.getCategory() == ApiCatalogAddon.Category.ROTOR) {
+                    if (addon.getCategory() == CoreCatalogAddon.Category.ROTOR) {
                         resetRotor(node);
                         node.setParallel(1);
                     }
@@ -192,7 +192,7 @@ public final class ClientDialogAddons {
     // ---- Catalog cards ----
 
     private record CardData(
-            ApiCatalogAddon addon,
+            CoreCatalogAddon addon,
             ItemStack sample,
             String gridName,
             String listName,
@@ -207,21 +207,21 @@ public final class ClientDialogAddons {
             int sameTypeTotal
     ) {}
 
-    private static CardData buildCardData(Font font, ApiModelNode node, ApiCatalogAddon addon, int cardW, boolean isListView, ClientDialogMachine dialog) {
+    private static CardData buildCardData(Font font, CoreModelNode node, CoreCatalogAddon addon, int cardW, boolean isListView, ClientDialogMachine dialog) {
         int installedCount = (int) node.getAddons().stream().filter(a -> a.getId().equals(addon.getId())).count();
         boolean isInstalled;
         if (isResetCard(addon)) {
             // A reset card counts as installed while no add-on of its kind is
-            ApiCatalogAddon.Category kind = "gtceu:rotor_standard".equals(addon.getId()) ? ApiCatalogAddon.Category.ROTOR : ApiCatalogAddon.Category.REFLECTOR;
+            CoreCatalogAddon.Category kind = "gtceu:rotor_standard".equals(addon.getId()) ? CoreCatalogAddon.Category.ROTOR : CoreCatalogAddon.Category.REFLECTOR;
             isInstalled = node.getAddons().stream().noneMatch(a -> a.getCategory() == kind);
         } else {
             isInstalled = installedCount > 0;
         }
 
-        boolean isThermal = addon.getCategory() == ApiCatalogAddon.Category.THERMAL_AUGMENT;
+        boolean isThermal = addon.getCategory() == CoreCatalogAddon.Category.THERMAL_AUGMENT;
         boolean isUpgradeKit = addon.isThermalUpgradeKit();
         boolean isThermalFull = isThermal && !isUpgradeKit && node.getAddons().stream()
-                .filter(a -> a.getCategory() == ApiCatalogAddon.Category.THERMAL_AUGMENT && !a.isThermalUpgradeKit()).count() >= 3;
+                .filter(a -> a.getCategory() == CoreCatalogAddon.Category.THERMAL_AUGMENT && !a.isThermalUpgradeKit()).count() >= 3;
 
         String listName = "";
         String gridName = "";
@@ -241,12 +241,12 @@ public final class ClientDialogAddons {
 
         int maxSlots = 0;
         int sameTypeTotal = 0;
-        if (addon.getCategory() == ApiCatalogAddon.Category.HATCH_BUS) {
+        if (addon.getCategory() == CoreCatalogAddon.Category.HATCH_BUS) {
             maxSlots = maxHatchSlots(node, addon);
             sameTypeTotal = installedHatchesOfType(node, addon);
-        } else if (addon.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH) {
+        } else if (addon.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) {
             maxSlots = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
-            sameTypeTotal = (int) node.getAddons().stream().filter(a -> a.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH).count();
+            sameTypeTotal = (int) node.getAddons().stream().filter(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH).count();
         }
 
         return new CardData(addon, addon.getRenderItemStack(), gridName, listName, dialog.formatAddonBadge(addon), subtitleText,
@@ -279,9 +279,9 @@ public final class ClientDialogAddons {
     /** Top-right mark of a grid card: installed count, add/remove hint, or "full". */
     private static void renderCardStatusBadge(GuiGraphics g, Font font, CardData card, int bx, int by, int cardW, boolean hover) {
         int count = card.installedCount();
-        ApiCatalogAddon.Category cat = card.addon().getCategory();
-        boolean energy = cat == ApiCatalogAddon.Category.ENERGY_HATCH;
-        boolean hatch = cat == ApiCatalogAddon.Category.HATCH_BUS;
+        CoreCatalogAddon.Category cat = card.addon().getCategory();
+        boolean energy = cat == CoreCatalogAddon.Category.ENERGY_HATCH;
+        boolean hatch = cat == CoreCatalogAddon.Category.HATCH_BUS;
         boolean thermal = card.isThermal() && !card.isUpgradeKit();
 
         if (!energy && !hatch && !thermal) {
@@ -302,7 +302,7 @@ public final class ClientDialogAddons {
 
     /** Small pill showing the background deep scan of add-ons. */
     private static void renderIndexerStatusPill(GuiGraphics g, Font font, int rightX, int y, int mouseX, int mouseY, ClientDialogMachine dialog) {
-        var catalog = ApiCatalogAddon.Catalog.getInstance();
+        var catalog = CoreCatalogAddon.Catalog.getInstance();
         boolean running = catalog.isExhaustiveScanRunning();
         if (!running && !catalog.isExhaustiveScanComplete()) return;
 
@@ -328,16 +328,16 @@ public final class ClientDialogAddons {
         }
     }
 
-    private static void renderAddonHoverTooltip(ApiModelNode node, ApiCatalogAddon addon, ClientDialogMachine dialog) {
+    private static void renderAddonHoverTooltip(CoreModelNode node, CoreCatalogAddon addon, ClientDialogMachine dialog) {
         List<Component> tooltip = baseTooltip(node, addon, false);
-        if (addon.getCategory() == ApiCatalogAddon.Category.HATCH_BUS) {
+        if (addon.getCategory() == CoreCatalogAddon.Category.HATCH_BUS) {
             int maxSlots = maxHatchSlots(node, addon);
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§7[Slots: §a%d §7/ §e%d§7]", installedHatchesOfType(node, addon), maxSlots)));
             tooltip.add(Component.literal("§eLeft-Click: §aAdd 1 Hatch"));
             tooltip.add(Component.literal("§eShift + Left-Click: §aFill All (" + maxSlots + "x)"));
             tooltip.add(Component.literal("§eRight-Click: §cRemove 1 Hatch"));
         } else if (!addon.isThermalUpgradeKit()) {
-            boolean isInst = !isResetCard(addon) && ApiMods.getAdapterForNode(node).isAddonInstalled(node, addon);
+            boolean isInst = !isResetCard(addon) && CoreMods.getAdapterForNode(node).isAddonInstalled(node, addon);
             tooltip.add(isInst
                     ? Component.literal("§c").append(Component.translatable("gui.gtcalcboard.config.remove"))
                     : Component.literal("§a").append(Component.translatable("gui.gtcalcboard.config.install")));
@@ -347,19 +347,19 @@ public final class ClientDialogAddons {
     }
 
     /** Left click installs (or toggles), right click removes one. Hatches and energy hatches stack up to their slot limit. */
-    private static void handleCardClick(ApiModelNode node, ApiCatalogAddon addon, int button, ApiMods.Adapter adapter) {
-        ApiCatalogAddon.Category cat = addon.getCategory();
+    private static void handleCardClick(CoreModelNode node, CoreCatalogAddon addon, int button, CoreMods.Adapter adapter) {
+        CoreCatalogAddon.Category cat = addon.getCategory();
         if (button == 1) {
             adapter.handleUninstallAddon(node, addon);
-        } else if (cat == ApiCatalogAddon.Category.ENERGY_HATCH) {
-            int totalEnergyHatches = (int) node.getAddons().stream().filter(a -> a.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH).count();
+        } else if (cat == CoreCatalogAddon.Category.ENERGY_HATCH) {
+            int totalEnergyHatches = (int) node.getAddons().stream().filter(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH).count();
             int maxHatches = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
             if (adapter.getAddonInstalledCount(node, addon) == 0 || totalEnergyHatches < maxHatches) {
                 adapter.handleInstallAddon(node, addon, false);
             } else {
                 adapter.handleUninstallAddon(node, addon);
             }
-        } else if (cat == ApiCatalogAddon.Category.HATCH_BUS) {
+        } else if (cat == CoreCatalogAddon.Category.HATCH_BUS) {
             int maxSlots = maxHatchSlots(node, addon);
             int sameTypeTotal = installedHatchesOfType(node, addon);
             if (Screen.hasShiftDown()) {
@@ -371,7 +371,7 @@ public final class ClientDialogAddons {
             } else {
                 adapter.handleUninstallAddon(node, addon);
             }
-        } else if (cat == ApiCatalogAddon.Category.MAGNET || cat == ApiCatalogAddon.Category.THREADING || cat == ApiCatalogAddon.Category.THERMAL_AUGMENT) {
+        } else if (cat == CoreCatalogAddon.Category.MAGNET || cat == CoreCatalogAddon.Category.THREADING || cat == CoreCatalogAddon.Category.THERMAL_AUGMENT) {
             adapter.handleInstallAddon(node, addon, Screen.hasShiftDown());
         } else if (adapter.isAddonInstalled(node, addon)) {
             adapter.handleUninstallAddon(node, addon);
@@ -382,67 +382,67 @@ public final class ClientDialogAddons {
 
     // ---- Catalog order ----
 
-    private static int categorySpecificKey(ApiCatalogAddon a) {
-        ApiCatalogAddon.Category cat = a.getCategory();
-        if (cat == ApiCatalogAddon.Category.REFLECTOR) return a instanceof CompatGregtechAddons.Reflector r ? r.getReflectorTier() : 0;
-        if (cat == ApiCatalogAddon.Category.COIL) return a instanceof CompatGregtechAddons.Coil c ? c.getCoilTemperature() : 0;
+    private static int categorySpecificKey(CoreCatalogAddon a) {
+        CoreCatalogAddon.Category cat = a.getCategory();
+        if (cat == CoreCatalogAddon.Category.REFLECTOR) return a instanceof CompatGregtechAddons.Reflector r ? r.getReflectorTier() : 0;
+        if (cat == CoreCatalogAddon.Category.COIL) return a instanceof CompatGregtechAddons.Coil c ? c.getCoilTemperature() : 0;
         if (a instanceof CompatGregtechAddons.Hatch h && h.getTier() != null) return h.getTier().ordinal();
         if (a instanceof CompatGregtechAddons.EnergyHatch e && e.getTier() != null) return e.getTier().ordinal();
         return -1;
     }
 
     /** Reset cards first, then by category priority, tier or temperature, parallel, name and id. */
-    private static final Comparator<ApiCatalogAddon> SORTING = Comparator.nullsLast(
-            Comparator.comparing((ApiCatalogAddon a) -> !isResetCard(a))
-                    .thenComparing(a -> a.getCategory() != null ? a.getCategory() : ApiCatalogAddon.Category.CUSTOM,
-                            Comparator.comparingInt(ApiCatalogAddon.Category::getPriority).reversed().thenComparing(ApiCatalogAddon.Category::getId))
+    private static final Comparator<CoreCatalogAddon> SORTING = Comparator.nullsLast(
+            Comparator.comparing((CoreCatalogAddon a) -> !isResetCard(a))
+                    .thenComparing(a -> a.getCategory() != null ? a.getCategory() : CoreCatalogAddon.Category.CUSTOM,
+                            Comparator.comparingInt(CoreCatalogAddon.Category::getPriority).reversed().thenComparing(CoreCatalogAddon.Category::getId))
                     .thenComparingInt(ClientDialogAddons::categorySpecificKey)
-                    .thenComparingInt(ApiCatalogAddon::getParallelMultiplier)
+                    .thenComparingInt(CoreCatalogAddon::getParallelMultiplier)
                     .thenComparing(a -> Objects.toString(a.getName(), ""), String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(a -> Objects.toString(a.getId(), "")));
 
     // ---- Category chips ----
 
-    static String categoryLabel(ApiCatalogAddon.Category cat) {
+    static String categoryLabel(CoreCatalogAddon.Category cat) {
         return tr(cat == null ? "gui.gtcalcboard.addon_cat.all" : cat.getTranslatableKey());
     }
 
     /** "All", the categories this machine can use, then Recipe Override and Custom. */
-    private static List<ApiCatalogAddon.Category> categoriesForFilter(ApiModelNode node) {
-        ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
-        Set<ApiCatalogAddon.Category> activeCategories = new HashSet<>();
-        for (ApiCatalogAddon r : adapter.getResetAddonCards(node)) {
+    private static List<CoreCatalogAddon.Category> categoriesForFilter(CoreModelNode node) {
+        CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
+        Set<CoreCatalogAddon.Category> activeCategories = new HashSet<>();
+        for (CoreCatalogAddon r : adapter.getResetAddonCards(node)) {
             if (r != null && adapter.isAddonCompatible(node, r)) activeCategories.add(r.getCategory());
         }
-        for (ApiCatalogAddon a : ApiCatalogAddon.Catalog.getInstance().getAllAddons()) {
+        for (CoreCatalogAddon a : CoreCatalogAddon.Catalog.getInstance().getAllAddons()) {
             if (a != null && a.isCompatibleWith(node)) activeCategories.add(a.getCategory());
         }
 
-        List<ApiCatalogAddon.Category> list = new ArrayList<>();
+        List<CoreCatalogAddon.Category> list = new ArrayList<>();
         list.add(null);
-        for (ApiCatalogAddon.Category cat : ApiCatalogAddon.getRelevantCategories(node)) {
-            if (cat == null || cat == ApiCatalogAddon.Category.CUSTOM || cat == ApiCatalogAddon.Category.MANUAL_OVERRIDE || list.contains(cat)) continue;
-            if (cat == ApiCatalogAddon.Category.THREADING
-                    || cat == ApiCatalogAddon.Category.MCF_MODULE
-                    || cat == ApiCatalogAddon.Category.BACTERIA_STATS
-                    || (cat == ApiCatalogAddon.Category.HEATER && CompatCreate.Properties.isCreateBoiler(node))
+        for (CoreCatalogAddon.Category cat : CoreCatalogAddon.getRelevantCategories(node)) {
+            if (cat == null || cat == CoreCatalogAddon.Category.CUSTOM || cat == CoreCatalogAddon.Category.MANUAL_OVERRIDE || list.contains(cat)) continue;
+            if (cat == CoreCatalogAddon.Category.THREADING
+                    || cat == CoreCatalogAddon.Category.MCF_MODULE
+                    || cat == CoreCatalogAddon.Category.BACTERIA_STATS
+                    || (cat == CoreCatalogAddon.Category.HEATER && CompatCreate.Properties.isCreateBoiler(node))
                     || activeCategories.contains(cat)) {
                 list.add(cat);
             }
         }
-        list.add(ApiCatalogAddon.Category.MANUAL_OVERRIDE);
-        list.add(ApiCatalogAddon.Category.CUSTOM);
+        list.add(CoreCatalogAddon.Category.MANUAL_OVERRIDE);
+        list.add(CoreCatalogAddon.Category.CUSTOM);
         return list;
     }
 
     // ---- Hatch slots ----
 
-    private static int maxHatchSlots(ApiModelNode node, ApiCatalogAddon addon) {
+    private static int maxHatchSlots(CoreModelNode node, CoreCatalogAddon addon) {
         CompatGregtechAddons.Hatch.HatchType type = hatchType(addon);
-        int fluidOut = (int) node.getOutputs().stream().filter(ApiModelRecipe.Stack::isFluid).count();
-        int itemOut = (int) node.getOutputs().stream().filter(ApiModelRecipe.Stack::isItem).count();
-        int fluidIn = (int) node.getInputs().stream().filter(ApiModelRecipe.Stack::isFluid).count();
-        int itemIn = (int) node.getInputs().stream().filter(ApiModelRecipe.Stack::isItem).count();
+        int fluidOut = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+        int itemOut = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
+        int fluidIn = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+        int itemIn = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
 
         int reqCount = switch (type) {
             case FLUID_OUTPUT -> fluidOut;
@@ -455,10 +455,10 @@ public final class ClientDialogAddons {
         };
 
         ResourceLocation mbId = node.getMachineIcon();
-        if (mbId == null || !ApiCatalogMultiblocks.isMultiblock(mbId)) mbId = node.getMultiblockWorkstation();
+        if (mbId == null || !CoreCatalogMultiblocks.isMultiblock(mbId)) mbId = node.getMultiblockWorkstation();
         if (mbId != null) {
-            var def = ApiCatalogParts.Structures.getMatchingStructure(mbId, fluidOut, itemOut, fluidIn, itemIn);
-            if (def == null) def = ApiCatalogParts.Structures.getStructure(mbId);
+            var def = CoreCatalogParts.Structures.getMatchingStructure(mbId, fluidOut, itemOut, fluidIn, itemIn);
+            if (def == null) def = CoreCatalogParts.Structures.getStructure(mbId);
             if (def != null) {
                 int defSlots = switch (type) {
                     case FLUID_OUTPUT -> def.outputHatchSlotCount();
@@ -473,13 +473,13 @@ public final class ClientDialogAddons {
         return Math.max(1, reqCount);
     }
 
-    private static int installedHatchesOfType(ApiModelNode node, ApiCatalogAddon addon) {
+    private static int installedHatchesOfType(CoreModelNode node, CoreCatalogAddon addon) {
         CompatGregtechAddons.Hatch.HatchType type = hatchType(addon);
         return (int) node.getAddons().stream()
-                .filter(a -> a.getCategory() == ApiCatalogAddon.Category.HATCH_BUS && hatchType(a) == type).count();
+                .filter(a -> a.getCategory() == CoreCatalogAddon.Category.HATCH_BUS && hatchType(a) == type).count();
     }
 
-    private static CompatGregtechAddons.Hatch.HatchType hatchType(ApiCatalogAddon addon) {
+    private static CompatGregtechAddons.Hatch.HatchType hatchType(CoreCatalogAddon addon) {
         if (addon instanceof CompatGregtechAddons.Hatch gh) return gh.getHatchType();
         var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.getItemIcon());
         if (stats != null) return stats.hatchType();
@@ -499,8 +499,8 @@ public final class ClientDialogAddons {
         private final EditBox searchBox;
         private int catalogScroll = 0;
         private double categoryScrollX = 0;
-        private List<ApiCatalogAddon> cachedFilteredCatalog = null;
-        private List<ApiCatalogAddon.Category> cachedFilterCategories = null;
+        private List<CoreCatalogAddon> cachedFilteredCatalog = null;
+        private List<CoreCatalogAddon.Category> cachedFilterCategories = null;
 
         private List<CardData> pageCardCache = null;
         private int cachedPageScroll = -1;
@@ -551,9 +551,9 @@ public final class ClientDialogAddons {
             categoryScrollX = 0;
         }
 
-        public void ensureCategoryVisible(ApiModelNode node, ApiCatalogAddon.Category targetCat, int dialogWidth) {
+        public void ensureCategoryVisible(CoreModelNode node, CoreCatalogAddon.Category targetCat, int dialogWidth) {
             if (node == null) return;
-            List<ApiCatalogAddon.Category> allCats = getAllCategoriesForFilter(node);
+            List<CoreCatalogAddon.Category> allCats = getAllCategoriesForFilter(node);
             int targetIdx = allCats.indexOf(targetCat);
             if (targetIdx < 0) return;
             Font font = Minecraft.getInstance().font;
@@ -568,13 +568,13 @@ public final class ClientDialogAddons {
             }
         }
 
-        public List<ApiCatalogAddon.Category> getAllCategoriesForFilter(ApiModelNode node) {
+        public List<CoreCatalogAddon.Category> getAllCategoriesForFilter(CoreModelNode node) {
             if (cachedFilterCategories == null) cachedFilterCategories = categoriesForFilter(node);
             return cachedFilterCategories;
         }
 
-        public void renderCategoryFilterChips(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int dialogW, int mouseX, int mouseY) {
-            List<ApiCatalogAddon.Category> allCats = getAllCategoriesForFilter(node);
+        public void renderCategoryFilterChips(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int dialogW, int mouseX, int mouseY) {
+            List<CoreCatalogAddon.Category> allCats = getAllCategoriesForFilter(node);
             int availW = dialogW - 20;
             int[] chipWidths = new int[allCats.size()];
             int totalWidth = 0;
@@ -595,9 +595,9 @@ public final class ClientDialogAddons {
 
             int cx = areaX - (int) categoryScrollX;
             for (int i = 0; i < chipWidths.length; i++) {
-                ApiCatalogAddon.Category cat = allCats.get(i);
+                CoreCatalogAddon.Category cat = allCats.get(i);
                 int bw = chipWidths[i];
-                boolean active = dialog.isCustomBuilderActive() ? cat == ApiCatalogAddon.Category.CUSTOM : Objects.equals(dialog.getSelectedCategory(), cat);
+                boolean active = dialog.isCustomBuilderActive() ? cat == CoreCatalogAddon.Category.CUSTOM : Objects.equals(dialog.getSelectedCategory(), cat);
                 if (cx + bw >= areaX && cx <= areaX + areaW) {
                     boolean hover = in(mouseX, mouseY, cx, startY, bw, 16) && mouseX >= areaX && mouseX <= areaX + areaW;
                     g.fill(cx, startY, cx + bw, startY + 16, active ? 0xFF1B1E28 : (hover ? 0xFF2E3544 : 0xFF222733));
@@ -611,7 +611,7 @@ public final class ClientDialogAddons {
             if (maxScrollX > 0 && categoryScrollX < maxScrollX - 2) g.drawString(font, "▶", startX + availW - 6, startY + 4, 0xFFFFAA00, false);
         }
 
-        private static boolean inCategory(ApiCatalogAddon addon, ApiCatalogAddon.Category sel, List<ApiCatalogAddon.Category> rel) {
+        private static boolean inCategory(CoreCatalogAddon addon, CoreCatalogAddon.Category sel, List<CoreCatalogAddon.Category> rel) {
             return sel != null ? addon.getCategory().equals(sel) : (rel == null || rel.contains(addon.getCategory()));
         }
 
@@ -619,25 +619,25 @@ public final class ClientDialogAddons {
             return s.contains(a) || s.contains(b) || s.contains(c);
         }
 
-        public List<ApiCatalogAddon> getFilteredCatalog(ApiModelNode node) {
+        public List<CoreCatalogAddon> getFilteredCatalog(CoreModelNode node) {
             if (cachedFilteredCatalog != null) return cachedFilteredCatalog;
             String q = searchBox.getValue().toLowerCase().trim();
             String qClean = q.replace('_', ' ').trim();
             String qUnder = q.replace(' ', '_').trim();
-            ApiCatalogAddon.Category sel = dialog.getSelectedCategory();
-            List<ApiCatalogAddon.Category> rel = sel == null ? ApiCatalogAddon.getRelevantCategories(node) : null;
+            CoreCatalogAddon.Category sel = dialog.getSelectedCategory();
+            List<CoreCatalogAddon.Category> rel = sel == null ? CoreCatalogAddon.getRelevantCategories(node) : null;
 
-            List<ApiCatalogAddon> filtered = new ArrayList<>();
-            ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+            List<CoreCatalogAddon> filtered = new ArrayList<>();
+            CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             String resetBtnText = tr("gui.gtcalcboard.rotor.reset_btn").toLowerCase();
-            for (ApiCatalogAddon resetCard : adapter.getResetAddonCards(node)) {
+            for (CoreCatalogAddon resetCard : adapter.getResetAddonCards(node)) {
                 if (!adapter.isAddonCompatible(node, resetCard) || !inCategory(resetCard, sel, rel)) continue;
                 if (q.isEmpty() || resetCard.getName().toLowerCase().contains(q) || "reset".contains(q) || "standard".contains(q)
                         || resetBtnText.contains(q) || "none".contains(q)) {
                     filtered.add(resetCard);
                 }
             }
-            for (ApiCatalogAddon addon : ApiCatalogAddon.Catalog.getInstance().getAllAddons()) {
+            for (CoreCatalogAddon addon : CoreCatalogAddon.Catalog.getInstance().getAllAddons()) {
                 if (addon == null || !inCategory(addon, sel, rel) || !addon.isCompatibleWith(node)) continue;
                 if (!q.isEmpty()) {
                     String d = addon.getDescription() != null ? addon.getDescription().toLowerCase() : "";
@@ -652,12 +652,12 @@ public final class ClientDialogAddons {
             return filtered;
         }
 
-        private boolean supportsCatalog(ApiModelNode node) {
-            return node.hasMultiblockOption() || ApiMods.getAdapterForNode(node).supportsAddons(node) || dialog.isCustomBuilderActive();
+        private boolean supportsCatalog(CoreModelNode node) {
+            return node.hasMultiblockOption() || CoreMods.getAdapterForNode(node).supportsAddons(node) || dialog.isCustomBuilderActive();
         }
 
         private static Grid grid(int width, int height, int totalCards) {
-            boolean list = ApiStorage.getInstance().isAddonCatalogListView();
+            boolean list = CoreStorage.getInstance().isAddonCatalogListView();
             int gridW = width - 8;
             int cols = list ? 1 : Math.max(3, (gridW + 4) / 124);
             int cardH = list ? 20 : 50;
@@ -683,14 +683,14 @@ public final class ClientDialogAddons {
             g.drawCenteredString(font, label, bx + w / 2, by + 3, textColor);
         }
 
-        public void renderCatalogGrid(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+        public void renderCatalogGrid(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
             if (!supportsCatalog(node)) {
                 g.drawCenteredString(font, tr("gui.gtcalcboard.config.singleblock_no_addons"), startX + width / 2, startY + 12, 0xFFAAAAAA);
                 g.drawCenteredString(font, tr("gui.gtcalcboard.config.singleblock_custom_hint"), startX + width / 2, startY + 28, 0xFF888888);
                 return;
             }
 
-            List<ApiCatalogAddon> filtered = getFilteredCatalog(node);
+            List<CoreCatalogAddon> filtered = getFilteredCatalog(node);
             Grid gr = grid(width, height, filtered.size());
             if (catalogScroll > gr.maxScroll()) catalogScroll = gr.maxScroll();
             int currentPage = Math.min(gr.totalPages(), (int) Math.ceil((double) (catalogScroll + gr.visibleRows()) / gr.visibleRows()));
@@ -742,7 +742,7 @@ public final class ClientDialogAddons {
 
             updatePageCardCache(font, node, filtered, gr);
 
-            ApiCatalogAddon hoveredAddon = null;
+            CoreCatalogAddon hoveredAddon = null;
             for (int i = 0; i < pageCardCache.size(); i++) {
                 CardData card = pageCardCache.get(i);
                 int bx = startX + (gr.list() ? 2 : (i % gr.cols()) * (gr.cardW() + 4));
@@ -769,8 +769,8 @@ public final class ClientDialogAddons {
         }
 
         /** Loading bar while the catalog is still being built, otherwise a "no results" line. */
-        private void renderEmptyCatalog(GuiGraphics g, Font font, ApiModelNode node, int startX, int width, int centerY, int gridStartY) {
-            var catalog = ApiCatalogAddon.Catalog.getInstance();
+        private void renderEmptyCatalog(GuiGraphics g, Font font, CoreModelNode node, int startX, int width, int centerY, int gridStartY) {
+            var catalog = CoreCatalogAddon.Catalog.getInstance();
             if (catalog.getAllAddons().isEmpty() && !catalog.isReady()) {
                 if (!catalog.isLoading()) catalog.preloadAsync();
                 double prog = catalog.getExhaustiveProgress();
@@ -792,7 +792,7 @@ public final class ClientDialogAddons {
             }
         }
 
-        private void updatePageCardCache(Font font, ApiModelNode node, List<ApiCatalogAddon> filtered, Grid gr) {
+        private void updatePageCardCache(Font font, CoreModelNode node, List<CoreCatalogAddon> filtered, Grid gr) {
             int addonHash = node.getAddons().hashCode();
             if (pageCardCache != null && cachedPageScroll == catalogScroll && cachedCols == gr.cols() && cachedCardW == gr.cardW()
                     && cachedIsListView == gr.list() && cachedFilteredSize == filtered.size() && cachedNodeAddonHash == addonHash) {
@@ -812,10 +812,10 @@ public final class ClientDialogAddons {
             cachedNodeAddonHash = addonHash;
         }
 
-        public boolean mouseClicked(double mX, double mY, int button, ApiModelNode node, int startX, int startY, int width, int height) {
+        public boolean mouseClicked(double mX, double mY, int button, CoreModelNode node, int startX, int startY, int width, int height) {
             if (!supportsCatalog(node)) return false;
 
-            List<ApiCatalogAddon> filtered = getFilteredCatalog(node);
+            List<CoreCatalogAddon> filtered = getFilteredCatalog(node);
             Grid gr = grid(width, height, filtered.size());
 
             placeSearchBox(startX, startY, gr.searchW());
@@ -830,7 +830,7 @@ public final class ClientDialogAddons {
 
             int viewBtnX = startX + gr.searchW() + 4;
             if (in(mX, mY, viewBtnX, startY, 16, 14)) {
-                ApiStorage storage = ApiStorage.getInstance();
+                CoreStorage storage = CoreStorage.getInstance();
                 storage.setAddonCatalogListView(!storage.isAddonCatalogListView());
                 storage.saveForCurrentContext();
                 catalogScroll = 0;
@@ -861,7 +861,7 @@ public final class ClientDialogAddons {
                 }
             }
 
-            ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+            CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             for (int i = 0; i < gr.cardsPerPage(); i++) {
                 int cardIndex = catalogScroll * gr.cols() + i;
                 if (cardIndex >= filtered.size()) break;
@@ -877,7 +877,7 @@ public final class ClientDialogAddons {
             return false;
         }
 
-        public boolean mouseScrolled(double delta, ApiModelNode node, int width, int height) {
+        public boolean mouseScrolled(double delta, CoreModelNode node, int width, int height) {
             int maxScroll = grid(width, height, getFilteredCatalog(node).size()).maxScroll();
             if (maxScroll <= 0) return false;
             catalogScroll = Math.max(0, Math.min(maxScroll, catalogScroll - (int) Math.signum(delta)));
@@ -967,7 +967,7 @@ public final class ClientDialogAddons {
             g.drawCenteredString(font, tr("gui.gtcalcboard.config.create_install"), createBtnX + 63, startY + 52, 0xFFFFFFFF);
         }
 
-        public boolean mouseClicked(double mX, double mY, int button, int startX, int startY, int width, ApiModelNode node) {
+        public boolean mouseClicked(double mX, double mY, int button, int startX, int startY, int width, CoreModelNode node) {
             placeNameBox(startX, startY);
             boolean clicked = customNameBox.mouseClicked(mX, mY, button);
             customNameBox.setFocused(clicked);
@@ -983,8 +983,8 @@ public final class ClientDialogAddons {
             if (in(mX, mY, startX + width - 130, startY + 45, 126, 23)) {
                 String cName = customNameBox.getValue().trim();
                 if (cName.isEmpty()) cName = "Custom Mod";
-                ApiCatalogAddon customAddon = ApiCatalogAddon.custom(cName, customDurationMult, customEutMult, customParallelMult);
-                ApiCatalogAddon.Catalog.getInstance().registerCustomAddon(customAddon);
+                CoreCatalogAddon customAddon = CoreCatalogAddon.custom(cName, customDurationMult, customEutMult, customParallelMult);
+                CoreCatalogAddon.Catalog.getInstance().registerCustomAddon(customAddon);
                 node.addAddon(customAddon.copy());
                 dialog.getParent().markSummaryDirty();
                 return true;

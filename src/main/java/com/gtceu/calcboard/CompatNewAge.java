@@ -18,22 +18,22 @@ import net.minecraftforge.registries.ForgeRegistries;
  * Dedicated Mod Adapter for Create: New Age (create_new_age).
  * Encapsulates Electricity Generation, Motors, Energising processing, and Magnet addons.
  */
-public class CompatNewAge implements ApiMods.Adapter {
+public class CompatNewAge implements CoreMods.Adapter {
 
-    private static final Set<Class<? extends ApiMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
-            ApiMods.HardwareAddons.class,
-            ApiMods.PartsProvider.class,
-            ApiMods.EnergySimulation.class,
-            ApiMods.CapabilityMatrixProvider.class
+    private static final Set<Class<? extends CoreMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
+            CoreMods.HardwareAddons.class,
+            CoreMods.PartsProvider.class,
+            CoreMods.EnergySimulation.class,
+            CoreMods.CapabilityMatrixProvider.class
     );
 
     @Override
-    public Set<Class<? extends ApiMods.Extension>> getSupportedExtensions() {
+    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return SUPPORTED_EXTENSIONS;
     }
 
     static {
-        com.gtceu.calcboard.ApiCatalogAddon.Factories.register(com.gtceu.calcboard.ApiCatalogAddon.Category.MAGNET, (id, name, desc, icon, tag) -> new com.gtceu.calcboard.CompatNewAge.MagnetAddon(id, name, desc, icon, 0));
+        com.gtceu.calcboard.CoreCatalogAddon.Factories.register(com.gtceu.calcboard.CoreCatalogAddon.Category.MAGNET, (id, name, desc, icon, tag) -> new com.gtceu.calcboard.CompatNewAge.MagnetAddon(id, name, desc, icon, 0));
     }
 
     public static final String MOD_ID = "create_new_age";
@@ -70,14 +70,14 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public boolean handlesNode(ApiModelNode node) {
+    public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
         if (node.getMachineIcon() != null && node.getMachineIcon().getNamespace().equals(MOD_ID)) return true;
         return node.getRecipeCategoryId() != null && node.getRecipeCategoryId().getNamespace().equals(MOD_ID);
     }
 
     @Override
-    public boolean supportsAddons(ApiModelNode node) {
+    public boolean supportsAddons(CoreModelNode node) {
         if (node == null) return false;
         if (CAT_GENERATOR.equals(node.getRecipeCategoryId())) return true;
         ResourceLocation icon = node.getMachineIcon();
@@ -88,41 +88,41 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public List<ApiCatalogAddon.Category> getApplicableAddonCategories(ApiModelNode node) {
+    public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
         if (supportsAddons(node)) {
-            return List.of(ApiCatalogAddon.Category.MAGNET, ApiCatalogAddon.Category.CUSTOM);
+            return List.of(CoreCatalogAddon.Category.MAGNET, CoreCatalogAddon.Category.CUSTOM);
         }
         return List.of();
     }
 
     @Override
-    public boolean isAddonCompatible(ApiModelNode node, ApiCatalogAddon addon) {
+    public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return false;
-        if (addon.getCategory().equals(ApiCatalogAddon.Category.CUSTOM)) return true;
-        if (supportsAddons(node) && addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET)) {
+        if (addon.getCategory().equals(CoreCatalogAddon.Category.CUSTOM)) return true;
+        if (supportsAddons(node) && addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET)) {
             return true;
         }
         return false;
     }
 
     @Override
-    public boolean canInstallAddon(ApiModelNode node, ApiCatalogAddon addon) {
+    public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return false;
         if (!isAddonCompatible(node, addon)) return false;
-        if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET)) {
-            long magnetCount = node.getAddons().stream().filter(a -> a.getCategory().equals(ApiCatalogAddon.Category.MAGNET)).count();
+        if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET)) {
+            long magnetCount = node.getAddons().stream().filter(a -> a.getCategory().equals(CoreCatalogAddon.Category.MAGNET)).count();
             return magnetCount < 12;
         }
         return true;
     }
 
     @Override
-    public void discoverAddons(List<ApiCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
+    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
         Crawler.discoverMagnets(collector);
     }
 
     @Override
-    public ApiCatalogAddon tailorAddon(ApiCatalogAddon addon, ApiModelNode node) {
+    public CoreCatalogAddon tailorAddon(CoreCatalogAddon addon, CoreModelNode node) {
         if (addon instanceof MagnetAddon magnet) {
             return magnet.forMachine(node);
         }
@@ -130,18 +130,18 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, ApiModelRecipe.Details details) {
+    public boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
         return Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details);
     }
 
     @Override
-    public void enrichCapabilities(ApiCatalogCapabilities matrix, Object emiRecipeManager) {
+    public void enrichCapabilities(CoreCatalogCapabilities matrix, Object emiRecipeManager) {
     }
 
     @Override
-    public void handleInstallAddon(ApiModelNode node, ApiCatalogAddon addon, boolean shiftClick) {
+    public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
         if (node == null || addon == null) return;
-        if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET)) {
+        if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET)) {
             handleInstallMagnetAddon(node, addon, shiftClick);
         } else {
             node.addAddon(addon.copy());
@@ -149,7 +149,7 @@ public class CompatNewAge implements ApiMods.Adapter {
         syncGeneratorCoilInput(node);
     }
 
-    private void handleInstallMagnetAddon(ApiModelNode node, ApiCatalogAddon addon, boolean shiftClick) {
+    private void handleInstallMagnetAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
         if (shiftClick) {
             handleShiftClickMagnet(node, addon);
         } else {
@@ -157,9 +157,9 @@ public class CompatNewAge implements ApiMods.Adapter {
         }
     }
 
-    private void handleShiftClickMagnet(ApiModelNode node, ApiCatalogAddon addon) {
+    private void handleShiftClickMagnet(CoreModelNode node, CoreCatalogAddon addon) {
         int targetCount = (int) node.getAddons().stream().filter(a -> a.getId().equals(addon.getId())).count();
-        long totalMagnets = node.getAddons().stream().filter(a -> a.getCategory().equals(ApiCatalogAddon.Category.MAGNET)).count();
+        long totalMagnets = node.getAddons().stream().filter(a -> a.getCategory().equals(CoreCatalogAddon.Category.MAGNET)).count();
         int toAdd = (int) (12 - totalMagnets);
 
         if (toAdd > 0) {
@@ -167,16 +167,16 @@ public class CompatNewAge implements ApiMods.Adapter {
             return;
         }
         if (targetCount < 12) {
-            node.getAddons().removeIf(a -> a.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || a.getMagneticForce() > 0);
+            node.getAddons().removeIf(a -> a.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || a.getMagneticForce() > 0);
             addMultipleAddons(node, addon, 12);
             return;
         }
         node.getAddons().removeIf(a -> a.getId().equals(addon.getId()));
     }
 
-    private void handleRegularClickMagnet(ApiModelNode node, ApiCatalogAddon addon) {
+    private void handleRegularClickMagnet(CoreModelNode node, CoreCatalogAddon addon) {
         int targetCount = (int) node.getAddons().stream().filter(a -> a.getId().equals(addon.getId())).count();
-        long totalMagnets = node.getAddons().stream().filter(a -> a.getCategory().equals(ApiCatalogAddon.Category.MAGNET)).count();
+        long totalMagnets = node.getAddons().stream().filter(a -> a.getCategory().equals(CoreCatalogAddon.Category.MAGNET)).count();
 
         if (totalMagnets < 12) {
             node.addAddon(addon.copy());
@@ -189,14 +189,14 @@ public class CompatNewAge implements ApiMods.Adapter {
         node.removeSingleAddon(addon.getId());
     }
 
-    private void addMultipleAddons(ApiModelNode node, ApiCatalogAddon addon, int count) {
+    private void addMultipleAddons(CoreModelNode node, CoreCatalogAddon addon, int count) {
         for (int k = 0; k < count; k++) {
             node.addAddon(addon.copy());
         }
     }
 
-    private void replaceFirstDifferentMagnet(ApiModelNode node, ApiCatalogAddon addon) {
-        for (ApiCatalogAddon existing : new java.util.ArrayList<>(node.getAddons())) {
+    private void replaceFirstDifferentMagnet(CoreModelNode node, CoreCatalogAddon addon) {
+        for (CoreCatalogAddon existing : new java.util.ArrayList<>(node.getAddons())) {
             if (isDifferentMagnet(existing, addon)) {
                 node.removeSingleAddon(existing.getId());
                 node.addAddon(addon.copy());
@@ -205,15 +205,15 @@ public class CompatNewAge implements ApiMods.Adapter {
         }
     }
 
-    private boolean isDifferentMagnet(ApiCatalogAddon existing, ApiCatalogAddon addon) {
-        boolean isMagnet = existing.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || existing.getMagneticForce() > 0;
+    private boolean isDifferentMagnet(CoreCatalogAddon existing, CoreCatalogAddon addon) {
+        boolean isMagnet = existing.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || existing.getMagneticForce() > 0;
         return isMagnet && !existing.getId().equals(addon.getId());
     }
 
     @Override
-    public void handleUninstallAddon(ApiModelNode node, ApiCatalogAddon addon) {
+    public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return;
-        if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET)) {
+        if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET)) {
             node.removeSingleAddon(addon.getId());
         } else {
             node.removeAddon(addon.getId());
@@ -222,30 +222,30 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public String formatAddonBadge(ApiModelNode node, ApiCatalogAddon addon) {
+    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
         if (addon == null) return "";
-        if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
+        if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
             return String.format("⚡ %dx", addon.getMagneticForce());
         }
         return "";
     }
 
     @Override
-    public String formatAddonSubtitle(ApiModelNode node, ApiCatalogAddon addon) {
+    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
         if (addon == null) return "";
-        if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
+        if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
             return String.format("Magnetic Force: %dx", addon.getMagneticForce());
         }
         return addon.getName();
     }
 
     @Override
-    public void buildAddonTooltip(ApiModelNode node, ApiCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+    public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
         if (addon == null || tooltip == null) return;
         int force = addon.getMagneticForce();
         tooltip.add(Component.literal("§6⚡ ").append(Component.translatable("gui.gtcalcboard.addon.magnetic_force", force)));
 
-        long totalMagnets = node.getAddons().stream().filter(a -> a.getCategory().equals(ApiCatalogAddon.Category.MAGNET)).count();
+        long totalMagnets = node.getAddons().stream().filter(a -> a.getCategory().equals(CoreCatalogAddon.Category.MAGNET)).count();
         int targetCount = (int) node.getAddons().stream().filter(a -> a.getId().equals(addon.getId())).count();
 
         if (isActiveAddon) {
@@ -269,45 +269,45 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public void populateExtraBOMParts(ApiModelNode node, List<com.gtceu.calcboard.ApiCatalogParts.StructurePart> parts) {
+    public void populateExtraBOMParts(CoreModelNode node, List<com.gtceu.calcboard.CoreCatalogParts.StructurePart> parts) {
         if (node == null || parts == null) return;
         ResourceLocation icon = node.getMachineIcon();
         if (ITEM_CARBON_BRUSHES.equals(icon)) {
-            parts.add(new com.gtceu.calcboard.ApiCatalogParts.StructurePart(ITEM_GENERATOR_COIL, "Generator Coil", 1, com.gtceu.calcboard.ApiCatalogParts.Category.COIL));
+            parts.add(new com.gtceu.calcboard.CoreCatalogParts.StructurePart(ITEM_GENERATOR_COIL, "Generator Coil", 1, com.gtceu.calcboard.CoreCatalogParts.Category.COIL));
         }
     }
 
-    public static int calculateTotalMagnetStrength(ApiModelNode node) {
+    public static int calculateTotalMagnetStrength(CoreModelNode node) {
         if (node == null) return 0;
         int totalStrength = 0;
-        for (ApiCatalogAddon addon : node.getAddons()) {
-            if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
+        for (CoreCatalogAddon addon : node.getAddons()) {
+            if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
                 totalStrength += addon.getMagneticForce();
             }
         }
         return totalStrength;
     }
 
-    public static double calculateGeneratorCoilSuRequired(ApiModelNode node) {
+    public static double calculateGeneratorCoilSuRequired(CoreModelNode node) {
         if (node == null) return 0.0;
         int totalStrength = calculateTotalMagnetStrength(node);
         int rpm = Math.abs(node.getRpm());
         return (24.0 + totalStrength) * rpm;
     }
 
-    public static void syncGeneratorCoilInput(ApiModelNode node) {
+    public static void syncGeneratorCoilInput(CoreModelNode node) {
         if (node == null) return;
         if (!node.getInputs().isEmpty() && node.getInputs().get(0).isStressUnit()) {
             double req = calculateGeneratorCoilSuRequired(node);
             if (Math.abs(node.getInputs().get(0).getAmount() - req) > 1e-6) {
-                node.getInputs().set(0, ApiModelRecipe.Stack.stressUnit(req));
+                node.getInputs().set(0, CoreModelRecipe.Stack.stressUnit(req));
             }
         }
     }
 
-    public boolean isGeneratorCoil(ApiModelNode node) {
+    public boolean isGeneratorCoil(CoreModelNode node) {
         if (node == null) return false;
-        if (node.isGenerator() && node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE) {
+        if (node.isGenerator() && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             return true;
         }
         ResourceLocation icon = node.getMachineIcon();
@@ -315,7 +315,7 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public double computeEffectiveIngredientRate(ApiModelNode node, ApiModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         if (node != null && stack != null && isInput && stack.isStressUnit() && isGeneratorCoil(node)) {
             double baseAmount = stack.getAmount();
             double scale = baseAmount > 0.0001 ? (defaultRate / baseAmount) : (node.getMachineCount() * node.getTotalParallel() * node.getEfficiency());
@@ -325,7 +325,7 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public double computeSingleMachineIngredientRate(ApiModelNode node, ApiModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         if (node != null && stack != null && isInput && stack.isStressUnit() && isGeneratorCoil(node)) {
             double baseAmount = stack.getAmount();
             double scale = baseAmount > 0.0001 ? (defaultRate / baseAmount) : (double) node.getTotalParallel();
@@ -335,17 +335,17 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public ApiModelTypes.Overclock.OverclockResult computeOverclock(ApiModelNode node, ApiModelTypes.Voltage targetTier, boolean isGenerator) {
+    public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         int rpm = node.getRpm();
         double baseDuration = node.getBaseDurationTicks();
         double basePower = node.getBaseEUt();
 
-        if (isGenerator && node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE) {
+        if (isGenerator && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             int totalStrength = calculateTotalMagnetStrength(node);
             double suToEnergy = getSuToEnergyRatio();
             double generatedFePerTick = totalStrength * Math.abs(rpm) * suToEnergy;
             syncGeneratorCoilInput(node);
-            return new ApiModelTypes.Overclock.OverclockResult(baseDuration, generatedFePerTick, 1.0, 0);
+            return new CoreModelTypes.Overclock.OverclockResult(baseDuration, generatedFePerTick, 1.0, 0);
         }
 
         // Standard kinetic consumers / motors
@@ -361,13 +361,13 @@ public class CompatNewAge implements ApiMods.Adapter {
             effectivePower = basePower * speedFactor * node.getCombinedEutMultiplier();
         }
 
-        return new ApiModelTypes.Overclock.OverclockResult(durationTicks, effectivePower, batchesPerTick, 0);
+        return new CoreModelTypes.Overclock.OverclockResult(durationTicks, effectivePower, batchesPerTick, 0);
     }
 
     @Override
-    public String formatEnergyStats(ApiModelNode node, ApiModelTypes.PowerDisplay displayMode) {
+    public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
-        if (node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE) {
+        if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             double effectivePower = node.getSingleMachineEUt() * node.getMachineCount() * node.getEfficiency();
             String unit = "FE/t";
             if (node.isGenerator()) {
@@ -388,10 +388,10 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public List<Component> buildEnergyTooltip(ApiModelNode node) {
+    public List<Component> buildEnergyTooltip(CoreModelNode node) {
         List<Component> tooltipLines = new ArrayList<>();
         if (node == null) return tooltipLines;
-        if (node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE) {
+        if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             double singlePower = node.getSingleMachineEUt();
             double totPower = node.getTotalEUt();
             if (node.isGenerator()) {
@@ -417,11 +417,11 @@ public class CompatNewAge implements ApiMods.Adapter {
         return tooltipLines;
     }
 
-    public static ApiModelNode createKineticGeneratorNode(ItemStack stack) {
+    public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
         return Recipes.createKineticGeneratorNode(stack);
     }
 
-    public static ApiModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
+    public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
         return Recipes.createKineticGeneratorNode(itemId, displayName);
     }
 
@@ -450,7 +450,7 @@ public class CompatNewAge implements ApiMods.Adapter {
     }
 
     @Override
-    public void collectNativeCatalogRecipes(List<ApiModelRecipe.Searchable> collector) {
+    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
         Recipes.collectNativeCatalogRecipes(collector);
     }
 
@@ -478,7 +478,7 @@ public class CompatNewAge implements ApiMods.Adapter {
             }
         }
 
-        public static void discoverMagnets(List<ApiCatalogAddon> collector) {
+        public static void discoverMagnets(List<CoreCatalogAddon> collector) {
             if (collector == null || ForgeRegistries.ITEMS == null) return;
             Set<String> seenIds = collectExistingIds(collector);
             TagKey<Item> magnetTag = getMagnetItemTag();
@@ -491,15 +491,15 @@ public class CompatNewAge implements ApiMods.Adapter {
             } catch (Throwable ignored) {}
         }
 
-        private static Set<String> collectExistingIds(List<ApiCatalogAddon> collector) {
+        private static Set<String> collectExistingIds(List<CoreCatalogAddon> collector) {
             Set<String> seenIds = new HashSet<>();
-            for (ApiCatalogAddon existing : collector) {
+            for (CoreCatalogAddon existing : collector) {
                 seenIds.add(existing.getId());
             }
             return seenIds;
         }
 
-        private static void processItem(Item item, List<ApiCatalogAddon> collector, Set<String> seenIds,
+        private static void processItem(Item item, List<CoreCatalogAddon> collector, Set<String> seenIds,
                                         TagKey<Item> magnetTag, TagKey<Block> customMagnetTag) {
             if (item == null) return;
             ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
@@ -636,16 +636,16 @@ public class CompatNewAge implements ApiMods.Adapter {
 
         public static final String MOD_ID = "create_new_age";
 
-        public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, ApiModelRecipe.Details details) {
+        public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
             ResourceLocation catId = null;
-            if (com.gtceu.calcboard.ApiUtil.ModCompat.isEmiLoaded()) {
+            if (com.gtceu.calcboard.CoreUtil.ModCompat.isEmiLoaded()) {
                 catId = EmiCreateNewAgeHelper.getCategoryId(emiRecipe);
             }
             if (catId != null && catId.getNamespace().equals(MOD_ID)) {
                 String path = catId.getPath().toLowerCase(Locale.ROOT);
 
                 if ("energising".equals(path) || "energizing".equals(path)) {
-                    details.energyType = ApiModelTypes.Energy.ELECTRIC_FE;
+                    details.energyType = CoreModelTypes.Energy.ELECTRIC_FE;
                     int duration = 100;
                     double energy = 5000.0;
                     if (backingRecipe != null) {
@@ -670,28 +670,28 @@ public class CompatNewAge implements ApiMods.Adapter {
                     }
                     details.durationTicks = duration > 0 ? duration : 100;
                     details.eut = energy / (double) details.durationTicks;
-                    details.tier = ApiModelTypes.Voltage.getTierForVoltage((long) (details.eut / 4.0));
+                    details.tier = CoreModelTypes.Voltage.getTierForVoltage((long) (details.eut / 4.0));
                     return true;
                 }
 
-                details.energyType = ApiModelTypes.Energy.KINETIC_SU;
-                details.tier = ApiModelTypes.Voltage.ULV;
+                details.energyType = CoreModelTypes.Energy.KINETIC_SU;
+                details.tier = CoreModelTypes.Voltage.ULV;
                 details.durationTicks = 100;
                 details.eut = 128.0;
-                details.extraInputs.add(ApiModelRecipe.Stack.stressUnit(128.0 * (100.0 / 20.0)));
+                details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(128.0 * (100.0 / 20.0)));
                 return true;
             }
             return false;
         }
 
-        public static ApiModelNode createKineticGeneratorNode(ItemStack stack) {
+        public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
             if (stack == null || stack.isEmpty()) return null;
             ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
             if (itemId == null) return null;
             return createKineticGeneratorNode(itemId, stack.getHoverName().getString());
         }
 
-        public static ApiModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
+        public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
             if (itemId == null) return null;
             String path = itemId.getPath();
             String namespace = itemId.getNamespace();
@@ -699,64 +699,64 @@ public class CompatNewAge implements ApiMods.Adapter {
 
             if (namespace.equals(MOD_ID)) {
                 if ("generator_coil".equals(path)) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Generator Coil", 20.0, 512.0, ApiModelTypes.Voltage.ULV);
-                    node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Generator Coil", 20.0, 512.0, CoreModelTypes.Voltage.ULV);
+                    node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                     node.setGenerator(true);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:generator"));
-                    node.addInput(ApiModelRecipe.Stack.stressUnit(768.0)); // 24.0 base stress * 32 RPM
+                    node.addInput(CoreModelRecipe.Stack.stressUnit(768.0)); // 24.0 base stress * 32 RPM
                     return node;
                 } else if ("carbon_brushes".equals(path)) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Carbon Brushes", 20.0, 256.0, ApiModelTypes.Voltage.ULV);
-                    node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Carbon Brushes", 20.0, 256.0, CoreModelTypes.Voltage.ULV);
+                    node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                     node.setGenerator(true);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:generator"));
-                    node.addInput(ApiModelRecipe.Stack.stressUnit(768.0));
+                    node.addInput(CoreModelRecipe.Stack.stressUnit(768.0));
                     return node;
                 } else if (path.equals("basic_motor")) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Basic Motor", 20.0, 256.0, ApiModelTypes.Voltage.ULV);
-                    node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Basic Motor", 20.0, 256.0, CoreModelTypes.Voltage.ULV);
+                    node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                     node.setGenerator(false);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:motor"));
-                    node.addOutput(ApiModelRecipe.Stack.stressUnit(512.0));
+                    node.addOutput(CoreModelRecipe.Stack.stressUnit(512.0));
                     return node;
                 } else if (path.equals("advanced_motor")) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Advanced Motor", 20.0, 1024.0, ApiModelTypes.Voltage.LV);
-                    node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Advanced Motor", 20.0, 1024.0, CoreModelTypes.Voltage.LV);
+                    node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                     node.setGenerator(false);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:motor"));
-                    node.addOutput(ApiModelRecipe.Stack.stressUnit(2048.0));
+                    node.addOutput(CoreModelRecipe.Stack.stressUnit(2048.0));
                     return node;
                 } else if (path.equals("reinforced_motor")) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Reinforced Motor", 20.0, 4096.0, ApiModelTypes.Voltage.MV);
-                    node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Reinforced Motor", 20.0, 4096.0, CoreModelTypes.Voltage.MV);
+                    node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                     node.setGenerator(false);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:motor"));
-                    node.addOutput(ApiModelRecipe.Stack.stressUnit(8192.0));
+                    node.addOutput(CoreModelRecipe.Stack.stressUnit(8192.0));
                     return node;
                 } else if (path.equals("stirling_engine")) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Stirling Engine", 20.0, 1024.0, ApiModelTypes.Voltage.LV);
-                    node.setEnergyType(ApiModelTypes.Energy.KINETIC_SU);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Stirling Engine", 20.0, 1024.0, CoreModelTypes.Voltage.LV);
+                    node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
                     node.setGenerator(true);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:stirling_engine"));
-                    node.addOutput(ApiModelRecipe.Stack.stressUnit(1024.0));
+                    node.addOutput(CoreModelRecipe.Stack.stressUnit(1024.0));
                     return node;
                 } else if ("solar_heating_plate".equals(path)) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Solar Heating Plate", 20.0, 256.0, ApiModelTypes.Voltage.ULV);
-                    node.setEnergyType(ApiModelTypes.Energy.KINETIC_SU);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Solar Heating Plate", 20.0, 256.0, CoreModelTypes.Voltage.ULV);
+                    node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
                     node.setGenerator(true);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:solar_heat"));
-                    node.addOutput(ApiModelRecipe.Stack.stressUnit(256.0));
+                    node.addOutput(CoreModelRecipe.Stack.stressUnit(256.0));
                     return node;
                 } else if (path.startsWith("energiser") || path.startsWith("energizer")) {
-                    ApiModelNode node = ApiModelNode.create(name != null ? name : "Energiser", 20.0, 256.0, ApiModelTypes.Voltage.ULV);
-                    node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                    CoreModelNode node = CoreModelNode.create(name != null ? name : "Energiser", 20.0, 256.0, CoreModelTypes.Voltage.ULV);
+                    node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                     node.setMachineIcon(itemId);
                     node.setRecipeCategoryId(ResourceLocation.tryParse("create_new_age:energising"));
                     return node;
@@ -765,8 +765,8 @@ public class CompatNewAge implements ApiMods.Adapter {
             return null;
         }
 
-        public static void collectNativeCatalogRecipes(List<ApiModelRecipe.Searchable> collector) {
-            if (!ApiUtil.ModCompat.isCreateNewAgeLoaded()) return;
+        public static void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
+            if (!CoreUtil.ModCompat.isCreateNewAgeLoaded()) return;
 
             record CNACandidate(String path, String defaultName, com.gtceu.calcboard.CompatCreate.Kinetic category) {}
 
@@ -786,7 +786,7 @@ public class CompatNewAge implements ApiMods.Adapter {
                 if (CompatCreate.Recipes.isRealModLoaded(MOD_ID) && ForgeRegistries.ITEMS != null) {
                     var item = ForgeRegistries.ITEMS.getValue(itemId);
                     if (item == null || item == net.minecraft.world.item.Items.AIR) continue;
-                    if (ApiCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
+                    if (CoreCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
                     String hover = new ItemStack(item).getHoverName().getString();
                     if (hover != null && !hover.isEmpty()) {
                         name = hover;
@@ -794,13 +794,13 @@ public class CompatNewAge implements ApiMods.Adapter {
                 }
 
                 final String finalName = name;
-                ApiModelNode templateNode = createKineticGeneratorNode(itemId, finalName);
+                CoreModelNode templateNode = createKineticGeneratorNode(itemId, finalName);
                 if (templateNode == null) continue;
 
                 String catId = c.category.getCategoryId().toString();
                 String catName = Component.translatable(c.category.getLangKey()).getString();
 
-                collector.add(com.gtceu.calcboard.ApiCatalog.NativeSearch.createRecipe(
+                collector.add(com.gtceu.calcboard.CoreCatalog.NativeSearch.createRecipe(
                         templateNode,
                         itemId,
                         catId,
@@ -824,17 +824,17 @@ public class CompatNewAge implements ApiMods.Adapter {
      * Represents a Create: New Age Magnet block/item installed in a Generator Coil / Carbon Brushes setup.
      * Scales the electricity (FE/t) output based on its deterministic Magnetic Force.
      */
-    public static class MagnetAddon extends ApiCatalogAddon {
+    public static class MagnetAddon extends CoreCatalogAddon {
 
         public MagnetAddon(String id, String name, String description, ResourceLocation itemIcon, int magneticForce) {
-            super(id, name, ApiCatalogAddon.Category.MAGNET, description, itemIcon);
+            super(id, name, CoreCatalogAddon.Category.MAGNET, description, itemIcon);
             setModId("create_new_age");
             setMagneticForce(magneticForce);
             setEutMultiplier(Math.max(1.0, (double) magneticForce));
         }
 
         @Override
-        public ApiCatalogAddon forMachine(ApiModelNode node) {
+        public CoreCatalogAddon forMachine(CoreModelNode node) {
             MagnetAddon cp = new MagnetAddon(getId(), getName(), getRawDescription(), getItemIcon(), getMagneticForce());
             cp.setModId(getModId());
             cp.setItemStackSample(getItemStackSample() != null ? getItemStackSample().copy() : null);
@@ -844,7 +844,7 @@ public class CompatNewAge implements ApiMods.Adapter {
         }
 
         @Override
-        public ApiCatalogAddon copy() {
+        public CoreCatalogAddon copy() {
             MagnetAddon cp = new MagnetAddon(getId(), getName(), getRawDescription(), getItemIcon(), getMagneticForce());
             cp.setModId(getModId());
             cp.setItemStackSample(getItemStackSample() != null ? getItemStackSample().copy() : null);

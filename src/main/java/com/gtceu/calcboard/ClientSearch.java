@@ -30,10 +30,10 @@ public class ClientSearch {
 
     public record MatchedOutputResult(ResourceLocation id, String name, int index) {}
 
-    public static Map<String, CategoryInfo> discoverCategories(List<ApiModelRecipe.Searchable> allRecipes) {
+    public static Map<String, CategoryInfo> discoverCategories(List<CoreModelRecipe.Searchable> allRecipes) {
         Map<String, Integer> counts = new HashMap<>();
         Map<String, String> names = new HashMap<>();
-        for (ApiModelRecipe.Searchable sr : allRecipes) {
+        for (CoreModelRecipe.Searchable sr : allRecipes) {
             String catId = sr.categoryId();
             if (catId == null || catId.isEmpty()) continue;
             counts.merge(catId, 1, Integer::sum);
@@ -82,14 +82,14 @@ public class ClientSearch {
     private static final List<String> BARE_OPERATORS = List.of("&", "|", "!", "@", "#", "%", "[", "]",
             "in:", "input:", "out:", "output:", ">", "<", "^", "m:", "ws:", "machine:", "workstation:");
 
-    public static ApiModelRecipe.Searchable buildIndex(Object recipe) {
+    public static CoreModelRecipe.Searchable buildIndex(Object recipe) {
         if (recipe == null) return null;
-        if (recipe instanceof IntegrationJei.Wrapper<?> jrw) {
-            return IntegrationJei.Indexer.buildIndex(jrw, IntegrationJeiAdapter.getJeiRuntime());
+        if (recipe instanceof ViewerJei.Wrapper<?> jrw) {
+            return ViewerJei.Indexer.buildIndex(jrw, ViewerJeiAdapter.getJeiRuntime());
         }
         String className = recipe.getClass().getName();
-        if (ApiUtil.ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.IntegrationEmi")) {
-            return IntegrationEmi.Indexer.buildIndex(recipe);
+        if (CoreUtil.ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.ViewerEmi")) {
+            return ViewerEmi.Indexer.buildIndex(recipe);
         }
         return null;
     }
@@ -98,9 +98,9 @@ public class ClientSearch {
      * Finds a recipe that consumes inputId in the template's machine category or workstations,
      * preferring recipes that share the template's other inputs (e.g. Lubricant vs Water).
      */
-    public static ApiModelRecipe.Searchable findRecipeForInput(ApiModelNode templateNode, ResourceLocation inputId) {
+    public static CoreModelRecipe.Searchable findRecipeForInput(CoreModelNode templateNode, ResourceLocation inputId) {
         if (templateNode == null || inputId == null) return null;
-        List<ApiModelRecipe.Searchable> allRecipes = Cache.getGlobalRecipes();
+        List<CoreModelRecipe.Searchable> allRecipes = Cache.getGlobalRecipes();
         if (allRecipes.isEmpty()) return null;
 
         Set<String> targetKeys = new HashSet<>();
@@ -115,11 +115,11 @@ public class ClientSearch {
         }
 
         Set<ResourceLocation> templateInputIds = new HashSet<>();
-        for (ApiModelRecipe.Stack in : templateNode.getInputs()) {
+        for (CoreModelRecipe.Stack in : templateNode.getInputs()) {
             if (in != null && in.getId() != null) templateInputIds.add(in.getId());
         }
 
-        ApiModelRecipe.Searchable best = bestBySharedInputs(allRecipes, inputId, templateInputIds,
+        CoreModelRecipe.Searchable best = bestBySharedInputs(allRecipes, inputId, templateInputIds,
                 sr -> matchesCategoryOrWorkstation(sr.categoryId(), targetKeys));
         if (best != null) return best;
 
@@ -132,11 +132,11 @@ public class ClientSearch {
     }
 
     /** The supported recipe consuming inputId that shares the most other inputs with the template. */
-    private static ApiModelRecipe.Searchable bestBySharedInputs(List<ApiModelRecipe.Searchable> recipes, ResourceLocation inputId,
-                                                                Set<ResourceLocation> templateInputIds, Predicate<ApiModelRecipe.Searchable> filter) {
-        ApiModelRecipe.Searchable best = null;
+    private static CoreModelRecipe.Searchable bestBySharedInputs(List<CoreModelRecipe.Searchable> recipes, ResourceLocation inputId,
+                                                                Set<ResourceLocation> templateInputIds, Predicate<CoreModelRecipe.Searchable> filter) {
+        CoreModelRecipe.Searchable best = null;
         int maxScore = -1;
-        for (ApiModelRecipe.Searchable sr : recipes) {
+        for (CoreModelRecipe.Searchable sr : recipes) {
             if (!sr.isSupported() || !sr.hasExactInput(inputId) || !filter.test(sr)) continue;
             int score = 0;
             if (sr.inputIds() != null) {
@@ -239,7 +239,7 @@ public class ClientSearch {
     }
 
     /** True if any OR group has all its terms matching (negated terms must not match). */
-    public static boolean matches(ApiModelRecipe.Searchable recipe, ParsedQuery query) {
+    public static boolean matches(CoreModelRecipe.Searchable recipe, ParsedQuery query) {
         if (query.isEmpty()) return true;
         if (recipe == null) return false;
         for (AndGroup group : query.orGroups()) {
@@ -263,7 +263,7 @@ public class ClientSearch {
                 || (!clean.isEmpty() && hay.contains(clean));
     }
 
-    private static boolean matchesTerm(ApiModelRecipe.Searchable recipe, QueryTerm term) {
+    private static boolean matchesTerm(CoreModelRecipe.Searchable recipe, QueryTerm term) {
         String t = term.text();
         String sp = t.replace('_', ' ').trim();
         String un = t.replace(' ', '_').trim();
@@ -297,12 +297,12 @@ public class ClientSearch {
         };
     }
 
-    private static boolean matchesWorkstation(ApiModelRecipe.Searchable recipe, String t, String sp, String un, String cl) {
+    private static boolean matchesWorkstation(CoreModelRecipe.Searchable recipe, String t, String sp, String un, String cl) {
         String ws = recipe.workstationSearchIndex();
         if (!ws.isEmpty()) return containsAny(ws, t, sp, un, cl);
         ResourceLocation catId = ResourceLocation.tryParse(recipe.modId() + ":" + recipe.categoryId());
         if (catId == null) return false;
-        var cap = ApiCatalogCapabilities.getInstance().getCapability(catId);
+        var cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
         if (cap == null) return false;
         for (ResourceLocation wsId : cap.availableWorkstations()) {
             if (wsId != null && (containsAny(wsId.getPath().toLowerCase(Locale.ROOT), t, sp, un, "")
@@ -313,11 +313,11 @@ public class ClientSearch {
         return false;
     }
 
-    private static ResourceLocation outputId(ApiModelRecipe.Searchable recipe, int i) {
+    private static ResourceLocation outputId(CoreModelRecipe.Searchable recipe, int i) {
         return recipe.outputIds() != null && i < recipe.outputIds().length ? recipe.outputIds()[i] : null;
     }
 
-    private static String outputName(ApiModelRecipe.Searchable recipe, int i) {
+    private static String outputName(CoreModelRecipe.Searchable recipe, int i) {
         return recipe.outputNames() != null && i < recipe.outputNames().length ? recipe.outputNames()[i] : null;
     }
 
@@ -325,7 +325,7 @@ public class ClientSearch {
      * The output that matches the wire target (by id, then by name) or else the search query.
      * Used to move that output to the front of the row's icons and title.
      */
-    public static MatchedOutputResult findMatchedOutput(ApiModelRecipe.Searchable recipe, ParsedQuery query, ResourceLocation contextId, String contextName) {
+    public static MatchedOutputResult findMatchedOutput(CoreModelRecipe.Searchable recipe, ParsedQuery query, ResourceLocation contextId, String contextName) {
         if (recipe == null) return null;
         if (contextId != null && recipe.outputIds() != null) {
             for (int i = 0; i < recipe.outputIds().length; i++) {
@@ -359,7 +359,7 @@ public class ClientSearch {
         return null;
     }
 
-    private static MatchedOutputResult matchOutputTerm(ApiModelRecipe.Searchable recipe, String t, String tSpaced, String tUnder, boolean exactOnly) {
+    private static MatchedOutputResult matchOutputTerm(CoreModelRecipe.Searchable recipe, String t, String tSpaced, String tUnder, boolean exactOnly) {
         for (int i = 0; i < recipe.outputNames().length; i++) {
             String outName = recipe.outputNames()[i];
             ResourceLocation outId = outputId(recipe, i);
@@ -381,7 +381,7 @@ public class ClientSearch {
     }
 
     /** Relevance score for sorting search results. */
-    public static int calculateRelevanceScore(ApiModelRecipe.Searchable recipe, ParsedQuery query) {
+    public static int calculateRelevanceScore(CoreModelRecipe.Searchable recipe, ParsedQuery query) {
         if (query.isEmpty()) return 0;
         String dn = recipe.displayName().toLowerCase(Locale.ROOT);
         String cat = recipe.categoryName().toLowerCase(Locale.ROOT);
@@ -406,7 +406,7 @@ public class ClientSearch {
         return score;
     }
 
-    private static int termScore(QueryTerm term, ApiModelRecipe.Searchable recipe, String cat, String catId, String dn) {
+    private static int termScore(QueryTerm term, CoreModelRecipe.Searchable recipe, String cat, String catId, String dn) {
         String t = term.text();
         String tUnder = t.replace(' ', '_');
         String in = recipe.inputSearchIndex();
@@ -455,13 +455,13 @@ public class ClientSearch {
      * The recipes of the recipe viewer, looked up per machine category. Create a new one for every action,
      * so it never holds on to recipes from before a reload.
      */
-    public static final class Source implements ApiSolverOres.RecipeSource {
+    public static final class Source implements CoreSolverOres.RecipeSource {
 
-        private final List<ApiModelRecipe.Searchable> recipes = Cache.getGlobalRecipes();
-        private final Map<ResourceLocation, List<ApiModelRecipe.Searchable>> byCategory = new HashMap<>();
+        private final List<CoreModelRecipe.Searchable> recipes = Cache.getGlobalRecipes();
+        private final Map<ResourceLocation, List<CoreModelRecipe.Searchable>> byCategory = new HashMap<>();
 
         @Override
-        public List<ApiModelRecipe.Searchable> inCategory(ResourceLocation categoryId) {
+        public List<CoreModelRecipe.Searchable> inCategory(ResourceLocation categoryId) {
             if (categoryId == null) return List.of();
             // The index keeps only the path of a category, so recipes from same-named categories are
             // told apart when they are built.
@@ -471,7 +471,7 @@ public class ClientSearch {
         }
 
         @Override
-        public ApiModelNode build(ApiModelRecipe.Searchable recipe) {
+        public CoreModelNode build(CoreModelRecipe.Searchable recipe) {
             return ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe());
         }
     }
@@ -488,14 +488,14 @@ public class ClientSearch {
             return t;
         });
 
-        private static final List<ApiModelRecipe.Searchable> GLOBAL_RECIPES = Collections.synchronizedList(new ArrayList<>());
+        private static final List<CoreModelRecipe.Searchable> GLOBAL_RECIPES = Collections.synchronizedList(new ArrayList<>());
         private static final List<Runnable> ON_COMPLETE_CALLBACKS = Collections.synchronizedList(new ArrayList<>());
         private static final List<Runnable> FAVORITES_LISTENERS = new CopyOnWriteArrayList<>();
 
         private static volatile boolean GLOBAL_CACHED = false;
         private static volatile boolean IS_CACHING = false;
         private static volatile long GLOBAL_VERSION = 0;
-        private static volatile ApiModelRecipe.Fingerprint CACHED_FINGERPRINT = ApiModelRecipe.Fingerprint.EMPTY;
+        private static volatile CoreModelRecipe.Fingerprint CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY;
         private static volatile RecipeLoadingProgress CACHING_PROGRESS = progress(1, "");
 
         private Cache() {}
@@ -524,7 +524,7 @@ public class ClientSearch {
 
         public static Set<ResourceLocation> getFavoriteRecipeIds() {
             try {
-                return Integration.getActiveAdapter().getFavoriteRecipeIds();
+                return Viewer.getActiveAdapter().getFavoriteRecipeIds();
             } catch (Throwable t) {
                 return Collections.emptySet();
             }
@@ -533,7 +533,7 @@ public class ClientSearch {
         public static boolean isRecipeFavorite(Object recipe) {
             if (recipe == null) return false;
             try {
-                return Integration.getActiveAdapter().isFavorite(recipe);
+                return Viewer.getActiveAdapter().isFavorite(recipe);
             } catch (Throwable t) {
                 return false;
             }
@@ -542,7 +542,7 @@ public class ClientSearch {
         public static void toggleFavoriteRecipe(Object recipe) {
             if (recipe == null) return;
             try {
-                Integration.getActiveAdapter().toggleFavorite(recipe);
+                Viewer.getActiveAdapter().toggleFavorite(recipe);
             } catch (Throwable ignored) {}
         }
 
@@ -551,7 +551,7 @@ public class ClientSearch {
             ON_COMPLETE_CALLBACKS.clear();
             GLOBAL_CACHED = false;
             IS_CACHING = false;
-            CACHED_FINGERPRINT = ApiModelRecipe.Fingerprint.EMPTY;
+            CACHED_FINGERPRINT = CoreModelRecipe.Fingerprint.EMPTY;
             GLOBAL_VERSION++;
         }
 
@@ -571,7 +571,7 @@ public class ClientSearch {
             return GLOBAL_RECIPES.size();
         }
 
-        public static List<ApiModelRecipe.Searchable> getGlobalRecipes() {
+        public static List<CoreModelRecipe.Searchable> getGlobalRecipes() {
             synchronized (GLOBAL_RECIPES) {
                 return new ArrayList<>(GLOBAL_RECIPES);
             }
@@ -590,7 +590,7 @@ public class ClientSearch {
                 ON_COMPLETE_CALLBACKS.add(onComplete);
             }
 
-            var adapter = Integration.getActiveAdapter();
+            var adapter = Viewer.getActiveAdapter();
             String viewer = adapter.getViewerId().toUpperCase(Locale.ROOT);
             if (!adapter.isRecipeBakingComplete()) {
                 if (IS_CACHING) return;
@@ -603,7 +603,7 @@ public class ClientSearch {
                 return;
             }
 
-            ApiModelRecipe.Fingerprint currentFingerprint = adapter.computeFingerprint();
+            CoreModelRecipe.Fingerprint currentFingerprint = adapter.computeFingerprint();
             if (GLOBAL_CACHED && CACHED_FINGERPRINT.matches(currentFingerprint)) {
                 CalcBoard.LOGGER.info("[GTCalcBoard] [RecipeSearch] Recipe fingerprint matched ({} {} recipes). Reusing existing cache without re-indexing.",
                         currentFingerprint.recipeCount(), viewer);
@@ -624,16 +624,16 @@ public class ClientSearch {
             callbacks.forEach(Minecraft.getInstance()::execute);
         }
 
-        private static void startIndexingAsync(Integration.Adapter adapter, ApiModelRecipe.Fingerprint fingerprint, String viewer) {
+        private static void startIndexingAsync(Viewer.Adapter adapter, CoreModelRecipe.Fingerprint fingerprint, String viewer) {
             IS_CACHING = true;
             CACHING_PROGRESS = progress(1, "Connecting to " + viewer + " Recipe Manager");
 
             CompletableFuture.runAsync(() -> {
                 try {
                     long startNanos = System.nanoTime();
-                    List<ApiModelRecipe.Searchable> tempList = new ArrayList<>(adapter.collectSearchableRecipes());
+                    List<CoreModelRecipe.Searchable> tempList = new ArrayList<>(adapter.collectSearchableRecipes());
                     CACHING_PROGRESS = progress(2, tempList.size() + " Recipes");
-                    for (ApiMods.Adapter modAdapter : ApiMods.getAllLoadedAdapters()) {
+                    for (CoreMods.Adapter modAdapter : CoreMods.getAllLoadedAdapters()) {
                         try {
                             modAdapter.collectNativeCatalogRecipes(tempList);
                         } catch (Throwable ignored) {}
@@ -650,14 +650,14 @@ public class ClientSearch {
                     CACHING_PROGRESS = progress(3, "Baking Machine Capabilities Matrix");
                     ClientSearchFilter.updateDiscoveredCategories(discoverCategories(tempList));
                     try {
-                        ApiCatalogCapabilities.getInstance().bake(null);
+                        CoreCatalogCapabilities.getInstance().bake(null);
                     } catch (Throwable ignored) {}
                     CACHING_PROGRESS = progress(4, "Completed");
 
                     long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
                     CalcBoard.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size(), viewer, elapsedMs);
                     try {
-                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new ApiModelEvents.CatalogLifecycle.RecipesReady(tempList.size(), elapsedMs));
+                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.CatalogLifecycle.RecipesReady(tempList.size(), elapsedMs));
                     } catch (Throwable ignored) {}
 
                     dispatchCompletedCallbacks();
@@ -699,7 +699,7 @@ public class ClientSearch {
             }
         }
 
-        public void scheduleSearch(String query, ContextualWireTarget contextualTarget, boolean showFavoritesOnly, Consumer<List<ApiModelRecipe.Searchable>> onResults) {
+        public void scheduleSearch(String query, ContextualWireTarget contextualTarget, boolean showFavoritesOnly, Consumer<List<CoreModelRecipe.Searchable>> onResults) {
             final int currentVersion = searchVersion.incrementAndGet();
             cancelPendingSearch();
 
@@ -711,7 +711,7 @@ public class ClientSearch {
             pendingSearchTask = SEARCH_SCHEDULER.schedule(() -> {
                 try {
                     if (currentVersion != searchVersion.get()) return;
-                    List<ApiModelRecipe.Searchable> results = computeSearchResults(query, contextualTarget, showFavoritesOnly);
+                    List<CoreModelRecipe.Searchable> results = computeSearchResults(query, contextualTarget, showFavoritesOnly);
                     if (currentVersion == searchVersion.get()) {
                         Minecraft.getInstance().execute(() -> {
                             if (currentVersion == searchVersion.get()) onResults.accept(results);
@@ -723,13 +723,13 @@ public class ClientSearch {
             }, 50, TimeUnit.MILLISECONDS);
         }
 
-        private record ScoredRecipe(ApiModelRecipe.Searchable recipe, int score, int contextualScore, boolean isDefault, boolean isFavorite) {}
+        private record ScoredRecipe(CoreModelRecipe.Searchable recipe, int score, int contextualScore, boolean isDefault, boolean isFavorite) {}
 
-        public List<ApiModelRecipe.Searchable> computeSearchResults(String query, ContextualWireTarget contextualWireTarget, boolean showFavoritesOnly) {
+        public List<CoreModelRecipe.Searchable> computeSearchResults(String query, ContextualWireTarget contextualWireTarget, boolean showFavoritesOnly) {
             ParsedQuery parsedQuery = parseQuery(query);
             this.currentParsedQuery = parsedQuery;
 
-            List<ApiModelRecipe.Searchable> sourceList;
+            List<CoreModelRecipe.Searchable> sourceList;
             if (ClientTutorial.getInstance().isActive()) {
                 sourceList = getTutorialDummyRecipes();
             } else {
@@ -741,7 +741,7 @@ public class ClientSearch {
             }
 
             boolean hasContext = contextualWireTarget != null && contextualWireTarget.sourceStack != null;
-            ApiModelRecipe.Stack target = hasContext ? contextualWireTarget.sourceStack : null;
+            CoreModelRecipe.Stack target = hasContext ? contextualWireTarget.sourceStack : null;
             boolean wantProducers = hasContext && contextualWireTarget.sourceIsInput;
             String targetIdPath = hasContext && target.getId() != null ? target.getId().getPath().toLowerCase(Locale.ROOT) : null;
             String targetName = hasContext && target.getDisplayName() != null ? target.getDisplayName().toLowerCase(Locale.ROOT) : null;
@@ -753,8 +753,8 @@ public class ClientSearch {
             Set<ResourceLocation> favoriteIds = fetchedFavorites != null ? fetchedFavorites : Collections.emptySet();
             boolean hasQuery = query != null && !query.trim().isEmpty();
 
-            ResourceLocation contextualDefaultId = hasContext && ApiUtil.ModCompat.isEmiLoaded()
-                    ? IntegrationEmi.Search.resolveContextualDefaultRecipeId(target, target.isFluid()) : null;
+            ResourceLocation contextualDefaultId = hasContext && CoreUtil.ModCompat.isEmiLoaded()
+                    ? ViewerEmi.Search.resolveContextualDefaultRecipeId(target, target.isFluid()) : null;
             this.currentContextualDefaultRecipeId = contextualDefaultId;
 
             List<ScoredRecipe> candidates = sourceList.parallelStream()
@@ -784,8 +784,8 @@ public class ClientSearch {
             // Default-recipe lookup is not thread-safe, so it runs here on the top candidates only.
             List<ScoredRecipe> resolved = new ArrayList<>(candidates.size());
             for (ScoredRecipe sr : candidates) {
-                boolean isDefault = ApiUtil.ModCompat.isEmiLoaded()
-                        && IntegrationEmi.Search.isDefaultRecipe(sr.recipe().recipe(), hasContext, contextualDefaultId, hasQuery, parsedQuery);
+                boolean isDefault = CoreUtil.ModCompat.isEmiLoaded()
+                        && ViewerEmi.Search.isDefaultRecipe(sr.recipe().recipe(), hasContext, contextualDefaultId, hasQuery, parsedQuery);
                 resolved.add(new ScoredRecipe(sr.recipe(), sr.score(), sr.contextualScore(), isDefault, sr.isFavorite()));
             }
 
@@ -798,7 +798,7 @@ public class ClientSearch {
         }
 
         /** How well a recipe fits the wire being dragged: it must consume (or, for producers, make) the target. */
-        private static int contextualScore(ApiModelRecipe.Searchable sr, ApiModelRecipe.Stack target, boolean wantProducers, String targetIdPath, String targetName) {
+        private static int contextualScore(CoreModelRecipe.Searchable sr, CoreModelRecipe.Stack target, boolean wantProducers, String targetIdPath, String targetName) {
             ResourceLocation targetId = target.getId();
             if (targetId != null && (wantProducers ? sr.hasExactOutput(targetId) : sr.hasExactInput(targetId))) return 100000;
             if (targetIdPath != null && (wantProducers ? sr.hasOutputPath(targetIdPath) : sr.hasInputPath(targetIdPath))) return 80000;
@@ -807,22 +807,22 @@ public class ClientSearch {
             return 0;
         }
 
-        public static List<ApiModelRecipe.Searchable> getTutorialDummyRecipes() {
+        public static List<CoreModelRecipe.Searchable> getTutorialDummyRecipes() {
             ResourceLocation steam = ResourceLocation.tryParse("gtceu:steam");
 
-            ApiModelNode turbine = ApiModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, ApiModelTypes.Voltage.LV);
+            CoreModelNode turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV);
             turbine.setGenerator(true);
-            turbine.addInput(ApiModelRecipe.Stack.fluid(steam, "Steam", 100.0, 1.0));
+            turbine.addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 100.0, 1.0));
 
-            ApiModelNode boiler = ApiModelNode.create("Boiler (Tutorial)", 20.0, 0.0, ApiModelTypes.Voltage.LV);
-            boiler.setEnergyType(ApiModelTypes.Energy.HEAT_OR_SELF);
-            boiler.addOutput(ApiModelRecipe.Stack.fluid(steam, "Steam", 500.0, 1.0));
+            CoreModelNode boiler = CoreModelNode.create("Boiler (Tutorial)", 20.0, 0.0, CoreModelTypes.Voltage.LV);
+            boiler.setEnergyType(CoreModelTypes.Energy.HEAT_OR_SELF);
+            boiler.addOutput(CoreModelRecipe.Stack.fluid(steam, "Steam", 500.0, 1.0));
 
-            ApiModelNode engine = ApiModelNode.create("Steam Engine (Tutorial)", 20.0, 32.0, ApiModelTypes.Voltage.LV);
+            CoreModelNode engine = CoreModelNode.create("Steam Engine (Tutorial)", 20.0, 32.0, CoreModelTypes.Voltage.LV);
             engine.setGenerator(true);
-            engine.addInput(ApiModelRecipe.Stack.fluid(steam, "Steam", 200.0, 1.0));
+            engine.addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 200.0, 1.0));
 
-            List<ApiModelRecipe.Searchable> list = new ArrayList<>();
+            List<CoreModelRecipe.Searchable> list = new ArrayList<>();
             list.add(tutorialRecipe(turbine, "steam_turbine", "Steam Turbine"));
             list.add(tutorialRecipe(boiler, "boiler", "Boiler"));
             list.add(tutorialRecipe(engine, "steam_engine", "Steam Engine"));
@@ -831,11 +831,11 @@ public class ClientSearch {
 
         /** Ids, names (null when empty) and search text of one side of a tutorial recipe. */
         private record Side(ResourceLocation[] ids, String[] names, String index) {
-            static Side of(List<ApiModelRecipe.Stack> stacks) {
+            static Side of(List<CoreModelRecipe.Stack> stacks) {
                 List<ResourceLocation> ids = new ArrayList<>();
                 List<String> names = new ArrayList<>();
                 StringBuilder sb = new StringBuilder();
-                for (ApiModelRecipe.Stack s : stacks) {
+                for (CoreModelRecipe.Stack s : stacks) {
                     if (s.getDisplayName() != null) {
                         names.add(s.getDisplayName());
                         sb.append(s.getDisplayName().toLowerCase(Locale.ROOT)).append(' ');
@@ -851,11 +851,11 @@ public class ClientSearch {
             }
         }
 
-        private static ApiModelRecipe.Searchable tutorialRecipe(ApiModelNode template, String categoryId, String categoryName) {
+        private static CoreModelRecipe.Searchable tutorialRecipe(CoreModelNode template, String categoryId, String categoryName) {
             Side in = Side.of(template.getInputs());
             Side out = Side.of(template.getOutputs());
             ResourceLocation recipeId = template.getRecipeCategoryId() != null ? template.getRecipeCategoryId() : template.getMachineIcon();
-            return new ApiModelRecipe.Searchable(template, recipeId, template.getName(), "gtceu", categoryId, categoryName,
+            return new CoreModelRecipe.Searchable(template, recipeId, template.getName(), "gtceu", categoryId, categoryName,
                     in.index(), out.index(), in.ids(), out.ids(), in.names(), out.names(), true);
         }
     }

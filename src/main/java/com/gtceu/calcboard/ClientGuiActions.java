@@ -27,8 +27,8 @@ public class ClientGuiActions {
         ClientGuiWidgets.Notice.show(Component.literal(prefix).append(Component.translatable(key, args)));
     }
 
-    public void addNode(ApiModelNode node) {
-        Provisioning.provision(node, ApiStorage.getInstance().getActivePage());
+    public void addNode(CoreModelNode node) {
+        Provisioning.provision(node, CoreStorage.getInstance().getActivePage());
         screen.getGraph().addNode(node);
         screen.rebuildWidgets();
         ClientTutorial.getInstance().onNodeAdded(node);
@@ -36,24 +36,24 @@ public class ClientGuiActions {
     }
 
     public void batchApplyPageTargetVoltage() {
-        ApiStoragePages.Page activePage = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page activePage = CoreStorage.getInstance().getActivePage();
         if (activePage == null || activePage.getDefaultVoltageTier() == null) return;
-        ApiModelTypes.Voltage targetTier = activePage.getDefaultVoltageTier();
+        CoreModelTypes.Voltage targetTier = activePage.getDefaultVoltageTier();
 
-        List<ApiHistoryCommands.ChangeTiers.NodeTierSnapshot> prevSnapshots = new ArrayList<>();
-        List<ApiHistoryCommands.ChangeTiers.NodeTierSnapshot> newSnapshots = new ArrayList<>();
-        for (ApiModelNode node : screen.getGraph().getNodes()) {
+        List<CoreHistoryCommands.ChangeTiers.NodeTierSnapshot> prevSnapshots = new ArrayList<>();
+        List<CoreHistoryCommands.ChangeTiers.NodeTierSnapshot> newSnapshots = new ArrayList<>();
+        for (CoreModelNode node : screen.getGraph().getNodes()) {
             if (!isTierCandidate(node)) continue;
-            ApiModelTypes.Voltage effectiveTier = resolveEffectiveTier(node, targetTier);
+            CoreModelTypes.Voltage effectiveTier = resolveEffectiveTier(node, targetTier);
             if (!needsTierChange(node, effectiveTier)) continue;
 
-            var prev = ApiHistoryCommands.ChangeTiers.NodeTierSnapshot.of(node);
+            var prev = CoreHistoryCommands.ChangeTiers.NodeTierSnapshot.of(node);
             if (node.isMultiblock()) {
                 CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier);
             } else {
                 Provisioning.provisionSingleblock(node, effectiveTier);
             }
-            var next = ApiHistoryCommands.ChangeTiers.NodeTierSnapshot.of(node);
+            var next = CoreHistoryCommands.ChangeTiers.NodeTierSnapshot.of(node);
             if (node.isCompoundNode() && node.getParentGraph() != null) {
                 node.getParentGraph().syncCompoundParameters(node);
             }
@@ -62,54 +62,54 @@ public class ClientGuiActions {
         }
         if (newSnapshots.isEmpty()) return;
 
-        screen.recordCommand(new ApiHistoryCommands.ChangeTiers(prevSnapshots, newSnapshots, targetTier));
+        screen.recordCommand(new CoreHistoryCommands.ChangeTiers(prevSnapshots, newSnapshots, targetTier));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
         ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.page_settings.apply_success_toast", targetTier.getName(), newSnapshots.size()));
     }
 
-    private static boolean isTierCandidate(ApiModelNode node) {
-        return node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_EU && !node.isModule();
+    private static boolean isTierCandidate(CoreModelNode node) {
+        return node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && !node.isModule();
     }
 
     /** The page tier, raised to the recipe's own tier, then checked by the machine's mod for single blocks. */
-    private static ApiModelTypes.Voltage resolveEffectiveTier(ApiModelNode node, ApiModelTypes.Voltage targetTier) {
-        ApiModelTypes.Voltage effectiveTier = Provisioning.atLeast(targetTier, node.getRecipeTier());
+    private static CoreModelTypes.Voltage resolveEffectiveTier(CoreModelNode node, CoreModelTypes.Voltage targetTier) {
+        CoreModelTypes.Voltage effectiveTier = Provisioning.atLeast(targetTier, node.getRecipeTier());
         if (!node.isMultiblock()) {
-            ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+            CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             if (adapter != null) effectiveTier = adapter.sanitizeTargetTier(node, effectiveTier);
         }
         return effectiveTier;
     }
 
-    private static boolean needsTierChange(ApiModelNode node, ApiModelTypes.Voltage effectiveTier) {
+    private static boolean needsTierChange(CoreModelNode node, CoreModelTypes.Voltage effectiveTier) {
         if (!node.isMultiblock()) return node.getTargetTier() != effectiveTier;
         if (!CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) return false;
         List<CompatGregtechAddons.EnergyHatch> hatches = new ArrayList<>();
-        for (ApiCatalogAddon a : node.getAddons()) {
+        for (CoreCatalogAddon a : node.getAddons()) {
             if (a instanceof CompatGregtechAddons.EnergyHatch h) hatches.add(h);
         }
         if (hatches.stream().anyMatch(h -> h.isLaser() || h.isSubstation() || h.getAmperage() > 2)) return false;
         return hatches.size() != 1 || hatches.get(0).getTier() != effectiveTier;
     }
 
-    public static int countBatchApplicableNodes(ApiModelGraph graph, ApiModelTypes.Voltage targetTier) {
+    public static int countBatchApplicableNodes(CoreModelGraph graph, CoreModelTypes.Voltage targetTier) {
         if (graph == null || targetTier == null) return 0;
         return (int) graph.getNodes().stream()
                 .filter(node -> isTierCandidate(node) && needsTierChange(node, resolveEffectiveTier(node, targetTier)))
                 .count();
     }
 
-    public void removeNode(ClientGuiNode widget) {
+    public void removeNode(ClientGuiCard widget) {
         if (widget == null) return;
-        ApiModelNode targetNode = widget.getNode();
-        ApiModelGraph graph = screen.getGraph();
-        List<ApiModelNode> removedNodes = new ArrayList<>();
-        List<ApiModelBox> removedFrames = new ArrayList<>();
+        CoreModelNode targetNode = widget.getNode();
+        CoreModelGraph graph = screen.getGraph();
+        List<CoreModelNode> removedNodes = new ArrayList<>();
+        List<CoreModelBox> removedFrames = new ArrayList<>();
         if (targetNode.isCompoundNode()) {
             removedNodes.addAll(graph.findCompoundSiblingNodes(targetNode.getCompoundGroupId()));
-            ApiModelBox cFrame = graph.findCompoundFrame(targetNode.getCompoundGroupId());
+            CoreModelBox cFrame = graph.findCompoundFrame(targetNode.getCompoundGroupId());
             if (cFrame != null) removedFrames.add(cFrame);
         } else {
             removedNodes.add(targetNode);
@@ -117,22 +117,22 @@ public class ClientGuiActions {
         Set<String> targetNodeIds = new HashSet<>();
         removedNodes.forEach(n -> targetNodeIds.add(n.getId()));
 
-        List<ApiModelGraph.ConnectionEdge> removedEdges = new ArrayList<>();
-        for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+        List<CoreModelGraph.ConnectionEdge> removedEdges = new ArrayList<>();
+        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (targetNodeIds.contains(edge.fromNodeId()) || targetNodeIds.contains(edge.toNodeId())) removedEdges.add(edge);
         }
 
         graph.removeNode(targetNode);
-        for (ApiModelNode rn : removedNodes) {
-            if (rn.isModule() && rn.getSubPageId() != null) ApiSolverModules.removeModuleSubPageSafely(rn.getSubPageId());
+        for (CoreModelNode rn : removedNodes) {
+            if (rn.isModule() && rn.getSubPageId() != null) CoreSolverModules.removeModuleSubPageSafely(rn.getSubPageId());
         }
 
-        ApiHistory.Command removeCmd = new ApiHistoryCommands.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.getName());
+        CoreHistory.Command removeCmd = new CoreHistoryCommands.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.getName());
         if (removedFrames.isEmpty()) {
             screen.recordCommand(removeCmd);
         } else {
-            screen.recordCommand(new ApiHistoryCommands.Compound(
-                    List.of(removeCmd, new ApiHistoryCommands.RemoveFrames(removedFrames, "Delete compound frame")),
+            screen.recordCommand(new CoreHistoryCommands.Compound(
+                    List.of(removeCmd, new CoreHistoryCommands.RemoveFrames(removedFrames, "Delete compound frame")),
                     "Delete compound " + targetNode.getName()));
         }
 
@@ -148,13 +148,13 @@ public class ClientGuiActions {
         List<String> nodeIds = new ArrayList<>(screen.getSelectedNodeIds());
         if (nodeIds.isEmpty()) {
             // Nothing selected: flip the hovered machine, or else the hovered shared machine frame
-            List<ClientGuiNode> widgets = screen.getNodeWidgets();
+            List<ClientGuiCard> widgets = screen.getNodeWidgets();
             for (int i = widgets.size() - 1; i >= 0 && nodeIds.isEmpty(); i--) {
                 if (widgets.get(i).isPointInside(canvasX, canvasY)) nodeIds.add(widgets.get(i).getNode().getId());
             }
         }
         if (nodeIds.isEmpty()) {
-            ApiModelBox hoveredFrame = findHoveredSharedFrame(canvasX, canvasY);
+            CoreModelBox hoveredFrame = findHoveredSharedFrame(canvasX, canvasY);
             if (hoveredFrame != null && screen.getFrameInteractionHandler() != null) {
                 screen.getFrameInteractionHandler().flipFrame(hoveredFrame, screen);
             }
@@ -164,7 +164,7 @@ public class ClientGuiActions {
         Map<String, Boolean> prevStates = new HashMap<>();
         Map<String, Boolean> newStates = new HashMap<>();
         for (String id : nodeIds) {
-            ApiModelNode node = screen.getGraph().findNodeById(id);
+            CoreModelNode node = screen.getGraph().findNodeById(id);
             if (node != null) {
                 prevStates.put(id, node.isFlipped());
                 newStates.put(id, !node.isFlipped());
@@ -173,55 +173,55 @@ public class ClientGuiActions {
         }
         if (newStates.isEmpty()) return;
 
-        screen.recordCommand(new ApiHistoryCommands.FlipNodes(prevStates, newStates));
+        screen.recordCommand(new CoreHistoryCommands.FlipNodes(prevStates, newStates));
         screen.markSummaryDirty();
-        for (ClientGuiNode widget : screen.getNodeWidgets()) {
+        for (ClientGuiCard widget : screen.getNodeWidgets()) {
             if (newStates.containsKey(widget.getNode().getId())) widget.invalidateCache();
         }
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
         notice("§b⇄ ", "message.gtcalcboard.flipped_nodes", newStates.size());
     }
 
-    private ApiModelBox findHoveredSharedFrame(double canvasX, double canvasY) {
+    private CoreModelBox findHoveredSharedFrame(double canvasX, double canvasY) {
         if (screen.getGraph() == null) return null;
-        List<ApiModelBox> frames = screen.getGraph().getFrames();
+        List<CoreModelBox> frames = screen.getGraph().getFrames();
         for (int i = frames.size() - 1; i >= 0; i--) {
-            ApiModelBox frame = frames.get(i);
+            CoreModelBox frame = frames.get(i);
             if (frame != null && frame.isSharedMachineFrame() && frame.isPointInside(canvasX, canvasY)) return frame;
         }
         return null;
     }
 
-    public void switchMachineWorkstation(ApiModelNode node, ResourceLocation newWs) {
+    public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs) {
         switchMachineWorkstation(node, newWs, null);
     }
 
-    public void switchMachineWorkstation(ApiModelNode node, ResourceLocation newWs, String newMachineDisplayName) {
+    public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs, String newMachineDisplayName) {
         if (node == null || newWs == null || Objects.equals(node.getMachineIcon(), newWs)) return;
 
         ResourceLocation oldIcon = node.getMachineIcon();
         boolean oldMb = node.isMultiblock();
         int oldPar = node.getParallel();
-        ApiModelTypes.SteamMode oldSteam = node.getSteamMode();
-        ApiModelTypes.Voltage oldTier = node.getTargetTier();
+        CoreModelTypes.SteamMode oldSteam = node.getSteamMode();
+        CoreModelTypes.Voltage oldTier = node.getTargetTier();
         String oldName = node.getName();
-        List<ApiCatalogAddon> oldAddons = new ArrayList<>(node.getAddons());
+        List<CoreCatalogAddon> oldAddons = new ArrayList<>(node.getAddons());
 
-        ApiModelNodeLogic.HardwareSync.reconcileForMachine(node, newWs);
+        CoreModelNodeLogic.HardwareSync.reconcileForMachine(node, newWs);
         ClientTutorial.getInstance().onMachineSwitched(node, newWs);
 
         String machineDisplayName = newMachineDisplayName != null && !newMachineDisplayName.isBlank()
                 ? newMachineDisplayName
-                : ApiModelNodeLogic.Workstations.getWorkstationDisplayName(newWs);
+                : CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs);
 
         String newName = oldName;
         if (!node.hasCustomName()) {
             newName = computeSwitchedNodeName(oldName, machineDisplayName);
             node.setName(newName);
-            ApiModelGraph graph = screen.getGraph();
+            CoreModelGraph graph = screen.getGraph();
             if (node.isCompoundNode() && graph != null) {
                 graph.syncCompoundParameters(node);
-                for (ApiModelNode sibling : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
+                for (CoreModelNode sibling : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
                     if (!sibling.getId().equals(node.getId()) && !sibling.hasCustomName()) {
                         sibling.setName(computeSwitchedNodeName(sibling.getName(), machineDisplayName));
                     }
@@ -229,14 +229,14 @@ public class ClientGuiActions {
             }
         }
 
-        screen.recordCommand(new ApiHistoryCommands.SetMachineIcon(node, oldIcon, newWs, oldMb, oldPar, oldSteam, oldTier, oldName, newName, oldAddons));
+        screen.recordCommand(new CoreHistoryCommands.SetMachineIcon(node, oldIcon, newWs, oldMb, oldPar, oldSteam, oldTier, oldName, newName, oldAddons));
         screen.markSummaryDirty();
         screen.rebuildWidgets();
         rebindMachineConfig(node);
         notice("§b▦ ", "message.gtcalcboard.machine_switched", machineDisplayName);
     }
 
-    private void rebindMachineConfig(ApiModelNode node) {
+    private void rebindMachineConfig(CoreModelNode node) {
         if (screen.getMachineConfigDialog() != null && screen.getMachineConfigDialog().isVisible()) {
             screen.getMachineConfigDialog().rebind(node);
         }
@@ -250,29 +250,29 @@ public class ClientGuiActions {
         return parenIdx >= 0 && oldName.endsWith(")") ? newMachineName + oldName.substring(parenIdx) : newMachineName;
     }
 
-    public void switchNodeRecipe(ApiModelNode targetNode, ApiModelNode newRecipeTemplate) {
+    public void switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate) {
         if (targetNode == null || newRecipeTemplate == null) return;
-        ApiHistory.Command cmd = screen.getGraph().switchNodeRecipe(targetNode, newRecipeTemplate);
+        CoreHistory.Command cmd = screen.getGraph().switchNodeRecipe(targetNode, newRecipeTemplate);
         if (cmd == null) return;
 
         screen.recordCommand(cmd);
         screen.markSummaryDirty();
-        for (ClientGuiNode widget : screen.getNodeWidgets()) {
+        for (ClientGuiCard widget : screen.getNodeWidgets()) {
             if (widget.getNode().getId().equals(targetNode.getId())) widget.invalidateCache();
         }
         rebindMachineConfig(targetNode);
         notice("§e⟲ ", "message.gtcalcboard.recipe_switched", targetNode.getName());
     }
 
-    public void swapOre(ApiSolverOres.OreSlot slot, ApiSolverOres.OreChoice ore, String oreName) {
-        ApiSolverOres.Result result = new ApiSolverOres(screen.getGraph(), new ClientSearch.Source()).swap(slot, ore.material());
+    public void swapOre(CoreSolverOres.OreSlot slot, CoreSolverOres.OreChoice ore, String oreName) {
+        CoreSolverOres.Result result = new CoreSolverOres(screen.getGraph(), new ClientSearch.Source()).swap(slot, ore.material());
         if (result == null) {
             notice("§c", "message.gtcalcboard.ore_swap_failed", oreName);
             return;
         }
         screen.recordCommand(result.command());
         if (isModuleSubPage()) {
-            ApiSolverModules.syncParentModule(ApiStorage.PageRegistry.findPageForGraph(screen.getGraph()));
+            CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.getGraph()));
         }
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -286,19 +286,19 @@ public class ClientGuiActions {
     }
 
     /** A 200x120 frame in the middle of the screen. */
-    private ApiModelBox frameAtScreenCenter(String title, int color) {
+    private CoreModelBox frameAtScreenCenter(String title, int color) {
         double cx = screen.toCanvasX(screen.width / 2.0) - 100;
         double cy = screen.toCanvasY(screen.height / 2.0) - 60;
-        return new ApiModelBox(UUID.randomUUID().toString(), title, color, cx, cy, 200, 120);
+        return new CoreModelBox(UUID.randomUUID().toString(), title, color, cx, cy, 200, 120);
     }
 
     public void createFrameFromSelection() {
-        List<ApiModelNode> selectedNodes = getSelectedNodesList();
-        List<ApiModelBox.Note> selectedNotes = getSelectedNotesList();
+        List<CoreModelNode> selectedNodes = getSelectedNodesList();
+        List<CoreModelBox.Note> selectedNotes = getSelectedNotesList();
         String defaultTitle = Component.translatable("gui.gtcalcboard.default_frame_name").getString();
         addGroupFrame(selectedNodes.isEmpty() && selectedNotes.isEmpty()
-                ? frameAtScreenCenter(defaultTitle, ApiModelBox.COLOR_BLUE)
-                : ApiModelBox.createFromElements(defaultTitle, selectedNodes, selectedNotes, ApiModelBox.COLOR_BLUE), true);
+                ? frameAtScreenCenter(defaultTitle, CoreModelBox.COLOR_BLUE)
+                : CoreModelBox.createFromElements(defaultTitle, selectedNodes, selectedNotes, CoreModelBox.COLOR_BLUE), true);
     }
 
     public void createFrameAt(double canvasX, double canvasY) {
@@ -307,12 +307,12 @@ public class ClientGuiActions {
             return;
         }
         String defaultTitle = Component.translatable("gui.gtcalcboard.default_frame_name").getString();
-        addGroupFrame(new ApiModelBox(UUID.randomUUID().toString(), defaultTitle, ApiModelBox.COLOR_BLUE, canvasX - 100, canvasY - 60, 200, 120), false);
+        addGroupFrame(new CoreModelBox(UUID.randomUUID().toString(), defaultTitle, CoreModelBox.COLOR_BLUE, canvasX - 100, canvasY - 60, 200, 120), false);
     }
 
-    private void addGroupFrame(ApiModelBox frame, boolean showNotice) {
+    private void addGroupFrame(CoreModelBox frame, boolean showNotice) {
         screen.getGraph().addFrame(frame);
-        screen.recordCommand(new ApiHistoryCommands.AddFrames(frame, "Create Group Frame"));
+        screen.recordCommand(new CoreHistoryCommands.AddFrames(frame, "Create Group Frame"));
         screen.clearSelection();
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -323,18 +323,18 @@ public class ClientGuiActions {
     }
 
     public void createSharedMachineFrameFromSelection() {
-        ApiModelGraph graph = screen.getGraph();
-        List<ApiModelNode> selectedNodes = getSelectedNodesList();
+        CoreModelGraph graph = screen.getGraph();
+        List<CoreModelNode> selectedNodes = getSelectedNodesList();
         String defaultTitle = Component.translatable("gui.gtcalcboard.default_shared_frame_name").getString();
-        ApiModelBox frame = selectedNodes.isEmpty()
-                ? frameAtScreenCenter(defaultTitle, ApiModelBox.COLOR_EMERALD)
-                : ApiModelBox.createFromNodes(defaultTitle, selectedNodes, ApiModelBox.COLOR_EMERALD);
+        CoreModelBox frame = selectedNodes.isEmpty()
+                ? frameAtScreenCenter(defaultTitle, CoreModelBox.COLOR_EMERALD)
+                : CoreModelBox.createFromNodes(defaultTitle, selectedNodes, CoreModelBox.COLOR_EMERALD);
         // The panel restacks machines while drawing, so the old layout is captured before the frame exists.
-        ApiHistoryCommands.LayoutSnapshot layoutBefore = ApiHistoryCommands.LayoutSnapshot.capture(graph, frame);
+        CoreHistoryCommands.LayoutSnapshot layoutBefore = CoreHistoryCommands.LayoutSnapshot.capture(graph, frame);
         frame.setSharedMachineFrame(true);
         graph.addFrame(frame);
-        screen.recordCommand(new ApiHistoryCommands.RestoreLayoutOnUndo(
-                new ApiHistoryCommands.AddFrames(frame, "Create Shared Machine Frame"), layoutBefore));
+        screen.recordCommand(new CoreHistoryCommands.RestoreLayoutOnUndo(
+                new CoreHistoryCommands.AddFrames(frame, "Create Shared Machine Frame"), layoutBefore));
         screen.clearSelection();
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -345,9 +345,9 @@ public class ClientGuiActions {
 
     public void createNoteAt(double canvasX, double canvasY) {
         String defaultTitle = Component.translatable("gui.gtcalcboard.default_note_name").getString();
-        ApiModelBox.Note note = ApiModelBox.Note.create(defaultTitle, "", ApiModelBox.Note.COLOR_AMBER, canvasX - 80, canvasY - 50);
+        CoreModelBox.Note note = CoreModelBox.Note.create(defaultTitle, "", CoreModelBox.Note.COLOR_AMBER, canvasX - 80, canvasY - 50);
         screen.getGraph().addStickyNote(note);
-        screen.recordCommand(new ApiHistoryCommands.AddNotes(note, "Create Sticky Note"));
+        screen.recordCommand(new CoreHistoryCommands.AddNotes(note, "Create Sticky Note"));
         screen.clearSelection();
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -356,30 +356,30 @@ public class ClientGuiActions {
     }
 
     public void addRerouteNodeAt(double canvasX, double canvasY) {
-        ApiModelNode reroute = ApiModelNode.createReroute(canvasX - 16, canvasY - 16);
+        CoreModelNode reroute = CoreModelNode.createReroute(canvasX - 16, canvasY - 16);
         screen.getGraph().addNode(reroute);
-        screen.recordCommand(new ApiHistoryCommands.AddNodes(List.of(reroute), Collections.emptyList(), "Add Junction Node"));
+        screen.recordCommand(new CoreHistoryCommands.AddNodes(List.of(reroute), Collections.emptyList(), "Add Junction Node"));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
     }
 
-    public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, ApiModelBox primaryFrame) {
+    public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame) {
         if (targetNodeIds == null || targetNodeIds.isEmpty()) return;
-        ApiModelGraph graph = screen.getGraph();
-        List<ApiModelNode> origNodes = new ArrayList<>(graph.getNodes());
-        List<ApiModelGraph.ConnectionEdge> origEdges = new ArrayList<>(graph.getConnections());
+        CoreModelGraph graph = screen.getGraph();
+        List<CoreModelNode> origNodes = new ArrayList<>(graph.getNodes());
+        List<CoreModelGraph.ConnectionEdge> origEdges = new ArrayList<>(graph.getConnections());
         String name = moduleName != null && !moduleName.trim().isEmpty() ? moduleName.trim() : Component.translatable("gui.gtcalcboard.default_compound_name").getString();
-        ApiModelNode moduleNode = graph.groupIntoModule(targetNodeIds, name, primaryFrame);
+        CoreModelNode moduleNode = graph.groupIntoModule(targetNodeIds, name, primaryFrame);
         if (moduleNode != null) recordModuleGrouping(screen, graph, origNodes, origEdges, moduleNode, screen::rebuildWidgets);
     }
 
     /** Records the grouping for undo and tells the player; shared by the right-click menu and the toolbar. */
-    private static void recordModuleGrouping(ClientGui.ScreenContext screen, ApiModelGraph graph, List<ApiModelNode> origNodes,
-                                             List<ApiModelGraph.ConnectionEdge> origEdges, ApiModelNode moduleNode, Runnable rebuild) {
-        List<ApiModelNode> groupedNodes = new ArrayList<>(origNodes);
+    private static void recordModuleGrouping(ClientGui.ScreenContext screen, CoreModelGraph graph, List<CoreModelNode> origNodes,
+                                             List<CoreModelGraph.ConnectionEdge> origEdges, CoreModelNode moduleNode, Runnable rebuild) {
+        List<CoreModelNode> groupedNodes = new ArrayList<>(origNodes);
         groupedNodes.removeIf(graph.getNodes()::contains);
-        screen.recordCommand(new ApiHistoryCommands.GroupModule(groupedNodes, moduleNode, origEdges, new ArrayList<>(graph.getConnections())));
+        screen.recordCommand(new CoreHistoryCommands.GroupModule(groupedNodes, moduleNode, origEdges, new ArrayList<>(graph.getConnections())));
         screen.clearSelection();
         rebuild.run();
         screen.markSummaryDirty();
@@ -388,7 +388,7 @@ public class ClientGuiActions {
         playSound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2F);
     }
 
-    public void collapseFrameIntoModule(ApiModelBox frame) {
+    public void collapseFrameIntoModule(CoreModelBox frame) {
         if (frame == null) return;
         Set<String> nodeIds = new HashSet<>();
         frame.getEnclosedNodes(screen.getGraph()).forEach(n -> nodeIds.add(n.getId()));
@@ -398,34 +398,34 @@ public class ClientGuiActions {
     }
 
     public boolean isModuleSubPage() {
-        ApiStoragePages.Page page = ApiStorage.PageRegistry.findPageForGraph(screen.getGraph());
+        CoreStoragePages.Page page = CoreStorage.PageRegistry.findPageForGraph(screen.getGraph());
         return page != null && page.isModuleSubPage();
     }
 
     public void addMissingModulePins() {
-        if (isModuleSubPage()) recordAddedPins(ApiSolverModules.BoundaryPins.addMissing(screen.getGraph()));
+        if (isModuleSubPage()) recordAddedPins(CoreSolverModules.BoundaryPins.addMissing(screen.getGraph()));
     }
 
-    public void addModulePin(ApiModelNode node, boolean isInput, int portIndex) {
-        if (isModuleSubPage()) recordAddedPins(ApiSolverModules.BoundaryPins.addForPort(screen.getGraph(), node, isInput, portIndex));
+    public void addModulePin(CoreModelNode node, boolean isInput, int portIndex) {
+        if (isModuleSubPage()) recordAddedPins(CoreSolverModules.BoundaryPins.addForPort(screen.getGraph(), node, isInput, portIndex));
     }
 
-    private void recordAddedPins(ApiSolverModules.BoundaryPins.Added added) {
+    private void recordAddedPins(CoreSolverModules.BoundaryPins.Added added) {
         if (added.isEmpty()) {
             notice("§7", "message.gtcalcboard.module_pins_none");
             return;
         }
-        screen.recordCommand(new ApiHistoryCommands.AddNodes(added.pins(), added.edges(), "Add module inputs and outputs"));
-        ApiSolverModules.syncParentModule(ApiStorage.PageRegistry.findPageForGraph(screen.getGraph()));
+        screen.recordCommand(new CoreHistoryCommands.AddNodes(added.pins(), added.edges(), "Add module inputs and outputs"));
+        CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.getGraph()));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         notice("§a⇄ ", "message.gtcalcboard.module_pins_added", added.edges().size());
     }
 
-    public void bringNodeToFront(ApiModelNode node) {
+    public void bringNodeToFront(CoreModelNode node) {
         if (node == null) return;
         screen.getGraph().bringNodeToFront(node);
-        List<ClientGuiNode> widgets = screen.getNodeWidgets();
+        List<ClientGuiCard> widgets = screen.getNodeWidgets();
         for (int i = 0; i < widgets.size(); i++) {
             if (widgets.get(i).getNode() == node) {
                 widgets.add(widgets.remove(i));
@@ -443,9 +443,9 @@ public class ClientGuiActions {
     }
 
     private void undoOrRedo(boolean undo) {
-        ApiStoragePages.Page page = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page page = CoreStorage.getInstance().getActivePage();
         if (page == null) return;
-        ApiHistory.Command cmd = undo ? page.getHistoryManager().undo(screen.getGraph()) : page.getHistoryManager().redo(screen.getGraph());
+        CoreHistory.Command cmd = undo ? page.getHistoryManager().undo(screen.getGraph()) : page.getHistoryManager().redo(screen.getGraph());
         if (cmd == null) return;
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -460,13 +460,13 @@ public class ClientGuiActions {
 
     /** Lays the page out along its wires, then fits it on screen. One undo puts it back. */
     public void arrangeBoard() {
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null || graph.getNodes().isEmpty()) return;
-        ApiStorage storage = ApiStorage.getInstance();
+        CoreStorage storage = CoreStorage.getInstance();
         int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
-        screen.recordCommand(ApiLayout.arrange(graph, node -> {
-            ClientGuiNode widget = screen.findWidgetForNode(node);
-            return widget != null && widget.getHeight() > 0 ? new double[]{widget.getWidth(), widget.getHeight()} : ApiLayout.savedSize(node);
+        screen.recordCommand(CoreLayout.arrange(graph, node -> {
+            ClientGuiCard widget = screen.findWidgetForNode(node);
+            return widget != null && widget.getHeight() > 0 ? new double[]{widget.getWidth(), widget.getHeight()} : CoreLayout.savedSize(node);
         }, grid));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -475,11 +475,11 @@ public class ClientGuiActions {
 
     /** Fits the selection, or else the whole page, on screen. */
     public void fitToView() {
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
-        List<ApiModelNode> nodes = graph.getNodes();
-        List<ApiModelBox> frames = graph.getFrames();
-        List<ApiModelBox.Note> notes = graph.getStickyNotes();
+        List<CoreModelNode> nodes = graph.getNodes();
+        List<CoreModelBox> frames = graph.getFrames();
+        List<CoreModelBox.Note> notes = graph.getStickyNotes();
 
         if (nodes.isEmpty() && frames.isEmpty() && notes.isEmpty()) {
             setView(40.0, 40.0, 1.0);
@@ -494,17 +494,17 @@ public class ClientGuiActions {
         boolean hasSelection = !selNodes.isEmpty() || !selFrames.isEmpty() || !selNotes.isEmpty();
 
         double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-        for (ApiModelNode n : nodes) {
+        for (CoreModelNode n : nodes) {
             if (!hasSelection || selNodes.contains(n.getId())) grow(b, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getDisplayHeight());
         }
-        for (ApiModelBox f : frames) {
+        for (CoreModelBox f : frames) {
             if (!hasSelection || selFrames.contains(f.getId())) grow(b, f.getPosX(), f.getPosY(), f.getWidth(), f.getHeight());
         }
-        for (ApiModelBox.Note note : notes) {
+        for (CoreModelBox.Note note : notes) {
             if (!hasSelection || selNotes.contains(note.getId())) grow(b, note.getPosX(), note.getPosY(), note.getWidth(), note.getHeight());
         }
         if (b[0] == Double.MAX_VALUE) {
-            for (ApiModelNode n : nodes) grow(b, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getDisplayHeight());
+            for (CoreModelNode n : nodes) grow(b, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getDisplayHeight());
         }
         if (b[0] == Double.MAX_VALUE) return;
 
@@ -538,7 +538,7 @@ public class ClientGuiActions {
         ClientGuiScreen.lastPanX = panX;
         ClientGuiScreen.lastPanY = panY;
         ClientGuiScreen.lastZoom = zoom;
-        ApiStoragePages.Page active = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page active = CoreStorage.getInstance().getActivePage();
         if (active != null) {
             active.setPanX(panX);
             active.setPanY(panY);
@@ -546,42 +546,42 @@ public class ClientGuiActions {
         }
     }
 
-    private List<ApiModelNode> getSelectedNodesList() {
+    private List<CoreModelNode> getSelectedNodesList() {
         Set<String> ids = screen.getSelectedNodeIds();
         if (ids == null || ids.isEmpty()) return Collections.emptyList();
         return screen.getGraph().getNodes().stream().filter(n -> ids.contains(n.getId())).toList();
     }
 
-    private List<ApiModelBox.Note> getSelectedNotesList() {
+    private List<CoreModelBox.Note> getSelectedNotesList() {
         Set<String> ids = screen.getSelectedNoteIds();
         if (ids == null || ids.isEmpty()) return Collections.emptyList();
         return screen.getGraph().getStickyNotes().stream().filter(n -> ids.contains(n.getId())).toList();
     }
 
     public boolean scaleLoopToSteadyState(String targetNodeId) {
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null || targetNodeId == null) return false;
-        ApiModelNode targetNode = graph.findNodeById(targetNodeId);
+        CoreModelNode targetNode = graph.findNodeById(targetNodeId);
         if (targetNode == null) return false;
-        ApiSolverEfficiency.PrecomputedDampedLoopMeta meta = ApiSolverEfficiency.findDampedLoopMetaForNode(graph, targetNode);
+        CoreSolverEfficiency.PrecomputedDampedLoopMeta meta = CoreSolverEfficiency.findDampedLoopMetaForNode(graph, targetNode);
         if (meta == null) return false;
         double targetEfficiency = meta.computeSteadyStateEfficiency(graph, null, null);
         if (targetEfficiency <= 0.0001 || targetEfficiency >= 0.9999) return false;
 
-        List<ApiHistory.Command> subCmds = new ArrayList<>();
+        List<CoreHistory.Command> subCmds = new ArrayList<>();
         for (String nodeId : meta.scc()) {
-            ApiModelNode n = graph.findNodeById(nodeId);
+            CoreModelNode n = graph.findNodeById(nodeId);
             if (n == null || n.isReroute()) continue;
             double oldCount = n.getMachineCount();
             double newCount = Math.max(0.001, oldCount * targetEfficiency);
             if (Math.abs(oldCount - newCount) > 0.0001) {
                 n.setMachineCount(newCount);
-                subCmds.add(ApiHistoryCommands.ModifyProperty.machineCount(nodeId, oldCount, newCount));
+                subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(nodeId, oldCount, newCount));
             }
         }
         if (subCmds.isEmpty()) return false;
 
-        screen.recordCommand(new ApiHistoryCommands.Compound(subCmds, "Scale loop to steady state"));
+        screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Scale loop to steady state"));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         ClientTutorial.getInstance().onLoopScaled();
@@ -596,45 +596,45 @@ public class ClientGuiActions {
 
         private Provisioning() {}
 
-        static ApiModelTypes.Voltage atLeast(ApiModelTypes.Voltage tier, ApiModelTypes.Voltage minimum) {
+        static CoreModelTypes.Voltage atLeast(CoreModelTypes.Voltage tier, CoreModelTypes.Voltage minimum) {
             return minimum != null && minimum.ordinal() > tier.ordinal() ? minimum : tier;
         }
 
-        public static void provision(ApiModelNode node, ApiStoragePages.Page page) {
+        public static void provision(CoreModelNode node, CoreStoragePages.Page page) {
             if (node == null) return;
-            ApiModelTypes.Voltage targetTier = page != null ? page.getDefaultVoltageTier() : ApiModelTypes.Voltage.LV;
-            if (targetTier == null || node.getEnergyType() != ApiModelTypes.Energy.ELECTRIC_EU) return;
+            CoreModelTypes.Voltage targetTier = page != null ? page.getDefaultVoltageTier() : CoreModelTypes.Voltage.LV;
+            if (targetTier == null || node.getEnergyType() != CoreModelTypes.Energy.ELECTRIC_EU) return;
 
-            ApiModelTypes.Voltage recipeTier = node.getRecipeTier();
+            CoreModelTypes.Voltage recipeTier = node.getRecipeTier();
             if (node.isGenerator() && node.isMultiblock() && node.getBaseEUt() > 0) {
-                recipeTier = ApiModelTypes.Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt() / 2.0));
+                recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt() / 2.0));
             }
-            ApiModelTypes.Voltage effectiveTier = atLeast(targetTier, recipeTier);
+            CoreModelTypes.Voltage effectiveTier = atLeast(targetTier, recipeTier);
 
             if (node.isMultiblock()) {
                 provisionMultiblock(node, page, effectiveTier);
             } else {
-                ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+                CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
                 if (adapter != null) effectiveTier = adapter.sanitizeTargetTier(node, effectiveTier);
                 provisionSingleblock(node, effectiveTier);
             }
         }
 
-        private static void provisionMultiblock(ApiModelNode node, ApiStoragePages.Page page, ApiModelTypes.Voltage effectiveTier) {
+        private static void provisionMultiblock(CoreModelNode node, CoreStoragePages.Page page, CoreModelTypes.Voltage effectiveTier) {
             if (page != null && !page.isAutoEquipEnergyHatches()) return;
-            if (node.getAddons().stream().anyMatch(a -> a.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH)) return;
+            if (node.getAddons().stream().anyMatch(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH)) return;
             ResourceLocation catId = node.getRecipeCategoryId();
-            if (catId != null && ApiModelPresets.getInstance().hasPreset(catId)) {
-                ApiModelPresets.Preset preset = ApiModelPresets.getInstance().getPreset(catId);
-                if (preset != null && preset.getAddons().stream().anyMatch(a -> a.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH)) return;
+            if (catId != null && CoreModelPresets.getInstance().hasPreset(catId)) {
+                CoreModelPresets.Preset preset = CoreModelPresets.getInstance().getPreset(catId);
+                if (preset != null && preset.getAddons().stream().anyMatch(a -> a.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH)) return;
             }
             CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier);
         }
 
-        static void provisionSingleblock(ApiModelNode node, ApiModelTypes.Voltage effectiveTier) {
+        static void provisionSingleblock(CoreModelNode node, CoreModelTypes.Voltage effectiveTier) {
             node.setTargetTier(effectiveTier);
-            ApiModelTypes.Voltage actualTier = node.getTargetTier() != null ? node.getTargetTier() : effectiveTier;
-            ResourceLocation ws = ApiModelNodeLogic.Workstations.getWorkstationForTier(node, actualTier);
+            CoreModelTypes.Voltage actualTier = node.getTargetTier() != null ? node.getTargetTier() : effectiveTier;
+            ResourceLocation ws = CoreModelNodeLogic.Workstations.getWorkstationForTier(node, actualTier);
             if (ws != null) node.setMachineIcon(ws);
             node.markOverclockDirty();
         }
@@ -674,32 +674,32 @@ public class ClientGuiActions {
 
         private static void runAutoConnect(ClientGui.ScreenContext screen, Set<ResourceLocation> allowedItemIds, Set<String> targetNodeIds,
                                            String label, String doneKey, String noneKey) {
-            List<ApiHistory.Command> subCommands = new ArrayList<>();
-            List<ApiModelGraph.ConnectionEdge> addedEdges = autoConnect(screen.getGraph(), subCommands, allowedItemIds, targetNodeIds);
+            List<CoreHistory.Command> subCommands = new ArrayList<>();
+            List<CoreModelGraph.ConnectionEdge> addedEdges = autoConnect(screen.getGraph(), subCommands, allowedItemIds, targetNodeIds);
             int edgeCount = addedEdges.size();
             if (!addedEdges.isEmpty()) {
-                subCommands.add(new ApiHistoryCommands.AddNodes(Collections.emptyList(), addedEdges, label + edgeCount + " wires"));
+                subCommands.add(new CoreHistoryCommands.AddNodes(Collections.emptyList(), addedEdges, label + edgeCount + " wires"));
             }
             if (subCommands.isEmpty()) {
                 notice("§c✖ ", noneKey);
             } else {
-                screen.recordCommand(subCommands.size() == 1 ? subCommands.get(0) : new ApiHistoryCommands.Compound(subCommands, label + edgeCount + " wires"));
+                screen.recordCommand(subCommands.size() == 1 ? subCommands.get(0) : new CoreHistoryCommands.Compound(subCommands, label + edgeCount + " wires"));
                 notice("§a⚡ ", doneKey, String.valueOf(edgeCount));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             }
             screen.markSummaryDirty();
         }
 
-        public static List<ApiModelGraph.ConnectionEdge> autoConnect(ApiModelGraph graph, List<ApiHistory.Command> subCommands, Set<ResourceLocation> allowedItemIds, Set<String> targetNodeIds) {
-            List<ApiModelGraph.ConnectionEdge> addedEdges = new ArrayList<>();
+        public static List<CoreModelGraph.ConnectionEdge> autoConnect(CoreModelGraph graph, List<CoreHistory.Command> subCommands, Set<ResourceLocation> allowedItemIds, Set<String> targetNodeIds) {
+            List<CoreModelGraph.ConnectionEdge> addedEdges = new ArrayList<>();
             if (graph == null) return addedEdges;
             AutoConnectGraphIndex index = AutoConnectGraphIndex.build(graph);
 
-            for (ApiModelNode from : graph.getNodes()) {
+            for (CoreModelNode from : graph.getNodes()) {
                 if (targetNodeIds != null && !targetNodeIds.contains(from.getId())) continue;
                 for (int outIdx = 0; outIdx < from.getOutputs().size(); outIdx++) {
-                    ApiModelRecipe.Stack out = from.getOutputs().get(outIdx);
-                    for (ApiModelNode to : graph.getNodes()) {
+                    CoreModelRecipe.Stack out = from.getOutputs().get(outIdx);
+                    for (CoreModelNode to : graph.getNodes()) {
                         if (from == to || (targetNodeIds != null && !targetNodeIds.contains(to.getId()))) continue;
                         for (int inIdx = 0; inIdx < to.getInputs().size(); inIdx++) {
                             tryConnectPortPair(graph, index, from, outIdx, out, to, inIdx, to.getInputs().get(inIdx), allowedItemIds, targetNodeIds, addedEdges, subCommands);
@@ -710,7 +710,7 @@ public class ClientGuiActions {
             return addedEdges;
         }
 
-        private static void tryConnectPortPair(ApiModelGraph graph, AutoConnectGraphIndex index, ApiModelNode from, int outIdx, ApiModelRecipe.Stack out, ApiModelNode to, int inIdx, ApiModelRecipe.Stack in, Set<ResourceLocation> allowedItemIds, Set<String> targetNodeIds, List<ApiModelGraph.ConnectionEdge> addedEdges, List<ApiHistory.Command> subCommands) {
+        private static void tryConnectPortPair(CoreModelGraph graph, AutoConnectGraphIndex index, CoreModelNode from, int outIdx, CoreModelRecipe.Stack out, CoreModelNode to, int inIdx, CoreModelRecipe.Stack in, Set<ResourceLocation> allowedItemIds, Set<String> targetNodeIds, List<CoreModelGraph.ConnectionEdge> addedEdges, List<CoreHistory.Command> subCommands) {
             if (!canConnectPort(graph, index, from, out, to, inIdx, in)) return;
 
             ResourceLocation itemKey = out.getId() != null ? out.getId() : in.getId();
@@ -721,10 +721,10 @@ public class ClientGuiActions {
             if (fromFeedsReroute && !to.isReroute()) return;
 
             // When a junction already feeds this input, wire into the junction instead
-            ApiModelNode targetNode = to;
+            CoreModelNode targetNode = to;
             int targetInIdx = inIdx;
             if (!from.isReroute() && !to.isReroute()) {
-                ApiModelNode feedingReroute = index.findFeedingRerouteNode(graph, to.getId(), inIdx);
+                CoreModelNode feedingReroute = index.findFeedingRerouteNode(graph, to.getId(), inIdx);
                 if (feedingReroute != null) {
                     if (targetNodeIds != null && !targetNodeIds.contains(feedingReroute.getId())) return;
                     targetNode = feedingReroute;
@@ -739,11 +739,11 @@ public class ClientGuiActions {
                 in.selectAlternative(out.getId());
                 ResourceLocation newAlt = in.getId();
                 if (!Objects.equals(oldAlt, newAlt)) {
-                    subCommands.add(new ApiHistoryCommands.SelectAlternative(to.getId(), inIdx, true, oldAlt, newAlt));
+                    subCommands.add(new CoreHistoryCommands.SelectAlternative(to.getId(), inIdx, true, oldAlt, newAlt));
                 }
             }
 
-            ApiModelGraph.ConnectionEdge edge = new ApiModelGraph.ConnectionEdge(from.getId(), outIdx, targetNode.getId(), targetInIdx);
+            CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(from.getId(), outIdx, targetNode.getId(), targetInIdx);
             if (!index.containsEdge(edge)) {
                 graph.addConnection(from.getId(), outIdx, targetNode.getId(), targetInIdx);
                 addedEdges.add(edge);
@@ -752,27 +752,27 @@ public class ClientGuiActions {
         }
 
         private static final class AutoConnectGraphIndex {
-            private final Map<String, List<ApiModelGraph.ConnectionEdge>> outEdges = new HashMap<>();
-            private final Map<String, List<ApiModelGraph.ConnectionEdge>> inEdges = new HashMap<>();
-            private final Set<ApiModelGraph.ConnectionEdge> edgeSet = new HashSet<>();
+            private final Map<String, List<CoreModelGraph.ConnectionEdge>> outEdges = new HashMap<>();
+            private final Map<String, List<CoreModelGraph.ConnectionEdge>> inEdges = new HashMap<>();
+            private final Set<CoreModelGraph.ConnectionEdge> edgeSet = new HashSet<>();
 
-            static AutoConnectGraphIndex build(ApiModelGraph graph) {
+            static AutoConnectGraphIndex build(CoreModelGraph graph) {
                 AutoConnectGraphIndex index = new AutoConnectGraphIndex();
                 graph.getConnections().forEach(index::addEdge);
                 return index;
             }
 
-            void addEdge(ApiModelGraph.ConnectionEdge edge) {
+            void addEdge(CoreModelGraph.ConnectionEdge edge) {
                 edgeSet.add(edge);
                 outEdges.computeIfAbsent(edge.fromNodeId() + ":" + edge.outputIndex(), k -> new ArrayList<>()).add(edge);
                 inEdges.computeIfAbsent(edge.toNodeId() + ":" + edge.inputIndex(), k -> new ArrayList<>()).add(edge);
             }
 
-            boolean containsEdge(ApiModelGraph.ConnectionEdge edge) {
+            boolean containsEdge(CoreModelGraph.ConnectionEdge edge) {
                 return edgeSet.contains(edge);
             }
 
-            List<ApiModelGraph.ConnectionEdge> getOutEdges(String fromNodeId, int outIdx) {
+            List<CoreModelGraph.ConnectionEdge> getOutEdges(String fromNodeId, int outIdx) {
                 return outEdges.getOrDefault(fromNodeId + ":" + outIdx, Collections.emptyList());
             }
 
@@ -780,33 +780,33 @@ public class ClientGuiActions {
                 return inEdges.containsKey(toNodeId + ":" + inIdx);
             }
 
-            boolean isOutputFeedingReroute(ApiModelGraph graph, String fromNodeId, int outIdx, Set<String> targetNodeIds) {
-                for (ApiModelGraph.ConnectionEdge edge : getOutEdges(fromNodeId, outIdx)) {
+            boolean isOutputFeedingReroute(CoreModelGraph graph, String fromNodeId, int outIdx, Set<String> targetNodeIds) {
+                for (CoreModelGraph.ConnectionEdge edge : getOutEdges(fromNodeId, outIdx)) {
                     if (targetNodeIds != null && !targetNodeIds.contains(edge.toNodeId())) continue;
-                    ApiModelNode target = graph.getNode(edge.toNodeId());
+                    CoreModelNode target = graph.getNode(edge.toNodeId());
                     if (target != null && target.isReroute()) return true;
                 }
                 return false;
             }
 
-            ApiModelNode findFeedingRerouteNode(ApiModelGraph graph, String toNodeId, int inIdx) {
-                for (ApiModelGraph.ConnectionEdge edge : inEdges.getOrDefault(toNodeId + ":" + inIdx, Collections.emptyList())) {
-                    ApiModelNode src = graph.getNode(edge.fromNodeId());
+            CoreModelNode findFeedingRerouteNode(CoreModelGraph graph, String toNodeId, int inIdx) {
+                for (CoreModelGraph.ConnectionEdge edge : inEdges.getOrDefault(toNodeId + ":" + inIdx, Collections.emptyList())) {
+                    CoreModelNode src = graph.getNode(edge.fromNodeId());
                     if (src != null && src.isReroute()) return src;
                 }
                 return null;
             }
 
             /** True if the output already reaches that input, directly or through junctions. */
-            boolean isPortConnected(ApiModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) {
+            boolean isPortConnected(CoreModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) {
                 if (fromNodeId.equals(toNodeId)) return true;
                 Set<String> visited = new HashSet<>();
                 Queue<String> queue = new ArrayDeque<>();
-                List<ApiModelGraph.ConnectionEdge> edges = getOutEdges(fromNodeId, outIdx);
+                List<CoreModelGraph.ConnectionEdge> edges = getOutEdges(fromNodeId, outIdx);
                 while (true) {
-                    for (ApiModelGraph.ConnectionEdge edge : edges) {
+                    for (CoreModelGraph.ConnectionEdge edge : edges) {
                         if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx) return true;
-                        ApiModelNode target = graph.getNode(edge.toNodeId());
+                        CoreModelNode target = graph.getNode(edge.toNodeId());
                         if (target != null && target.isReroute() && visited.add(target.getId())) queue.add(target.getId());
                     }
                     if (queue.isEmpty()) return false;
@@ -815,13 +815,13 @@ public class ClientGuiActions {
             }
         }
 
-        private static boolean isReachable(ApiModelGraph graph, String startNodeId, String targetNodeId) {
+        private static boolean isReachable(CoreModelGraph graph, String startNodeId, String targetNodeId) {
             if (startNodeId.equals(targetNodeId)) return true;
             Set<String> visited = new HashSet<>(Set.of(startNodeId));
             Queue<String> queue = new ArrayDeque<>(List.of(startNodeId));
             while (!queue.isEmpty()) {
                 String curr = queue.poll();
-                for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+                for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                     if (!edge.fromNodeId().equals(curr)) continue;
                     if (edge.toNodeId().equals(targetNodeId)) return true;
                     if (visited.add(edge.toNodeId())) queue.add(edge.toNodeId());
@@ -830,7 +830,7 @@ public class ClientGuiActions {
             return false;
         }
 
-        private static boolean canConnectPort(ApiModelGraph graph, AutoConnectGraphIndex index, ApiModelNode from, ApiModelRecipe.Stack out, ApiModelNode to, int inIdx, ApiModelRecipe.Stack in) {
+        private static boolean canConnectPort(CoreModelGraph graph, AutoConnectGraphIndex index, CoreModelNode from, CoreModelRecipe.Stack out, CoreModelNode to, int inIdx, CoreModelRecipe.Stack in) {
             boolean isExactMatch = out.equals(in) || Objects.equals(out.getId(), in.getId());
             if (isExactMatch || index.isInputPortFed(to.getId(), inIdx)) return isExactMatch;
             return in.matchesOrAlternative(out) && !isReachable(graph, to.getId(), from.getId());
@@ -843,21 +843,21 @@ public class ClientGuiActions {
             } else if (Screen.hasShiftDown()) {
                 performAutoRatio(true, false);
             } else {
-                performAutoRatio(false, ApiStorage.getInstance().isAutoRatioFractionalDefault());
+                performAutoRatio(false, CoreStorage.getInstance().isAutoRatioFractionalDefault());
             }
         }
 
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
         public void performDefaultAutoRatio() {
             // Tutorial steps wait for the whole-number version.
-            boolean fractional = ApiStorage.getInstance().isAutoRatioFractionalDefault() && !ClientTutorial.getInstance().isActive();
+            boolean fractional = CoreStorage.getInstance().isAutoRatioFractionalDefault() && !ClientTutorial.getInstance().isActive();
             performAutoRatio(false, fractional);
         }
 
         public void performAutoRatio(boolean harmonized, boolean fractional) {
-            ApiModelGraph graph = screen.getGraph();
-            ApiModelNode baseNode = graph != null ? anchorNode(graph) : null;
-            ApiSolverBalance.Result result = null;
+            CoreModelGraph graph = screen.getGraph();
+            CoreModelNode baseNode = graph != null ? anchorNode(graph) : null;
+            CoreSolverBalance.Result result = null;
 
             if (graph != null) {
                 Map<String, Double> oldCounts = new HashMap<>();
@@ -866,18 +866,18 @@ public class ClientGuiActions {
                     result = harmonized ? graph.autoRatioHarmonized(baseNode)
                             : fractional ? graph.autoRatioFractional(baseNode) : graph.autoRatioFromAnchor(baseNode);
                 }
-                List<ApiHistory.Command> subCmds = new ArrayList<>();
-                for (ApiModelNode n : graph.getNodes()) {
+                List<CoreHistory.Command> subCmds = new ArrayList<>();
+                for (CoreModelNode n : graph.getNodes()) {
                     double oldC = oldCounts.getOrDefault(n.getId(), 1.0);
                     if (Math.abs(oldC - n.getMachineCount()) > 0.0001) {
-                        subCmds.add(ApiHistoryCommands.ModifyProperty.machineCount(n.getId(), oldC, n.getMachineCount()));
+                        subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.getId(), oldC, n.getMachineCount()));
                     }
                 }
                 if (!subCmds.isEmpty()) {
                     String baseName = baseNode != null ? baseNode.getName() : "Graph";
                     String actionName = harmonized ? "Balance, no waste (" + baseName + ")"
                             : fractional ? "Balance, exact (" + baseName + ")" : "Balance (" + baseName + ")";
-                    screen.recordCommand(new ApiHistoryCommands.Compound(subCmds, actionName));
+                    screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, actionName));
                 }
             }
 
@@ -907,13 +907,13 @@ public class ClientGuiActions {
         }
 
         /** The page's base machine, or else its first machine. */
-        private static ApiModelNode anchorNode(ApiModelGraph graph) {
-            ApiModelNode base = graph.findBaseNode();
+        private static CoreModelNode anchorNode(CoreModelGraph graph) {
+            CoreModelNode base = graph.findBaseNode();
             return base == null && !graph.getNodes().isEmpty() ? graph.getNodes().get(0) : base;
         }
 
         private void refreshCounts() {
-            for (ClientGuiNode w : screen.getNodeWidgets()) {
+            for (ClientGuiCard w : screen.getNodeWidgets()) {
                 w.updateCountBuffer();
                 w.invalidateCache();
             }
@@ -922,37 +922,37 @@ public class ClientGuiActions {
 
         /** Max Flow: every machine to MAX tier (or its recipe tier if higher), then Balance. */
         public void performMaxThroughputOptimization() {
-            ApiModelGraph graph = screen.getGraph();
-            ApiModelNode baseNode = anchorNode(graph);
+            CoreModelGraph graph = screen.getGraph();
+            CoreModelNode baseNode = anchorNode(graph);
 
             Map<String, Object[]> oldProps = new HashMap<>();
-            for (ApiModelNode n : graph.getNodes()) {
+            for (CoreModelNode n : graph.getNodes()) {
                 oldProps.put(n.getId(), new Object[]{n.getTargetTier(), n.getOverclockMode(), n.getParallel(), n.getMachineCount()});
             }
-            for (ApiModelNode n : graph.getNodes()) {
-                n.setTargetTier(Provisioning.atLeast(ApiModelTypes.Voltage.MAX, n.getRecipeTier()));
+            for (CoreModelNode n : graph.getNodes()) {
+                n.setTargetTier(Provisioning.atLeast(CoreModelTypes.Voltage.MAX, n.getRecipeTier()));
             }
             if (baseNode != null) graph.autoRatioFromAnchor(baseNode);
 
-            List<ApiHistory.Command> subCmds = new ArrayList<>();
-            for (ApiModelNode n : graph.getNodes()) {
+            List<CoreHistory.Command> subCmds = new ArrayList<>();
+            for (CoreModelNode n : graph.getNodes()) {
                 Object[] oldP = oldProps.get(n.getId());
                 if (oldP == null) continue;
                 if (oldP[0] != n.getTargetTier()) {
-                    subCmds.add(ApiHistoryCommands.ModifyProperty.targetTier(n.getId(), (ApiModelTypes.Voltage) oldP[0], n.getTargetTier()));
+                    subCmds.add(CoreHistoryCommands.ModifyProperty.targetTier(n.getId(), (CoreModelTypes.Voltage) oldP[0], n.getTargetTier()));
                 }
                 if (oldP[1] != n.getOverclockMode()) {
-                    subCmds.add(ApiHistoryCommands.ModifyProperty.overclockMode(n.getId(), (ApiModelTypes.Overclock) oldP[1], n.getOverclockMode()));
+                    subCmds.add(CoreHistoryCommands.ModifyProperty.overclockMode(n.getId(), (CoreModelTypes.Overclock) oldP[1], n.getOverclockMode()));
                 }
                 if (!oldP[2].equals(n.getParallel())) {
-                    subCmds.add(ApiHistoryCommands.ModifyProperty.parallel(n.getId(), (Integer) oldP[2], n.getParallel()));
+                    subCmds.add(CoreHistoryCommands.ModifyProperty.parallel(n.getId(), (Integer) oldP[2], n.getParallel()));
                 }
                 if (Math.abs((Double) oldP[3] - n.getMachineCount()) > 0.0001) {
-                    subCmds.add(ApiHistoryCommands.ModifyProperty.machineCount(n.getId(), (Double) oldP[3], n.getMachineCount()));
+                    subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.getId(), (Double) oldP[3], n.getMachineCount()));
                 }
             }
             if (!subCmds.isEmpty()) {
-                screen.recordCommand(new ApiHistoryCommands.Compound(subCmds, "Max Flow Optimization"));
+                screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Max Flow Optimization"));
             }
             refreshCounts();
             notice("§6▲ ", "message.gtcalcboard.max_flow_optimized", "MAX");
@@ -960,7 +960,7 @@ public class ClientGuiActions {
         }
 
         public void performGroupIntoModule() {
-            ApiModelGraph graph = screen.getGraph();
+            CoreModelGraph graph = screen.getGraph();
             var selectedIds = screen.getSelectedNodeIds();
             boolean hasSpecificSelection = selectedIds != null && selectedIds.size() >= 2;
             if (!hasSpecificSelection && graph.getNodes().size() < 2) {
@@ -968,10 +968,10 @@ public class ClientGuiActions {
                 return;
             }
 
-            List<ApiModelNode> origNodes = new ArrayList<>(graph.getNodes());
-            List<ApiModelGraph.ConnectionEdge> origEdges = new ArrayList<>(graph.getConnections());
+            List<CoreModelNode> origNodes = new ArrayList<>(graph.getNodes());
+            List<CoreModelGraph.ConnectionEdge> origEdges = new ArrayList<>(graph.getConnections());
             String defaultModuleName = Component.translatable("gui.gtcalcboard.default_compound_name").getString();
-            ApiModelNode moduleNode = hasSpecificSelection
+            CoreModelNode moduleNode = hasSpecificSelection
                     ? graph.groupIntoModule(selectedIds, defaultModuleName)
                     : graph.groupIntoModule(defaultModuleName);
             if (moduleNode != null) recordModuleGrouping(screen, graph, origNodes, origEdges, moduleNode, screen::rebuildBoardWidgets);
@@ -984,7 +984,7 @@ public class ClientGuiActions {
         public void importBlueprintFromClipboard() {
             String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
             if (clip != null && !clip.trim().isEmpty()) {
-                var pkg = ApiStorageBlueprints.Codec.importPackageFromString(clip);
+                var pkg = CoreStorageBlueprints.Codec.importPackageFromString(clip);
                 if (pkg != null && screen.getImportBlueprintDialog() != null) {
                     screen.getImportBlueprintDialog().open(pkg);
                     return;

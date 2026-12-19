@@ -32,17 +32,17 @@ public class ClientRenderCard {
         });
     }
 
-    private static ApiModelGraph graphOf(ClientGuiNode widget) {
+    private static CoreModelGraph graphOf(ClientGuiCard widget) {
         if (widget.getParent() != null) return widget.getParent().getGraph();
         return Minecraft.getInstance().screen instanceof ClientGuiScreen bs ? bs.getGraph() : null;
     }
 
-    private static boolean isNodeSelected(ApiModelNode node) {
+    private static boolean isNodeSelected(CoreModelNode node) {
         return !ClientRender.ExportScope.isActive() && Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.isNodeSelected(node.getId());
     }
 
-    public static void render(ClientGuiNode widget, GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        ApiModelNode node = widget.getNode();
+    public static void render(ClientGuiCard widget, GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+        CoreModelNode node = widget.getNode();
         Font font = Minecraft.getInstance().font;
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
@@ -66,7 +66,7 @@ public class ClientRenderCard {
             return;
         }
 
-        ApiModelGraph graph = graphOf(widget);
+        CoreModelGraph graph = graphOf(widget);
         boolean isOperational = node.isOperational(graph);
 
         // Hover effects only follow the mouse while it is over this card.
@@ -101,7 +101,7 @@ public class ClientRenderCard {
     }
 
     /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. */
-    private static void renderCardFrame(GuiGraphics graphics, ApiModelNode node, int x, int y, int cardW, int height,
+    private static void renderCardFrame(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height,
                                         boolean isOperational, boolean starved, boolean hovered) {
         graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : 0xFF2E2426);
         int accent = node.isBaseNode() ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? 0xFFD07CE6
@@ -114,7 +114,7 @@ public class ClientRenderCard {
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.SELECTED, 0x88));
         } else if (!isOperational) {
             outline = Theme.PROBLEM;
-        } else if (starved && ApiStorage.getInstance().getWireAnimationMode() == ApiModelTypes.WireAnimation.RATE_MODULATED) {
+        } else if (starved && CoreStorage.getInstance().getWireAnimationMode() == CoreModelTypes.WireAnimation.RATE_MODULATED) {
             outline = Theme.OUTPUT;
         } else {
             outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE;
@@ -123,7 +123,7 @@ public class ClientRenderCard {
     }
 
     /** The top strip: tier and name, or the name editor. Hover buttons take the right end. */
-    private static void renderStrip(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node, int x, int y, int cardW, TextCache textCache, boolean showButtons) {
+    private static void renderStrip(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int cardW, TextCache textCache, boolean showButtons) {
         ClientGuiEditors.Name nameEditor = widget.getNameEditor();
         if (nameEditor != null && nameEditor.isEditing()) {
             int editW = cardW - 8 - 56;
@@ -138,8 +138,8 @@ public class ClientRenderCard {
             return;
         }
         int titleX = x + 4;
-        ApiModelTypes.Voltage tier = node.getTargetTier();
-        if (tier != null && !node.isModule() && node.getEnergyType() != ApiModelTypes.Energy.NONE) {
+        CoreModelTypes.Voltage tier = node.getTargetTier();
+        if (tier != null && !node.isModule() && node.getEnergyType() != CoreModelTypes.Energy.NONE) {
             titleX += ClientGui.Theme.drawTierChip(graphics, font, tier, titleX, y + 4) + 4;
         }
         int available = x + cardW - (showButtons ? 56 : 4) - titleX;
@@ -168,7 +168,7 @@ public class ClientRenderCard {
     }
 
     /** Buttons appear while the card is hovered. The balance target and tutorial highlights always show. */
-    private static void renderHeaderButtons(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node, int mx, int my, boolean showAll) {
+    private static void renderHeaderButtons(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my, boolean showAll) {
         var b = widget.getLayoutBounds();
         ClientTutorial tutorial = ClientTutorial.getInstance();
         boolean exporting = ClientRender.ExportScope.isActive();
@@ -188,7 +188,7 @@ public class ClientRenderCard {
     }
 
     /** The machine, drawn twice the size of an item. Modules show their symbol. */
-    private static void renderMachine(GuiGraphics graphics, Font font, ApiModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW) {
+    private static void renderMachine(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, int x, int cardW) {
         int iconY = bounds.getCountBoxBounds().y() - 34;
         int iconX = x + (cardW - 32) / 2;
         ItemStack stack = getOrCreateMachineIcon(node.getMachineIcon());
@@ -208,7 +208,7 @@ public class ClientRenderCard {
     }
 
     /** The machine count, large, with - and + beside it on hover. Click to type a count, scroll to change it. */
-    private static void renderCount(ClientGuiNode widget, GuiGraphics graphics, Font font, ClientGuiLayout.Bounds bounds,
+    private static void renderCount(ClientGuiCard widget, GuiGraphics graphics, Font font, ClientGuiLayout.Bounds bounds,
                                     boolean isCardHovered, int mx, int my, boolean isOperational) {
         ClientGuiEditors.Count countEditor = widget.getCountEditor();
         var box = bounds.getCountBoxBounds();
@@ -263,7 +263,7 @@ public class ClientRenderCard {
     }
 
     /** Slots down both edges, each with its wire dot on the card edge, and a rate tag outside the card when unwired. */
-    private static void renderSlots(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node, ClientGuiLayout.Bounds bounds,
+    private static void renderSlots(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds,
                                     TextCache textCache, int mx, int my) {
         for (int idx : node.getVisibleInputIndices()) {
             renderSlot(widget, graphics, font, node, bounds.findPort(true, idx), textCache.inputs.get(idx), mx, my);
@@ -273,12 +273,12 @@ public class ClientRenderCard {
         }
     }
 
-    private static void renderSlot(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node,
+    private static void renderSlot(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node,
                                    ClientGuiLayout.Bounds.PortBounds port, TextCache.PortView view, int mx, int my) {
         if (port == null) return;
         int idx = port.portIndex();
         boolean isInput = port.isInput();
-        ApiModelRecipe.Stack stack = (isInput ? node.getInputs() : node.getOutputs()).get(idx);
+        CoreModelRecipe.Stack stack = (isInput ? node.getInputs() : node.getOutputs()).get(idx);
         boolean exporting = ClientRender.ExportScope.isActive();
         boolean glowing = !exporting && ClientTutorial.getInstance().isPortGlowing(node.getId(), isInput, idx);
         boolean selected = !exporting && Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.isPortSelected(node.getId(), isInput, idx);
@@ -314,7 +314,7 @@ public class ClientRenderCard {
     }
 
     /** "+2" under the slots when some are hidden. Click it to show them. */
-    private static void renderHiddenPortsBadge(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode node, int mx, int my) {
+    private static void renderHiddenPortsBadge(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my) {
         var badge = widget.getLayoutBounds().getHiddenPortsBadgeBounds();
         boolean hover = badge.contains(mx, my);
         graphics.drawString(font, "+" + node.getTotalHiddenCount(), badge.x() + 1, badge.y() + 1, hover ? Theme.TEXT : Theme.FAINT, false);
@@ -361,7 +361,7 @@ public class ClientRenderCard {
     }
 
     /** Zoomed far out or behind a dialog: only the machine and its count, and the wire dots. */
-    private static void renderLOD(GuiGraphics graphics, Font font, ClientGuiNode widget, int x, int y, int cardW, int height, ApiModelNode node) {
+    private static void renderLOD(GuiGraphics graphics, Font font, ClientGuiCard widget, int x, int y, int cardW, int height, CoreModelNode node) {
         graphics.fill(x, y, x + cardW, y + height, Theme.CARD);
         graphics.renderOutline(x, y, cardW, height, isNodeSelected(node) ? Theme.SELECTED : Theme.CARD_LINE);
         ItemStack stack = getOrCreateMachineIcon(node.getMachineIcon());
@@ -406,8 +406,8 @@ public class ClientRenderCard {
         graphics.pose().popPose();
     }
 
-    private static void renderRerouteNode(ClientGuiNode widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
-        ApiModelNode node = widget.getNode();
+    private static void renderRerouteNode(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
+        CoreModelNode node = widget.getNode();
         boolean isSelected = isNodeSelected(node);
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
         boolean isFlipped = node.isFlipped();
@@ -448,7 +448,7 @@ public class ClientRenderCard {
             graphics.renderOutline(x + 1, y + 1, 30, 30, ring);
         }
 
-        ApiModelRecipe.Stack stack = !node.getInputs().isEmpty() ? node.getInputs().get(0) : null;
+        CoreModelRecipe.Stack stack = !node.getInputs().isEmpty() ? node.getInputs().get(0) : null;
         boolean isFluid = stack != null && stack.isFluid();
         if (node.isInfiniteSupply()) {
             graphics.fill(x + 19, y + 1, x + 31, y + 10, 0xEE0B132B);
@@ -515,13 +515,13 @@ public class ClientRenderCard {
     }
 
     /** Badge above a junction linked to another page: link, broken link, loop, or short supply. */
-    private static void renderLinkedJunctionBadge(ClientGuiNode widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
-        ApiModelNode node = widget.getNode();
+    private static void renderLinkedJunctionBadge(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
+        CoreModelNode node = widget.getNode();
         String srcPageId = node.getLinkedSourcePageId();
         String srcNodeId = node.getLinkedSourceNodeId();
-        ApiStoragePages.Page srcPage = (srcPageId != null && !srcPageId.isEmpty()) ? ApiStorage.PageRegistry.resolvePage(srcPageId) : null;
-        ApiModelNode srcNode = (srcPage != null && srcNodeId != null) ? srcPage.getGraph().findNodeById(srcNodeId) : null;
-        ApiSolverWorkspace.WorkspaceFlowResult flowResult = ApiSolverWorkspace.getLastResult();
+        CoreStoragePages.Page srcPage = (srcPageId != null && !srcPageId.isEmpty()) ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
+        CoreModelNode srcNode = (srcPage != null && srcNodeId != null) ? srcPage.getGraph().findNodeById(srcNodeId) : null;
+        CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.getLastResult();
 
         String text;
         int border, bg, textCol;
@@ -536,12 +536,12 @@ public class ClientRenderCard {
             bg = 0xEE2E0854;
             textCol = 0xFFE9D5FF;
         } else {
-            ApiModelGraph graph = graphOf(widget);
-            double demand = graph != null ? ApiSolverLinear.Matrix.calculateTotalConnectedPortDemand(graph, node, 0, null) : 0.0;
-            double effectiveDemand = graph != null ? ApiSolverLinear.Matrix.calculateTotalConnectedPortEffectiveDemand(graph, node, 0) : demand;
+            CoreModelGraph graph = graphOf(widget);
+            double demand = graph != null ? CoreSolverLinear.Matrix.calculateTotalConnectedPortDemand(graph, node, 0, null) : 0.0;
+            double effectiveDemand = graph != null ? CoreSolverLinear.Matrix.calculateTotalConnectedPortEffectiveDemand(graph, node, 0) : demand;
             double alloc = node.getAllocatedInputRate();
             if (effectiveDemand > 0.0001 && alloc < effectiveDemand - 0.0001) {
-                ApiModelRecipe.Stack rStack = node.getRerouteIngredient();
+                CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
                 text = "\u26A0 " + ClientGuiFormat.formatRate(alloc, rStack) + " / " + ClientGuiFormat.formatRate(effectiveDemand, rStack);
                 border = 0xFFF97316;
                 bg = 0xEE431407;
@@ -563,20 +563,20 @@ public class ClientRenderCard {
     }
 
     /** Below a junction with a target amount: time to drain it (source junction) or to fill it. */
-    private static void renderJunctionTimeBadge(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelNode node, int x, int y) {
+    private static void renderJunctionTimeBadge(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelNode node, int x, int y) {
         double targetAmount = node.getTargetBatchAmount();
         String badgeStr;
         int badgeBorder;
         int textColor;
         if (isInputSourceJunction(graph, node)) {
-            double drainRate = ApiSolverEta.calculateNetOutflowRate(graph, node);
-            double depletionSec = ApiSolverEta.calculateDepletionTime(graph, node, targetAmount, drainRate);
+            double drainRate = CoreSolverEta.calculateNetOutflowRate(graph, node);
+            double depletionSec = CoreSolverEta.calculateDepletionTime(graph, node, targetAmount, drainRate);
             badgeStr = "DT: " + ClientGuiFormat.formatETA(depletionSec);
             badgeBorder = Double.isInfinite(depletionSec) ? 0xFF475569 : 0xFF0284C7;
             textColor = Double.isInfinite(depletionSec) ? 0xFF94A3B8 : 0xFF7DD3FC;
         } else {
-            double netRate = ApiSolverEta.calculateNetInflowRate(graph, node, 0);
-            double etaSec = ApiSolverEta.calculateETA(graph, node, targetAmount, netRate);
+            double netRate = CoreSolverEta.calculateNetInflowRate(graph, node, 0);
+            double etaSec = CoreSolverEta.calculateETA(graph, node, targetAmount, netRate);
             badgeStr = "ET: " + ClientGuiFormat.formatETA(etaSec);
             badgeBorder = Double.isInfinite(etaSec) ? 0xFF7F1D1D : (netRate > 0 ? 0xFF15803D : 0xFF475569);
             textColor = Double.isInfinite(etaSec) ? 0xFFFCA5A5 : (netRate > 0 ? 0xFF86EFAC : 0xFFCBD5E1);
@@ -592,12 +592,12 @@ public class ClientRenderCard {
     }
 
     /** A plain junction with outgoing wires and none coming in. */
-    public static boolean isInputSourceJunction(ApiModelGraph graph, ApiModelNode node) {
+    public static boolean isInputSourceJunction(CoreModelGraph graph, CoreModelNode node) {
         if (graph == null || node == null || !node.isReroute()) return false;
         if (node.isExternalSupply() || node.isInfiniteSupply() || node.isVoidSink() || node.isFixedDrain()) return false;
         boolean hasIncoming = false;
         boolean hasOutgoing = false;
-        for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             hasIncoming |= edge.toNodeId().equals(node.getId());
             hasOutgoing |= edge.fromNodeId().equals(node.getId());
         }
@@ -605,10 +605,10 @@ public class ClientRenderCard {
     }
 
     /** A module's input or output pin: IN/OUT tag, ingredient, rate, one slot dot, and a remove button on hover. */
-    private static void renderBoundaryPinNode(ClientGuiNode widget, GuiGraphics graphics, Font font, ApiModelNode pin, int x, int y, int mouseX, int mouseY) {
+    private static void renderBoundaryPinNode(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode pin, int x, int y, int mouseX, int mouseY) {
         boolean isSelected = isNodeSelected(pin);
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
-        boolean isInput = pin.asBoundaryPin().getDirection() == ApiModelPorts.BoundaryPin.PinDirection.INPUT;
+        boolean isInput = pin.asBoundaryPin().getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT;
         boolean isFlipped = pin.isFlipped();
         int edgeCol = isInput ? 0xFF0D9488 : 0xFFD97706;
         int textCol = isInput ? 0xFF5EEAD4 : 0xFFFCD34D;
@@ -631,9 +631,9 @@ public class ClientRenderCard {
         graphics.drawString(font, dirText, dirBadgeX + 3, dirBadgeY + 1, textCol, false);
         graphics.pose().popPose();
 
-        ApiModelRecipe.Stack stack = pin.asBoundaryPin().getBoundIngredient();
+        CoreModelRecipe.Stack stack = pin.asBoundaryPin().getBoundIngredient();
         if (stack == null) {
-            List<ApiModelRecipe.Stack> stacks = isInput ? pin.getOutputs() : pin.getInputs();
+            List<CoreModelRecipe.Stack> stacks = isInput ? pin.getOutputs() : pin.getInputs();
             stack = !stacks.isEmpty() ? stacks.get(0) : null;
         }
         if (stack != null) {
@@ -643,8 +643,8 @@ public class ClientRenderCard {
         }
 
         // Rate: what flows through the wire, else the pin's own amount.
-        ApiModelGraph graph = graphOf(widget);
-        ApiSolver.PortFlowStats stats = graph != null ? (isInput ? graph.getOutputPortStats(pin, 0) : graph.getInputPortStats(pin, 0)) : null;
+        CoreModelGraph graph = graphOf(widget);
+        CoreSolver.PortFlowStats stats = graph != null ? (isInput ? graph.getOutputPortStats(pin, 0) : graph.getInputPortStats(pin, 0)) : null;
         double rate = (stats != null && stats.isConnected() && stats.connectedRate() > 0.0001)
                 ? stats.connectedRate()
                 : (stack != null ? stack.getAmount() : 0.0);
@@ -705,7 +705,7 @@ public class ClientRenderCard {
 
         /** Left over from the old second card row. The Compat*Gui files still fill it; nothing draws it. To be removed. */
         public record Row2Button(int relX, int width, String text, int textWidth, int color, boolean isAlert, boolean isGlowing,
-                                 ButtonRole role, ApiModelProps.Badge badge) {
+                                 ButtonRole role, CoreModelProps.Badge badge) {
             public enum ButtonRole { TIER, BADGE, GEN, OC, CONFIG, BANNER }
         }
 
@@ -724,11 +724,11 @@ public class ClientRenderCard {
             this.dirty = true;
         }
 
-        void update(ClientGuiNode widget, ApiModelGraph graph, ApiModelNode node) {
+        void update(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node) {
             if (!dirty) return;
 
-            ApiModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.getId()) : ApiModelRoles.CalcSnapshot.EMPTY;
-            boolean hasSnapshot = snapshot != ApiModelRoles.CalcSnapshot.EMPTY;
+            CoreModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.getId()) : CoreModelRoles.CalcSnapshot.EMPTY;
+            boolean hasSnapshot = snapshot != CoreModelRoles.CalcSnapshot.EMPTY;
             boolean isOperational = hasSnapshot ? snapshot.isOperational() : node.isOperational(graph);
 
             title = (!isOperational ? "⚠ " : "") + (node.isBaseNode() ? "★ " : "") + node.getName();
@@ -754,18 +754,18 @@ public class ClientRenderCard {
         }
 
         /** A rate without its time unit, since the top bar shows the unit. */
-        private static String shortAmount(double amount, ApiModelRecipe.Stack stack, boolean batch) {
+        private static String shortAmount(double amount, CoreModelRecipe.Stack stack, boolean batch) {
             String text = batch ? ClientGuiFormat.formatRecipeBatchAmount(amount, stack) : ClientGuiFormat.formatRate(amount, stack);
             String suffix = ClientGuiFormat.getActiveTimeUnit().getSuffix();
             return text.endsWith(suffix) ? text.substring(0, text.length() - suffix.length()) : text;
         }
 
         /** Blue tag: what an unwired input still needs. Dot: green balanced, amber short, cyan looped or throttled. */
-        private PortView inputView(ClientGuiNode widget, ApiModelGraph graph, ApiModelNode node, int idx, boolean isOperational) {
-            ApiModelRecipe.Stack in = node.getInputs().get(idx);
+        private PortView inputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
+            CoreModelRecipe.Stack in = node.getInputs().get(idx);
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? in.getAmount() : widget.getInputRate(idx);
-            ApiSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx));
+            CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx));
             boolean isConnected = stats != null && stats.isConnected();
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
             if (!isConnected) {
@@ -780,11 +780,11 @@ public class ClientRenderCard {
         }
 
         /** Amber tag: what an unwired output makes that nothing uses. Voided outputs are purple and get no tag. */
-        private PortView outputView(ClientGuiNode widget, ApiModelGraph graph, ApiModelNode node, int idx, boolean isOperational) {
-            ApiModelRecipe.Stack out = node.getOutputs().get(idx);
+        private PortView outputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
+            CoreModelRecipe.Stack out = node.getOutputs().get(idx);
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             double amount = batch ? out.getAmount() * out.getChance() : widget.getOutputRate(idx);
-            ApiSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
+            CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
             boolean isConnected = stats != null && stats.isConnected();
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
             if (node.isOutputPortVoided(idx)) return new PortView(null, Theme.VOIDED);

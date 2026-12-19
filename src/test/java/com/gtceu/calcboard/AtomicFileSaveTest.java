@@ -9,22 +9,22 @@ import java.io.File;
 import java.nio.file.Path;
 
 /**
- * Verifies RFC-003: Atomic File Replacement saving pattern in ApiStorage.
+ * Verifies RFC-003: Atomic File Replacement saving pattern in CoreStorage.
  */
 public class AtomicFileSaveTest {
 
     @Test
-    @DisplayName("RFC-003: ApiStorage atomic saveToFile creates clean file without leaving orphan tmp files")
+    @DisplayName("RFC-003: CoreStorage atomic saveToFile creates clean file without leaving orphan tmp files")
     void testAtomicSaveToFile(@TempDir Path tempDir) {
         File saveFile = tempDir.resolve("calcboard_save.nbt").toFile();
         File tmpFile = tempDir.resolve("calcboard_save.nbt.tmp").toFile();
 
-        ApiStoragePages.Page testPage = new ApiStoragePages.Page("page_atomic", "Atomic Test", new ApiModelGraph());
-        ApiModelNode node = ApiModelNode.create("Centrifuge", 10.0, 30.0, com.gtceu.calcboard.ApiModelTypes.Voltage.LV);
+        CoreStoragePages.Page testPage = new CoreStoragePages.Page("page_atomic", "Atomic Test", new CoreModelGraph());
+        CoreModelNode node = CoreModelNode.create("Centrifuge", 10.0, 30.0, com.gtceu.calcboard.CoreModelTypes.Voltage.LV);
         node.setMachineCount(4.0);
         testPage.getGraph().addNode(node);
 
-        ApiStorage manager = ApiStorage.getInstance();
+        CoreStorage manager = CoreStorage.getInstance();
         manager.getPages().clear();
         manager.getPages().set(0, testPage);
 
@@ -38,7 +38,7 @@ public class AtomicFileSaveTest {
         manager.getPages().clear();
         boolean loadSuccess = manager.loadFromFile(saveFile);
         System.out.println("Loaded pages count: " + manager.getPages().size());
-        for (ApiStoragePages.Page p : manager.getPages()) {
+        for (CoreStoragePages.Page p : manager.getPages()) {
             System.out.println("Page name: " + p.getName() + " id: " + p.getId());
         }
         Assertions.assertTrue(loadSuccess, "loadFromFile must succeed on atomically saved file");

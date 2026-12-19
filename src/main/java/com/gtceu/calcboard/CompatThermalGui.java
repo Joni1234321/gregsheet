@@ -22,7 +22,7 @@ public class CompatThermalGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+    public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
         String badge = node.isGenerator()
                 ? Component.translatable("gui.gtcalcboard.dynamo_badge").getString()
                 : "⚡ Thermal";
@@ -39,7 +39,7 @@ public class CompatThermalGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         int ctrlY = y + 20 + 6;
@@ -52,7 +52,7 @@ public class CompatThermalGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         int ctrlY = y + 20 + 6;
@@ -66,7 +66,7 @@ public class CompatThermalGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+    public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
         if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
             if (com.gtceu.calcboard.CompatSteam.Recipes.isDynamoToBoilerConvertible(node)) {
                 widget.commitCountEdit();
@@ -91,7 +91,7 @@ public class CompatThermalGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node,
+    public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                    EditBox parallelBox, ClientGuiScreen parent) {
         if (!node.isMultiblock()) {
@@ -125,7 +125,7 @@ public class CompatThermalGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                            double mouseX, double mouseY, int button, EditBox parallelBox, ClientGuiScreen parent) {
         if (!node.isMultiblock()) return false;
         int[] quickPars = {1, 4, 16, 64, 256};

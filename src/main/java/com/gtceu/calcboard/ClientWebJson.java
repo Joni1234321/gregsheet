@@ -14,16 +14,16 @@ public final class ClientWebJson {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    public static String serialize(ApiStoragePages.Page page) {
+    public static String serialize(CoreStoragePages.Page page) {
         if (page == null) return "{}";
         return serialize(page.getGraph(), page.getId(), page.getName(), page.getPanX(), page.getPanY(), page.getZoom());
     }
 
-    public static String serialize(ApiModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
+    public static String serialize(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
         return GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom));
     }
 
-    public static JsonObject serializeToJson(ApiModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
+    public static JsonObject serializeToJson(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
         JsonObject root = new JsonObject();
         root.addProperty("version", 1);
         root.addProperty("pageId", pageId != null ? pageId : "default");
@@ -38,20 +38,20 @@ public final class ClientWebJson {
 
         JsonArray nodes = new JsonArray(), connections = new JsonArray(), frames = new JsonArray(), notes = new JsonArray();
         if (graph != null) {
-            for (ApiModelBox frame : graph.getFrames()) {
-                if (frame != null && frame.isSharedMachineFrame() && frame.getViewMode() == ApiModelTypes.PoolView.EMBEDDED_PANEL) {
+            for (CoreModelBox frame : graph.getFrames()) {
+                if (frame != null && frame.isSharedMachineFrame() && frame.getViewMode() == CoreModelTypes.PoolView.EMBEDDED_PANEL) {
                     frame.relayoutEmbeddedCards(graph);
                 }
             }
             Set<String> wired = new HashSet<>();
-            for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 wired.add(edge.fromNodeId() + "|out|" + edge.outputIndex());
                 wired.add(edge.toNodeId() + "|in|" + edge.inputIndex());
             }
-            for (ApiModelNode node : graph.getNodes()) nodes.add(node(node, graph, wired));
-            for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) connections.add(connection(edge, graph));
-            for (ApiModelBox frame : graph.getFrames()) frames.add(frame(frame, graph));
-            for (ApiModelBox.Note note : graph.getStickyNotes()) {
+            for (CoreModelNode node : graph.getNodes()) nodes.add(node(node, graph, wired));
+            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) connections.add(connection(edge, graph));
+            for (CoreModelBox frame : graph.getFrames()) frames.add(frame(frame, graph));
+            for (CoreModelBox.Note note : graph.getStickyNotes()) {
                 JsonObject o = new JsonObject();
                 o.addProperty("id", note.getId());
                 o.addProperty("title", note.getTitle());
@@ -68,12 +68,12 @@ public final class ClientWebJson {
         root.add("connections", connections);
         root.add("frames", frames);
         root.add("stickyNotes", notes);
-        if (graph != null) root.add("overview", overview(ApiSolver.computeSummaryPreservingEfficiencies(graph)));
+        if (graph != null) root.add("overview", overview(CoreSolver.computeSummaryPreservingEfficiencies(graph)));
         return root;
     }
 
     /** The page totals shown in the web Overview panel. Rates are per second. */
-    private static JsonObject overview(ApiSolverSummary.Balance balance) {
+    private static JsonObject overview(CoreSolverSummary.Balance balance) {
         JsonObject o = new JsonObject();
         o.add("inputs", totals(balance.rawInputs(), -1));
         o.add("outputs", totals(balance.netOutputs(), 1));
@@ -83,7 +83,7 @@ public final class ClientWebJson {
         return o;
     }
 
-    private static JsonArray totals(Map<ApiModelRecipe.Stack, Double> rates, int sign) {
+    private static JsonArray totals(Map<CoreModelRecipe.Stack, Double> rates, int sign) {
         JsonArray list = new JsonArray();
         if (rates == null) return list;
         rates.entrySet().stream()
@@ -93,7 +93,7 @@ public final class ClientWebJson {
     }
 
     /** A card's {width, height} on the board. */
-    public static double[] cardSize(ApiModelNode node, ApiModelGraph graph) {
+    public static double[] cardSize(CoreModelNode node, CoreModelGraph graph) {
         if (node.isReroute() || node.isBoundaryPin()) return new double[]{32, 32};
         int rows = Math.max(node.getInputs().size(), node.getOutputs().size());
         if (graph.isNodeInEmbeddedPanel(node.getId())) {
@@ -103,7 +103,7 @@ public final class ClientWebJson {
         return new double[]{node.getCardWidth(), node.getDisplayHeight()};
     }
 
-    private static JsonObject node(ApiModelNode node, ApiModelGraph graph, Set<String> wired) {
+    private static JsonObject node(CoreModelNode node, CoreModelGraph graph, Set<String> wired) {
         JsonObject o = new JsonObject();
         o.addProperty("id", node.getId());
         o.addProperty("type", node.isReroute() ? "JUNCTION" : node.isBoundaryPin() ? "PIN" : node.isModule() ? "COMPOUND"
@@ -119,10 +119,10 @@ public final class ClientWebJson {
         o.addProperty("height", size[1]);
         o.addProperty("isFlipped", node.isFlipped());
 
-        ApiModelBox emb = graph.getEmbeddedFrameForNode(node.getId());
+        CoreModelBox emb = graph.getEmbeddedFrameForNode(node.getId());
         o.addProperty("isEmbedded", emb != null);
         if (emb != null) o.addProperty("embeddedFrameId", emb.getId());
-        ApiModelBox folded = graph.getFoldedFrameForNode(node.getId());
+        CoreModelBox folded = graph.getFoldedFrameForNode(node.getId());
         o.addProperty("isFoldedInFrame", folded != null);
         if (folded != null) o.addProperty("foldedFrameId", folded.getId());
 
@@ -138,13 +138,13 @@ public final class ClientWebJson {
 
         JsonArray inputs = new JsonArray(), outputs = new JsonArray();
         for (int i = 0; i < node.getInputs().size(); i++) {
-            JsonObject p = stack(node.getInputs().get(i), ApiModelNodeLogic.Rates.getInputSlotRate(node, i, true));
+            JsonObject p = stack(node.getInputs().get(i), CoreModelNodeLogic.Rates.getInputSlotRate(node, i, true));
             p.addProperty("portId", "in_" + i);
             p.addProperty("wired", wired.contains(node.getId() + "|in|" + i));
             inputs.add(p);
         }
         for (int i = 0; i < node.getOutputs().size(); i++) {
-            JsonObject p = stack(node.getOutputs().get(i), ApiModelNodeLogic.Rates.getOutputSlotRate(node, i, true));
+            JsonObject p = stack(node.getOutputs().get(i), CoreModelNodeLogic.Rates.getOutputSlotRate(node, i, true));
             p.addProperty("portId", "out_" + i);
             p.addProperty("wired", wired.contains(node.getId() + "|out|" + i));
             outputs.add(p);
@@ -159,10 +159,10 @@ public final class ClientWebJson {
             if (node.isLinkedJunction()) o.add("linkedSource", linkedSource(node, graph));
             if (!node.getExportTargets().isEmpty()) {
                 JsonArray targets = new JsonArray();
-                for (ApiModelPorts.CrossPageTarget t : node.getExportTargets()) {
+                for (CoreModelPorts.CrossPageTarget t : node.getExportTargets()) {
                     JsonObject to = new JsonObject();
                     to.addProperty("targetPageId", t.targetPageId());
-                    ApiStoragePages.Page targetPage = ApiStorage.PageRegistry.resolvePage(t.targetPageId());
+                    CoreStoragePages.Page targetPage = CoreStorage.PageRegistry.resolvePage(t.targetPageId());
                     to.addProperty("targetPageName", pageName(targetPage, t.targetPageId()));
                     to.addProperty("priority", t.priority());
                     to.addProperty("fixedLimit", round3(t.fixedLimit()));
@@ -174,31 +174,31 @@ public final class ClientWebJson {
         return o;
     }
 
-    private static JsonObject linkedSource(ApiModelNode node, ApiModelGraph graph) {
+    private static JsonObject linkedSource(CoreModelNode node, CoreModelGraph graph) {
         JsonObject link = new JsonObject();
         String srcPageId = node.getLinkedSourcePageId();
         String srcNodeId = node.getLinkedSourceNodeId();
         link.addProperty("pageId", srcPageId);
         link.addProperty("nodeId", srcNodeId);
 
-        ApiStoragePages.Page srcPage = srcPageId != null && !srcPageId.isEmpty() ? ApiStorage.PageRegistry.resolvePage(srcPageId) : null;
-        ApiModelNode srcNode = srcPage != null && srcNodeId != null ? srcPage.getGraph().findNodeById(srcNodeId) : null;
+        CoreStoragePages.Page srcPage = srcPageId != null && !srcPageId.isEmpty() ? CoreStorage.PageRegistry.resolvePage(srcPageId) : null;
+        CoreModelNode srcNode = srcPage != null && srcNodeId != null ? srcPage.getGraph().findNodeById(srcNodeId) : null;
 
         link.addProperty("pageName", pageName(srcPage, srcPageId));
         link.addProperty("nodeName", srcNode != null && srcNode.getName() != null && !srcNode.getName().isEmpty()
                 ? srcNode.getName() : srcNodeId != null ? srcNodeId : "");
         link.addProperty("isBroken", srcPage == null || srcNode == null);
 
-        ApiSolverWorkspace.WorkspaceFlowResult flowResult = ApiSolverWorkspace.getLastResult();
+        CoreSolverWorkspace.WorkspaceFlowResult flowResult = CoreSolverWorkspace.getLastResult();
         link.addProperty("isCircular", flowResult != null && flowResult.isCircular(node.getId()));
 
-        double demand = ApiSolverLinear.Matrix.calculateTotalConnectedPortDemand(graph, node, 0, null);
+        double demand = CoreSolverLinear.Matrix.calculateTotalConnectedPortDemand(graph, node, 0, null);
         link.addProperty("demandRate", round3(demand));
         link.addProperty("isStarved", demand > 0.0001 && node.getAllocatedInputRate() < demand - 0.0001);
-        link.addProperty("priority", ApiSolverWorkspace.getOutgoingMaxPriority(graph, node));
+        link.addProperty("priority", CoreSolverWorkspace.getOutgoingMaxPriority(graph, node));
 
         if (srcPage != null && srcNode != null) {
-            ApiSolverWorkspace.SourceJunctionMetrics m = ApiSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode);
+            CoreSolverWorkspace.SourceJunctionMetrics m = CoreSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode);
             JsonObject mo = new JsonObject();
             mo.addProperty("totalProduction", round3(m.totalProduction()));
             mo.addProperty("totalUsage", round3(m.totalUsage()));
@@ -208,12 +208,12 @@ public final class ClientWebJson {
         return link;
     }
 
-    private static String pageName(ApiStoragePages.Page page, String fallbackId) {
+    private static String pageName(CoreStoragePages.Page page, String fallbackId) {
         if (page != null && page.getName() != null && !page.getName().isEmpty()) return page.getName();
         return fallbackId != null ? fallbackId : "";
     }
 
-    static String machineId(ApiModelNode node) {
+    static String machineId(CoreModelNode node) {
         if (node.getMachineIcon() != null) return node.getMachineIcon().toString();
         if (node.getAvailableWorkstations() != null && !node.getAvailableWorkstations().isEmpty()) {
             return node.getAvailableWorkstations().get(0).toString();
@@ -221,7 +221,7 @@ public final class ClientWebJson {
         return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId().toString() : "";
     }
 
-    private static JsonObject stack(ApiModelRecipe.Stack stack, double rate) {
+    private static JsonObject stack(CoreModelRecipe.Stack stack, double rate) {
         JsonObject p = new JsonObject();
         p.addProperty("type", stack.isFluid() ? "FLUID" : stack.isStressUnit() ? "STRESS" : "ITEM");
         p.addProperty("id", stack.getId() != null ? stack.getId().toString() : "");
@@ -231,34 +231,34 @@ public final class ClientWebJson {
         return p;
     }
 
-    private static JsonObject connection(ApiModelGraph.ConnectionEdge edge, ApiModelGraph graph) {
+    private static JsonObject connection(CoreModelGraph.ConnectionEdge edge, CoreModelGraph graph) {
         JsonObject o = new JsonObject();
         o.addProperty("fromNode", edge.fromNodeId());
         o.addProperty("fromPort", "out_" + edge.outputIndex());
         o.addProperty("toNode", edge.toNodeId());
         o.addProperty("toPort", "in_" + edge.inputIndex());
 
-        ApiModelBox fromFolded = graph.getFoldedFrameForNode(edge.fromNodeId());
-        ApiModelBox toFolded = graph.getFoldedFrameForNode(edge.toNodeId());
+        CoreModelBox fromFolded = graph.getFoldedFrameForNode(edge.fromNodeId());
+        CoreModelBox toFolded = graph.getFoldedFrameForNode(edge.toNodeId());
         if (fromFolded != null && toFolded != null && fromFolded.getId().equals(toFolded.getId())) {
             o.addProperty("isInternalFolded", true);
         }
         if (fromFolded != null) {
-            int idx = ApiSolverTopology.aggregateFoldedPorts(graph, fromFolded).findOutputIndexForOrigin(edge.fromNodeId(), edge.outputIndex());
+            int idx = CoreSolverTopology.aggregateFoldedPorts(graph, fromFolded).findOutputIndexForOrigin(edge.fromNodeId(), edge.outputIndex());
             o.addProperty("fromFoldedFrame", fromFolded.getId());
             o.addProperty("fromFoldedPortIndex", Math.max(idx, 0));
         }
         if (toFolded != null) {
-            int idx = ApiSolverTopology.aggregateFoldedPorts(graph, toFolded).findInputIndexForOrigin(edge.toNodeId(), edge.inputIndex());
+            int idx = CoreSolverTopology.aggregateFoldedPorts(graph, toFolded).findInputIndexForOrigin(edge.toNodeId(), edge.inputIndex());
             o.addProperty("toFoldedFrame", toFolded.getId());
             o.addProperty("toFoldedPortIndex", Math.max(idx, 0));
         }
 
-        ApiModelNode from = graph.findNodeById(edge.fromNodeId());
+        CoreModelNode from = graph.findNodeById(edge.fromNodeId());
         boolean validOut = from != null && edge.outputIndex() >= 0 && edge.outputIndex() < from.getOutputs().size();
         String unit = "items/s";
         if (validOut) {
-            ApiModelRecipe.Stack out = from.getOutputs().get(edge.outputIndex());
+            CoreModelRecipe.Stack out = from.getOutputs().get(edge.outputIndex());
             if (out.isFluid()) unit = "L/s";
             else if (out.isStressUnit()) unit = "su";
         }
@@ -270,31 +270,31 @@ public final class ClientWebJson {
     }
 
     /** How much goes along one wire, per second: the output's rate, split between its wires by weight, and capped by the wire's limit. */
-    static double flowRate(ApiModelGraph graph, ApiModelGraph.ConnectionEdge edge, ApiModelNode from) {
+    static double flowRate(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, CoreModelNode from) {
         double rate;
         if (!from.isReroute()) {
-            rate = ApiModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);
+            rate = CoreModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);
         } else if (from.isInfiniteSupply()) {
             rate = 999999.0;
         } else if (from.isExternalSupply()) {
             rate = from.getExternalSupplyRate();
         } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.getId()))) {
-            rate = ApiSolverEta.calculateNetInflowRate(graph, from, 0);
+            rate = CoreSolverEta.calculateNetInflowRate(graph, from, 0);
         } else {
             rate = 0.0;
         }
 
-        List<ApiModelGraph.ConnectionEdge> siblings = graph.getConnections().stream()
+        List<CoreModelGraph.ConnectionEdge> siblings = graph.getConnections().stream()
                 .filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex())
                 .toList();
         if (siblings.size() > 1) {
-            double totalWeight = siblings.stream().mapToDouble(ApiModelGraph.ConnectionEdge::weight).sum();
+            double totalWeight = siblings.stream().mapToDouble(CoreModelGraph.ConnectionEdge::weight).sum();
             rate *= totalWeight > 0.0001 ? edge.weight() / totalWeight : 1.0 / siblings.size();
         }
         return edge.fixedFlowLimit() > 0 ? Math.min(rate, edge.fixedFlowLimit()) : rate;
     }
 
-    private static JsonObject frame(ApiModelBox frame, ApiModelGraph graph) {
+    private static JsonObject frame(CoreModelBox frame, CoreModelGraph graph) {
         JsonObject o = new JsonObject();
         o.addProperty("id", frame.getId());
         o.addProperty("title", frame.getTitle());
@@ -323,8 +323,8 @@ public final class ClientWebJson {
             frame.getContainedNodeIds().forEach(nodeIds::add);
             o.add("containedNodeIds", nodeIds);
 
-            if (frame.getViewMode() == ApiModelTypes.PoolView.FOLDED_CARD) {
-                var summary = ApiSolverTopology.aggregateFoldedPorts(graph, frame);
+            if (frame.getViewMode() == CoreModelTypes.PoolView.FOLDED_CARD) {
+                var summary = CoreSolverTopology.aggregateFoldedPorts(graph, frame);
                 JsonObject ports = new JsonObject();
                 ports.add("inputs", foldedPorts(summary.inputs()));
                 ports.add("outputs", foldedPorts(summary.outputs()));
@@ -334,7 +334,7 @@ public final class ClientWebJson {
         return o;
     }
 
-    private static JsonArray foldedPorts(List<ApiSolverTopology.AggregatedFoldedPort> ports) {
+    private static JsonArray foldedPorts(List<CoreSolverTopology.AggregatedFoldedPort> ports) {
         JsonArray a = new JsonArray();
         for (var port : ports) a.add(stack(port.ingredient(), port.actualRate()));
         return a;

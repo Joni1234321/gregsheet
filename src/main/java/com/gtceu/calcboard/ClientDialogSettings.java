@@ -177,7 +177,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
     private void onSettingsChanged() {
         playClickSound();
-        ApiStorage.getInstance().saveForCurrentContext();
+        CoreStorage.getInstance().saveForCurrentContext();
         parent.rebuildWidgets();
         parent.markSummaryDirty();
     }
@@ -188,8 +188,8 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
     // ---- shared drawing helpers ----
 
-    private static ApiStorage bm() {
-        return ApiStorage.getInstance();
+    private static CoreStorage bm() {
+        return CoreStorage.getInstance();
     }
 
     private static String tr(String key) {
@@ -224,7 +224,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
     /** One checkbox setting: its label, current value and what a click does. */
     private record Check(Supplier<String> label, BooleanSupplier checked, Runnable toggle) {}
 
-    private static Check check(String key, Predicate<ApiStorage> get, BiConsumer<ApiStorage, Boolean> set) {
+    private static Check check(String key, Predicate<CoreStorage> get, BiConsumer<CoreStorage, Boolean> set) {
         return new Check(() -> tr(key), () -> get.test(bm()), () -> set.accept(bm(), !get.test(bm())));
     }
 
@@ -272,13 +272,13 @@ public class ClientDialogSettings implements ClientDialog.Modal {
     /** GUI scale, HUD overlays, animations and card layout. */
     private class Hud extends Tab {
         private final List<Check> checks = List.of(
-                check("gui.gtcalcboard.settings.show_hotkey_hud", ApiStorage::isShowHotkeyHud, ApiStorage::setShowHotkeyHud),
-                check("gui.gtcalcboard.settings.addon_catalog_list_view", ApiStorage::isAddonCatalogListView, ApiStorage::setAddonCatalogListView),
+                check("gui.gtcalcboard.settings.show_hotkey_hud", CoreStorage::isShowHotkeyHud, CoreStorage::setShowHotkeyHud),
+                check("gui.gtcalcboard.settings.addon_catalog_list_view", CoreStorage::isAddonCatalogListView, CoreStorage::setAddonCatalogListView),
                 new Check(() -> tr("gui.gtcalcboard.settings.show_pulse_anim") + ": §b" + bm().getWireAnimationMode().getDisplayName(),
                         () -> bm().isShowWirePulseAnimation(), () -> bm().cycleWireAnimationMode()),
-                check("gui.gtcalcboard.settings.collapse_summary", ApiStorage::isSummaryOverlayCollapsed, ApiStorage::setSummaryOverlayCollapsed),
-                check("gui.gtcalcboard.settings.grid_snap", ApiStorage::isGridSnapEnabled, ApiStorage::setGridSnapEnabled),
-                check("gui.gtcalcboard.settings.show_debug_info", ApiStorage::isShowDebugInfo, ApiStorage::setShowDebugInfo));
+                check("gui.gtcalcboard.settings.collapse_summary", CoreStorage::isSummaryOverlayCollapsed, CoreStorage::setSummaryOverlayCollapsed),
+                check("gui.gtcalcboard.settings.grid_snap", CoreStorage::isGridSnapEnabled, CoreStorage::setGridSnapEnabled),
+                check("gui.gtcalcboard.settings.show_debug_info", CoreStorage::isShowDebugInfo, CoreStorage::setShowDebugInfo));
 
         @Override
         void render(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
@@ -307,7 +307,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
         @Override
         void render(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
             g.drawString(font, "§d" + tr("gui.gtcalcboard.settings.presets_desc"), x, y, 0xFFFFFFFF, false);
-            var allPresets = ApiModelPresets.getInstance().getAllPresets();
+            var allPresets = CoreModelPresets.getInstance().getAllPresets();
             int startY = y + 18;
             if (allPresets.isEmpty()) {
                 g.drawString(font, "§7" + tr("gui.gtcalcboard.settings.no_presets"), x + 4, startY + 10, 0xFF8899AA, false);
@@ -334,7 +334,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
         }
 
         private void renderPresetRow(GuiGraphics g, Font font, int x, int rowY, int w, int mouseX, int mouseY,
-                                     net.minecraft.resources.ResourceLocation catId, ApiModelPresets.Preset preset) {
+                                     net.minecraft.resources.ResourceLocation catId, CoreModelPresets.Preset preset) {
             boolean rowHover = in(mouseX, mouseY, x, rowY, w - 4, 24);
             g.fill(x, rowY, x + w - 4, rowY + 24, rowHover ? 0xFF222836 : 0xFF181C26);
             g.renderOutline(x, rowY, w - 4, 24, rowHover ? 0xFF5B9BD5 : 0xFF35445E);
@@ -367,7 +367,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
         @Override
         boolean mouseClicked(double mouseX, double mouseY, int x, int y, int w, int h) {
-            var presetManager = ApiModelPresets.getInstance();
+            var presetManager = CoreModelPresets.getInstance();
             var allPresets = presetManager.getAllPresets();
             if (!allPresets.isEmpty() && in(mouseX, mouseY, x + w - 68, y - 2, 64, 16)) {
                 presetManager.clearAll();
@@ -393,7 +393,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
         @Override
         boolean mouseScrolled(double delta) {
-            int maxScroll = Math.max(0, ApiModelPresets.getInstance().getAllPresets().size() * 26 - 180);
+            int maxScroll = Math.max(0, CoreModelPresets.getInstance().getAllPresets().size() * 26 - 180);
             presetScrollOffset = (int) Math.max(0, Math.min(maxScroll, presetScrollOffset - delta * 20));
             return true;
         }
@@ -433,7 +433,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
         @Override
         void render(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-            ApiStorage bm = bm();
+            CoreStorage bm = bm();
             int btnX = x + w - 154;
             g.drawString(font, "§6" + tr("gui.gtcalcboard.settings.ratio_desc"), x, y, 0xFFFFFFFF, false);
 
@@ -480,7 +480,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
         @Override
         boolean mouseClicked(double mouseX, double mouseY, int x, int y, int w, int h) {
-            ApiStorage bm = bm();
+            CoreStorage bm = bm();
             int btnX = x + w - 154;
             if (in(mouseX, mouseY, btnX, y + 14, 150, 18)) {
                 bm.setAutoRatioFractionalDefault(!bm.isAutoRatioFractionalDefault());
@@ -528,11 +528,11 @@ public class ClientDialogSettings implements ClientDialog.Modal {
     private class Units extends Tab {
         private final Cycle[] cycles = {
                 new Cycle("gui.gtcalcboard.settings.time_unit_label", () -> {
-                    ApiModelTypes.RateUnit u = bm().getTimeUnit();
+                    CoreModelTypes.RateUnit u = bm().getTimeUnit();
                     return u.getSuffix() + " (" + tr(u.getTranslationKey()) + ") ▼";
                 }, 0xFFFFF176, () -> ClientGuiFormat.setActiveTimeUnit(bm().cycleTimeUnit())),
                 new Cycle("gui.gtcalcboard.settings.fluid_unit_label", () -> {
-                    ApiModelTypes.FluidUnit u = bm().getFluidUnitMode();
+                    CoreModelTypes.FluidUnit u = bm().getFluidUnitMode();
                     return u.getLabel() + " (" + tr(u.getTranslationKey()) + ") ▼";
                 }, 0xFF66E5FF, () -> ClientGuiFormat.setActiveFluidUnitMode(bm().cycleFluidUnitMode())),
                 new Cycle("gui.gtcalcboard.settings.power_unit_label", () -> bm().getPowerDisplayMode().getLabel() + " ▼",
@@ -550,7 +550,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
                     }
                 });
         private final Check pause = check("gui.gtcalcboard.settings.singleplayer_pause",
-                ApiStorage::isPauseGameInSingleplayer, ApiStorage::setPauseGameInSingleplayer);
+                CoreStorage::isPauseGameInSingleplayer, CoreStorage::setPauseGameInSingleplayer);
 
         /** The pause option only applies in singleplayer. */
         private List<Check> checks() {

@@ -51,14 +51,14 @@ public class ClientTutorialTracks {
     }
 
     @SafeVarargs
-    private void chapter(String id, String keyPrefix, Component title, Component description, Consumer<ApiStoragePages.Page>... setups) {
+    private void chapter(String id, String keyPrefix, Component title, Component description, Consumer<CoreStoragePages.Page>... setups) {
         chapterStepDefs.put(id, steps(keyPrefix, setups));
         chapters.put(id, new ClientTutorial.Chapter(id, title, description));
     }
 
     /** Step n uses the lang keys PREFIX.stepN_title, PREFIX.stepN_desc and PREFIX.stepN_result. */
     @SafeVarargs
-    private static List<ClientTutorial.StepDef> steps(String keyPrefix, Consumer<ApiStoragePages.Page>... setups) {
+    private static List<ClientTutorial.StepDef> steps(String keyPrefix, Consumer<CoreStoragePages.Page>... setups) {
         List<ClientTutorial.StepDef> steps = new ArrayList<>();
         for (int i = 0; i < setups.length; i++) {
             String key = keyPrefix + ".step" + (i + 1);
@@ -69,37 +69,37 @@ public class ClientTutorialTracks {
 
     // --- Small builders for the practice boards ---
 
-    private static ApiModelRecipe.Stack item(String id, String name, double amount) {
-        return ApiModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, amount);
+    private static CoreModelRecipe.Stack item(String id, String name, double amount) {
+        return CoreModelRecipe.Stack.item(ResourceLocation.tryParse(id), name, amount);
     }
 
-    private static ApiModelRecipe.Stack fluid(String id, String name, double amount) {
-        return ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse(id), name, amount, 1.0);
+    private static CoreModelRecipe.Stack fluid(String id, String name, double amount) {
+        return CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse(id), name, amount, 1.0);
     }
 
     /** An LV machine at (x, y). Ports and machine count are set by the caller before it is added. */
-    private static ApiModelNode machine(String name, double duration, double eut, double x, double y) {
-        ApiModelNode node = ApiModelNode.create(name, duration, eut, ApiModelTypes.Voltage.LV);
+    private static CoreModelNode machine(String name, double duration, double eut, double x, double y) {
+        CoreModelNode node = CoreModelNode.create(name, duration, eut, CoreModelTypes.Voltage.LV);
         node.setPos(x, y);
         return node;
     }
 
     /** Empties the page and puts these machines on it. */
-    private static ApiModelGraph fresh(ApiStoragePages.Page page, ApiModelNode... nodes) {
-        ApiModelGraph graph = page.getGraph();
+    private static CoreModelGraph fresh(CoreStoragePages.Page page, CoreModelNode... nodes) {
+        CoreModelGraph graph = page.getGraph();
         graph.clear();
-        for (ApiModelNode node : nodes) graph.addNode(node);
+        for (CoreModelNode node : nodes) graph.addNode(node);
         return graph;
     }
 
-    private static void wire(ApiModelGraph graph, ApiModelNode from, ApiModelNode to) {
+    private static void wire(CoreModelGraph graph, CoreModelNode from, CoreModelNode to) {
         graph.addConnection(from.getId(), 0, to.getId(), 0);
     }
 
     // --- Fast track ---
 
-    private void setupFastTrackStep2(ApiStoragePages.Page page) {
-        ApiModelNode existingBoiler = page.getGraph().getNodes().stream()
+    private void setupFastTrackStep2(CoreStoragePages.Page page) {
+        CoreModelNode existingBoiler = page.getGraph().getNodes().stream()
                 .filter(n -> !n.isReroute() && n.getOutputs().stream().anyMatch(o -> o.isFluid() && "Steam".equalsIgnoreCase(o.getDisplayName())))
                 .findFirst().orElse(null);
         if (existingBoiler == null) {
@@ -109,9 +109,9 @@ public class ClientTutorialTracks {
         ClientTutorial.getInstance().setBoilerNodeId(existingBoiler.getId());
     }
 
-    private void setupFastTrackStep3(ApiStoragePages.Page page) {
+    private void setupFastTrackStep3(CoreStoragePages.Page page) {
         ClientTutorial tutorial = ClientTutorial.getInstance();
-        ApiModelGraph graph = page.getGraph();
+        CoreModelGraph graph = page.getGraph();
         String bId = tutorial.getBoilerNodeId();
         String tId = tutorial.getTurbineNodeId();
         if (bId != null && tId != null && graph.findNodeById(bId) != null && graph.findNodeById(tId) != null
@@ -119,16 +119,16 @@ public class ClientTutorialTracks {
             return;
         }
 
-        ApiModelNode boiler = ClientTutorial.newBoiler(-160, -40);
-        ApiModelNode turbine = ClientTutorial.newTurbine(100, -40);
+        CoreModelNode boiler = ClientTutorial.newBoiler(-160, -40);
+        CoreModelNode turbine = ClientTutorial.newTurbine(100, -40);
         wire(fresh(page, boiler, turbine), boiler, turbine);
         tutorial.setBoilerNodeId(boiler.getId());
         tutorial.setTurbineNodeId(turbine.getId());
     }
 
-    private void setupFastTrackStep4(ApiStoragePages.Page page) {
+    private void setupFastTrackStep4(CoreStoragePages.Page page) {
         String tId = ClientTutorial.getInstance().getTurbineNodeId();
-        ApiModelNode turbine = tId != null ? page.getGraph().findNodeById(tId) : null;
+        CoreModelNode turbine = tId != null ? page.getGraph().findNodeById(tId) : null;
         if (turbine != null && Math.abs(turbine.getMachineCount() - 5.0) < 0.001) return;
 
         setupFastTrackStep3(page);
@@ -140,13 +140,13 @@ public class ClientTutorialTracks {
 
     // --- Chapter 1: the solver ---
 
-    private void setupCh1Step1(ApiStoragePages.Page page) {
-        ApiModelNode smelter = machine("Iron Smelter", 20.0, 32.0, -160, -40);
+    private void setupCh1Step1(CoreStoragePages.Page page) {
+        CoreModelNode smelter = machine("Iron Smelter", 20.0, 32.0, -160, -40);
         smelter.addInput(item("minecraft:iron_ore", "Iron Ore", 1.0));
         smelter.addOutput(item("minecraft:iron_ingot", "Iron Ingot", 1.0));
         smelter.setMachineCount(1.0);
 
-        ApiModelNode bender = machine("Plate Bender", 20.0, 32.0, 120, -40);
+        CoreModelNode bender = machine("Plate Bender", 20.0, 32.0, 120, -40);
         bender.addInput(item("minecraft:iron_ingot", "Iron Ingot", 1.0));
         bender.addOutput(item("gtceu:iron_plate", "Iron Plate", 1.0));
         bender.setMachineCount(2.0);
@@ -154,19 +154,19 @@ public class ClientTutorialTracks {
         wire(fresh(page, smelter, bender), smelter, bender);
     }
 
-    private void setupCh1Step2(ApiStoragePages.Page page) {
+    private void setupCh1Step2(CoreStoragePages.Page page) {
         if (ClientTutorial.findNode(page.getGraph(), "Plate Bender") == null) setupCh1Step1(page);
-        ApiModelNode bender = ClientTutorial.findNode(page.getGraph(), "Plate Bender");
+        CoreModelNode bender = ClientTutorial.findNode(page.getGraph(), "Plate Bender");
         if (bender != null) bender.setBaseNode(true);
     }
 
-    private void setupCh1Step3(ApiStoragePages.Page page) {
-        ApiModelNode wiremill = machine("Wire Mill", 40.0, 30.0, -160, -40);
+    private void setupCh1Step3(CoreStoragePages.Page page) {
+        CoreModelNode wiremill = machine("Wire Mill", 40.0, 30.0, -160, -40);
         wiremill.addInput(item("minecraft:copper_ingot", "Copper Ingot", 1.0));
         wiremill.addOutput(item("gtceu:copper_single_wire", "Copper Wire", 2.0));
         wiremill.setMachineCount(2.0);
 
-        ApiModelNode assembler = machine("Cable Assembler", 40.0, 30.0, 120, -40);
+        CoreModelNode assembler = machine("Cable Assembler", 40.0, 30.0, 120, -40);
         assembler.addInput(item("gtceu:copper_single_wire", "Copper Wire", 3.0));
         assembler.addOutput(item("gtceu:copper_single_cable", "Copper Cable", 1.0));
         assembler.setMachineCount(1.0);
@@ -175,69 +175,69 @@ public class ClientTutorialTracks {
         wire(fresh(page, wiremill, assembler), wiremill, assembler);
     }
 
-    private void setupCh1Step4(ApiStoragePages.Page page) {
-        ApiModelNode feed = machine("Acid Supply Tank", 20.0, 30.0, -240, 40);
+    private void setupCh1Step4(CoreStoragePages.Page page) {
+        CoreModelNode feed = machine("Acid Supply Tank", 20.0, 30.0, -240, 40);
         feed.addOutput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 10.0));
         feed.setMachineCount(1.0);
 
-        ApiModelNode bath = machine("Chemical Bath", 20.0, 30.0, -20, -70);
+        CoreModelNode bath = machine("Chemical Bath", 20.0, 30.0, -20, -70);
         bath.addInput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 100.0));
         bath.addInput(item("minecraft:raw_iron", "Raw Iron", 1.0));
         bath.addOutput(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0));
         bath.addOutput(item("gtceu:purified_iron_ore", "Purified Iron", 1.0));
         bath.setMachineCount(1.0);
 
-        ApiModelNode centrifuge = machine("Acid Centrifuge", 20.0, 30.0, 160, 40);
+        CoreModelNode centrifuge = machine("Acid Centrifuge", 20.0, 30.0, 160, 40);
         centrifuge.addInput(fluid("gtceu:iron_slurry", "Iron Slurry", 100.0));
         centrifuge.addOutput(fluid("gtceu:sulfuric_acid", "Sulfuric Acid", 80.0));
         centrifuge.addOutput(item("gtceu:iron_dust", "Iron Dust", 1.0));
         centrifuge.setMachineCount(1.0);
 
         // The tank is left unwired: the user wires it into the loop.
-        ApiModelGraph graph = fresh(page, feed, bath, centrifuge);
+        CoreModelGraph graph = fresh(page, feed, bath, centrifuge);
         wire(graph, bath, centrifuge);
         wire(graph, centrifuge, bath);
     }
 
     // --- Chapter 2: wiring ---
 
-    private void setupCh2Step1(ApiStoragePages.Page page) {
-        ApiModelNode pump = machine("Primary Pump", 20.0, 16.0, -240, -40);
+    private void setupCh2Step1(CoreStoragePages.Page page) {
+        CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -240, -40);
         pump.addOutput(fluid("gtceu:water", "Water", 1000.0));
-        ApiModelNode consumer = machine("Main Consumer", 20.0, 16.0, 200, -40);
+        CoreModelNode consumer = machine("Main Consumer", 20.0, 16.0, 200, -40);
         consumer.addInput(fluid("gtceu:water", "Water", 1000.0));
         wire(fresh(page, pump, consumer), pump, consumer);
     }
 
-    private void setupCh2Step2(ApiStoragePages.Page page) {
-        ApiModelNode pump = machine("Primary Pump", 20.0, 16.0, -200, -40);
+    private void setupCh2Step2(CoreStoragePages.Page page) {
+        CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -200, -40);
         pump.addOutput(fluid("gtceu:water", "Water", 1000.0));
-        ApiModelNode junction = ApiModelNode.createReroute(0, -40);
+        CoreModelNode junction = CoreModelNode.createReroute(0, -40);
         junction.bindRerouteIngredient(fluid("gtceu:water", "Water", 1000.0));
-        ApiModelNode lineA = machine("Line A (Priority)", 20.0, 16.0, 200, -90);
+        CoreModelNode lineA = machine("Line A (Priority)", 20.0, 16.0, 200, -90);
         lineA.addInput(fluid("gtceu:water", "Water", 600.0));
-        ApiModelNode lineB = machine("Line B (Surplus)", 20.0, 16.0, 200, 30);
+        CoreModelNode lineB = machine("Line B (Surplus)", 20.0, 16.0, 200, 30);
         lineB.addInput(fluid("gtceu:water", "Water", 600.0));
 
-        ApiModelGraph graph = fresh(page, pump, junction, lineA, lineB);
+        CoreModelGraph graph = fresh(page, pump, junction, lineA, lineB);
         wire(graph, pump, junction);
         wire(graph, junction, lineA);
         wire(graph, junction, lineB);
     }
 
-    private void setupCh2Step3(ApiStoragePages.Page page) {
-        ApiModelNode separator = machine("Air Separator", 20.0, 30.0, -160, -40);
+    private void setupCh2Step3(CoreStoragePages.Page page) {
+        CoreModelNode separator = machine("Air Separator", 20.0, 30.0, -160, -40);
         separator.addInput(fluid("gtceu:air", "Air", 200.0));
         separator.addOutput(fluid("gtceu:nitrogen", "Nitrogen", 150.0));
         separator.addOutput(fluid("gtceu:oxygen", "Oxygen", 50.0));
-        ApiModelNode consumer = machine("Nitrogen Consumer", 20.0, 30.0, 140, -40);
+        CoreModelNode consumer = machine("Nitrogen Consumer", 20.0, 30.0, 140, -40);
         consumer.addInput(fluid("gtceu:nitrogen", "Nitrogen", 150.0));
         wire(fresh(page, separator, consumer), separator, consumer);
     }
 
-    private void setupCh2Step4(ApiStoragePages.Page page) {
-        ApiModelNode extruder = machine("Plate Extruder", 20.0, 30.0, 0, -40);
-        ApiModelRecipe.Stack ingot = item("minecraft:iron_ingot", "Iron Ingot", 1.0);
+    private void setupCh2Step4(CoreStoragePages.Page page) {
+        CoreModelNode extruder = machine("Plate Extruder", 20.0, 30.0, 0, -40);
+        CoreModelRecipe.Stack ingot = item("minecraft:iron_ingot", "Iron Ingot", 1.0);
         ingot.addAlternative(ResourceLocation.tryParse("gtceu:aluminium_ingot"));
         ingot.addAlternative(ResourceLocation.tryParse("minecraft:copper_ingot"));
         extruder.addInput(ingot);
@@ -247,33 +247,33 @@ public class ClientTutorialTracks {
 
     // --- Chapter 3: packaging ---
 
-    private void setupCh3Step1(ApiStoragePages.Page page) {
+    private void setupCh3Step1(CoreStoragePages.Page page) {
         ResourceLocation icon = ResourceLocation.tryParse("gtceu:lv_cutter");
-        ApiModelNode[] cutters = new ApiModelNode[3];
+        CoreModelNode[] cutters = new CoreModelNode[3];
         double[] counts = {0.15, 0.20, 0.10};
         for (int i = 0; i < 3; i++) {
-            cutters[i] = ApiModelNode.create(icon, "Cutter " + (i + 1), 20.0, 30.0, ApiModelTypes.Voltage.LV);
+            cutters[i] = CoreModelNode.create(icon, "Cutter " + (i + 1), 20.0, 30.0, CoreModelTypes.Voltage.LV);
             cutters[i].setMachineCount(counts[i]);
             cutters[i].setPos(-240 + i * 240, -40);
         }
         fresh(page, cutters);
     }
 
-    private void setupCh3Step2(ApiStoragePages.Page page) {
+    private void setupCh3Step2(CoreStoragePages.Page page) {
         if (!page.getGraph().getFrames().isEmpty()) return;
-        ApiModelNode a = machine("Module Step A", 20.0, 30.0, -120, -40);
-        ApiModelNode b = machine("Module Step B", 20.0, 30.0, 120, -40);
-        fresh(page, a, b).addFrame(ApiModelBox.createFromNodes("Factory Block", List.of(a, b), ApiModelBox.COLOR_BLUE));
+        CoreModelNode a = machine("Module Step A", 20.0, 30.0, -120, -40);
+        CoreModelNode b = machine("Module Step B", 20.0, 30.0, 120, -40);
+        fresh(page, a, b).addFrame(CoreModelBox.createFromNodes("Factory Block", List.of(a, b), CoreModelBox.COLOR_BLUE));
     }
 
-    private void setupCh3Step3(ApiStoragePages.Page page) {
+    private void setupCh3Step3(CoreStoragePages.Page page) {
         page.getGraph().clear();
-        ApiStoragePages.Page subPage = ApiStorage.getInstance().getPages().stream()
+        CoreStoragePages.Page subPage = CoreStorage.getInstance().getPages().stream()
                 .filter(p -> p.isModuleSubPage() && page.getId().equals(p.getParentPageId()))
                 .findFirst().orElse(null);
         if (subPage == null) {
-            subPage = ApiStorage.getInstance().addPage("Sub Module Page");
-            subPage.setPageType(ApiStorage.PageType.MODULE);
+            subPage = CoreStorage.getInstance().addPage("Sub Module Page");
+            subPage.setPageType(CoreStorage.PageType.MODULE);
             subPage.setParentPageId(page.getId());
         } else {
             subPage.getGraph().clear();
@@ -281,7 +281,7 @@ public class ClientTutorialTracks {
         subPage.getGraph().addNode(machine("Sub Inner A", 20.0, 30.0, -100, -30));
         subPage.getGraph().addNode(machine("Sub Inner B", 20.0, 30.0, 100, -30));
 
-        ApiModelNode moduleNode = machine("Compound Module Card", 20.0, 30.0, 0, 0);
+        CoreModelNode moduleNode = machine("Compound Module Card", 20.0, 30.0, 0, 0);
         moduleNode.setModule(true);
         moduleNode.setSubPageId(subPage.getId());
         moduleNode.setCardWidth(230);
@@ -289,8 +289,8 @@ public class ClientTutorialTracks {
         page.getGraph().addNode(moduleNode);
     }
 
-    private void setupCh3Step4(ApiStoragePages.Page page) {
-        ApiModelNode furnace = ApiModelNode.create(ResourceLocation.tryParse("gtceu:electric_blast_furnace"), "Electric Blast Furnace", 200.0, 120.0, ApiModelTypes.Voltage.LV);
+    private void setupCh3Step4(CoreStoragePages.Page page) {
+        CoreModelNode furnace = CoreModelNode.create(ResourceLocation.tryParse("gtceu:electric_blast_furnace"), "Electric Blast Furnace", 200.0, 120.0, CoreModelTypes.Voltage.LV);
         furnace.setMultiblock(true);
         furnace.setMachineCount(1.0);
         furnace.setPos(0, -40);
@@ -299,14 +299,14 @@ public class ClientTutorialTracks {
 
     // --- Chapter 4: workspace ---
 
-    private void setupCh4Step1(ApiStoragePages.Page page) {
+    private void setupCh4Step1(CoreStoragePages.Page page) {
         page.getGraph().clear();
-        page.setDefaultVoltageTier(ApiModelTypes.Voltage.LV);
+        page.setDefaultVoltageTier(CoreModelTypes.Voltage.LV);
         page.getGraph().addNode(machine("LV Wiremill", 20.0, 30.0, 0, -40));
     }
 
-    private void setupCh4Step3(ApiStoragePages.Page page) {
-        ApiModelNode gen = machine("Page A Generator", 20.0, 100.0, 0, -40);
+    private void setupCh4Step3(CoreStoragePages.Page page) {
+        CoreModelNode gen = machine("Page A Generator", 20.0, 100.0, 0, -40);
         gen.addOutput(fluid("gtceu:steam", "Steam", 500.0));
         fresh(page, gen);
     }

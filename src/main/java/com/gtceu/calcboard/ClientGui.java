@@ -49,7 +49,7 @@ public final class ClientGui {
 
         void redo();
 
-        void recordCommand(ApiHistory.Command cmd);
+        void recordCommand(CoreHistory.Command cmd);
 
         void rebuildBoardWidgets();
 
@@ -61,19 +61,19 @@ public final class ClientGui {
 
         void closeScreen();
 
-        void addNode(ApiModelNode node);
+        void addNode(CoreModelNode node);
 
-        void removeNode(ClientGuiNode widget);
+        void removeNode(ClientGuiCard widget);
 
         void flipSelectedNodes();
 
-        void switchMachineWorkstation(ApiModelNode node, ResourceLocation newWs);
+        void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs);
 
-        void switchMachineWorkstation(ApiModelNode node, ResourceLocation newWs, String newMachineDisplayName);
+        void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs, String newMachineDisplayName);
 
-        void switchNodeRecipe(ApiModelNode targetNode, ApiModelNode newRecipeTemplate);
+        void switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate);
 
-        default void swapOre(ApiSolverOres.OreSlot slot, ApiSolverOres.OreChoice ore, String oreName) {}
+        default void swapOre(CoreSolverOres.OreSlot slot, CoreSolverOres.OreChoice ore, String oreName) {}
 
         void createFrameFromSelection();
 
@@ -87,11 +87,11 @@ public final class ClientGui {
 
         void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName);
 
-        void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, ApiModelBox primaryFrame);
+        void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame);
 
-        void collapseFrameIntoModule(ApiModelBox frame);
+        void collapseFrameIntoModule(CoreModelBox frame);
 
-        void bringNodeToFront(ApiModelNode node);
+        void bringNodeToFront(CoreModelNode node);
 
         void fitToView();
 
@@ -103,7 +103,7 @@ public final class ClientGui {
 
         boolean scaleLoopToSteadyState(String targetNodeId);
 
-        void openModuleSubPage(ApiModelNode moduleNode);
+        void openModuleSubPage(CoreModelNode moduleNode);
 
         void returnToParentPage();
 
@@ -115,7 +115,7 @@ public final class ClientGui {
         /**
          * Opens the right-click menu for a machine slot. Returns false when no menu is available.
          */
-        default boolean openPortMenu(ClientGuiNode widget, boolean isInput, int portIndex) {
+        default boolean openPortMenu(ClientGuiCard widget, boolean isInput, int portIndex) {
             return false;
         }
 
@@ -129,7 +129,7 @@ public final class ClientGui {
 
         void openQuickPageSwitcher();
 
-        void openTemplateCloneDialog(ApiStoragePages.Page page);
+        void openTemplateCloneDialog(CoreStoragePages.Page page);
 
         void openDeletePageDialog(int pageIndex, String pageName);
 
@@ -143,39 +143,39 @@ public final class ClientGui {
 
         void openImportFolderDialog();
 
-        void openImportFolderDialog(ApiStorageBlueprints.FolderBundle pkg);
+        void openImportFolderDialog(CoreStorageBlueprints.FolderBundle pkg);
 
-        void openJunctionSupplyDialog(ApiModelNode node);
+        void openJunctionSupplyDialog(CoreModelNode node);
 
-        default void openCrossPageSourceSearchDialog(ApiModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {}
+        default void openCrossPageSourceSearchDialog(CoreModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {}
 
-        void openMachineSelectorDialog(ApiModelNode node);
+        void openMachineSelectorDialog(CoreModelNode node);
 
-        void openMachineConfigDialog(ApiModelNode node);
+        void openMachineConfigDialog(CoreModelNode node);
 
-        void openMachineConfigDialog(ApiModelNode node, ApiCatalogAddon.Category initialCategory);
+        void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory);
 
-        void openMachineConfigDialog(ApiModelNode node, ApiCatalogAddon.Category initialCategory, Runnable onCloseCallback);
+        void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory, Runnable onCloseCallback);
 
         void openAutoConnectDialog();
 
-        void openRecipeSwitchDialog(ApiModelNode node);
+        void openRecipeSwitchDialog(CoreModelNode node);
 
-        default void openSwapOreDialog(ApiSolverOres.OreSlot slot) {}
+        default void openSwapOreDialog(CoreSolverOres.OreSlot slot) {}
 
-        void openSharedFrameConfigDialog(ApiModelBox frame);
+        void openSharedFrameConfigDialog(CoreModelBox frame);
 
-        void openFrameEditDialog(ApiModelBox frame);
+        void openFrameEditDialog(CoreModelBox frame);
 
-        void openNoteEditDialog(ApiModelBox.Note note);
+        void openNoteEditDialog(CoreModelBox.Note note);
 
-        void openTargetOutputRateDialog(ApiModelNode node, int outputIndex);
+        void openTargetOutputRateDialog(CoreModelNode node, int outputIndex);
 
         void batchApplyPageTargetVoltage();
 
-        default void openRecipeSearchForSharedFrame(ApiModelBox frame) {}
+        default void openRecipeSearchForSharedFrame(CoreModelBox frame) {}
 
-        default void openRecipeSearchForSharedFrameWithWireContext(ApiModelBox frame, ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, com.gtceu.calcboard.ApiModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {}
+        default void openRecipeSearchForSharedFrameWithWireContext(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, com.gtceu.calcboard.CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {}
     }
 
     /**
@@ -184,21 +184,21 @@ public final class ClientGui {
      */
     public interface ScreenContext extends ViewportAccessor, SelectionHandler, ActionDispatcher {
 
-        ApiModelGraph getGraph();
+        CoreModelGraph getGraph();
 
-        ApiSolverSummary.Balance getCachedSummary();
+        CoreSolverSummary.Balance getCachedSummary();
 
-        default ApiSolverSummary.Balance getActiveSummary() {
+        default CoreSolverSummary.Balance getActiveSummary() {
             return getCachedSummary();
         }
 
-        List<ClientGuiNode> getNodeWidgets();
+        List<ClientGuiCard> getNodeWidgets();
 
-        ClientGuiNode findWidgetForNode(ApiModelNode node);
+        ClientGuiCard findWidgetForNode(CoreModelNode node);
 
-        ClientGuiNode findWidgetByNodeId(String nodeId);
+        ClientGuiCard findWidgetByNodeId(String nodeId);
 
-        void openNodeInspector(ClientGuiNode widget);
+        void openNodeInspector(ClientGuiCard widget);
 
         ClientGuiWidgets.FavoritesDock getFavoritesDockWidget();
 
@@ -246,17 +246,17 @@ public final class ClientGui {
 
         ClientDialogPages.Settings getPageSettingsDialog();
 
-        default ApiStoragePages.Page getActiveBoardPage() {
-            return com.gtceu.calcboard.ApiStorage.getInstance().getActivePage();
+        default CoreStoragePages.Page getActiveBoardPage() {
+            return com.gtceu.calcboard.CoreStorage.getInstance().getActivePage();
         }
 
-        void openPageSettingsDialog(ApiStoragePages.Page page);
+        void openPageSettingsDialog(CoreStoragePages.Page page);
 
         void openPageSettingsDialog();
 
         default ClientDialogBatchRun getBatchRunDialog() { return null; }
 
-        default void openBatchRunCalculator(com.gtceu.calcboard.ApiModelRecipe.Stack preselected, boolean isInput) {}
+        default void openBatchRunCalculator(com.gtceu.calcboard.CoreModelRecipe.Stack preselected, boolean isInput) {}
 
         default void openBatchRunCalculator() {
             openBatchRunCalculator(null, true);
@@ -346,13 +346,13 @@ public final class ClientGui {
 
         boolean isBoxSelecting();
 
-        default Set<String> getEffectiveSelectedNodeIds(ApiModelGraph graph) {
+        default Set<String> getEffectiveSelectedNodeIds(CoreModelGraph graph) {
             Set<String> result = new LinkedHashSet<>(getSelectedNodeIds());
             Set<String> frameIds = getSelectedFrameIds();
             if (graph == null || frameIds == null || frameIds.isEmpty()) {
                 return result;
             }
-            for (ApiModelBox frame : graph.getFrames()) {
+            for (CoreModelBox frame : graph.getFrames()) {
                 if (!frameIds.contains(frame.getId())) {
                     continue;
                 }
@@ -456,7 +456,7 @@ public final class ClientGui {
             int windowW = mc.getWindow().getWidth();
             int windowH = mc.getWindow().getHeight();
             int gameGuiScale = Math.max(1, (int) Math.round(mc.getWindow().getGuiScale()));
-            int boardScale = ApiStorage.getInstance().getBoardGuiScale().resolveEffectiveScale(gameGuiScale, windowW, windowH);
+            int boardScale = CoreStorage.getInstance().getBoardGuiScale().resolveEffectiveScale(gameGuiScale, windowW, windowH);
             this.scaleRatio = (double) boardScale / gameGuiScale;
             this.virtualWidth = Math.max(320, (int) Math.floor((double) windowW / boardScale));
             this.virtualHeight = Math.max(240, (int) Math.floor((double) windowH / boardScale));
@@ -526,7 +526,7 @@ public final class ClientGui {
 
         private RateParser() {}
 
-        public static OptionalDouble parseRate(String input, boolean isFluid, ApiModelTypes.RateUnit defaultUnit) {
+        public static OptionalDouble parseRate(String input, boolean isFluid, CoreModelTypes.RateUnit defaultUnit) {
             if (input == null) return OptionalDouble.empty();
             String trimmed = input.trim().toLowerCase(Locale.ROOT);
             if (trimmed.isEmpty()) return OptionalDouble.empty();
@@ -548,7 +548,7 @@ public final class ClientGui {
             return OptionalDouble.of(Math.max(0.0001, value * multiplier / resolveTimeFactor(standard.group(3), defaultUnit)));
         }
 
-        private static double resolveTimeFactor(String timeUnitStr, ApiModelTypes.RateUnit defaultUnit) {
+        private static double resolveTimeFactor(String timeUnitStr, CoreModelTypes.RateUnit defaultUnit) {
             if (timeUnitStr == null || timeUnitStr.isEmpty()) {
                 if (defaultUnit == null || defaultUnit.isRecipeBatchMode()) {
                     return 1.0;
@@ -606,7 +606,7 @@ public final class ClientGui {
         }
 
         /** GregTech's tier colours, brightened a little for a dark background. */
-        public static int tier(ApiModelTypes.Voltage tier) {
+        public static int tier(CoreModelTypes.Voltage tier) {
             return switch (tier == null ? "" : tier.name()) {
                 case "ULV" -> 0xFF8A8A8A;
                 case "LV" -> 0xFFD6D6D6;
@@ -628,7 +628,7 @@ public final class ClientGui {
         }
 
         /** A small coloured tier label like LV. Returns its width. */
-        public static int drawTierChip(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.gui.Font font, ApiModelTypes.Voltage tier, int x, int y) {
+        public static int drawTierChip(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.gui.Font font, CoreModelTypes.Voltage tier, int x, int y) {
             String name = tier.getName();
             int w = font.width(name) + 4;
             int color = tier(tier);
@@ -974,18 +974,18 @@ public final class ClientGui {
             try {
                 RenderSystem.assertOnRenderThread();
                 var graph = screen.getGraph();
-                List<ClientGuiNode> nodes = graph.getNodes().stream()
+                List<ClientGuiCard> nodes = graph.getNodes().stream()
                         .filter(n -> !graph.isNodeInFoldedOrEmbeddedFrame(n.getId()))
-                        .map(n -> new ClientGuiNode(n, screen)).toList();
+                        .map(n -> new ClientGuiCard(n, screen)).toList();
                 var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.getNode().getId(), n -> n));
                 ImageBounds bounds = new ImageBounds();
-                for (ClientGuiNode node : nodes) {
+                for (ClientGuiCard node : nodes) {
                     bounds.include(node.getNode().getPosX(), node.getNode().getPosY(), node.getWidth(), node.getHeight());
                 }
                 for (var frame : graph.getFrames()) {
                     double height = frame.getHeight();
                     if (frame.isSharedMachineFrame() && frame.isFolded()) {
-                        height = 70 + Math.max(1, ApiSolverTopology.aggregateFoldedPorts(graph, frame).maxPortCount()) * 18;
+                        height = 70 + Math.max(1, CoreSolverTopology.aggregateFoldedPorts(graph, frame).maxPortCount()) * 18;
                     }
                     bounds.include(frame.getPosX(), frame.getPosY(), frame.getWidth(), height);
                 }
@@ -1021,7 +1021,7 @@ public final class ClientGui {
             }
         }
 
-        private static NativeImage render(ClientGuiScreen screen, List<ClientGuiNode> nodes, Map<String, ClientGuiNode> widgets, ImageBounds.Plan plan) {
+        private static NativeImage render(ClientGuiScreen screen, List<ClientGuiCard> nodes, Map<String, ClientGuiCard> widgets, ImageBounds.Plan plan) {
             Minecraft mc = Minecraft.getInstance();
             Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
             VertexSorting sorting = RenderSystem.getVertexSorting();

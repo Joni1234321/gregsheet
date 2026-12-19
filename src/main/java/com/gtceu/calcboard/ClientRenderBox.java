@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import com.gtceu.calcboard.ApiModelTypes.PoolView;
+import com.gtceu.calcboard.CoreModelTypes.PoolView;
 
 /**
  * Renders group frames, their headers, action buttons and resize handles on the canvas.
@@ -38,17 +38,17 @@ public class ClientRenderBox {
     private static final FrameAction[] FOLDED_BUTTONS = {FrameAction.DELETE, FrameAction.COLLAPSE, FrameAction.FLIP, FrameAction.AUTO_RATIO, FrameAction.CONFIG};
 
     public record FoldedPortHit(
-            ApiModelBox frame,
+            CoreModelBox frame,
             boolean isInput,
             int portIndex,
-            ApiSolverTopology.AggregatedFoldedPort port
+            CoreSolverTopology.AggregatedFoldedPort port
     ) {}
 
-    public static void renderFrames(GuiGraphics graphics, ApiModelGraph graph, double canvasMouseX, double canvasMouseY, String activeEditingFrameId, java.util.Set<String> selectedFrameIds,
+    public static void renderFrames(GuiGraphics graphics, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, String activeEditingFrameId, java.util.Set<String> selectedFrameIds,
                                     double screenLeft, double screenRight, double screenTop, double screenBottom) {
         if (graph == null) return;
         Font font = net.minecraft.client.Minecraft.getInstance().font;
-        for (ApiModelBox frame : graph.getFrames()) {
+        for (CoreModelBox frame : graph.getFrames()) {
             if (frame == null) continue;
             double fx = frame.getPosX();
             double fy = frame.getPosY();
@@ -60,7 +60,7 @@ public class ClientRenderBox {
         }
     }
 
-    private static FrameAction[] headerButtons(ApiModelBox frame) {
+    private static FrameAction[] headerButtons(CoreModelBox frame) {
         if (!frame.isSharedMachineFrame()) return PLAIN_BUTTONS;
         return switch (frame.getViewMode()) {
             case FOLDED_CARD -> FOLDED_BUTTONS;
@@ -74,7 +74,7 @@ public class ClientRenderBox {
     }
 
     /** Index of the header button under the mouse, or -1. */
-    private static int hoveredButton(ApiModelBox frame, double mx, double my) {
+    private static int hoveredButton(CoreModelBox frame, double mx, double my) {
         int x = (int) frame.getPosX();
         int y = (int) frame.getPosY();
         int w = (int) frame.getWidth();
@@ -86,7 +86,7 @@ public class ClientRenderBox {
     }
 
     /** Draws the header buttons right to left; warn colours the config button red. */
-    static void drawHeaderButtons(GuiGraphics graphics, Font font, ApiModelBox frame, int x, int y, int w, int color, boolean warn, double mouseX, double mouseY) {
+    static void drawHeaderButtons(GuiGraphics graphics, Font font, CoreModelBox frame, int x, int y, int w, int color, boolean warn, double mouseX, double mouseY) {
         FrameAction[] buttons = headerButtons(frame);
         int by = y + 4;
         for (int i = 0; i < buttons.length; i++) {
@@ -123,12 +123,12 @@ public class ClientRenderBox {
     }
 
     /** Header of a folded card or panel: machine icon, title and buttons. */
-    static void renderPoolHeader(GuiGraphics graphics, Font font, ApiModelBox frame, ResourceLocation icon, String displayTitle, int x, int y, int w, int color, boolean isSelected, boolean hasWarning, double mouseX, double mouseY) {
+    static void renderPoolHeader(GuiGraphics graphics, Font font, CoreModelBox frame, ResourceLocation icon, String displayTitle, int x, int y, int w, int color, boolean isSelected, boolean hasWarning, double mouseX, double mouseY) {
         int headerCol = hasWarning
                 ? (isSelected ? 0xEE4D161A : 0xDD3D1419)
                 : ClientGui.Theme.CARD;
-        graphics.fill(x, y, x + w, y + (int) ApiModelBox.HEADER_HEIGHT, headerCol);
-        graphics.fill(x, y, x + 2, y + (int) ApiModelBox.HEADER_HEIGHT, color | 0xFF000000);
+        graphics.fill(x, y, x + w, y + (int) CoreModelBox.HEADER_HEIGHT, headerCol);
+        graphics.fill(x, y, x + 2, y + (int) CoreModelBox.HEADER_HEIGHT, color | 0xFF000000);
 
         int iconX = x + 4;
         int iconY = y + 4;
@@ -150,7 +150,7 @@ public class ClientRenderBox {
     }
 
     /** Pool frame background, border, and the corner and resize grips drawn after the content. */
-    static int renderPoolBody(GuiGraphics graphics, ApiModelBox frame, int x, int y, int w, int h, boolean isSelected, boolean hasWarning) {
+    static int renderPoolBody(GuiGraphics graphics, CoreModelBox frame, int x, int y, int w, int h, boolean isSelected, boolean hasWarning) {
         graphics.fill(x, y, x + w, y + h, hasWarning ? 0xFF2E2426 : ClientGui.Theme.PANEL);
         int borderCol = isSelected ? ClientGui.Theme.SELECTED : (hasWarning ? ClientGui.Theme.PROBLEM : ((frame.getColor() & 0x00FFFFFF) | 0x88000000));
         graphics.renderOutline(x, y, w, h, borderCol);
@@ -160,7 +160,7 @@ public class ClientRenderBox {
         return borderCol;
     }
 
-    private static void renderSingleFrame(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelBox frame, double mouseX, double mouseY, boolean isSelected) {
+    private static void renderSingleFrame(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double mouseX, double mouseY, boolean isSelected) {
         if (frame.isSharedMachineFrame()) {
             if (frame.getViewMode() == PoolView.FOLDED_CARD) {
                 renderFoldedMachineCard(graphics, font, graph, frame, mouseX, mouseY, isSelected);
@@ -185,7 +185,7 @@ public class ClientRenderBox {
         if (isSelected) {
             graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, ClientGui.Theme.alpha(ClientGui.Theme.SELECTED, 0x88));
         }
-        graphics.fill(x + 1, y + 1, x + w - 1, y + (int) ApiModelBox.HEADER_HEIGHT, rgb | 0x26000000);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + (int) CoreModelBox.HEADER_HEIGHT, rgb | 0x26000000);
 
         String title = frame.getTitle();
         if (title == null || title.isBlank()) {
@@ -231,7 +231,7 @@ public class ClientRenderBox {
         renderGripsAndHighlight(graphics, frame, x, y, w, h, color, borderCol, mouseX, mouseY);
     }
 
-    static void renderGripsAndHighlight(GuiGraphics graphics, ApiModelBox frame, int x, int y, int w, int h, int color, int borderCol, double mouseX, double mouseY) {
+    static void renderGripsAndHighlight(GuiGraphics graphics, CoreModelBox frame, int x, int y, int w, int h, int color, int borderCol, double mouseX, double mouseY) {
         drawCornerGrip(graphics, x, y, borderCol, false, false);
         drawCornerGrip(graphics, x + w, y, borderCol, true, false);
         drawCornerGrip(graphics, x, y + h, borderCol, false, true);
@@ -243,16 +243,16 @@ public class ClientRenderBox {
         }
     }
 
-    public static void renderFrameTooltips(GuiGraphics graphics, Font font, ApiModelGraph graph, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
+    public static void renderFrameTooltips(GuiGraphics graphics, Font font, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         if (graph == null) return;
-        for (ApiModelBox frame : graph.getFrames()) {
+        for (CoreModelBox frame : graph.getFrames()) {
             if (renderSingleFrameTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
                 return;
             }
         }
     }
 
-    private static boolean renderSingleFrameTooltip(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
+    private static boolean renderSingleFrameTooltip(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         if (frame.isSharedMachineFrame()) {
             if (frame.getViewMode() == PoolView.FOLDED_CARD) {
                 return renderFoldedFrameTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY);
@@ -263,7 +263,7 @@ public class ClientRenderBox {
 
         int x = (int) frame.getPosX();
         int y = (int) frame.getPosY();
-        if (canvasMouseY < y || canvasMouseY > y + (int) ApiModelBox.HEADER_HEIGHT || canvasMouseX < x || canvasMouseX > x + (int) frame.getWidth()) {
+        if (canvasMouseY < y || canvasMouseY > y + (int) CoreModelBox.HEADER_HEIGHT || canvasMouseX < x || canvasMouseX > x + (int) frame.getWidth()) {
             return false;
         }
         if (renderButtonTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
@@ -276,7 +276,7 @@ public class ClientRenderBox {
         return false;
     }
 
-    private static boolean renderButtonTooltip(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
+    private static boolean renderButtonTooltip(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         int i = hoveredButton(frame, canvasMouseX, canvasMouseY);
         if (i < 0) return false;
         FrameAction[] buttons = headerButtons(frame);
@@ -329,7 +329,7 @@ public class ClientRenderBox {
         return true;
     }
 
-    private static boolean renderEmbeddedFrameTooltip(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
+    private static boolean renderEmbeddedFrameTooltip(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         int x = (int) frame.getPosX();
         int y = (int) frame.getPosY();
         int w = (int) frame.getWidth();
@@ -338,7 +338,7 @@ public class ClientRenderBox {
             return false;
         }
 
-        int headerH = (int) ApiModelBox.HEADER_HEIGHT;
+        int headerH = (int) CoreModelBox.HEADER_HEIGHT;
         if (canvasMouseY <= y + headerH) {
             if (!renderButtonTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
                 renderSharedMachineBreakdownTooltip(graphics, font, graph, frame, mouseX, mouseY);
@@ -366,7 +366,7 @@ public class ClientRenderBox {
 
         var portHit = ClientRenderPanel.findHoveredEmbeddedPort(graph, canvasMouseX, canvasMouseY);
         if (portHit != null) {
-            ApiModelRecipe.Stack is = portHit.stack();
+            CoreModelRecipe.Stack is = portHit.stack();
             double rate = portHit.isInput()
                     ? portHit.subNode().getInputSlotRate(portHit.portIndex(), true)
                     : portHit.subNode().getOutputSlotRate(portHit.portIndex(), true);
@@ -375,7 +375,7 @@ public class ClientRenderBox {
             return true;
         }
 
-        for (ApiModelNode sub : frame.getSubNodes(graph)) {
+        for (CoreModelNode sub : frame.getSubNodes(graph)) {
             if (sub == null || sub.isReroute() || sub.isOperational(graph)) continue;
             if (canvasMouseX < sub.getPosX() || canvasMouseX > sub.getPosX() + sub.getCardWidth()) continue;
             if (canvasMouseY < sub.getPosY() || canvasMouseY > sub.getPosY() + sub.getCardHeight()) continue;
@@ -405,7 +405,7 @@ public class ClientRenderBox {
         lines.add(Component.literal("§e⚡ ").append(Component.translatable("gui.gtcalcboard.tooltip.multiblock_energy_hatch_hint")));
     }
 
-    private static void renderSharedMachineBreakdownTooltip(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelBox frame, int mouseX, int mouseY) {
+    private static void renderSharedMachineBreakdownTooltip(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.literal("§b↔ " + frame.getTitle() + " §7(").append(Component.translatable("gui.gtcalcboard.frame.shared_machine_tag")).append(Component.literal("§7)")));
 
@@ -418,10 +418,10 @@ public class ClientRenderBox {
                 String.format(Locale.ROOT, "%.1f%%", frame.computeTotalMachineDuty(graph) * 100.0),
                 String.valueOf(frame.computeRequiredMachines(graph))));
 
-        List<ApiModelNode> enclosed = frame.getEnclosedNodes(graph);
+        List<CoreModelNode> enclosed = frame.getEnclosedNodes(graph);
         if (!enclosed.isEmpty()) {
             lines.add(Component.translatable("gui.gtcalcboard.frame.breakdown_header"));
-            for (ApiModelNode n : enclosed) {
+            for (CoreModelNode n : enclosed) {
                 if (n == null || n.isReroute()) continue;
                 String nodeName = n.getName() != null && !n.getName().isBlank() ? n.getName() : n.getMachineDisplayName();
                 String tierTag = n.getTargetTier() != null ? " §8[" + n.getTargetTier().name() + "]" : "";
@@ -492,7 +492,7 @@ public class ClientRenderBox {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
-    public static ResizeDirection getResizeDirection(ApiModelBox frame, double mouseX, double mouseY) {
+    public static ResizeDirection getResizeDirection(CoreModelBox frame, double mouseX, double mouseY) {
         if (frame == null || frame.isFolded()) return ResizeDirection.NONE;
 
         double x = frame.getPosX();
@@ -506,7 +506,7 @@ public class ClientRenderBox {
         }
 
         // Header buttons take precedence over top-right resizing
-        if (mouseY >= y && mouseY <= y + ApiModelBox.HEADER_HEIGHT && mouseX >= x && mouseX <= x + w) {
+        if (mouseY >= y && mouseY <= y + CoreModelBox.HEADER_HEIGHT && mouseX >= x && mouseX <= x + w) {
             double btnY = y + 4;
             double rightEdge = x + w - 5;
             int btnCount = headerButtons(frame).length;
@@ -533,12 +533,12 @@ public class ClientRenderBox {
         return ResizeDirection.NONE;
     }
 
-    public static FrameAction getClickedAction(ApiModelBox frame, double mouseX, double mouseY) {
+    public static FrameAction getClickedAction(CoreModelBox frame, double mouseX, double mouseY) {
         if (frame == null) return FrameAction.NONE;
 
         int x = (int) frame.getPosX();
         int y = (int) frame.getPosY();
-        if (mouseY >= y && mouseY <= y + (int) ApiModelBox.HEADER_HEIGHT && mouseX >= x && mouseX <= x + (int) frame.getWidth()) {
+        if (mouseY >= y && mouseY <= y + (int) CoreModelBox.HEADER_HEIGHT && mouseX >= x && mouseX <= x + (int) frame.getWidth()) {
             int i = hoveredButton(frame, mouseX, mouseY);
             if (i >= 0) return headerButtons(frame)[i];
             // Folded cards and panels have no resize edge under their header.
@@ -551,8 +551,8 @@ public class ClientRenderBox {
         return FrameAction.NONE;
     }
 
-    private static void renderFoldedMachineCard(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelBox frame, double mouseX, double mouseY, boolean isSelected) {
-        int targetW = (int) Math.max(frame.getWidth(), ApiModelBox.MIN_SHARED_FRAME_WIDTH);
+    private static void renderFoldedMachineCard(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double mouseX, double mouseY, boolean isSelected) {
+        int targetW = (int) Math.max(frame.getWidth(), CoreModelBox.MIN_SHARED_FRAME_WIDTH);
         if (!ClientRender.ExportScope.isActive() && frame.getWidth() < targetW) {
             frame.setWidth(targetW);
         }
@@ -561,7 +561,7 @@ public class ClientRenderBox {
         int w = (int) frame.getWidth();
         int color = frame.getColor();
 
-        ApiSolverTopology.FoldedPortSummary summary = ApiSolverTopology.aggregateFoldedPorts(graph, frame);
+        CoreSolverTopology.FoldedPortSummary summary = CoreSolverTopology.aggregateFoldedPorts(graph, frame);
         int portRows = summary.maxPortCount();
         int h = 64 + Math.max(portRows, 1) * 18 + 6;
         if (!ClientRender.ExportScope.isActive() && Math.abs(frame.getHeight() - h) > 0.5) {
@@ -571,7 +571,7 @@ public class ClientRenderBox {
         boolean hasWarning = frame.hasOperationalWarnings(graph);
         renderPoolBody(graphics, frame, x, y, w, h, isSelected, hasWarning);
 
-        List<ApiModelNode> enclosedNodes = frame.getEnclosedNodes(graph);
+        List<CoreModelNode> enclosedNodes = frame.getEnclosedNodes(graph);
         String machineName = frame.getSharedMachineName(enclosedNodes);
         if (machineName == null || machineName.isEmpty()) machineName = frame.getTitle();
         String displayTitle = (hasWarning ? "⚠ " : "") + machineName + " " + Component.translatable("gui.gtcalcboard.frame.shared_pool_suffix").getString();
@@ -591,7 +591,7 @@ public class ClientRenderBox {
         }
     }
 
-    private static void renderFoldedCountRow(GuiGraphics graphics, Font font, ApiModelGraph graph, List<ApiModelNode> enclosedNodes, ApiModelBox frame, int x, int y, int w, double mouseX, double mouseY) {
+    private static void renderFoldedCountRow(GuiGraphics graphics, Font font, CoreModelGraph graph, List<CoreModelNode> enclosedNodes, CoreModelBox frame, int x, int y, int w, double mouseX, double mouseY) {
         int ctrlY = y + 26;
         graphics.drawString(font, "Count:", x + 6, ctrlY + 3, 0xFFAAAAAA, false);
 
@@ -614,9 +614,9 @@ public class ClientRenderBox {
         graphics.drawString(font, rBadge, x + w - font.width(rBadge) - 6, ctrlY + 3, 0xFF34D399, false);
     }
 
-    private static void renderFoldedHardwareRow(GuiGraphics graphics, Font font, ApiModelGraph graph, List<ApiModelNode> enclosedNodes, ApiModelBox frame, int x, int y, int w, boolean hasWarning) {
+    private static void renderFoldedHardwareRow(GuiGraphics graphics, Font font, CoreModelGraph graph, List<CoreModelNode> enclosedNodes, CoreModelBox frame, int x, int y, int w, boolean hasWarning) {
         int hwY = y + 44;
-        ApiModelTypes.Voltage tier = frame.getSharedVoltageTier(enclosedNodes);
+        CoreModelTypes.Voltage tier = frame.getSharedVoltageTier(enclosedNodes);
 
         String tierStr = "[" + (hasWarning ? "⚠ " : "") + tier.name() + "]";
         graphics.drawString(font, tierStr, x + 6, hwY + 3, hasWarning ? 0xFFFF5555 : tier.getColor(), false);
@@ -644,7 +644,7 @@ public class ClientRenderBox {
     }
 
     /** Inputs sit on the left and outputs on the right, swapped when the card is flipped. */
-    private static void renderFoldedPort(GuiGraphics graphics, Font font, ApiSolverTopology.AggregatedFoldedPort port, boolean isInput, int x, int w, int rowY, boolean flipped, double mouseX, double mouseY) {
+    private static void renderFoldedPort(GuiGraphics graphics, Font font, CoreSolverTopology.AggregatedFoldedPort port, boolean isInput, int x, int w, int rowY, boolean flipped, double mouseX, double mouseY) {
         boolean left = isInput != flipped;
         int portX = left ? x + 3 : x + w - 9;
         boolean hover = mouseY >= rowY && mouseY <= rowY + 16
@@ -673,16 +673,16 @@ public class ClientRenderBox {
         graphics.drawString(font, rateText, left ? x + 32 : x + w - 32 - font.width(rateText), rowY + 4, textCol, false);
     }
 
-    public static FoldedPortHit findHoveredFoldedPort(ApiModelGraph graph, double canvasX, double canvasY) {
+    public static FoldedPortHit findHoveredFoldedPort(CoreModelGraph graph, double canvasX, double canvasY) {
         if (graph == null) return null;
-        for (ApiModelBox frame : graph.getFrames()) {
+        for (CoreModelBox frame : graph.getFrames()) {
             if (frame == null || !frame.isSharedMachineFrame() || !frame.isFolded()) continue;
             double fx = frame.getPosX();
             double fy = frame.getPosY();
             double fw = frame.getWidth();
             if (canvasX < fx || canvasX > fx + fw || canvasY < fy || canvasY > fy + frame.getHeight()) continue;
 
-            ApiSolverTopology.FoldedPortSummary summary = ApiSolverTopology.aggregateFoldedPorts(graph, frame);
+            CoreSolverTopology.FoldedPortSummary summary = CoreSolverTopology.aggregateFoldedPorts(graph, frame);
             for (int r = 0; r < summary.maxPortCount(); r++) {
                 double rowY = fy + 64.0 + r * 18.0;
                 if (canvasY < rowY || canvasY > rowY + 16.0) continue;
@@ -694,14 +694,14 @@ public class ClientRenderBox {
         return null;
     }
 
-    private static FoldedPortHit pickFoldedPort(ApiModelBox frame, ApiSolverTopology.FoldedPortSummary summary, int r, boolean onLeft, boolean onRight) {
+    private static FoldedPortHit pickFoldedPort(CoreModelBox frame, CoreSolverTopology.FoldedPortSummary summary, int r, boolean onLeft, boolean onRight) {
         boolean flipped = frame.isFlipped();
         if (onLeft) {
-            List<ApiSolverTopology.AggregatedFoldedPort> list = flipped ? summary.outputs() : summary.inputs();
+            List<CoreSolverTopology.AggregatedFoldedPort> list = flipped ? summary.outputs() : summary.inputs();
             if (r < list.size()) return new FoldedPortHit(frame, !flipped, r, list.get(r));
         }
         if (onRight) {
-            List<ApiSolverTopology.AggregatedFoldedPort> list = flipped ? summary.inputs() : summary.outputs();
+            List<CoreSolverTopology.AggregatedFoldedPort> list = flipped ? summary.inputs() : summary.outputs();
             if (r < list.size()) return new FoldedPortHit(frame, flipped, r, list.get(r));
         }
         return null;
@@ -714,7 +714,7 @@ public class ClientRenderBox {
         graphics.drawString(font, text, bx + (bw - font.width(text)) / 2, by + (bh - 8) / 2, textCol, false);
     }
 
-    private static boolean renderFoldedFrameTooltip(GuiGraphics graphics, Font font, ApiModelGraph graph, ApiModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
+    private static boolean renderFoldedFrameTooltip(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         int x = (int) frame.getPosX();
         int y = (int) frame.getPosY();
         int w = (int) frame.getWidth();
@@ -735,7 +735,7 @@ public class ClientRenderBox {
             return true;
         }
 
-        ApiSolverTopology.FoldedPortSummary summary = ApiSolverTopology.aggregateFoldedPorts(graph, frame);
+        CoreSolverTopology.FoldedPortSummary summary = CoreSolverTopology.aggregateFoldedPorts(graph, frame);
         for (int r = 0; r < summary.maxPortCount(); r++) {
             int rowY = y + 64 + r * 18;
             if (canvasMouseY < rowY || canvasMouseY > rowY + 16) continue;

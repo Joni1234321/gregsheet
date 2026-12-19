@@ -18,15 +18,15 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private final EditBox searchBox;
 
     public static class ContextualWireTarget {
-        public final ApiModelNode sourceNode;
+        public final CoreModelNode sourceNode;
         public final int sourcePortIdx;
         public final boolean sourceIsInput;
-        public final ApiModelRecipe.Stack sourceStack;
+        public final CoreModelRecipe.Stack sourceStack;
         public final double canvasX;
         public final double canvasY;
         public final boolean shiftAutoRatio;
 
-        public ContextualWireTarget(ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftAutoRatio) {
+        public ContextualWireTarget(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftAutoRatio) {
             this.sourceNode = sourceNode;
             this.sourcePortIdx = sourcePortIdx;
             this.sourceIsInput = sourceIsInput;
@@ -39,7 +39,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     private final ClientSearch.Query queryEngine = new ClientSearch.Query();
     private boolean showFavoritesOnly = false;
-    private final List<ApiModelRecipe.Searchable> filteredRecipes = new ArrayList<>();
+    private final List<CoreModelRecipe.Searchable> filteredRecipes = new ArrayList<>();
     private final ClientSearchFilter filterDialog = new ClientSearchFilter();
     private int scrollOffset = 0;
     private boolean visible = false;
@@ -47,9 +47,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private double targetSpawnCanvasX = 0;
     private double targetSpawnCanvasY = 0;
     private ContextualWireTarget contextualWireTarget = null;
-    private ApiModelNode switchTargetNode = null;
-    private ApiModelBox targetSharedFrame = null;
-    private ApiModelRecipe.Searchable stickyHoverRecipe = null;
+    private CoreModelNode switchTargetNode = null;
+    private CoreModelBox targetSharedFrame = null;
+    private CoreModelRecipe.Searchable stickyHoverRecipe = null;
     private int stickyHoverRowY = 0;
     private int lastMouseX = 0;
     private int lastMouseY = 0;
@@ -153,7 +153,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         ClientSearch.Cache.ensureGlobalRecipesCachedAsync(onComplete);
     }
 
-    public void openForContextualWire(ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftAutoRatio) {
+    public void openForContextualWire(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftAutoRatio) {
         this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, canvasX, canvasY, shiftAutoRatio);
         CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).",
                 sourceStack != null ? sourceStack.getDisplayName() : "null", sourceIsInput);
@@ -173,7 +173,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         show("");
     }
 
-    public void openForSwitch(ApiModelNode targetNode) {
+    public void openForSwitch(CoreModelNode targetNode) {
         if (targetNode == null) return;
         this.switchTargetNode = targetNode;
         this.contextualWireTarget = null;
@@ -191,11 +191,11 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return visible;
     }
 
-    public void openForSharedFrame(ApiModelBox frame) {
+    public void openForSharedFrame(CoreModelBox frame) {
         openForSharedFrame(frame, null, -1, false, null, false);
     }
 
-    public void openForSharedFrame(ApiModelBox frame, ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
+    public void openForSharedFrame(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
         if (frame == null) return;
         this.targetSharedFrame = frame;
         this.contextualWireTarget = sourceNode != null && sourcePortIdx >= 0
@@ -204,7 +204,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         this.hasTargetSpawnPos = false;
 
         String prefill = "";
-        ApiModelGraph graph = parent.getGraph();
+        CoreModelGraph graph = parent.getGraph();
         ResourceLocation icon = frame.getSharedMachineIcon(graph);
         ResourceLocation catId = icon == null ? frame.getSharedRecipeCategoryId(graph) : null;
         if (icon != null) {
@@ -251,7 +251,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     private void updateSearchResultsSynchronously(String query) {
-        List<ApiModelRecipe.Searchable> results = queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly);
+        List<CoreModelRecipe.Searchable> results = queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly);
         filteredRecipes.clear();
         filteredRecipes.addAll(results);
     }
@@ -372,7 +372,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         for (int i = 0; i < l.visibleRows() && scrollOffset + i < filteredRecipes.size(); i++) {
             int rowY = listY + i * ROW_HEIGHT;
             if (!hit(mouseX, mouseY, listX, rowY, listW, ROW_HEIGHT)) continue;
-            ApiModelRecipe.Searchable sr = filteredRecipes.get(scrollOffset + i);
+            CoreModelRecipe.Searchable sr = filteredRecipes.get(scrollOffset + i);
             int favStarX = listX + listW - ROW_BTN_W - 6 - 20;
             if ((button == 0 && hit(mouseX, mouseY, favStarX, rowY + 7, 16, 18)) || button == 1) {
                 return toggleFavorite(sr);
@@ -382,7 +382,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return true;
     }
 
-    private boolean toggleFavorite(ApiModelRecipe.Searchable sr) {
+    private boolean toggleFavorite(CoreModelRecipe.Searchable sr) {
         if (sr.recipe() == null) return false;
         ClientSearch.Cache.toggleFavoriteRecipe(sr.recipe());
         updateSearchResultsSynchronously(searchBox.getValue());
@@ -390,9 +390,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return true;
     }
 
-    private boolean handleRowLeftClick(ApiModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
+    private boolean handleRowLeftClick(CoreModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
         if (switchTargetNode != null) {
-            ApiModelNode template = Integration.getActiveAdapter().convertToNode(sr.recipe());
+            CoreModelNode template = Viewer.getActiveAdapter().convertToNode(sr.recipe());
             if (template != null) {
                 parent.switchNodeRecipe(switchTargetNode, template);
                 click(1.1F);
@@ -408,13 +408,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return true;
     }
 
-    private void addRecipeToSharedFrame(ApiModelRecipe.Searchable sr) {
-        ApiModelNode template = Integration.getActiveAdapter().convertToNode(sr.recipe());
-        ApiModelGraph graph = parent.getGraph();
+    private void addRecipeToSharedFrame(CoreModelRecipe.Searchable sr) {
+        CoreModelNode template = Viewer.getActiveAdapter().convertToNode(sr.recipe());
+        CoreModelGraph graph = parent.getGraph();
         if (template != null && graph != null) {
             graph.addNode(template);
             targetSharedFrame.addRecipeInline(template, graph);
-            parent.recordCommand(new ApiHistoryCommands.AddRecipeToSharedFrame(targetSharedFrame.getId(), template, template.getMachineCount(), "Add Recipe to Shared Frame"));
+            parent.recordCommand(new CoreHistoryCommands.AddRecipeToSharedFrame(targetSharedFrame.getId(), template, template.getMachineCount(), "Add Recipe to Shared Frame"));
             if (contextualWireTarget != null) {
                 Spawner.linkContextualWire(parent, contextualWireTarget, template);
                 contextualWireTarget = null;
@@ -427,11 +427,11 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         hide();
     }
 
-    private void addRecipeAt(ApiModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
+    private void addRecipeAt(CoreModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
         ContextualWireTarget target = contextualWireTarget;
         double spawnX, spawnY;
         if (target != null) {
-            spawnX = target.sourceIsInput ? target.canvasX - ApiModelNode.DEFAULT_CARD_WIDTH : target.canvasX;
+            spawnX = target.sourceIsInput ? target.canvasX - CoreModelNode.DEFAULT_CARD_WIDTH : target.canvasX;
             spawnY = target.canvasY - 30;
         } else if (hasTargetSpawnPos) {
             spawnX = targetSpawnCanvasX - 80;
@@ -442,12 +442,12 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             spawnY = center[1];
         }
 
-        ApiModelRecipe.CompoundBuilder.CompoundCluster cluster = ApiUtil.ModCompat.isEmiLoaded()
-                ? IntegrationEmi.StepDetector.tryDetectAndBuild(sr.recipe(), null, spawnX, spawnY) : null;
+        CoreModelRecipe.CompoundBuilder.CompoundCluster cluster = CoreUtil.ModCompat.isEmiLoaded()
+                ? ViewerEmi.StepDetector.tryDetectAndBuild(sr.recipe(), null, spawnX, spawnY) : null;
         if (cluster != null && !cluster.nodes().isEmpty()) {
             cluster.nodes().forEach(parent::addNode);
             if (cluster.frame() != null) parent.getGraph().addFrame(cluster.frame());
-            for (ApiModelGraph.ConnectionEdge edge : cluster.internalEdges()) {
+            for (CoreModelGraph.ConnectionEdge edge : cluster.internalEdges()) {
                 parent.getGraph().addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex());
             }
             if (target != null) {
@@ -458,9 +458,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             return;
         }
 
-        ApiModelNode node = Spawner.convertRecipeToNode(sr.recipe());
+        CoreModelNode node = Spawner.convertRecipeToNode(sr.recipe());
         if (node == null) {
-            CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to ApiModelNode: {}", sr.displayName());
+            CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName());
             hide();
             return;
         }
@@ -474,7 +474,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         hide();
     }
 
-    private void linkAndRebuild(ContextualWireTarget target, ApiModelNode node) {
+    private void linkAndRebuild(ContextualWireTarget target, CoreModelNode node) {
         Spawner.linkContextualWire(parent, target, node);
         contextualWireTarget = null;
         parent.rebuildWidgets();
@@ -512,7 +512,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if ((keyCode == GLFW.GLFW_KEY_R || keyCode == GLFW.GLFW_KEY_U) && stickyHoverRecipe != null) {
             Layout l = Layout.of(parent.width, parent.height);
             var hoveredIngredient = ClientSearchPreview.getHoveredIngredient(stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height);
-            if (hoveredIngredient != null && Integration.getActiveAdapter().handleHoveredIngredientLookup(hoveredIngredient, keyCode == GLFW.GLFW_KEY_R)) {
+            if (hoveredIngredient != null && Viewer.getActiveAdapter().handleHoveredIngredientLookup(hoveredIngredient, keyCode == GLFW.GLFW_KEY_R)) {
                 return true;
             }
         }
@@ -556,15 +556,15 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private void handlePreviewCardClick(Object hoveredIngredient, int button) {
         if (hoveredIngredient == null) return;
         if (button == 0) {
-            Integration.getActiveAdapter().handleHoveredIngredientClick(hoveredIngredient, searchBox);
+            Viewer.getActiveAdapter().handleHoveredIngredientClick(hoveredIngredient, searchBox);
         } else if (button == 1) {
-            Integration.getActiveAdapter().handleHoveredIngredientLookup(hoveredIngredient, false);
+            Viewer.getActiveAdapter().handleHoveredIngredientLookup(hoveredIngredient, false);
         }
     }
 
-    private static String resolveGenerationInfo(ApiModelRecipe.Searchable sr) {
+    private static String resolveGenerationInfo(CoreModelRecipe.Searchable sr) {
         Object recipe = sr.recipe() instanceof Supplier<?> supp ? supp.get() : sr.recipe();
-        if (recipe instanceof ApiModelNode rn && rn.isGenerator()) {
+        if (recipe instanceof CoreModelNode rn && rn.isGenerator()) {
             String unit = rn.getEnergyType() != null ? rn.getEnergyType().getUnitLabel() : "EU";
             return "§a(+" + ClientGuiFormat.formatRate(rn.getBaseEUt(), false) + " " + unit + ")";
         }
@@ -754,11 +754,11 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private void renderRecipeRows(GuiGraphics graphics, Font font, Layout l, int mouseX, int mouseY) {
         int listX = l.listX(), listW = l.listW(), visibleRows = l.visibleRows();
         boolean mouseOverScrollBar = filteredRecipes.size() > visibleRows && mouseX >= listX + listW - 8;
-        ApiModelRecipe.Searchable newlyHovered = null;
+        CoreModelRecipe.Searchable newlyHovered = null;
         int newlyHoveredRowY = 0;
 
         for (int i = 0; i < visibleRows && scrollOffset + i < filteredRecipes.size(); i++) {
-            ApiModelRecipe.Searchable sr = filteredRecipes.get(scrollOffset + i);
+            CoreModelRecipe.Searchable sr = filteredRecipes.get(scrollOffset + i);
             int rowY = l.listY() + i * ROW_HEIGHT;
             boolean rowHover = !isDraggingScrollBar && !mouseOverScrollBar && hit(mouseX, mouseY, listX, rowY, listW, ROW_HEIGHT);
             if (rowHover) {
@@ -774,13 +774,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         }
     }
 
-    private void renderRow(GuiGraphics graphics, Font font, ApiModelRecipe.Searchable sr, int rowIdx, int listX, int rowY, int listW, boolean rowHover, int mouseX, int mouseY) {
+    private void renderRow(GuiGraphics graphics, Font font, CoreModelRecipe.Searchable sr, int rowIdx, int listX, int rowY, int listW, boolean rowHover, int mouseX, int mouseY) {
         int btnX = listX + listW - ROW_BTN_W - 6;
         int btnY = rowY + 7;
         int btnH = 18;
         ContextualWireTarget target = contextualWireTarget;
 
-        boolean isDefault = ApiUtil.ModCompat.isEmiLoaded() && IntegrationEmi.Search.isDefaultRecipe(sr.recipe(), target != null,
+        boolean isDefault = CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(sr.recipe(), target != null,
                 queryEngine.getCurrentContextualDefaultRecipeId(), !searchBox.getValue().trim().isEmpty(), searchBox.getValue().trim());
 
         // Background
@@ -797,7 +797,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                 hasStack ? target.sourceStack.getId() : null, hasStack ? target.sourceStack.getDisplayName() : null);
         ResourceLocation matchedId = matched != null ? matched.id() : null;
         String matchedName = matched != null ? matched.name() : null;
-        int iconW = Integration.getActiveAdapter().renderRowIcon(graphics, font, sr.recipe(), listX, rowY, matchedId, matchedName);
+        int iconW = Viewer.getActiveAdapter().renderRowIcon(graphics, font, sr.recipe(), listX, rowY, matchedId, matchedName);
 
         // Text: name on the first line; category plus power or the matched output on the second
         String rName = sr.displayName();
@@ -881,18 +881,18 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         private Spawner() {}
 
         /** Wires the new node to the slot the search was started from, with Balance when Shift was held. */
-        public static void linkContextualWire(ClientGuiScreen parent, ContextualWireTarget target, ApiModelNode node) {
-            ApiModelNode sourceNode = target.sourceNode;
+        public static void linkContextualWire(ClientGuiScreen parent, ContextualWireTarget target, CoreModelNode node) {
+            CoreModelNode sourceNode = target.sourceNode;
             boolean forward = !target.sourceIsInput; // from the source's output into the new node
             int idx = forward ? findMatchedInputIndex(node, target.sourceStack) : findMatchedOutputIndex(node, target.sourceStack);
             if (idx < 0) return;
 
-            ApiModelGraph graph = parent.getGraph();
+            CoreModelGraph graph = parent.getGraph();
             String fromId = forward ? sourceNode.getId() : node.getId();
             int fromIdx = forward ? target.sourcePortIdx : idx;
             String toId = forward ? node.getId() : sourceNode.getId();
             int toIdx = forward ? idx : target.sourcePortIdx;
-            ApiModelGraph.ConnectionEdge newEdge = new ApiModelGraph.ConnectionEdge(fromId, fromIdx, toId, toIdx);
+            CoreModelGraph.ConnectionEdge newEdge = new CoreModelGraph.ConnectionEdge(fromId, fromIdx, toId, toIdx);
             graph.addConnection(fromId, fromIdx, toId, toIdx);
 
             Double oldMachineCount = null;
@@ -900,41 +900,41 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             if (target.shiftAutoRatio) {
                 oldMachineCount = node.getMachineCount();
                 double matched = forward
-                        ? ApiSolver.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx, node, idx)
-                        : ApiSolver.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx);
+                        ? CoreSolver.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx, node, idx)
+                        : CoreSolver.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx);
                 newMachineCount = matched;
                 node.setMachineCount(matched);
                 ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(
                         Component.translatable("message.gtcalcboard.shift_connect_matched", node.getName(), String.format(Locale.ROOT, "%.0f", matched))));
                 CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             } else {
-                ApiModelNode from = forward ? sourceNode : node;
-                ApiModelNode to = forward ? node : sourceNode;
+                CoreModelNode from = forward ? sourceNode : node;
+                CoreModelNode to = forward ? node : sourceNode;
                 ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(
                         Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", from.getName(), to.getName())));
                 CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
-            parent.recordCommand(new ApiHistoryCommands.ConnectWire(newEdge, target.shiftAutoRatio ? node.getId() : null, oldMachineCount, newMachineCount));
+            parent.recordCommand(new CoreHistoryCommands.ConnectWire(newEdge, target.shiftAutoRatio ? node.getId() : null, oldMachineCount, newMachineCount));
             ClientTutorial.getInstance().onWireConnected(target.shiftAutoRatio);
         }
 
-        public static ApiModelNode convertRecipeToNode(Object recipe) {
+        public static CoreModelNode convertRecipeToNode(Object recipe) {
             if (recipe instanceof Supplier<?> supp) {
-                return supp.get() instanceof ApiModelNode rn ? rn : null;
+                return supp.get() instanceof CoreModelNode rn ? rn : null;
             }
-            if (recipe instanceof ApiModelNode rn) {
+            if (recipe instanceof CoreModelNode rn) {
                 return rn.copy();
             }
-            ApiModelNode node = Integration.getActiveAdapter().convertToNode(recipe);
-            if (node == null && recipe instanceof IntegrationJei.Wrapper<?> jrw) {
-                return IntegrationJeiConverter.convert(jrw);
+            CoreModelNode node = Viewer.getActiveAdapter().convertToNode(recipe);
+            if (node == null && recipe instanceof ViewerJei.Wrapper<?> jrw) {
+                return ViewerJeiConverter.convert(jrw);
             }
             return node;
         }
 
-        private static int findMatchedInputIndex(ApiModelNode node, ApiModelRecipe.Stack sourceStack) {
+        private static int findMatchedInputIndex(CoreModelNode node, CoreModelRecipe.Stack sourceStack) {
             for (int inIdx = 0; inIdx < node.getInputs().size(); inIdx++) {
-                ApiModelRecipe.Stack in = node.getInputs().get(inIdx);
+                CoreModelRecipe.Stack in = node.getInputs().get(inIdx);
                 if (in.equals(sourceStack) || in.matchesOrAlternative(sourceStack) || (in.isStressUnit() && sourceStack.isStressUnit())) {
                     if (!in.equals(sourceStack) && !in.isStressUnit()) {
                         in.selectAlternative(sourceStack.getId());
@@ -945,9 +945,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             return -1;
         }
 
-        private static int findMatchedOutputIndex(ApiModelNode node, ApiModelRecipe.Stack sourceStack) {
+        private static int findMatchedOutputIndex(CoreModelNode node, CoreModelRecipe.Stack sourceStack) {
             for (int outIdx = 0; outIdx < node.getOutputs().size(); outIdx++) {
-                ApiModelRecipe.Stack out = node.getOutputs().get(outIdx);
+                CoreModelRecipe.Stack out = node.getOutputs().get(outIdx);
                 if (out.equals(sourceStack) || sourceStack.matchesOrAlternative(out) || (out.isStressUnit() && sourceStack.isStressUnit())) {
                     if (!out.equals(sourceStack) && !out.isStressUnit()) {
                         sourceStack.selectAlternative(out.getId());

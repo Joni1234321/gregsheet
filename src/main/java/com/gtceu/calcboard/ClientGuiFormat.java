@@ -4,8 +4,8 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.gtceu.calcboard.ApiModelTypes.FluidUnit;
-import com.gtceu.calcboard.ApiModelTypes.RateUnit;
+import com.gtceu.calcboard.CoreModelTypes.FluidUnit;
+import com.gtceu.calcboard.CoreModelTypes.RateUnit;
 
 /**
  * Formats numbers, rates and amounts with SI prefixes, the active time unit (/t, /s, /min, /h, /d or per recipe)
@@ -24,7 +24,7 @@ public final class ClientGuiFormat {
 
     public static RateUnit getActiveTimeUnit() {
         try {
-            return ApiStorage.getInstance().getTimeUnit();
+            return CoreStorage.getInstance().getTimeUnit();
         } catch (Throwable t) {
             return activeTimeUnit;
         }
@@ -34,7 +34,7 @@ public final class ClientGuiFormat {
         if (unit == null) return;
         activeTimeUnit = unit;
         try {
-            ApiStorage.getInstance().setTimeUnit(unit);
+            CoreStorage.getInstance().setTimeUnit(unit);
         } catch (Throwable ignored) {}
         try {
             ClientPrefs.getInstance().onTimeUnitChanged(unit);
@@ -43,7 +43,7 @@ public final class ClientGuiFormat {
 
     public static FluidUnit getActiveFluidUnitMode() {
         try {
-            return ApiStorage.getInstance().getFluidUnitMode();
+            return CoreStorage.getInstance().getFluidUnitMode();
         } catch (Throwable t) {
             return activeFluidUnitMode;
         }
@@ -53,7 +53,7 @@ public final class ClientGuiFormat {
         if (mode == null) return;
         activeFluidUnitMode = mode;
         try {
-            ApiStorage.getInstance().setFluidUnitMode(mode);
+            CoreStorage.getInstance().setFluidUnitMode(mode);
         } catch (Throwable ignored) {}
         try {
             ClientPrefs.getInstance().onFluidUnitModeChanged(mode);
@@ -61,10 +61,10 @@ public final class ClientGuiFormat {
     }
 
     public static String formatCompactNumber(double val) {
-        return ApiUtil.Numbers.formatCompactNumber(val);
+        return CoreUtil.Numbers.formatCompactNumber(val);
     }
 
-    public static String formatRate(double rate, ApiModelRecipe.Stack stack) {
+    public static String formatRate(double rate, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) {
             return formatCompactNumber(rate) + " SU";
         }
@@ -157,7 +157,7 @@ public final class ClientGuiFormat {
         return "§b+" + sup + " §7-" + req + unit + " §b+";
     }
 
-    public static String formatConnectedInput(double supplied, double required, ApiModelRecipe.Stack stack, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
+    public static String formatConnectedInput(double supplied, double required, CoreModelRecipe.Stack stack, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
         if (stack != null && stack.isStressUnit()) {
             return connectedInputText(formatCompactNumber(supplied), formatCompactNumber(required), " SU", isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
         }
@@ -169,7 +169,7 @@ public final class ClientGuiFormat {
         return connectedInputText(s[0], s[1], s[2], isDeficit, isBuffered, isThrottled, isSteadyRecirculating);
     }
 
-    public static String formatConnectedOutput(double produced, double demanded, ApiModelRecipe.Stack stack, boolean isDeficit) {
+    public static String formatConnectedOutput(double produced, double demanded, CoreModelRecipe.Stack stack, boolean isDeficit) {
         if (stack != null && stack.isStressUnit()) {
             String prodStr = formatCompactNumber(produced);
             String demStr = formatCompactNumber(demanded);
@@ -187,7 +187,7 @@ public final class ClientGuiFormat {
                 : "§a+" + s[0] + " §7-" + s[1] + s[2] + " §b+";
     }
 
-    public static String formatRecipeBatchAmount(double rawAmount, ApiModelRecipe.Stack stack) {
+    public static String formatRecipeBatchAmount(double rawAmount, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) {
             return formatCompactNumber(rawAmount) + " SU";
         }
@@ -217,7 +217,7 @@ public final class ClientGuiFormat {
         return formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), " mB", "");
     }
 
-    public static String formatBatchConnectedInput(double suppliedBatch, double reqBatch, ApiModelRecipe.Stack stack, boolean isDeficit, boolean isSteadyRecirculating) {
+    public static String formatBatchConnectedInput(double suppliedBatch, double reqBatch, CoreModelRecipe.Stack stack, boolean isDeficit, boolean isSteadyRecirculating) {
         String supStr = formatRecipeBatchAmount(suppliedBatch, stack);
         String reqStr = formatRecipeBatchAmount(reqBatch, stack);
         if (isSteadyRecirculating) {
@@ -228,7 +228,7 @@ public final class ClientGuiFormat {
         return "§b+" + supStr + " §7-" + reqStr + " §b+";
     }
 
-    public static String formatBatchConnectedOutput(double prodBatch, double demBatch, ApiModelRecipe.Stack stack, boolean isDeficit) {
+    public static String formatBatchConnectedOutput(double prodBatch, double demBatch, CoreModelRecipe.Stack stack, boolean isDeficit) {
         String prodStr = formatRecipeBatchAmount(prodBatch, stack);
         String demStr = formatRecipeBatchAmount(demBatch, stack);
         return isDeficit
@@ -242,10 +242,10 @@ public final class ClientGuiFormat {
     }
 
     public static String formatEUt(double eut) {
-        return ApiUtil.Numbers.formatEUt(eut);
+        return CoreUtil.Numbers.formatEUt(eut);
     }
 
-    public static String formatExactRate(double rate, ApiModelRecipe.Stack stack) {
+    public static String formatExactRate(double rate, CoreModelRecipe.Stack stack) {
         if (stack != null && stack.isStressUnit()) {
             return formatExactStress(rate);
         }

@@ -12,37 +12,37 @@ public class ClosedLoopRecirculationTest {
     @Test
     @DisplayName("RFC-022: Bayer process closed-loop recirculation sustains 100% efficiency without death spiral")
     public void testBayerProcessClosedLoopWaterRecirculation() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
         // 1. Mixer: Consumes Bauxite 1.0/s and Water 40 mB/s, Produces Slurry 40 mB/s (1 sec recipe)
-        ApiModelNode mixer = ApiModelNode.create("Mixer", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        mixer.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:bauxite_ore"), "Bauxite", 1.0, 1.0));
-        mixer.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 40.0, 1.0));
-        mixer.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
+        CoreModelNode mixer = CoreModelNode.create("Mixer", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        mixer.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:bauxite_ore"), "Bauxite", 1.0, 1.0));
+        mixer.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 40.0, 1.0));
+        mixer.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
         mixer.setMachineCount(1.0);
         graph.addNode(mixer);
 
         // 2. Fluid Heater: Consumes Water 4 mB/s, Produces Steam 4 mB/s (1 sec recipe)
-        ApiModelNode heater = ApiModelNode.create("Fluid Heater", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        heater.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 4.0, 1.0));
-        heater.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 4.0, 1.0));
+        CoreModelNode heater = CoreModelNode.create("Fluid Heater", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        heater.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 4.0, 1.0));
+        heater.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 4.0, 1.0));
         heater.setMachineCount(1.0);
         graph.addNode(heater);
 
         // 3. Cracker: Consumes Slurry 40 mB/s and Steam 4 mB/s, Produces Cracked Slurry 40 mB/s (1 sec recipe)
-        ApiModelNode cracker = ApiModelNode.create("Cracker", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        cracker.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:lv_energy_hatch", "LV Energy Hatch", "", ResourceLocation.tryParse("gtceu:lv_energy_hatch"), ApiModelTypes.Voltage.LV, 1, false, false, false));
-        cracker.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
-        cracker.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 4.0, 1.0));
-        cracker.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:cracked_slurry"), "Cracked Slurry", 40.0, 1.0));
+        CoreModelNode cracker = CoreModelNode.create("Cracker", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        cracker.addAddon(new com.gtceu.calcboard.CompatGregtechAddons.EnergyHatch("gtceu:lv_energy_hatch", "LV Energy Hatch", "", ResourceLocation.tryParse("gtceu:lv_energy_hatch"), CoreModelTypes.Voltage.LV, 1, false, false, false));
+        cracker.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
+        cracker.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 4.0, 1.0));
+        cracker.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:cracked_slurry"), "Cracked Slurry", 40.0, 1.0));
         cracker.setMachineCount(1.0);
         graph.addNode(cracker);
 
         // 4. Centrifuge: Consumes Cracked Slurry 40 mB/s, Produces Alumina 1.0/s and Water 100 mB/s (1 sec recipe)
-        ApiModelNode centrifuge = ApiModelNode.create("Centrifuge", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        centrifuge.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:cracked_slurry"), "Cracked Slurry", 40.0, 1.0));
-        centrifuge.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:alumina"), "Alumina", 1.0, 1.0));
-        centrifuge.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 100.0, 1.0));
+        CoreModelNode centrifuge = CoreModelNode.create("Centrifuge", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        centrifuge.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:cracked_slurry"), "Cracked Slurry", 40.0, 1.0));
+        centrifuge.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:alumina"), "Alumina", 1.0, 1.0));
+        centrifuge.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 100.0, 1.0));
         centrifuge.setMachineCount(1.0);
         graph.addNode(centrifuge);
 
@@ -62,12 +62,12 @@ public class ClosedLoopRecirculationTest {
         Assertions.assertEquals(1.0, effMap.get(cracker.getId()), 0.001);
         Assertions.assertEquals(1.0, effMap.get(centrifuge.getId()), 0.001);
 
-        ApiSolver.PortFlowStats mixerWaterIn = graph.getInputPortStats(mixer, 1);
+        CoreSolver.PortFlowStats mixerWaterIn = graph.getInputPortStats(mixer, 1);
         Assertions.assertTrue(mixerWaterIn.isConnected());
         Assertions.assertFalse(mixerWaterIn.isInputDeficit());
         Assertions.assertTrue(mixerWaterIn.connectedRate() >= 40.0 - 0.001);
 
-        ApiSolver.PortFlowStats heaterWaterIn = graph.getInputPortStats(heater, 0);
+        CoreSolver.PortFlowStats heaterWaterIn = graph.getInputPortStats(heater, 0);
         Assertions.assertTrue(heaterWaterIn.isConnected());
         Assertions.assertFalse(heaterWaterIn.isInputDeficit());
         Assertions.assertTrue(heaterWaterIn.connectedRate() >= 4.0 - 0.001);
@@ -76,20 +76,20 @@ public class ClosedLoopRecirculationTest {
     @Test
     @DisplayName("RFC-022: Multi-branch demand-filling greedy allocation satisfies consumer demands")
     public void testGreedyDemandFillingAllocation() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
-        ApiModelNode supplier = ApiModelNode.create("Supplier", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        supplier.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 100.0, 1.0));
+        CoreModelNode supplier = CoreModelNode.create("Supplier", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        supplier.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 100.0, 1.0));
         supplier.setMachineCount(1.0);
         graph.addNode(supplier);
 
-        ApiModelNode consumerSmall = ApiModelNode.create("Consumer Small", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        consumerSmall.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 4.0, 1.0));
+        CoreModelNode consumerSmall = CoreModelNode.create("Consumer Small", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        consumerSmall.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 4.0, 1.0));
         consumerSmall.setMachineCount(1.0);
         graph.addNode(consumerSmall);
 
-        ApiModelNode consumerLarge = ApiModelNode.create("Consumer Large", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        consumerLarge.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 40.0, 1.0));
+        CoreModelNode consumerLarge = CoreModelNode.create("Consumer Large", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        consumerLarge.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 40.0, 1.0));
         consumerLarge.setMachineCount(1.0);
         graph.addNode(consumerLarge);
 
@@ -98,8 +98,8 @@ public class ClosedLoopRecirculationTest {
 
         graph.computeSummary();
 
-        ApiSolver.PortFlowStats smallStats = graph.getInputPortStats(consumerSmall, 0);
-        ApiSolver.PortFlowStats largeStats = graph.getInputPortStats(consumerLarge, 0);
+        CoreSolver.PortFlowStats smallStats = graph.getInputPortStats(consumerSmall, 0);
+        CoreSolver.PortFlowStats largeStats = graph.getInputPortStats(consumerLarge, 0);
 
         Assertions.assertTrue(smallStats.connectedRate() >= 4.0 - 0.001);
         Assertions.assertTrue(largeStats.connectedRate() >= 40.0 - 0.001);
@@ -110,7 +110,7 @@ public class ClosedLoopRecirculationTest {
     @Test
     @DisplayName("RFC-022: Effective deficit evaluation accurately differentiates throttled vs deficit")
     public void testEffectiveDeficitEvaluation() {
-        ApiSolver.PortFlowStats stats = new ApiSolver.PortFlowStats(
+        CoreSolver.PortFlowStats stats = new CoreSolver.PortFlowStats(
                 0.48,   // nominal required
                 0.019,  // connected supply
                 1,      // connection count
@@ -129,23 +129,23 @@ public class ClosedLoopRecirculationTest {
     @Test
     @DisplayName("RFC-022: Closed-loop throttles proportionally when external feed is constrained")
     public void testClosedLoopExternalFeedThrottling() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
-        ApiModelNode oreSupplier = ApiModelNode.create("Ore Supplier", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        oreSupplier.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:bauxite_ore"), "Bauxite", 0.5, 1.0)); // 50% feed
+        CoreModelNode oreSupplier = CoreModelNode.create("Ore Supplier", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        oreSupplier.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:bauxite_ore"), "Bauxite", 0.5, 1.0)); // 50% feed
         oreSupplier.setMachineCount(1.0);
         graph.addNode(oreSupplier);
 
-        ApiModelNode mixer = ApiModelNode.create("Mixer", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        mixer.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:bauxite_ore"), "Bauxite", 1.0, 1.0));
-        mixer.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 40.0, 1.0));
-        mixer.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
+        CoreModelNode mixer = CoreModelNode.create("Mixer", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        mixer.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:bauxite_ore"), "Bauxite", 1.0, 1.0));
+        mixer.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 40.0, 1.0));
+        mixer.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
         mixer.setMachineCount(1.0);
         graph.addNode(mixer);
 
-        ApiModelNode centrifuge = ApiModelNode.create("Centrifuge", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        centrifuge.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
-        centrifuge.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 100.0, 1.0));
+        CoreModelNode centrifuge = CoreModelNode.create("Centrifuge", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        centrifuge.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bauxite_slurry"), "Bauxite Slurry", 40.0, 1.0));
+        centrifuge.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 100.0, 1.0));
         centrifuge.setMachineCount(1.0);
         graph.addNode(centrifuge);
 
@@ -162,24 +162,24 @@ public class ClosedLoopRecirculationTest {
     @Test
     @DisplayName("Regression: Single-input bottleneck deficit must be identified as isInputDeficit, not throttled or surplus")
     public void testSinglePortBottleneckDeficitEvaluation() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
         // Supplier: produces 40.0/s
-        ApiModelNode supplier = ApiModelNode.create("Supplier", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        supplier.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 40.0, 1.0));
+        CoreModelNode supplier = CoreModelNode.create("Supplier", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        supplier.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 40.0, 1.0));
         supplier.setMachineCount(1.0);
         graph.addNode(supplier);
 
         // Consumer: demands 80.0/s
-        ApiModelNode consumer = ApiModelNode.create("Consumer", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        consumer.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 80.0, 1.0));
+        CoreModelNode consumer = CoreModelNode.create("Consumer", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        consumer.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 80.0, 1.0));
         consumer.setMachineCount(1.0);
         graph.addNode(consumer);
 
         graph.addConnection(supplier.getId(), 0, consumer.getId(), 0);
         graph.computeSummary();
 
-        ApiSolver.PortFlowStats stats = graph.getInputPortStats(consumer, 0);
+        CoreSolver.PortFlowStats stats = graph.getInputPortStats(consumer, 0);
         Assertions.assertTrue(stats.isConnected());
         Assertions.assertEquals(80.0, stats.requiredOrProducedRate(), 0.001);
         Assertions.assertEquals(40.0, stats.connectedRate(), 0.001);
@@ -195,20 +195,20 @@ public class ClosedLoopRecirculationTest {
     @Test
     @DisplayName("Regression: Junction buffer node correctly detects buffer and evaluates deficit")
     public void testJunctionBufferPortStats() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
-        ApiModelNode supplier = ApiModelNode.create("Supplier", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        supplier.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 40.0, 1.0));
+        CoreModelNode supplier = CoreModelNode.create("Supplier", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        supplier.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 40.0, 1.0));
         supplier.setMachineCount(1.0);
         graph.addNode(supplier);
 
-        ApiModelNode junction = ApiModelNode.createReroute(0, 0);
+        CoreModelNode junction = CoreModelNode.createReroute(0, 0);
         junction.setJunctionBuffer(true);
         junction.setJunctionBufferSize(232.0);
         graph.addNode(junction);
 
-        ApiModelNode consumer = ApiModelNode.create("Consumer", 20.0, 30.0, ApiModelTypes.Voltage.LV);
-        consumer.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 80.0, 1.0));
+        CoreModelNode consumer = CoreModelNode.create("Consumer", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        consumer.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:uranium_plate"), "Plate", 80.0, 1.0));
         consumer.setMachineCount(1.0);
         graph.addNode(consumer);
 
@@ -216,13 +216,13 @@ public class ClosedLoopRecirculationTest {
         graph.addConnection(junction.getId(), 0, consumer.getId(), 0);
         graph.computeSummary();
 
-        ApiModelNode bufferNode = graph.findConnectedBufferNode(consumer, 0);
+        CoreModelNode bufferNode = graph.findConnectedBufferNode(consumer, 0);
         Assertions.assertNotNull(bufferNode);
         Assertions.assertTrue(bufferNode.isJunctionBuffer());
         Assertions.assertEquals(232.0, bufferNode.getJunctionBufferSize(), 0.001);
         Assertions.assertEquals(5.80, bufferNode.getJunctionChargeDuration(graph), 0.01);
 
-        ApiSolver.PortFlowStats stats = graph.getInputPortStats(consumer, 0);
+        CoreSolver.PortFlowStats stats = graph.getInputPortStats(consumer, 0);
         Assertions.assertTrue(stats.isInputDeficit());
         Assertions.assertFalse(stats.isInputSurplus());
     }
@@ -230,53 +230,53 @@ public class ClosedLoopRecirculationTest {
     @Test
     @DisplayName("Performance: Complex multi-node closed loop evaluation executes under 2ms per cycle")
     public void testComplexMultiNodeLoopPerformance() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
-        ApiModelNode ext1 = ApiModelNode.create("Extractor 1", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        ext1.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_a"), "Fluid A", 100.0, 1.0));
+        CoreModelNode ext1 = CoreModelNode.create("Extractor 1", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        ext1.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_a"), "Fluid A", 100.0, 1.0));
         ext1.setMachineCount(1.0);
         graph.addNode(ext1);
 
-        ApiModelNode ext2 = ApiModelNode.create("Extractor 2", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        ext2.addOutput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_b"), "Fluid B", 50.0, 1.0));
+        CoreModelNode ext2 = CoreModelNode.create("Extractor 2", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        ext2.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_b"), "Fluid B", 50.0, 1.0));
         ext2.setMachineCount(1.0);
         graph.addNode(ext2);
 
-        ApiModelNode auto1 = ApiModelNode.create("Autoclave 1", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        auto1.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_a"), "Fluid A", 50.0, 1.0));
-        auto1.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_c"), "Dust C", 1.0, 1.0));
-        auto1.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:gem_d"), "Gem D", 1.0, 1.0));
+        CoreModelNode auto1 = CoreModelNode.create("Autoclave 1", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        auto1.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_a"), "Fluid A", 50.0, 1.0));
+        auto1.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_c"), "Dust C", 1.0, 1.0));
+        auto1.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:gem_d"), "Gem D", 1.0, 1.0));
         auto1.setMachineCount(2.0);
         graph.addNode(auto1);
 
-        ApiModelNode auto2 = ApiModelNode.create("Autoclave 2", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        auto2.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_b"), "Fluid B", 50.0, 1.0));
-        auto2.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:gem_d"), "Gem D", 1.0, 1.0));
-        auto2.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:plate_e"), "Plate E", 1.0, 1.0));
+        CoreModelNode auto2 = CoreModelNode.create("Autoclave 2", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        auto2.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fluid_b"), "Fluid B", 50.0, 1.0));
+        auto2.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:gem_d"), "Gem D", 1.0, 1.0));
+        auto2.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:plate_e"), "Plate E", 1.0, 1.0));
         auto2.setMachineCount(1.0);
         graph.addNode(auto2);
 
-        ApiModelNode press = ApiModelNode.create("Forming Press", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        press.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:plate_e"), "Plate E", 1.0, 1.0));
-        press.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:shaped_f"), "Shaped F", 1.0, 1.0));
+        CoreModelNode press = CoreModelNode.create("Forming Press", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        press.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:plate_e"), "Plate E", 1.0, 1.0));
+        press.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:shaped_f"), "Shaped F", 1.0, 1.0));
         press.setMachineCount(1.0);
         graph.addNode(press);
 
-        ApiModelNode comp = ApiModelNode.create("Implosion Compressor", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        comp.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:shaped_f"), "Shaped F", 1.0, 1.0));
-        comp.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:compressed_g"), "Compressed G", 1.0, 1.0));
+        CoreModelNode comp = CoreModelNode.create("Implosion Compressor", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        comp.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:shaped_f"), "Shaped F", 1.0, 1.0));
+        comp.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:compressed_g"), "Compressed G", 1.0, 1.0));
         comp.setMachineCount(1.0);
         graph.addNode(comp);
 
-        ApiModelNode hammer = ApiModelNode.create("Forge Hammer", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        hammer.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:compressed_g"), "Compressed G", 1.0, 1.0));
-        hammer.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:hammered_h"), "Hammered H", 1.0, 1.0));
+        CoreModelNode hammer = CoreModelNode.create("Forge Hammer", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        hammer.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:compressed_g"), "Compressed G", 1.0, 1.0));
+        hammer.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:hammered_h"), "Hammered H", 1.0, 1.0));
         hammer.setMachineCount(1.0);
         graph.addNode(hammer);
 
-        ApiModelNode polarizer = ApiModelNode.create("Polarizer", 20.0, 30.0, ApiModelTypes.Voltage.HV);
-        polarizer.addInput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:hammered_h"), "Hammered H", 1.0, 1.0));
-        polarizer.addOutput(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_c"), "Dust C", 1.0, 1.0));
+        CoreModelNode polarizer = CoreModelNode.create("Polarizer", 20.0, 30.0, CoreModelTypes.Voltage.HV);
+        polarizer.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:hammered_h"), "Hammered H", 1.0, 1.0));
+        polarizer.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_c"), "Dust C", 1.0, 1.0));
         polarizer.setMachineCount(1.0);
         graph.addNode(polarizer);
 

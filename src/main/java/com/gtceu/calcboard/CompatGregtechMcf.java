@@ -173,18 +173,18 @@ public final class CompatGregtechMcf {
      * Enumeration of Star Technology modular combustion and rocket module multiblock archetypes.
      */
     public enum ModuleType {
-        UCM("UCM (LuV)", CompatGregtechCombustion.START_T1_COMBUSTION, ApiModelTypes.Voltage.LuV, 1, 5,
+        UCM("UCM (LuV)", CompatGregtechCombustion.START_T1_COMBUSTION, CoreModelTypes.Voltage.LuV, 1, 5,
                 CompatGregtechCombustion.LUBRICANT, 100.0, CompatGregtechCombustion.WHITE_FUMING_NITRIC_ACID, 324.0),
-        SCM("SCM (ZPM)", CompatGregtechCombustion.START_T2_COMBUSTION, ApiModelTypes.Voltage.ZPM, 1, 6,
+        SCM("SCM (ZPM)", CompatGregtechCombustion.START_T2_COMBUSTION, CoreModelTypes.Voltage.ZPM, 1, 6,
                 CompatGregtechCombustion.LUBRICANT, 200.0, CompatGregtechCombustion.RED_FUMING_NITRIC_ACID, 432.0),
-        SRM("SRM (UV)", CompatGregtechCombustion.START_T3_ROCKET, ApiModelTypes.Voltage.UV, 2, 8,
+        SRM("SRM (UV)", CompatGregtechCombustion.START_T3_ROCKET, CoreModelTypes.Voltage.UV, 2, 8,
                 CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 200.0, CompatGregtechCombustion.DIOXYGEN_DIFLUORIDE, 756.0),
-        NRM("NRM (UEV)", CompatGregtechCombustion.START_T4_ROCKET, ApiModelTypes.Voltage.UEV, 2, 12,
+        NRM("NRM (UEV)", CompatGregtechCombustion.START_T4_ROCKET, CoreModelTypes.Voltage.UEV, 2, 12,
                 CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 400.0, CompatGregtechCombustion.FERROCENIUM_SUPEROXIDE, 864.0);
 
         private final String displayName;
         private final ResourceLocation machineId;
-        private final ApiModelTypes.Voltage tier;
+        private final CoreModelTypes.Voltage tier;
         private final int baseAmps;
         private final int boostAmps;
         private final ResourceLocation lubricantFluid;
@@ -192,7 +192,7 @@ public final class CompatGregtechMcf {
         private final ResourceLocation oxidizerFluid;
         private final double oxidizerMbPerPeriod;
 
-        ModuleType(String displayName, ResourceLocation machineId, ApiModelTypes.Voltage tier, int baseAmps, int boostAmps,
+        ModuleType(String displayName, ResourceLocation machineId, CoreModelTypes.Voltage tier, int baseAmps, int boostAmps,
                       ResourceLocation lubricantFluid, double lubricantMbPerPeriod,
                       ResourceLocation oxidizerFluid, double oxidizerMbPerPeriod) {
             this.displayName = displayName;
@@ -214,7 +214,7 @@ public final class CompatGregtechMcf {
             return machineId;
         }
 
-        public ApiModelTypes.Voltage getTier() {
+        public CoreModelTypes.Voltage getTier() {
             return tier;
         }
 
@@ -410,13 +410,13 @@ public final class CompatGregtechMcf {
             return new SlotConfig();
         }
 
-        public static SlotConfig readFromNode(ApiModelNode node) {
+        public static SlotConfig readFromNode(CoreModelNode node) {
             if (node == null) return new SlotConfig();
             String raw = node.getProperties().get(CompatGregtech.Properties.MCF_SLOTS_DATA);
             return deserialize(raw);
         }
 
-        public void saveToNode(ApiModelNode node) {
+        public void saveToNode(CoreModelNode node) {
             if (node == null) return;
             node.getProperties().set(CompatGregtech.Properties.MCF_SLOTS_DATA, serialize());
         }

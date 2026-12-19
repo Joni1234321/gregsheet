@@ -24,7 +24,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     private boolean visible = false;
 
     private final Set<String> selectedPageIds = new LinkedHashSet<>();
-    private ApiSolverSummary.GlobalSummary cachedSummary = null;
+    private CoreSolverSummary.GlobalSummary cachedSummary = null;
     private boolean dirty = true;
 
     private int filterTab = 0; // 0: All, 1: Deficits, 2: Surplus, 3: Balanced
@@ -39,7 +39,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     private final ClientGuiWidgets.ContributionPopup contributionPopup = new ClientGuiWidgets.ContributionPopup();
 
     // Tooltip tracking
-    private ApiModelRecipe.Stack hoveredStack = null;
+    private CoreModelRecipe.Stack hoveredStack = null;
     private double hoveredRate = 0.0;
     private boolean hoveredPower = false;
     private boolean hoveredMachines = false;
@@ -61,8 +61,8 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         return visible;
     }
 
-    private List<ApiStoragePages.Page> getDisplayPages() {
-        return ApiStorage.getInstance().getPages().stream().filter(p -> !p.isModuleSubPage()).toList();
+    private List<CoreStoragePages.Page> getDisplayPages() {
+        return CoreStorage.getInstance().getPages().stream().filter(p -> !p.isModuleSubPage()).toList();
     }
 
     public void open() {
@@ -117,7 +117,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
         int mouseX = context.mouseX(), mouseY = context.mouseY();
         if (dirty || cachedSummary == null) {
-            cachedSummary = ApiSolverSummary.Global.compute(getDisplayPages().stream().filter(p -> selectedPageIds.contains(p.getId())).toList());
+            cachedSummary = CoreSolverSummary.Global.compute(getDisplayPages().stream().filter(p -> selectedPageIds.contains(p.getId())).toList());
             dirty = false;
         }
 
@@ -174,7 +174,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         int machX = dialogX + dialogW - 18 - machW;
         graphics.drawString(font, machStr, machX, pY, 0xFFFFFFFF, false);
         hoveredMachines = ClientDialog.inside(mouseX, mouseY, machX, pY, machW, 12);
-        String pageCountStr = "§7(" + cachedSummary.selectedPages().size() + "/" + ApiStorage.getInstance().getPages().size() + " " + tr("global_balance.pages_selected") + ")";
+        String pageCountStr = "§7(" + cachedSummary.selectedPages().size() + "/" + CoreStorage.getInstance().getPages().size() + " " + tr("global_balance.pages_selected") + ")";
         graphics.drawString(font, pageCountStr, machX - font.width(pageCountStr) - 8, pY, 0xFFAAAAAA, false);
 
         renderSidebar(graphics, font, mouseX, mouseY);
@@ -205,14 +205,14 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         graphics.renderOutline(noneBtnX, btnY, btnW, 15, noneHover ? 0xFFFF5555 : 0xFF663535);
         graphics.drawCenteredString(font, tr("global_balance.deselect_all"), noneBtnX + btnW / 2, btnY + 4, noneHover ? 0xFFFFFFFF : 0xFFFF8888);
 
-        List<ApiStoragePages.Page> pages = getDisplayPages();
+        List<CoreStoragePages.Page> pages = getDisplayPages();
         maxPageScrollY = Math.max(0, pages.size() * PAGE_ROW_H - pageListH);
         pageScrollY = Math.max(0, Math.min(maxPageScrollY, pageScrollY));
 
         ClientGui.Scissor.enableScissor(graphics, x + 2, pageListY, x + w - 2, pageListY + pageListH);
         int curY = pageListY - (int) pageScrollY;
         for (int i = 0; i < pages.size(); i++, curY += PAGE_ROW_H) {
-            ApiStoragePages.Page page = pages.get(i);
+            CoreStoragePages.Page page = pages.get(i);
             boolean isChecked = selectedPageIds.contains(page.getId());
             boolean rowHover = mouseX >= x + 3 && mouseX <= x + w - 3 && mouseY >= curY && mouseY <= curY + PAGE_ROW_H - 1 && mouseY >= pageListY && mouseY <= pageListY + pageListH;
             int rowBg = isChecked ? (rowHover ? 0x99253A55 : 0x771E2D44) : (rowHover ? 0x66222833 : 0x44181E26);
@@ -285,7 +285,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     }
 
     /** statusType: 0 deficit, 1 surplus, 2 balanced. */
-    private record BalanceRowItem(ApiModelRecipe.Stack stack, double netRate, double producedRate, double consumedRate, int statusType) {}
+    private record BalanceRowItem(CoreModelRecipe.Stack stack, double netRate, double producedRate, double consumedRate, int statusType) {}
 
     private List<BalanceRowItem> buildDisplayRows() {
         List<BalanceRowItem> items = new ArrayList<>();
@@ -295,10 +295,10 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         return items;
     }
 
-    private void addRows(List<BalanceRowItem> items, Map<ApiModelRecipe.Stack, Double> map, int status) {
+    private void addRows(List<BalanceRowItem> items, Map<CoreModelRecipe.Stack, Double> map, int status) {
         if (filterTab != 0 && filterTab != status + 1) return;
-        for (Map.Entry<ApiModelRecipe.Stack, Double> e : map.entrySet()) {
-            ApiModelRecipe.Stack stack = e.getKey();
+        for (Map.Entry<CoreModelRecipe.Stack, Double> e : map.entrySet()) {
+            CoreModelRecipe.Stack stack = e.getKey();
             if (!searchQuery.isEmpty() && (stack == null || !stack.getDisplayName().toLowerCase().contains(searchQuery))) continue;
             if (status == 2) {
                 items.add(new BalanceRowItem(stack, 0.0, e.getValue(), e.getValue(), 2));
@@ -350,7 +350,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             tooltip.add(Component.literal("§6⚡ " + tr("global_balance.modal_title")));
             double netEUt = cachedSummary.totalGeneratedEUt() - cachedSummary.totalConsumedEUt();
             var tier = cachedSummary.highestVoltageTier();
-            if (tier == null) tier = ApiModelTypes.Voltage.LV;
+            if (tier == null) tier = CoreModelTypes.Voltage.LV;
             double amps = Math.abs(netEUt) / (double) tier.getVoltage();
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§a+Gen: §f%,.2f EU/t", cachedSummary.totalGeneratedEUt())));
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§c-Drain: §f%,.2f EU/t", cachedSummary.totalConsumedEUt())));
@@ -369,12 +369,12 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenWidth, screenHeight);
     }
 
-    private void appendRecirculationBreakdown(List<Component> tooltip, ApiModelRecipe.Stack stack) {
+    private void appendRecirculationBreakdown(List<Component> tooltip, CoreModelRecipe.Stack stack) {
         double internal = 0, total = 0;
-        for (ApiStoragePages.Page page : getDisplayPages()) {
-            ApiModelGraph graph = page.getGraph();
+        for (CoreStoragePages.Page page : getDisplayPages()) {
+            CoreModelGraph graph = page.getGraph();
             if (!selectedPageIds.contains(page.getId()) || graph == null) continue;
-            for (var meta : ApiSolverEfficiency.precomputeDampedLoopMetas(graph, null)) {
+            for (var meta : CoreSolverEfficiency.precomputeDampedLoopMetas(graph, null)) {
                 if (!meta.resource().matches(stack)) continue;
                 double sExt = meta.computeExternalSupply(graph, null, null);
                 double sSteady = meta.computeSteadyStateSupply(graph, null, null);
@@ -409,7 +409,7 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             return pagesChanged();
         }
         if (left && ClientDialog.inside(mouseX, mouseY, sidebarX, pageListY, SIDEBAR_WIDTH, pageListH)) {
-            List<ApiStoragePages.Page> pages = getDisplayPages();
+            List<CoreStoragePages.Page> pages = getDisplayPages();
             int clickedIdx = (int) ((mouseY - pageListY + pageScrollY) / PAGE_ROW_H);
             if (clickedIdx >= 0 && clickedIdx < pages.size()) {
                 String id = pages.get(clickedIdx).getId();
@@ -485,9 +485,9 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         return searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers);
     }
 
-    private static double findRate(Map<ApiModelRecipe.Stack, Double> map, ApiModelRecipe.Stack stack) {
+    private static double findRate(Map<CoreModelRecipe.Stack, Double> map, CoreModelRecipe.Stack stack) {
         if (stack == null || map == null) return 0.0;
-        for (Map.Entry<ApiModelRecipe.Stack, Double> entry : map.entrySet()) {
+        for (Map.Entry<CoreModelRecipe.Stack, Double> entry : map.entrySet()) {
             if (entry.getKey().equals(stack) || entry.getKey().matchesOrAlternative(stack) || stack.matchesOrAlternative(entry.getKey())) {
                 return entry.getValue();
             }

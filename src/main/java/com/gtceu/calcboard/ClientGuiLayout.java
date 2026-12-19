@@ -12,12 +12,12 @@ public final class ClientGuiLayout {
 
     private ClientGuiLayout() {}
 
-    public static Bounds compute(ApiModelNode node, int fontCountBoxW, boolean targetBatchEditing) {
+    public static Bounds compute(CoreModelNode node, int fontCountBoxW, boolean targetBatchEditing) {
         if (node.isReroute()) {
             return computeRerouteLayout(node, targetBatchEditing);
         }
         if (node.isBoundaryPin()) {
-            return computeBoundaryPinLayout((ApiModelPorts.BoundaryPin) node);
+            return computeBoundaryPinLayout((CoreModelPorts.BoundaryPin) node);
         }
         return computeStandardLayout(node, fontCountBoxW);
     }
@@ -39,12 +39,12 @@ public final class ClientGuiLayout {
         return b;
     }
 
-    private static Bounds computeBoundaryPinLayout(ApiModelPorts.BoundaryPin pin) {
+    private static Bounds computeBoundaryPinLayout(CoreModelPorts.BoundaryPin pin) {
         int x = (int) pin.getPosX();
         int y = (int) pin.getPosY();
         Bounds b = smallSquare(x, y, 32);
         boolean portOnRight;
-        if (pin.getDirection() == ApiModelPorts.BoundaryPin.PinDirection.INPUT) {
+        if (pin.getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT) {
             portOnRight = !pin.isFlipped();
             b.outputPorts = sidePort(false, x, y, portOnRight);
         } else {
@@ -55,7 +55,7 @@ public final class ClientGuiLayout {
         return b;
     }
 
-    private static Bounds computeRerouteLayout(ApiModelNode node, boolean targetBatchEditing) {
+    private static Bounds computeRerouteLayout(CoreModelNode node, boolean targetBatchEditing) {
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         boolean isFlipped = node.isFlipped();
@@ -81,7 +81,7 @@ public final class ClientGuiLayout {
      * The compact machine card: a name strip, input slots down the left edge and outputs down the right
      * (swapped when flipped), and the machine with its count in the middle. Small buttons show on hover.
      */
-    private static Bounds computeStandardLayout(ApiModelNode node, int fontCountBoxW) {
+    private static Bounds computeStandardLayout(CoreModelNode node, int fontCountBoxW) {
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         int cardW = node.getCardWidth();
@@ -310,7 +310,7 @@ public final class ClientGuiLayout {
 
         private SubCard() {}
 
-        public static SubCardBounds compute(ApiModelBox frame, ApiModelNode subNode) {
+        public static SubCardBounds compute(CoreModelBox frame, CoreModelNode subNode) {
             int cardX = (int) subNode.getPosX();
             int cardY = (int) subNode.getPosY();
             int cardW = subNode.getCardWidth() > 0

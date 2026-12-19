@@ -19,8 +19,8 @@ public class CompatSteamGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
-        boolean isGenOrFE = node.isGenerator() || node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE;
+    public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+        boolean isGenOrFE = node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE;
         String badge = isGenOrFE
                 ? Component.translatable("gui.gtcalcboard.dynamo_badge").getString()
                 : Component.translatable("gui.gtcalcboard.boiler_badge").getString();
@@ -38,12 +38,12 @@ public class CompatSteamGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         int ctrlY = y + 20 + 6;
         int row2Y = ctrlY + 18;
-        boolean isGenOrFE = node.isGenerator() || node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE;
+        boolean isGenOrFE = node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE;
         String badge = isGenOrFE
                 ? Component.translatable("gui.gtcalcboard.dynamo_badge").getString()
                 : Component.translatable("gui.gtcalcboard.boiler_badge").getString();
@@ -52,12 +52,12 @@ public class CompatSteamGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         int ctrlY = y + 20 + 6;
         int row2Y = ctrlY + 18;
-        boolean isGenOrFE = node.isGenerator() || node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE;
+        boolean isGenOrFE = node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE;
         String badge = isGenOrFE
                 ? Component.translatable("gui.gtcalcboard.dynamo_badge").getString()
                 : Component.translatable("gui.gtcalcboard.boiler_badge").getString();
@@ -67,7 +67,7 @@ public class CompatSteamGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+    public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
         if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
             if (CompatSteam.Recipes.isDynamoToBoilerConvertible(node)) {
                 widget.commitCountEdit();
@@ -92,7 +92,7 @@ public class CompatSteamGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node,
+    public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                    net.minecraft.client.gui.components.EditBox parallelBox, com.gtceu.calcboard.ClientGuiScreen parent) {
         if (!node.isMultiblock()) {
@@ -126,7 +126,7 @@ public class CompatSteamGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleDialogHeaderClick(com.gtceu.calcboard.ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderClick(com.gtceu.calcboard.ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                            double mouseX, double mouseY, int button, net.minecraft.client.gui.components.EditBox parallelBox, com.gtceu.calcboard.ClientGuiScreen parent) {
         if (!node.isMultiblock()) return false;
         int[] quickPars = {1, 4, 16, 64, 256};

@@ -11,14 +11,14 @@ import java.util.Set;
 /**
  * Generic fallback compatibility adapter for Vanilla Minecraft and non-specialized mods.
  */
-public class CompatVanilla implements ApiMods.Adapter {
+public class CompatVanilla implements CoreMods.Adapter {
 
-    private static final Set<Class<? extends ApiMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
-            ApiMods.EnergySimulation.class
+    private static final Set<Class<? extends CoreMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
+            CoreMods.EnergySimulation.class
     );
 
     @Override
-    public Set<Class<? extends ApiMods.Extension>> getSupportedExtensions() {
+    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return SUPPORTED_EXTENSIONS;
     }
 
@@ -56,40 +56,40 @@ public class CompatVanilla implements ApiMods.Adapter {
     }
 
     @Override
-    public boolean handlesNode(ApiModelNode node) {
+    public boolean handlesNode(CoreModelNode node) {
         return true;
     }
 
     @Override
-    public ApiModelTypes.Energy getEnergyType(ApiModelNode node) {
-        return ApiModelTypes.Energy.NONE;
+    public CoreModelTypes.Energy getEnergyType(CoreModelNode node) {
+        return CoreModelTypes.Energy.NONE;
     }
 
     @Override
-    public double computeSingleMachinePower(ApiModelNode node) {
+    public double computeSingleMachinePower(CoreModelNode node) {
         return 0.0;
     }
 
     @Override
-    public int computeEffectiveParallel(ApiModelNode node) {
+    public int computeEffectiveParallel(CoreModelNode node) {
         return node != null ? Math.max(1, node.getParallel()) : 1;
     }
 
     @Override
-    public ApiModelTypes.Overclock.OverclockResult computeOverclock(ApiModelNode node, ApiModelTypes.Voltage targetTier, boolean isGenerator) {
+    public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         if (isGenerator) {
-            return new ApiModelTypes.Overclock.OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0);
+            return new CoreModelTypes.Overclock.OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0);
         }
         return node.getOverclockMode().calculate(node.getBaseDurationTicks(), node.getBaseEUt(), node.getTierDelta());
     }
 
     @Override
-    public String formatEnergyStats(ApiModelNode node, ApiModelTypes.PowerDisplay displayMode) {
+    public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
     }
 
     @Override
-    public List<Component> buildEnergyTooltip(ApiModelNode node) {
+    public List<Component> buildEnergyTooltip(CoreModelNode node) {
         List<Component> tooltipLines = new ArrayList<>();
         tooltipLines.add(Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()));
         tooltipLines.add(Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));

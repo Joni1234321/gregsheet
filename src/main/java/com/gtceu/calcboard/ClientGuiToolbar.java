@@ -82,7 +82,7 @@ public class ClientGuiToolbar {
 
     /** Lays out the bar. On a narrow window the rate tabs, then Fit View, move into More. */
     private void layoutButtons(Font font) {
-        ApiStoragePages.Page page = screen.getActiveBoardPage();
+        CoreStoragePages.Page page = screen.getActiveBoardPage();
         String title = page != null && page.getName() != null && !page.getName().isEmpty() ? page.getName() : "Untitled Page";
         String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
         int rightStart = tbX + tbW - 70;
@@ -118,8 +118,8 @@ public class ClientGuiToolbar {
 
     /** One tab per rate unit, side by side. The unit in use is lit up. */
     private int addRateTabs(Font font, int x) {
-        ApiModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
-        for (ApiModelTypes.RateUnit unit : ApiModelTypes.RateUnit.values()) {
+        CoreModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
+        for (CoreModelTypes.RateUnit unit : CoreModelTypes.RateUnit.values()) {
             int w = font.width(unit.getSuffix()) + 8;
             buttons.add(new Button(unit.getSuffix(), unit.getTranslationKey(), Theme.MUTED, () -> setTimeUnit(unit), x, w, unit == active));
             x += w;
@@ -148,10 +148,10 @@ public class ClientGuiToolbar {
         setTimeUnit(ClientGuiFormat.getActiveTimeUnit().next());
     }
 
-    private void setTimeUnit(ApiModelTypes.RateUnit unit) {
+    private void setTimeUnit(CoreModelTypes.RateUnit unit) {
         ClientGuiFormat.setActiveTimeUnit(unit);
-        ApiStorage.getInstance().setTimeUnit(unit);
-        ApiStorage.getInstance().saveForCurrentContext();
+        CoreStorage.getInstance().setTimeUnit(unit);
+        CoreStorage.getInstance().saveForCurrentContext();
         screen.markSummaryDirty();
     }
 
@@ -165,7 +165,7 @@ public class ClientGuiToolbar {
 
     private void buildMenu() {
         menuItems.clear();
-        ApiStorage storage = ApiStorage.getInstance();
+        CoreStorage storage = CoreStorage.getInstance();
         menuItems.add(new MenuItem("↔ " + text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this::performAutoConnect, false));
         menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> performAutoRatio(false, true), false));
         menuItems.add(new MenuItem("▲ " + text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, false));
@@ -194,8 +194,8 @@ public class ClientGuiToolbar {
         menuItems.add(new MenuItem("» " + text("gui.gtcalcboard.export"), null, "gui.gtcalcboard.tooltip.btn_export", this::copyBlueprintToClipboard, false));
         menuItems.add(new MenuItem("« " + text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", this::importBlueprintFromClipboard, false));
         menuItems.add(new MenuItem("🌐 " + text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, false));
-        if (ApiUtil.ModCompat.isAe2Loaded()) {
-            ApiStoragePages.Page activePage = screen.getActiveBoardPage();
+        if (CoreUtil.ModCompat.isAe2Loaded()) {
+            CoreStoragePages.Page activePage = screen.getActiveBoardPage();
             menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> {
                 if (screen.getPatternBindingDialog() != null) screen.getPatternBindingDialog().open(activePage);
             }, false));

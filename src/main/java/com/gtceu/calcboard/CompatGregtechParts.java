@@ -27,9 +27,9 @@ public final class CompatGregtechParts {
         return STEAM_INPUT_BUS_ID.equals(id) || STEAM_OUTPUT_BUS_ID.equals(id);
     }
 
-    private static boolean hasSteamInputHatch(List<ApiCatalogParts.StructurePart> parts) {
+    private static boolean hasSteamInputHatch(List<CoreCatalogParts.StructurePart> parts) {
         if (parts == null) return false;
-        for (ApiCatalogParts.StructurePart p : parts) {
+        for (CoreCatalogParts.StructurePart p : parts) {
             if (p != null && isSteamInputHatchId(p.itemId())) {
                 return true;
             }
@@ -37,50 +37,50 @@ public final class CompatGregtechParts {
         return false;
     }
 
-    private static void ensureSteamInputHatch(List<ApiCatalogParts.StructurePart> list) {
+    private static void ensureSteamInputHatch(List<CoreCatalogParts.StructurePart> list) {
         if (!hasSteamInputHatch(list)) {
-            list.add(new ApiCatalogParts.StructurePart(
+            list.add(new CoreCatalogParts.StructurePart(
                 STEAM_INPUT_HATCH_ID,
                 resolveDisplayName(STEAM_INPUT_HATCH_ID, "Steam Input Hatch"),
                 1,
-                ApiCatalogParts.Category.HATCH_BUS
+                CoreCatalogParts.Category.HATCH_BUS
             ));
         }
     }
 
-    private static void appendMaintenancePart(List<ApiCatalogParts.StructurePart> list, ApiCatalogAddon equippedMaint, ApiCatalogParts.StructurePart part) {
+    private static void appendMaintenancePart(List<CoreCatalogParts.StructurePart> list, CoreCatalogAddon equippedMaint, CoreCatalogParts.StructurePart part) {
         if (equippedMaint != null && equippedMaint.getItemIcon() != null) {
-            list.add(new ApiCatalogParts.StructurePart(
+            list.add(new CoreCatalogParts.StructurePart(
                 equippedMaint.getItemIcon(),
                 equippedMaint.getName(),
                 part.amount(),
-                ApiCatalogParts.Category.HATCH_BUS
+                CoreCatalogParts.Category.HATCH_BUS
             ));
             return;
         }
         ResourceLocation defMaint = ResourceLocation.tryParse("gtceu:maintenance_hatch");
-        list.add(new ApiCatalogParts.StructurePart(
+        list.add(new CoreCatalogParts.StructurePart(
             defMaint != null ? defMaint : part.itemId(),
             resolveDisplayName(defMaint != null ? defMaint : part.itemId(), "Maintenance Hatch"),
             part.amount(),
-            ApiCatalogParts.Category.HATCH_BUS
+            CoreCatalogParts.Category.HATCH_BUS
         ));
     }
 
-    public static boolean isSteamMachine(ApiModelNode node, ApiCatalogParts.StructureDef def) {
+    public static boolean isSteamMachine(CoreModelNode node, CoreCatalogParts.StructureDef def) {
         if (node == null) return false;
         if (node.getSteamMode() != null && node.getSteamMode().isSteam()) return true;
-        if (ApiCatalogMultiblocks.isSteamMultiblock(node)) return true;
+        if (CoreCatalogMultiblocks.isSteamMultiblock(node)) return true;
         ResourceLocation icon = node.getMachineIcon();
-        if (icon != null && ApiCatalogMultiblocks.isSteamMultiblock(icon)) return true;
-        if (node.getMultiblockWorkstation() != null && ApiCatalogMultiblocks.isSteamMultiblock(node.getMultiblockWorkstation())) return true;
+        if (icon != null && CoreCatalogMultiblocks.isSteamMultiblock(icon)) return true;
+        if (node.getMultiblockWorkstation() != null && CoreCatalogMultiblocks.isSteamMultiblock(node.getMultiblockWorkstation())) return true;
         if (def != null && isSteamStructureDef(def)) return true;
         return false;
     }
 
-    private static boolean isSteamStructureDef(ApiCatalogParts.StructureDef def) {
+    private static boolean isSteamStructureDef(CoreCatalogParts.StructureDef def) {
         if (def == null) return false;
-        if (ApiCatalogMultiblocks.isSteamMultiblock(def.controllerId())) return true;
+        if (CoreCatalogMultiblocks.isSteamMultiblock(def.controllerId())) return true;
         if (def.supportsAbility("STEAM")
                 || def.supportsAbility("STEAM_IMPORT_ITEMS")
                 || def.supportsAbility("STEAM_EXPORT_ITEMS")
@@ -88,7 +88,7 @@ public final class CompatGregtechParts {
                 || def.supportsAbility("STEAM_EXPORT_FLUIDS")) {
             return true;
         }
-        for (ApiCatalogParts.StructurePart part : def.parts()) {
+        for (CoreCatalogParts.StructurePart part : def.parts()) {
             if (part != null && part.itemId() != null) {
                 if (isSteamInputHatchId(part.itemId()) || isSteamBusId(part.itemId())) {
                     return true;
@@ -98,11 +98,11 @@ public final class CompatGregtechParts {
         return false;
     }
 
-    public static List<ApiCatalogParts.StructurePart> resolveGTMultiblockParts(ApiModelNode node, boolean dualLowerTierEnergyHatches) {
-        return resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, ApiCatalogParts.HatchTierMode.MATCH_MACHINE);
+    public static List<CoreCatalogParts.StructurePart> resolveGTMultiblockParts(CoreModelNode node, boolean dualLowerTierEnergyHatches) {
+        return resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode.MATCH_MACHINE);
     }
 
-    public static List<ApiCatalogParts.StructurePart> resolveGTMultiblockParts(ApiModelNode node, boolean dualLowerTierEnergyHatches, ApiCatalogParts.HatchTierMode tierMode) {
+    public static List<CoreCatalogParts.StructurePart> resolveGTMultiblockParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode tierMode) {
         if (node == null) return List.of();
 
         ResourceLocation machineId = node.getMachineIcon();
@@ -111,10 +111,10 @@ public final class CompatGregtechParts {
         }
         if (machineId == null) return List.of();
 
-        int reqFluidIn = (int) node.getInputs().stream().filter(ApiModelRecipe.Stack::isFluid).count();
-        int reqItemIn = (int) node.getInputs().stream().filter(ApiModelRecipe.Stack::isItem).count();
-        int reqFluidOut = (int) node.getOutputs().stream().filter(ApiModelRecipe.Stack::isFluid).count();
-        int reqItemOut = (int) node.getOutputs().stream().filter(ApiModelRecipe.Stack::isItem).count();
+        int reqFluidIn = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+        int reqItemIn = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
+        int reqFluidOut = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+        int reqItemOut = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
 
         boolean isDT = com.gtceu.calcboard.CompatGregtechAddons.Compatibility.DISTILLATION_TOWER_ID.equals(machineId);
         int[] adjustedReqs = computeAdjustedHatchRequirements(node, isDT, reqFluidOut, reqItemOut, reqFluidIn, reqItemIn);
@@ -123,54 +123,54 @@ public final class CompatGregtechParts {
         reqFluidIn = adjustedReqs[2];
         reqItemIn = adjustedReqs[3];
 
-        ApiCatalogParts.StructureDef def = ApiCatalogParts.Structures.getMatchingStructure(machineId, reqFluidOut, reqItemOut, reqFluidIn, reqItemIn);
+        CoreCatalogParts.StructureDef def = CoreCatalogParts.Structures.getMatchingStructure(machineId, reqFluidOut, reqItemOut, reqFluidIn, reqItemIn);
         if (def == null) {
             def = findMatchingStructureFromWorkstations(node.getAvailableWorkstations(), reqFluidOut, reqItemOut, reqFluidIn, reqItemIn);
         }
 
-        List<ApiCatalogParts.StructurePart> list = resolveMachineParts(node, def, dualLowerTierEnergyHatches, tierMode);
+        List<CoreCatalogParts.StructurePart> list = resolveMachineParts(node, def, dualLowerTierEnergyHatches, tierMode);
         if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
             list = appendMCFModuleParts(node, list, dualLowerTierEnergyHatches);
         }
         return list;
     }
 
-    public static ApiModelTypes.Voltage determineBusTier(ApiModelTypes.Voltage machineTier, int itemCount, ApiCatalogParts.HatchTierMode tierMode) {
-        if (tierMode == null || tierMode == ApiCatalogParts.HatchTierMode.MATCH_MACHINE) {
-            return machineTier != null ? machineTier : ApiModelTypes.Voltage.LV;
+    public static CoreModelTypes.Voltage determineBusTier(CoreModelTypes.Voltage machineTier, int itemCount, CoreCatalogParts.HatchTierMode tierMode) {
+        if (tierMode == null || tierMode == CoreCatalogParts.HatchTierMode.MATCH_MACHINE) {
+            return machineTier != null ? machineTier : CoreModelTypes.Voltage.LV;
         }
         return switch (tierMode) {
-            case FORCE_LV -> ApiModelTypes.Voltage.LV;
-            case FORCE_MV -> ApiModelTypes.Voltage.MV;
-            case FORCE_HV -> ApiModelTypes.Voltage.HV;
+            case FORCE_LV -> CoreModelTypes.Voltage.LV;
+            case FORCE_MV -> CoreModelTypes.Voltage.MV;
+            case FORCE_HV -> CoreModelTypes.Voltage.HV;
             case AUTO_MINIMUM -> {
-                if (itemCount <= 4) yield ApiModelTypes.Voltage.LV;
-                if (itemCount <= 9) yield ApiModelTypes.Voltage.MV;
-                yield ApiModelTypes.Voltage.HV;
+                if (itemCount <= 4) yield CoreModelTypes.Voltage.LV;
+                if (itemCount <= 9) yield CoreModelTypes.Voltage.MV;
+                yield CoreModelTypes.Voltage.HV;
             }
-            case MATCH_MACHINE -> machineTier != null ? machineTier : ApiModelTypes.Voltage.LV;
+            case MATCH_MACHINE -> machineTier != null ? machineTier : CoreModelTypes.Voltage.LV;
         };
     }
 
-    public static ApiModelTypes.Voltage determineHatchTier(ApiModelTypes.Voltage machineTier, ApiCatalogParts.HatchTierMode tierMode) {
-        if (tierMode == null || tierMode == ApiCatalogParts.HatchTierMode.MATCH_MACHINE) {
-            return machineTier != null ? machineTier : ApiModelTypes.Voltage.LV;
+    public static CoreModelTypes.Voltage determineHatchTier(CoreModelTypes.Voltage machineTier, CoreCatalogParts.HatchTierMode tierMode) {
+        if (tierMode == null || tierMode == CoreCatalogParts.HatchTierMode.MATCH_MACHINE) {
+            return machineTier != null ? machineTier : CoreModelTypes.Voltage.LV;
         }
         return switch (tierMode) {
-            case FORCE_LV, AUTO_MINIMUM -> ApiModelTypes.Voltage.LV;
-            case FORCE_MV -> ApiModelTypes.Voltage.MV;
-            case FORCE_HV -> ApiModelTypes.Voltage.HV;
-            case MATCH_MACHINE -> machineTier != null ? machineTier : ApiModelTypes.Voltage.LV;
+            case FORCE_LV, AUTO_MINIMUM -> CoreModelTypes.Voltage.LV;
+            case FORCE_MV -> CoreModelTypes.Voltage.MV;
+            case FORCE_HV -> CoreModelTypes.Voltage.HV;
+            case MATCH_MACHINE -> machineTier != null ? machineTier : CoreModelTypes.Voltage.LV;
         };
     }
 
-    private static int[] computeAdjustedHatchRequirements(ApiModelNode node, boolean isDT, int fluidOut, int itemOut, int fluidIn, int itemIn) {
+    private static int[] computeAdjustedHatchRequirements(CoreModelNode node, boolean isDT, int fluidOut, int itemOut, int fluidIn, int itemIn) {
         int rFluidOut = fluidOut;
         int rItemOut = itemOut;
         int rFluidIn = fluidIn;
         int rItemIn = itemIn;
 
-        for (ApiCatalogAddon addon : node.getAddons()) {
+        for (CoreCatalogAddon addon : node.getAddons()) {
             if (addon instanceof CompatGregtechAddons.Hatch gh) {
                 int cap = gh.getSlotCapacity();
                 switch (gh.getHatchType()) {
@@ -202,25 +202,25 @@ public final class CompatGregtechParts {
         return Math.max(1, 1 + Math.max(0, current - cap));
     }
 
-    private static ApiCatalogParts.StructureDef findMatchingStructureFromWorkstations(List<ResourceLocation> workstations, int fluidOut, int itemOut, int fluidIn, int itemIn) {
+    private static CoreCatalogParts.StructureDef findMatchingStructureFromWorkstations(List<ResourceLocation> workstations, int fluidOut, int itemOut, int fluidIn, int itemIn) {
         if (workstations == null) return null;
         for (ResourceLocation ws : workstations) {
             if (ws == null) continue;
-            ApiCatalogParts.StructureDef def = ApiCatalogParts.Structures.getMatchingStructure(ws, fluidOut, itemOut, fluidIn, itemIn);
+            CoreCatalogParts.StructureDef def = CoreCatalogParts.Structures.getMatchingStructure(ws, fluidOut, itemOut, fluidIn, itemIn);
             if (def != null) return def;
         }
         return null;
     }
 
-    private static List<ApiCatalogParts.StructurePart> resolveMachineParts(ApiModelNode node, ApiCatalogParts.StructureDef def, boolean dualLowerTierEnergyHatches, ApiCatalogParts.HatchTierMode tierMode) {
-        ApiModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : ApiModelTypes.Voltage.LV;
+    private static List<CoreCatalogParts.StructurePart> resolveMachineParts(CoreModelNode node, CoreCatalogParts.StructureDef def, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode tierMode) {
+        CoreModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : CoreModelTypes.Voltage.LV;
         boolean isSteam = isSteamMachine(node, def);
         if (def == null) {
             return resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches);
         }
 
         PartsBuild build = new PartsBuild(node, def, tier, isSteam, dualLowerTierEnergyHatches, tierMode);
-        for (ApiCatalogParts.StructurePart part : def.parts()) {
+        for (CoreCatalogParts.StructurePart part : def.parts()) {
             if (part != null) {
                 build.placeStructurePart(part);
             }
@@ -234,10 +234,10 @@ public final class CompatGregtechParts {
     }
 
     /** Parts for a machine with no known structure: the controller, its power input and its addons. */
-    private static List<ApiCatalogParts.StructurePart> resolvePartsWithoutStructure(ApiModelNode node, ApiModelTypes.Voltage tier, boolean isSteam, boolean dualLowerTierEnergyHatches) {
-        List<ApiCatalogParts.StructurePart> list = new ArrayList<>();
+    private static List<CoreCatalogParts.StructurePart> resolvePartsWithoutStructure(CoreModelNode node, CoreModelTypes.Voltage tier, boolean isSteam, boolean dualLowerTierEnergyHatches) {
+        List<CoreCatalogParts.StructurePart> list = new ArrayList<>();
         ResourceLocation machineId = node.getMachineIcon();
-        ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+        CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
         if (adapter != null) {
             ResourceLocation tieredWs = adapter.getWorkstationForTier(node, tier);
             if (tieredWs != null) {
@@ -249,34 +249,34 @@ public final class CompatGregtechParts {
             return list;
         }
         if (machineId != null) {
-            String controllerName = resolveDisplayName(machineId, com.gtceu.calcboard.ApiCatalogParts.Structures.formatMachineName(machineId.getPath()));
-            list.add(new ApiCatalogParts.StructurePart(machineId, controllerName, 1, ApiCatalogParts.Category.CONTROLLER));
+            String controllerName = resolveDisplayName(machineId, com.gtceu.calcboard.CoreCatalogParts.Structures.formatMachineName(machineId.getPath()));
+            list.add(new CoreCatalogParts.StructurePart(machineId, controllerName, 1, CoreCatalogParts.Category.CONTROLLER));
         }
         if (isSteam) {
-            list.add(new ApiCatalogParts.StructurePart(
+            list.add(new CoreCatalogParts.StructurePart(
                 STEAM_INPUT_HATCH_ID,
                 resolveDisplayName(STEAM_INPUT_HATCH_ID, "Steam Input Hatch"),
                 1,
-                ApiCatalogParts.Category.HATCH_BUS
+                CoreCatalogParts.Category.HATCH_BUS
             ));
-        } else if (node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_EU) {
+        } else if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU) {
             ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
             if (ehId != null) {
-                list.add(new ApiCatalogParts.StructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), dualLowerTierEnergyHatches ? 2 : 1, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), dualLowerTierEnergyHatches ? 2 : 1, CoreCatalogParts.Category.HATCH_BUS));
             }
         }
-        for (ApiCatalogAddon addon : node.getAddons()) {
+        for (CoreCatalogAddon addon : node.getAddons()) {
             if (addon != null && addon.getItemIcon() != null) {
-                list.add(new ApiCatalogParts.StructurePart(addon.getItemIcon(), addon.getName(), 1, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(addon.getItemIcon(), addon.getName(), 1, CoreCatalogParts.Category.HATCH_BUS));
             }
         }
         return list;
     }
 
-    private static int countHatches(List<ApiCatalogParts.StructurePart> parts) {
+    private static int countHatches(List<CoreCatalogParts.StructurePart> parts) {
         int count = 0;
-        for (ApiCatalogParts.StructurePart p : parts) {
-            if (p != null && p.category() == ApiCatalogParts.Category.HATCH_BUS) {
+        for (CoreCatalogParts.StructurePart p : parts) {
+            if (p != null && p.category() == CoreCatalogParts.Category.HATCH_BUS) {
                 count += p.amount();
             }
         }
@@ -284,19 +284,19 @@ public final class CompatGregtechParts {
     }
 
     /** Takes casings away for each hatch added beyond the structure's own, or adds them back for each one fewer. */
-    private static void adjustPrimaryCasing(List<ApiCatalogParts.StructurePart> list, ApiCatalogParts.StructureDef def, int baseHatchCount) {
+    private static void adjustPrimaryCasing(List<CoreCatalogParts.StructurePart> list, CoreCatalogParts.StructureDef def, int baseHatchCount) {
         int extraHatches = countHatches(list) - baseHatchCount;
         if (extraHatches == 0) return;
         int maxCasingIdx = findPrimaryCasingIndex(list, def);
         if (maxCasingIdx < 0) return;
-        ApiCatalogParts.StructurePart primaryCasing = list.get(maxCasingIdx);
+        CoreCatalogParts.StructurePart primaryCasing = list.get(maxCasingIdx);
         int adjustedAmount = Math.max(0, primaryCasing.amount() - extraHatches);
         if (adjustedAmount > 0) {
-            list.set(maxCasingIdx, new ApiCatalogParts.StructurePart(
+            list.set(maxCasingIdx, new CoreCatalogParts.StructurePart(
                 primaryCasing.itemId(),
                 primaryCasing.displayName(),
                 adjustedAmount,
-                ApiCatalogParts.Category.CASING
+                CoreCatalogParts.Category.CASING
             ));
         } else {
             list.remove(maxCasingIdx);
@@ -305,25 +305,25 @@ public final class CompatGregtechParts {
 
     /** The parts list for one machine with a known structure, built in steps. */
     private static final class PartsBuild {
-        final List<ApiCatalogParts.StructurePart> list = new ArrayList<>();
-        private final ApiModelNode node;
-        private final ApiCatalogParts.StructureDef def;
-        private final ApiModelTypes.Voltage tier;
+        final List<CoreCatalogParts.StructurePart> list = new ArrayList<>();
+        private final CoreModelNode node;
+        private final CoreCatalogParts.StructureDef def;
+        private final CoreModelTypes.Voltage tier;
         private final boolean isSteam;
         private final boolean dualLowerTierEnergyHatches;
-        private final ApiCatalogParts.HatchTierMode tierMode;
+        private final CoreCatalogParts.HatchTierMode tierMode;
 
         private final int fluidInCount;
         private final int fluidOutCount;
         private final int itemInCount;
         private final int itemOutCount;
 
-        private ApiCatalogAddon equippedCoil;
-        private ApiCatalogAddon equippedMaint;
-        private ApiCatalogAddon equippedMuffler;
-        private ApiCatalogAddon equippedParallel;
-        private final List<ApiCatalogAddon> equippedEnergyHatches = new ArrayList<>();
-        private Map<com.gtceu.calcboard.ApiModelTypes.ThreadingHelix, Integer> equippedHelixes;
+        private CoreCatalogAddon equippedCoil;
+        private CoreCatalogAddon equippedMaint;
+        private CoreCatalogAddon equippedMuffler;
+        private CoreCatalogAddon equippedParallel;
+        private final List<CoreCatalogAddon> equippedEnergyHatches = new ArrayList<>();
+        private Map<com.gtceu.calcboard.CoreModelTypes.ThreadingHelix, Integer> equippedHelixes;
 
         private boolean hasCustomItemIn;
         private boolean hasCustomItemOut;
@@ -345,17 +345,17 @@ public final class CompatGregtechParts {
         private boolean handledParallel;
         private boolean handledHelixes;
 
-        PartsBuild(ApiModelNode node, ApiCatalogParts.StructureDef def, ApiModelTypes.Voltage tier, boolean isSteam, boolean dualLowerTierEnergyHatches, ApiCatalogParts.HatchTierMode tierMode) {
+        PartsBuild(CoreModelNode node, CoreCatalogParts.StructureDef def, CoreModelTypes.Voltage tier, boolean isSteam, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode tierMode) {
             this.node = node;
             this.def = def;
             this.tier = tier;
             this.isSteam = isSteam;
             this.dualLowerTierEnergyHatches = dualLowerTierEnergyHatches;
             this.tierMode = tierMode;
-            this.fluidInCount = (int) node.getInputs().stream().filter(ApiModelRecipe.Stack::isFluid).count();
-            this.fluidOutCount = (int) node.getOutputs().stream().filter(ApiModelRecipe.Stack::isFluid).count();
-            this.itemInCount = (int) node.getInputs().stream().filter(ApiModelRecipe.Stack::isItem).count();
-            this.itemOutCount = (int) node.getOutputs().stream().filter(ApiModelRecipe.Stack::isItem).count();
+            this.fluidInCount = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+            this.fluidOutCount = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isFluid).count();
+            this.itemInCount = (int) node.getInputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
+            this.itemOutCount = (int) node.getOutputs().stream().filter(CoreModelRecipe.Stack::isItem).count();
             this.neededItemIn = itemInCount;
             this.neededItemOut = itemOutCount;
             this.neededFluidIn = fluidInCount;
@@ -367,36 +367,36 @@ public final class CompatGregtechParts {
         }
 
         private void findEquippedAddons() {
-            for (ApiCatalogAddon addon : node.getAddons()) {
+            for (CoreCatalogAddon addon : node.getAddons()) {
                 if (addon == null) continue;
-                if (addon.getCategory() == ApiCatalogAddon.Category.COIL && equippedCoil == null) {
+                if (addon.getCategory() == CoreCatalogAddon.Category.COIL && equippedCoil == null) {
                     equippedCoil = addon;
                 }
-                if (addon.getCategory() == ApiCatalogAddon.Category.MAINTENANCE) {
+                if (addon.getCategory() == CoreCatalogAddon.Category.MAINTENANCE) {
                     if (addon.getId() != null && addon.getId().toLowerCase(Locale.ROOT).contains("muffler")) {
                         equippedMuffler = addon;
                     } else if (equippedMaint == null) {
                         equippedMaint = addon;
                     }
                 }
-                if (addon.getCategory() == ApiCatalogAddon.Category.ENERGY_HATCH) {
+                if (addon.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) {
                     equippedEnergyHatches.add(addon);
                 }
-                if (addon.getCategory() == ApiCatalogAddon.Category.PARALLEL && equippedParallel == null) {
+                if (addon.getCategory() == CoreCatalogAddon.Category.PARALLEL && equippedParallel == null) {
                     equippedParallel = addon;
                 }
             }
-            if (node.hasThreading() && CompatStart.Threading.getThreadingConfig(node).getTotalHelixCount() > 0) {
-                equippedHelixes = CompatStart.Threading.getThreadingConfig(node).getHelixCounts();
+            if (node.hasThreading() && CompatStarTech.Threading.getThreadingConfig(node).getTotalHelixCount() > 0) {
+                equippedHelixes = CompatStarTech.Threading.getThreadingConfig(node).getHelixCounts();
             }
         }
 
         private List<CompatGregtechAddons.Hatch> collectCustomHatches() {
             List<CompatGregtechAddons.Hatch> hatches = new ArrayList<>();
-            for (ApiCatalogAddon addon : node.getAddons()) {
+            for (CoreCatalogAddon addon : node.getAddons()) {
                 if (addon instanceof CompatGregtechAddons.Hatch gh) {
                     hatches.add(gh);
-                } else if (addon != null && addon.getCategory() == ApiCatalogAddon.Category.HATCH_BUS) {
+                } else if (addon != null && addon.getCategory() == CoreCatalogAddon.Category.HATCH_BUS) {
                     var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.getItemIcon());
                     if (stats != null) {
                         hatches.add(new CompatGregtechAddons.Hatch(
@@ -461,13 +461,13 @@ public final class CompatGregtechParts {
         }
 
         /** Adds one slot of the structure, swapped for what the player equipped where that applies. */
-        void placeStructurePart(ApiCatalogParts.StructurePart part) {
+        void placeStructurePart(CoreCatalogParts.StructurePart part) {
             String path = part.itemId() != null ? part.itemId().getPath().toLowerCase(Locale.ROOT) : "";
 
             if (path.contains("parallel")) {
                 if (equippedParallel != null && equippedParallel.getItemIcon() != null) {
                     handledParallel = true;
-                    list.add(new ApiCatalogParts.StructurePart(equippedParallel.getItemIcon(), equippedParallel.getName(), part.amount(), ApiCatalogParts.Category.HATCH_BUS));
+                    list.add(new CoreCatalogParts.StructurePart(equippedParallel.getItemIcon(), equippedParallel.getName(), part.amount(), CoreCatalogParts.Category.HATCH_BUS));
                 }
             } else if (path.contains("data_access") || path.contains("computing_data") || path.contains("optical_data") || path.contains("object_holder")) {
                 if (isDataAccessPartEquipped(node, part.itemId())) {
@@ -478,9 +478,9 @@ public final class CompatGregtechParts {
                     handledHelixes = true;
                     appendHelixParts(list, equippedHelixes, part);
                 }
-            } else if (part.category() == ApiCatalogParts.Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(part.itemId())) {
+            } else if (part.category() == CoreCatalogParts.Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(part.itemId())) {
                 if (equippedCoil != null && equippedCoil.getItemIcon() != null && def.coilSlotCount() > 0) {
-                    list.add(new ApiCatalogParts.StructurePart(equippedCoil.getItemIcon(), equippedCoil.getName(), part.amount(), ApiCatalogParts.Category.COIL));
+                    list.add(new CoreCatalogParts.StructurePart(equippedCoil.getItemIcon(), equippedCoil.getName(), part.amount(), CoreCatalogParts.Category.COIL));
                 } else {
                     list.add(part);
                 }
@@ -511,7 +511,7 @@ public final class CompatGregtechParts {
             }
         }
 
-        private void placeEnergyHatch(ApiCatalogParts.StructurePart part) {
+        private void placeEnergyHatch(CoreCatalogParts.StructurePart part) {
             if (isSteam) {
                 ensureSteamInputHatch(list);
             } else if (!equippedEnergyHatches.isEmpty()) {
@@ -520,21 +520,21 @@ public final class CompatGregtechParts {
                 ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
                 int count = dualLowerTierEnergyHatches ? Math.max(2, part.amount() * 2) : part.amount();
                 if (ehId != null) {
-                    list.add(new ApiCatalogParts.StructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), count, ApiCatalogParts.Category.HATCH_BUS));
+                    list.add(new CoreCatalogParts.StructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), count, CoreCatalogParts.Category.HATCH_BUS));
                 } else {
                     list.add(part);
                 }
             }
         }
 
-        private void placeMuffler(ApiCatalogParts.StructurePart part) {
+        private void placeMuffler(CoreCatalogParts.StructurePart part) {
             if (equippedMuffler != null && equippedMuffler.getItemIcon() != null) {
-                list.add(new ApiCatalogParts.StructurePart(equippedMuffler.getItemIcon(), equippedMuffler.getName(), part.amount(), ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(equippedMuffler.getItemIcon(), equippedMuffler.getName(), part.amount(), CoreCatalogParts.Category.HATCH_BUS));
                 return;
             }
             ResourceLocation mId = resolveMufflerHatchId(tier);
             if (mId != null) {
-                list.add(new ApiCatalogParts.StructurePart(mId, resolveDisplayName(mId, formatDisplayName(mId)), part.amount(), ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(mId, resolveDisplayName(mId, formatDisplayName(mId)), part.amount(), CoreCatalogParts.Category.HATCH_BUS));
             } else {
                 list.add(part);
             }
@@ -542,7 +542,7 @@ public final class CompatGregtechParts {
 
         void addCustomHatches() {
             for (var entry : customHatchCounts.entrySet()) {
-                list.add(new ApiCatalogParts.StructurePart(entry.getKey(), customHatchNames.get(entry.getKey()), entry.getValue(), ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(entry.getKey(), customHatchNames.get(entry.getKey()), entry.getValue(), CoreCatalogParts.Category.HATCH_BUS));
             }
         }
 
@@ -551,12 +551,12 @@ public final class CompatGregtechParts {
             if (!handledHelixes && equippedHelixes != null && !equippedHelixes.isEmpty()) {
                 for (var entry : equippedHelixes.entrySet()) {
                     if (entry.getValue() > 0) {
-                        list.add(new ApiCatalogParts.StructurePart(entry.getKey().getId(), entry.getKey().getEnglishName(), entry.getValue(), ApiCatalogParts.Category.COIL));
+                        list.add(new CoreCatalogParts.StructurePart(entry.getKey().getId(), entry.getKey().getEnglishName(), entry.getValue(), CoreCatalogParts.Category.COIL));
                     }
                 }
             }
             if (!handledParallel && equippedParallel != null && equippedParallel.getItemIcon() != null) {
-                list.add(new ApiCatalogParts.StructurePart(equippedParallel.getItemIcon(), equippedParallel.getName(), 1, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(equippedParallel.getItemIcon(), equippedParallel.getName(), 1, CoreCatalogParts.Category.HATCH_BUS));
             }
         }
 
@@ -588,47 +588,47 @@ public final class CompatGregtechParts {
                 ensureSteamInputHatch(list);
             } else if (!equippedEnergyHatches.isEmpty()) {
                 appendEquippedEnergyHatches(list, equippedEnergyHatches);
-            } else if (baseHatchCount == 0 && !node.isGenerator() && node.getEnergyType() != ApiModelTypes.Energy.NONE && node.getEnergyType() != ApiModelTypes.Energy.KINETIC_SU) {
+            } else if (baseHatchCount == 0 && !node.isGenerator() && node.getEnergyType() != CoreModelTypes.Energy.NONE && node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU) {
                 ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
                 if (ehId != null) {
-                    list.add(new ApiCatalogParts.StructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), dualLowerTierEnergyHatches ? 2 : 1, ApiCatalogParts.Category.HATCH_BUS));
+                    list.add(new CoreCatalogParts.StructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), dualLowerTierEnergyHatches ? 2 : 1, CoreCatalogParts.Category.HATCH_BUS));
                 }
             }
         }
 
         private void addMissingBus(int needed, boolean isSteamBus, ResourceLocation steamBusId, boolean input) {
-            ApiModelTypes.Voltage busTier = isSteamBus ? null : determineBusTier(tier, needed, tierMode);
+            CoreModelTypes.Voltage busTier = isSteamBus ? null : determineBusTier(tier, needed, tierMode);
             int slotsPerBus = isSteamBus ? 4 : CompatGregtechHatches.Hatches.getBusSlotCount(busTier);
             int neededBuses = (int) Math.ceil((double) needed / (double) Math.max(1, slotsPerBus));
             ResourceLocation busId = isSteamBus ? steamBusId : (input ? resolveInputBusId(busTier) : resolveOutputBusId(busTier));
             if (busId != null && neededBuses > 0) {
-                list.add(new ApiCatalogParts.StructurePart(busId, resolveDisplayName(busId, formatDisplayName(busId)), neededBuses, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(busId, resolveDisplayName(busId, formatDisplayName(busId)), neededBuses, CoreCatalogParts.Category.HATCH_BUS));
             }
         }
 
         private void addMissingFluidHatch(int needed, boolean isSteamHatch, boolean input) {
-            ApiModelTypes.Voltage hatchTier = isSteamHatch ? null : determineHatchTier(tier, tierMode);
+            CoreModelTypes.Voltage hatchTier = isSteamHatch ? null : determineHatchTier(tier, tierMode);
             ResourceLocation hatchId = isSteamHatch ? STEAM_INPUT_HATCH_ID : (input ? resolveInputHatchId(hatchTier) : resolveOutputHatchId(hatchTier));
             if (hatchId != null) {
-                list.add(new ApiCatalogParts.StructurePart(hatchId, resolveDisplayName(hatchId, formatDisplayName(hatchId)), needed, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(hatchId, resolveDisplayName(hatchId, formatDisplayName(hatchId)), needed, CoreCatalogParts.Category.HATCH_BUS));
             }
         }
 
         private void addMissingMaintenance(int baseHatchCount) {
             if (equippedMaint != null && equippedMaint.getItemIcon() != null) {
-                list.add(new ApiCatalogParts.StructurePart(equippedMaint.getItemIcon(), equippedMaint.getName(), 1, ApiCatalogParts.Category.HATCH_BUS));
-            } else if (baseHatchCount == 0 && node.getEnergyType() != ApiModelTypes.Energy.NONE) {
+                list.add(new CoreCatalogParts.StructurePart(equippedMaint.getItemIcon(), equippedMaint.getName(), 1, CoreCatalogParts.Category.HATCH_BUS));
+            } else if (baseHatchCount == 0 && node.getEnergyType() != CoreModelTypes.Energy.NONE) {
                 ResourceLocation defMaint = ResourceLocation.tryParse("gtceu:maintenance_hatch");
                 if (defMaint != null) {
-                    list.add(new ApiCatalogParts.StructurePart(defMaint, resolveDisplayName(defMaint, "Maintenance Hatch"), 1, ApiCatalogParts.Category.HATCH_BUS));
+                    list.add(new CoreCatalogParts.StructurePart(defMaint, resolveDisplayName(defMaint, "Maintenance Hatch"), 1, CoreCatalogParts.Category.HATCH_BUS));
                 }
             }
         }
     }
 
-    private static boolean isDataAccessPartEquipped(ApiModelNode node, ResourceLocation itemId) {
+    private static boolean isDataAccessPartEquipped(CoreModelNode node, ResourceLocation itemId) {
         if (itemId == null) return false;
-        for (ApiCatalogAddon addon : node.getAddons()) {
+        for (CoreCatalogAddon addon : node.getAddons()) {
             if (addon != null && itemId.equals(addon.getItemIcon())) {
                 return true;
             }
@@ -636,7 +636,7 @@ public final class CompatGregtechParts {
         return false;
     }
 
-    private static void appendHelixParts(List<ApiCatalogParts.StructurePart> list, Map<ApiModelTypes.ThreadingHelix, Integer> equippedHelixes, ApiCatalogParts.StructurePart part) {
+    private static void appendHelixParts(List<CoreCatalogParts.StructurePart> list, Map<CoreModelTypes.ThreadingHelix, Integer> equippedHelixes, CoreCatalogParts.StructurePart part) {
         if (equippedHelixes == null || equippedHelixes.isEmpty()) {
             list.add(part);
             return;
@@ -645,49 +645,49 @@ public final class CompatGregtechParts {
         for (var entry : equippedHelixes.entrySet()) {
             if (entry.getValue() > 0) {
                 totalEquipped += entry.getValue();
-                list.add(new ApiCatalogParts.StructurePart(
+                list.add(new CoreCatalogParts.StructurePart(
                     entry.getKey().getId(),
                     entry.getKey().getEnglishName(),
                     entry.getValue(),
-                    ApiCatalogParts.Category.COIL
+                    CoreCatalogParts.Category.COIL
                 ));
             }
         }
         if (totalEquipped < part.amount()) {
-            list.add(new ApiCatalogParts.StructurePart(part.itemId(), part.displayName(), part.amount() - totalEquipped, ApiCatalogParts.Category.COIL));
+            list.add(new CoreCatalogParts.StructurePart(part.itemId(), part.displayName(), part.amount() - totalEquipped, CoreCatalogParts.Category.COIL));
         }
     }
 
-    private static void appendEquippedEnergyHatches(List<ApiCatalogParts.StructurePart> list, List<ApiCatalogAddon> equippedEnergyHatches) {
+    private static void appendEquippedEnergyHatches(List<CoreCatalogParts.StructurePart> list, List<CoreCatalogAddon> equippedEnergyHatches) {
         Map<ResourceLocation, Integer> counts = new LinkedHashMap<>();
         Map<ResourceLocation, String> names = new LinkedHashMap<>();
-        for (ApiCatalogAddon h : equippedEnergyHatches) {
+        for (CoreCatalogAddon h : equippedEnergyHatches) {
             if (h.getItemIcon() != null) {
                 counts.put(h.getItemIcon(), counts.getOrDefault(h.getItemIcon(), 0) + 1);
                 names.put(h.getItemIcon(), h.getName());
             }
         }
         for (var entry : counts.entrySet()) {
-            list.add(new ApiCatalogParts.StructurePart(
+            list.add(new CoreCatalogParts.StructurePart(
                 entry.getKey(),
                 names.get(entry.getKey()),
                 entry.getValue(),
-                ApiCatalogParts.Category.HATCH_BUS
+                CoreCatalogParts.Category.HATCH_BUS
             ));
         }
     }
 
-    private static void appendInputBusPart(List<ApiCatalogParts.StructurePart> list, ApiCatalogParts.StructurePart part, ApiCatalogParts.StructureDef def, ApiModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomItemIn, int neededItemIn, int itemInCount, ApiCatalogParts.HatchTierMode tierMode) {
+    private static void appendInputBusPart(List<CoreCatalogParts.StructurePart> list, CoreCatalogParts.StructurePart part, CoreCatalogParts.StructureDef def, CoreModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomItemIn, int neededItemIn, int itemInCount, CoreCatalogParts.HatchTierMode tierMode) {
         boolean isSteamBus = isSteam || isSteamBusId(part.itemId()) || def.supportsAbility("STEAM_IMPORT_ITEMS");
         int targetItemCount = hasCustomItemIn ? neededItemIn : itemInCount;
-        ApiModelTypes.Voltage busTier = isSteamBus ? null : determineBusTier(machineTier, targetItemCount, tierMode);
+        CoreModelTypes.Voltage busTier = isSteamBus ? null : determineBusTier(machineTier, targetItemCount, tierMode);
         int slotsPerBus = isSteamBus ? 4 : CompatGregtechHatches.Hatches.getBusSlotCount(busTier);
         if (hasCustomItemIn) {
             int neededBuses = (int) Math.ceil((double) neededItemIn / (double) Math.max(1, slotsPerBus));
             if (neededBuses > 0) {
                 ResourceLocation busId = isSteamBus ? resolveSteamInputBusId(part.itemId()) : resolveInputBusId(busTier);
                 ResourceLocation targetId = busId != null ? busId : part.itemId();
-                list.add(new ApiCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededBuses, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededBuses, CoreCatalogParts.Category.HATCH_BUS));
             }
             return;
         }
@@ -696,20 +696,20 @@ public final class CompatGregtechParts {
         ResourceLocation busId = isSteamBus ? resolveSteamInputBusId(part.itemId()) : resolveInputBusId(busTier);
         ResourceLocation targetId = busId != null ? busId : part.itemId();
         String name = busId != null ? resolveDisplayName(busId, formatDisplayName(busId)) : part.displayName();
-        list.add(new ApiCatalogParts.StructurePart(targetId, name, count, ApiCatalogParts.Category.HATCH_BUS));
+        list.add(new CoreCatalogParts.StructurePart(targetId, name, count, CoreCatalogParts.Category.HATCH_BUS));
     }
 
-    private static void appendOutputBusPart(List<ApiCatalogParts.StructurePart> list, ApiCatalogParts.StructurePart part, ApiCatalogParts.StructureDef def, ApiModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomItemOut, int neededItemOut, int itemOutCount, ApiCatalogParts.HatchTierMode tierMode) {
+    private static void appendOutputBusPart(List<CoreCatalogParts.StructurePart> list, CoreCatalogParts.StructurePart part, CoreCatalogParts.StructureDef def, CoreModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomItemOut, int neededItemOut, int itemOutCount, CoreCatalogParts.HatchTierMode tierMode) {
         boolean isSteamBus = isSteam || isSteamBusId(part.itemId()) || def.supportsAbility("STEAM_EXPORT_ITEMS");
         int targetItemCount = hasCustomItemOut ? neededItemOut : itemOutCount;
-        ApiModelTypes.Voltage busTier = isSteamBus ? null : determineBusTier(machineTier, targetItemCount, tierMode);
+        CoreModelTypes.Voltage busTier = isSteamBus ? null : determineBusTier(machineTier, targetItemCount, tierMode);
         int slotsPerBus = isSteamBus ? 4 : CompatGregtechHatches.Hatches.getBusSlotCount(busTier);
         if (hasCustomItemOut) {
             int neededBuses = (int) Math.ceil((double) neededItemOut / (double) Math.max(1, slotsPerBus));
             if (neededBuses > 0) {
                 ResourceLocation busId = isSteamBus ? resolveSteamOutputBusId(part.itemId()) : resolveOutputBusId(busTier);
                 ResourceLocation targetId = busId != null ? busId : part.itemId();
-                list.add(new ApiCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededBuses, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededBuses, CoreCatalogParts.Category.HATCH_BUS));
             }
             return;
         }
@@ -718,17 +718,17 @@ public final class CompatGregtechParts {
         ResourceLocation busId = isSteamBus ? resolveSteamOutputBusId(part.itemId()) : resolveOutputBusId(busTier);
         ResourceLocation targetId = busId != null ? busId : part.itemId();
         String name = busId != null ? resolveDisplayName(busId, formatDisplayName(busId)) : part.displayName();
-        list.add(new ApiCatalogParts.StructurePart(targetId, name, count, ApiCatalogParts.Category.HATCH_BUS));
+        list.add(new CoreCatalogParts.StructurePart(targetId, name, count, CoreCatalogParts.Category.HATCH_BUS));
     }
 
-    private static void appendInputHatchPart(List<ApiCatalogParts.StructurePart> list, ApiCatalogParts.StructurePart part, ApiCatalogParts.StructureDef def, ApiModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomFluidIn, int neededFluidIn, int fluidInCount, ApiCatalogParts.HatchTierMode tierMode) {
+    private static void appendInputHatchPart(List<CoreCatalogParts.StructurePart> list, CoreCatalogParts.StructurePart part, CoreCatalogParts.StructureDef def, CoreModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomFluidIn, int neededFluidIn, int fluidInCount, CoreCatalogParts.HatchTierMode tierMode) {
         boolean isSteamHatch = isSteam || isSteamInputHatchId(part.itemId()) || def.supportsAbility("STEAM_IMPORT_FLUIDS") || def.supportsAbility("STEAM");
-        ApiModelTypes.Voltage hatchTier = isSteamHatch ? null : determineHatchTier(machineTier, tierMode);
+        CoreModelTypes.Voltage hatchTier = isSteamHatch ? null : determineHatchTier(machineTier, tierMode);
         if (hasCustomFluidIn) {
             if (neededFluidIn > 0) {
                 ResourceLocation hatchId = isSteamHatch ? resolveSteamInputHatchId(part.itemId()) : resolveInputHatchId(hatchTier);
                 ResourceLocation targetId = hatchId != null ? hatchId : part.itemId();
-                list.add(new ApiCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededFluidIn, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededFluidIn, CoreCatalogParts.Category.HATCH_BUS));
             }
             return;
         }
@@ -736,17 +736,17 @@ public final class CompatGregtechParts {
         ResourceLocation hatchId = isSteamHatch ? resolveSteamInputHatchId(part.itemId()) : resolveInputHatchId(hatchTier);
         ResourceLocation targetId = hatchId != null ? hatchId : part.itemId();
         String name = hatchId != null ? resolveDisplayName(hatchId, formatDisplayName(hatchId)) : part.displayName();
-        list.add(new ApiCatalogParts.StructurePart(targetId, name, count, ApiCatalogParts.Category.HATCH_BUS));
+        list.add(new CoreCatalogParts.StructurePart(targetId, name, count, CoreCatalogParts.Category.HATCH_BUS));
     }
 
-    private static void appendOutputHatchPart(List<ApiCatalogParts.StructurePart> list, ApiCatalogParts.StructurePart part, ApiCatalogParts.StructureDef def, ApiModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomFluidOut, int neededFluidOut, int fluidOutCount, ApiCatalogParts.HatchTierMode tierMode) {
+    private static void appendOutputHatchPart(List<CoreCatalogParts.StructurePart> list, CoreCatalogParts.StructurePart part, CoreCatalogParts.StructureDef def, CoreModelTypes.Voltage machineTier, boolean isSteam, boolean hasCustomFluidOut, int neededFluidOut, int fluidOutCount, CoreCatalogParts.HatchTierMode tierMode) {
         boolean isSteamHatch = isSteam || def.supportsAbility("STEAM_EXPORT_FLUIDS");
-        ApiModelTypes.Voltage hatchTier = isSteamHatch ? null : determineHatchTier(machineTier, tierMode);
+        CoreModelTypes.Voltage hatchTier = isSteamHatch ? null : determineHatchTier(machineTier, tierMode);
         if (hasCustomFluidOut) {
             if (neededFluidOut > 0) {
                 ResourceLocation hatchId = isSteamHatch ? resolveSteamInputHatchId(part.itemId()) : resolveOutputHatchId(hatchTier);
                 ResourceLocation targetId = hatchId != null ? hatchId : part.itemId();
-                list.add(new ApiCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededFluidOut, ApiCatalogParts.Category.HATCH_BUS));
+                list.add(new CoreCatalogParts.StructurePart(targetId, resolveDisplayName(targetId, formatDisplayName(targetId)), neededFluidOut, CoreCatalogParts.Category.HATCH_BUS));
             }
             return;
         }
@@ -754,15 +754,15 @@ public final class CompatGregtechParts {
         ResourceLocation hatchId = isSteamHatch ? resolveSteamInputHatchId(part.itemId()) : resolveOutputHatchId(hatchTier);
         ResourceLocation targetId = hatchId != null ? hatchId : part.itemId();
         String name = hatchId != null ? resolveDisplayName(hatchId, formatDisplayName(hatchId)) : part.displayName();
-        list.add(new ApiCatalogParts.StructurePart(targetId, name, count, ApiCatalogParts.Category.HATCH_BUS));
+        list.add(new CoreCatalogParts.StructurePart(targetId, name, count, CoreCatalogParts.Category.HATCH_BUS));
     }
 
-    private static int findPrimaryCasingIndex(List<ApiCatalogParts.StructurePart> list, ApiCatalogParts.StructureDef def) {
+    private static int findPrimaryCasingIndex(List<CoreCatalogParts.StructurePart> list, CoreCatalogParts.StructureDef def) {
         int maxCasingIdx = -1;
         int maxCasingAmount = 0;
         for (int i = 0; i < list.size(); i++) {
-            ApiCatalogParts.StructurePart p = list.get(i);
-            if (p == null || p.category() != ApiCatalogParts.Category.CASING) continue;
+            CoreCatalogParts.StructurePart p = list.get(i);
+            if (p == null || p.category() != CoreCatalogParts.Category.CASING) continue;
             boolean isCandidate = def.isCandidateBlock(p.itemId()) || isReplaceableCasing(p.itemId());
             if (isCandidate && p.amount() > maxCasingAmount) {
                 maxCasingAmount = p.amount();
@@ -772,16 +772,16 @@ public final class CompatGregtechParts {
         return maxCasingIdx;
     }
 
-    private static List<ApiCatalogParts.StructurePart> appendMCFModuleParts(ApiModelNode node, List<ApiCatalogParts.StructurePart> list, boolean dualLowerTierEnergyHatches) {
-        List<ApiCatalogParts.StructurePart> result = new ArrayList<>(list);
+    private static List<CoreCatalogParts.StructurePart> appendMCFModuleParts(CoreModelNode node, List<CoreCatalogParts.StructurePart> list, boolean dualLowerTierEnergyHatches) {
+        List<CoreCatalogParts.StructurePart> result = new ArrayList<>(list);
 
         boolean hasMCFController = result.stream().anyMatch(p -> p != null && CompatGregtechCombustion.START_MCF.equals(p.itemId()));
         if (!hasMCFController) {
-            result.add(0, new ApiCatalogParts.StructurePart(
+            result.add(0, new CoreCatalogParts.StructurePart(
                     CompatGregtechCombustion.START_MCF,
                     "Modular Combustion Frame",
                     1,
-                    ApiCatalogParts.Category.CONTROLLER
+                    CoreCatalogParts.Category.CONTROLLER
             ));
         }
 
@@ -789,11 +789,11 @@ public final class CompatGregtechParts {
         CompatGregtechCombustion.LaserHatchRecommendation rec = CompatGregtechCombustion.getLaserHatchRecommendation(totalPower);
         ResourceLocation laserId = ResourceLocation.tryParse("gtceu:" + rec.tier().getName().toLowerCase(Locale.ROOT) + "_laser_source_hatch");
         if (laserId != null) {
-            result.add(new ApiCatalogParts.StructurePart(
+            result.add(new CoreCatalogParts.StructurePart(
                     laserId,
                     rec.tier().name() + " Laser Source Hatch",
                     1,
-                    ApiCatalogParts.Category.HATCH_BUS
+                    CoreCatalogParts.Category.HATCH_BUS
             ));
         }
 
@@ -801,7 +801,7 @@ public final class CompatGregtechParts {
         for (CompatGregtechMcf.Slot slot : config.getActiveSlots()) {
             CompatGregtechMcf.ModuleType type = slot.getModuleType();
             if (type == null) continue;
-            ApiCatalogParts.StructureDef moduleDef = ApiCatalogParts.Structures.getStructure(type.getMachineId());
+            CoreCatalogParts.StructureDef moduleDef = CoreCatalogParts.Structures.getStructure(type.getMachineId());
             if (moduleDef != null) {
                 appendModuleDefParts(result, moduleDef, type);
             } else {
@@ -812,77 +812,77 @@ public final class CompatGregtechParts {
         return result;
     }
 
-    private static void appendModuleDefParts(List<ApiCatalogParts.StructurePart> result, ApiCatalogParts.StructureDef moduleDef, CompatGregtechMcf.ModuleType type) {
+    private static void appendModuleDefParts(List<CoreCatalogParts.StructurePart> result, CoreCatalogParts.StructureDef moduleDef, CompatGregtechMcf.ModuleType type) {
         boolean hasController = false;
-        for (ApiCatalogParts.StructurePart p : moduleDef.parts()) {
+        for (CoreCatalogParts.StructurePart p : moduleDef.parts()) {
             if (p == null) continue;
-            if (p.category() == ApiCatalogParts.Category.CONTROLLER || (moduleDef.controllerId() != null && moduleDef.controllerId().equals(p.itemId()))) {
+            if (p.category() == CoreCatalogParts.Category.CONTROLLER || (moduleDef.controllerId() != null && moduleDef.controllerId().equals(p.itemId()))) {
                 hasController = true;
             }
             result.add(p);
         }
         if (!hasController) {
-            result.add(0, new ApiCatalogParts.StructurePart(
+            result.add(0, new CoreCatalogParts.StructurePart(
                     moduleDef.controllerId() != null ? moduleDef.controllerId() : type.getMachineId(),
                     moduleDef.controllerName() != null ? moduleDef.controllerName() : type.getDisplayName(),
                     1,
-                    ApiCatalogParts.Category.CONTROLLER
+                    CoreCatalogParts.Category.CONTROLLER
             ));
         }
     }
 
-    private static void appendModuleFallbackParts(List<ApiCatalogParts.StructurePart> result, CompatGregtechMcf.ModuleType type, boolean oxidizerBoosted) {
-        result.add(new ApiCatalogParts.StructurePart(
+    private static void appendModuleFallbackParts(List<CoreCatalogParts.StructurePart> result, CompatGregtechMcf.ModuleType type, boolean oxidizerBoosted) {
+        result.add(new CoreCatalogParts.StructurePart(
                 type.getMachineId(),
                 type.getDisplayName() + " Controller",
                 1,
-                ApiCatalogParts.Category.CONTROLLER
+                CoreCatalogParts.Category.CONTROLLER
         ));
         ResourceLocation inputHatch = resolveInputHatchId(type.getTier());
         if (inputHatch == null) return;
 
         String hatchName = resolveDisplayName(inputHatch, formatDisplayName(inputHatch));
-        result.add(new ApiCatalogParts.StructurePart(inputHatch, hatchName, 2, ApiCatalogParts.Category.HATCH_BUS));
+        result.add(new CoreCatalogParts.StructurePart(inputHatch, hatchName, 2, CoreCatalogParts.Category.HATCH_BUS));
         if (oxidizerBoosted) {
-            result.add(new ApiCatalogParts.StructurePart(inputHatch, hatchName, 1, ApiCatalogParts.Category.HATCH_BUS));
+            result.add(new CoreCatalogParts.StructurePart(inputHatch, hatchName, 1, CoreCatalogParts.Category.HATCH_BUS));
         }
     }
 
-    public static ResourceLocation resolveEnergyHatchId(ApiModelTypes.Voltage tier, boolean dualLowerTier) {
-        ApiModelTypes.Voltage target = tier != null ? tier : ApiModelTypes.Voltage.LV;
+    public static ResourceLocation resolveEnergyHatchId(CoreModelTypes.Voltage tier, boolean dualLowerTier) {
+        CoreModelTypes.Voltage target = tier != null ? tier : CoreModelTypes.Voltage.LV;
         if (dualLowerTier && target.ordinal() > 0) {
-            target = ApiModelTypes.Voltage.getByIndex(target.ordinal() - 1);
+            target = CoreModelTypes.Voltage.getByIndex(target.ordinal() - 1);
         }
         String prefix = target.getName().toLowerCase(Locale.ROOT);
         return ResourceLocation.tryParse("gtceu:" + prefix + "_energy_input_hatch");
     }
 
-    public static ResourceLocation resolveInputBusId(ApiModelTypes.Voltage tier) {
-        ApiModelTypes.Voltage target = tier != null ? tier : ApiModelTypes.Voltage.LV;
+    public static ResourceLocation resolveInputBusId(CoreModelTypes.Voltage tier) {
+        CoreModelTypes.Voltage target = tier != null ? tier : CoreModelTypes.Voltage.LV;
         String prefix = target.getName().toLowerCase(Locale.ROOT);
         return ResourceLocation.tryParse("gtceu:" + prefix + "_input_bus");
     }
 
-    public static ResourceLocation resolveOutputBusId(ApiModelTypes.Voltage tier) {
-        ApiModelTypes.Voltage target = tier != null ? tier : ApiModelTypes.Voltage.LV;
+    public static ResourceLocation resolveOutputBusId(CoreModelTypes.Voltage tier) {
+        CoreModelTypes.Voltage target = tier != null ? tier : CoreModelTypes.Voltage.LV;
         String prefix = target.getName().toLowerCase(Locale.ROOT);
         return ResourceLocation.tryParse("gtceu:" + prefix + "_output_bus");
     }
 
-    public static ResourceLocation resolveInputHatchId(ApiModelTypes.Voltage tier) {
-        ApiModelTypes.Voltage target = tier != null ? tier : ApiModelTypes.Voltage.LV;
+    public static ResourceLocation resolveInputHatchId(CoreModelTypes.Voltage tier) {
+        CoreModelTypes.Voltage target = tier != null ? tier : CoreModelTypes.Voltage.LV;
         String prefix = target.getName().toLowerCase(Locale.ROOT);
         return ResourceLocation.tryParse("gtceu:" + prefix + "_input_hatch");
     }
 
-    public static ResourceLocation resolveOutputHatchId(ApiModelTypes.Voltage tier) {
-        ApiModelTypes.Voltage target = tier != null ? tier : ApiModelTypes.Voltage.LV;
+    public static ResourceLocation resolveOutputHatchId(CoreModelTypes.Voltage tier) {
+        CoreModelTypes.Voltage target = tier != null ? tier : CoreModelTypes.Voltage.LV;
         String prefix = target.getName().toLowerCase(Locale.ROOT);
         return ResourceLocation.tryParse("gtceu:" + prefix + "_output_hatch");
     }
 
-    public static ResourceLocation resolveMufflerHatchId(ApiModelTypes.Voltage tier) {
-        ApiModelTypes.Voltage target = (tier == null || tier.ordinal() < ApiModelTypes.Voltage.LV.ordinal()) ? ApiModelTypes.Voltage.LV : tier;
+    public static ResourceLocation resolveMufflerHatchId(CoreModelTypes.Voltage tier) {
+        CoreModelTypes.Voltage target = (tier == null || tier.ordinal() < CoreModelTypes.Voltage.LV.ordinal()) ? CoreModelTypes.Voltage.LV : tier;
         String prefix = target.getName().toLowerCase(Locale.ROOT);
         return ResourceLocation.tryParse("gtceu:" + prefix + "_muffler_hatch");
     }
@@ -922,12 +922,12 @@ public final class CompatGregtechParts {
 
     private static String resolveDisplayName(ResourceLocation id, String fallback) {
         if (id == null) return fallback;
-        return com.gtceu.calcboard.ApiCatalogParts.Names.resolve(id, fallback);
+        return com.gtceu.calcboard.CoreCatalogParts.Names.resolve(id, fallback);
     }
 
     private static String formatDisplayName(ResourceLocation id) {
         if (id == null) return "";
-        return com.gtceu.calcboard.ApiCatalogParts.Structures.formatMachineName(id.getPath());
+        return com.gtceu.calcboard.CoreCatalogParts.Structures.formatMachineName(id.getPath());
     }
 }
 

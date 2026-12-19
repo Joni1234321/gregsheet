@@ -18,8 +18,8 @@ public final class ClientPrefs {
 
     private boolean hasSeenWelcomeMessage = false;
     private boolean preserveUnitPreferences = true;
-    private ApiModelTypes.RateUnit preferredTimeUnit = ApiModelTypes.RateUnit.PER_SECOND;
-    private ApiModelTypes.FluidUnit preferredFluidUnitMode = ApiModelTypes.FluidUnit.AUTO;
+    private CoreModelTypes.RateUnit preferredTimeUnit = CoreModelTypes.RateUnit.PER_SECOND;
+    private CoreModelTypes.FluidUnit preferredFluidUnitMode = CoreModelTypes.FluidUnit.AUTO;
     private boolean loaded = false;
 
     private ClientPrefs() {}
@@ -56,7 +56,7 @@ public final class ClientPrefs {
         save();
     }
 
-    public synchronized void onTimeUnitChanged(ApiModelTypes.RateUnit unit) {
+    public synchronized void onTimeUnitChanged(CoreModelTypes.RateUnit unit) {
         ensureLoaded();
         if (preserveUnitPreferences && unit != null) {
             preferredTimeUnit = unit;
@@ -64,7 +64,7 @@ public final class ClientPrefs {
         }
     }
 
-    public synchronized void onFluidUnitModeChanged(ApiModelTypes.FluidUnit mode) {
+    public synchronized void onFluidUnitModeChanged(CoreModelTypes.FluidUnit mode) {
         ensureLoaded();
         if (preserveUnitPreferences && mode != null) {
             preferredFluidUnitMode = mode;
@@ -72,7 +72,7 @@ public final class ClientPrefs {
         }
     }
 
-    public synchronized void applyPreferencesTo(ApiStorage bm) {
+    public synchronized void applyPreferencesTo(CoreStorage bm) {
         ensureLoaded();
         if (preserveUnitPreferences) {
             bm.setTimeUnit(preferredTimeUnit);
@@ -96,10 +96,10 @@ public final class ClientPrefs {
                 preserveUnitPreferences = json.get("preserveUnitPreferences").getAsBoolean();
             }
             try {
-                preferredTimeUnit = ApiModelTypes.RateUnit.valueOf(json.get("preferredTimeUnit").getAsString());
+                preferredTimeUnit = CoreModelTypes.RateUnit.valueOf(json.get("preferredTimeUnit").getAsString());
             } catch (Exception ignored) {}
             try {
-                preferredFluidUnitMode = ApiModelTypes.FluidUnit.valueOf(json.get("preferredFluidUnitMode").getAsString());
+                preferredFluidUnitMode = CoreModelTypes.FluidUnit.valueOf(json.get("preferredFluidUnitMode").getAsString());
             } catch (Exception ignored) {}
         } catch (Throwable t) {
             CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to load client preferences: {}", t.getMessage());
@@ -121,6 +121,6 @@ public final class ClientPrefs {
 
     /** getSaveDirectory() creates the folder, so save() needs no mkdirs. */
     private File preferencesFile() {
-        return new File(ApiStorage.getInstance().getSaveDirectory(), "client_preferences.json");
+        return new File(CoreStorage.getInstance().getSaveDirectory(), "client_preferences.json");
     }
 }

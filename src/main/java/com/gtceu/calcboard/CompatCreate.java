@@ -17,18 +17,18 @@ import net.minecraftforge.registries.ForgeRegistries;
 /**
  * Mod Adapter facade for Create kinetic generators and processing machinery.
  */
-public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddons, ApiMods.PartsProvider {
+public class CompatCreate extends CompatKinetic implements CoreMods.HardwareAddons, CoreMods.PartsProvider {
 
-    private static final Set<Class<? extends ApiMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
-            ApiMods.EnergySimulation.class,
-            ApiMods.CompoundRecipes.class,
-            ApiMods.CapabilityMatrixProvider.class,
-            ApiMods.HardwareAddons.class,
-            ApiMods.PartsProvider.class
+    private static final Set<Class<? extends CoreMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
+            CoreMods.EnergySimulation.class,
+            CoreMods.CompoundRecipes.class,
+            CoreMods.CapabilityMatrixProvider.class,
+            CoreMods.HardwareAddons.class,
+            CoreMods.PartsProvider.class
     );
 
     @Override
-    public Set<Class<? extends ApiMods.Extension>> getSupportedExtensions() {
+    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return SUPPORTED_EXTENSIONS;
     }
 
@@ -37,8 +37,8 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
 
     static {
         Properties.init();
-        com.gtceu.calcboard.ApiCatalogAddon.Factories.register(
-                com.gtceu.calcboard.ApiCatalogAddon.Category.HEATER,
+        com.gtceu.calcboard.CoreCatalogAddon.Factories.register(
+                com.gtceu.calcboard.CoreCatalogAddon.Category.HEATER,
                 (id, name, desc, icon, tag) -> {
                     int heat = 1;
                     if (tag != null && tag.contains("heatLevel")) {
@@ -83,30 +83,30 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
         String ns = categoryId.getNamespace();
         if (ns.equals("create_new_age")) return false; // Dedicated CompatNewAge handles this
         if (ns.equals("createdieselgenerators")) return false; // Dedicated CompatDiesel handles this
-        if (com.gtceu.calcboard.ApiUtil.ModCompat.isCreateFamilyNamespace(ns)) return true;
+        if (com.gtceu.calcboard.CoreUtil.ModCompat.isCreateFamilyNamespace(ns)) return true;
         return "gtcalcboard".equals(ns) && "kinetic_generation".equals(categoryId.getPath());
     }
 
     @Override
     public void initialize() {
-        com.gtceu.calcboard.ApiModelProps.Extractors.register(new RpmExtractor());
+        com.gtceu.calcboard.CoreModelProps.Extractors.register(new RpmExtractor());
     }
 
     @Override
-    public boolean handlesNode(ApiModelNode node) {
+    public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
         if (node.getMachineIcon() != null && "createdieselgenerators".equals(node.getMachineIcon().getNamespace())) return false;
         if (node.getRecipeCategoryId() != null && "createdieselgenerators".equals(node.getRecipeCategoryId().getNamespace())) return false;
-        return com.gtceu.calcboard.ApiUtil.ModCompat.isCreateMachine(node);
+        return com.gtceu.calcboard.CoreUtil.ModCompat.isCreateMachine(node);
     }
 
     @Override
-    public boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, ApiModelRecipe.Details details) {
+    public boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
         return Recipes.adaptRecipeDetails(emiRecipe, backingRecipe, details);
     }
 
     @Override
-    public com.gtceu.calcboard.ApiModelRecipe.CompoundBuilder.CompoundCluster buildCompoundRecipe(
+    public com.gtceu.calcboard.CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundRecipe(
             Object recipeObj,
             Object backingRecipe,
             ResourceLocation preferredWorkstation,
@@ -115,34 +115,34 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     ) {
         if (backingRecipe == null) return null;
         if (Sequenced.isSequencedRecipe(backingRecipe)) {
-            String machineName = preferredWorkstation != null ? ApiUtil.RecipeConversion.formatName(preferredWorkstation.getPath()) : "Sequenced Assembly";
+            String machineName = preferredWorkstation != null ? CoreUtil.RecipeConversion.formatName(preferredWorkstation.getPath()) : "Sequenced Assembly";
             ResourceLocation icon = preferredWorkstation != null ? preferredWorkstation : ResourceLocation.tryParse("create:sequenced_assembly");
             return Sequenced.buildCompoundCluster(
-                    backingRecipe, machineName, icon, ApiModelTypes.Voltage.ULV, startX, startY
+                    backingRecipe, machineName, icon, CoreModelTypes.Voltage.ULV, startX, startY
             );
         }
         return null;
     }
 
     @Override
-    public void enrichCapabilities(ApiCatalogCapabilities matrix, Object emiRecipeManager) {
+    public void enrichCapabilities(CoreCatalogCapabilities matrix, Object emiRecipeManager) {
     }
 
     @Override
-    public boolean supportsAddons(ApiModelNode node) {
+    public boolean supportsAddons(CoreModelNode node) {
         return Properties.isCreateBoiler(node);
     }
 
     @Override
-    public List<com.gtceu.calcboard.ApiCatalogAddon.Category> getApplicableAddonCategories(ApiModelNode node) {
+    public List<com.gtceu.calcboard.CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
         if (Properties.isCreateBoiler(node)) {
-            return List.of(com.gtceu.calcboard.ApiCatalogAddon.Category.HEATER, com.gtceu.calcboard.ApiCatalogAddon.Category.CUSTOM);
+            return List.of(com.gtceu.calcboard.CoreCatalogAddon.Category.HEATER, com.gtceu.calcboard.CoreCatalogAddon.Category.CUSTOM);
         }
         return List.of();
     }
 
     @Override
-    public void discoverAddons(List<com.gtceu.calcboard.ApiCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
+    public void discoverAddons(List<com.gtceu.calcboard.CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
         collector.add(new com.gtceu.calcboard.CompatCreate.HeaterAddon(
                 "create:blaze_burner_heated",
                 "gui.gtcalcboard.addon.create_heater",
@@ -160,14 +160,14 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     }
 
     @Override
-    public boolean isAddonCompatible(ApiModelNode node, com.gtceu.calcboard.ApiCatalogAddon addon) {
+    public boolean isAddonCompatible(CoreModelNode node, com.gtceu.calcboard.CoreCatalogAddon addon) {
         if (node == null || addon == null) return false;
-        if (addon.getCategory().equals(com.gtceu.calcboard.ApiCatalogAddon.Category.CUSTOM)) return true;
-        return Properties.isCreateBoiler(node) && addon.getCategory().equals(com.gtceu.calcboard.ApiCatalogAddon.Category.HEATER);
+        if (addon.getCategory().equals(com.gtceu.calcboard.CoreCatalogAddon.Category.CUSTOM)) return true;
+        return Properties.isCreateBoiler(node) && addon.getCategory().equals(com.gtceu.calcboard.CoreCatalogAddon.Category.HEATER);
     }
 
     @Override
-    public boolean canInstallAddon(ApiModelNode node, com.gtceu.calcboard.ApiCatalogAddon addon) {
+    public boolean canInstallAddon(CoreModelNode node, com.gtceu.calcboard.CoreCatalogAddon addon) {
         if (!isAddonCompatible(node, addon)) return false;
         if (addon instanceof com.gtceu.calcboard.CompatCreate.HeaterAddon heater) {
             long currentBurners = node.getAddons().stream().filter(a -> a instanceof com.gtceu.calcboard.CompatCreate.HeaterAddon).count();
@@ -179,7 +179,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     }
 
     @Override
-    public void onAddonInstalled(ApiModelNode node, com.gtceu.calcboard.ApiCatalogAddon addon) {
+    public void onAddonInstalled(CoreModelNode node, com.gtceu.calcboard.CoreCatalogAddon addon) {
         if (node == null || addon == null) return;
         node.getAddons().add(addon);
         int totalHeat = Properties.calculateTotalHeatFromAddons(node);
@@ -188,17 +188,17 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     }
 
     @Override
-    public void onAddonRemoved(ApiModelNode node, com.gtceu.calcboard.ApiCatalogAddon addon) {
+    public void onAddonRemoved(CoreModelNode node, com.gtceu.calcboard.CoreCatalogAddon addon) {
         if (node == null || addon == null) return;
         int totalHeat = Properties.calculateTotalHeatFromAddons(node);
         Properties.setBoilerHeat(node, totalHeat);
         node.markOverclockDirty();
     }
 
-    public static ApiModelNode createKineticGeneratorNode(ItemStack stack) {
-        ApiModelNode node = Recipes.createKineticGeneratorNode(stack);
+    public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
+        CoreModelNode node = Recipes.createKineticGeneratorNode(stack);
         if (node != null) return node;
-        ApiModelNode cnaNode = com.gtceu.calcboard.CompatNewAge.Recipes.createKineticGeneratorNode(stack);
+        CoreModelNode cnaNode = com.gtceu.calcboard.CompatNewAge.Recipes.createKineticGeneratorNode(stack);
         if (cnaNode != null) return cnaNode;
         if (stack != null && !stack.isEmpty()) {
             ResourceLocation itemId = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
@@ -207,16 +207,16 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
         return null;
     }
 
-    public static ApiModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
-        ApiModelNode node = Recipes.createKineticGeneratorNode(itemId, displayName);
+    public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
+        CoreModelNode node = Recipes.createKineticGeneratorNode(itemId, displayName);
         if (node != null) return node;
-        ApiModelNode cnaNode = com.gtceu.calcboard.CompatNewAge.Recipes.createKineticGeneratorNode(itemId, displayName);
+        CoreModelNode cnaNode = com.gtceu.calcboard.CompatNewAge.Recipes.createKineticGeneratorNode(itemId, displayName);
         if (cnaNode != null) return cnaNode;
         return com.gtceu.calcboard.CompatDiesel.Recipes.createKineticGeneratorNode(itemId, displayName);
     }
 
     @Override
-    public void collectNativeCatalogRecipes(List<ApiModelRecipe.Searchable> collector) {
+    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
         Recipes.collectNativeCatalogRecipes(collector);
     }
 
@@ -224,18 +224,18 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     private static final ResourceLocation ITEM_STEAM_ENGINE = ResourceLocation.tryParse("create:steam_engine");
 
     @Override
-    public void populateExtraBOMParts(ApiModelNode node, List<com.gtceu.calcboard.ApiCatalogParts.StructurePart> parts) {
+    public void populateExtraBOMParts(CoreModelNode node, List<com.gtceu.calcboard.CoreCatalogParts.StructurePart> parts) {
         if (node == null || parts == null) return;
         if (!Properties.isCreateBoiler(node)) return;
 
         int sizeBlocks = node.getProperties().get(Properties.BOILER_SIZE_BLOCKS);
         if (sizeBlocks > 0) {
-            String tankName = com.gtceu.calcboard.ApiCatalogParts.Names.resolve(ITEM_FLUID_TANK, "Fluid Tank");
-            parts.add(new com.gtceu.calcboard.ApiCatalogParts.StructurePart(
+            String tankName = com.gtceu.calcboard.CoreCatalogParts.Names.resolve(ITEM_FLUID_TANK, "Fluid Tank");
+            parts.add(new com.gtceu.calcboard.CoreCatalogParts.StructurePart(
                     ITEM_FLUID_TANK,
                     tankName,
                     sizeBlocks,
-                    com.gtceu.calcboard.ApiCatalogParts.Category.CASING
+                    com.gtceu.calcboard.CoreCatalogParts.Category.CASING
             ));
         }
 
@@ -246,12 +246,12 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
         }
     }
 
-    private void updateEngineControllerPartAmount(ApiModelNode node, List<com.gtceu.calcboard.ApiCatalogParts.StructurePart> parts, int requiredEngines) {
+    private void updateEngineControllerPartAmount(CoreModelNode node, List<com.gtceu.calcboard.CoreCatalogParts.StructurePart> parts, int requiredEngines) {
         ResourceLocation icon = node.getMachineIcon();
         for (int i = 0; i < parts.size(); i++) {
-            com.gtceu.calcboard.ApiCatalogParts.StructurePart p = parts.get(i);
-            if (p.category() == com.gtceu.calcboard.ApiCatalogParts.Category.CONTROLLER && Objects.equals(p.itemId(), icon)) {
-                parts.set(i, new com.gtceu.calcboard.ApiCatalogParts.StructurePart(
+            com.gtceu.calcboard.CoreCatalogParts.StructurePart p = parts.get(i);
+            if (p.category() == com.gtceu.calcboard.CoreCatalogParts.Category.CONTROLLER && Objects.equals(p.itemId(), icon)) {
+                parts.set(i, new com.gtceu.calcboard.CoreCatalogParts.StructurePart(
                         p.itemId(),
                         p.displayName(),
                         requiredEngines,
@@ -263,15 +263,15 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     }
 
     @Override
-    public com.gtceu.calcboard.ApiCatalogParts.Category classifyBOMPart(ResourceLocation itemId) {
+    public com.gtceu.calcboard.CoreCatalogParts.Category classifyBOMPart(ResourceLocation itemId) {
         if (itemId == null) return null;
-        if (ITEM_FLUID_TANK.equals(itemId)) return com.gtceu.calcboard.ApiCatalogParts.Category.CASING;
-        if (ITEM_STEAM_ENGINE.equals(itemId)) return com.gtceu.calcboard.ApiCatalogParts.Category.CONTROLLER;
+        if (ITEM_FLUID_TANK.equals(itemId)) return com.gtceu.calcboard.CoreCatalogParts.Category.CASING;
+        if (ITEM_STEAM_ENGINE.equals(itemId)) return com.gtceu.calcboard.CoreCatalogParts.Category.CONTROLLER;
         return null;
     }
 
     @Override
-    public void onDetach(ApiModelNode node) {
+    public void onDetach(CoreModelNode node) {
         if (node == null) return;
         node.getProperties().remove(Properties.IS_CREATE_BOILER);
         node.getProperties().remove(Properties.BOILER_HEAT_LEVEL);
@@ -281,44 +281,44 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     }
 
     /**
-     * Create Kinetic {@link ApiModelProps.Key} definitions registered to the core {@link ApiModelProps} registry.
+     * Create Kinetic {@link CoreModelProps.Key} definitions registered to the core {@link CoreModelProps} registry.
      */
     public static final class Properties {
 
-        public static final ApiModelProps.Key<Integer> KINETIC_RPM = ApiModelProps.register(
-                ApiModelProps.Key.ofInt("kinetic_rpm", 32)
+        public static final CoreModelProps.Key<Integer> KINETIC_RPM = CoreModelProps.register(
+                CoreModelProps.Key.ofInt("kinetic_rpm", 32)
         );
 
-        public static final ApiModelProps.Key<Integer> BASE_GENERATOR_RPM = ApiModelProps.register(
-                ApiModelProps.Key.ofInt("base_generator_rpm", 0)
+        public static final CoreModelProps.Key<Integer> BASE_GENERATOR_RPM = CoreModelProps.register(
+                CoreModelProps.Key.ofInt("base_generator_rpm", 0)
         );
 
-        public static final ApiModelProps.Key<Integer> BOILER_SIZE_BLOCKS = ApiModelProps.register(
-                ApiModelProps.Key.ofInt("create_boiler_size_blocks", 72)
+        public static final CoreModelProps.Key<Integer> BOILER_SIZE_BLOCKS = CoreModelProps.register(
+                CoreModelProps.Key.ofInt("create_boiler_size_blocks", 72)
         );
 
-        public static final ApiModelProps.Key<Integer> BOILER_HEAT_LEVEL = ApiModelProps.register(
-                ApiModelProps.Key.ofInt("create_boiler_heat_level", 0)
+        public static final CoreModelProps.Key<Integer> BOILER_HEAT_LEVEL = CoreModelProps.register(
+                CoreModelProps.Key.ofInt("create_boiler_heat_level", 0)
         );
 
-        public static final ApiModelProps.Key<Integer> BOILER_WATER_MB_TICK = ApiModelProps.register(
-                ApiModelProps.Key.ofInt("create_boiler_water_mbt", 180)
+        public static final CoreModelProps.Key<Integer> BOILER_WATER_MB_TICK = CoreModelProps.register(
+                CoreModelProps.Key.ofInt("create_boiler_water_mbt", 180)
         );
 
-        public static final ApiModelProps.Key<Integer> BOILER_LEVEL = ApiModelProps.register(
-                ApiModelProps.Key.ofInt("create_boiler_level", 0)
+        public static final CoreModelProps.Key<Integer> BOILER_LEVEL = CoreModelProps.register(
+                CoreModelProps.Key.ofInt("create_boiler_level", 0)
         );
 
-        public static final ApiModelProps.Key<Boolean> BOILER_WATER_MODE = ApiModelProps.register(
-                ApiModelProps.Key.ofBoolean("create_boiler_water_mode", true)
+        public static final CoreModelProps.Key<Boolean> BOILER_WATER_MODE = CoreModelProps.register(
+                CoreModelProps.Key.ofBoolean("create_boiler_water_mode", true)
         );
 
-        public static final ApiModelProps.Key<Boolean> IS_CREATE_BOILER = ApiModelProps.register(
-                ApiModelProps.Key.ofBoolean("is_create_boiler", false)
+        public static final CoreModelProps.Key<Boolean> IS_CREATE_BOILER = CoreModelProps.register(
+                CoreModelProps.Key.ofBoolean("is_create_boiler", false)
         );
 
-        public static final ApiModelProps.Key<Integer> WINDMILL_SAILS = ApiModelProps.register(
-                ApiModelProps.Key.ofInt("windmill_sails", 8)
+        public static final CoreModelProps.Key<Integer> WINDMILL_SAILS = CoreModelProps.register(
+                CoreModelProps.Key.ofInt("windmill_sails", 8)
         );
 
         public enum BoilerBottleneck {
@@ -337,9 +337,9 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             // Classloading triggers static initializer registration
         }
 
-        public static boolean isCreateBoiler(com.gtceu.calcboard.ApiModelNode node) {
+        public static boolean isCreateBoiler(com.gtceu.calcboard.CoreModelNode node) {
             if (node == null || !node.isGenerator()) return false;
-            if (node.getEnergyType() != com.gtceu.calcboard.ApiModelTypes.Energy.KINETIC_SU) return false;
+            if (node.getEnergyType() != com.gtceu.calcboard.CoreModelTypes.Energy.KINETIC_SU) return false;
             if (Boolean.TRUE.equals(node.getProperties().get(IS_CREATE_BOILER))) return true;
             return Stress.isSteamEngine(Stress.findBlock(node.getMachineIcon()));
         }
@@ -376,7 +376,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             return BoilerBottleneck.NONE;
         }
 
-        public static void recalculateAndApplyBoiler(com.gtceu.calcboard.ApiModelNode node) {
+        public static void recalculateAndApplyBoiler(com.gtceu.calcboard.CoreModelNode node) {
             if (node == null) return;
             int size = node.getProperties().get(BOILER_SIZE_BLOCKS);
             int heat = node.getProperties().get(BOILER_HEAT_LEVEL);
@@ -405,7 +405,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             syncBoilerInput(node, eff);
         }
 
-        public static void applyBoilerLevel(com.gtceu.calcboard.ApiModelNode node, int level) {
+        public static void applyBoilerLevel(com.gtceu.calcboard.CoreModelNode node, int level) {
             if (node == null) return;
             int clamped = Math.max(0, Math.min(18, level));
             int targetSize = clamped == 0 ? 4 : (clamped * 4);
@@ -416,39 +416,39 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             recalculateAndApplyBoiler(node);
         }
 
-        public static void setBoilerSize(com.gtceu.calcboard.ApiModelNode node, int sizeBlocks) {
+        public static void setBoilerSize(com.gtceu.calcboard.CoreModelNode node, int sizeBlocks) {
             if (node == null) return;
             node.getProperties().set(BOILER_SIZE_BLOCKS, Math.max(4, Math.min(72, sizeBlocks)));
             recalculateAndApplyBoiler(node);
         }
 
-        public static void setBoilerHeat(com.gtceu.calcboard.ApiModelNode node, int heatLevel) {
+        public static void setBoilerHeat(com.gtceu.calcboard.CoreModelNode node, int heatLevel) {
             if (node == null) return;
             node.getProperties().set(BOILER_HEAT_LEVEL, Math.max(0, Math.min(18, heatLevel)));
             recalculateAndApplyBoiler(node);
         }
 
-        public static void setBoilerWater(com.gtceu.calcboard.ApiModelNode node, int waterMbTick) {
+        public static void setBoilerWater(com.gtceu.calcboard.CoreModelNode node, int waterMbTick) {
             if (node == null) return;
             node.getProperties().set(BOILER_WATER_MB_TICK, Math.max(10, Math.min(180, waterMbTick)));
             recalculateAndApplyBoiler(node);
         }
 
-        private static void syncBoilerOutput(com.gtceu.calcboard.ApiModelNode node, double totalSu) {
+        private static void syncBoilerOutput(com.gtceu.calcboard.CoreModelNode node, double totalSu) {
             if (node.getOutputs().isEmpty()) {
-                node.addOutput(com.gtceu.calcboard.ApiModelRecipe.Stack.stressUnit(totalSu));
+                node.addOutput(com.gtceu.calcboard.CoreModelRecipe.Stack.stressUnit(totalSu));
             } else {
-                node.getOutputs().set(0, com.gtceu.calcboard.ApiModelRecipe.Stack.stressUnit(totalSu));
+                node.getOutputs().set(0, com.gtceu.calcboard.CoreModelRecipe.Stack.stressUnit(totalSu));
             }
         }
 
-        private static void syncBoilerInput(com.gtceu.calcboard.ApiModelNode node, int level) {
+        private static void syncBoilerInput(com.gtceu.calcboard.CoreModelNode node, int level) {
             double rate = level == 0 ? 200.0 : (level * 200.0);
             updateOrAddFluidInput(node, net.minecraft.resources.ResourceLocation.tryParse("minecraft:water"), "Water", rate);
         }
 
-        private static void updateOrAddFluidInput(com.gtceu.calcboard.ApiModelNode node, net.minecraft.resources.ResourceLocation id, String name, double amount) {
-            com.gtceu.calcboard.ApiModelRecipe.Stack stack = com.gtceu.calcboard.ApiModelRecipe.Stack.fluid(id, name, amount, 1.0);
+        private static void updateOrAddFluidInput(com.gtceu.calcboard.CoreModelNode node, net.minecraft.resources.ResourceLocation id, String name, double amount) {
+            com.gtceu.calcboard.CoreModelRecipe.Stack stack = com.gtceu.calcboard.CoreModelRecipe.Stack.fluid(id, name, amount, 1.0);
             if (node.getInputs().isEmpty()) {
                 node.addInput(stack);
             } else {
@@ -456,7 +456,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             }
         }
 
-        public static void cycleBoilerLevel(com.gtceu.calcboard.ApiModelNode node, int direction) {
+        public static void cycleBoilerLevel(com.gtceu.calcboard.CoreModelNode node, int direction) {
             if (node == null) return;
             int current = node.getProperties().get(BOILER_LEVEL);
             int next = current + direction;
@@ -465,10 +465,10 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             applyBoilerLevel(node, next);
         }
 
-        public static int calculateTotalHeatFromAddons(com.gtceu.calcboard.ApiModelNode node) {
+        public static int calculateTotalHeatFromAddons(com.gtceu.calcboard.CoreModelNode node) {
             if (node == null) return 0;
             int heat = 0;
-            for (com.gtceu.calcboard.ApiCatalogAddon addon : node.getAddons()) {
+            for (com.gtceu.calcboard.CoreCatalogAddon addon : node.getAddons()) {
                 if (addon instanceof com.gtceu.calcboard.CompatCreate.HeaterAddon heater) {
                     heat += heater.getHeatLevel();
                 }
@@ -492,19 +492,19 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             return STANDARD_RPMS[nextIdx];
         }
 
-        public static void cycleRpm(com.gtceu.calcboard.ApiModelNode node, int direction) {
+        public static void cycleRpm(com.gtceu.calcboard.CoreModelNode node, int direction) {
             if (node == null) return;
             node.setRpm(getNextRpm(node.getRpm(), direction));
         }
 
-        public static boolean isWindmill(com.gtceu.calcboard.ApiModelNode node) {
+        public static boolean isWindmill(com.gtceu.calcboard.CoreModelNode node) {
             if (node == null || !node.isGenerator()) return false;
             if (node.getProperties().has(WINDMILL_SAILS)) return true;
             return node.getMachineIcon() != null && "create".equals(node.getMachineIcon().getNamespace())
                     && "windmill_bearing".equals(node.getMachineIcon().getPath());
         }
 
-        public static void applyWindmillSails(com.gtceu.calcboard.ApiModelNode node, int sails) {
+        public static void applyWindmillSails(com.gtceu.calcboard.CoreModelNode node, int sails) {
             if (node == null) return;
             int clamped = Math.max(8, Math.min(128, sails));
             node.getProperties().set(WINDMILL_SAILS, clamped);
@@ -513,7 +513,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             node.getProperties().set(BASE_GENERATOR_RPM, stats.rpm());
             node.setBaseEUt(stats.totalSu());
             node.getOutputs().clear();
-            node.addOutput(com.gtceu.calcboard.ApiModelRecipe.Stack.stressUnit(stats.totalSu()));
+            node.addOutput(com.gtceu.calcboard.CoreModelRecipe.Stack.stressUnit(stats.totalSu()));
         }
     }
 
@@ -558,12 +558,12 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     /**
      * Machine addon representation for Create Blaze Burner heating sources (ADR-036).
      */
-    public static class HeaterAddon extends ApiCatalogAddon {
+    public static class HeaterAddon extends CoreCatalogAddon {
 
         private final int heatLevel;
 
         public HeaterAddon(String id, String name, String description, ResourceLocation itemIcon, int heatLevel) {
-            super(id, name, ApiCatalogAddon.Category.HEATER, description, itemIcon);
+            super(id, name, CoreCatalogAddon.Category.HEATER, description, itemIcon);
             setModId("create");
             this.heatLevel = heatLevel;
         }
@@ -577,7 +577,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
         }
 
         @Override
-        public ApiCatalogAddon forMachine(ApiModelNode node) {
+        public CoreCatalogAddon forMachine(CoreModelNode node) {
             HeaterAddon cp = new HeaterAddon(getId(), getName(), getRawDescription(), getItemIcon(), heatLevel);
             cp.setModId(getModId());
             cp.setItemStackSample(getItemStackSample() != null ? getItemStackSample().copy() : null);
@@ -586,7 +586,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
         }
 
         @Override
-        public ApiCatalogAddon copy() {
+        public CoreCatalogAddon copy() {
             HeaterAddon cp = new HeaterAddon(getId(), getName(), getRawDescription(), getItemIcon(), heatLevel);
             cp.setModId(getModId());
             cp.setItemStackSample(getItemStackSample() != null ? getItemStackSample().copy() : null);
@@ -609,7 +609,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
     /**
      * Extracts default kinetic RPM for Create family recipes.
      */
-    public static class RpmExtractor implements ApiModelProps.Extractor {
+    public static class RpmExtractor implements CoreModelProps.Extractor {
 
         @Override
         public String getModId() {
@@ -618,11 +618,11 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
 
         @Override
         public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
-            return categoryId != null && ApiUtil.ModCompat.isCreateFamilyNamespace(categoryId.getNamespace());
+            return categoryId != null && CoreUtil.ModCompat.isCreateFamilyNamespace(categoryId.getNamespace());
         }
 
         @Override
-        public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, ApiModelProps.Store store) {
+        public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
             if (!store.hasById("kinetic_rpm")) {
                 store.setById("kinetic_rpm", 32);
             }
@@ -771,16 +771,16 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
 
         public static final String MOD_ID = "create";
 
-        public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, ApiModelRecipe.Details details) {
+        public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
             ResourceLocation catId = null;
-            if (com.gtceu.calcboard.ApiUtil.ModCompat.isEmiLoaded()) {
+            if (com.gtceu.calcboard.CoreUtil.ModCompat.isEmiLoaded()) {
                 catId = EmiCreateHelper.getCategoryId(emiRecipe);
             }
-            if (catId != null && com.gtceu.calcboard.ApiUtil.ModCompat.isCreateFamilyNamespace(catId.getNamespace())) {
+            if (catId != null && com.gtceu.calcboard.CoreUtil.ModCompat.isCreateFamilyNamespace(catId.getNamespace())) {
                 if ("create_new_age".equals(catId.getNamespace())) return false; // Handled by CreateNewAge
                 if ("liquid_burning".equals(catId.getPath())) return false; // Liquid burner produces FE from fuel
-                details.energyType = ApiModelTypes.Energy.KINETIC_SU;
-                details.tier = ApiModelTypes.Voltage.ULV;
+                details.energyType = CoreModelTypes.Energy.KINETIC_SU;
+                details.tier = CoreModelTypes.Voltage.ULV;
 
                 int duration = 0;
                 if (backingRecipe != null) {
@@ -807,7 +807,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
                 details.durationTicks = duration;
                 details.eut = spec.baseStressAt32Rpm();
 
-                details.extraInputs.add(ApiModelRecipe.Stack.stressUnit(details.eut));
+                details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(details.eut));
                 return true;
             }
             return false;
@@ -858,11 +858,11 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             return new KineticCategorySpec(100, 128.0);
         }
 
-        public static ApiModelNode createCreateBoilerNode() {
+        public static CoreModelNode createCreateBoilerNode() {
             return createKineticGeneratorNode(ResourceLocation.tryParse("create:steam_engine"), "Steam Boiler (Create)");
         }
 
-        public static ApiModelNode createKineticGeneratorNode(ItemStack stack) {
+        public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
             if (stack == null || stack.isEmpty()) return null;
             ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
             if (itemId == null) return null;
@@ -884,33 +884,33 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             return fallback != null ? fallback : (itemId != null ? itemId.getPath() : "");
         }
 
-        private static ApiModelNode buildKineticNode(ResourceLocation itemId, String name, double fallbackCap, int fallbackRpm, ApiModelTypes.Voltage tier) {
+        private static CoreModelNode buildKineticNode(ResourceLocation itemId, String name, double fallbackCap, int fallbackRpm, CoreModelTypes.Voltage tier) {
             Stress.KineticStats stats = Stress.deduceGeneratorStats(itemId, fallbackCap, fallbackRpm);
             return buildDynamicKineticNode(itemId, name, stats.capacityPerRpm(), stats.rpm(), false);
         }
 
-        private static ApiModelNode buildDynamicKineticNode(ResourceLocation itemId, String name, double capPerRpm, int rpm, boolean isSteam) {
+        private static CoreModelNode buildDynamicKineticNode(ResourceLocation itemId, String name, double capPerRpm, int rpm, boolean isSteam) {
             double totalSu = capPerRpm * rpm;
-            ApiModelNode node = ApiModelNode.create(name != null ? name : (itemId != null ? itemId.getPath() : ""), 20.0, totalSu, ApiModelTypes.Voltage.LV);
-            node.setEnergyType(ApiModelTypes.Energy.KINETIC_SU);
+            CoreModelNode node = CoreModelNode.create(name != null ? name : (itemId != null ? itemId.getPath() : ""), 20.0, totalSu, CoreModelTypes.Voltage.LV);
+            node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
             node.setGenerator(true);
             node.setRpm(rpm);
             node.getProperties().set(Properties.BASE_GENERATOR_RPM, rpm);
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(ResourceLocation.tryParse("create:kinetic_generation"));
-            node.addOutput(ApiModelRecipe.Stack.stressUnit(totalSu));
+            node.addOutput(CoreModelRecipe.Stack.stressUnit(totalSu));
             if (isSteam) {
                 node.getProperties().set(Properties.IS_CREATE_BOILER, true);
                 node.getProperties().set(Properties.BOILER_LEVEL, 0);
                 node.getProperties().set(Properties.BOILER_WATER_MODE, true);
                 node.setRpm(16);
                 node.getProperties().set(Properties.BASE_GENERATOR_RPM, 16);
-                node.addInput(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 200.0, 1.0));
+                node.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 200.0, 1.0));
             }
             return node;
         }
 
-        public static ApiModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
+        public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
             if (itemId == null) return null;
             String path = itemId.getPath();
             String namespace = itemId.getNamespace();
@@ -923,7 +923,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             }
 
             if ("create".equals(namespace) && "windmill_bearing".equals(path)) {
-                ApiModelNode node = buildDynamicKineticNode(itemId, name, 512.0, 1, false);
+                CoreModelNode node = buildDynamicKineticNode(itemId, name, 512.0, 1, false);
                 Properties.applyWindmillSails(node, 8);
                 return node;
             }
@@ -942,48 +942,48 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             return null;
         }
 
-        private static ApiModelNode createCreateFallbackNode(ResourceLocation itemId, String path, String name) {
+        private static CoreModelNode createCreateFallbackNode(ResourceLocation itemId, String path, String name) {
             if (path.equals("large_water_wheel")) {
-                return buildKineticNode(itemId, name != null ? name : "Large Water Wheel", 128.0, 4, ApiModelTypes.Voltage.LV);
+                return buildKineticNode(itemId, name != null ? name : "Large Water Wheel", 128.0, 4, CoreModelTypes.Voltage.LV);
             } else if (path.equals("water_wheel")) {
-                return buildKineticNode(itemId, name != null ? name : "Water Wheel", 32.0, 8, ApiModelTypes.Voltage.LV);
+                return buildKineticNode(itemId, name != null ? name : "Water Wheel", 32.0, 8, CoreModelTypes.Voltage.LV);
             } else if (path.equals("windmill_bearing")) {
-                ApiModelNode node = buildKineticNode(itemId, name != null ? name : "Windmill Bearing", 512.0, 1, ApiModelTypes.Voltage.LV);
+                CoreModelNode node = buildKineticNode(itemId, name != null ? name : "Windmill Bearing", 512.0, 1, CoreModelTypes.Voltage.LV);
                 Properties.applyWindmillSails(node, 8);
                 return node;
             } else if (path.equals("steam_engine")) {
                 return buildDynamicKineticNode(itemId, name != null ? name : "Steam Engine", 32.0, 64, true);
             } else if (path.equals("hand_crank")) {
-                return buildKineticNode(itemId, name != null ? name : "Hand Crank", 16.0, 16, ApiModelTypes.Voltage.LV);
+                return buildKineticNode(itemId, name != null ? name : "Hand Crank", 16.0, 16, CoreModelTypes.Voltage.LV);
             } else if (path.equals("creative_motor")) {
-                return buildKineticNode(itemId, name != null ? name : "Creative Motor", 1024.0, 16, ApiModelTypes.Voltage.LV);
+                return buildKineticNode(itemId, name != null ? name : "Creative Motor", 1024.0, 16, CoreModelTypes.Voltage.LV);
             }
             return null;
         }
 
-        private static ApiModelNode createCreateAdditionNode(ResourceLocation itemId, String path, String name) {
+        private static CoreModelNode createCreateAdditionNode(ResourceLocation itemId, String path, String name) {
             if (path.equals("alternator")) {
-                ApiModelNode node = ApiModelNode.create(name != null ? name : "Alternator", 20.0, 256.0, ApiModelTypes.Voltage.ULV);
-                node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                CoreModelNode node = CoreModelNode.create(name != null ? name : "Alternator", 20.0, 256.0, CoreModelTypes.Voltage.ULV);
+                node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                 node.setGenerator(true);
                 node.setMachineIcon(itemId);
                 node.setRecipeCategoryId(ResourceLocation.tryParse("createaddition:alternator"));
-                node.addInput(ApiModelRecipe.Stack.stressUnit(256.0));
+                node.addInput(CoreModelRecipe.Stack.stressUnit(256.0));
                 return node;
             } else if (path.equals("electric_motor")) {
-                ApiModelNode node = ApiModelNode.create(name != null ? name : "Electric Motor", 20.0, 512.0, ApiModelTypes.Voltage.ULV);
-                node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                CoreModelNode node = CoreModelNode.create(name != null ? name : "Electric Motor", 20.0, 512.0, CoreModelTypes.Voltage.ULV);
+                node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                 node.setGenerator(false);
                 node.setMachineIcon(itemId);
                 node.setRecipeCategoryId(ResourceLocation.tryParse("createaddition:electric_motor"));
-                node.addOutput(ApiModelRecipe.Stack.stressUnit(1024.0));
+                node.addOutput(CoreModelRecipe.Stack.stressUnit(1024.0));
                 return node;
             }
             return null;
         }
 
-        public static void collectNativeCatalogRecipes(List<ApiModelRecipe.Searchable> collector) {
-            if (!ApiUtil.ModCompat.isCreateLoaded() && !ApiUtil.ModCompat.isCreateAdditionsLoaded()) return;
+        public static void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
+            if (!CoreUtil.ModCompat.isCreateLoaded() && !CoreUtil.ModCompat.isCreateAdditionsLoaded()) return;
 
             record KineticCandidate(String modId, String path, String defaultName, Kinetic category) {}
 
@@ -1005,7 +1005,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
                 if (isRealModLoaded(c.modId) && ForgeRegistries.ITEMS != null) {
                     var item = ForgeRegistries.ITEMS.getValue(itemId);
                     if (item == null || item == net.minecraft.world.item.Items.AIR) continue;
-                    if (ApiCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
+                    if (CoreCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
                     String hover = new ItemStack(item).getHoverName().getString();
                     if (hover != null && !hover.isEmpty()) {
                         name = hover;
@@ -1013,13 +1013,13 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
                 }
 
                 final String finalName = name;
-                ApiModelNode templateNode = createKineticGeneratorNode(itemId, finalName);
+                CoreModelNode templateNode = createKineticGeneratorNode(itemId, finalName);
                 if (templateNode == null) continue;
 
                 String catId = c.category.getCategoryId().toString();
                 String catName = Component.translatable(c.category.getLangKey()).getString();
 
-                collector.add(com.gtceu.calcboard.ApiCatalog.NativeSearch.createRecipe(
+                collector.add(com.gtceu.calcboard.CoreCatalog.NativeSearch.createRecipe(
                         templateNode,
                         itemId,
                         catId,
@@ -1069,11 +1069,11 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
         }
 
         @SuppressWarnings("unchecked")
-        public static ApiModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(
+        public static CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(
                 Object backingRecipe,
                 String defaultMachineName,
                 ResourceLocation defaultMachineIcon,
-                ApiModelTypes.Voltage tier,
+                CoreModelTypes.Voltage tier,
                 double startX,
                 double startY
         ) {
@@ -1106,14 +1106,14 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
                     }
                 } catch (Throwable ignored) {}
 
-                List<ApiModelRecipe.Stack> finalOutputs = new ArrayList<>();
+                List<CoreModelRecipe.Stack> finalOutputs = new ArrayList<>();
                 try {
                     Method getResultMethod = seqClass.getMethod("getResultItem");
                     Object resItemObj = getResultMethod.invoke(backingRecipe);
                     if (resItemObj instanceof ItemStack resStack && !resStack.isEmpty()) {
                         ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(resStack.getItem());
                         String name = resStack.getHoverName().getString();
-                        finalOutputs.add(ApiModelRecipe.Stack.item(itemId, name, resStack.getCount()));
+                        finalOutputs.add(CoreModelRecipe.Stack.item(itemId, name, resStack.getCount()));
                     }
                 } catch (Throwable ignored) {
                     try {
@@ -1121,7 +1121,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
                     } catch (Throwable ignored2) {}
                 }
 
-                List<ApiModelRecipe.CompoundBuilder.LayerSpec> layers = new ArrayList<>();
+                List<CoreModelRecipe.CompoundBuilder.LayerSpec> layers = new ArrayList<>();
                 double totalDurationTicks = 0.0;
                 double baseSU = 128.0;
 
@@ -1140,14 +1140,14 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
 
                         if (subRecipe == null) continue;
 
-                        List<ApiModelRecipe.Stack> stepInputs = new ArrayList<>();
-                        List<ApiModelRecipe.Stack> stepOutputs = new ArrayList<>();
+                        List<CoreModelRecipe.Stack> stepInputs = new ArrayList<>();
+                        List<CoreModelRecipe.Stack> stepOutputs = new ArrayList<>();
 
                         if (globalStepNumber == 1 && baseIngredient != null && baseIngredient.getItems().length > 0) {
                             ItemStack firstStack = baseIngredient.getItems()[0];
                             ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(firstStack.getItem());
                             String name = firstStack.getHoverName().getString();
-                            stepInputs.add(ApiModelRecipe.Stack.item(itemId, name, firstStack.getCount() > 0 ? firstStack.getCount() : 1));
+                            stepInputs.add(CoreModelRecipe.Stack.item(itemId, name, firstStack.getCount() > 0 ? firstStack.getCount() : 1));
                         }
 
                         extractSubRecipeInputs(subRecipe, stepInputs);
@@ -1175,7 +1175,7 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
 
                         ResourceLocation stepMachineIcon = extractStepMachineIcon(subRecipe);
 
-                        layers.add(new ApiModelRecipe.CompoundBuilder.LayerSpec(
+                        layers.add(new CoreModelRecipe.CompoundBuilder.LayerSpec(
                                 stepTitle,
                                 stepMachineIcon,
                                 stepDuration,
@@ -1190,12 +1190,12 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
 
                 if (layers.isEmpty()) return null;
 
-                return ApiModelRecipe.CompoundBuilder.build(
+                return CoreModelRecipe.CompoundBuilder.build(
                         defaultMachineName != null ? defaultMachineName : "Sequenced Assembly",
                         defaultMachineIcon != null ? defaultMachineIcon : ResourceLocation.tryParse("create:sequenced_assembly"),
                         totalDurationTicks,
                         baseSU,
-                        tier != null ? tier : ApiModelTypes.Voltage.ULV,
+                        tier != null ? tier : CoreModelTypes.Voltage.ULV,
                         layers,
                         startX,
                         startY
@@ -1206,13 +1206,13 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             }
         }
 
-        private static void extractSubRecipeInputs(Object subRecipe, List<ApiModelRecipe.Stack> collector) {
+        private static void extractSubRecipeInputs(Object subRecipe, List<CoreModelRecipe.Stack> collector) {
             if (subRecipe == null || collector == null) return;
             extractItemIngredients(subRecipe, collector);
             extractFluidIngredients(subRecipe, collector);
         }
 
-        private static void extractItemIngredients(Object subRecipe, List<ApiModelRecipe.Stack> collector) {
+        private static void extractItemIngredients(Object subRecipe, List<CoreModelRecipe.Stack> collector) {
             try {
                 Method getIngredientsMethod = subRecipe.getClass().getMethod("getIngredients");
                 Object ingListObj = getIngredientsMethod.invoke(subRecipe);
@@ -1224,15 +1224,15 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             } catch (Throwable ignored) {}
         }
 
-        private static void collectItemIngredient(Object itemIng, List<ApiModelRecipe.Stack> collector) {
+        private static void collectItemIngredient(Object itemIng, List<CoreModelRecipe.Stack> collector) {
             if (!(itemIng instanceof Ingredient ing) || ing.getItems().length == 0) return;
             ItemStack st = ing.getItems()[0];
             if (st.isEmpty()) return;
             ResourceLocation id = ForgeRegistries.ITEMS.getKey(st.getItem());
-            collector.add(ApiModelRecipe.Stack.item(id, st.getHoverName().getString(), st.getCount() > 0 ? st.getCount() : 1));
+            collector.add(CoreModelRecipe.Stack.item(id, st.getHoverName().getString(), st.getCount() > 0 ? st.getCount() : 1));
         }
 
-        private static void extractFluidIngredients(Object subRecipe, List<ApiModelRecipe.Stack> collector) {
+        private static void extractFluidIngredients(Object subRecipe, List<CoreModelRecipe.Stack> collector) {
             try {
                 Method getFluidIngredientsMethod = subRecipe.getClass().getMethod("getFluidIngredients");
                 Object fluidListObj = getFluidIngredientsMethod.invoke(subRecipe);
@@ -1244,13 +1244,13 @@ public class CompatCreate extends CompatKinetic implements ApiMods.HardwareAddon
             } catch (Throwable ignored) {}
         }
 
-        private static void collectFluidIngredient(Object fIng, List<ApiModelRecipe.Stack> collector) {
+        private static void collectFluidIngredient(Object fIng, List<CoreModelRecipe.Stack> collector) {
             if (fIng == null) return;
             try {
                 long amount = readFluidAmount(fIng);
                 ResourceLocation fluidId = extractFluidId(fIng);
                 if (fluidId != null) {
-                    collector.add(ApiModelRecipe.Stack.fluid(fluidId, fluidId.getPath(), amount));
+                    collector.add(CoreModelRecipe.Stack.fluid(fluidId, fluidId.getPath(), amount));
                 }
             } catch (Throwable ignored) {}
         }

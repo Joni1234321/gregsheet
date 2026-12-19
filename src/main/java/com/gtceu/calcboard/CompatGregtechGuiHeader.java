@@ -24,7 +24,7 @@ public class CompatGregtechGuiHeader {
     public CompatGregtechGuiHeader(CompatGregtechGui.DialogState state) {
         this.state = state;
     }
-    private boolean handleCombustionDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean handleCombustionDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                      double mouseX, double mouseY, int button, EditBox parallelBox, ClientGuiScreen parent) {
         int resetBtnW = 54;
         int resetBtnX = x + dialogW - 10 - resetBtnW;
@@ -55,7 +55,7 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean handleStarTHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int curX, int btnY,
+    private boolean handleStarTHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int curX, int btnY,
                                           Font font, double mouseX, double mouseY, ClientGuiScreen parent) {
         int gap = 4;
         if (CompatGregtechCombustion.isStarTModule(node)) {
@@ -92,7 +92,7 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private void toggleStarTOxidizer(ApiModelNode node) {
+    private void toggleStarTOxidizer(CoreModelNode node) {
         boolean cur = CompatGregtechCombustion.isOxidizerBoosted(node);
         if (cur) {
             node.getAddons().removeIf(CompatGregtechAddons.Compatibility::isOxidizerAddon);
@@ -102,7 +102,7 @@ public class CompatGregtechGuiHeader {
             String oxType = CompatGregtechCombustion.getExpectedOxidizerPropertyType(node);
             if (addonId != null && oxType != null) {
                 node.getAddons().removeIf(CompatGregtechAddons.Compatibility::isOxidizerAddon);
-                ApiCatalogAddon addon = ApiCatalogAddon.Catalog.getInstance().getAddon(addonId);
+                CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon(addonId);
                 if (addon != null) {
                     node.getAddons().add(addon);
                 }
@@ -112,17 +112,17 @@ public class CompatGregtechGuiHeader {
         CompatGregtechCombustion.syncCombustionInputs(node);
     }
 
-    private void cycleStarTCoolant(ApiModelNode node) {
+    private void cycleStarTCoolant(CoreModelNode node) {
         String cur = CompatGregtechCombustion.getMCFCoolantType(node);
         node.getAddons().removeIf(CompatGregtechAddons.Compatibility::isCoolantAddon);
         if (cur == null || "none".equalsIgnoreCase(cur) || cur.isEmpty()) {
-            ApiCatalogAddon dist = ApiCatalogAddon.Catalog.getInstance().getAddon("start_core:distilled_water_coolant");
+            CoreCatalogAddon dist = CoreCatalogAddon.Catalog.getInstance().getAddon("start_core:distilled_water_coolant");
             if (dist != null) {
                 node.getAddons().add(dist);
             }
             CompatGregtechCombustion.setMCFCoolantType(node, "distilled_water");
         } else if ("distilled_water".equalsIgnoreCase(cur)) {
-            ApiCatalogAddon deion = ApiCatalogAddon.Catalog.getInstance().getAddon("start_core:deionized_water_coolant");
+            CoreCatalogAddon deion = CoreCatalogAddon.Catalog.getInstance().getAddon("start_core:deionized_water_coolant");
             if (deion != null) {
                 node.getAddons().add(deion);
             }
@@ -132,7 +132,7 @@ public class CompatGregtechGuiHeader {
         }
     }
 
-    private boolean handleLceBoostClick(ClientDialogMachine dialog, ApiModelNode node, int curX, int btnY,
+    private boolean handleLceBoostClick(ClientDialogMachine dialog, CoreModelNode node, int curX, int btnY,
                                        Font font, double mouseX, double mouseY, ClientGuiScreen parent) {
         boolean o2 = CompatGregtechCombustion.isOxygenBoosted(node);
         String label = (o2 ? "§b💨 " : "§7💨 ") + Component.translatable("gui.gtcalcboard.addon.oxygen_boost").getString() + (o2 ? " §a[ON]" : " §7[OFF]");
@@ -147,7 +147,7 @@ public class CompatGregtechGuiHeader {
         return true;
     }
 
-    private boolean handleEceBoostClick(ClientDialogMachine dialog, ApiModelNode node, int curX, int btnY,
+    private boolean handleEceBoostClick(ClientDialogMachine dialog, CoreModelNode node, int curX, int btnY,
                                        Font font, double mouseX, double mouseY, ClientGuiScreen parent) {
         boolean lox = CompatGregtechCombustion.isLiquidOxygenBoosted(node);
         String label = (lox ? "§b💨 " : "§7💨 ") + Component.translatable("gui.gtcalcboard.addon.liquid_oxygen_boost").getString() + (lox ? " §a[ON]" : " §7[OFF]");
@@ -162,8 +162,8 @@ public class CompatGregtechGuiHeader {
         return true;
     }
 
-    private void clearCombustionBoosts(ApiModelNode node) {
-        node.getAddons().removeIf(a -> a.getCategory() == ApiCatalogAddon.Category.MULTIBLOCK_TRAIT);
+    private void clearCombustionBoosts(CoreModelNode node) {
+        node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
         node.getProperties().set(CompatGregtech.Properties.OXYGEN_BOOST, false);
         node.getProperties().set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
         node.getProperties().set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
@@ -173,13 +173,13 @@ public class CompatGregtechGuiHeader {
         CompatGregtechCombustion.syncCombustionInputs(node);
     }
 
-    private void toggleOxygenBoost(ApiModelNode node) {
+    private void toggleOxygenBoost(CoreModelNode node) {
         boolean cur = CompatGregtechCombustion.isOxygenBoosted(node);
         if (cur) {
             node.getAddons().removeIf(a -> "gtceu:oxygen_boost".equals(a.getId()));
             node.getProperties().set(CompatGregtech.Properties.OXYGEN_BOOST, false);
         } else {
-            ApiCatalogAddon addon = ApiCatalogAddon.Catalog.getInstance().getAddon("gtceu:oxygen_boost");
+            CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon("gtceu:oxygen_boost");
             if (addon != null) {
                 node.getAddons().removeIf(a -> "gtceu:oxygen_boost".equals(a.getId()));
                 node.getAddons().add(addon);
@@ -189,13 +189,13 @@ public class CompatGregtechGuiHeader {
         CompatGregtechCombustion.syncCombustionInputs(node);
     }
 
-    private void toggleLiquidOxygenBoost(ApiModelNode node) {
+    private void toggleLiquidOxygenBoost(CoreModelNode node) {
         boolean cur = CompatGregtechCombustion.isLiquidOxygenBoosted(node);
         if (cur) {
             node.getAddons().removeIf(a -> "gtceu:liquid_oxygen_boost".equals(a.getId()));
             node.getProperties().set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
         } else {
-            ApiCatalogAddon addon = ApiCatalogAddon.Catalog.getInstance().getAddon("gtceu:liquid_oxygen_boost");
+            CoreCatalogAddon addon = CoreCatalogAddon.Catalog.getInstance().getAddon("gtceu:liquid_oxygen_boost");
             if (addon != null) {
                 node.getAddons().removeIf(a -> "gtceu:liquid_oxygen_boost".equals(a.getId()));
                 node.getAddons().add(addon);
@@ -205,15 +205,15 @@ public class CompatGregtechGuiHeader {
         CompatGregtechCombustion.syncCombustionInputs(node);
     }
 
-    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                            double mouseX, double mouseY, int button, EditBox parallelBox, ClientGuiScreen parent) {
         if (CompatGregtechCombustion.isCombustionEngine(node)) {
             return handleCombustionDialogHeaderClick(dialog, node, x, y, dialogW, mouseX, mouseY, button, parallelBox, parent);
         }
-        if (ApiCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) {
+        if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) {
             return handleTurbineHeaderClick(dialog, node, x, y, dialogW, mouseX, mouseY, button, parallelBox, parent);
         }
-        if (node.isLiquidBoilerRecipe() || (ApiMods.getAdapterForNode(node) != null && ApiMods.getAdapterForNode(node).isBoilerRecipe(node))) {
+        if (node.isLiquidBoilerRecipe() || (CoreMods.getAdapterForNode(node) != null && CoreMods.getAdapterForNode(node).isBoilerRecipe(node))) {
             return handleBoilerHeaderClick(dialog, node, x, y, dialogW, mouseX, mouseY, button, parent);
         }
         if (!node.isMultiblock()) {
@@ -221,13 +221,13 @@ public class CompatGregtechGuiHeader {
         }
         if (CompatGregtechGui.NodeCard.isFusionMachine(node)
                 || CompatGregtechGui.NodeCard.isCoilMultiblock(node)
-                || com.gtceu.calcboard.CompatStart.HellForge.isHellForge(node)) {
+                || com.gtceu.calcboard.CompatStarTech.HellForge.isHellForge(node)) {
             return handleFusionOrCoilHeaderClick(dialog, node, x, y, dialogW, mouseX, mouseY, parent);
         }
         return handleGenericMultiblockHeaderClick(dialog, node, x, y, dialogW, mouseX, mouseY, parent);
     }
 
-    private boolean handleTurbineHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean handleTurbineHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                              double mouseX, double mouseY, int button, EditBox parallelBox, ClientGuiScreen parent) {
         int pmax = CompatGregtechPower.getMaxParallelCapacity(node);
         int pmaxBtnW = 74;
@@ -281,7 +281,7 @@ public class CompatGregtechGuiHeader {
         }
         curX += dynamoAmpsBtnW + gap;
 
-        var clickAdapter = ApiMods.getAdapterForNode(node);
+        var clickAdapter = CoreMods.getAdapterForNode(node);
         if (clickAdapter != null && clickAdapter.supportsBoosterControl(node)) {
             int boostBtnW = 110;
             if (mouseX >= curX && mouseX <= curX + boostBtnW && mouseY >= btnY && mouseY <= btnY + 16) {
@@ -294,16 +294,16 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean handleBoilerHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean handleBoilerHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                             double mouseX, double mouseY, int button, ClientGuiScreen parent) {
-        var curTier = com.gtceu.calcboard.ApiModelTypes.BoilerTier.getBoilerTier(node);
+        var curTier = com.gtceu.calcboard.CoreModelTypes.BoilerTier.getBoilerTier(node);
         if (curTier.isMultiblock()) {
             if (handleBoilerThrottleClick(node, x, y, dialogW, mouseX, mouseY, parent)) {
                 return true;
             }
         }
 
-        var bTiers = com.gtceu.calcboard.ApiModelTypes.BoilerTier.values();
+        var bTiers = com.gtceu.calcboard.CoreModelTypes.BoilerTier.values();
         int btnW = 70;
         int gap = 4;
         int btnY = y + 44;
@@ -321,7 +321,7 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean handleBoilerThrottleClick(ApiModelNode node, int x, int y, int dialogW,
+    private boolean handleBoilerThrottleClick(CoreModelNode node, int x, int y, int dialogW,
                                               double mouseX, double mouseY, ClientGuiScreen parent) {
         int curThrottle = node.getBoilerThrottle();
         int thrX = x + dialogW - 250;
@@ -345,25 +345,25 @@ public class CompatGregtechGuiHeader {
         return handleBoilerPresets(node, plusX, mouseX, mouseY, y, parent);
     }
 
-    private boolean handleSingleBlockHeaderClick(ApiModelNode node, int x, int y, double mouseX, double mouseY, ClientGuiScreen parent) {
+    private boolean handleSingleBlockHeaderClick(CoreModelNode node, int x, int y, double mouseX, double mouseY, ClientGuiScreen parent) {
         if (!node.supportsSteamMode()) return false;
         int btnX = x + 10;
         if (mouseX >= btnX && mouseX <= btnX + 110 && mouseY >= y + 44 && mouseY <= y + 60) {
-            node.setSteamMode(com.gtceu.calcboard.ApiModelTypes.SteamMode.LOW_PRESSURE);
+            node.setSteamMode(com.gtceu.calcboard.CoreModelTypes.SteamMode.LOW_PRESSURE);
             if (parent != null) parent.markSummaryDirty();
             playClickSound();
             return true;
         }
         btnX += 116;
         if (mouseX >= btnX && mouseX <= btnX + 110 && mouseY >= y + 44 && mouseY <= y + 60) {
-            node.setSteamMode(com.gtceu.calcboard.ApiModelTypes.SteamMode.HIGH_PRESSURE);
+            node.setSteamMode(com.gtceu.calcboard.CoreModelTypes.SteamMode.HIGH_PRESSURE);
             if (parent != null) parent.markSummaryDirty();
             playClickSound();
             return true;
         }
         btnX += 116;
         if (mouseX >= btnX && mouseX <= btnX + 90 && mouseY >= y + 44 && mouseY <= y + 60) {
-            node.setSteamMode(com.gtceu.calcboard.ApiModelTypes.SteamMode.NONE);
+            node.setSteamMode(com.gtceu.calcboard.CoreModelTypes.SteamMode.NONE);
             if (parent != null) parent.markSummaryDirty();
             playClickSound();
             return true;
@@ -371,10 +371,10 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean handleFusionOrCoilHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean handleFusionOrCoilHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                   double mouseX, double mouseY, ClientGuiScreen parent) {
-        if (CompatGregtechGui.NodeCard.isCoilMultiblock(node) || com.gtceu.calcboard.CompatStart.HellForge.isHellForge(node)) {
-            boolean supportsParHatch = ApiCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
+        if (CompatGregtechGui.NodeCard.isCoilMultiblock(node) || com.gtceu.calcboard.CompatStarTech.HellForge.isHellForge(node)) {
+            boolean supportsParHatch = CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
             int parBtnW = supportsParHatch ? 120 : 0;
             int parBtnX = x + dialogW - 10 - parBtnW;
             if (supportsParHatch && mouseX >= parBtnX && mouseX <= parBtnX + parBtnW && mouseY >= y + 38 && mouseY <= y + 50) {
@@ -401,15 +401,15 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean handleGenericMultiblockHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean handleGenericMultiblockHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                                        double mouseX, double mouseY, ClientGuiScreen parent) {
-        var mbWorkstations = ApiMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+        var mbWorkstations = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
         if (mbWorkstations.isEmpty() && node.getMachineIcon() != null) {
             mbWorkstations = List.of(node.getMachineIcon());
         }
 
         int totalCount = mbWorkstations.size();
-        boolean supportsParHatch = ApiCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
+        boolean supportsParHatch = CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
         int parBtnW = supportsParHatch ? 130 : 0;
         int parBtnX = x + dialogW - 10 - parBtnW;
         int controllersAreaW = supportsParHatch ? (parBtnX - (x + 10) - 8) : (dialogW - 20);
@@ -468,7 +468,7 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    public boolean handleDialogHeaderDrag(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderDrag(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                            double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (state.isDraggingHeader()) {
             if (Math.abs(mouseX - state.getDragStartX()) > 2) {
@@ -484,7 +484,7 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    public boolean handleDialogHeaderRelease(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderRelease(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                               double mouseX, double mouseY, int button,
                                               EditBox parallelBox, ClientGuiScreen parent) {
         if (state.isDraggingHeader()) {
@@ -501,19 +501,19 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    public boolean handleDialogHeaderScroll(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderScroll(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                              double mouseX, double mouseY, double delta) {
         if (CompatGregtechCombustion.isCombustionEngine(node)) {
             return false;
         }
-        if (ApiCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) {
+        if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) {
             if (handleTurbineScroll(dialog, node, x, y, mouseX, mouseY, delta)) {
                 return true;
             }
         }
         if (CompatGregtechGui.NodeCard.isFusionMachine(node)
                 || CompatGregtechGui.NodeCard.isCoilMultiblock(node)
-                || com.gtceu.calcboard.CompatStart.HellForge.isHellForge(node)) {
+                || com.gtceu.calcboard.CompatStarTech.HellForge.isHellForge(node)) {
             if (mouseY >= y + 36 && mouseY <= y + 50 && mouseX >= x + 10 && mouseX <= x + dialogW - 10) {
                 state.setHeaderRow1ScrollX(Math.max(0, Math.min(state.getMaxHeaderRow1ScrollX(), state.getHeaderRow1ScrollX() - delta * 24.0)));
                 return true;
@@ -525,19 +525,19 @@ public class CompatGregtechGuiHeader {
         return handleControllerScroll(node, delta);
     }
 
-    private boolean executeHeaderSelection(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean executeHeaderSelection(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                             double mouseX, double mouseY, int button,
                                             EditBox parallelBox, ClientGuiScreen parent, int row) {
         if (CompatGregtechGui.NodeCard.isFusionMachine(node)) {
             return executeFusionSelection(dialog, node, x, y, dialogW, mouseX, mouseY, parent, row);
         }
-        if (CompatGregtechGui.NodeCard.isCoilMultiblock(node) || com.gtceu.calcboard.CompatStart.HellForge.isHellForge(node)) {
+        if (CompatGregtechGui.NodeCard.isCoilMultiblock(node) || com.gtceu.calcboard.CompatStarTech.HellForge.isHellForge(node)) {
             return executeCoilSelection(dialog, node, x, y, dialogW, mouseX, mouseY, parent, row);
         }
         return false;
     }
 
-    private boolean executeFusionSelection(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean executeFusionSelection(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                            double mouseX, double mouseY, ClientGuiScreen parent, int row) {
         if (row == 1 && mouseY >= y + 38 && mouseY <= y + 50 && mouseX >= x + 10 && mouseX <= x + dialogW - 10) {
             return selectFusionController(dialog, node, x, mouseX, parent);
@@ -548,9 +548,9 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean selectFusionController(ClientDialogMachine dialog, ApiModelNode node, int x, double mouseX, ClientGuiScreen parent) {
+    private boolean selectFusionController(ClientDialogMachine dialog, CoreModelNode node, int x, double mouseX, ClientGuiScreen parent) {
         var font = Minecraft.getInstance().font;
-        var mbWorkstations = ApiMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+        var mbWorkstations = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
         if (mbWorkstations.isEmpty() && node.getMachineIcon() != null) {
             mbWorkstations = List.of(node.getMachineIcon());
         }
@@ -561,7 +561,7 @@ public class CompatGregtechGuiHeader {
             int w = Math.max(68, font.width(label) + 12);
             if (vMouseX >= curX && vMouseX <= curX + w) {
                 node.setMachineIcon(mbWs);
-                ApiModelTypes.Voltage tier = CompatGregtech.extractVoltageTierFromIcon(mbWs);
+                CoreModelTypes.Voltage tier = CompatGregtech.extractVoltageTierFromIcon(mbWs);
                 if (tier != null) node.setTargetTier(tier);
                 if (dialog != null) dialog.invalidateFilteredCatalog();
                 if (parent != null) parent.markSummaryDirty();
@@ -573,7 +573,7 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean selectReflector(ClientDialogMachine dialog, ApiModelNode node, int x, double mouseX, ClientGuiScreen parent) {
+    private boolean selectReflector(ClientDialogMachine dialog, CoreModelNode node, int x, double mouseX, ClientGuiScreen parent) {
         var font = Minecraft.getInstance().font;
         var availableReflectorTiers = CompatGregtechHardware.Reflectors.getAvailableReflectorTiers();
         double vMouseX = mouseX + state.getHeaderRow2ScrollX();
@@ -593,9 +593,9 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean executeCoilSelection(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    private boolean executeCoilSelection(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                          double mouseX, double mouseY, ClientGuiScreen parent, int row) {
-        boolean supportsParHatch = ApiCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
+        boolean supportsParHatch = CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
         int parBtnW = supportsParHatch ? 120 : 0;
         int controllersAreaW = supportsParHatch ? (dialogW - 10 - parBtnW - (x + 10) - 6) : (dialogW - 20);
 
@@ -603,17 +603,17 @@ public class CompatGregtechGuiHeader {
             return selectCoilController(dialog, node, x, mouseX, parent);
         }
         if (row == 2 && mouseY >= y + 51 && mouseY <= y + 66 && mouseX >= x + 10 && mouseX <= x + dialogW - 10) {
-            if (com.gtceu.calcboard.CompatStart.HellForge.isHellForge(node)) {
-                return CompatStartGui.selectHellForgeFluid(dialog, node, x, mouseX, parent, state);
+            if (com.gtceu.calcboard.CompatStarTech.HellForge.isHellForge(node)) {
+                return CompatStarTechGui.selectHellForgeFluid(dialog, node, x, mouseX, parent, state);
             }
             return selectCoil(dialog, node, x, mouseX, parent);
         }
         return false;
     }
 
-    private boolean selectCoilController(ClientDialogMachine dialog, ApiModelNode node, int x, double mouseX, ClientGuiScreen parent) {
+    private boolean selectCoilController(ClientDialogMachine dialog, CoreModelNode node, int x, double mouseX, ClientGuiScreen parent) {
         var font = Minecraft.getInstance().font;
-        var mbWorkstations = ApiMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+        var mbWorkstations = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
         if (mbWorkstations.isEmpty() && node.getMachineIcon() != null) {
             mbWorkstations = List.of(node.getMachineIcon());
         }
@@ -631,12 +631,12 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean selectCoil(ClientDialogMachine dialog, ApiModelNode node, int x, double mouseX, ClientGuiScreen parent) {
+    private boolean selectCoil(ClientDialogMachine dialog, CoreModelNode node, int x, double mouseX, ClientGuiScreen parent) {
         var font = Minecraft.getInstance().font;
         var allCoils = com.gtceu.calcboard.CompatGregtechHardware.Coils.getAllCoils();
         double vMouseX = mouseX + state.getHeaderRow2ScrollX();
         int cCurX = x + 10;
-        for (ApiCatalogAddon coil : allCoils) {
+        for (CoreCatalogAddon coil : allCoils) {
             String label = com.gtceu.calcboard.CompatGregtechHardware.Coils.getCoilShortLabel(coil);
             int w = Math.max(54, font.width(label) + 12);
             if (vMouseX >= cCurX && vMouseX <= cCurX + w) {
@@ -651,7 +651,7 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean handleTurbineScroll(ClientDialogMachine dialog, ApiModelNode node, int x, int y,
+    private boolean handleTurbineScroll(ClientDialogMachine dialog, CoreModelNode node, int x, int y,
                                         double mouseX, double mouseY, double delta) {
         int btnY = y + 46;
         if (mouseY < btnY || mouseY > btnY + 16) return false;
@@ -688,7 +688,7 @@ public class CompatGregtechGuiHeader {
         }
         curX += dynamoAmpsBtnW + gap;
 
-        var scrollAdapter = ApiMods.getAdapterForNode(node);
+        var scrollAdapter = CoreMods.getAdapterForNode(node);
         if (scrollAdapter != null && scrollAdapter.supportsBoosterControl(node) && mouseX >= curX && mouseX <= curX + boostBtnW) {
             scrollAdapter.cycleBooster(node, dir);
             markParentDirty(dialog);
@@ -698,14 +698,14 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    public static boolean handleControllerScroll(ApiModelNode node, double delta) {
+    public static boolean handleControllerScroll(CoreModelNode node, double delta) {
         if (node == null || !node.isMultiblock()) return false;
-        List<ResourceLocation> mbWorkstations = ApiMods.getAdapterForNode(node).getMultiblockWorkstations(node);
+        List<ResourceLocation> mbWorkstations = CoreMods.getAdapterForNode(node).getMultiblockWorkstations(node);
         if (mbWorkstations.isEmpty() && node.getMachineIcon() != null) {
             mbWorkstations = List.of(node.getMachineIcon());
         }
         int totalCount = mbWorkstations.size();
-        boolean supportsParHatch = ApiCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
+        boolean supportsParHatch = CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations());
         int parBtnW = supportsParHatch ? 130 : 0;
         int controllersAreaW = supportsParHatch ? (460 - 20 - parBtnW - 8) : (460 - 20);
         int minBtnW = 80;
@@ -742,13 +742,13 @@ public class CompatGregtechGuiHeader {
         );
     }
 
-    private void resetRotorAddons(ApiModelNode node) {
-        List<ApiCatalogAddon> rotors = new ArrayList<>();
-        for (ApiCatalogAddon a : node.getAddons()) {
-            if (a.getCategory() == ApiCatalogAddon.Category.ROTOR) rotors.add(a);
+    private void resetRotorAddons(CoreModelNode node) {
+        List<CoreCatalogAddon> rotors = new ArrayList<>();
+        for (CoreCatalogAddon a : node.getAddons()) {
+            if (a.getCategory() == CoreCatalogAddon.Category.ROTOR) rotors.add(a);
         }
-        var adapter = ApiMods.getAdapterForNode(node);
-        for (ApiCatalogAddon r : rotors) {
+        var adapter = CoreMods.getAdapterForNode(node);
+        for (CoreCatalogAddon r : rotors) {
             if (adapter != null) adapter.handleUninstallAddon(node, r);
             else node.getAddons().remove(r);
         }
@@ -757,7 +757,7 @@ public class CompatGregtechGuiHeader {
         node.setRotorName(null);
     }
 
-    private boolean handleBoilerPresets(ApiModelNode node, int plusX, double mouseX, double mouseY, int y, ClientGuiScreen parent) {
+    private boolean handleBoilerPresets(CoreModelNode node, int plusX, double mouseX, double mouseY, int y, ClientGuiScreen parent) {
         int[] presets = {25, 50, 75, 100};
         int curPreX = plusX + 18;
         for (int pre : presets) {
@@ -773,20 +773,20 @@ public class CompatGregtechGuiHeader {
         return false;
     }
 
-    private boolean toggleParallelHatch(ClientDialogMachine dialog, ApiModelNode node, ClientGuiScreen parent) {
-        ApiCatalogAddon equippedParallel = null;
-        for (ApiCatalogAddon a : node.getAddons()) {
-            if (a != null && a.getCategory() == ApiCatalogAddon.Category.PARALLEL) {
+    private boolean toggleParallelHatch(ClientDialogMachine dialog, CoreModelNode node, ClientGuiScreen parent) {
+        CoreCatalogAddon equippedParallel = null;
+        for (CoreCatalogAddon a : node.getAddons()) {
+            if (a != null && a.getCategory() == CoreCatalogAddon.Category.PARALLEL) {
                 equippedParallel = a;
                 break;
             }
         }
         if (equippedParallel != null) {
-            var adapter = ApiMods.getAdapterForNode(node);
+            var adapter = CoreMods.getAdapterForNode(node);
             if (adapter != null) adapter.handleUninstallAddon(node, equippedParallel);
             else node.getAddons().remove(equippedParallel);
         } else if (dialog != null) {
-            dialog.setSelectedCategory(ApiCatalogAddon.Category.PARALLEL);
+            dialog.setSelectedCategory(CoreCatalogAddon.Category.PARALLEL);
         }
         if (dialog != null) {
             dialog.invalidateFilteredCatalog();
@@ -796,19 +796,19 @@ public class CompatGregtechGuiHeader {
         return true;
     }
 
-    private void applyMultiblockControllerSelection(ApiModelNode node, ResourceLocation mbWs, ClientDialogMachine dialog, ClientGuiScreen parent) {
-        boolean isThreading = ApiCatalogMultiblocks.isThreadingMultiblock(mbWs);
+    private void applyMultiblockControllerSelection(CoreModelNode node, ResourceLocation mbWs, ClientDialogMachine dialog, ClientGuiScreen parent) {
+        boolean isThreading = CoreCatalogMultiblocks.isThreadingMultiblock(mbWs);
         node.setMachineIcon(mbWs);
         node.setThreadingActive(isThreading);
-        if (!ApiCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations())) {
-            node.getAddons().removeIf(a -> a.getCategory() == ApiCatalogAddon.Category.PARALLEL);
+        if (!CoreCatalogMultiblocks.supportsParallelHatch(node.getMachineIcon(), node.getAvailableWorkstations())) {
+            node.getAddons().removeIf(a -> a.getCategory() == CoreCatalogAddon.Category.PARALLEL);
             node.setParallel(1);
-            if (dialog != null && dialog.getSelectedCategory() == ApiCatalogAddon.Category.PARALLEL) {
+            if (dialog != null && dialog.getSelectedCategory() == CoreCatalogAddon.Category.PARALLEL) {
                 dialog.setSelectedCategory(null);
             }
         }
         if (dialog != null) {
-            if (!isThreading && dialog.getSelectedCategory() == com.gtceu.calcboard.ApiCatalogAddon.Category.THREADING) {
+            if (!isThreading && dialog.getSelectedCategory() == com.gtceu.calcboard.CoreCatalogAddon.Category.THREADING) {
                 dialog.setSelectedCategory(null);
             }
             dialog.invalidateFilteredCatalog();

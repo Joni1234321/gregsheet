@@ -16,15 +16,15 @@ import net.minecraftforge.fml.ModList;
  * Mod Adapter facade for Thermal Systeams (boilers, steam generation, steam dynamos).
  * Manages boiler recipe parsing, water-to-steam scaling, and steam dynamo conversions.
  */
-public class CompatSteam implements ApiMods.Adapter {
+public class CompatSteam implements CoreMods.Adapter {
 
-    private static final Set<Class<? extends ApiMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
-            ApiMods.EnergySimulation.class,
-            ApiMods.CompoundRecipes.class
+    private static final Set<Class<? extends CoreMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
+            CoreMods.EnergySimulation.class,
+            CoreMods.CompoundRecipes.class
     );
 
     @Override
-    public Set<Class<? extends ApiMods.Extension>> getSupportedExtensions() {
+    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return SUPPORTED_EXTENSIONS;
     }
 
@@ -58,7 +58,7 @@ public class CompatSteam implements ApiMods.Adapter {
     }
 
     @Override
-    public boolean handlesNode(ApiModelNode node) {
+    public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
         if (node.getMachineIcon() != null) {
             String ns = node.getMachineIcon().getNamespace().toLowerCase();
@@ -75,59 +75,59 @@ public class CompatSteam implements ApiMods.Adapter {
     }
 
     @Override
-    public boolean supportsAddons(ApiModelNode node) {
+    public boolean supportsAddons(CoreModelNode node) {
         return true;
     }
 
     @Override
-    public List<ApiCatalogAddon.Category> getApplicableAddonCategories(ApiModelNode node) {
-        return List.of(ApiCatalogAddon.Category.THERMAL_AUGMENT, ApiCatalogAddon.Category.CUSTOM);
+    public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
+        return List.of(CoreCatalogAddon.Category.THERMAL_AUGMENT, CoreCatalogAddon.Category.CUSTOM);
     }
 
     @Override
-    public boolean isAddonCompatible(ApiModelNode node, ApiCatalogAddon addon) {
+    public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return false;
-        if (addon.getCategory().equals(ApiCatalogAddon.Category.CUSTOM)) return true;
-        return addon.getCategory().equals(ApiCatalogAddon.Category.THERMAL_AUGMENT);
+        if (addon.getCategory().equals(CoreCatalogAddon.Category.CUSTOM)) return true;
+        return addon.getCategory().equals(CoreCatalogAddon.Category.THERMAL_AUGMENT);
     }
 
     @Override
-    public boolean canInstallAddon(ApiModelNode node, ApiCatalogAddon addon) {
+    public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         return CompatThermal.Augments.canInstallThermalAddon(node, addon, this::isAddonCompatible);
     }
 
     @Override
-    public void onAddonInstalled(ApiModelNode node, ApiCatalogAddon addon) {
+    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
         CompatThermal.Augments.onThermalAddonInstalled(node, addon);
     }
 
     @Override
-    public void handleInstallAddon(ApiModelNode node, ApiCatalogAddon addon, boolean shiftClick) {
+    public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
         CompatThermal.Augments.handleInstallThermalAddon(node, addon, shiftClick);
     }
 
     @Override
-    public void handleUninstallAddon(ApiModelNode node, ApiCatalogAddon addon) {
+    public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         CompatThermal.Augments.handleUninstallThermalAddon(node, addon, this::onAddonRemoved);
     }
 
     @Override
-    public void buildAddonTooltip(ApiModelNode node, ApiCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+    public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
         CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip);
     }
 
     @Override
-    public void discoverAddons(List<ApiCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
+    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
         // Systeams uses Thermal Augments
     }
 
     @Override
-    public void enrichCapabilities(ApiCatalogCapabilities matrix, Object emiRecipeManager) {
-        // Enriched through ApiCatalogCapabilities Thermal dynamo/machine detection
+    public void enrichCapabilities(CoreCatalogCapabilities matrix, Object emiRecipeManager) {
+        // Enriched through CoreCatalogCapabilities Thermal dynamo/machine detection
     }
 
     @Override
-    public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, ApiModelRecipe.Details details) {
+    public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
         return Recipes.adaptRecipeDetails(emiRecipeObj, backing, details, this);
     }
 
@@ -135,11 +135,11 @@ public class CompatSteam implements ApiMods.Adapter {
         return Recipes.isSteamDynamo(backing, catId);
     }
 
-    public static boolean adaptSteamDynamoRecipe(Object backing, ApiModelRecipe.Details details, ResourceLocation catId) {
+    public static boolean adaptSteamDynamoRecipe(Object backing, CoreModelRecipe.Details details, ResourceLocation catId) {
         return Recipes.adaptSteamDynamoRecipe(backing, details, catId);
     }
 
-    public static boolean adaptBoilerRecipe(Object backing, ApiModelRecipe.Details details, ResourceLocation catId) {
+    public static boolean adaptBoilerRecipe(Object backing, CoreModelRecipe.Details details, ResourceLocation catId) {
         return Recipes.adaptBoilerRecipe(backing, details, catId);
     }
 
@@ -164,7 +164,7 @@ public class CompatSteam implements ApiMods.Adapter {
     }
 
     @Override
-    public ApiModelTypes.Overclock.OverclockResult computeOverclock(ApiModelNode node, ApiModelTypes.Voltage targetTier, boolean isGenerator) {
+    public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         double scaleFactor = Math.max(1, node.getCombinedParallelMultiplier());
         double powerMult = Math.max(0.01, node.getCombinedEutMultiplier());
         double fuelEnergyMult = Math.max(0.01, node.getCombinedDurationMultiplier());
@@ -175,23 +175,23 @@ public class CompatSteam implements ApiMods.Adapter {
             double rawDuration = node.getBaseDurationTicks() * fuelEnergyMult / (scaleFactor * powerMult);
             double finalDuration = Math.max(1.0, rawDuration);
             double batchesPerTick = (rawDuration < 1.0 && rawDuration > 0.0) ? (1.0 / rawDuration) : 1.0;
-            return new ApiModelTypes.Overclock.OverclockResult(finalDuration, finalEut, batchesPerTick, 0);
+            return new CoreModelTypes.Overclock.OverclockResult(finalDuration, finalEut, batchesPerTick, 0);
         } else {
             // Systeams Boiler (0 EU/t Fluid Producer, duration scales with fuelEnergyMult / (scaleFactor * powerMult))
             double rawDuration = node.getBaseDurationTicks() * fuelEnergyMult / (scaleFactor * powerMult);
             double finalDuration = Math.max(1.0, rawDuration);
             double batchesPerTick = (rawDuration < 1.0 && rawDuration > 0.0) ? (1.0 / rawDuration) : 1.0;
-            return new ApiModelTypes.Overclock.OverclockResult(finalDuration, 0.0, batchesPerTick, 0);
+            return new CoreModelTypes.Overclock.OverclockResult(finalDuration, 0.0, batchesPerTick, 0);
         }
     }
 
     @Override
-    public String formatAddonSubtitle(ApiModelNode node, ApiCatalogAddon addon) {
+    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
         return "";
     }
 
     @Override
-    public String formatAddonBadge(ApiModelNode node, ApiCatalogAddon addon) {
+    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
         if (addon == null) return "";
         boolean isKit = (addon instanceof com.gtceu.calcboard.CompatThermal.AugmentAddon ta && ta.isUpgradeKit()) || addon.getParallelMultiplier() > 1;
         if (isKit) {
@@ -210,20 +210,20 @@ public class CompatSteam implements ApiMods.Adapter {
     }
 
     @Override
-    public int computeEffectiveParallel(ApiModelNode node) {
+    public int computeEffectiveParallel(CoreModelNode node) {
         return Math.max(1, node.getParallel());
     }
 
     @Override
-    public double computeSingleMachinePower(ApiModelNode node) {
+    public double computeSingleMachinePower(CoreModelNode node) {
         if (node == null) return 0.0;
         return node.getOverclockResult().eut();
     }
 
     @Override
-    public String formatEnergyStats(ApiModelNode node, ApiModelTypes.PowerDisplay displayMode) {
+    public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
-        if (node.isGenerator() || node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE) {
+        if (node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             double rfRate = node.getEffectiveTotalEUt();
             String rfStr = node.isGenerator()
                     ? String.format(java.util.Locale.ROOT, "§a+%,.0f RF/t", rfRate)
@@ -250,17 +250,17 @@ public class CompatSteam implements ApiMods.Adapter {
 
     private String formatSteamRate(double steamRate) {
         if (steamRate >= 1000.0) {
-            return com.gtceu.calcboard.ApiUtil.Numbers.formatCompactNumber(steamRate / 1000.0) + " B/s";
+            return com.gtceu.calcboard.CoreUtil.Numbers.formatCompactNumber(steamRate / 1000.0) + " B/s";
         } else {
-            return com.gtceu.calcboard.ApiUtil.Numbers.formatCompactNumber(steamRate) + " mB/s";
+            return com.gtceu.calcboard.CoreUtil.Numbers.formatCompactNumber(steamRate) + " mB/s";
         }
     }
 
     @Override
-    public List<Component> buildEnergyTooltip(ApiModelNode node) {
+    public List<Component> buildEnergyTooltip(CoreModelNode node) {
         List<Component> tooltipLines = new java.util.ArrayList<>();
         if (node == null) return tooltipLines;
-        if (node.isGenerator() || node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE) {
+        if (node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             double totPower = node.getEffectiveTotalEUt();
             tooltipLines.add(Component.literal("§a⚡ " + Component.translatable("gui.gtcalcboard.dynamo_badge").getString()));
             tooltipLines.add(Component.literal(String.format(java.util.Locale.ROOT, "§7Total Generation: §a+%,.2f RF/t §7(§a+%,.2f EU/t eq§7)", totPower, totPower / 4.0)));
@@ -305,7 +305,7 @@ public class CompatSteam implements ApiMods.Adapter {
     }
 
     @Override
-    public double computeEffectiveIngredientRate(ApiModelNode node, ApiModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         if (node == null || stack == null) return defaultRate;
         double fuelEnergyMult = Math.max(0.01, node.getCombinedDurationMultiplier());
         if (isInput && stack.isFluid() && isWaterFluid(stack.getId())) {
@@ -318,7 +318,7 @@ public class CompatSteam implements ApiMods.Adapter {
     }
 
     @Override
-    public double computeSingleMachineIngredientRate(ApiModelNode node, ApiModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         if (node == null || stack == null) return defaultRate;
         double fuelEnergyMult = Math.max(0.01, node.getCombinedDurationMultiplier());
         if (isInput && stack.isFluid() && isWaterFluid(stack.getId())) {
@@ -461,9 +461,9 @@ public class CompatSteam implements ApiMods.Adapter {
             return () -> defaultVal;
         }
 
-        public static boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, ApiModelRecipe.Details details, CompatSteam adapter) {
+        public static boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details, CompatSteam adapter) {
             ResourceLocation catId = null;
-            if (com.gtceu.calcboard.ApiUtil.ModCompat.isEmiLoaded()) {
+            if (com.gtceu.calcboard.CoreUtil.ModCompat.isEmiLoaded()) {
                 catId = EmiSysteamsHelper.getCategoryId(emiRecipeObj);
             }
             if (catId == null || !adapter.handlesCategory(catId)) {
@@ -496,21 +496,21 @@ public class CompatSteam implements ApiMods.Adapter {
             return false;
         }
 
-        public static boolean adaptSteamDynamoRecipe(Object backing, ApiModelRecipe.Details details, ResourceLocation catId) {
+        public static boolean adaptSteamDynamoRecipe(Object backing, CoreModelRecipe.Details details, ResourceLocation catId) {
             long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF <= 0) return false;
 
             double basePowerRF = getSteamDynamoBasePowerRF();
             details.isGenerator = true;
-            details.energyType = ApiModelTypes.Energy.ELECTRIC_FE;
+            details.energyType = CoreModelTypes.Energy.ELECTRIC_FE;
             details.eut = basePowerRF;
             details.durationTicks = Math.max(1.0, (double) energyRF / basePowerRF);
-            details.tier = ApiModelTypes.Voltage.LV;
+            details.tier = CoreModelTypes.Voltage.LV;
             details.overrideOutputs = false;
             return true;
         }
 
-        public static boolean adaptBoilerRecipe(Object backing, ApiModelRecipe.Details details, ResourceLocation catId) {
+        public static boolean adaptBoilerRecipe(Object backing, CoreModelRecipe.Details details, ResourceLocation catId) {
             long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF <= 0) return false;
 
@@ -528,16 +528,16 @@ public class CompatSteam implements ApiMods.Adapter {
 
             details.overrideOutputs = true;
             details.customOutputs.clear();
-            details.customOutputs.add(ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", totalSteam));
-            ApiModelRecipe.Stack waterIn = ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", totalWater);
+            details.customOutputs.add(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", totalSteam));
+            CoreModelRecipe.Stack waterIn = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", totalWater);
             waterIn.setAlternatives(getAllBoilingFluidInputs());
             details.extraInputs.add(waterIn);
 
             details.isGenerator = false;
             details.eut = 0.0;
-            details.energyType = ApiModelTypes.Energy.HEAT_OR_SELF;
+            details.energyType = CoreModelTypes.Energy.HEAT_OR_SELF;
             details.durationTicks = Math.max(1.0, totalSteam / baseSteamPerTick);
-            details.tier = ApiModelTypes.Voltage.LV;
+            details.tier = CoreModelTypes.Voltage.LV;
 
             return true;
         }
@@ -561,11 +561,11 @@ public class CompatSteam implements ApiMods.Adapter {
             List<ResourceLocation> list = new java.util.ArrayList<>();
             list.add(ResourceLocation.tryParse("minecraft:water"));
 
-            if (com.gtceu.calcboard.ApiUtil.ModCompat.isThermalLoaded()) {
+            if (com.gtceu.calcboard.CoreUtil.ModCompat.isThermalLoaded()) {
                 ResourceLocation steam = ResourceLocation.tryParse("thermal:steam");
                 if (!list.contains(steam)) list.add(steam);
             }
-            if (com.gtceu.calcboard.ApiUtil.ModCompat.isSysteamsLoaded()) {
+            if (com.gtceu.calcboard.CoreUtil.ModCompat.isSysteamsLoaded()) {
                 ResourceLocation sysSteam = ResourceLocation.tryParse("systeams:steam");
                 ResourceLocation steamier = ResourceLocation.tryParse("systeams:steamier");
                 ResourceLocation steamiest = ResourceLocation.tryParse("systeams:steamiest");
@@ -589,7 +589,7 @@ public class CompatSteam implements ApiMods.Adapter {
                 return modResult;
             }
 
-            if (com.gtceu.calcboard.ApiUtil.ModCompat.isSysteamsLoaded()) {
+            if (com.gtceu.calcboard.CoreUtil.ModCompat.isSysteamsLoaded()) {
                 String path = inputFluidId.getPath();
                 if ("steam".equals(path)) {
                     return new BoiledFluidResult(ResourceLocation.tryParse("systeams:steamier"), "Warm Steam", getWaterToSteamRatio(), 1.0);
@@ -660,23 +660,23 @@ public class CompatSteam implements ApiMods.Adapter {
             return fluidId.getPath();
         }
 
-        public static boolean isDynamoToBoilerConvertible(ApiModelNode node) {
+        public static boolean isDynamoToBoilerConvertible(CoreModelNode node) {
             if (node == null) return false;
-            if (!com.gtceu.calcboard.ApiUtil.ModCompat.isSysteamsLoaded()) return false;
+            if (!com.gtceu.calcboard.CoreUtil.ModCompat.isSysteamsLoaded()) return false;
             if (isSteamDynamoNode(node)) return false;
 
             String type = getDynamoBoilerType(node);
             return type != null && !type.isEmpty();
         }
 
-        public static boolean isSteamDynamoNode(ApiModelNode node) {
+        public static boolean isSteamDynamoNode(CoreModelNode node) {
             if (node == null) return false;
             if (node.getMachineIcon() != null && STEAM_DYNAMO_IDS.contains(node.getMachineIcon())) return true;
             if (node.getRecipeCategoryId() != null && STEAM_DYNAMO_IDS.contains(node.getRecipeCategoryId())) return true;
             return false;
         }
 
-        public static String getDynamoBoilerType(ApiModelNode node) {
+        public static String getDynamoBoilerType(CoreModelNode node) {
             if (node == null) return null;
             if (node.getMachineIcon() != null) {
                 ResourceLocation mapped = KNOWN_BOILER_CATEGORY_MAP.get(node.getMachineIcon());
@@ -692,10 +692,10 @@ public class CompatSteam implements ApiMods.Adapter {
             return null;
         }
 
-        public static void toggleDynamoBoilerMode(ApiModelNode node) {
+        public static void toggleDynamoBoilerMode(CoreModelNode node) {
             if (!isDynamoToBoilerConvertible(node)) return;
 
-            boolean isDynamoMode = node.isGenerator() || node.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE;
+            boolean isDynamoMode = node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE;
             String type = getDynamoBoilerType(node);
             ResourceLocation catRef = ResourceLocation.tryParse("systeams:" + type);
 
@@ -718,30 +718,30 @@ public class CompatSteam implements ApiMods.Adapter {
                 double totalWater = totalSteam * boiled.waterToSteamRatio();
                 double durationTicks = Math.max(1.0, totalSteam / baseSteamPerTick);
 
-                List<ApiModelRecipe.Stack> fuelInputs = new java.util.ArrayList<>();
-                for (ApiModelRecipe.Stack in : node.getInputs()) {
+                List<CoreModelRecipe.Stack> fuelInputs = new java.util.ArrayList<>();
+                for (CoreModelRecipe.Stack in : node.getInputs()) {
                     if (!in.isFluid()) {
                         fuelInputs.add(in.copy());
                     }
                 }
                 node.clearInputs();
-                for (ApiModelRecipe.Stack fuel : fuelInputs) {
+                for (CoreModelRecipe.Stack fuel : fuelInputs) {
                     node.addInput(fuel);
                 }
 
-                ApiModelRecipe.Stack fluidIn = ApiModelRecipe.Stack.fluid(defFluid, "Water", totalWater);
+                CoreModelRecipe.Stack fluidIn = CoreModelRecipe.Stack.fluid(defFluid, "Water", totalWater);
                 fluidIn.setAlternatives(getAllBoilingFluidInputs());
                 node.addInput(fluidIn);
 
                 node.clearOutputs();
-                node.addOutput(ApiModelRecipe.Stack.fluid(boiled.outputFluidId(), boiled.outputName(), totalSteam));
+                node.addOutput(CoreModelRecipe.Stack.fluid(boiled.outputFluidId(), boiled.outputName(), totalSteam));
 
                 node.setMachineIcon(ResourceLocation.tryParse("systeams:" + type + "_boiler"));
                 if (node.getRecipeCategoryId() == null || node.getRecipeCategoryId().getPath().equals("boiling")) {
                     node.setRecipeCategoryId(ResourceLocation.tryParse("thermal:" + type + "_fuel"));
                 }
                 node.setGenerator(false);
-                node.setEnergyType(ApiModelTypes.Energy.HEAT_OR_SELF);
+                node.setEnergyType(CoreModelTypes.Energy.HEAT_OR_SELF);
                 node.setBaseEUt(0.0);
                 node.setBaseDurationTicks(durationTicks);
 
@@ -750,7 +750,7 @@ public class CompatSteam implements ApiMods.Adapter {
                     node.setName(boilerName);
                 }
 
-                node.setBaseSpec(ApiModelRecipe.Spec.of(
+                node.setBaseSpec(CoreModelRecipe.Spec.of(
                         node.getId(),
                         node.getRecipeCategoryId(),
                         durationTicks,
@@ -762,7 +762,7 @@ public class CompatSteam implements ApiMods.Adapter {
                 double energyRF = node.getProperties().get(com.gtceu.calcboard.CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
                 if (energyRF <= 0) {
                     double totalSteam = 0.0;
-                    for (ApiModelRecipe.Stack out : node.getOutputs()) {
+                    for (CoreModelRecipe.Stack out : node.getOutputs()) {
                         if (out.isFluid()) totalSteam += out.getAmount();
                     }
                     double steamRatio = getSteamRatio(catRef);
@@ -773,14 +773,14 @@ public class CompatSteam implements ApiMods.Adapter {
                 double basePowerRF = CompatThermal.Augments.getThermalDynamoBasePowerRF(null);
                 double durationTicks = Math.max(1.0, energyRF / basePowerRF);
 
-                List<ApiModelRecipe.Stack> fuelInputs = new java.util.ArrayList<>();
-                for (ApiModelRecipe.Stack in : node.getInputs()) {
+                List<CoreModelRecipe.Stack> fuelInputs = new java.util.ArrayList<>();
+                for (CoreModelRecipe.Stack in : node.getInputs()) {
                     if (!in.isFluid()) {
                         fuelInputs.add(in.copy());
                     }
                 }
                 node.clearInputs();
-                for (ApiModelRecipe.Stack fuel : fuelInputs) {
+                for (CoreModelRecipe.Stack fuel : fuelInputs) {
                     node.addInput(fuel);
                 }
 
@@ -789,7 +789,7 @@ public class CompatSteam implements ApiMods.Adapter {
                 node.setMachineIcon(ResourceLocation.tryParse("thermal:dynamo_" + type));
                 node.setRecipeCategoryId(ResourceLocation.tryParse("thermal:" + type + "_fuel"));
                 node.setGenerator(true);
-                node.setEnergyType(ApiModelTypes.Energy.ELECTRIC_FE);
+                node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                 node.setBaseEUt(basePowerRF);
                 node.setBaseDurationTicks(durationTicks);
 
@@ -798,7 +798,7 @@ public class CompatSteam implements ApiMods.Adapter {
                     node.setName(dynamoName);
                 }
 
-                node.setBaseSpec(ApiModelRecipe.Spec.of(
+                node.setBaseSpec(CoreModelRecipe.Spec.of(
                         node.getId(),
                         node.getRecipeCategoryId(),
                         durationTicks,
@@ -809,7 +809,7 @@ public class CompatSteam implements ApiMods.Adapter {
             }
         }
 
-        public static void updateBoilerFluidRecipe(ApiModelNode node, ResourceLocation selectedFluidId) {
+        public static void updateBoilerFluidRecipe(CoreModelNode node, ResourceLocation selectedFluidId) {
             if (node == null || selectedFluidId == null) {
                 return;
             }
@@ -820,7 +820,7 @@ public class CompatSteam implements ApiMods.Adapter {
             double energyRF = node.getProperties().get(com.gtceu.calcboard.CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
             if (energyRF <= 0) {
                 double totalSteam = 0.0;
-                for (ApiModelRecipe.Stack out : node.getOutputs()) {
+                for (CoreModelRecipe.Stack out : node.getOutputs()) {
                     if (out.isFluid()) totalSteam += out.getAmount();
                 }
                 double steamRatio = getSteamRatio(catRef);
@@ -837,10 +837,10 @@ public class CompatSteam implements ApiMods.Adapter {
             double durationTicks = Math.max(1.0, totalBoiledFluid / baseSteamPerTick);
 
             for (int i = 0; i < node.getInputs().size(); i++) {
-                ApiModelRecipe.Stack in = node.getInputs().get(i);
+                CoreModelRecipe.Stack in = node.getInputs().get(i);
                 if (in.isFluid()) {
                     String inName = getFluidDisplayName(selectedFluidId);
-                    ApiModelRecipe.Stack updatedIn = ApiModelRecipe.Stack.fluid(selectedFluidId, inName, totalInputFluid);
+                    CoreModelRecipe.Stack updatedIn = CoreModelRecipe.Stack.fluid(selectedFluidId, inName, totalInputFluid);
                     updatedIn.setAlternatives(in.getAlternatives());
                     updatedIn.selectAlternative(selectedFluidId);
                     node.getInputs().set(i, updatedIn);
@@ -849,9 +849,9 @@ public class CompatSteam implements ApiMods.Adapter {
             }
 
             node.clearOutputs();
-            node.addOutput(ApiModelRecipe.Stack.fluid(boiled.outputFluidId(), boiled.outputName(), totalBoiledFluid));
+            node.addOutput(CoreModelRecipe.Stack.fluid(boiled.outputFluidId(), boiled.outputName(), totalBoiledFluid));
             node.setBaseDurationTicks(durationTicks);
-            node.setBaseSpec(ApiModelRecipe.Spec.of(
+            node.setBaseSpec(CoreModelRecipe.Spec.of(
                     node.getId(),
                     node.getRecipeCategoryId(),
                     durationTicks,

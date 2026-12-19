@@ -71,7 +71,7 @@ public final class ClientGuiWidgets {
 
             // Pause toggle, only in single player
             if (Minecraft.getInstance().hasSingleplayerServer()) {
-                boolean isPaused = ApiStorage.getInstance().isPauseGameInSingleplayer();
+                boolean isPaused = CoreStorage.getInstance().isPauseGameInSingleplayer();
                 pauseChipW = 20;
                 pauseChipX = width - 8 - pauseChipW;
                 int chipX = pauseChipX;
@@ -95,8 +95,8 @@ public final class ClientGuiWidgets {
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (mouseY < screen.getScreenHeight() - BAR_HEIGHT || mouseY > screen.getScreenHeight() || button != 0) return false;
             if (overPauseChip(mouseX)) {
-                boolean nextVal = !ApiStorage.getInstance().isPauseGameInSingleplayer();
-                ApiStorage.getInstance().setPauseGameInSingleplayer(nextVal);
+                boolean nextVal = !CoreStorage.getInstance().isPauseGameInSingleplayer();
+                CoreStorage.getInstance().setPauseGameInSingleplayer(nextVal);
                 screen.rebuildBoardWidgets();
                 screen.markSummaryDirty();
                 Notice.show(Component.literal("§e⚙ ").append(Component.translatable("gui.gtcalcboard.toast.pause_toggle_hint", nextVal ? "ON" : "OFF")));
@@ -197,12 +197,12 @@ public final class ClientGuiWidgets {
 
         public FavoritesDock(ClientGui.ScreenContext screen) {
             this.screen = screen;
-            this.expanded = ApiStorage.getInstance().isFavoritesDockExpanded();
-            this.handler = ApiUtil.ModCompat.isEmiLoaded() ? createEmiHandler(screen) : null;
+            this.expanded = CoreStorage.getInstance().isFavoritesDockExpanded();
+            this.handler = CoreUtil.ModCompat.isEmiLoaded() ? createEmiHandler(screen) : null;
         }
 
         private FavoritesDockHandler createEmiHandler(ClientGui.ScreenContext screen) {
-            return new IntegrationEmiFavorites(this, screen);
+            return new ViewerEmiFavorites(this, screen);
         }
 
         public boolean isExpanded() {
@@ -211,7 +211,7 @@ public final class ClientGuiWidgets {
 
         public void setExpanded(boolean expanded) {
             this.expanded = expanded;
-            ApiStorage.getInstance().setFavoritesDockExpanded(expanded);
+            CoreStorage.getInstance().setFavoritesDockExpanded(expanded);
             if (expanded && isDrawerOpen()) {
                 screen.getPageBrowserDrawer().setOpen(false);
             }
@@ -234,8 +234,8 @@ public final class ClientGuiWidgets {
         }
 
         public static void clearCache() {
-            if (ApiUtil.ModCompat.isEmiLoaded()) {
-                IntegrationEmiFavorites.clearCache();
+            if (CoreUtil.ModCompat.isEmiLoaded()) {
+                ViewerEmiFavorites.clearCache();
             }
         }
 
@@ -304,13 +304,13 @@ public final class ClientGuiWidgets {
     /** Dropdown under a machine card listing its hidden slots; clicking one shows it again. */
     public static class HiddenPortsPopup {
 
-        private record HiddenPortEntry(boolean isInput, int portIndex, ApiModelRecipe.Stack stack) {}
+        private record HiddenPortEntry(boolean isInput, int portIndex, CoreModelRecipe.Stack stack) {}
 
         private static final int WIDTH = 170;
-        private final ClientGuiNode widget;
+        private final ClientGuiCard widget;
         private boolean visible = false;
 
-        public HiddenPortsPopup(ClientGuiNode widget) {
+        public HiddenPortsPopup(ClientGuiCard widget) {
             this.widget = widget;
         }
 
@@ -332,7 +332,7 @@ public final class ClientGuiWidgets {
 
         private List<HiddenPortEntry> hiddenPorts() {
             List<HiddenPortEntry> list = new ArrayList<>();
-            ApiModelNode node = widget.getNode();
+            CoreModelNode node = widget.getNode();
             for (int idx : node.getHiddenInputIndices()) {
                 if (idx >= 0 && idx < node.getInputs().size()) list.add(new HiddenPortEntry(true, idx, node.getInputs().get(idx)));
             }
@@ -402,7 +402,7 @@ public final class ClientGuiWidgets {
             for (int i = 0; i < ports.size(); i++) {
                 if (!hit(mouseX, mouseY, px + 2, py + 20 + i * 20, WIDTH - 4, 18)) continue;
                 HiddenPortEntry entry = ports.get(i);
-                ApiModelNode node = widget.getNode();
+                CoreModelNode node = widget.getNode();
                 if (entry.isInput) {
                     node.unhideInputPort(entry.portIndex);
                 } else {
@@ -458,7 +458,7 @@ public final class ClientGuiWidgets {
 
         public HotkeyHud(ClientGui.ScreenContext screen) {
             this.screen = screen;
-            this.expanded = ApiStorage.getInstance().isHotkeyHudExpanded();
+            this.expanded = CoreStorage.getInstance().isHotkeyHudExpanded();
         }
 
         public boolean isExpanded() {
@@ -467,7 +467,7 @@ public final class ClientGuiWidgets {
 
         public void setExpanded(boolean expanded) {
             this.expanded = expanded;
-            ApiStorage.getInstance().setHotkeyHudExpanded(expanded);
+            CoreStorage.getInstance().setHotkeyHudExpanded(expanded);
         }
 
         public void toggle() {
@@ -547,8 +547,8 @@ public final class ClientGuiWidgets {
     /** Popup from All-Page Totals: how much each page makes and uses of one item or fluid. */
     public static class ContributionPopup {
         private boolean visible = false;
-        private ApiModelRecipe.Stack targetStack = null;
-        private List<ApiSolverSummary.GlobalSummary.PageContribution> contributions = null;
+        private CoreModelRecipe.Stack targetStack = null;
+        private List<CoreSolverSummary.GlobalSummary.PageContribution> contributions = null;
         private double netRate = 0.0;
         private double scrollY = 0;
         private double maxScrollY = 0;
@@ -561,7 +561,7 @@ public final class ClientGuiWidgets {
             return visible;
         }
 
-        public void open(ApiModelRecipe.Stack stack, List<ApiSolverSummary.GlobalSummary.PageContribution> contributions, double netRate) {
+        public void open(CoreModelRecipe.Stack stack, List<CoreSolverSummary.GlobalSummary.PageContribution> contributions, double netRate) {
             this.targetStack = stack;
             this.contributions = contributions;
             this.netRate = netRate;
@@ -615,7 +615,7 @@ public final class ClientGuiWidgets {
             if (contributions == null || contributions.isEmpty()) {
                 graphics.drawString(font, "  §8" + Component.translatable("gui.gtcalcboard.none").getString(), px + 8, curY + 6, 0xFF888888, false);
             } else {
-                for (ApiSolverSummary.GlobalSummary.PageContribution contrib : contributions) {
+                for (CoreSolverSummary.GlobalSummary.PageContribution contrib : contributions) {
                     if (curY >= listY - ROW_HEIGHT && curY <= listY + listH) renderContributionRow(graphics, font, px, curY, contrib);
                     curY += ROW_HEIGHT;
                 }
@@ -633,7 +633,7 @@ public final class ClientGuiWidgets {
             graphics.pose().popPose();
         }
 
-        private void renderContributionRow(GuiGraphics graphics, Font font, int px, int y, ApiSolverSummary.GlobalSummary.PageContribution contrib) {
+        private void renderContributionRow(GuiGraphics graphics, Font font, int px, int y, CoreSolverSummary.GlobalSummary.PageContribution contrib) {
             graphics.fill(px + 6, y, px + POPUP_WIDTH - 6, y + 20, 0x6618202E);
             graphics.renderOutline(px + 6, y, POPUP_WIDTH - 12, 20, 0x442D3B55);
 
@@ -729,7 +729,7 @@ public final class ClientGuiWidgets {
             // Stacked from the top; the parts list only with a recipe viewer; settings at the bottom
             int curY = topY + 4;
             for (int i = 0; i < SETTINGS; i++) {
-                if (i == BOM && !ApiUtil.ModCompat.isBoMSupported()) {
+                if (i == BOM && !CoreUtil.ModCompat.isBoMSupported()) {
                     buttonY[i] = -100;
                     continue;
                 }
@@ -915,15 +915,15 @@ public final class ClientGuiWidgets {
             Set<String> selFrames = screen.getSelectedFrameIds();
             Set<String> selNotes = screen.getSelectedNoteIds();
             double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-            for (ClientGuiNode nw : screen.getNodeWidgets()) {
-                ApiModelNode n = nw.getNode();
+            for (ClientGuiCard nw : screen.getNodeWidgets()) {
+                CoreModelNode n = nw.getNode();
                 if (selNodes.contains(n.getId())) grow(b, n.getPosX(), n.getPosY(), nw.getWidth(), nw.getHeight());
             }
             if (screen.getGraph() != null) {
-                for (ApiModelBox f : screen.getGraph().getFrames()) {
+                for (CoreModelBox f : screen.getGraph().getFrames()) {
                     if (selFrames.contains(f.getId())) grow(b, f.getPosX(), f.getPosY(), f.getWidth(), f.getHeight());
                 }
-                for (ApiModelBox.Note note : screen.getGraph().getStickyNotes()) {
+                for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) {
                     if (selNotes.contains(note.getId())) grow(b, note.getPosX(), note.getPosY(), note.getWidth(), note.getHeight());
                 }
             }
@@ -961,7 +961,7 @@ public final class ClientGuiWidgets {
         public static final int PANEL_WIDTH = 195;
 
         private final ClientGui.ScreenContext screen;
-        private ClientGuiNode targetWidget = null;
+        private ClientGuiCard targetWidget = null;
         private boolean visible = false;
         private boolean pageSettingsMode = false;
         private Component pendingTooltip = null;
@@ -1000,7 +1000,7 @@ public final class ClientGuiWidgets {
             if (!wasVisible) screen.onNodeInspectorOpened();
         }
 
-        public void setTargetWidget(ClientGuiNode widget) {
+        public void setTargetWidget(ClientGuiCard widget) {
             boolean wasVisible = this.visible;
             this.targetWidget = widget;
             this.pageSettingsMode = false;
@@ -1032,7 +1032,7 @@ public final class ClientGuiWidgets {
             pageSettingsInspector.bind(null);
         }
 
-        public ClientGuiNode getTargetWidget() {
+        public ClientGuiCard getTargetWidget() {
             return targetWidget;
         }
 
@@ -1061,7 +1061,7 @@ public final class ClientGuiWidgets {
             int minH = Math.max(160, screen.getScreenHeight() - panelY() - 32);
             if (pageSettingsMode) return Math.max(pageSettingsInspector.getContentHeight(), Math.min(250, minH));
             if (targetWidget == null) return minH;
-            ApiModelNode node = targetWidget.getNode();
+            CoreModelNode node = targetWidget.getNode();
             if (node.isJunction() || node.isBoundaryPin()) return Math.max(minH, getActiveInspector().getContentHeight());
             return Math.max(minH, machineInspector.calculateContentHeight(node));
         }
@@ -1069,7 +1069,7 @@ public final class ClientGuiWidgets {
         private ClientDialogDetails.SubInspector getActiveInspector() {
             if (pageSettingsMode) return pageSettingsInspector;
             if (targetWidget == null) return null;
-            ApiModelNode node = targetWidget.getNode();
+            CoreModelNode node = targetWidget.getNode();
             if (node.isJunction()) return junctionInspector;
             if (node.isBoundaryPin()) return boundaryPinInspector;
             return machineInspector;

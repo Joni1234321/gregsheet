@@ -35,27 +35,27 @@ public final class TestMultiblockFixtures {
         ResourceLocation gt = ResourceLocation.tryParse("gtceu:gas_turbine");
         ResourceLocation pt = ResourceLocation.tryParse("gtceu:plasma_turbine");
 
-        ApiCatalogMultiblocks.registerTurbine(lst1, st, ApiModelTypes.Voltage.HV, 1024.0);
-        ApiCatalogMultiblocks.registerTurbine(lst2, st, ApiModelTypes.Voltage.HV, 1024.0);
-        ApiCatalogMultiblocks.registerTurbine(null, ResourceLocation.tryParse("gtceu:steam_turbine_superheated"), ApiModelTypes.Voltage.HV, 1024.0);
-        ApiCatalogMultiblocks.registerTurbine(lgt1, gt, ApiModelTypes.Voltage.EV, 4096.0);
-        ApiCatalogMultiblocks.registerTurbine(lgt2, gt, ApiModelTypes.Voltage.EV, 4096.0);
-        ApiCatalogMultiblocks.registerTurbine(lpt1, pt, ApiModelTypes.Voltage.IV, 16384.0);
-        ApiCatalogMultiblocks.registerTurbine(lpt2, pt, ApiModelTypes.Voltage.IV, 16384.0);
-        ApiCatalogMultiblocks.registerTurbine(null, plasmaGen, ApiModelTypes.Voltage.IV, 16384.0);
-        ApiCatalogMultiblocks.registerTurbine(spt, null, ApiModelTypes.Voltage.IV, 98304.0);
-        ApiCatalogMultiblocks.registerTurbine(sptStart, null, ApiModelTypes.Voltage.IV, 98304.0);
-        ApiCatalogMultiblocks.registerTurbine(npt, null, ApiModelTypes.Voltage.IV, 196608.0);
-        ApiCatalogMultiblocks.registerTurbine(nptStart, null, ApiModelTypes.Voltage.IV, 196608.0);
+        CoreCatalogMultiblocks.registerTurbine(lst1, st, CoreModelTypes.Voltage.HV, 1024.0);
+        CoreCatalogMultiblocks.registerTurbine(lst2, st, CoreModelTypes.Voltage.HV, 1024.0);
+        CoreCatalogMultiblocks.registerTurbine(null, ResourceLocation.tryParse("gtceu:steam_turbine_superheated"), CoreModelTypes.Voltage.HV, 1024.0);
+        CoreCatalogMultiblocks.registerTurbine(lgt1, gt, CoreModelTypes.Voltage.EV, 4096.0);
+        CoreCatalogMultiblocks.registerTurbine(lgt2, gt, CoreModelTypes.Voltage.EV, 4096.0);
+        CoreCatalogMultiblocks.registerTurbine(lpt1, pt, CoreModelTypes.Voltage.IV, 16384.0);
+        CoreCatalogMultiblocks.registerTurbine(lpt2, pt, CoreModelTypes.Voltage.IV, 16384.0);
+        CoreCatalogMultiblocks.registerTurbine(null, plasmaGen, CoreModelTypes.Voltage.IV, 16384.0);
+        CoreCatalogMultiblocks.registerTurbine(spt, null, CoreModelTypes.Voltage.IV, 98304.0);
+        CoreCatalogMultiblocks.registerTurbine(sptStart, null, CoreModelTypes.Voltage.IV, 98304.0);
+        CoreCatalogMultiblocks.registerTurbine(npt, null, CoreModelTypes.Voltage.IV, 196608.0);
+        CoreCatalogMultiblocks.registerTurbine(nptStart, null, CoreModelTypes.Voltage.IV, 196608.0);
 
-        ApiCatalogMultiblocks.registerLaserHatchController(spt);
-        ApiCatalogMultiblocks.registerLaserHatchController(sptStart);
-        ApiCatalogMultiblocks.registerLaserHatchController(npt);
-        ApiCatalogMultiblocks.registerLaserHatchController(nptStart);
-        ApiCatalogMultiblocks.registerDefaultParallel(spt, 6);
-        ApiCatalogMultiblocks.registerDefaultParallel(sptStart, 6);
-        ApiCatalogMultiblocks.registerDefaultParallel(npt, 12);
-        ApiCatalogMultiblocks.registerDefaultParallel(nptStart, 12);
+        CoreCatalogMultiblocks.registerLaserHatchController(spt);
+        CoreCatalogMultiblocks.registerLaserHatchController(sptStart);
+        CoreCatalogMultiblocks.registerLaserHatchController(npt);
+        CoreCatalogMultiblocks.registerLaserHatchController(nptStart);
+        CoreCatalogMultiblocks.registerDefaultParallel(spt, 6);
+        CoreCatalogMultiblocks.registerDefaultParallel(sptStart, 6);
+        CoreCatalogMultiblocks.registerDefaultParallel(npt, 12);
+        CoreCatalogMultiblocks.registerDefaultParallel(nptStart, 12);
     }
 
     private static void initCoilDefaults() {
@@ -68,13 +68,13 @@ public final class TestMultiblockFixtures {
         ResourceLocation cracker = ResourceLocation.tryParse("gtceu:cracker");
         ResourceLocation multiSmelter = ResourceLocation.tryParse("gtceu:multi_smelter");
 
-        ApiCatalogMultiblocks.registerCoilMultiblock(lcr, cr);
-        ApiCatalogMultiblocks.registerCoilMultiblock(ecr, cr);
-        ApiCatalogMultiblocks.registerCoilMultiblock(icr, cr);
-        ApiCatalogMultiblocks.registerCoilMultiblock(ebf, ebf);
-        ApiCatalogMultiblocks.registerCoilMultiblock(pyrolyse, pyrolyse);
-        ApiCatalogMultiblocks.registerCoilMultiblock(cracker, cracker);
-        ApiCatalogMultiblocks.registerCoilMultiblock(multiSmelter, multiSmelter);
+        CoreCatalogMultiblocks.registerCoilMultiblock(lcr, cr);
+        CoreCatalogMultiblocks.registerCoilMultiblock(ecr, cr);
+        CoreCatalogMultiblocks.registerCoilMultiblock(icr, cr);
+        CoreCatalogMultiblocks.registerCoilMultiblock(ebf, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(pyrolyse, pyrolyse);
+        CoreCatalogMultiblocks.registerCoilMultiblock(cracker, cracker);
+        CoreCatalogMultiblocks.registerCoilMultiblock(multiSmelter, multiSmelter);
 
         ResourceLocation rhf = ResourceLocation.tryParse("gtceu:mega_blast_furnace");
         ResourceLocation rhfAlt = ResourceLocation.tryParse("gtceu:rotary_hearth_furnace");
@@ -91,20 +91,20 @@ public final class TestMultiblockFixtures {
         ResourceLocation superCracker = ResourceLocation.tryParse("gtceu:super_cracker");
         ResourceLocation superCrackerStart = ResourceLocation.tryParse("start_core:super_cracker");
 
-        ApiCatalogMultiblocks.registerCoilMultiblock(abs, abs);
-        ApiCatalogMultiblocks.registerCoilMultiblock(superAbs, abs);
-        ApiCatalogMultiblocks.registerCoilMultiblock(megaAbs, abs);
-        ApiCatalogMultiblocks.registerCoilMultiblock(ultimateAbs, abs);
-        ApiCatalogMultiblocks.registerCoilMultiblock(superCracker, cracker);
-        ApiCatalogMultiblocks.registerCoilMultiblock(superCrackerStart, cracker);
+        CoreCatalogMultiblocks.registerCoilMultiblock(abs, abs);
+        CoreCatalogMultiblocks.registerCoilMultiblock(superAbs, abs);
+        CoreCatalogMultiblocks.registerCoilMultiblock(megaAbs, abs);
+        CoreCatalogMultiblocks.registerCoilMultiblock(ultimateAbs, abs);
+        CoreCatalogMultiblocks.registerCoilMultiblock(superCracker, cracker);
+        CoreCatalogMultiblocks.registerCoilMultiblock(superCrackerStart, cracker);
 
-        ApiCatalogMultiblocks.registerCoilMultiblock(rhf, ebf);
-        ApiCatalogMultiblocks.registerCoilMultiblock(rhfAlt, ebf);
-        ApiCatalogMultiblocks.registerCoilMultiblock(rhfStart, ebf);
-        ApiCatalogMultiblocks.registerCoilMultiblock(hif, ebf);
-        ApiCatalogMultiblocks.registerCoilMultiblock(hifStart, ebf);
-        ApiCatalogMultiblocks.registerCoilMultiblock(chef, ebf);
-        ApiCatalogMultiblocks.registerCoilMultiblock(chefStart, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(rhf, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(rhfAlt, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(rhfStart, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(hif, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(hifStart, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(chef, ebf);
+        CoreCatalogMultiblocks.registerCoilMultiblock(chefStart, ebf);
     }
 
     private static void initStandardMultiblockDefaults() {
@@ -129,97 +129,97 @@ public final class TestMultiblockFixtures {
         ResourceLocation superCracker = ResourceLocation.tryParse("gtceu:super_cracker");
         ResourceLocation superCrackerStart = ResourceLocation.tryParse("start_core:super_cracker");
 
-        ApiCatalogMultiblocks.registerMultiblock(lcr);
-        ApiCatalogMultiblocks.registerMultiblock(ecr);
-        ApiCatalogMultiblocks.registerMultiblock(icr);
-        ApiCatalogMultiblocks.registerMultiblock(ebf);
-        ApiCatalogMultiblocks.registerMultiblock(rhf);
-        ApiCatalogMultiblocks.registerMultiblock(rhfAlt);
-        ApiCatalogMultiblocks.registerMultiblock(rhfStart);
-        ApiCatalogMultiblocks.registerMultiblock(hif);
-        ApiCatalogMultiblocks.registerMultiblock(hifStart);
-        ApiCatalogMultiblocks.registerMultiblock(chef);
-        ApiCatalogMultiblocks.registerMultiblock(chefStart);
-        ApiCatalogMultiblocks.registerMultiblock(pyrolyse);
-        ApiCatalogMultiblocks.registerMultiblock(cracker);
-        ApiCatalogMultiblocks.registerMultiblock(multiSmelter);
-        ApiCatalogMultiblocks.registerMultiblock(abs);
-        ApiCatalogMultiblocks.registerMultiblock(superAbs);
-        ApiCatalogMultiblocks.registerMultiblock(megaAbs);
-        ApiCatalogMultiblocks.registerMultiblock(ultimateAbs);
-        ApiCatalogMultiblocks.registerMultiblock(superCracker);
-        ApiCatalogMultiblocks.registerMultiblock(superCrackerStart);
-        ApiCatalogMultiblocks.registerMultiblock(ResourceLocation.tryParse("gtceu:large_macerator"));
+        CoreCatalogMultiblocks.registerMultiblock(lcr);
+        CoreCatalogMultiblocks.registerMultiblock(ecr);
+        CoreCatalogMultiblocks.registerMultiblock(icr);
+        CoreCatalogMultiblocks.registerMultiblock(ebf);
+        CoreCatalogMultiblocks.registerMultiblock(rhf);
+        CoreCatalogMultiblocks.registerMultiblock(rhfAlt);
+        CoreCatalogMultiblocks.registerMultiblock(rhfStart);
+        CoreCatalogMultiblocks.registerMultiblock(hif);
+        CoreCatalogMultiblocks.registerMultiblock(hifStart);
+        CoreCatalogMultiblocks.registerMultiblock(chef);
+        CoreCatalogMultiblocks.registerMultiblock(chefStart);
+        CoreCatalogMultiblocks.registerMultiblock(pyrolyse);
+        CoreCatalogMultiblocks.registerMultiblock(cracker);
+        CoreCatalogMultiblocks.registerMultiblock(multiSmelter);
+        CoreCatalogMultiblocks.registerMultiblock(abs);
+        CoreCatalogMultiblocks.registerMultiblock(superAbs);
+        CoreCatalogMultiblocks.registerMultiblock(megaAbs);
+        CoreCatalogMultiblocks.registerMultiblock(ultimateAbs);
+        CoreCatalogMultiblocks.registerMultiblock(superCracker);
+        CoreCatalogMultiblocks.registerMultiblock(superCrackerStart);
+        CoreCatalogMultiblocks.registerMultiblock(ResourceLocation.tryParse("gtceu:large_macerator"));
 
-        ApiCatalogMultiblocks.registerParallelHatchController(lcr);
-        ApiCatalogMultiblocks.registerParallelHatchController(ecr);
-        ApiCatalogMultiblocks.registerParallelHatchController(icr);
-        ApiCatalogMultiblocks.registerParallelHatchController(rhf);
-        ApiCatalogMultiblocks.registerParallelHatchController(rhfAlt);
-        ApiCatalogMultiblocks.registerParallelHatchController(rhfStart);
-        ApiCatalogMultiblocks.registerParallelHatchController(hif);
-        ApiCatalogMultiblocks.registerParallelHatchController(hifStart);
-        ApiCatalogMultiblocks.registerParallelHatchController(chef);
-        ApiCatalogMultiblocks.registerParallelHatchController(chefStart);
-        ApiCatalogMultiblocks.registerParallelHatchController(megaAbs);
-        ApiCatalogMultiblocks.registerParallelHatchController(ultimateAbs);
-        ApiCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("gtceu:processing_array"));
-        ApiCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("start_core:star_forge"));
-        ApiCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("start_core:supreme_assembly_line"));
+        CoreCatalogMultiblocks.registerParallelHatchController(lcr);
+        CoreCatalogMultiblocks.registerParallelHatchController(ecr);
+        CoreCatalogMultiblocks.registerParallelHatchController(icr);
+        CoreCatalogMultiblocks.registerParallelHatchController(rhf);
+        CoreCatalogMultiblocks.registerParallelHatchController(rhfAlt);
+        CoreCatalogMultiblocks.registerParallelHatchController(rhfStart);
+        CoreCatalogMultiblocks.registerParallelHatchController(hif);
+        CoreCatalogMultiblocks.registerParallelHatchController(hifStart);
+        CoreCatalogMultiblocks.registerParallelHatchController(chef);
+        CoreCatalogMultiblocks.registerParallelHatchController(chefStart);
+        CoreCatalogMultiblocks.registerParallelHatchController(megaAbs);
+        CoreCatalogMultiblocks.registerParallelHatchController(ultimateAbs);
+        CoreCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("gtceu:processing_array"));
+        CoreCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("start_core:star_forge"));
+        CoreCatalogMultiblocks.registerParallelHatchController(ResourceLocation.tryParse("start_core:supreme_assembly_line"));
 
-        ApiCatalogMultiblocks.registerBatchModeMultiblock(lcr);
-        ApiCatalogMultiblocks.registerBatchModeMultiblock(ecr);
-        ApiCatalogMultiblocks.registerBatchModeMultiblock(icr);
-        ApiCatalogMultiblocks.registerBatchModeMultiblock(superAbs);
-        ApiCatalogMultiblocks.registerBatchModeMultiblock(megaAbs);
-        ApiCatalogMultiblocks.registerBatchModeMultiblock(ultimateAbs);
+        CoreCatalogMultiblocks.registerBatchModeMultiblock(lcr);
+        CoreCatalogMultiblocks.registerBatchModeMultiblock(ecr);
+        CoreCatalogMultiblocks.registerBatchModeMultiblock(icr);
+        CoreCatalogMultiblocks.registerBatchModeMultiblock(superAbs);
+        CoreCatalogMultiblocks.registerBatchModeMultiblock(megaAbs);
+        CoreCatalogMultiblocks.registerBatchModeMultiblock(ultimateAbs);
 
 
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(pyrolyse);
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(superAbs);
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(ultimateAbs);
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(superCracker);
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(superCrackerStart);
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(ResourceLocation.tryParse("gtceu:mega_electric_blast_furnace"));
-        ApiCatalogMultiblocks.registerBulkProcessingMultiblock(ultimateAbs);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(pyrolyse);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(superAbs);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(ultimateAbs);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(superCracker);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(superCrackerStart);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(ResourceLocation.tryParse("gtceu:mega_electric_blast_furnace"));
+        CoreCatalogMultiblocks.registerBulkProcessingMultiblock(ultimateAbs);
         ResourceLocation largeAutoclave = ResourceLocation.tryParse("gtceu:large_autoclave");
-        ApiCatalogMultiblocks.registerMultiblock(largeAutoclave);
-        ApiCatalogMultiblocks.registerOverpressureMultiblock(largeAutoclave);
+        CoreCatalogMultiblocks.registerMultiblock(largeAutoclave);
+        CoreCatalogMultiblocks.registerOverpressureMultiblock(largeAutoclave);
 
         ResourceLocation hellforge = ResourceLocation.tryParse("start_core:hellforge");
         ResourceLocation fornax = ResourceLocation.tryParse("start_core:fornaxs_infernal_rotary_engine");
-        ApiCatalogMultiblocks.registerMultiblock(hellforge);
-        ApiCatalogMultiblocks.registerMultiblock(fornax);
-        ApiCatalogMultiblocks.registerThroughputBoostingMultiblock(fornax);
+        CoreCatalogMultiblocks.registerMultiblock(hellforge);
+        CoreCatalogMultiblocks.registerMultiblock(fornax);
+        CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(fornax);
     }
 
     private static void initSteamMultiblockDefaults() {
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_grinder"), 8);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_oven"), 8);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_compressor"), 8);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_ore_factory"), 6);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_hammer"), 8);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_alloy_smelter"), 8);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_purifier"), 8);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_rock_breaker"), 8);
-        ApiCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_kiln"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_grinder"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_oven"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_compressor"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_ore_factory"), 6);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_hammer"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_alloy_smelter"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_purifier"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_rock_breaker"), 8);
+        CoreCatalogMultiblocks.registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_kiln"), 8);
     }
 
     private static void initThreadingMultiblockDefaults() {
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:fermenting_arboreal_rejuvenation_monstrosity"), 8);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:multithreaded_component_synthesis_forge"), 24);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:aqueous_transformation_processing_center"), 8);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:ascendant_engraving_matrix"), 9);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:byteforce_unified_incomparable_logistics_depot"), 12);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:electro_magnetic_material_ripper"), 10);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:gravitational_compression_chamber"), 12);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:material_annihilation_array"), 8);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:molecular_inducing_xanadu"), 8);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:subatomic_particle_lattice_isolation_terminal"), 12);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:superior_particulate_isolation_nexus"), 8);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:yielding_excression_advanced_seperation_transformator"), 8);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("start:threading_processing_plant"), 8);
-        ApiCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("start_core:threading_processing_plant"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:fermenting_arboreal_rejuvenation_monstrosity"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:multithreaded_component_synthesis_forge"), 24);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:aqueous_transformation_processing_center"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:ascendant_engraving_matrix"), 9);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:byteforce_unified_incomparable_logistics_depot"), 12);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:electro_magnetic_material_ripper"), 10);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:gravitational_compression_chamber"), 12);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:material_annihilation_array"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:molecular_inducing_xanadu"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:subatomic_particle_lattice_isolation_terminal"), 12);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:superior_particulate_isolation_nexus"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("gtceu:yielding_excression_advanced_seperation_transformator"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("start:threading_processing_plant"), 8);
+        CoreCatalogMultiblocks.registerThreadingMultiblock(ResourceLocation.tryParse("start_core:threading_processing_plant"), 8);
 
         for (String idStr : new String[]{
                 "gtceu:fermenting_arboreal_rejuvenation_monstrosity",
@@ -236,9 +236,9 @@ public final class TestMultiblockFixtures {
                 "gtceu:yielding_excression_advanced_seperation_transformator"
         }) {
             ResourceLocation rl = ResourceLocation.tryParse(idStr);
-            ApiCatalogMultiblocks.registerMultiblock(rl);
-            ApiCatalogMultiblocks.registerParallelHatchController(rl);
-            ApiCatalogMultiblocks.registerBatchModeController(rl);
+            CoreCatalogMultiblocks.registerMultiblock(rl);
+            CoreCatalogMultiblocks.registerParallelHatchController(rl);
+            CoreCatalogMultiblocks.registerBatchModeController(rl);
         }
     }
 }

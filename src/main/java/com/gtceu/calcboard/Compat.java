@@ -11,16 +11,16 @@ public final class Compat {
     private Compat() {}
 
     public static void registerBuiltinAdapters() {
-        ApiMods.register(new CompatSteam());               // Priority 110
-        ApiMods.register(new CompatStart());                  // Priority 105
-        ApiMods.register(new CompatNewAge());           // Priority 105
-        ApiMods.register(new CompatThermal());                // Priority 100
-        ApiMods.register(new CompatGregtech());                  // Priority 100
-        ApiMods.register(new CompatDiesel()); // Priority 95
-        ApiMods.register(new CompatCreate());                 // Priority 90
+        CoreMods.register(new CompatSteam());               // Priority 110
+        CoreMods.register(new CompatStarTech());                  // Priority 105
+        CoreMods.register(new CompatNewAge());           // Priority 105
+        CoreMods.register(new CompatThermal());                // Priority 100
+        CoreMods.register(new CompatGregtech());                  // Priority 100
+        CoreMods.register(new CompatDiesel()); // Priority 95
+        CoreMods.register(new CompatCreate());                 // Priority 90
         CompatVanilla vanilla = new CompatVanilla();
-        ApiMods.register(vanilla);                                // Priority 0
-        ApiMods.setFallbackAdapter(vanilla);
+        CoreMods.register(vanilla);                                // Priority 0
+        CoreMods.setFallbackAdapter(vanilla);
     }
 
     public static final class Categories {

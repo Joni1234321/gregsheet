@@ -15,13 +15,13 @@ public class CalcBoardSetup {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            com.gtceu.calcboard.ApiStorage.setCustomSaveDirectoryProvider(com.gtceu.calcboard.CalcBoardClient.Saves::getClientSaveFile);
-            com.gtceu.calcboard.ApiCatalogCrawler.setLevelRecipeProvider(com.gtceu.calcboard.CalcBoardClient.INSTANCE);
-            if (ApiUtil.ModCompat.isAe2Loaded()) {
-                com.gtceu.calcboard.IntegrationAe2.Patterns.getInstance();
-                MinecraftForge.EVENT_BUS.register(com.gtceu.calcboard.IntegrationAe2Gui.CraftConfirm.class);
+            com.gtceu.calcboard.CoreStorage.setCustomSaveDirectoryProvider(com.gtceu.calcboard.CalcBoardClient.Saves::getClientSaveFile);
+            com.gtceu.calcboard.CoreCatalogCrawler.setLevelRecipeProvider(com.gtceu.calcboard.CalcBoardClient.INSTANCE);
+            if (CoreUtil.ModCompat.isAe2Loaded()) {
+                com.gtceu.calcboard.CompatAe2.Patterns.getInstance();
+                MinecraftForge.EVENT_BUS.register(com.gtceu.calcboard.CompatAe2Gui.CraftConfirm.class);
             }
-            com.gtceu.calcboard.ApiModelProps.Badges.setLoopScaledListener(node -> com.gtceu.calcboard.ClientTutorial.getInstance().onLoopScaled());
+            com.gtceu.calcboard.CoreModelProps.Badges.setLoopScaledListener(node -> com.gtceu.calcboard.ClientTutorial.getInstance().onLoopScaled());
             com.gtceu.calcboard.ClientWeb.getInstance().start();
         });
     }
@@ -35,9 +35,9 @@ public class CalcBoardSetup {
     @SubscribeEvent
     public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener) resourceManager -> {
-            ApiCatalogAddon.Catalog.getInstance().markDirty();
-            com.gtceu.calcboard.ApiCatalogParts.Structures.invalidateTextCaches();
-            com.gtceu.calcboard.ApiMods.ViewerBridges.invalidateAllTextCaches();
+            CoreCatalogAddon.Catalog.getInstance().markDirty();
+            com.gtceu.calcboard.CoreCatalogParts.Structures.invalidateTextCaches();
+            com.gtceu.calcboard.CoreMods.ViewerBridges.invalidateAllTextCaches();
             com.gtceu.calcboard.ClientSearchDialog.clearGlobalCache();
         });
     }

@@ -11,7 +11,7 @@ class BoardJsonSerializerTest {
 
     @Test
     void testEmptyGraphSerialization() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
         String json = ClientWebJson.serialize(graph, "test_page_1", "Test Page", 100.0, 50.0, 1.5);
         assertNotNull(json);
 
@@ -33,28 +33,28 @@ class BoardJsonSerializerTest {
 
     @Test
     void testComplexGraphSerialization() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
-        ApiModelNode machine = ApiModelNode.create(
+        CoreModelNode machine = CoreModelNode.create(
                 ResourceLocation.tryParse("gtceu:electric_blast_furnace"),
                 "Electric Blast Furnace",
                 300.0,
                 1920.0,
-                ApiModelTypes.Voltage.EV
+                CoreModelTypes.Voltage.EV
         );
         machine.setPos(120.0, 80.0);
         machine.setParallel(8);
         machine.setMachineCount(2.0);
 
-        ApiModelRecipe.Stack in1 = ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:raw_iron"), "Raw Iron", 8.0);
-        ApiModelRecipe.Stack in2 = ApiModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000.0);
+        CoreModelRecipe.Stack in1 = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:raw_iron"), "Raw Iron", 8.0);
+        CoreModelRecipe.Stack in2 = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000.0);
         machine.getInputs().add(in1);
         machine.getInputs().add(in2);
 
-        ApiModelRecipe.Stack out1 = ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 8.0);
+        CoreModelRecipe.Stack out1 = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 8.0);
         machine.getOutputs().add(out1);
 
-        ApiModelNode reroute = ApiModelNode.createReroute(400.0, 100.0);
+        CoreModelNode reroute = CoreModelNode.createReroute(400.0, 100.0);
         reroute.getInputs().add(in1.copy());
         reroute.getOutputs().add(in1.copy());
 
@@ -63,10 +63,10 @@ class BoardJsonSerializerTest {
 
         graph.addConnection(machine.getId(), 0, reroute.getId(), 0);
 
-        ApiModelBox frame = new ApiModelBox("frame_1", "Processing Frame", 0xFF3B82F6, 100.0, 60.0, 400.0, 300.0);
+        CoreModelBox frame = new CoreModelBox("frame_1", "Processing Frame", 0xFF3B82F6, 100.0, 60.0, 400.0, 300.0);
         graph.addFrame(frame);
 
-        ApiModelBox.Note note = ApiModelBox.Note.create("Note 1", "Verify overclock parameters", 0xFFF59E0B, 50.0, 50.0);
+        CoreModelBox.Note note = CoreModelBox.Note.create("Note 1", "Verify overclock parameters", 0xFFF59E0B, 50.0, 50.0);
         graph.addStickyNote(note);
 
         String json = ClientWebJson.serialize(graph, "main_line", "Main Refining Line", 0.0, 0.0, 1.0);
@@ -117,29 +117,29 @@ class BoardJsonSerializerTest {
 
     @Test
     void testFlippedNodeAndRerouteOutflow() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
-        ApiModelNode producer = ApiModelNode.create(
+        CoreModelNode producer = CoreModelNode.create(
                 ResourceLocation.tryParse("gtceu:macerator"),
                 "Macerator",
                 20.0,
                 32.0,
-                ApiModelTypes.Voltage.LV
+                CoreModelTypes.Voltage.LV
         );
         producer.setFlipped(true);
-        ApiModelRecipe.Stack out = ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_dust"), "Iron Dust", 1.0);
+        CoreModelRecipe.Stack out = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_dust"), "Iron Dust", 1.0);
         producer.getOutputs().add(out);
 
-        ApiModelNode reroute = ApiModelNode.createReroute(200.0, 100.0);
+        CoreModelNode reroute = CoreModelNode.createReroute(200.0, 100.0);
         reroute.getInputs().add(out.copy());
         reroute.getOutputs().add(out.copy());
 
-        ApiModelNode consumer = ApiModelNode.create(
+        CoreModelNode consumer = CoreModelNode.create(
                 ResourceLocation.tryParse("gtceu:electric_furnace"),
                 "Furnace",
                 20.0,
                 32.0,
-                ApiModelTypes.Voltage.LV
+                CoreModelTypes.Voltage.LV
         );
         consumer.getInputs().add(out.copy());
 
@@ -170,17 +170,17 @@ class BoardJsonSerializerTest {
 
     @Test
     void testSerializeBoardPageAndMetricsRounding() {
-        ApiModelGraph graph = new ApiModelGraph();
-        ApiModelNode node = ApiModelNode.create(
+        CoreModelGraph graph = new CoreModelGraph();
+        CoreModelNode node = CoreModelNode.create(
                 ResourceLocation.tryParse("gtceu:chemical_reactor"),
                 "Chemical Reactor",
                 16.0,
                 60.0,
-                ApiModelTypes.Voltage.MV
+                CoreModelTypes.Voltage.MV
         );
         graph.addNode(node);
 
-        com.gtceu.calcboard.ApiStoragePages.Page page = new com.gtceu.calcboard.ApiStoragePages.Page("page_round_test", "Page Round Test", graph);
+        com.gtceu.calcboard.CoreStoragePages.Page page = new com.gtceu.calcboard.CoreStoragePages.Page("page_round_test", "Page Round Test", graph);
         page.setPanX(15.5);
         page.setPanY(25.5);
         page.setZoom(1.2);
@@ -199,21 +199,21 @@ class BoardJsonSerializerTest {
 
     @Test
     void testCardDimensionsConsistencyWithInGame() {
-        ApiModelGraph graph = new ApiModelGraph();
-        ApiModelNode node = ApiModelNode.create(
+        CoreModelGraph graph = new CoreModelGraph();
+        CoreModelNode node = CoreModelNode.create(
                 ResourceLocation.tryParse("gtceu:macerator"),
                 "Macerator",
                 20.0,
                 32.0,
-                ApiModelTypes.Voltage.LV
+                CoreModelTypes.Voltage.LV
         );
-        ApiModelRecipe.Stack in = ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ore"), "Iron Ore", 1.0);
-        ApiModelRecipe.Stack out = ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:raw_iron"), "Raw Iron", 1.0);
+        CoreModelRecipe.Stack in = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ore"), "Iron Ore", 1.0);
+        CoreModelRecipe.Stack out = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:raw_iron"), "Raw Iron", 1.0);
         node.getInputs().add(in);
         node.getOutputs().add(out);
         graph.addNode(node);
 
-        ApiModelNode pin = ApiModelNode.createReroute(100.0, 100.0);
+        CoreModelNode pin = CoreModelNode.createReroute(100.0, 100.0);
         graph.addNode(pin);
 
         String json = ClientWebJson.serialize(graph, "dims_test", "Dims Test", 0, 0, 1);
@@ -232,34 +232,34 @@ class BoardJsonSerializerTest {
 
     @Test
     void testSharedMachineEmbeddedPanelSerialization() {
-        ApiModelGraph graph = new ApiModelGraph();
+        CoreModelGraph graph = new CoreModelGraph();
 
-        ApiModelNode n1 = ApiModelNode.create(
+        CoreModelNode n1 = CoreModelNode.create(
                 ResourceLocation.tryParse("gtceu:chemical_reactor"),
                 "Chemical Reactor 1",
                 40.0,
                 30.0,
-                ApiModelTypes.Voltage.LV
+                CoreModelTypes.Voltage.LV
         );
-        n1.getInputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron", 1.0));
-        n1.getOutputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:gold_ingot"), "Gold", 1.0));
+        n1.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron", 1.0));
+        n1.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:gold_ingot"), "Gold", 1.0));
 
-        ApiModelNode n2 = ApiModelNode.create(
+        CoreModelNode n2 = CoreModelNode.create(
                 ResourceLocation.tryParse("gtceu:chemical_reactor"),
                 "Chemical Reactor 2",
                 60.0,
                 30.0,
-                ApiModelTypes.Voltage.LV
+                CoreModelTypes.Voltage.LV
         );
-        n2.getInputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:copper_ingot"), "Copper", 1.0));
-        n2.getOutputs().add(ApiModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:gold_ingot"), "Gold", 1.0));
+        n2.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:copper_ingot"), "Copper", 1.0));
+        n2.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:gold_ingot"), "Gold", 1.0));
 
         graph.addNode(n1);
         graph.addNode(n2);
 
-        ApiModelBox frame = new ApiModelBox("frame_shared", "Chemical Reactor Pool", 0xFF3B82F6, 100.0, 100.0, 300.0, 200.0);
+        CoreModelBox frame = new CoreModelBox("frame_shared", "Chemical Reactor Pool", 0xFF3B82F6, 100.0, 100.0, 300.0, 200.0);
         frame.setSharedMachineFrame(true);
-        frame.setViewMode(com.gtceu.calcboard.ApiModelTypes.PoolView.EMBEDDED_PANEL);
+        frame.setViewMode(com.gtceu.calcboard.CoreModelTypes.PoolView.EMBEDDED_PANEL);
         frame.setTargetPoolCapacity(2.0);
         frame.addNode(n1.getId());
         frame.addNode(n2.getId());

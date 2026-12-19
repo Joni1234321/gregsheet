@@ -24,8 +24,8 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderCardControls(GuiGraphics graphics, Font font, ApiModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
-        boolean supportsAddons = ApiMods.getAdapterForNode(node).supportsAddons(node);
+    public void renderCardControls(GuiGraphics graphics, Font font, CoreModelNode node, int x, int row2Y, int cardW, int mouseX, int mouseY, boolean isGlowing) {
+        boolean supportsAddons = CoreMods.getAdapterForNode(node).supportsAddons(node);
 
         int rpm = node.getRpm();
         String rpmText = rpm + " RPM";
@@ -37,8 +37,8 @@ public class CompatNewAgeGui implements CompatGui.Handler {
 
         if (supportsAddons) {
             int magnetForce = 0;
-            for (ApiCatalogAddon addon : node.getAddons()) {
-                if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
+            for (CoreCatalogAddon addon : node.getAddons()) {
+                if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
                     magnetForce += addon.getMagneticForce();
                 }
             }
@@ -66,8 +66,8 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isMachineConfigHovered(ApiModelNode node, double mouseX, double mouseY) {
-        if (!ApiMods.getAdapterForNode(node).supportsAddons(node)) {
+    public boolean isMachineConfigHovered(CoreModelNode node, double mouseX, double mouseY) {
+        if (!CoreMods.getAdapterForNode(node).supportsAddons(node)) {
             return false;
         }
         int x = (int) node.getPosX();
@@ -81,7 +81,7 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean isTierOrSpeedControlHovered(ApiModelNode node, double mouseX, double mouseY) {
+    public boolean isTierOrSpeedControlHovered(CoreModelNode node, double mouseX, double mouseY) {
         int x = (int) node.getPosX();
         int y = (int) node.getPosY();
         int ctrlY = y + 20 + 6;
@@ -91,7 +91,7 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleControlClick(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, int button) {
+    public boolean handleControlClick(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, int button) {
         if (isMachineConfigHovered(node, mouseX, mouseY)) {
             widget.commitCountEdit();
             if (widget.getParent() != null) {
@@ -113,7 +113,7 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleControlScroll(ClientGuiNode widget, ApiModelNode node, double mouseX, double mouseY, double delta) {
+    public boolean handleControlScroll(ClientGuiCard widget, CoreModelNode node, double mouseX, double mouseY, double delta) {
         if (isTierOrSpeedControlHovered(node, mouseX, mouseY)) {
             widget.commitCountEdit();
             com.gtceu.calcboard.CompatCreate.Properties.cycleRpm(node, delta > 0 ? 1 : -1);
@@ -128,13 +128,13 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public void renderDialogHeader(GuiGraphics graphics, Font font, ApiModelNode node,
+    public void renderDialogHeader(GuiGraphics graphics, Font font, CoreModelNode node,
                                    int x, int y, int dialogW, int mouseX, int mouseY, float partialTicks,
                                    EditBox parallelBox, ClientGuiScreen parent) {
         int totalStrength = 0;
         int magnetCount = 0;
-        for (ApiCatalogAddon addon : node.getAddons()) {
-            if (addon.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
+        for (CoreCatalogAddon addon : node.getAddons()) {
+            if (addon.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || addon.getMagneticForce() > 0) {
                 totalStrength += addon.getMagneticForce();
                 magnetCount++;
             }
@@ -178,7 +178,7 @@ public class CompatNewAgeGui implements CompatGui.Handler {
     }
 
     @Override
-    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, ApiModelNode node, int x, int y, int dialogW,
+    public boolean handleDialogHeaderClick(ClientDialogMachine dialog, CoreModelNode node, int x, int y, int dialogW,
                                            double mouseX, double mouseY, int button, EditBox parallelBox, ClientGuiScreen parent) {
         int[] rpmPresets = {16, 32, 64, 128, 256};
         int btnX = x + 10;
@@ -197,7 +197,7 @@ public class CompatNewAgeGui implements CompatGui.Handler {
         if (node.isGenerator()) {
             int clearBtnX = x + dialogW - 108;
             if (mouseX >= clearBtnX && mouseX <= clearBtnX + 100 && mouseY >= y + 44 && mouseY <= y + 60) {
-                node.getAddons().removeIf(a -> a.getCategory().equals(ApiCatalogAddon.Category.MAGNET) || a.getMagneticForce() > 0);
+                node.getAddons().removeIf(a -> a.getCategory().equals(CoreCatalogAddon.Category.MAGNET) || a.getMagneticForce() > 0);
                 if (parent != null) parent.markSummaryDirty();
                 Minecraft.getInstance().getSoundManager().play(
                         SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F)

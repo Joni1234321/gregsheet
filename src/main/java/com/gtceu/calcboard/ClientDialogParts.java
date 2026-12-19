@@ -1,6 +1,6 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.ApiCatalogParts.Summary.BOMItemEntry;
+import com.gtceu.calcboard.CoreCatalogParts.Summary.BOMItemEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,9 +28,9 @@ public class ClientDialogParts implements ClientDialog.Modal {
         "gui.gtcalcboard.bom.filter.hatches", "gui.gtcalcboard.bom.filter.controllers"
     };
     /** Category shown by each filter tab; null means all. */
-    private static final ApiCatalogParts.Category[] CATEGORY_FILTERS = {
-        null, ApiCatalogParts.Category.CASING, ApiCatalogParts.Category.COIL,
-        ApiCatalogParts.Category.HATCH_BUS, ApiCatalogParts.Category.CONTROLLER
+    private static final CoreCatalogParts.Category[] CATEGORY_FILTERS = {
+        null, CoreCatalogParts.Category.CASING, CoreCatalogParts.Category.COIL,
+        CoreCatalogParts.Category.HATCH_BUS, CoreCatalogParts.Category.CONTROLLER
     };
     private static final String TABLE_RULE = "| :--- | :--- | :--- | :--- |\n";
 
@@ -42,7 +42,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
 
     private int filterCategoryIndex = 0;
     private boolean dualLowerTierEnergyHatches = false;
-    private ApiCatalogParts.HatchTierMode hatchTierMode = ApiCatalogParts.HatchTierMode.MATCH_MACHINE;
+    private CoreCatalogParts.HatchTierMode hatchTierMode = CoreCatalogParts.HatchTierMode.MATCH_MACHINE;
 
     private String searchQuery = "";
     private final EditBox searchBox;
@@ -52,7 +52,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
     private double maxPageScrollY = 0.0;
     private double maxItemScrollY = 0.0;
 
-    private ApiCatalogParts.Summary cachedSummary;
+    private CoreCatalogParts.Summary cachedSummary;
     private boolean dirty = true;
     private BOMItemEntry hoveredEntry = null;
     private BOMPageEntry hoveredPageEntry = null;
@@ -100,14 +100,14 @@ public class ClientDialogParts implements ClientDialog.Modal {
     }
 
     public void open() {
-        if (!ApiUtil.ModCompat.isBoMSupported()) return;
+        if (!CoreUtil.ModCompat.isBoMSupported()) return;
         visible = true;
         selectedPageIds.clear();
-        ApiStoragePages.Page curPage = ApiStorage.getInstance().getActivePage();
+        CoreStoragePages.Page curPage = CoreStorage.getInstance().getActivePage();
         if (curPage != null) {
             selectedPageIds.add(curPage.getId());
         } else {
-            for (ApiStoragePages.Page p : ApiStorage.getInstance().getPages()) selectedPageIds.add(p.getId());
+            for (CoreStoragePages.Page p : CoreStorage.getInstance().getPages()) selectedPageIds.add(p.getId());
         }
         searchBox.setValue("");
         searchBox.setFocused(false);
@@ -132,7 +132,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
 
     private List<BOMPageEntry> collectPageEntries() {
         List<BOMPageEntry> entries = new ArrayList<>();
-        for (ApiStoragePages.Page page : ApiStorage.getInstance().getPages()) {
+        for (CoreStoragePages.Page page : CoreStorage.getInstance().getPages()) {
             String name = page.getName();
             entries.add(new BOMPageEntry(page.getId(), name != null && !name.isBlank() ? name : "Page"));
         }
@@ -141,15 +141,15 @@ public class ClientDialogParts implements ClientDialog.Modal {
 
     private void updateSummaryIfNeeded() {
         if (!dirty && cachedSummary != null) return;
-        List<ApiCatalogParts.Summary> pageSummaries = new ArrayList<>();
-        for (ApiStoragePages.Page page : ApiStorage.getInstance().getPages()) {
+        List<CoreCatalogParts.Summary> pageSummaries = new ArrayList<>();
+        for (CoreStoragePages.Page page : CoreStorage.getInstance().getPages()) {
             if (!selectedPageIds.contains(page.getId())) continue;
-            ApiModelGraph graph = ApiStorage.getInstance().getPage(page.getId()).map(ApiStoragePages.Page::getGraph).orElse(null);
+            CoreModelGraph graph = CoreStorage.getInstance().getPage(page.getId()).map(CoreStoragePages.Page::getGraph).orElse(null);
             if (graph != null && !graph.getNodes().isEmpty()) {
-                pageSummaries.add(ApiCatalogParts.calculateBOM(graph, dualLowerTierEnergyHatches, hatchTierMode));
+                pageSummaries.add(CoreCatalogParts.calculateBOM(graph, dualLowerTierEnergyHatches, hatchTierMode));
             }
         }
-        cachedSummary = ApiCatalogParts.Summary.merge(pageSummaries);
+        cachedSummary = CoreCatalogParts.Summary.merge(pageSummaries);
         dirty = false;
     }
 
@@ -159,7 +159,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
         int right = copyX - 6;
         int regW = 0;
         boolean isEmi = false;
-        var viewer = Integration.getActiveAdapter();
+        var viewer = Viewer.getActiveAdapter();
         if (viewer.isBoMGoalRegistrationSupported()) {
             isEmi = "emi".equals(viewer.getViewerId());
             regW = font.width(tr(isEmi ? "gui.gtcalcboard.bom.register_emi" : "gui.gtcalcboard.bom.register_jei")) + 14;
@@ -183,7 +183,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
 
     private List<BOMItemEntry> filteredItems() {
         List<BOMItemEntry> filtered = new ArrayList<>();
-        ApiCatalogParts.Category category = CATEGORY_FILTERS[filterCategoryIndex];
+        CoreCatalogParts.Category category = CATEGORY_FILTERS[filterCategoryIndex];
         for (BOMItemEntry entry : cachedSummary.aggregatedItems()) {
             if (category != null && entry.category() != category) continue;
             if (!searchQuery.isEmpty()) {
@@ -364,7 +364,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
         int hatchW = font.width(hatchStr) + 14;
         int hatchX = hatchButtonX(l, hatchW);
         boolean hatchHover = in(mouseX, mouseY, hatchX, row2Y, hatchW, 14);
-        boolean match = hatchTierMode == ApiCatalogParts.HatchTierMode.MATCH_MACHINE;
+        boolean match = hatchTierMode == CoreCatalogParts.HatchTierMode.MATCH_MACHINE;
         g.fill(hatchX, row2Y, hatchX + hatchW, row2Y + 14,
                 match ? (hatchHover ? 0xFF283446 : 0xFF182230) : (hatchHover ? 0xFF2B4E38 : 0xFF1B3624));
         g.renderOutline(hatchX, row2Y, hatchW, 14,
@@ -620,8 +620,8 @@ public class ClientDialogParts implements ClientDialog.Modal {
         showMessage(Component.translatable("message.gtcalcboard.bom_copied"));
     }
 
-    private static String formatClipboardMarkdown(ApiCatalogParts.Summary summary, Set<ResourceLocation> preparedIds) {
-        ApiCatalogParts.Summary remaining = summary.filterPrepared(preparedIds);
+    private static String formatClipboardMarkdown(CoreCatalogParts.Summary summary, Set<ResourceLocation> preparedIds) {
+        CoreCatalogParts.Summary remaining = summary.filterPrepared(preparedIds);
         List<BOMItemEntry> preparedList = summary.getPreparedItems(preparedIds);
 
         StringBuilder sb = new StringBuilder("# » Multiblock Construction Bill of Materials (BOM)\n");
@@ -656,16 +656,16 @@ public class ClientDialogParts implements ClientDialog.Modal {
 
     private void registerToBoMGoal() {
         if (cachedSummary == null) return;
-        ApiCatalogParts.Summary targetSummary = cachedSummary.filterPrepared(preparedItemIds);
+        CoreCatalogParts.Summary targetSummary = cachedSummary.filterPrepared(preparedItemIds);
         if (targetSummary.totalUniqueItemTypes() == 0) {
             showMessage(Component.translatable("message.gtcalcboard.bom_all_prepared"));
             return;
         }
-        Integration.getActiveAdapter().registerBoMGoal(targetSummary);
+        Viewer.getActiveAdapter().registerBoMGoal(targetSummary);
     }
 
     private boolean isAe2PatternTerminalActive() {
-        return ApiUtil.ModCompat.isAe2Loaded() && IntegrationAe2Gui.PatternTerm.isPatternEncodingScreen(parent.getPreviousScreen());
+        return CoreUtil.ModCompat.isAe2Loaded() && CompatAe2Gui.PatternTerm.isPatternEncodingScreen(parent.getPreviousScreen());
     }
 
     private void exportToAe2PatternTerminal() {
@@ -673,7 +673,7 @@ public class ClientDialogParts implements ClientDialog.Modal {
         Screen prevScreen = parent.getPreviousScreen();
         if (prevScreen == null) return;
 
-        if (IntegrationAe2Gui.Transfer.transferBoMToPatternTerminal(prevScreen, cachedSummary, preparedItemIds)) {
+        if (CompatAe2Gui.Transfer.transferBoMToPatternTerminal(prevScreen, cachedSummary, preparedItemIds)) {
             showMessage(Component.translatable("gui.gtcalcboard.bom.export_ae2_success"));
             close();
             parent.onClose();

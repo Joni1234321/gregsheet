@@ -173,32 +173,32 @@ public final class CompatGregtechReflection {
         return invokeMethodQuietly(GET_MACHINE_CLASS_METHOD, def, Class.class);
     }
 
-    public static ApiModelTypes.Voltage getMachineTier(Object def) {
+    public static CoreModelTypes.Voltage getMachineTier(Object def) {
         if (def == null) return null;
         Object val = invokeMethodQuietly(GET_TIER_METHOD, def, Object.class);
         if (val instanceof Number num) {
             int idx = num.intValue();
-            return (idx > 0 && idx < ApiModelTypes.Voltage.values().length) ? ApiModelTypes.Voltage.values()[idx] : null;
+            return (idx > 0 && idx < CoreModelTypes.Voltage.values().length) ? CoreModelTypes.Voltage.values()[idx] : null;
         }
         if (val instanceof Enum<?> en) {
             try {
-                ApiModelTypes.Voltage parsed = ApiModelTypes.Voltage.valueOf(en.name());
-                return parsed != ApiModelTypes.Voltage.ULV ? parsed : null;
+                CoreModelTypes.Voltage parsed = CoreModelTypes.Voltage.valueOf(en.name());
+                return parsed != CoreModelTypes.Voltage.ULV ? parsed : null;
             } catch (Throwable ignored) {}
         }
         return null;
     }
 
-    public record TurbineSpecs(ApiModelTypes.Voltage tier, double baseEnergy) {}
+    public record TurbineSpecs(CoreModelTypes.Voltage tier, double baseEnergy) {}
 
     public static TurbineSpecs deductTurbineSpecs(Object def) {
         if (def == null) {
-            return new TurbineSpecs(ApiModelTypes.Voltage.HV, 1024.0);
+            return new TurbineSpecs(CoreModelTypes.Voltage.HV, 1024.0);
         }
 
         Object raw = fetchRawPaginatedTooltips(def);
         TurbineSpecs tooltipSpecs = parseTooltipsForTurbineSpecs(raw);
-        ApiModelTypes.Voltage foundTier = tooltipSpecs.tier();
+        CoreModelTypes.Voltage foundTier = tooltipSpecs.tier();
         double foundBaseEnergy = tooltipSpecs.baseEnergy();
 
         if (foundTier == null) {
@@ -208,10 +208,10 @@ public final class CompatGregtechReflection {
         ResourceLocation id = getMachineId(def);
         if (id != null) {
             if (foundTier == null) {
-                foundTier = com.gtceu.calcboard.ApiCatalogMultiblocks.getTurbineBaseTier(id);
+                foundTier = com.gtceu.calcboard.CoreCatalogMultiblocks.getTurbineBaseTier(id);
             }
             if (foundBaseEnergy <= 0.0) {
-                Double baseEnergy = com.gtceu.calcboard.ApiCatalogMultiblocks.getTurbineBaseProduction(id);
+                Double baseEnergy = com.gtceu.calcboard.CoreCatalogMultiblocks.getTurbineBaseProduction(id);
                 if (baseEnergy != null && baseEnergy > 0.0) foundBaseEnergy = baseEnergy;
             }
         }
@@ -249,7 +249,7 @@ public final class CompatGregtechReflection {
         if (!(raw instanceof List<?> pages)) {
             return new TurbineSpecs(null, 0.0);
         }
-        ApiModelTypes.Voltage foundTier = null;
+        CoreModelTypes.Voltage foundTier = null;
         double foundBaseEnergy = 0.0;
         for (Object pageObj : pages) {
             if (!(pageObj instanceof List<?> compList)) continue;
@@ -262,13 +262,13 @@ public final class CompatGregtechReflection {
             }
         }
         if (foundTier == null && foundBaseEnergy > 0.0) {
-            foundTier = ApiModelTypes.Voltage.fromVoltage(Math.round(foundBaseEnergy / 2.0));
+            foundTier = CoreModelTypes.Voltage.fromVoltage(Math.round(foundBaseEnergy / 2.0));
         }
         return new TurbineSpecs(foundTier, foundBaseEnergy);
     }
 
     private static TurbineSpecs parseSingleTooltipPage(List<?> compList) {
-        ApiModelTypes.Voltage foundTier = null;
+        CoreModelTypes.Voltage foundTier = null;
         double foundBaseEnergy = 0.0;
         for (Object compObj : compList) {
             if (foundBaseEnergy <= 0.0) {
@@ -288,40 +288,40 @@ public final class CompatGregtechReflection {
         return (tc.getArgs()[0] instanceof Number num) ? num.doubleValue() : 0.0;
     }
 
-    private static ApiModelTypes.Voltage extractTurbineTooltipTier(Object compObj) {
+    private static CoreModelTypes.Voltage extractTurbineTooltipTier(Object compObj) {
         if (!(compObj instanceof net.minecraft.network.chat.Component comp)) return null;
         if (!(comp.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc)) return null;
         if (!"gtceu.multiblock.turbine.efficiency_tooltip".equals(tc.getKey()) || tc.getArgs().length == 0) return null;
         Object arg = tc.getArgs()[0];
         String tierName = (arg instanceof net.minecraft.network.chat.Component c) ? c.getString() : String.valueOf(arg);
-        return ApiModelTypes.Voltage.fromName(tierName);
+        return CoreModelTypes.Voltage.fromName(tierName);
     }
 
     private static TurbineSpecs inspectRecipeTypesForTurbineSpecs(Object def) {
-        ApiModelTypes.Voltage foundTier = null;
+        CoreModelTypes.Voltage foundTier = null;
         double foundBaseEnergy = 0.0;
         for (Object rt : getRecipeTypes(def)) {
-            ResourceLocation rtId = com.gtceu.calcboard.ApiCatalogMultiblocks.extractRecipeTypeId(rt);
+            ResourceLocation rtId = com.gtceu.calcboard.CoreCatalogMultiblocks.extractRecipeTypeId(rt);
             if (rtId == null) continue;
             if (foundTier == null) {
-                foundTier = com.gtceu.calcboard.ApiCatalogMultiblocks.getTurbineBaseTier(rtId);
+                foundTier = com.gtceu.calcboard.CoreCatalogMultiblocks.getTurbineBaseTier(rtId);
             }
             if (foundBaseEnergy <= 0.0) {
-                Double e = com.gtceu.calcboard.ApiCatalogMultiblocks.getTurbineBaseProduction(rtId);
+                Double e = com.gtceu.calcboard.CoreCatalogMultiblocks.getTurbineBaseProduction(rtId);
                 if (e != null && e > 0.0) foundBaseEnergy = e;
             }
         }
         return new TurbineSpecs(foundTier, foundBaseEnergy);
     }
 
-    private static ApiModelTypes.Voltage resolveTurbineBaseTierFallback(ResourceLocation id) {
+    private static CoreModelTypes.Voltage resolveTurbineBaseTierFallback(ResourceLocation id) {
         String path = id != null ? id.getPath().toLowerCase(Locale.ROOT) : "";
         if (path.contains("gas_turbine") || path.contains("gas_large") || path.contains("large_gas")) {
-            return ApiModelTypes.Voltage.EV;
+            return CoreModelTypes.Voltage.EV;
         } else if (path.contains("plasma")) {
-            return ApiModelTypes.Voltage.IV;
+            return CoreModelTypes.Voltage.IV;
         }
-        return ApiModelTypes.Voltage.HV;
+        return CoreModelTypes.Voltage.HV;
     }
 
     public static boolean isGenerator(Object def) {
@@ -369,7 +369,7 @@ public final class CompatGregtechReflection {
             return true;
         }
 
-        return id != null && com.gtceu.calcboard.ApiCatalogMultiblocks.getAllTurbineControllers().contains(id);
+        return id != null && com.gtceu.calcboard.CoreCatalogMultiblocks.getAllTurbineControllers().contains(id);
     }
 
     private static boolean hasTurbineTooltipKey(Object def) {
@@ -521,7 +521,7 @@ public final class CompatGregtechReflection {
         if (modifier == null) return null;
         String name = RECIPE_MODIFIER_NAMES.get(modifier);
         if (name != null) return name;
-        String starTName = com.gtceu.calcboard.CompatStart.Reflection.getRecipeModifierName(modifier);
+        String starTName = com.gtceu.calcboard.CompatStarTech.Reflection.getRecipeModifierName(modifier);
         if (starTName != null) return starTName;
         try {
             Method mGetId = findMethod(modifier.getClass(), "getId");

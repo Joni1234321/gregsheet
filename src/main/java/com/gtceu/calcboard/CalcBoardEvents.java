@@ -65,12 +65,12 @@ public class CalcBoardEvents {
     public static void onPlayerLoggedIn(ClientPlayerNetworkEvent.LoggingIn event) {
         CalcBoard.LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged in to world/server. Reloading board data and preloading catalogs...");
         // Load personal boards scoped to this world / server
-        ApiStorage.getInstance().reloadForCurrentContext();
+        CoreStorage.getInstance().reloadForCurrentContext();
         try { com.gtceu.calcboard.ClientWeb.SyncBus.publishCurrentBoard(); } catch (Throwable ignored) {}
 
         // Load client-wide preferences & determine welcome chat delay
         ClientPrefs.getInstance().ensureLoaded();
-        ClientPrefs.getInstance().applyPreferencesTo(ApiStorage.getInstance());
+        ClientPrefs.getInstance().applyPreferencesTo(CoreStorage.getInstance());
         if (CalcBoard.Config.SHOW_WELCOME_CHAT_MESSAGE.get() && !ClientPrefs.getInstance().isWelcomeMessageSeen()) {
             welcomeMessageDelayTicks = 50; // ~2.5 seconds delay after logging in
         } else {
@@ -78,15 +78,15 @@ public class CalcBoardEvents {
         }
 
         // Fast load registry-backed addons immediately (<5ms, zero memory overhead)
-        ApiCatalogAddon.Catalog.getInstance().ensureFastLoaded();
+        CoreCatalogAddon.Catalog.getInstance().ensureFastLoaded();
 
         // Eagerly pre-index multiblock capabilities and 3D structures in the background so board opens instantly
-        com.gtceu.calcboard.ApiCatalogMultiblocks.initializeAsync();
-        ApiCatalogParts.Structures.initializeAsync();
+        com.gtceu.calcboard.CoreCatalogMultiblocks.initializeAsync();
+        CoreCatalogParts.Structures.initializeAsync();
 
         // Eagerly pre-index recipes as soon as recipe viewer is ready
-        if (com.gtceu.calcboard.ApiUtil.ModCompat.isEmiLoaded()) {
-            com.gtceu.calcboard.IntegrationEmi.Lifecycle.runWhenEmiReady(() -> {
+        if (com.gtceu.calcboard.CoreUtil.ModCompat.isEmiLoaded()) {
+            com.gtceu.calcboard.ViewerEmi.Lifecycle.runWhenEmiReady(() -> {
                 ClientSearchDialog.ensureGlobalRecipesCachedAsync(null);
             });
         } else {
@@ -102,10 +102,10 @@ public class CalcBoardEvents {
             mc.setScreen(null);
         }
         CalcBoard.LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged out. Saving local context and retaining catalogs.");
-        try { ApiStorage.getInstance().saveForCurrentContext(); } catch (Throwable t) { CalcBoard.LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.getMessage()); }
-        try { ApiStorage.getInstance().resetToDefault(); } catch (Throwable ignored) {}
-        if (com.gtceu.calcboard.ApiUtil.ModCompat.isEmiLoaded()) {
-            try { com.gtceu.calcboard.IntegrationEmi.Lifecycle.reset(); } catch (Throwable ignored) {}
+        try { CoreStorage.getInstance().saveForCurrentContext(); } catch (Throwable t) { CalcBoard.LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.getMessage()); }
+        try { CoreStorage.getInstance().resetToDefault(); } catch (Throwable ignored) {}
+        if (com.gtceu.calcboard.CoreUtil.ModCompat.isEmiLoaded()) {
+            try { com.gtceu.calcboard.ViewerEmi.Lifecycle.reset(); } catch (Throwable ignored) {}
         }
         try { com.gtceu.calcboard.ClientWeb.SyncBus.reset(); } catch (Throwable ignored) {}
     }
@@ -113,11 +113,11 @@ public class CalcBoardEvents {
     @SubscribeEvent
     public static void onRecipesUpdated(RecipesUpdatedEvent event) {
         CalcBoard.LOGGER.info("[GTCalcBoard] [Lifecycle] RecipesUpdatedEvent received. Verifying recipe fingerprint in background...");
-        com.gtceu.calcboard.ApiCatalogMultiblocks.initializeAsync();
-        ApiCatalogParts.Structures.initializeAsync();
-        ApiCatalogAddon.Catalog.getInstance().ensureFastLoadedAsync();
-        if (com.gtceu.calcboard.ApiUtil.ModCompat.isEmiLoaded()) {
-            com.gtceu.calcboard.IntegrationEmi.Lifecycle.runWhenEmiReady(() -> {
+        com.gtceu.calcboard.CoreCatalogMultiblocks.initializeAsync();
+        CoreCatalogParts.Structures.initializeAsync();
+        CoreCatalogAddon.Catalog.getInstance().ensureFastLoadedAsync();
+        if (com.gtceu.calcboard.CoreUtil.ModCompat.isEmiLoaded()) {
+            com.gtceu.calcboard.ViewerEmi.Lifecycle.runWhenEmiReady(() -> {
                 ClientSearchDialog.ensureGlobalRecipesCachedAsync(null);
             });
         } else {
@@ -126,14 +126,14 @@ public class CalcBoardEvents {
     }
 
     @SubscribeEvent
-    public static void onRecipesReady(ApiModelEvents.CatalogLifecycle.RecipesReady event) {
+    public static void onRecipesReady(CoreModelEvents.CatalogLifecycle.RecipesReady event) {
         CalcBoard.LOGGER.info(
             "[GTCalcBoard] [Lifecycle] RecipesReady event received ({} recipes in {}ms). Triggering multiblock & addon deep scan...",
             event.getRecipeCount(), event.getElapsedMs()
         );
-        com.gtceu.calcboard.ApiCatalogMultiblocks.initializeAsync();
-        ApiCatalogParts.Structures.initializeAsync();
-        ApiCatalogAddon.Catalog.getInstance().ensureFastLoadedAsync();
+        com.gtceu.calcboard.CoreCatalogMultiblocks.initializeAsync();
+        CoreCatalogParts.Structures.initializeAsync();
+        CoreCatalogAddon.Catalog.getInstance().ensureFastLoadedAsync();
     }
 
     @SubscribeEvent
@@ -170,7 +170,7 @@ public class CalcBoardEvents {
         }
 
         // Do not intercept if player is actively typing inside a text box or external recipe viewer search bar
-        if (isScreenTypingActive(screen) || com.gtceu.calcboard.Integration.isAnySearchFocused()) {
+        if (isScreenTypingActive(screen) || com.gtceu.calcboard.Viewer.isAnySearchFocused()) {
             return;
         }
 
@@ -185,11 +185,11 @@ public class CalcBoardEvents {
         if (matchesAddRecipe) {
             double mouseX = mc.mouseHandler.xpos() * (double) mc.getWindow().getGuiScaledWidth() / (double) Math.max(1, mc.getWindow().getScreenWidth());
             double mouseY = mc.mouseHandler.ypos() * (double) mc.getWindow().getGuiScaledHeight() / (double) Math.max(1, mc.getWindow().getScreenHeight());
-            if (com.gtceu.calcboard.Integration.tryAddHoveredRecipeToBoard(screen, mouseX, mouseY)) {
+            if (com.gtceu.calcboard.Viewer.tryAddHoveredRecipeToBoard(screen, mouseX, mouseY)) {
                 event.setCanceled(true);
                 return;
             }
-            if (com.gtceu.calcboard.IntegrationAe2Gui.PatternTerm.tryHandlePatternShortcut(screen, mouseX, mouseY)) {
+            if (com.gtceu.calcboard.CompatAe2Gui.PatternTerm.tryHandlePatternShortcut(screen, mouseX, mouseY)) {
                 event.setCanceled(true);
                 return;
             }

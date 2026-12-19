@@ -31,18 +31,18 @@ public class ClientGuiSummary {
     private double scrollY = 0;
     private double maxScrollY = 0;
 
-    private ApiModelRecipe.Stack hoveredStack = null;
+    private CoreModelRecipe.Stack hoveredStack = null;
     private double hoveredRate = 0.0;
     private boolean hoveredPower = false;
     private boolean hoveredStress = false;
     private boolean hoveredFusion = false;
     private final Set<String> foldedSections = new HashSet<>(Set.of("inside"));
-    private ApiModelRecipe.Stack hoveredActionStack = null;
+    private CoreModelRecipe.Stack hoveredActionStack = null;
     private boolean hoveredActionIsRestore = false;
     private String hoveredSection = null;
     private boolean hoveredStackIsInput = false;
     private boolean hoveredStackIsVoid = false;
-    private ApiSolverSummary.Balance lastSummary = null;
+    private CoreSolverSummary.Balance lastSummary = null;
 
     public ClientGuiSummary(ClientGui.ScreenContext screen) {
         this.screen = screen;
@@ -54,13 +54,13 @@ public class ClientGuiSummary {
 
     public void setCollapsed(boolean collapsed) {
         this.collapsed = collapsed;
-        ApiStorage.getInstance().setSummaryOverlayCollapsed(collapsed);
+        CoreStorage.getInstance().setSummaryOverlayCollapsed(collapsed);
     }
 
     private void toggle() {
         collapsed = !collapsed;
         if (collapsed) scrollY = 0;
-        ApiStorage.getInstance().setSummaryOverlayCollapsed(collapsed);
+        CoreStorage.getInstance().setSummaryOverlayCollapsed(collapsed);
         screen.onSummaryOverlayToggled();
     }
 
@@ -85,7 +85,7 @@ public class ClientGuiSummary {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
     }
 
-    public void render(GuiGraphics graphics, int screenWidth, int screenHeight, ApiSolverSummary.Balance summary, int mouseX, int mouseY) {
+    public void render(GuiGraphics graphics, int screenWidth, int screenHeight, CoreSolverSummary.Balance summary, int mouseX, int mouseY) {
         lastSummary = summary;
         Font font = Minecraft.getInstance().font;
 
@@ -192,10 +192,10 @@ public class ClientGuiSummary {
     }
 
     /** Average or peak power. The value goes on its own line when the panel is too narrow. */
-    private int renderPowerLine(GuiGraphics graphics, Font font, int x, int curY, int w, double eut, boolean peak, ApiSolverSummary.Balance summary) {
+    private int renderPowerLine(GuiGraphics graphics, Font font, int x, int curY, int w, double eut, boolean peak, CoreSolverSummary.Balance summary) {
         boolean gen = eut < -0.001;
         String label = powerLabel(eut, peak);
-        String value = ApiStorage.getInstance().getPowerDisplayMode().formatSummaryPower(eut, summary.highestVoltageTier());
+        String value = CoreStorage.getInstance().getPowerDisplayMode().formatSummaryPower(eut, summary.highestVoltageTier());
         int labelW = font.width(label) + 6;
         int valW = font.width(value);
         graphics.drawString(font, label, x + 8, curY, Theme.MUTED, false);
@@ -220,7 +220,7 @@ public class ClientGuiSummary {
         return curY + 13;
     }
 
-    private void renderSummaryRow(Area area, int y, ApiModelRecipe.Stack stack, double rate, int rateColor,
+    private void renderSummaryRow(Area area, int y, CoreModelRecipe.Stack stack, double rate, int rateColor,
                                   boolean isVoidSection, boolean hasActionButton, boolean isInput) {
         GuiGraphics graphics = area.graphics();
         Font font = area.font();
@@ -265,7 +265,7 @@ public class ClientGuiSummary {
                 tooltip.add(Component.literal("§bℹ " + Component.translatable("gui.gtcalcboard.tooltip.selection_summary_hint", selCount).getString()));
             }
             var tier = lastSummary.highestVoltageTier();
-            if (tier == null) tier = ApiModelTypes.Voltage.LV;
+            if (tier == null) tier = CoreModelTypes.Voltage.LV;
             for (boolean peak : new boolean[]{false, true}) {
                 double eut = peak ? lastSummary.peakEUt() : lastSummary.totalEUt();
                 double amps = Math.abs(eut) / (double) tier.getVoltage();
@@ -335,7 +335,7 @@ public class ClientGuiSummary {
         }
 
         if (hoveredActionStack != null && button == 0) {
-            ApiModelGraph graph = screen.getGraph();
+            CoreModelGraph graph = screen.getGraph();
             if (graph != null && setVoided(graph, hoveredActionStack, !hoveredActionIsRestore)) {
                 screen.markSummaryDirty();
                 click(hoveredActionIsRestore ? 1.4F : 0.9F);
@@ -352,7 +352,7 @@ public class ClientGuiSummary {
 
         // Power line click cycles the power display mode (EU/t, Amps, both)
         if (hoveredPower && button == 0) {
-            var newMode = ApiStorage.getInstance().cyclePowerDisplayMode();
+            var newMode = CoreStorage.getInstance().cyclePowerDisplayMode();
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             ClientGuiWidgets.Notice.show(Component.literal("§e⚡ ").append(Component.translatable("message.gtcalcboard.power_mode_changed", newMode.getDisplayName())));
             return true;
@@ -372,7 +372,7 @@ public class ClientGuiSummary {
         if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown()
                 || (modifiers & GLFW.GLFW_MOD_ALT) != 0 || Screen.hasAltDown()) return false;
         if (keyCode != GLFW.GLFW_KEY_R && keyCode != GLFW.GLFW_KEY_U) return false;
-        var adapter = Integration.getActiveAdapter();
+        var adapter = Viewer.getActiveAdapter();
         if (adapter == null) return false;
         boolean success = keyCode == GLFW.GLFW_KEY_R ? adapter.displayRecipes(hoveredStack) : adapter.displayUses(hoveredStack);
         if (success) ClientTutorial.getInstance().onRecipeLookup();
@@ -380,12 +380,12 @@ public class ClientGuiSummary {
     }
 
     /** Marks every matching machine output on the page as voided, or not. Returns whether anything changed. */
-    private static boolean setVoided(ApiModelGraph graph, ApiModelRecipe.Stack stack, boolean voided) {
+    private static boolean setVoided(CoreModelGraph graph, CoreModelRecipe.Stack stack, boolean voided) {
         boolean changed = false;
-        for (ApiModelNode node : graph.getNodes()) {
+        for (CoreModelNode node : graph.getNodes()) {
             if (node == null || node.isReroute()) continue;
             for (int i = 0; i < node.getOutputs().size(); i++) {
-                ApiModelRecipe.Stack out = node.getOutputs().get(i);
+                CoreModelRecipe.Stack out = node.getOutputs().get(i);
                 if (out != null && out.equals(stack) && node.isOutputPortVoided(i) != voided) {
                     node.setOutputPortVoided(i, voided);
                     changed = true;
@@ -430,7 +430,7 @@ public class ClientGuiSummary {
     }
 
     private int renderStackSection(Area area, int curY, String key, String labelKey, String emptyKey,
-                                   Map<ApiModelRecipe.Stack, Double> stacks, double sign, int rateColor,
+                                   Map<CoreModelRecipe.Stack, Double> stacks, double sign, int rateColor,
                                    boolean noBatchRun, boolean hasActionButton, boolean isInput) {
         curY = renderSectionHeader(area, curY, key, rateColor, labelKey, stacks.size(), ClientGuiFormat.getActiveTimeUnit().getSuffix());
         if (foldedSections.contains(key)) return curY;
@@ -438,7 +438,7 @@ public class ClientGuiSummary {
             area.graphics().drawString(area.font(), Component.translatable(emptyKey).getString(), area.x() + 18, curY + 2, Theme.FAINT, false);
             curY += 14;
         }
-        for (Map.Entry<ApiModelRecipe.Stack, Double> entry : stacks.entrySet()) {
+        for (Map.Entry<CoreModelRecipe.Stack, Double> entry : stacks.entrySet()) {
             if (area.shows(curY)) {
                 renderSummaryRow(area, curY, entry.getKey(), sign * entry.getValue(), rateColor, noBatchRun, hasActionButton, isInput);
             }
@@ -447,7 +447,7 @@ public class ClientGuiSummary {
         return curY + 2;
     }
 
-    private int renderMachinesSection(Area area, int curY, ApiSolverSummary.Balance summary) {
+    private int renderMachinesSection(Area area, int curY, CoreSolverSummary.Balance summary) {
         String power = ClientGuiFormat.formatCompactNumber(Math.abs(summary.totalEUt())) + " EU/t";
         curY = renderSectionHeader(area, curY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount(), power);
         if (foldedSections.contains("machines")) return curY;

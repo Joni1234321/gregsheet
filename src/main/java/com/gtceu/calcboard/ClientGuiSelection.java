@@ -156,9 +156,9 @@ public class ClientGuiSelection {
 
     public void selectAll(ClientGui.ScreenContext screen) {
         clear();
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph != null) {
-            for (ApiModelNode n : graph.getNodes()) {
+            for (CoreModelNode n : graph.getNodes()) {
                 if (!graph.isNodeInFoldedOrEmbeddedFrame(n.getId())) selectedNodeIds.add(n.getId());
             }
             graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.getId()));
@@ -169,11 +169,11 @@ public class ClientGuiSelection {
 
     public void deleteSelection(ClientGui.ScreenContext screen) {
         if (isEmpty()) return;
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
         int count = size();
-        ApiHistory.Deleter.Result result = ApiHistory.Deleter.delete(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        CoreHistory.Deleter.Result result = CoreHistory.Deleter.delete(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
         if (result.command() != null) screen.recordCommand(result.command());
 
         clear();
@@ -190,35 +190,35 @@ public class ClientGuiSelection {
             screen.getToolbarWidget().copyBlueprintToClipboard();
             return;
         }
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
         int count = size();
-        ApiStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        CoreStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
         screen.showToast(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count))));
     }
 
     public void pasteSelection(ClientGui.ScreenContext screen, double canvasX, double canvasY) {
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
-        if (!ApiStorageNodes.Clipboard.getInstance().hasContent()) {
+        if (!CoreStorageNodes.Clipboard.getInstance().hasContent()) {
             screen.getToolbarWidget().importBlueprintFromClipboard();
             return;
         }
 
-        ApiStorageNodes.Clipboard.PasteResult res = ApiStorageNodes.Clipboard.getInstance().paste(graph, canvasX, canvasY);
+        CoreStorageNodes.Clipboard.PasteResult res = CoreStorageNodes.Clipboard.getInstance().paste(graph, canvasX, canvasY);
         if (res.isEmpty()) return;
 
-        List<ApiHistory.Command> commands = new ArrayList<>();
+        List<CoreHistory.Command> commands = new ArrayList<>();
         if (!res.nodes().isEmpty() || !res.edges().isEmpty()) {
-            commands.add(new ApiHistoryCommands.AddNodes(res.nodes(), res.edges(), "Paste nodes"));
+            commands.add(new CoreHistoryCommands.AddNodes(res.nodes(), res.edges(), "Paste nodes"));
         }
         if (!res.notes().isEmpty()) {
-            commands.add(new ApiHistoryCommands.AddNotes(res.notes(), "Paste sticky notes"));
+            commands.add(new CoreHistoryCommands.AddNotes(res.notes(), "Paste sticky notes"));
         }
         if (!res.frames().isEmpty()) {
-            commands.add(new ApiHistoryCommands.AddFrames(res.frames(), "Paste frames"));
+            commands.add(new CoreHistoryCommands.AddFrames(res.frames(), "Paste frames"));
         }
 
         recordAll(screen, commands, "Paste " + res.size() + " components");
@@ -237,40 +237,40 @@ public class ClientGuiSelection {
 
     public void cutSelection(ClientGui.ScreenContext screen) {
         if (isEmpty()) return;
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
         int count = size();
-        ApiStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        CoreStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
 
-        List<ApiModelNode> removedNodes = graph.getNodes().stream()
+        List<CoreModelNode> removedNodes = graph.getNodes().stream()
                 .filter(n -> selectedNodeIds.contains(n.getId())).toList();
-        List<ApiModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream()
+        List<CoreModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream()
                 .filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
-        List<ApiModelBox.Note> removedNotes = graph.getStickyNotes().stream()
+        List<CoreModelBox.Note> removedNotes = graph.getStickyNotes().stream()
                 .filter(note -> selectedNoteIds.contains(note.getId())).toList();
-        List<ApiModelBox> removedFrames = graph.getFrames().stream()
+        List<CoreModelBox> removedFrames = graph.getFrames().stream()
                 .filter(frame -> selectedFrameIds.contains(frame.getId())).toList();
 
-        for (ApiModelNode n : removedNodes) {
+        for (CoreModelNode n : removedNodes) {
             graph.removeNode(n.getId());
             if (n.isModule() && n.getSubPageId() != null) {
-                ApiSolverModules.removeModuleSubPageSafely(n.getSubPageId());
+                CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId());
             }
         }
         removedEdges.forEach(graph::removeConnection);
         removedNotes.forEach(graph::removeStickyNote);
         removedFrames.forEach(graph::removeFrame);
 
-        List<ApiHistory.Command> commands = new ArrayList<>();
+        List<CoreHistory.Command> commands = new ArrayList<>();
         if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) {
-            commands.add(new ApiHistoryCommands.RemoveNodes(removedNodes, removedEdges, "Cut nodes"));
+            commands.add(new CoreHistoryCommands.RemoveNodes(removedNodes, removedEdges, "Cut nodes"));
         }
         if (!removedNotes.isEmpty()) {
-            commands.add(new ApiHistoryCommands.RemoveNotes(removedNotes, "Cut sticky notes"));
+            commands.add(new CoreHistoryCommands.RemoveNotes(removedNotes, "Cut sticky notes"));
         }
         if (!removedFrames.isEmpty()) {
-            commands.add(new ApiHistoryCommands.RemoveFrames(removedFrames, "Cut frames"));
+            commands.add(new CoreHistoryCommands.RemoveFrames(removedFrames, "Cut frames"));
         }
 
         recordAll(screen, commands, "Cut " + count + " components");
@@ -285,18 +285,18 @@ public class ClientGuiSelection {
 
     public void duplicateSelection(ClientGui.ScreenContext screen, double mouseX, double mouseY) {
         if (isEmpty()) return;
-        ApiModelGraph graph = screen.getGraph();
+        CoreModelGraph graph = screen.getGraph();
         if (graph == null) return;
 
-        ApiStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+        CoreStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
         pasteSelection(screen, screen.toCanvasX(mouseX) + 30.0, screen.toCanvasY(mouseY) + 30.0);
     }
 
-    private static void recordAll(ClientGui.ScreenContext screen, List<ApiHistory.Command> commands, String label) {
+    private static void recordAll(ClientGui.ScreenContext screen, List<CoreHistory.Command> commands, String label) {
         if (commands.size() == 1) {
             screen.recordCommand(commands.get(0));
         } else if (!commands.isEmpty()) {
-            screen.recordCommand(new ApiHistoryCommands.Compound(commands, label));
+            screen.recordCommand(new CoreHistoryCommands.Compound(commands, label));
         }
     }
 }

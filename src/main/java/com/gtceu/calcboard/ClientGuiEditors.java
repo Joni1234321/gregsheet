@@ -162,11 +162,11 @@ public class ClientGuiEditors {
 
     /** Shared part of the inline editors on a machine card. */
     abstract static class Field {
-        final ClientGuiNode widget;
+        final ClientGuiCard widget;
         final ClientGuiEditors editor;
         private final boolean escapeCommits;
 
-        Field(ClientGuiNode widget, ClientGuiEditors editor, boolean escapeCommits) {
+        Field(ClientGuiCard widget, ClientGuiEditors editor, boolean escapeCommits) {
             this.widget = widget;
             this.editor = editor;
             this.escapeCommits = escapeCommits;
@@ -236,7 +236,7 @@ public class ClientGuiEditors {
     /** Machine count. */
     public static class Count extends Field {
 
-        public Count(ClientGuiNode widget) {
+        public Count(ClientGuiCard widget) {
             super(widget, new ClientGuiEditors(12, c -> Character.isDigit(c) || c == '.'), true);
         }
 
@@ -246,7 +246,7 @@ public class ClientGuiEditors {
 
         @Override
         void apply(String text) {
-            ApiModelNode node = widget.getNode();
+            CoreModelNode node = widget.getNode();
             double oldVal = node.getMachineCount();
             double parsed;
             try {
@@ -256,13 +256,13 @@ public class ClientGuiEditors {
             }
             if (parsed <= 0 || Math.abs(parsed - oldVal) <= 0.0001) return;
             if (node.isModule()) {
-                ApiSolverModules.scaleModuleSubPage(node, parsed);
+                CoreSolverModules.scaleModuleSubPage(node, parsed);
             } else {
                 node.setMachineCount(parsed);
             }
             var parent = widget.getParent();
             if (parent == null) return;
-            parent.recordCommand(ApiHistoryCommands.ModifyProperty.machineCount(node.getId(), oldVal, parsed));
+            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.getId(), oldVal, parsed));
             if (node.isCompoundNode()) parent.getGraph().syncCompoundParameters(node);
             if (node.isCompoundNode() || node.isModule()) {
                 parent.rebuildBoardWidgets();
@@ -292,9 +292,9 @@ public class ClientGuiEditors {
     /** Node, group and module names. Escape cancels. */
     public static class Name extends Field {
 
-        private final ApiModelNode node;
+        private final CoreModelNode node;
 
-        public Name(ClientGuiNode widget, ApiModelNode node) {
+        public Name(ClientGuiCard widget, CoreModelNode node) {
             super(widget, new ClientGuiEditors(48, c -> true), false);
             this.node = node;
         }
@@ -322,7 +322,7 @@ public class ClientGuiEditors {
             node.setName(text);
             node.setHasCustomName(true);
             if (widget.getParent() != null) {
-                widget.getParent().recordCommand(ApiHistoryCommands.ModifyProperty.customName(node.getId(), oldName, text));
+                widget.getParent().recordCommand(CoreHistoryCommands.ModifyProperty.customName(node.getId(), oldName, text));
             }
             ClientTutorial.getInstance().onNodeRenamed();
         }
@@ -336,7 +336,7 @@ public class ClientGuiEditors {
     /** Machine parallel factor. */
     public static class Parallel extends Field {
 
-        public Parallel(ClientGuiNode widget) {
+        public Parallel(ClientGuiCard widget) {
             super(widget, new ClientGuiEditors(8, Character::isDigit), true);
         }
 
@@ -352,7 +352,7 @@ public class ClientGuiEditors {
             } catch (NumberFormatException e) {
                 return;
             }
-            ApiModelNode node = widget.getNode();
+            CoreModelNode node = widget.getNode();
             int oldVal = node.getParallel();
             int newVal = Math.min(65536, parsed);
             if (parsed < 1 || oldVal == newVal) return;
@@ -360,7 +360,7 @@ public class ClientGuiEditors {
             widget.invalidateCache();
             var parent = widget.getParent();
             if (parent == null) return;
-            parent.recordCommand(ApiHistoryCommands.ModifyProperty.parallel(node.getId(), oldVal, newVal));
+            parent.recordCommand(CoreHistoryCommands.ModifyProperty.parallel(node.getId(), oldVal, newVal));
             if (node.isCompoundNode() && parent.getGraph() != null) {
                 parent.getGraph().syncCompoundParameters(node);
                 parent.rebuildBoardWidgets();
@@ -377,7 +377,7 @@ public class ClientGuiEditors {
     /** Target batch amount on reroute and goal nodes. Escape cancels. */
     public static class TargetBatch extends Field {
 
-        public TargetBatch(ClientGuiNode widget) {
+        public TargetBatch(ClientGuiCard widget) {
             super(widget, new ClientGuiEditors(24, c -> Character.isDigit(c) || c == '.' || c == ' ' || Character.isLetter(c)), false);
         }
 
@@ -387,7 +387,7 @@ public class ClientGuiEditors {
 
         @Override
         void apply(String text) {
-            ApiModelNode node = widget.getNode();
+            CoreModelNode node = widget.getNode();
             double parsed = ClientGuiFormat.parseBatchAmount(text, isFluid());
             if (parsed < 0 || Math.abs(parsed - node.getTargetBatchAmount()) <= 0.0001) return;
             node.setTargetBatchAmount(parsed);
@@ -396,7 +396,7 @@ public class ClientGuiEditors {
         }
 
         private boolean isFluid() {
-            ApiModelNode node = widget.getNode();
+            CoreModelNode node = widget.getNode();
             return !node.getInputs().isEmpty() && node.getInputs().get(0).isFluid();
         }
 
