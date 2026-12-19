@@ -572,7 +572,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public void flipSelectedNodes() { actionHandler.flipSelectedNodes(lastMouseX, lastMouseY); }
     public boolean openPortMenu(ClientGuiCard widget, boolean isInput, int portIndex) {
         ClientGuiCanvas.ContextMenu menu = canvasHandler.ctx.contextMenu;
-        if (menu == null || widget.node.isBoundaryPin() || widget.node.isJunction()) return false;
+        if (menu == null || widget.node.isJunction()) return false;
         menu.openForPort(lastMouseX, lastMouseY, widget, isInput, portIndex);
         return true;
     }

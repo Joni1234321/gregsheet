@@ -677,14 +677,12 @@ public final class ClientGuiWidgets {
 
         private final ClientDialogDetails.Machine machineInspector;
         private final ClientDialogDetails.Junction junctionInspector;
-        private final ClientDialogDetails.BoundaryPin boundaryPinInspector;
         private final ClientDialogDetails.PageSettings pageSettingsInspector;
 
         public DetailsPanel(ClientGuiScreen screen) {
             this.screen = screen;
             this.machineInspector = new ClientDialogDetails.Machine(screen);
             this.junctionInspector = new ClientDialogDetails.Junction(screen);
-            this.boundaryPinInspector = new ClientDialogDetails.BoundaryPin(screen);
             this.pageSettingsInspector = new ClientDialogDetails.PageSettings(screen, this::close);
         }
 
@@ -737,7 +735,6 @@ public final class ClientGuiWidgets {
         private void unbindAllSubInspectors() {
             machineInspector.bind(null);
             junctionInspector.bind(null);
-            boundaryPinInspector.bind(null);
             pageSettingsInspector.bind(null);
         }
 
@@ -767,7 +764,7 @@ public final class ClientGuiWidgets {
             if (pageSettingsMode) return Math.max(pageSettingsInspector.getContentHeight(), Math.min(250, minH));
             if (targetWidget == null) return minH;
             CoreModelNode node = targetWidget.node;
-            if (node.isJunction() || node.isBoundaryPin()) return Math.max(minH, getActiveInspector().getContentHeight());
+            if (node.isJunction()) return Math.max(minH, getActiveInspector().getContentHeight());
             return Math.max(minH, machineInspector.calculateContentHeight(node));
         }
 
@@ -776,7 +773,6 @@ public final class ClientGuiWidgets {
             if (targetWidget == null) return null;
             CoreModelNode node = targetWidget.node;
             if (node.isJunction()) return junctionInspector;
-            if (node.isBoundaryPin()) return boundaryPinInspector;
             return machineInspector;
         }
 

@@ -87,78 +87,6 @@ public final class ClientDialogDetails {
         }
     }
 
-    public static class BoundaryPin extends Base {
-
-        public BoundaryPin(ClientGuiScreen screen) {
-            super(screen);
-        }
-
-        @Override
-        Component draw(Kit k, int px, int py) {
-            CoreModelNode pin = node();
-            if (pin == null) return null;
-            var boundaryPin = pin.asBoundaryPin();
-            CoreModelRecipe.Stack bound = boundaryPin.boundIngredient;
-            String title = boundaryPin.pinLabel.isEmpty() ? pin.name : boundaryPin.pinLabel;
-            panelHeader(k, px, py, PW, title, bound == null ? null : () -> ClientRender.Ingredients.render(k.g, bound, px + 4, py + 3));
-
-            int x = px + 8;
-            int y = py + 28;
-            boolean isInput = boundaryPin.direction == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
-            int dirColor = isInput ? Theme.INPUT : Theme.OUTPUT;
-            k.text(tr("boundary_pin.label"), x, y, Theme.MUTED);
-            k.box(x, y + 12, CONTENT_W, 20, Theme.CARD, dirColor);
-            k.text(tr(isInput ? "boundary_pin.input" : "boundary_pin.output"), x + 6, y + 18, dirColor);
-            y += 36;
-
-            wideButton(k, x, y, CONTENT_W, 32, tr("menu.flip_node"), tr("boundary_pin.toggle_side"), "»", () -> flip(pin));
-            y += 40;
-
-            k.text(tr("boundary_pin.bound_ingredient"), x, y, Theme.MUTED);
-            field(k, x, y + 12, CONTENT_W, 24, null);
-            if (bound != null) {
-                ClientRender.Ingredients.render(k.g, bound, x + 4, y + 16);
-                k.text(k.font.plainSubstrByWidth(bound.getDisplayName(), CONTENT_W - 26), x + 24, y + 20, Theme.TEXT);
-            } else {
-                k.text(tr("junction.no_bound_ingredient"), x + 6, y + 20, Theme.FAINT);
-            }
-            y += 40;
-
-            drawFlow(k, x, y, pin, isInput, bound);
-            y += 56;
-
-            wideButton(k, x, y, CONTENT_W, 32, tr("menu.rename_pin"), tr("boundary_pin.rename_hint"), "»", () -> {
-                if (targetWidget.nameEditor != null) targetWidget.nameEditor.startEditing();
-            });
-            return null;
-        }
-
-        private void drawFlow(Kit k, int x, int y, CoreModelNode pin, boolean isInput, CoreModelRecipe.Stack bound) {
-            field(k, x, y, CONTENT_W, 48, null);
-            var graph = screen.getGraph();
-            var stats = graph == null ? null : (isInput ? graph.getOutputPortStats(pin, 0) : graph.getInputPortStats(pin, 0));
-            boolean connected = stats != null && stats.isConnected();
-            boolean balanced = connected && stats.isBalanced();
-
-            String ratedVal = (isInput ? "+" : "-") + ClientGuiFormat.formatRate(bound != null ? bound.amount : 0.0, bound);
-            statRow(k, x, y + 6, CONTENT_W, tr(isInput ? "tooltip.supply" : "tooltip.demand"), ratedVal, isInput ? Theme.POWER : Theme.OUTPUT);
-            String flowVal = ClientGuiFormat.formatRate(connected ? stats.connectedRate() : 0.0, bound);
-            statRow(k, x, y + 20, CONTENT_W, tr(isInput ? "inspector.outflow_rate" : "inspector.inflow_rate"), flowVal, balanced ? Theme.POWER : Theme.INPUT);
-            String statVal = !connected ? tr("boundary_pin.status_unconnected")
-                    : balanced ? tr("boundary_pin.status_balanced") : String.format(Locale.ROOT, "%.1f%%", stats.getPercent());
-            statRow(k, x, y + 34, CONTENT_W, tr("boundary_pin.status"), statVal, !connected ? Theme.FAINT : (balanced ? Theme.POWER : Theme.SELECTED));
-        }
-
-        private void flip(CoreModelNode pin) {
-            boolean oldFlipped = pin.isFlipped;
-            pin.isFlipped = !oldFlipped;
-            screen.recordCommand(new CoreHistoryCommands.FlipNodes(pin, oldFlipped, !oldFlipped));
-            if (screen.getGraph() != null) screen.getGraph().cleanupInvalidConnections();
-            screen.markSummaryDirty();
-            targetWidget.invalidateCache();
-        }
-    }
-
     /** A machine: see ClientDialogDetails.Sections.MachineParts. */
     public static class Machine extends ClientDialogDetails.Sections.MachineParts {
 
@@ -803,7 +731,7 @@ public final class ClientDialogDetails {
                 k.button(tr("inspector.open_subpage"), x, y + 36, w, 22, node.getSubPageId().isEmpty() ? null : () -> screen.openModuleSubPage(node));
 
                 field(k, x, y + 62, w, 20, null);
-                String pinsLabel = tr("inspector.module_pins", node.getInputPinNodeIds().size(), node.getOutputPinNodeIds().size());
+                String pinsLabel = tr("inspector.module_pins", node.inputs.size(), node.outputs.size());
                 k.g.drawCenteredString(k.font, pinsLabel, x + w / 2, y + 68, Theme.MUTED);
                 return null;
             }

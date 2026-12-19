@@ -566,6 +566,7 @@ public class CoreModelGraph {
         CoreModelGraph graph = new CoreModelGraph();
         readList(tag, "nodes", t -> graph.addNode(CoreModelNode.deserializeNBT(t)));
         readList(tag, "connections", t -> graph.connections.add(ConnectionEdge.deserializeNBT(t)));
+        graph.connections.removeIf(e -> !graph.nodeMap.containsKey(e.fromNodeId()) || !graph.nodeMap.containsKey(e.toNodeId()));
         readList(tag, "frames", t -> graph.frames.add(CoreModelBox.deserializeNBT(t)));
         readList(tag, "stickyNotes", t -> graph.stickyNotes.add(CoreModelBox.Note.deserializeNBT(t)));
         return graph;

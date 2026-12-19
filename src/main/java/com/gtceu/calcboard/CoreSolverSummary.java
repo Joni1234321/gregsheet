@@ -303,9 +303,6 @@ public final class CoreSolverSummary {
                 aggregateRerouteNode(graph, node, totalProduction, totalConsumption, totalVoided);
                 continue;
             }
-            if (node.isBoundaryPin()) {
-                continue;
-            }
             boolean isCompoundSlave = node.isCompoundNode() && !node.isCompoundMaster();
             boolean isSharedMachine = sharedMachineNodeIds.contains(node.id);
 

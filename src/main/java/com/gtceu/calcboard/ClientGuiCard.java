@@ -87,7 +87,7 @@ public class ClientGuiCard {
         var port = getLayoutBounds().findPort(isInput, index);
         if (port != null) return port.anchorX();
         boolean onRight = isInput == node.isFlipped;
-        if (node.isJunction() || node.isBoundaryPin()) return (float) (node.posX + (onRight ? 32 : 0));
+        if (node.isJunction()) return (float) (node.posX + (onRight ? 32 : 0));
         return (float) (node.posX + (onRight ? node.getCardWidth() - 6 : 6));
     }
 
@@ -95,7 +95,7 @@ public class ClientGuiCard {
         var bounds = getLayoutBounds();
         var port = bounds.findPort(isInput, index);
         if (port != null) return port.anchorY();
-        if (node.isJunction() || node.isBoundaryPin()) return (float) (node.posY + 16);
+        if (node.isJunction()) return (float) (node.posY + 16);
         return bounds.contentStartY + index * 18 + 8;
     }
 
@@ -105,22 +105,8 @@ public class ClientGuiCard {
         return graph != null && graph.isNodeInFoldedOrEmbeddedFrame(node.id);
     }
 
-    /** {x, y, width} of the name box shown above a boundary pin while it is renamed. */
-    private int[] pinNameBox(Font font) {
-        int editW = Math.max(48, font.width(nameEditor.getDisplayText()) + 8);
-        return new int[]{(int) node.posX + 16 - editW / 2, (int) node.posY - 24, editW};
-    }
-
-    private boolean isInPinNameBox(Font font, double mouseX, double mouseY) {
-        int[] box = pinNameBox(font);
-        return mouseX >= box[0] && mouseX <= box[0] + box[2] && mouseY >= box[1] && mouseY <= box[1] + 14;
-    }
-
     public boolean isPointInside(double canvasMouseX, double canvasMouseY) {
         if (isInsideFrame()) return false;
-        if (nameEditor.editor.isEditing && node.isBoundaryPin() && isInPinNameBox(Minecraft.getInstance().font, canvasMouseX, canvasMouseY)) {
-            return true;
-        }
         return getLayoutBounds().isPointInside(canvasMouseX, canvasMouseY);
     }
 
@@ -138,7 +124,7 @@ public class ClientGuiCard {
     }
 
     /**
-     * Right-clicking a slot offers its options. Pins and junctions have none, so there it only cuts the wires.
+     * Right-clicking a slot offers its options. Junctions have none, so there it only cuts the wires.
      */
     public void handlePortRightClick(boolean isInput, int portIndex) {
         if (parent != null && parent.openPortMenu(this, isInput, portIndex)) return;
@@ -149,7 +135,7 @@ public class ClientGuiCard {
         if (parent != null && parent.getGraph() != null) {
             disconnectPortWires(parent.getGraph(), isInput, portIndex);
         }
-        if (!node.isBoundaryPin() && !node.isJunction()) {
+        if (!node.isJunction()) {
             if (isInput) {
                 node.hideInputPort(portIndex);
             } else {
@@ -271,7 +257,7 @@ public class ClientGuiCard {
         int x = (int) node.posX;
 
         if (nameEditor.editor.isEditing) {
-            int textX = node.isBoundaryPin() ? pinNameBox(font)[0] + 4 : x + (node.getMachineIcon() != null ? 22 : 6) + 2;
+            int textX = x + (node.getMachineIcon() != null ? 22 : 6) + 2;
             nameEditor.onDrag(font, canvasMouseX, textX);
         } else if (countEditor.editor.isEditing) {
             countEditor.onDrag(font, canvasMouseX, x + 54);
@@ -478,14 +464,8 @@ public class ClientGuiCard {
                 return adjustMachineCount(widget, parent, node, -1, CalcBoard.Safety.isShiftDown());
             }
             if (button == 0 && widget.nameEditor.editor.isEditing) {
-                Integer textX = null;
-                if (node.isBoundaryPin()) {
-                    if (widget.isInPinNameBox(font, mouseX, mouseY)) textX = widget.pinNameBox(font)[0] + 4;
-                } else if (widget.getLayoutBounds().isHeaderHovered(mouseX, mouseY)) {
-                    textX = (int) node.posX + 5;
-                }
-                if (textX != null) {
-                    widget.nameEditor.onClick(font, mouseX, textX, Screen.hasShiftDown());
+                if (widget.getLayoutBounds().isHeaderHovered(mouseX, mouseY)) {
+                    widget.nameEditor.onClick(font, mouseX, (int) node.posX + 5, Screen.hasShiftDown());
                     return true;
                 }
             }

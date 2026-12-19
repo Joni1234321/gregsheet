@@ -405,7 +405,7 @@ function drawNodes() {
         if (n.isFoldedInFrame) continue;
         ctx.save();
         if (n.isEmbedded) drawEmbeddedSubCard(n);
-        else if (n.type === "JUNCTION" || n.type === "PIN") drawJunctionNode(n);
+        else if (n.type === "JUNCTION") drawJunctionNode(n);
         else drawNodeCard(n);
         ctx.restore();
     }

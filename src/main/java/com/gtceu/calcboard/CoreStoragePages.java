@@ -320,6 +320,26 @@ public class CoreStoragePages {
             if (getPage(id).isPresent()) openPageIds.add(id);
         }
         cleanupOrphanSubpages();
+        upgradePinModules();
+    }
+
+    /** Modules saved with pin cards get their slots worked out again, innermost first. */
+    private void upgradePinModules() {
+        Map<String, Page> byId = new HashMap<>();
+        pages.forEach(p -> byId.put(p.id, p));
+        List<Page> subPages = new ArrayList<>(pages.stream().filter(Page::isModuleSubPage).toList());
+        subPages.sort(Comparator.comparingInt((Page p) -> {
+            int depth = 0;
+            for (Page q = p; q != null && q.isModuleSubPage() && depth < 16; q = byId.get(q.parentPageId)) depth++;
+            return depth;
+        }).reversed());
+        for (Page sub : subPages) {
+            Page parent = byId.get(sub.parentPageId);
+            CoreModelNode module = parent != null ? parent.graph.findNodeById(sub.parentModuleNodeId) : null;
+            if (module != null && CoreSolverModules.pointsAtMissingNodes(module, sub.graph)) {
+                CoreSolverModules.syncModule(parent.graph, module, sub.graph);
+            }
+        }
     }
 
     /**

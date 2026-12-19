@@ -405,26 +405,6 @@ public class ClientGuiActions {
         return page != null && page.isModuleSubPage();
     }
 
-    public void addMissingModulePins() {
-        if (isModuleSubPage()) recordAddedPins(CoreSolverModules.BoundaryPins.addMissing(screen.getGraph()));
-    }
-
-    public void addModulePin(CoreModelNode node, boolean isInput, int portIndex) {
-        if (isModuleSubPage()) recordAddedPins(CoreSolverModules.BoundaryPins.addForPort(screen.getGraph(), node, isInput, portIndex));
-    }
-
-    private void recordAddedPins(CoreSolverModules.BoundaryPins.Added added) {
-        if (added.isEmpty()) {
-            notice("message.gtcalcboard.module_pins_none");
-            return;
-        }
-        screen.recordCommand(new CoreHistoryCommands.AddNodes(added.pins(), added.edges(), "Add module inputs and outputs"));
-        CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.getGraph()));
-        screen.rebuildWidgets();
-        screen.markSummaryDirty();
-        notice("message.gtcalcboard.module_pins_added", added.edges().size());
-    }
-
     public void bringNodeToFront(CoreModelNode node) {
         if (node == null) return;
         screen.getGraph().bringNodeToFront(node);

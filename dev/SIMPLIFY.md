@@ -56,7 +56,7 @@ The board's plain-key shortcuts in `ClientGuiHotkeys.handleKeyPressed` are one `
 The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
 
 ### Step 3: what is left
-- Nothing big. `CoreModelRoles.BoundaryPin`/`Junction` looked like copy-paste but hold different data, and `Integration.Vanilla` no longer exists.
+- Nothing big. `Integration.Vanilla` no longer exists, and module pins are gone.
 - **A second pass over the big files** (the user wants to keep this in mind): merge code across the large screen and GregTech files. Maybe 3,000 to 5,000 lines, but riskier and costly in tokens.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 

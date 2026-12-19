@@ -50,7 +50,7 @@ public class ClientGuiSummary {
     private static List<Problem> findProblems(CoreModelGraph graph) {
         List<Problem> found = new ArrayList<>();
         for (CoreModelNode node : graph.getNodes()) {
-            if (node.isJunction() || node.isBoundaryPin()) continue;
+            if (node.isJunction()) continue;
             List<Component> warnings = node.getOperationalWarnings(graph);
             if (!warnings.isEmpty() || !node.role.isOperational(graph)) found.add(new Problem(node, null, 0, warnings));
             for (int i = 0; i < node.inputs.size(); i++) {
@@ -77,7 +77,7 @@ public class ClientGuiSummary {
         }
         if (hoveredStack == null && hoveredMachineName == null) return;
         for (CoreModelNode node : graph.getNodes()) {
-            if (node.isJunction() || node.isBoundaryPin()) continue;
+            if (node.isJunction()) continue;
             boolean match;
             if (hoveredMachineName != null) {
                 match = !node.isModule() && hoveredMachineName.equals(node.getMachineDisplayName());

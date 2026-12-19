@@ -20,7 +20,7 @@ function parsePortIndex(portStr) {
 const CARD = { width: 120, top: 18, row: 18 };
 
 function resolveNodeDimensions(n) {
-    if (n.type === "JUNCTION" || n.type === "PIN") return { w: n.width || 32, h: n.height || 32 };
+    if (n.type === "JUNCTION") return { w: n.width || 32, h: n.height || 32 };
     const rows = Math.max((n.inputs || []).length, (n.outputs || []).length);
     if (n.isEmbedded) return { w: n.width || 245, h: n.height || Math.max(40, 16 + rows * 16 + 4) };
     return { w: n.width || CARD.width, h: n.height || Math.max(74, CARD.top + rows * CARD.row + 6) };
@@ -34,7 +34,7 @@ function portPos(node, portIdx, isInput) {
         return { x: node.posX + (isInput ? 4 : dims.w - 4), y: node.posY + 16 + portIdx * 16 + 8 };
     }
     const x = onLeft ? node.posX : node.posX + dims.w;
-    if (node.type === "JUNCTION" || node.type === "PIN") return { x, y: node.posY + dims.h / 2 };
+    if (node.type === "JUNCTION") return { x, y: node.posY + dims.h / 2 };
     return { x, y: node.posY + CARD.top + portIdx * CARD.row + 8 };
 }
 

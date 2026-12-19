@@ -89,7 +89,7 @@ public final class ClientWebJson {
 
     /** A card's {width, height} on the board. */
     public static double[] cardSize(CoreModelNode node, CoreModelGraph graph) {
-        if (node.isJunction() || node.isBoundaryPin()) return new double[]{32, 32};
+        if (node.isJunction()) return new double[]{32, 32};
         int rows = Math.max(node.inputs.size(), node.outputs.size());
         if (graph.isNodeInEmbeddedPanel(node.id)) {
             double width = node.getCardWidth() > 0 ? node.getCardWidth() : 245.0;
@@ -101,7 +101,7 @@ public final class ClientWebJson {
     private static JsonObject node(CoreModelNode node, CoreModelGraph graph, Set<String> wired) {
         JsonObject o = new JsonObject();
         o.addProperty("id", node.id);
-        o.addProperty("type", node.isJunction() ? "JUNCTION" : node.isBoundaryPin() ? "PIN" : node.isModule() ? "COMPOUND"
+        o.addProperty("type", node.isJunction() ? "JUNCTION" : node.isModule() ? "COMPOUND"
                 : node.role != null ? node.role.getRoleType().name() : "MACHINE");
         o.addProperty("title", node.name);
         o.addProperty("machineId", machineId(node));

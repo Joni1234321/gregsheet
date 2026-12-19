@@ -293,18 +293,9 @@ public final class CoreSolverOres {
         CoreModelRecipe.Stack own = stackAt(node, true, 0);
         CoreModelRecipe.Stack from = own != null ? own.copy() : change.from();
         CoreModelRecipe.Stack bound = createStack(change.to().id, from);
-        if (node.isBoundaryPin()) {
-            boolean autoNamed = from.getDisplayName().equals(node.getRawName());
-            node.asBoundaryPin().setBoundIngredient(bound);
-            node.inputs.replaceAll(ignored -> bound.copy());
-            node.outputs.replaceAll(ignored -> bound.copy());
-            node.setBaseSpecOnly(null);
-            if (autoNamed) node.setName(bound.getDisplayName());
-        } else {
-            double targetBatch = node.getTargetBatchAmount();
-            node.bindRerouteIngredient(bound);
-            node.setTargetBatchAmount(targetBatch);
-        }
+        double targetBatch = node.getTargetBatchAmount();
+        node.bindRerouteIngredient(bound);
+        node.setTargetBatchAmount(targetBatch);
         changed.put(node.id, new SlotMoves(sameSlots(1), sameSlots(1)));
         for (ConnectionEdge edge : oldEdges) {
             if (edge.fromNodeId().equals(node.id)) enqueue(edge, from, bound);
@@ -570,7 +561,6 @@ public final class CoreSolverOres {
     private static CoreModelRecipe.Stack stackAt(CoreModelNode node, boolean isInput, int index) {
         if (node == null) return null;
         if (node.isJunction()) return node.getRerouteIngredient();
-        if (node.isBoundaryPin()) return node.asBoundaryPin().boundIngredient;
         List<CoreModelRecipe.Stack> ports = isInput ? node.inputs : node.outputs;
         return index >= 0 && index < ports.size() ? ports.get(index) : null;
     }
@@ -619,9 +609,9 @@ public final class CoreSolverOres {
         return stack != null && stack.isItem() ? Items.parse(stack.id) : null;
     }
 
-    /** Junctions and module pins pass an item on without changing it. */
+    /** Junctions pass an item on without changing it. */
     private static boolean isRelay(CoreModelNode node) {
-        return node.isJunction() || node.isBoundaryPin();
+        return node.isJunction();
     }
 
     private static boolean isPlainMachine(CoreModelNode node) {

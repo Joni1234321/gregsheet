@@ -77,7 +77,7 @@ function stackSection(key, title, color, stacks, matches) {
 function machineSection(ov, matches) {
     const groups = new Map();
     for (const n of boardData.nodes || []) {
-        if (n.type === "JUNCTION" || n.type === "PIN" || !matches(n.title || "")) continue;
+        if (n.type === "JUNCTION" || !matches(n.title || "")) continue;
         const key = n.machineId + "|" + n.tier + "|" + n.title;
         if (!groups.has(key)) groups.set(key, { node: n, count: 0, eut: 0, nodes: [] });
         const g = groups.get(key);

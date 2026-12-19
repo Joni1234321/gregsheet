@@ -101,67 +101,6 @@ public final class CoreModelRoles {
         for (int i = 0; i < list.size(); i++) into.add(list.getString(i));
     }
 
-    /** A module's boundary input or output pin, binding inner flows to the module's outer slots. */
-    public static class BoundaryPin extends Base {
-        public CoreModelTypes.Ports.BoundaryPin.PinDirection direction = CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
-        public String pinLabel = "";
-        public int targetPortIndex = 0;
-        public CoreModelRecipe.Stack boundIngredient = null;
-
-        public BoundaryPin() {}
-
-        public BoundaryPin(CoreModelTypes.Ports.BoundaryPin.PinDirection direction, String pinLabel, int targetPortIndex, CoreModelRecipe.Stack boundIngredient) {
-            this.direction = direction;
-            this.pinLabel = pinLabel;
-            this.targetPortIndex = targetPortIndex;
-            setBoundIngredient(boundIngredient);
-        }
-
-        @Override public Type getRoleType() { return Type.BOUNDARY_PIN; }
-
-        @Override
-        public void attach(CoreModelNode owner) {
-            this.owner = owner;
-            if (!pinLabel.isEmpty() && (owner.name == null || owner.name.isEmpty())) {
-                owner.setName(pinLabel);
-            }
-        }
-
-        public void setPinLabel(String pinLabel) {
-            this.pinLabel = pinLabel;
-            if (owner != null && !pinLabel.equals(owner.name)) owner.setName(pinLabel);
-        }
-
-        public void setTargetPortIndex(int targetPortIndex) { this.targetPortIndex = Math.max(0, targetPortIndex); }
-
-        public void setBoundIngredient(CoreModelRecipe.Stack boundIngredient) {
-            this.boundIngredient = boundIngredient != null ? boundIngredient.copy() : null;
-        }
-
-        @Override
-        public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
-            tag.putString("pinType", direction.name());
-            if (!pinLabel.isEmpty()) tag.putString("pinLabel", pinLabel);
-            if (targetPortIndex > 0) tag.putInt("targetPortIndex", targetPortIndex);
-            if (boundIngredient != null) tag.put("boundIngredient", boundIngredient.serializeNBT());
-        }
-
-        @Override
-        public void deserializeRoleNBT(CompoundTag tag) {
-            direction = readEnum(tag, "pinType", CoreModelTypes.Ports.BoundaryPin.PinDirection.class, direction);
-            if (tag.contains("pinLabel")) pinLabel = tag.getString("pinLabel");
-            if (tag.contains("targetPortIndex")) targetPortIndex = tag.getInt("targetPortIndex");
-            if (tag.contains("boundIngredient")) boundIngredient = CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient"));
-        }
-
-        @Override public CalcSnapshot captureSnapshot(CoreModelGraph graph) { return passiveSnapshot(); }
-
-        @Override
-        public BoundaryPin copy(Set<CoreModelGraph> visitedGraphs, int depth) {
-            return new BoundaryPin(direction, pinLabel, targetPortIndex, boundIngredient);
-        }
-    }
-
     /** A junction: splits, buffers or voids flow, and can take or give fixed external rates. */
     public static class Junction extends Base {
         public CoreModelTypes.Supply supplyMode = CoreModelTypes.Supply.NONE;
@@ -716,8 +655,6 @@ public final class CoreModelRoles {
     public static class SubPage extends Base {
         public String subPageId = "";
         public CoreModelGraph subGraph = null;
-        public final List<String> inputPinNodeIds = new ArrayList<>();
-        public final List<String> outputPinNodeIds = new ArrayList<>();
         public int containedMachineCount = 0;
         public double scaleMultiplier = 1.0;
         public double efficiency = 1.0;
@@ -773,8 +710,6 @@ public final class CoreModelRoles {
             if (isGenerator) tag.putBoolean("isGenerator", true);
             tag.putString("targetTier", targetTier.name());
             if (energyType != CoreModelTypes.Energy.ELECTRIC_EU) tag.putString("energyType", energyType.name());
-            writeStrings(tag, "inputPinNodeIds", inputPinNodeIds);
-            writeStrings(tag, "outputPinNodeIds", outputPinNodeIds);
             portOriginManager.serialize(tag);
             if (subGraph != null && depth < 16 && visitedGraphs.add(subGraph)) {
                 tag.put("subGraph", subGraph.serializeNBT(0, 0, 1.0, visitedGraphs, depth + 1));
@@ -795,8 +730,6 @@ public final class CoreModelRoles {
             if (tag.contains("isGenerator")) isGenerator = tag.getBoolean("isGenerator");
             targetTier = readEnum(tag, "targetTier", CoreModelTypes.Voltage.class, targetTier);
             energyType = readEnum(tag, "energyType", CoreModelTypes.Energy.class, energyType);
-            readStrings(tag, "inputPinNodeIds", inputPinNodeIds);
-            readStrings(tag, "outputPinNodeIds", outputPinNodeIds);
             portOriginManager.deserialize(tag);
             if (tag.contains("subGraph")) subGraph = CoreModelGraph.deserializeNBT(tag.getCompound("subGraph"));
         }
@@ -822,8 +755,6 @@ public final class CoreModelRoles {
             cp.targetTier = targetTier;
             cp.isGenerator = isGenerator;
             cp.energyType = energyType;
-            cp.inputPinNodeIds.addAll(inputPinNodeIds);
-            cp.outputPinNodeIds.addAll(outputPinNodeIds);
             cp.portOriginManager.copyFrom(portOriginManager);
             if (subGraph != null && depth < 10) {
                 Set<CoreModelGraph> visited = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -873,7 +804,6 @@ public final class CoreModelRoles {
     public enum Type {
         MACHINE,
         MODULE,
-        JUNCTION,
-        BOUNDARY_PIN
+        JUNCTION
     }
 }

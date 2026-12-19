@@ -64,9 +64,6 @@ public final class ClientGuiCanvas {
             add("gui.gtcalcboard.menu.paste", "Ctrl+V", () -> screen.pasteSelection(canvasX, canvasY));
             add("gui.gtcalcboard.menu.add_sticky_note", "N", () -> screen.actionHandler.createNoteAt(canvasX, canvasY));
             add("gui.gtcalcboard.menu.add_junction", "J", () -> screen.actionHandler.addRerouteNodeAt(canvasX, canvasY));
-            if (screen.actionHandler.isModuleSubPage()) {
-                add("gui.gtcalcboard.menu.add_module_pins", null, screen.actionHandler::addMissingModulePins);
-            }
             addSeparator();
             add("gui.gtcalcboard.menu.auto_connect", "Shift+C", () -> screen.toolbarWidget.actionHandler.performAutoConnect());
             add("gui.gtcalcboard.menu.auto_ratio", "Alt+R", () -> screen.toolbarWidget.actionHandler.performDefaultAutoRatio());
@@ -95,11 +92,6 @@ public final class ClientGuiCanvas {
                 addSeparator();
                 addDuplicate(node);
                 addFlip(widget);
-            } else if (node.isBoundaryPin()) {
-                add("gui.gtcalcboard.menu.rename_pin", null, () -> widget.nameEditor.startEditing());
-                addInspect(widget);
-                addFlip(widget);
-                addSeparator();
             } else {
                 if (node.isModule()) {
                     add("gui.gtcalcboard.subpage.open_canvas", "Enter", () -> screen.openModuleSubPage(node));
@@ -181,10 +173,6 @@ public final class ClientGuiCanvas {
             CoreSolver.PortFlowStats portStats = isInput && graph != null ? graph.getInputPortStats(node, portIndex) : null;
             if (portStats != null && portStats.isSteadyStateRecirculating()) {
                 addSteadyState(node.id);
-            }
-            if (screen.actionHandler.isModuleSubPage() && !CoreSolverModules.BoundaryPins.hasPin(graph, node, isInput, portIndex)) {
-                add(isInput ? "gui.gtcalcboard.menu.make_module_input" : "gui.gtcalcboard.menu.make_module_output", null,
-                        () -> screen.actionHandler.addModulePin(node, isInput, portIndex));
             }
             if (!isInput) {
                 add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "Shift+R-Click",

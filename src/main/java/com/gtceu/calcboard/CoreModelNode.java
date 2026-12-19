@@ -117,13 +117,6 @@ public class CoreModelNode {
     }
 
     public CoreModelNode copy(String newId, Set<CoreModelGraph> visitedGraphs, int depth) {
-        if (this instanceof CoreModelTypes.Ports.BoundaryPin pin) {
-            CoreModelTypes.Ports.BoundaryPin cp = pin.getDirection() == CoreModelTypes.Ports.BoundaryPin.PinDirection.OUTPUT
-                    ? new CoreModelTypes.Ports.ModuleOutput(newId, pin.getPinLabel(), pin.getBoundIngredient())
-                    : new CoreModelTypes.Ports.ModuleInput(newId, pin.getPinLabel(), pin.getBoundIngredient());
-            cp.copyFieldsFrom(this, visitedGraphs, depth);
-            return cp;
-        }
         return new CoreModelNode(this, newId, visitedGraphs, depth);
     }
 
@@ -142,12 +135,10 @@ public class CoreModelNode {
     public boolean isMachine() { return role.getRoleType() == CoreModelRoles.Type.MACHINE; }
     public boolean isModule() { return role.getRoleType() == CoreModelRoles.Type.MODULE; }
     public boolean isJunction() { return role.getRoleType() == CoreModelRoles.Type.JUNCTION; }
-    public boolean isBoundaryPin() { return role.getRoleType() == CoreModelRoles.Type.BOUNDARY_PIN; }
 
     public Machine asMachine() { return as(Machine.class, "machine"); }
     public SubPage asModule() { return as(SubPage.class, "module"); }
     public Junction asJunction() { return as(Junction.class, "junction"); }
-    public CoreModelRoles.BoundaryPin asBoundaryPin() { return as(CoreModelRoles.BoundaryPin.class, "boundary pin"); }
 
     private <T extends CoreModelRoles.Role> T as(Class<T> type, String what) {
         if (type.isInstance(role)) return type.cast(role);
@@ -291,7 +282,7 @@ public class CoreModelNode {
 
     /** The compact card's own height: a name strip, one 18px row per shown slot, and room for the machine and count. */
     public int getAutoCardHeight() {
-        if (isJunction() || isBoundaryPin()) return 32;
+        if (isJunction()) return 32;
         int rows = Math.max(getVisibleInputIndices().size(), getVisibleOutputIndices().size());
         return Math.max(74, 18 + rows * 18 + 6 + (portVisibility.getTotalHiddenCount() > 0 ? 12 : 0));
     }
@@ -514,14 +505,6 @@ public class CoreModelNode {
 
     public void setSubPageId(String subPageId) {
         if (role instanceof SubPage s) s.setSubPageId(subPageId);
-    }
-
-    public List<String> getInputPinNodeIds() {
-        return role instanceof SubPage s ? s.inputPinNodeIds : Collections.emptyList();
-    }
-
-    public List<String> getOutputPinNodeIds() {
-        return role instanceof SubPage s ? s.outputPinNodeIds : Collections.emptyList();
     }
 
     public CoreStoragePages.Page getDedicatedSubPage() {

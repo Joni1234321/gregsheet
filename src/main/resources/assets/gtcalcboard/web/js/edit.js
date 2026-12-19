@@ -381,7 +381,7 @@ canvas.addEventListener("dblclick", (e) => {
         openRecipeSearch(pt, null);
         return;
     }
-    if (!n || n.type === "JUNCTION" || n.type === "PIN") return;
+    if (!n || n.type === "JUNCTION") return;
     const current = n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
     const typed = window.prompt("Machine count for " + stripFormatting(n.title || "this machine") + ":", String(current));
     if (typed === null) return;

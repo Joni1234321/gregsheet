@@ -161,7 +161,6 @@ public final class ClientRenderTooltips {
                     || Reroute.renderRerouteTooltip(graphics, font, screen, widget, graph, mouseX, mouseY)
                     || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredInputPortIndex(cx, cy), true, mouseX, mouseY)
                     || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredOutputPortIndex(cx, cy), false, mouseX, mouseY)
-                    || BoundaryPin.renderBoundaryPinTooltip(graphics, font, screen, widget, graph, mouseX, mouseY)
                     || renderMachineIconTooltip(screen, graphics, font, widget, cx, cy, mouseX, mouseY)
                     || NodeControls.renderCountBoxTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
                     || NodeControls.renderCircuitBadgeTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
@@ -298,54 +297,6 @@ public final class ClientRenderTooltips {
                 return String.valueOf((long) weight);
             }
             return String.format(Locale.ROOT, "%.2f", weight).replaceAll("\\.?0+$", "");
-        }
-    }
-
-    public static final class BoundaryPin {
-
-        private BoundaryPin() {}
-
-        static boolean renderBoundaryPinTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, CoreModelGraph graph, int mouseX, int mouseY) {
-            if (!(widget.node instanceof CoreModelTypes.Ports.BoundaryPin pin)) {
-                return false;
-            }
-
-            boolean isInput = pin.getDirection() == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
-            CoreModelRecipe.Stack bound = pin.getBoundIngredient();
-            if (bound == null) {
-                List<CoreModelRecipe.Stack> stacks = isInput ? pin.outputs : pin.inputs;
-                bound = !stacks.isEmpty() ? stacks.get(0) : null;
-            }
-
-            String supply = tr("gui.gtcalcboard.tooltip.supply");
-            String demand = tr("gui.gtcalcboard.tooltip.demand");
-            Tip tip = new Tip().line(pin.getPinLabel().isEmpty() ? pin.name : pin.getPinLabel())
-                    .line(isInput ? Theme.INPUT : Theme.OUTPUT, tr(isInput ? "gui.gtcalcboard.boundary_pin.input" : "gui.gtcalcboard.boundary_pin.output"));
-
-            if (bound != null) {
-                tip.line(Theme.TEXT, bound.getDisplayName());
-                tip.value(isInput ? supply : demand, (isInput ? "+" : "-") + ClientGuiFormat.formatRate(bound.amount, bound));
-
-                if (graph != null) {
-                    CoreSolver.PortFlowStats stats = isInput ? graph.getOutputPortStats(pin, 0) : graph.getInputPortStats(pin, 0);
-                    if (stats == null || !stats.isConnected()) {
-                        tip.hint(tr(isInput ? "gui.gtcalcboard.tooltip.unconnected_final" : "gui.gtcalcboard.tooltip.unconnected_raw"));
-                    } else {
-                        tip.value(isInput ? demand : supply, stats.isBalanced() ? Theme.POWER : Theme.TEXT, ClientGuiFormat.formatRate(stats.connectedRate(), bound),
-                                stats.isBalanced() ? " (100%)" : " (" + percent(stats.getPercent()) + ")");
-                        tip.hint(tr(isInput ? "gui.gtcalcboard.tooltip.connected_consumers" : "gui.gtcalcboard.tooltip.connected_producers",
-                                String.valueOf(stats.connectionCount())));
-                    }
-                }
-            }
-
-            tip.hint(tr("gui.gtcalcboard.boundary_pin.rename_hint"));
-            tip.keys("Drag", tr("gui.gtcalcboard.tooltip.drag_connect"));
-            if (CoreStorage.getInstance().isShowDebugInfo()) {
-                tip.debug("Pin ID", pin.id).debug("Direction", pin.getDirection());
-                if (bound != null && bound.id != null) tip.debug("Bound ID", bound.id);
-            }
-            return show(graphics, font, screen, tip, mouseX, mouseY);
         }
     }
 

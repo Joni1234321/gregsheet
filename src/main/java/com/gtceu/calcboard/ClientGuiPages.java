@@ -746,8 +746,6 @@ public final class ClientGuiPages {
         private record Tab(int index, String name, boolean ae2, CoreModelTypes.Voltage tier, boolean active, int x, int w) {}
 
         private final ClientGuiScreen screen;
-        private int addPinsButtonX = 0;
-        private int addPinsButtonWidth = 0;
 
         private int editingPageIndex = -1;
         public EditBox renameBox = null;
@@ -1210,29 +1208,11 @@ public final class ClientGuiPages {
             String modName = activePage.name;
             graphics.drawString(font, modName, curX, tabY + 5, ClientGui.Theme.TEXT, false);
 
-            String label = Component.translatable("gui.gtcalcboard.menu.add_module_pins").getString();
-            int x = curX + font.width(modName) + 10;
-            addPinsButtonX = x;
-            addPinsButtonWidth = font.width(label) + 10;
-            boolean hover = isAddPinsButtonHovered(mouseX, mouseY, tabY);
-            graphics.fill(x, tabY, x + addPinsButtonWidth, tabY + TAB_HEIGHT, hover ? ClientGui.Theme.CARD_LINE : ClientGui.Theme.CARD);
-            graphics.renderOutline(x, tabY, addPinsButtonWidth, TAB_HEIGHT, ClientGui.Theme.POWER);
-            graphics.drawString(font, label, x + 5, tabY + 5, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.POWER, false);
-
             graphics.pose().popPose();
-        }
-
-        private boolean isAddPinsButtonHovered(double mouseX, double mouseY, int y) {
-            return addPinsButtonWidth > 0 && hit(mouseX, mouseY, addPinsButtonX, y, addPinsButtonWidth, TAB_HEIGHT);
         }
 
         private boolean handleBreadcrumbClick(CoreStoragePages.Page activePage, double mouseX, double mouseY, int button, int tabY) {
             if (button != 0) return false;
-            if (isAddPinsButtonHovered(mouseX, mouseY, tabY)) {
-                screen.actionHandler.addMissingModulePins();
-                click();
-                return true;
-            }
             // The back link and the parent's name both go back to the parent page.
             Font font = Minecraft.getInstance().font;
             int backX = screen.getDynamicLeftMargin();

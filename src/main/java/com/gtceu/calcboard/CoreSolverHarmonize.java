@@ -65,7 +65,7 @@ public final class CoreSolverHarmonize {
 
     public static double calculateConsumerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
         if (graph == null || producer == null || consumer == null) return 1.0;
-        if (consumer.isJunction() || consumer.isBoundaryPin()) return 1.0;
+        if (consumer.isJunction()) return 1.0;
         if (outPortIdx < 0 || outPortIdx >= producer.outputs.size() || inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 1.0;
 
         double producedRate;
@@ -90,7 +90,7 @@ public final class CoreSolverHarmonize {
 
     public static double calculateProducerMatchCount(CoreModelGraph graph, CoreModelNode producer, int outPortIdx, CoreModelNode consumer, int inPortIdx) {
         if (graph == null || producer == null || consumer == null) return 1.0;
-        if (producer.isJunction() || producer.isBoundaryPin()) return 1.0;
+        if (producer.isJunction()) return 1.0;
         if (outPortIdx < 0 || outPortIdx >= producer.outputs.size() || inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 1.0;
 
         double totalDemand;

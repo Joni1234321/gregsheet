@@ -93,10 +93,6 @@ public final class CoreLayout {
             x = nx;
             y = ny;
         }
-
-        boolean isInputPin() { return false; }
-
-        boolean isOutputPin() { return false; }
     }
 
     private static final class NodeItem extends Item {
@@ -109,10 +105,6 @@ public final class CoreLayout {
         }
 
         @Override void shift(double dx, double dy) { node.setPos(node.posX + dx, node.posY + dy); }
-
-        @Override boolean isInputPin() { return node.isBoundaryPin() && node.inputs.isEmpty(); }
-
-        @Override boolean isOutputPin() { return node.isBoundaryPin() && node.outputs.isEmpty(); }
     }
 
     private static final class NoteItem extends Item {
@@ -436,17 +428,13 @@ public final class CoreLayout {
             // Pull starting machines up next to what they feed.
             for (int i = finished.size() - 1; i >= 0; i--) {
                 int v = finished.get(i);
-                if (backward.containsKey(v) || items.get(v).isInputPin()) continue;
+                if (backward.containsKey(v)) continue;
                 int c = Integer.MAX_VALUE;
                 for (int s : forward.getOrDefault(v, Set.of())) c = Math.min(c, column.get(s) - 1);
                 if (c != Integer.MAX_VALUE) column.put(v, Math.max(0, c));
             }
-            int last = column.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-            for (int v : group) {
-                if (items.get(v).isInputPin()) column.put(v, 0);
-                else if (items.get(v).isOutputPin()) column.put(v, last);
-            }
 
+            int last = column.values().stream().mapToInt(Integer::intValue).max().orElse(0);
             List<List<Integer>> columns = new ArrayList<>();
             for (int c = 0; c <= last; c++) columns.add(new ArrayList<>());
             for (int v : group) columns.get(column.get(v)).add(v);

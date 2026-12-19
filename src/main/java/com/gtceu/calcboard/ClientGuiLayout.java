@@ -14,13 +14,10 @@ public final class ClientGuiLayout {
         if (node.isJunction()) {
             return computeRerouteLayout(node, targetBatchEditing);
         }
-        if (node.isBoundaryPin()) {
-            return computeBoundaryPinLayout((CoreModelTypes.Ports.BoundaryPin) node);
-        }
         return computeStandardLayout(node, fontCountBoxW);
     }
 
-    /** The single pin on the left or right edge of a 32x32 reroute or boundary pin. */
+    /** The single slot on the left or right edge of a 32x32 junction. */
     private static List<PortBounds> sidePort(boolean input, int x, int y, boolean onRight) {
         RectBounds box = new RectBounds(onRight ? x + 22 : x - 4, y + 6, 14, 20);
         return List.of(new PortBounds(0, input, box, box, onRight ? x + 32 : x, y + 16));
@@ -34,22 +31,6 @@ public final class ClientGuiLayout {
         b.contentStartY = y;
         b.autoHeight = size;
         b.cardHeight = size;
-        return b;
-    }
-
-    private static Bounds computeBoundaryPinLayout(CoreModelTypes.Ports.BoundaryPin pin) {
-        int x = (int) pin.posX;
-        int y = (int) pin.posY;
-        Bounds b = smallSquare(x, y, 32);
-        boolean portOnRight;
-        if (pin.getDirection() == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT) {
-            portOnRight = !pin.isFlipped;
-            b.outputPorts = sidePort(false, x, y, portOnRight);
-        } else {
-            portOnRight = pin.isFlipped;
-            b.inputPorts = sidePort(true, x, y, portOnRight);
-        }
-        b.closeBtnBounds = new RectBounds(portOnRight ? x + 2 : x + 21, y + 2, 9, 9);
         return b;
     }
 

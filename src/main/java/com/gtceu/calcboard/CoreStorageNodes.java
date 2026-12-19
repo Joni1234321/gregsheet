@@ -76,6 +76,7 @@ public final class CoreStorageNodes {
         if (recipeTier == null) recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) baseEUt);
 
         CoreModelNode node = createNode(id, name, baseDuration, baseEUt, recipeTier, tag);
+        if (node == null) return null;
 
         if (tag.contains("hasCustomName")) node.hasCustomName = tag.getBoolean("hasCustomName");
         if (tag.contains("properties", Tag.TAG_COMPOUND)) {
@@ -127,6 +128,8 @@ public final class CoreStorageNodes {
 
     private static CoreModelNode createNode(String id, String name, double baseDuration, double baseEUt, CoreModelTypes.Voltage recipeTier, CompoundTag tag) {
         CoreModelRoles.Type type = null;
+        // Modules used to have pin cards on their page; their slots are worked out now, so old pins are dropped.
+        if (tag.contains("pinType") || "BOUNDARY_PIN".equals(tag.getString("roleType"))) return null;
         if (tag.contains("roleType")) {
             try {
                 type = CoreModelRoles.Type.valueOf(tag.getString("roleType"));
@@ -135,9 +138,7 @@ public final class CoreStorageNodes {
         CompoundTag roleData = type != null && tag.contains("roleData", Tag.TAG_COMPOUND) ? tag.getCompound("roleData") : null;
         if (type == null) {
             // Saves from before roles mark the node kind with flags.
-            if (tag.contains("pinType")) {
-                type = CoreModelRoles.Type.BOUNDARY_PIN;
-            } else if (tag.getBoolean("isReroute")) {
+            if (tag.getBoolean("isReroute")) {
                 type = CoreModelRoles.Type.JUNCTION;
             } else if (tag.getBoolean("isModule")) {
                 type = CoreModelRoles.Type.MODULE;
@@ -148,7 +149,6 @@ public final class CoreStorageNodes {
             }
         }
         return switch (type) {
-            case BOUNDARY_PIN -> createBoundaryPin(id, name, roleData != null && roleData.contains("pinType") ? roleData : tag);
             case JUNCTION -> {
                 CoreModelNode node = withRole(new CoreModelNode(id, name, 0.0, 0.0, CoreModelTypes.Voltage.ULV), new CoreModelRoles.Junction(), tag, roleData);
                 node.setCardWidth(32);
@@ -166,16 +166,6 @@ public final class CoreStorageNodes {
         if (roleData != null) role.deserializeRoleNBT(roleData);
         node.setRole(role);
         return node;
-    }
-
-    private static CoreModelNode createBoundaryPin(String id, String name, CompoundTag tag) {
-        boolean output = "OUTPUT".equalsIgnoreCase(tag.getString("pinType"));
-        String label = tag.getString("pinLabel");
-        if (label.isEmpty()) label = !name.isEmpty() ? name : output ? "Output Pin" : "Input Pin";
-        CoreModelRecipe.Stack bound = tag.contains("boundIngredient") ? CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient")) : null;
-        CoreModelTypes.Ports.BoundaryPin pin = output ? new CoreModelTypes.Ports.ModuleOutput(id, label, bound) : new CoreModelTypes.Ports.ModuleInput(id, label, bound);
-        pin.setTargetPortIndex(tag.getInt("targetPortIndex"));
-        return pin;
     }
 
     private static void readStacks(CompoundTag tag, String key, List<CoreModelRecipe.Stack> into) {
@@ -312,6 +302,7 @@ public final class CoreStorageNodes {
 
             for (int i = 0; i < nodeList.size(); i++) {
                 CoreModelNode origNode = CoreModelNode.deserializeNBT(nodeList.getCompound(i));
+                if (origNode == null) continue;
                 String newId = UUID.randomUUID().toString();
                 CoreModelNode newNode = origNode.copy(newId);
                 newNode.setPos(origNode.posX + offsetX, origNode.posY + offsetY);

@@ -48,10 +48,6 @@ public class ClientRenderCard {
             renderRerouteNode(widget, graphics, font, x, y, mouseX, mouseY);
             return;
         }
-        if (node.isBoundaryPin()) {
-            renderBoundaryPinNode(widget, graphics, font, node, x, y, mouseX, mouseY);
-            return;
-        }
 
         boolean exporting = ClientRender.ExportScope.isActive();
         boolean isModalOpen = Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.dialogManager.isAnyModalOpen();
@@ -539,96 +535,6 @@ public class ClientRenderCard {
             hasOutgoing |= edge.fromNodeId().equals(node.id);
         }
         return !hasIncoming && hasOutgoing;
-    }
-
-    /** A module's input or output pin: IN/OUT tag, ingredient, rate, one slot dot, and a remove button on hover. */
-    private static void renderBoundaryPinNode(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode pin, int x, int y, int mouseX, int mouseY) {
-        boolean isSelected = isNodeSelected(pin);
-        boolean isHovered = widget.isPointInside(mouseX, mouseY);
-        boolean isInput = pin.asBoundaryPin().direction == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
-        boolean isFlipped = pin.isFlipped;
-        int color = isInput ? Theme.INPUT : Theme.OUTPUT;
-
-        graphics.fill(x + 2, y + 2, x + 30, y + 30, isHovered ? Theme.ROW_HOVER : Theme.CARD);
-        graphics.renderOutline(x + 2, y + 2, 28, 28, isSelected ? Theme.SELECTED : color);
-        if (isSelected) {
-            graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(Theme.SELECTED, 0x88));
-        }
-
-        String dirText = isInput ? "IN" : "OUT";
-        int dirBadgeW = font.width(dirText) + 6;
-        int dirBadgeX = x + 16 - dirBadgeW / 2;
-        int dirBadgeY = y - 8;
-        graphics.fill(dirBadgeX, dirBadgeY, dirBadgeX + dirBadgeW, dirBadgeY + 9, Theme.BAR);
-        graphics.renderOutline(dirBadgeX, dirBadgeY, dirBadgeW, 9, color);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 200);
-        graphics.drawString(font, dirText, dirBadgeX + 3, dirBadgeY + 1, color, false);
-        graphics.pose().popPose();
-
-        CoreModelRecipe.Stack stack = pin.asBoundaryPin().boundIngredient;
-        if (stack == null) {
-            List<CoreModelRecipe.Stack> stacks = isInput ? pin.outputs : pin.inputs;
-            stack = !stacks.isEmpty() ? stacks.get(0) : null;
-        }
-        if (stack != null) {
-            ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8);
-        } else {
-            graphics.drawString(font, isInput ? "»" : "«", x + 13, y + 12, color, false);
-        }
-
-        // Rate: what flows through the wire, else the pin's own amount.
-        CoreModelGraph graph = graphOf(widget);
-        CoreSolver.PortFlowStats stats = graph != null ? (isInput ? graph.getOutputPortStats(pin, 0) : graph.getInputPortStats(pin, 0)) : null;
-        double rate = (stats != null && stats.isConnected() && stats.connectedRate() > 0.0001)
-                ? stats.connectedRate()
-                : (stack != null ? stack.amount : 0.0);
-        String rateStr = (isInput ? "+" : "-") + ClientGuiFormat.formatRate(rate, stack);
-        int rateTextW = font.width(rateStr);
-        int rateBadgeW = Math.max(26, rateTextW + 6);
-        int rateBadgeX = x + 16 - rateBadgeW / 2;
-        int rateBadgeY = y + 31;
-        graphics.fill(rateBadgeX, rateBadgeY, rateBadgeX + rateBadgeW, rateBadgeY + 9, Theme.BAR);
-        graphics.renderOutline(rateBadgeX, rateBadgeY, rateBadgeW, 9, Theme.CARD_LINE);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 200);
-        graphics.drawString(font, rateStr, rateBadgeX + (rateBadgeW - rateTextW) / 2, rateBadgeY + 1,
-                (stats != null && stats.isConnected() && stats.isBalanced()) ? Theme.POWER : color, false);
-        graphics.pose().popPose();
-
-        // An input pin feeds the module, so its slot is an output.
-        if (isInput) {
-            renderSmallDot(graphics, isFlipped ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0);
-        } else {
-            renderSmallDot(graphics, isFlipped ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
-        }
-
-        if (isHovered) {
-            int closeX = (isInput != isFlipped) ? x + 2 : x + 21;
-            int closeY = y + 2;
-            boolean closeHover = widget.getLayoutBounds().closeBtnBounds.contains(mouseX, mouseY);
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 250);
-            graphics.fill(closeX, closeY, closeX + 9, closeY + 9, closeHover ? Theme.ROW_HOVER : Theme.BAR);
-            graphics.renderOutline(closeX, closeY, 9, 9, closeHover ? Theme.PROBLEM : Theme.SLOT_LINE);
-            graphics.pose().scale(0.7f, 0.7f, 1.0f);
-            graphics.drawString(font, "✕", (int) ((closeX + 2) / 0.7f), (int) ((closeY + 1) / 0.7f), closeHover ? Theme.PROBLEM : Theme.MUTED, false);
-            graphics.pose().popPose();
-        }
-
-        ClientGuiEditors.Name nameEditor = widget.nameEditor;
-        if (nameEditor != null && nameEditor.editor.isEditing) {
-            String editTxt = nameEditor.getDisplayText();
-            int editW = Math.max(48, font.width(editTxt) + 8);
-            int editX = x + 16 - editW / 2;
-            int editY = y - 24;
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 300);
-            graphics.fill(editX, editY, editX + editW, editY + 14, Theme.BAR);
-            graphics.renderOutline(editX, editY, editW, 14, Theme.SELECTED);
-            graphics.drawString(font, editTxt, editX + 4, editY + 3, Theme.TEXT, false);
-            graphics.pose().popPose();
-        }
     }
 
     /** What the card shows that takes work to find: its title, and each slot's dot colour and tag. Rebuilt when marked dirty. */

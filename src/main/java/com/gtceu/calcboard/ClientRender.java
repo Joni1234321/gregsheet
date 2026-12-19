@@ -795,7 +795,7 @@ public final class ClientRender {
                         ? new PortAnchor(widget.portX(true, portIndex), widget.portY(true, portIndex), dir)
                         : new PortAnchor(widget.portX(false, portIndex), widget.portY(false, portIndex), dir);
             }
-            if (node.isJunction() || node.isBoundaryPin()) {
+            if (node.isJunction()) {
                 return new PortAnchor((float) (node.posX + (dir > 0 ? 32 : 0)), (float) (node.posY + 16.0), dir);
             }
             float x = isInput ? (float) node.posX : (float) (node.posX + node.getCardWidth());

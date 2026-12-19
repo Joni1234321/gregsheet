@@ -546,65 +546,6 @@ public final class CoreModelTypes {
     public static final class Ports {
         private Ports() {}
 
-        /** A module's boundary pin node; its pin role is fixed-size (32x32) and always operational. */
-        public abstract static class BoundaryPin extends CoreModelNode {
-
-            public enum PinDirection {
-                INPUT,
-                OUTPUT
-            }
-
-            BoundaryPin(String id, String name, PinDirection direction, CoreModelRecipe.Stack ingredient) {
-                super(id, name, 20.0, 0.0, CoreModelTypes.Voltage.LV);
-                setRole(new CoreModelRoles.BoundaryPin(direction, name, 0, ingredient));
-            }
-
-            public PinDirection getDirection() {
-                return asBoundaryPin().direction;
-            }
-
-            @Override
-            public void setName(String name) {
-                super.setName(name);
-                if (!Objects.equals(asBoundaryPin().pinLabel, name)) {
-                    asBoundaryPin().setPinLabel(name != null ? name : "");
-                }
-            }
-
-            public String getPinLabel() {
-                return asBoundaryPin().pinLabel;
-            }
-
-            public CoreModelRecipe.Stack getBoundIngredient() {
-                return asBoundaryPin().boundIngredient;
-            }
-
-            public void setTargetPortIndex(int targetPortIndex) {
-                asBoundaryPin().setTargetPortIndex(targetPortIndex);
-            }
-
-            @Override
-            public boolean isBoundaryPin() {
-                return true;
-            }
-        }
-
-        /** Input pin inside a module page: supplies what enters the module to the nodes inside. */
-        public static class ModuleInput extends BoundaryPin {
-            public ModuleInput(String id, String name, CoreModelRecipe.Stack ingredient) {
-                super(id, name != null ? name : "Input Pin", PinDirection.INPUT, ingredient);
-                if (ingredient != null) addOutput(ingredient.copy());
-            }
-        }
-
-        /** Output pin inside a module page: collects what the module hands to the parent page. */
-        public static class ModuleOutput extends BoundaryPin {
-            public ModuleOutput(String id, String name, CoreModelRecipe.Stack ingredient) {
-                super(id, name != null ? name : "Output Pin", PinDirection.OUTPUT, ingredient);
-                if (ingredient != null) addInput(ingredient.copy());
-            }
-        }
-
         /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */
         public record Projected(CoreModelRecipe.Stack stack, Role role, int coreIndex, String sourceAddonId) {
             public Projected {

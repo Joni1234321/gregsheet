@@ -753,10 +753,6 @@ public final class CoreHistoryCommands {
             void restore(CoreModelNode node);
 
             static NodeState of(CoreModelNode node) {
-                if (node.isBoundaryPin()) {
-                    return new PinState(node.getRawName(), copyOf(node.asBoundaryPin().boundIngredient),
-                            copyEach(node.inputs, CoreModelRecipe.Stack::copy), copyEach(node.outputs, CoreModelRecipe.Stack::copy));
-                }
                 if (node.isJunction()) {
                     return new JunctionState(node.getRawName(), copyOf(node.getRerouteIngredient()), node.getTargetBatchAmount());
                 }
@@ -787,17 +783,6 @@ public final class CoreHistoryCommands {
             }
         }
 
-        private record PinState(String name, CoreModelRecipe.Stack ingredient, List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs)
-                implements NodeState {
-            @Override
-            public void restore(CoreModelNode node) {
-                node.asBoundaryPin().setBoundIngredient(ingredient);
-                setPorts(node.inputs, inputs);
-                setPorts(node.outputs, outputs);
-                node.setBaseSpecOnly(null);
-                node.setName(name);
-            }
-        }
 
         public SwapOre {
             before = new LinkedHashMap<>(before);
