@@ -128,6 +128,7 @@ public class CanvasContextMenuManagerTest {
                 "gui.gtcalcboard.menu.auto_connect",
                 "gui.gtcalcboard.menu.auto_ratio",
                 null,
+                "gui.gtcalcboard.arrange",
                 "gui.gtcalcboard.menu.fit_view",
                 "gui.gtcalcboard.menu.page_settings"), labelKeys(menuManager));
 

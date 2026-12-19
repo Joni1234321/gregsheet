@@ -1014,6 +1014,23 @@ public final class ApiHistoryCommands {
         }
     }
 
+    /** Arrange, as one undo step: every position and box size before and after. */
+    public static class ArrangeBoard implements ApiHistory.Command {
+        private final ApiLayout.Positions before;
+        private final ApiLayout.Positions after;
+
+        public ArrangeBoard(ApiLayout.Positions before, ApiLayout.Positions after) {
+            this.before = before;
+            this.after = after;
+        }
+
+        @Override public void undo(ApiModelGraph graph) { before.restore(graph); }
+
+        @Override public void redo(ApiModelGraph graph) { after.restore(graph); }
+
+        @Override public String getDescription() { return "Arrange"; }
+    }
+
     /**
      * Vector translation command for moving nodes, sticky notes, and frames by (dx, dy).
      */

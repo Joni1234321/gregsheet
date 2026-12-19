@@ -1072,6 +1072,8 @@
   "gui.gtcalcboard.color.crimson": "Багровый",
   "gui.gtcalcboard.color.white": "Серебристо-белый",
   "gui.gtcalcboard.fit_view": "По экрану",
+  "gui.gtcalcboard.arrange": "Упорядочить",
+  "gui.gtcalcboard.tooltip.btn_arrange": "Аккуратно расставить страницу по проводам. Отмена вернёт всё назад",
   "gui.gtcalcboard.toast.fit_view": "Вид центрирован по содержимому",
   "gui.gtcalcboard.toast.fit_view_empty": "Холст пуст, вид сброшен в центр",
   "gui.gtcalcboard.hotkey_hud.fit_view": "По экрану",

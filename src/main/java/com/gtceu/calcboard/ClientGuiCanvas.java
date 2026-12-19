@@ -94,6 +94,9 @@ public final class ClientGuiCanvas {
                 if (screen != null && screen.getToolbarWidget() != null) screen.getToolbarWidget().performDefaultAutoRatio();
             }));
             this.items.add(ContextMenuItem.separator());
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.arrange", "▤", null, () -> {
+                if (screen != null) screen.arrangeBoard();
+            }));
             this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.fit_view", "⌖", "Home", () -> {
                 if (screen != null) screen.fitToView();
             }));

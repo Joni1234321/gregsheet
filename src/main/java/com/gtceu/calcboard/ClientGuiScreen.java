@@ -597,6 +597,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     public void undo() { actionHandler.undo(); }
     public void redo() { actionHandler.redo(); }
     public void fitToView() { actionHandler.fitToView(); }
+    @Override
+    public void arrangeBoard() { actionHandler.arrangeBoard(); }
 
     private boolean pngCaptureRequested;
 

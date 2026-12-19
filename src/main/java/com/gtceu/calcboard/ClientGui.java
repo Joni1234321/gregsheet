@@ -95,6 +95,8 @@ public final class ClientGui {
 
         void fitToView();
 
+        default void arrangeBoard() {}
+
         void copyFlowAsPng();
 
         default void openWebDashboard() {}

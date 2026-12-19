@@ -1066,6 +1066,8 @@
   "gui.gtcalcboard.color.crimson": "Crimson",
   "gui.gtcalcboard.color.white": "Silver White",
   "gui.gtcalcboard.fit_view": "Fit View",
+  "gui.gtcalcboard.arrange": "Arrange",
+  "gui.gtcalcboard.tooltip.btn_arrange": "Lay the page out neatly along its wires. Undo puts everything back",
   "gui.gtcalcboard.toast.fit_view": "Centered view on content",
   "gui.gtcalcboard.toast.fit_view_empty": "Canvas is empty, view reset to center",
   "gui.gtcalcboard.hotkey_hud.fit_view": "Fit View",

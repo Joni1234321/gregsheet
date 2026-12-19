@@ -1072,6 +1072,8 @@
   "gui.gtcalcboard.color.crimson": "深红色",
   "gui.gtcalcboard.color.white": "银白色",
   "gui.gtcalcboard.fit_view": "适应视图",
+  "gui.gtcalcboard.arrange": "整理布局",
+  "gui.gtcalcboard.tooltip.btn_arrange": "沿连线整齐排列本页。撤销可全部还原",
   "gui.gtcalcboard.toast.fit_view": "已将视图居中到内容",
   "gui.gtcalcboard.toast.fit_view_empty": "画布为空，视图已重置到中心",
   "gui.gtcalcboard.hotkey_hud.fit_view": "适应视图",

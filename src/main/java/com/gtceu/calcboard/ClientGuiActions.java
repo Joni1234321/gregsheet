@@ -615,6 +615,21 @@ public class ClientGuiActions {
         }
     }
 
+    /** Lays the page out along its wires, then fits it on screen. One undo puts it back. */
+    public void arrangeBoard() {
+        ApiModelGraph graph = screen.getGraph();
+        if (graph == null || graph.getNodes().isEmpty()) return;
+        ApiStorage storage = ApiStorage.getInstance();
+        int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
+        screen.recordCommand(ApiLayout.arrange(graph, node -> {
+            ClientGuiNode widget = screen.findWidgetForNode(node);
+            return widget != null && widget.getHeight() > 0 ? new double[]{widget.getWidth(), widget.getHeight()} : ApiLayout.savedSize(node);
+        }, grid));
+        screen.rebuildWidgets();
+        screen.markSummaryDirty();
+        fitToView();
+    }
+
     public void fitToView() {
         ApiModelGraph graph = screen.getGraph();
         if (graph == null) return;
