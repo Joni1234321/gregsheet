@@ -1060,8 +1060,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
             if (screen.getPageTabBar().mouseScrolled(vx, vy, delta)) return true;
             screen.getSummaryOverlay().setRightOffset(screen.getSummaryRightOffset());
             if (screen.getNodeInspectorPanel().mouseScrolled(vx, vy, delta)) return true;
-            if (screen.getSummaryOverlay().mouseScrolled(vx, vy, delta, screen.width, screen.height)) return true;
             if (screen.getToolbarWidget().mouseScrolled(vx, vy, delta)) return true;
+            if (screen.getSummaryOverlay().mouseScrolled(vx, vy, delta, screen.width, screen.height)) return true;
             if (ApiStorage.getInstance().isShowHotkeyHud() && screen.getHotkeyHudWidget().mouseScrolled(vx, vy, delta)) return true;
 
             double canvasMouseX = screen.toCanvasX(vx);

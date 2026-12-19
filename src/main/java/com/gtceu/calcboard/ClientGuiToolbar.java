@@ -18,31 +18,26 @@ public class ClientGuiToolbar {
     private final ClientGui.ScreenContext screen;
     private final ClientGuiActions.Toolbar actionHandler;
 
-    public enum DropdownMenu {
-        NONE, OPTIMIZE, VIEW, IO, HELP
+    /** A button on the bar. Positions are worked out each frame. */
+    private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w) {}
+
+    /** A row in the More menu. A null label draws a dividing line. */
+    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen) {
+        static MenuItem divider() { return new MenuItem(null, null, null, null, false); }
+
+        int height() { return label == null ? 5 : ROW_H; }
     }
 
-    public record DropdownItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen) {
-        public DropdownItem(String label, String shortcut, String tooltipKey, Runnable action) {
-            this(label, shortcut, tooltipKey, action, false);
-        }
-    }
+    private static final int ROW_H = 14;
+    private static final int GAP = 3;
 
-    private DropdownMenu activeDropdown = DropdownMenu.NONE;
-    private int dropdownX = 0;
-    private int dropdownW = 160;
-    private final List<DropdownItem> currentDropdownItems = new ArrayList<>();
-
-    private int pageBtnX, pageBtnW;
-    private int searchBtnX, searchBtnW;
-    private int optimizeBtnX, optimizeBtnW;
-    private int viewBtnX, viewBtnW;
-    private int ioBtnX, ioBtnW;
-    private int guideBtnX, guideBtnW;
-
-    private int undoBtnX, undoBtnW = 18;
-    private int redoBtnX, redoBtnW = 18;
-    private int closeBtnX, closeBtnW = 18;
+    private final List<Button> buttons = new ArrayList<>();
+    private final List<MenuItem> menuItems = new ArrayList<>();
+    private boolean menuOpen = false;
+    private boolean fitInMenu = false;
+    private boolean rateInMenu = false;
+    private int moreBtnX, moreBtnW;
+    private int menuX, menuW, menuH, menuScroll;
     private int tbX, tbY, tbW, tbH = 18;
 
     public ClientGuiToolbar(ClientGui.ScreenContext screen) {
@@ -51,11 +46,11 @@ public class ClientGuiToolbar {
     }
 
     public boolean isOverflowMenuOpen() {
-        return activeDropdown != DropdownMenu.NONE;
+        return menuOpen;
     }
 
     public void closeDropdown() {
-        this.activeDropdown = DropdownMenu.NONE;
+        this.menuOpen = false;
     }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -64,337 +59,237 @@ public class ClientGuiToolbar {
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
 
         Font font = Minecraft.getInstance().font;
-        int width = screen.getScreenWidth();
-
         this.tbX = screen.getDynamicLeftMargin();
         this.tbY = screen.getToolbarY();
-        this.tbW = Math.max(200, width - tbX - 8);
+        this.tbW = Math.max(200, screen.getScreenWidth() - tbX - 8);
 
-        renderBarBackground(graphics, tbX, tbY, tbW, tbH);
-        renderLeftHeaderGroup(graphics, font, mouseX, mouseY);
-        renderRightHeaderGroup(graphics, font, mouseX, mouseY);
-        updateHoverDropdown(mouseX, mouseY);
-        renderActiveDropdownPopup(graphics, font, mouseX, mouseY);
+        graphics.fill(tbX, tbY, tbX + tbW, tbY + tbH, 0xF50F172A);
+        graphics.renderOutline(tbX, tbY, tbW, tbH, 0xFF1E293B);
+        layoutButtons(font);
+        for (Button b : buttons) drawButton(graphics, font, b, mouseX, mouseY);
+        if (menuOpen) renderMenu(graphics, font, mouseX, mouseY);
 
         graphics.pose().popPose();
-    }
-
-    private void renderBarBackground(GuiGraphics graphics, int x, int y, int w, int h) {
-        graphics.fill(x, y, x + w, y + h, 0xF50F172A);
-        graphics.renderOutline(x, y, w, h, 0xFF1E293B);
-    }
-
-    private void renderLeftHeaderGroup(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        int curX = tbX + 2;
-
-        curX = renderPageTitleButton(graphics, font, curX, mouseX, mouseY);
-        curX = renderSeparator(graphics, curX);
-        curX = renderSearchButton(graphics, font, curX, mouseX, mouseY);
-        curX = renderOptimizeButton(graphics, font, curX, mouseX, mouseY);
-        curX = renderViewButton(graphics, font, curX, mouseX, mouseY);
-        curX = renderIoButton(graphics, font, curX, mouseX, mouseY);
-        renderGuideButton(graphics, font, curX, mouseX, mouseY);
     }
 
     private ApiStoragePages.Page getActivePage() {
         return screen != null ? screen.getActiveBoardPage() : ApiStorage.getInstance().getActivePage();
     }
 
-    private int renderPageTitleButton(GuiGraphics graphics, Font font, int x, int mouseX, int mouseY) {
-        ApiStoragePages.Page activePage = getActivePage();
-        String title = (activePage != null && activePage.getName() != null && !activePage.getName().isEmpty())
-                ? activePage.getName() : "Untitled Page";
-        String pageTxt = font.plainSubstrByWidth(title, 120) + " ▼";
-
-        this.pageBtnX = x;
-        this.pageBtnW = font.width(pageTxt) + 10;
-        boolean hovered = isHovered(mouseX, mouseY, pageBtnX, pageBtnW);
-
-        if (hovered) {
-            graphics.fill(pageBtnX, tbY + 1, pageBtnX + pageBtnW, tbY + tbH - 1, 0xFF1E293B);
-            graphics.renderOutline(pageBtnX, tbY + 1, pageBtnW, tbH - 2, 0xFF38BDF8);
-        }
-        graphics.drawString(font, pageTxt, pageBtnX + 5, tbY + 5, hovered ? 0xFFFFFFFF : 0xFFE2E8F0, false);
-
-        return pageBtnX + pageBtnW + 4;
+    private static String text(String key) {
+        return Component.translatable(key).getString();
     }
 
-    private int renderSeparator(GuiGraphics graphics, int x) {
-        graphics.fill(x, tbY + 3, x + 1, tbY + tbH - 3, 0xFF334155);
-        return x + 5;
-    }
+    /** Lays out the bar. On a narrow window the rate unit, then Fit View, move into More. */
+    private void layoutButtons(Font font) {
+        ApiStoragePages.Page page = getActivePage();
+        String title = page != null && page.getName() != null && !page.getName().isEmpty() ? page.getName() : "Untitled Page";
+        String rate = ClientGuiFormat.getActiveTimeUnit().getSuffix();
+        String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
+        int rightStart = tbX + tbW - 70;
 
-    private int renderSearchButton(GuiGraphics graphics, Font font, int x, int mouseX, int mouseY) {
-        String label = "🔍 " + Component.translatable("gui.gtcalcboard.search").getString();
-        this.searchBtnX = x;
-        this.searchBtnW = font.width(label) + 10;
-        boolean hovered = isHovered(mouseX, mouseY, searchBtnX, searchBtnW);
-
-        graphics.fill(searchBtnX, tbY + 1, searchBtnX + searchBtnW, tbY + tbH - 1, hovered ? 0xFF0C4A6E : 0xFF0F172A);
-        graphics.renderOutline(searchBtnX, tbY + 1, searchBtnW, tbH - 2, hovered ? 0xFF38BDF8 : 0xFF1E293B);
-        graphics.drawString(font, label, searchBtnX + 5, tbY + 5, hovered ? 0xFFFFFFFF : 0xFF38BDF8, false);
-
-        return searchBtnX + searchBtnW + 3;
-    }
-
-    private int renderOptimizeButton(GuiGraphics graphics, Font font, int x, int mouseX, int mouseY) {
-        String label = Component.translatable("gui.gtcalcboard.toolbar.group_optimize").getString() + " ▼";
-        this.optimizeBtnX = x;
-        this.optimizeBtnW = font.width(label) + 10;
-        boolean hovered = isHovered(mouseX, mouseY, optimizeBtnX, optimizeBtnW) || activeDropdown == DropdownMenu.OPTIMIZE;
-
-        graphics.fill(optimizeBtnX, tbY + 1, optimizeBtnX + optimizeBtnW, tbY + tbH - 1, hovered ? 0xFF1E293B : 0xFF0F172A);
-        graphics.renderOutline(optimizeBtnX, tbY + 1, optimizeBtnW, tbH - 2, hovered ? 0xFF38BDF8 : 0xFF1E293B);
-        graphics.drawString(font, label, optimizeBtnX + 5, tbY + 5, hovered ? 0xFFFFFFFF : 0xFFCBD5E1, false);
-
-        return optimizeBtnX + optimizeBtnW + 3;
-    }
-
-    private int renderViewButton(GuiGraphics graphics, Font font, int x, int mouseX, int mouseY) {
-        String label = Component.translatable("gui.gtcalcboard.toolbar.group_view").getString() + " ▼";
-        this.viewBtnX = x;
-        this.viewBtnW = font.width(label) + 10;
-        boolean hovered = isHovered(mouseX, mouseY, viewBtnX, viewBtnW) || activeDropdown == DropdownMenu.VIEW;
-
-        graphics.fill(viewBtnX, tbY + 1, viewBtnX + viewBtnW, tbY + tbH - 1, hovered ? 0xFF1E293B : 0xFF0F172A);
-        graphics.renderOutline(viewBtnX, tbY + 1, viewBtnW, tbH - 2, hovered ? 0xFF38BDF8 : 0xFF1E293B);
-        graphics.drawString(font, label, viewBtnX + 5, tbY + 5, hovered ? 0xFFFFFFFF : 0xFFCBD5E1, false);
-
-        return viewBtnX + viewBtnW + 3;
-    }
-
-    private int renderIoButton(GuiGraphics graphics, Font font, int x, int mouseX, int mouseY) {
-        String label = Component.translatable("gui.gtcalcboard.toolbar.group_share").getString() + " ▼";
-        this.ioBtnX = x;
-        this.ioBtnW = font.width(label) + 10;
-        boolean hovered = isHovered(mouseX, mouseY, ioBtnX, ioBtnW) || activeDropdown == DropdownMenu.IO;
-
-        graphics.fill(ioBtnX, tbY + 1, ioBtnX + ioBtnW, tbY + tbH - 1, hovered ? 0xFF1E293B : 0xFF0F172A);
-        graphics.renderOutline(ioBtnX, tbY + 1, ioBtnW, tbH - 2, hovered ? 0xFF38BDF8 : 0xFF1E293B);
-        graphics.drawString(font, label, ioBtnX + 5, tbY + 5, hovered ? 0xFFFFFFFF : 0xFFCBD5E1, false);
-
-        return ioBtnX + ioBtnW + 3;
-    }
-
-    private void renderGuideButton(GuiGraphics graphics, Font font, int x, int mouseX, int mouseY) {
-        String label = "? " + Component.translatable("gui.gtcalcboard.guide_btn").getString() + " ▼";
-        this.guideBtnX = x;
-        this.guideBtnW = font.width(label) + 10;
-        boolean hovered = isHovered(mouseX, mouseY, guideBtnX, guideBtnW) || activeDropdown == DropdownMenu.HELP;
-
-        graphics.fill(guideBtnX, tbY + 1, guideBtnX + guideBtnW, tbY + tbH - 1, hovered ? 0xFF1E293B : 0xFF0F172A);
-        graphics.renderOutline(guideBtnX, tbY + 1, guideBtnW, tbH - 2, hovered ? 0xFF38BDF8 : 0xFF1E293B);
-        graphics.drawString(font, label, guideBtnX + 5, tbY + 5, hovered ? 0xFFFFFFFF : 0xFFCBD5E1, false);
-    }
-
-    private void renderRightHeaderGroup(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        int rightEdge = tbX + tbW - 2;
-
-        this.closeBtnX = rightEdge - 18;
-        this.closeBtnW = 18;
-        boolean closeHover = isHovered(mouseX, mouseY, closeBtnX, closeBtnW);
-        graphics.fill(closeBtnX, tbY + 1, closeBtnX + closeBtnW, tbY + tbH - 1, closeHover ? 0xFF7F1D1D : 0xFF1E293B);
-        graphics.renderOutline(closeBtnX, tbY + 1, closeBtnW, tbH - 2, closeHover ? 0xFFEF4444 : 0xFF334155);
-        graphics.drawCenteredString(font, "✕", closeBtnX + closeBtnW / 2, tbY + 5, closeHover ? 0xFFFFFFFF : 0xFF94A3B8);
-
-        int sepX = closeBtnX - 5;
-        graphics.fill(sepX, tbY + 3, sepX + 1, tbY + tbH - 3, 0xFF334155);
-
-        this.redoBtnX = sepX - 20;
-        this.redoBtnW = 18;
-        boolean redoHover = isHovered(mouseX, mouseY, redoBtnX, redoBtnW);
-        graphics.fill(redoBtnX, tbY + 1, redoBtnX + redoBtnW, tbY + tbH - 1, redoHover ? 0xFF334155 : 0xFF1E293B);
-        graphics.renderOutline(redoBtnX, tbY + 1, redoBtnW, tbH - 2, redoHover ? 0xFF38BDF8 : 0xFF334155);
-        graphics.drawCenteredString(font, "↷", redoBtnX + redoBtnW / 2, tbY + 5, redoHover ? 0xFFFFFFFF : 0xFF94A3B8);
-
-        this.undoBtnX = redoBtnX - 20;
-        this.undoBtnW = 18;
-        boolean undoHover = isHovered(mouseX, mouseY, undoBtnX, undoBtnW);
-        graphics.fill(undoBtnX, tbY + 1, undoBtnX + undoBtnW, tbY + tbH - 1, undoHover ? 0xFF334155 : 0xFF1E293B);
-        graphics.renderOutline(undoBtnX, tbY + 1, undoBtnW, tbH - 2, undoHover ? 0xFF38BDF8 : 0xFF334155);
-        graphics.drawCenteredString(font, "↶", undoBtnX + undoBtnW / 2, tbY + 5, undoHover ? 0xFFFFFFFF : 0xFF94A3B8);
-    }
-
-    private void renderActiveDropdownPopup(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        if (activeDropdown == DropdownMenu.NONE || currentDropdownItems.isEmpty()) return;
-
-        buildCurrentDropdownItems();
-        int popupH = currentDropdownItems.size() * 18 + 4;
-        int px = getDropdownX();
-        int py = tbY + tbH + 2;
-
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 420.0f);
-
-        graphics.fill(px, py, px + dropdownW, py + popupH, 0xF80F172A);
-        graphics.renderOutline(px, py, dropdownW, popupH, 0xFF334155);
-
-        for (int i = 0; i < currentDropdownItems.size(); i++) {
-            DropdownItem it = currentDropdownItems.get(i);
-            int rowY = py + 2 + i * 18;
-            boolean hovered = mouseX >= px + 2 && mouseX <= px + dropdownW - 2 && mouseY >= rowY && mouseY <= rowY + 18;
-
-            if (hovered) {
-                graphics.fill(px + 2, rowY, px + dropdownW - 2, rowY + 18, 0xFF1E293B);
-            }
-            graphics.drawString(font, it.label(), px + 6, rowY + 5, hovered ? 0xFFFFFFFF : 0xFFCBD5E1, false);
-
-            if (it.shortcut() != null) {
-                int scW = font.width(it.shortcut());
-                graphics.drawString(font, it.shortcut(), px + dropdownW - scW - 6, rowY + 5, 0xFF64748B, false);
-            }
+        for (int hide = 0; hide <= 2; hide++) {
+            buttons.clear();
+            rateInMenu = hide >= 1;
+            fitInMenu = hide >= 2;
+            int x = tbX + 2;
+            x = add(font, x, font.plainSubstrByWidth(title, 120) + " ▼", "gui.gtcalcboard.tooltip.btn_switch_page", 0xFFE2E8F0, screen::openQuickPageSwitcher) + 2;
+            x = add(font, x, "🔍 " + text("gui.gtcalcboard.search"), "gui.gtcalcboard.tooltip.btn_search_recipes", 0xFF38BDF8, this::openSearch);
+            x = add(font, x, "▤ " + text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", 0xFFCBD5E1, screen::arrangeBoard);
+            x = add(font, x, "⚖ " + text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", 0xFFCBD5E1, this::performDefaultAutoRatio);
+            if (!fitInMenu) x = add(font, x, "⌖ " + text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", 0xFFCBD5E1, screen::fitToView);
+            if (!rateInMenu) x = add(font, x, rate, "gui.gtcalcboard.tooltip.btn_time_unit", 0xFFFDE68A, this::cycleTimeUnit);
+            moreBtnX = x;
+            x = add(font, x, more, "gui.gtcalcboard.toolbar.more_tooltip", menuOpen ? 0xFFFFFFFF : 0xFFCBD5E1, this::toggleMenu);
+            moreBtnW = x - GAP - moreBtnX;
+            if (x <= rightStart) break;
         }
 
-        graphics.pose().popPose();
+        int x = rightStart + 6;
+        x = add(font, x, "↶", "gui.gtcalcboard.tooltip.btn_undo", 0xFF94A3B8, screen::undo) - GAP + 2;
+        x = add(font, x, "↷", "gui.gtcalcboard.tooltip.btn_redo", 0xFF94A3B8, screen::redo) - GAP + 6;
+        add(font, x, "✕", "gui.gtcalcboard.tooltip.btn_close", 0xFF94A3B8, screen::closeScreen);
     }
 
-    private void buildCurrentDropdownItems() {
-        currentDropdownItems.clear();
-        if (activeDropdown == DropdownMenu.OPTIMIZE) {
-            populateOptimizeDropdown();
-        } else if (activeDropdown == DropdownMenu.VIEW) {
-            populateViewDropdown();
-        } else if (activeDropdown == DropdownMenu.IO) {
-            populateIoDropdown();
-        } else if (activeDropdown == DropdownMenu.HELP) {
-            populateHelpDropdown();
+    private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action) {
+        int w = Math.max(18, font.width(label) + 10);
+        buttons.add(new Button(label, tooltipKey, color, action, x, w));
+        return x + w + GAP;
+    }
+
+    private void drawButton(GuiGraphics graphics, Font font, Button b, int mouseX, int mouseY) {
+        boolean hovered = isHovered(mouseX, mouseY, b.x(), b.w()) || (b.x() == moreBtnX && menuOpen);
+        boolean close = "✕".equals(b.label());
+        graphics.fill(b.x(), tbY + 1, b.x() + b.w(), tbY + tbH - 1, hovered ? (close ? 0xFF7F1D1D : 0xFF1E293B) : 0xFF0F172A);
+        graphics.renderOutline(b.x(), tbY + 1, b.w(), tbH - 2, hovered ? (close ? 0xFFEF4444 : 0xFF38BDF8) : 0xFF1E293B);
+        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, hovered ? 0xFFFFFFFF : b.color());
+    }
+
+    private void openSearch() {
+        if (screen.getSearchDialog() != null) {
+            double[] center = screen.getScreenCenterCanvasPosition();
+            screen.getSearchDialog().openAt(center[0], center[1]);
         }
-        adjustDropdownWidth();
     }
 
-    private void adjustDropdownWidth() {
-        Font font = Minecraft.getInstance().font;
-        int maxW = 160;
-        for (DropdownItem it : currentDropdownItems) {
-            int labelW = font.width(it.label());
-            int scW = (it.shortcut() != null) ? font.width(it.shortcut()) + 16 : 0;
-            maxW = Math.max(maxW, labelW + scW + 20);
+    private void cycleTimeUnit() {
+        var next = ClientGuiFormat.getActiveTimeUnit().next();
+        ClientGuiFormat.setActiveTimeUnit(next);
+        ApiStorage.getInstance().setTimeUnit(next);
+        ApiStorage.getInstance().saveForCurrentContext();
+        screen.markSummaryDirty();
+    }
+
+    private void toggleMenu() {
+        menuOpen = !menuOpen;
+        menuScroll = 0;
+        if (menuOpen) buildMenu();
+    }
+
+    // ---------------------------------------------------------------- the More menu
+
+    private void buildMenu() {
+        menuItems.clear();
+        ApiStorage storage = ApiStorage.getInstance();
+        menuItems.add(new MenuItem("↔ " + text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this::performAutoConnect, false));
+        menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> performAutoRatio(false, true), false));
+        menuItems.add(new MenuItem("▲ " + text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", this::performMaxThroughputOptimization, false));
+        menuItems.add(new MenuItem("⏱ " + text("gui.gtcalcboard.dialog.batch_run.title"), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.openBatchRunCalculator(null, true), false));
+        menuItems.add(MenuItem.divider());
+        if (fitInMenu) {
+            menuItems.add(new MenuItem("⌖ " + text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen::fitToView, false));
         }
-        this.dropdownW = maxW;
-    }
-
-    private void populateOptimizeDropdown() {
-        currentDropdownItems.add(new DropdownItem("↔ " + Component.translatable("gui.gtcalcboard.auto_connect").getString(), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this::performAutoConnect));
-        currentDropdownItems.add(new DropdownItem("⚖ " + Component.translatable("gui.gtcalcboard.auto_ratio").getString(), "Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio", this::performDefaultAutoRatio));
-        currentDropdownItems.add(new DropdownItem("⚡ " + Component.translatable("gui.gtcalcboard.auto_ratio_fractional").getString(), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> performAutoRatio(false, true)));
-        currentDropdownItems.add(new DropdownItem("▲ " + Component.translatable("gui.gtcalcboard.max_flow").getString(), null, "gui.gtcalcboard.tooltip.btn_max_flow", this::performMaxThroughputOptimization));
-        currentDropdownItems.add(new DropdownItem("⏱ " + Component.translatable("gui.gtcalcboard.dialog.batch_run.title").getString(), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.openBatchRunCalculator(null, true)));
-    }
-
-    private void populateViewDropdown() {
-        currentDropdownItems.add(new DropdownItem("⌖ " + Component.translatable("gui.gtcalcboard.fit_view").getString(), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen::fitToView));
-
-        var timeUnit = ClientGuiFormat.getActiveTimeUnit();
-        String timeLabel = "⏱ " + Component.translatable("gui.gtcalcboard.toolbar.time_unit").getString() + ": " + timeUnit.getSuffix();
-        currentDropdownItems.add(new DropdownItem(timeLabel, null, "gui.gtcalcboard.tooltip.btn_time_unit", () -> {
-            var next = timeUnit.next();
-            ClientGuiFormat.setActiveTimeUnit(next);
-            ApiStorage.getInstance().setTimeUnit(next);
-            ApiStorage.getInstance().saveForCurrentContext();
-            screen.markSummaryDirty();
-        }, true));
-
+        if (rateInMenu) {
+            menuItems.add(new MenuItem("⏱ " + text("gui.gtcalcboard.toolbar.time_unit") + ": " + ClientGuiFormat.getActiveTimeUnit().getSuffix(), "T", "gui.gtcalcboard.tooltip.btn_time_unit", this::cycleTimeUnit, true));
+        }
         var fluidMode = ClientGuiFormat.getActiveFluidUnitMode();
-        String fluidLabel = "~ " + Component.translatable("gui.gtcalcboard.toolbar.fluid_unit").getString() + ": " + fluidMode.getLabel();
-        currentDropdownItems.add(new DropdownItem(fluidLabel, null, "gui.gtcalcboard.tooltip.btn_fluid_unit", () -> {
+        menuItems.add(new MenuItem("~ " + text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.getLabel(), "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", () -> {
             var next = fluidMode.next();
             ClientGuiFormat.setActiveFluidUnitMode(next);
-            ApiStorage.getInstance().setFluidUnitMode(next);
-            ApiStorage.getInstance().saveForCurrentContext();
+            storage.setFluidUnitMode(next);
+            storage.saveForCurrentContext();
             screen.markSummaryDirty();
         }, true));
-
-        String snapStatus = ApiStorage.getInstance().isGridSnapEnabled() ? "ON" : "OFF";
-        String snapLabel = "▦ " + Component.translatable("gui.gtcalcboard.toolbar.grid_snap").getString() + ": " + snapStatus;
-        currentDropdownItems.add(new DropdownItem(snapLabel, null, "gui.gtcalcboard.tooltip.btn_grid_snap", () -> {
-            ApiStorage.getInstance().setGridSnapEnabled(!ApiStorage.getInstance().isGridSnapEnabled());
-            ApiStorage.getInstance().saveForCurrentContext();
+        menuItems.add(new MenuItem("▦ " + text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (storage.isGridSnapEnabled() ? "ON" : "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", () -> {
+            storage.setGridSnapEnabled(!storage.isGridSnapEnabled());
+            storage.saveForCurrentContext();
         }, true));
-
-        String slimStatus = ApiStorage.getInstance().isSlimCardMode() ? "ON" : "OFF";
-        String slimLabel = "□ " + Component.translatable("gui.gtcalcboard.toolbar.slim_card_mode").getString() + ": " + slimStatus;
-        currentDropdownItems.add(new DropdownItem(slimLabel, null, "gui.gtcalcboard.tooltip.btn_slim_cards", () -> {
-            ApiStorage.getInstance().setSlimCardMode(!ApiStorage.getInstance().isSlimCardMode());
-            ApiStorage.getInstance().saveForCurrentContext();
+        menuItems.add(new MenuItem("□ " + text("gui.gtcalcboard.toolbar.slim_card_mode") + ": " + (storage.isSlimCardMode() ? "ON" : "OFF"), null, "gui.gtcalcboard.tooltip.btn_slim_cards", () -> {
+            storage.setSlimCardMode(!storage.isSlimCardMode());
+            storage.saveForCurrentContext();
             screen.rebuildBoardWidgets();
             screen.markSummaryDirty();
         }, true));
-    }
-
-    private void populateIoDropdown() {
-        currentDropdownItems.add(new DropdownItem(Component.translatable("gui.gtcalcboard.png.copy").getString(), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng));
-        currentDropdownItems.add(new DropdownItem("» " + Component.translatable("gui.gtcalcboard.export").getString(), "Ctrl+C", "gui.gtcalcboard.tooltip.btn_export", this::copyBlueprintToClipboard));
-        currentDropdownItems.add(new DropdownItem("« " + Component.translatable("gui.gtcalcboard.import").getString(), "Ctrl+V", "gui.gtcalcboard.tooltip.btn_import", this::importBlueprintFromClipboard));
-        currentDropdownItems.add(new DropdownItem("🌐 " + Component.translatable("gui.gtcalcboard.web.open").getString(), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard));
-
+        menuItems.add(MenuItem.divider());
+        menuItems.add(new MenuItem("🖼 " + text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, false));
+        menuItems.add(new MenuItem("» " + text("gui.gtcalcboard.export"), null, "gui.gtcalcboard.tooltip.btn_export", this::copyBlueprintToClipboard, false));
+        menuItems.add(new MenuItem("« " + text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", this::importBlueprintFromClipboard, false));
+        menuItems.add(new MenuItem("🌐 " + text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, false));
         if (ApiUtil.ModCompat.isAe2Loaded()) {
             ApiStoragePages.Page activePage = getActivePage();
-            String ae2Label = "⚡ " + Component.translatable("gui.gtcalcboard.ae2.btn_bind").getString();
-            currentDropdownItems.add(new DropdownItem(ae2Label, null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> {
-                if (screen.getPatternBindingDialog() != null) {
-                    screen.getPatternBindingDialog().open(activePage);
-                }
-            }));
+            menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> {
+                if (screen.getPatternBindingDialog() != null) screen.getPatternBindingDialog().open(activePage);
+            }, false));
         }
+        menuItems.add(MenuItem.divider());
+        menuItems.add(new MenuItem("📖 " + text("gui.gtcalcboard.guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {
+            if (screen.getGuideDialog() != null) screen.getGuideDialog().open();
+        }, false));
+        menuItems.add(new MenuItem("▶ " + text("gui.gtcalcboard.tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen::openTutorialLauncher, false));
+        menuItems.add(new MenuItem("⌨ " + text("gui.gtcalcboard.activity_bar.help"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", () -> {
+            if (screen.getHotkeyHudWidget() != null) screen.getHotkeyHudWidget().toggle();
+        }, false));
+        menuItems.add(new MenuItem("🐛 " + text("gui.gtcalcboard.community.github_issues"), null, "gui.gtcalcboard.tooltip.btn_report_bug",
+                () -> ClientGui.ConfirmLink.openExternalLink(screen instanceof Screen s ? s : null, CalcBoard.GITHUB_ISSUES_URL), false));
+        menuItems.add(new MenuItem("💬 " + text("gui.gtcalcboard.community.discord"), null, "gui.gtcalcboard.tooltip.btn_discord",
+                () -> ClientGui.ConfirmLink.openExternalLink(screen instanceof Screen s ? s : null, CalcBoard.DISCORD_INVITE_URL), false));
+
+        Font font = Minecraft.getInstance().font;
+        menuW = 160;
+        int contentH = 4;
+        for (MenuItem it : menuItems) {
+            contentH += it.height();
+            if (it.label() != null) {
+                menuW = Math.max(menuW, font.width(it.label()) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20);
+            }
+        }
+        menuH = Math.min(contentH, Math.max(60, screen.getScreenHeight() - menuTop() - 24));
+        menuX = Math.max(tbX, Math.min(moreBtnX, screen.getScreenWidth() - menuW - 8));
+        menuScroll = Math.max(0, Math.min(menuScroll, contentH - menuH));
     }
 
-    private void populateHelpDropdown() {
-        currentDropdownItems.add(new DropdownItem("📖 " + Component.translatable("gui.gtcalcboard.guide.modal_title").getString(), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {
-            if (screen.getGuideDialog() != null) {
-                screen.getGuideDialog().open();
+    private int menuTop() {
+        return tbY + tbH + 2;
+    }
+
+    private int contentHeight() {
+        int h = 4;
+        for (MenuItem it : menuItems) h += it.height();
+        return h;
+    }
+
+    /** The menu row under the mouse, or -1. */
+    private int rowAt(double mouseX, double mouseY) {
+        int top = menuTop();
+        if (!menuOpen || mouseX < menuX || mouseX > menuX + menuW || mouseY < top || mouseY > top + menuH) return -1;
+        int y = top + 2 - menuScroll;
+        for (int i = 0; i < menuItems.size(); i++) {
+            int h = menuItems.get(i).height();
+            if (mouseY >= y && mouseY < y + h) return menuItems.get(i).label() != null ? i : -1;
+            y += h;
+        }
+        return -1;
+    }
+
+    private void renderMenu(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+        int top = menuTop();
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 420.0f);
+        graphics.fill(menuX, top, menuX + menuW, top + menuH, 0xF80F172A);
+        graphics.renderOutline(menuX, top, menuW, menuH, 0xFF334155);
+        ClientGui.Scissor.enableScissor(graphics, menuX + 1, top + 1, menuX + menuW - 1, top + menuH - 1);
+
+        int hoveredRow = rowAt(mouseX, mouseY);
+        int y = top + 2 - menuScroll;
+        for (int i = 0; i < menuItems.size(); i++) {
+            MenuItem it = menuItems.get(i);
+            if (it.label() == null) {
+                graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, 0xFF1F2937);
+            } else {
+                if (i == hoveredRow) graphics.fill(menuX + 2, y, menuX + menuW - 2, y + ROW_H, 0xFF1E293B);
+                graphics.drawString(font, it.label(), menuX + 6, y + 3, i == hoveredRow ? 0xFFFFFFFF : 0xFFCBD5E1, false);
+                if (it.shortcut() != null) {
+                    graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, 0xFF64748B, false);
+                }
             }
-        }));
-        currentDropdownItems.add(new DropdownItem("▶ " + Component.translatable("gui.gtcalcboard.tutorial_btn").getString(), null, "gui.gtcalcboard.tooltip.btn_tutorial", () -> {
-            screen.openTutorialLauncher();
-        }));
-        currentDropdownItems.add(new DropdownItem("⌨ " + Component.translatable("gui.gtcalcboard.activity_bar.help").getString(), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", () -> {
-            if (screen.getHotkeyHudWidget() != null) {
-                screen.getHotkeyHudWidget().toggle();
-            }
-        }));
-        currentDropdownItems.add(new DropdownItem("🐛 " + Component.translatable("gui.gtcalcboard.community.github_issues").getString(), null, "gui.gtcalcboard.tooltip.btn_report_bug", () -> {
-            Screen parentScreen = screen instanceof Screen s ? s : null;
-            ClientGui.ConfirmLink.openExternalLink(parentScreen, CalcBoard.GITHUB_ISSUES_URL);
-        }));
-        currentDropdownItems.add(new DropdownItem("💬 " + Component.translatable("gui.gtcalcboard.community.discord").getString(), null, "gui.gtcalcboard.tooltip.btn_discord", () -> {
-            Screen parentScreen = screen instanceof Screen s ? s : null;
-            ClientGui.ConfirmLink.openExternalLink(parentScreen, CalcBoard.DISCORD_INVITE_URL);
-        }));
+            y += it.height();
+        }
+
+        ClientGui.Scissor.disableScissor(graphics);
+        int contentH = contentHeight();
+        if (contentH > menuH) {
+            int barH = Math.max(12, menuH * menuH / contentH);
+            int barY = top + (menuH - barH) * menuScroll / Math.max(1, contentH - menuH);
+            graphics.fill(menuX + menuW - 3, barY, menuX + menuW - 1, barY + barH, 0xFF64748B);
+        }
+        graphics.pose().popPose();
     }
 
     public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        if (activeDropdown != DropdownMenu.NONE) {
-            renderDropdownTooltip(graphics, font, mouseX, mouseY);
+        if (menuOpen) {
+            int row = rowAt(mouseX, mouseY);
+            if (row < 0) return;
+            // Beside the menu rather than at the cursor, so it does not cover the other rows.
+            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable(menuItems.get(row).tooltipKey()),
+                    menuX + menuW - 6, mouseY + 8, screen.getScreenWidth(), screen.getScreenHeight());
             return;
         }
-        String key = getHoveredButtonTooltipKey(mouseX, mouseY);
-        if (key != null) {
-            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable(key), mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
+        for (Button b : buttons) {
+            if (isHovered(mouseX, mouseY, b.x(), b.w())) {
+                ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable(b.tooltipKey()), mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
+                return;
+            }
         }
-    }
-
-    private void renderDropdownTooltip(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        int px = getDropdownX();
-        int rowsY = tbY + tbH + 4;
-        if (mouseX < px || mouseX > px + dropdownW || mouseY < rowsY) return;
-        int idx = (mouseY - rowsY) / 18;
-        if (idx >= currentDropdownItems.size()) return;
-        // Beside the menu rather than at the cursor, so it does not cover the other items.
-        Component tooltip = Component.translatable(currentDropdownItems.get(idx).tooltipKey());
-        ClientRenderTooltips.Board.renderTooltip(graphics, font, tooltip, px + dropdownW - 6, rowsY + idx * 18 + 17, screen.getScreenWidth(), screen.getScreenHeight());
-    }
-
-    private String getHoveredButtonTooltipKey(int mouseX, int mouseY) {
-        if (isHovered(mouseX, mouseY, pageBtnX, pageBtnW)) return "gui.gtcalcboard.tooltip.btn_switch_page";
-        if (isHovered(mouseX, mouseY, searchBtnX, searchBtnW)) return "gui.gtcalcboard.tooltip.btn_search_recipes";
-        if (isHovered(mouseX, mouseY, undoBtnX, undoBtnW)) return "gui.gtcalcboard.tooltip.btn_undo";
-        if (isHovered(mouseX, mouseY, redoBtnX, redoBtnW)) return "gui.gtcalcboard.tooltip.btn_redo";
-        if (isHovered(mouseX, mouseY, closeBtnX, closeBtnW)) return "gui.gtcalcboard.tooltip.btn_close";
-        return null;
-    }
-
-    private int getDropdownX() {
-        return Math.min(dropdownX, screen.getScreenWidth() - dropdownW - 8);
     }
 
     private boolean isHovered(double mouseX, double mouseY, int x, int width) {
@@ -403,172 +298,28 @@ public class ClientGuiToolbar {
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0) return false;
-
-        if (handleDropdownPopupClick(mouseX, mouseY)) {
-            return true;
-        }
-
-        if (handleLeftGroupClick(mouseX, mouseY)) {
-            return true;
-        }
-
-        if (handleRightGroupClick(mouseX, mouseY)) {
-            return true;
-        }
-
-        return isClickInsideBar(mouseX, mouseY);
-    }
-
-    private boolean handleDropdownPopupClick(double mouseX, double mouseY) {
-        if (activeDropdown == DropdownMenu.NONE || currentDropdownItems.isEmpty()) {
-            return false;
-        }
-
-        int popupH = currentDropdownItems.size() * 18 + 4;
-        int px = getDropdownX();
-        int py = tbY + tbH + 2;
-
-        if (mouseX < px || mouseX > px + dropdownW || mouseY < py || mouseY > py + popupH) {
-            activeDropdown = DropdownMenu.NONE;
-            return false;
-        }
-
-        int idx = (int) ((mouseY - py - 2) / 18);
-        if (idx < 0 || idx >= currentDropdownItems.size()) {
-            return true;
-        }
-
-        DropdownItem it = currentDropdownItems.get(idx);
-        if (!it.keepOpen()) {
-            activeDropdown = DropdownMenu.NONE;
-        }
-        playClickSound();
-        if (it.action() != null) {
-            it.action().run();
-        }
-        if (it.keepOpen()) {
-            buildCurrentDropdownItems();
-        }
-        return true;
-    }
-
-    private boolean handleLeftGroupClick(double mouseX, double mouseY) {
-        if (isHovered(mouseX, mouseY, pageBtnX, pageBtnW)) {
-            playClickSound();
-            screen.openQuickPageSwitcher();
-            return true;
-        }
-        if (isHovered(mouseX, mouseY, searchBtnX, searchBtnW)) {
-            playClickSound();
-            if (screen.getSearchDialog() != null) {
-                double[] center = screen.getScreenCenterCanvasPosition();
-                screen.getSearchDialog().openAt(center[0], center[1]);
+        if (menuOpen) {
+            int row = rowAt(mouseX, mouseY);
+            boolean overMenu = mouseX >= menuX && mouseX <= menuX + menuW && mouseY >= menuTop() && mouseY <= menuTop() + menuH;
+            if (row >= 0) {
+                MenuItem it = menuItems.get(row);
+                playClickSound();
+                if (!it.keepOpen()) menuOpen = false;
+                it.action().run();
+                if (menuOpen) buildMenu();
+                return true;
             }
-            return true;
+            if (overMenu) return true;
+            if (!isHovered(mouseX, mouseY, moreBtnX, moreBtnW)) menuOpen = false;
         }
-        if (isHovered(mouseX, mouseY, optimizeBtnX, optimizeBtnW)) {
-            openDropdown(DropdownMenu.OPTIMIZE, optimizeBtnX, 170);
-            return true;
+        for (Button b : buttons) {
+            if (isHovered(mouseX, mouseY, b.x(), b.w())) {
+                playClickSound();
+                b.action().run();
+                return true;
+            }
         }
-        if (isHovered(mouseX, mouseY, viewBtnX, viewBtnW)) {
-            openDropdown(DropdownMenu.VIEW, viewBtnX, 185);
-            return true;
-        }
-        if (isHovered(mouseX, mouseY, ioBtnX, ioBtnW)) {
-            openDropdown(DropdownMenu.IO, ioBtnX, 175);
-            return true;
-        }
-        if (isHovered(mouseX, mouseY, guideBtnX, guideBtnW)) {
-            openDropdown(DropdownMenu.HELP, guideBtnX, 195);
-            return true;
-        }
-        return false;
-    }
-
-    private boolean handleRightGroupClick(double mouseX, double mouseY) {
-        if (isHovered(mouseX, mouseY, closeBtnX, closeBtnW)) {
-            playClickSound();
-            screen.closeScreen();
-            return true;
-        }
-        if (isHovered(mouseX, mouseY, redoBtnX, redoBtnW)) {
-            playClickSound();
-            screen.redo();
-            return true;
-        }
-        if (isHovered(mouseX, mouseY, undoBtnX, undoBtnW)) {
-            playClickSound();
-            screen.undo();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean isClickInsideBar(double mouseX, double mouseY) {
         return mouseX >= tbX && mouseX <= tbX + tbW && mouseY >= tbY && mouseY <= tbY + tbH;
-    }
-
-    private void updateHoverDropdown(int mouseX, int mouseY) {
-        if (isHovered(mouseX, mouseY, optimizeBtnX, optimizeBtnW)) {
-            openDropdown(DropdownMenu.OPTIMIZE, optimizeBtnX, 170);
-            return;
-        }
-        if (isHovered(mouseX, mouseY, viewBtnX, viewBtnW)) {
-            openDropdown(DropdownMenu.VIEW, viewBtnX, 185);
-            return;
-        }
-        if (isHovered(mouseX, mouseY, ioBtnX, ioBtnW)) {
-            openDropdown(DropdownMenu.IO, ioBtnX, 175);
-            return;
-        }
-        if (isHovered(mouseX, mouseY, guideBtnX, guideBtnW)) {
-            openDropdown(DropdownMenu.HELP, guideBtnX, 195);
-            return;
-        }
-
-        if (activeDropdown != DropdownMenu.NONE) {
-            int curBtnX = getActiveDropdownButtonX();
-            int curBtnW = getActiveDropdownButtonW();
-            boolean overBtn = mouseX >= curBtnX - 2 && mouseX <= curBtnX + curBtnW + 2 && mouseY >= tbY - 2 && mouseY <= tbY + tbH + 3;
-
-            int px = getDropdownX();
-            int py = tbY + tbH + 2;
-            int popupH = currentDropdownItems.size() * 18 + 4;
-            boolean overPopup = mouseX >= px - 4 && mouseX <= px + dropdownW + 4 && mouseY >= py - 4 && mouseY <= py + popupH + 4;
-
-            if (!overBtn && !overPopup) {
-                activeDropdown = DropdownMenu.NONE;
-            }
-        }
-    }
-
-    private void openDropdown(DropdownMenu menu, int btnX, int popupW) {
-        if (activeDropdown != menu) {
-            activeDropdown = menu;
-            dropdownX = btnX;
-            dropdownW = popupW;
-            buildCurrentDropdownItems();
-        }
-    }
-
-    private int getActiveDropdownButtonX() {
-        return switch (activeDropdown) {
-            case OPTIMIZE -> optimizeBtnX;
-            case VIEW -> viewBtnX;
-            case IO -> ioBtnX;
-            case HELP -> guideBtnX;
-            default -> 0;
-        };
-    }
-
-    private int getActiveDropdownButtonW() {
-        return switch (activeDropdown) {
-            case OPTIMIZE -> optimizeBtnW;
-            case VIEW -> viewBtnW;
-            case IO -> ioBtnW;
-            case HELP -> guideBtnW;
-            default -> 0;
-        };
     }
 
     private void playClickSound() {
@@ -586,7 +337,9 @@ public class ClientGuiToolbar {
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        return false;
+        if (!menuOpen || mouseX < menuX || mouseX > menuX + menuW || mouseY < menuTop() || mouseY > menuTop() + menuH) return false;
+        menuScroll = Math.max(0, Math.min(contentHeight() - menuH, menuScroll - (int) Math.signum(delta) * ROW_H * 2));
+        return true;
     }
 
     public ClientGuiActions.Toolbar getActionHandler() {
