@@ -65,7 +65,9 @@ public class CompatGregtech implements CoreMods.Adapter {
 
     @Override
     public boolean handlesCategory(ResourceLocation categoryId) {
-        return categoryId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(categoryId.getNamespace());
+        // Info pages (ore processing / vein / bedrock diagrams, multiblock previews) are not recipes a machine runs
+        return categoryId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(categoryId.getNamespace())
+                && !categoryId.getPath().endsWith("_diagram") && !categoryId.getPath().equals("multiblock_info");
     }
 
     @Override

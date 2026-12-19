@@ -699,19 +699,19 @@ public class ClientSearch {
             }
         }
 
-        public void scheduleSearch(String query, ContextualWireTarget contextualTarget, boolean showFavoritesOnly, Consumer<List<CoreModelRecipe.Searchable>> onResults) {
+        public void scheduleSearch(String query, ContextualWireTarget contextualTarget, boolean showFavoritesOnly, String onlyCategory, Consumer<Results> onResults) {
             final int currentVersion = searchVersion.incrementAndGet();
             cancelPendingSearch();
 
             if (query == null || query.trim().isEmpty()) {
-                onResults.accept(computeSearchResults("", contextualTarget, showFavoritesOnly));
+                onResults.accept(computeSearchResults("", contextualTarget, showFavoritesOnly, onlyCategory));
                 return;
             }
 
             pendingSearchTask = SEARCH_SCHEDULER.schedule(() -> {
                 try {
                     if (currentVersion != searchVersion.get()) return;
-                    List<CoreModelRecipe.Searchable> results = computeSearchResults(query, contextualTarget, showFavoritesOnly);
+                    Results results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory);
                     if (currentVersion == searchVersion.get()) {
                         Minecraft.getInstance().execute(() -> {
                             if (currentVersion == searchVersion.get()) onResults.accept(results);
@@ -725,7 +725,19 @@ public class ClientSearch {
 
         private record ScoredRecipe(CoreModelRecipe.Searchable recipe, int score, int contextualScore, boolean isDefault, boolean isFavorite) {}
 
-        public List<CoreModelRecipe.Searchable> computeSearchResults(String query, ContextualWireTarget contextualWireTarget, boolean showFavoritesOnly) {
+        /** One machine tab above the results: a recipe type and how many matches it has. */
+        public record Tab(String categoryId, String name, int count) {}
+
+        /** The recipes to list (only the chosen tab's) and the tabs for every match. */
+        public record Results(List<CoreModelRecipe.Searchable> recipes, List<Tab> tabs) {
+            static final Results EMPTY = new Results(List.of(), List.of());
+        }
+
+        private static final Set<String> VANILLA_CATEGORIES = Set.of(
+                "crafting", "smelting", "blasting", "smoking", "campfire_cooking", "stonecutting", "smithing");
+
+        /** onlyCategory: the tab's category id, or null for all. */
+        public Results computeSearchResults(String query, ContextualWireTarget contextualWireTarget, boolean showFavoritesOnly, String onlyCategory) {
             ParsedQuery parsedQuery = parseQuery(query);
             this.currentParsedQuery = parsedQuery;
 
@@ -736,7 +748,7 @@ public class ClientSearch {
                 sourceList = Cache.getGlobalRecipes();
                 if (sourceList.isEmpty()) {
                     Cache.ensureGlobalRecipesCachedAsync(null);
-                    return Collections.emptyList();
+                    return Results.EMPTY;
                 }
             }
 
@@ -765,18 +777,35 @@ public class ClientSearch {
                     .map(sr -> {
                         int contextualScore = hasContext ? contextualScore(sr, target, wantProducers, targetIdPath, targetName) : 0;
                         int totalScore = contextualScore;
+                        String cat = sr.categoryId().toLowerCase(Locale.ROOT);
+                        // Vanilla crafting and furnace recipes come after a machine that does the same job
+                        if (!VANILLA_CATEGORIES.contains(cat)) totalScore += 100;
                         if (hasQuery) {
                             totalScore += calculateRelevanceScore(sr, parsedQuery);
-                        } else {
-                            // Default ordering when the search box is empty
-                            String cat = sr.categoryId().toLowerCase(Locale.ROOT);
-                            if (!cat.equals("crafting") && !cat.equals("minecraft:crafting")) totalScore += 100;
-                            if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) totalScore += 50;
+                        } else if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) {
+                            totalScore += 50;
                         }
                         boolean isFav = sr.recipeId() != null && favoriteIds.contains(sr.recipeId());
                         return new ScoredRecipe(sr, totalScore, contextualScore, false, isFav);
                     })
                     .filter(sr -> !hasContext || sr.contextualScore() > 0)
+                    .toList();
+
+            Map<String, Integer> counts = new HashMap<>();
+            Map<String, String> names = new HashMap<>();
+            for (ScoredRecipe sr : candidates) {
+                String id = sr.recipe().categoryId();
+                counts.merge(id, 1, Integer::sum);
+                names.putIfAbsent(id, sr.recipe().categoryName().isEmpty() ? id : sr.recipe().categoryName());
+            }
+            List<Tab> tabs = counts.entrySet().stream()
+                    .map(e -> new Tab(e.getKey(), names.get(e.getKey()), e.getValue()))
+                    .sorted(Comparator.comparingInt(Tab::count).reversed().thenComparing(Tab::name))
+                    .toList();
+            if (onlyCategory != null && !counts.containsKey(onlyCategory)) onlyCategory = null;
+            String only = onlyCategory;
+            candidates = candidates.stream()
+                    .filter(sr -> only == null || only.equals(sr.recipe().categoryId()))
                     .sorted((a, b) -> Integer.compare(b.score(), a.score()))
                     .limit(200)
                     .toList();
@@ -794,7 +823,7 @@ public class ClientSearch {
                     .thenComparing(ScoredRecipe::isFavorite, Comparator.reverseOrder())
                     .thenComparing(sr -> sr.recipe().displayName()));
 
-            return resolved.stream().limit(150).map(ScoredRecipe::recipe).toList();
+            return new Results(resolved.stream().limit(150).map(ScoredRecipe::recipe).toList(), tabs);
         }
 
         /** How well a recipe fits the wire being dragged: it must consume (or, for producers, make) the target. */
