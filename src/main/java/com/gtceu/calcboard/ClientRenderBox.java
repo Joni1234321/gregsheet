@@ -123,7 +123,8 @@ public class ClientRenderBox {
     }
 
     /** Header of a folded card or panel: machine icon, title and buttons. */
-    static void renderPoolHeader(GuiGraphics graphics, Font font, CoreModelBox frame, ResourceLocation icon, String displayTitle, int x, int y, int w, int color, boolean isSelected, boolean hasWarning, double mouseX, double mouseY) {
+    /** The header of a shared machine box: icon, tier label (if given), title and buttons. */
+    static void renderPoolHeader(GuiGraphics graphics, Font font, CoreModelBox frame, ResourceLocation icon, CoreModelTypes.Voltage tier, String displayTitle, int x, int y, int w, int color, boolean isSelected, boolean hasWarning, double mouseX, double mouseY) {
         int headerCol = hasWarning
                 ? (isSelected ? 0xEE4D161A : 0xDD3D1419)
                 : ClientGui.Theme.CARD;
@@ -145,7 +146,9 @@ public class ClientRenderBox {
 
         int btnCount = headerButtons(frame).length;
         int rightBoundary = x + w - (BTN_SIZE * btnCount + BTN_SPACING * (btnCount - 1) + 6);
-        graphics.drawString(font, clip(font, displayTitle, rightBoundary - (iconX + 22)), iconX + 20, y + 6, hasWarning ? 0xFFFFB3B3 : ClientGui.Theme.TEXT, false);
+        int titleX = iconX + 20;
+        if (tier != null) titleX += ClientGui.TierLabel.draw(graphics, tier, titleX, y + 5) + 4;
+        graphics.drawString(font, clip(font, displayTitle, rightBoundary - titleX - 2), titleX, y + 6, hasWarning ? 0xFFFFB3B3 : ClientGui.Theme.TEXT, false);
         drawHeaderButtons(graphics, font, frame, x, y, w, color, hasWarning, mouseX, mouseY);
     }
 
@@ -575,7 +578,7 @@ public class ClientRenderBox {
         String machineName = frame.getSharedMachineName(enclosedNodes);
         if (machineName == null || machineName.isEmpty()) machineName = frame.getTitle();
         String displayTitle = (hasWarning ? "⚠ " : "") + machineName + " " + Component.translatable("gui.gtcalcboard.frame.shared_pool_suffix").getString();
-        renderPoolHeader(graphics, font, frame, frame.getSharedMachineIcon(enclosedNodes), displayTitle, x, y, w, color, isSelected, hasWarning, mouseX, mouseY);
+        renderPoolHeader(graphics, font, frame, frame.getSharedMachineIcon(enclosedNodes), null, displayTitle, x, y, w, color, isSelected, hasWarning, mouseX, mouseY);
 
         renderFoldedCountRow(graphics, font, graph, enclosedNodes, frame, x, y, w, mouseX, mouseY);
         renderFoldedHardwareRow(graphics, font, graph, enclosedNodes, frame, x, y, w, hasWarning);
@@ -618,9 +621,12 @@ public class ClientRenderBox {
         int hwY = y + 44;
         CoreModelTypes.Voltage tier = frame.getSharedVoltageTier(enclosedNodes);
 
-        String tierStr = "[" + (hasWarning ? "⚠ " : "") + tier.name() + "]";
-        graphics.drawString(font, tierStr, x + 6, hwY + 3, hasWarning ? 0xFFFF5555 : tier.getColor(), false);
-        int tierW = font.width(tierStr);
+        int tierW = 0;
+        if (hasWarning) {
+            graphics.drawString(font, "⚠", x + 6, hwY + 3, 0xFFFF5555, false);
+            tierW = font.width("⚠ ");
+        }
+        tierW += ClientGui.TierLabel.draw(graphics, tier, x + 6 + tierW, hwY + 2);
 
         String ocStr = "[" + frame.getSharedOverclockMode(enclosedNodes).name() + "]";
         graphics.drawString(font, ocStr, x + 8 + tierW, hwY + 3, 0xFF94A3B8, false);

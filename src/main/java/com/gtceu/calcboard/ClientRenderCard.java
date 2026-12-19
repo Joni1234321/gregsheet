@@ -138,7 +138,7 @@ public class ClientRenderCard {
         int titleX = x + 4;
         CoreModelTypes.Voltage tier = node.getTargetTier();
         if (tier != null && !node.isModule() && node.getEnergyType() != CoreModelTypes.Energy.NONE) {
-            titleX += ClientGui.Theme.drawTierChip(graphics, font, tier, titleX, y + 4) + 4;
+            titleX += ClientGui.TierLabel.draw(graphics, tier, titleX, y + 4) + 4;
         }
         int available = x + cardW - (showButtons ? 56 : 4) - titleX;
         String title = textCache.title;

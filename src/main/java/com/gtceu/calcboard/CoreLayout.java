@@ -461,28 +461,29 @@ public final class CoreLayout {
                 x = snapUp(x + widest + COLUMN_GAP);
             }
 
-            Map<Integer, Double> centre = new HashMap<>();
+            // Cards line up by their top edge, so the first slots of a chain sit on one straight line.
+            Map<Integer, Double> topOf = new HashMap<>();
             for (int c = 0; c < columns.size(); c++) {
-                stackColumn(items, columns.get(c), centre, v -> neighbourCentre(v, in.get(v), out.get(v), column, column.get(v), true, centre, items));
+                stackColumn(items, columns.get(c), topOf, v -> neighbourTop(v, in.get(v), out.get(v), column, column.get(v), true, topOf));
             }
             for (int c = columns.size() - 2; c >= 0; c--) {
                 final int col = c;
-                stackColumn(items, columns.get(c), centre, v -> {
+                stackColumn(items, columns.get(c), topOf, v -> {
                     boolean fed = in.get(v).stream().anyMatch(p -> column.containsKey(p) && column.get(p) < col);
-                    return fed ? (Double) (centre.get(v) - items.get(v).h / 2) : neighbourCentre(v, in.get(v), out.get(v), column, col, false, centre, items);
+                    return fed ? topOf.get(v) : neighbourTop(v, in.get(v), out.get(v), column, col, false, topOf);
                 });
             }
 
             double minY = Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
             for (int v : group) {
-                double y = centre.get(v) - items.get(v).h / 2;
+                double y = topOf.get(v);
                 minY = Math.min(minY, y);
                 maxY = Math.max(maxY, y + items.get(v).h);
             }
             double width = 0;
             for (int v : group) {
                 Item item = items.get(v);
-                item.moveTo(left + colX[column.get(v)], top + (centre.get(v) - item.h / 2 - minY));
+                item.moveTo(left + colX[column.get(v)], top + (topOf.get(v) - minY));
                 width = Math.max(width, colX[column.get(v)] + item.w);
             }
             return new double[]{width, maxY - minY};
@@ -520,30 +521,30 @@ public final class CoreLayout {
         }
 
         /** Where a card would like its top edge: level with the cards it is wired to on one side. Null if none are placed. */
-        private Double neighbourCentre(int v, Set<Integer> ins, Set<Integer> outs, Map<Integer, Integer> column, int col, boolean earlier,
-                                       Map<Integer, Double> centre, List<Item> items) {
+        private Double neighbourTop(int v, Set<Integer> ins, Set<Integer> outs, Map<Integer, Integer> column, int col, boolean earlier,
+                                    Map<Integer, Double> topOf) {
             double sum = 0;
             int count = 0;
             for (Set<Integer> side : List.of(ins, outs)) {
                 for (int u : side) {
                     Integer uc = column.get(u);
-                    if (uc == null || !centre.containsKey(u) || (earlier ? uc >= col : uc <= col)) continue;
-                    sum += centre.get(u);
+                    if (uc == null || !topOf.containsKey(u) || (earlier ? uc >= col : uc <= col)) continue;
+                    sum += topOf.get(u);
                     count++;
                 }
             }
-            return count > 0 ? sum / count - items.get(v).h / 2 : null;
+            return count > 0 ? sum / count : null;
         }
 
         /** Stacks a column top to bottom in its order, each card as close to where it wants to be as the one above allows. */
-        private void stackColumn(List<Item> items, List<Integer> col, Map<Integer, Double> centre, Function<Integer, Double> wantedTop) {
+        private void stackColumn(List<Item> items, List<Integer> col, Map<Integer, Double> topOf, Function<Integer, Double> wantedTop) {
             double floor = -Double.MAX_VALUE;
             for (int v : col) {
                 Double wanted = wantedTop.apply(v);
                 double y = wanted != null ? wanted : (floor == -Double.MAX_VALUE ? 0 : floor);
                 if (floor != -Double.MAX_VALUE) y = Math.max(y, floor);
                 y = snapUp(y);
-                centre.put(v, y + items.get(v).h / 2);
+                topOf.put(v, y);
                 floor = y + items.get(v).h + ROW_GAP;
             }
         }

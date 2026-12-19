@@ -221,7 +221,7 @@ function updateTooltip(sx, sy) {
     let html = `
         <div class="tooltip-header">
             <span class="tooltip-title">${escapeHtml(stripFormatting(n.title || "Machine"))}</span>
-            ${n.tier && n.type !== "COMPOUND" ? `<span class="tier" style="background:${getTierColor(n.tier)}">${escapeHtml(n.tier)}</span>` : ""}
+            ${n.tier && n.type !== "COMPOUND" ? `<span class="tier" style="border-left-color:${getTierColor(n.tier)}">${escapeHtml(n.tier)}</span>` : ""}
         </div>
         <div class="tooltip-section">
             <div class="tooltip-row"><span class="tooltip-label">Machines</span><span class="tooltip-val">${formatCount(m.machineCount ?? 1).slice(1)}</span></div>

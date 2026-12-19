@@ -95,7 +95,7 @@ function machineSection(ov, matches) {
         row.append(iconImg("ITEM", g.node.machineId), el("span", "ov-label", stripFormatting(g.node.title || "Machine")));
         if (g.node.tier && g.node.type !== "COMPOUND") {
             const chip = el("span", "tier", g.node.tier);
-            chip.style.background = getTierColor(g.node.tier);
+            chip.style.borderLeftColor = getTierColor(g.node.tier);
             row.append(chip);
         }
         row.append(el("span", "ov-rate", formatCount(g.count)));

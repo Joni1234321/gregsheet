@@ -24,13 +24,16 @@ public final class ClientGuiPages {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
-    /** The small voltage-tier badge drawn on page rows and tabs. */
+    /** The voltage-tier label on page rows and tabs, in the GTNH wiki style. "Auto" when the page has no tier. */
     private static void drawTierBadge(GuiGraphics graphics, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, boolean hover) {
-        int chip = tier != null ? ClientGui.Theme.tier(tier) : ClientGui.Theme.FAINT;
-        graphics.fill(x, y, x + w, y + 12, hover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
-        graphics.renderOutline(x, y, w, 12, chip);
-        String text = tier != null ? tier.getFormatCode() + "⚡" + tier.getName() : (hover ? "§b⚡Auto" : "§7⚡§fAuto");
-        graphics.drawString(font, text, x + 2, y + 2, 0xFFFFFFFF, false);
+        if (tier == null) {
+            graphics.fill(x, y, x + w, y + 12, hover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
+            graphics.renderOutline(x, y, w, 12, ClientGui.Theme.LINE);
+            graphics.drawString(font, "Auto", x + 4, y + 2, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+            return;
+        }
+        ClientGui.TierLabel.draw(graphics, tier, x, y + 1);
+        if (hover) graphics.renderOutline(x - 1, y, w + 2, 12, ClientGui.Theme.HOVER_LINE);
     }
 
     private static void renderTierTooltip(GuiGraphics graphics, Font font, CoreStoragePages.Page page, int mouseX, int mouseY, ClientGui.ScreenContext screen) {
@@ -230,7 +233,7 @@ public final class ClientGuiPages {
         }
 
         private static int pageBadgeWidth(Font font, CoreModelTypes.Voltage tier) {
-            return font.width(tier != null ? tier.getFormatCode() + "⚡" + tier.getName() : "⚡Auto") + 4;
+            return tier != null ? ClientGui.TierLabel.width(tier) : font.width("Auto") + 8;
         }
 
         // ---------------------------------------------------------------- tree
@@ -984,7 +987,7 @@ public final class ClientGuiPages {
         }
 
         private static int badgeWidth(Font font, CoreModelTypes.Voltage tier) {
-            return font.width(tier != null ? "⚡" + tier.getName() : "⚡Auto") + 4;
+            return tier != null ? ClientGui.TierLabel.width(tier) : font.width("Auto") + 8;
         }
 
         private static int badgeX(Font font, Tab tab, int count) {
@@ -1178,6 +1181,15 @@ public final class ClientGuiPages {
             lastClickedTabIdx = index;
             commitRename();
             return performTabSwitch(index);
+        }
+
+        /** Closes the page tab in use, as its x does (Ctrl+W). The last open tab stays. */
+        public boolean closeActiveTab() {
+            CoreStorage bm = CoreStorage.getInstance();
+            List<CoreStoragePages.Page> open = bm.getOpenPages();
+            int index = open.indexOf(bm.getActivePage());
+            if (index < 0 || open.size() < 2) return false;
+            return handleCloseTabClick(index, open.get(index).getName());
         }
 
         private boolean handleCloseTabClick(int index, String pageName) {

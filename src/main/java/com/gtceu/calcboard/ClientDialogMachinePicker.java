@@ -39,7 +39,16 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
             boolean isCurrent
     ) {}
 
-    private record MachineBadge(String text, int fgColor, int bgColor, int borderColor) {}
+    /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
+    private record MachineBadge(String text, int fgColor, int bgColor, int borderColor, CoreModelTypes.Voltage tier) {
+        MachineBadge(String text, int fgColor, int bgColor, int borderColor) {
+            this(text, fgColor, bgColor, borderColor, null);
+        }
+
+        int width(Font font) {
+            return tier != null ? ClientGui.TierLabel.width(tier) : font.width(text) + 6;
+        }
+    }
 
     private static final int DIALOG_WIDTH = 540;
     private static final int DIALOG_HEIGHT = 280;
@@ -190,7 +199,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
         } else if (e.isSteam()) {
             badges.add(new MachineBadge("♨ " + tr("gui.gtcalcboard.steam_badge"), 0xFFFFBB66, 0xFF3A2814, 0xFF7A4E1B));
         } else if (e.tier() != null) {
-            badges.add(new MachineBadge(e.tier().getName(), 0xFF88CCFF, 0xFF1B2836, 0xFF354F6B));
+            badges.add(new MachineBadge(e.tier().getName(), 0, 0, 0, e.tier()));
         }
         if (e.isCoil()) badges.add(new MachineBadge("♨ Coil", 0xFFFF9944, 0xFF3D2314, 0xFF8A481B));
         if (e.supportsThroughputBoosting()) badges.add(new MachineBadge("⚡ " + tr("gui.gtcalcboard.throughput_boosting_badge"), 0xFF88FFDD, 0xFF142E28, 0xFF2A7865));
@@ -288,7 +297,7 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
 
             List<MachineBadge> badges = badges(entry);
             int totalBadgeWidth = 0;
-            for (MachineBadge b : badges) totalBadgeWidth += font.width(b.text()) + 9;
+            for (MachineBadge b : badges) totalBadgeWidth += b.width(font) + 3;
 
             int maxNameWidth = Math.max(80, LIST_W - 46 - totalBadgeWidth);
             String nameText = (entry.isCurrent() ? "§a✔ " : "") + entry.displayName();
@@ -299,8 +308,12 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
             int badgeRight = listX + LIST_W - 14;
             for (int bi = badges.size() - 1; bi >= 0; bi--) {
                 MachineBadge b = badges.get(bi);
-                int bW = font.width(b.text()) + 6;
+                int bW = b.width(font);
                 badgeRight -= bW + 3;
+                if (b.tier() != null) {
+                    ClientGui.TierLabel.draw(g, b.tier(), badgeRight, rowY + 6);
+                    continue;
+                }
                 g.fill(badgeRight, rowY + 4, badgeRight + bW, rowY + 18, b.bgColor());
                 g.renderOutline(badgeRight, rowY + 4, bW, 14, b.borderColor());
                 g.drawString(font, b.text(), badgeRight + 3, rowY + 7, b.fgColor(), false);

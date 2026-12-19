@@ -114,19 +114,36 @@ function colorOf(intColor, fallback) {
     return intColor ? "#" + (intColor & 0x00FFFFFF).toString(16).padStart(6, "0") : fallback;
 }
 
-/** A small tier label like LV, in the tier's colour. Returns its width. */
+/** A tier label like the GTNH wiki's: light body, thin grey border, shaded stripe of the tier colour, bold dark name. Returns its width. */
 function drawTierChip(tier, x, yMid) {
-    ctx.font = font(9, 700);
-    const w = ctx.measureText(tier).width + 6;
-    const color = getTierColor(tier);
-    ctx.fillStyle = color;
-    roundRect(ctx, x, yMid - 6, w, 12, 2);
+    ctx.font = "700 8.5px Arial, \"Segoe UI\", sans-serif";
+    const w = ctx.measureText(tier).width + 11;
+    const y = yMid - 5.5;
+    roundRect(ctx, x + 0.5, y + 0.5, w - 1, 11, 2);
+    ctx.fillStyle = "#f8f9fa";
     ctx.fill();
-    const [r, g, b] = hexToRgb(color);
-    ctx.fillStyle = (r * 0.3 + g * 0.59 + b * 0.11) > 140 ? "#141414" : "#ffffff";
-    ctx.textAlign = "left";
-    ctx.fillText(tier, x + 3, yMid + 0.5);
+    ctx.save();
+    ctx.clip();
+    const color = getTierColor(tier);
+    const shade = ctx.createLinearGradient(x, 0, x + 3, 0);
+    shade.addColorStop(0, shadeColor(color, 0.7));
+    shade.addColorStop(1, color);
+    ctx.fillStyle = shade;
+    ctx.fillRect(x, y, 3, 12);
+    ctx.restore();
+    ctx.strokeStyle = "#a2a9b1";
+    ctx.lineWidth = 0.75;
+    ctx.stroke();
+    ctx.fillStyle = "#202122";
+    ctx.textAlign = "center";
+    ctx.fillText(tier, x + 3 + (w - 3) / 2, yMid + 0.5);
     return w;
+}
+
+/** The colour made darker: 0.7 keeps 70%. */
+function shadeColor(hex, keep) {
+    const [r, g, b] = hexToRgb(hex);
+    return "rgb(" + Math.round(r * keep) + "," + Math.round(g * keep) + "," + Math.round(b * keep) + ")";
 }
 
 function drawSlot(port, x, y) {
@@ -616,11 +633,11 @@ function truncateText(ctx, text, maxW) {
     return truncated + "…";
 }
 
-/** GregTech's tier colours, brightened a little for a dark background. */
+/** Tier colours as on the GTNH wiki's tier labels. The game uses the same (ClientGui.Theme.tier). */
 function getTierColor(tier) {
     return {
-        ULV: "#8a8a8a", LV: "#d6d6d6", MV: "#5fd8e0", HV: "#f0b040", EV: "#b77ce6",
-        IV: "#5a78ff", LuV: "#f07cc8", ZPM: "#f06060", UV: "#3cb4b4", UHV: "#c83c3c",
-        UEV: "#6ee06e", UIV: "#3ca03c", UXV: "#f0e060", OpV: "#7890ff", MAX: "#ff6a6a"
+        ULV: "#c8c8c8", LV: "#8c8c8c", MV: "#ff8c1a", HV: "#ffd21e", EV: "#555555",
+        IV: "#3d5afe", LuV: "#f02cf0", ZPM: "#2ec8c8", UV: "#1e8c1e", UHV: "#8b1a1a",
+        UEV: "#7a1f8c", UIV: "#1a1ab4", UXV: "#ff5a1f", OpV: "#d22828", MAX: "#bdb76b"
     }[tier] || "#9b9ba3";
 }

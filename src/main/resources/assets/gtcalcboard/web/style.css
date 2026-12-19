@@ -426,14 +426,16 @@ input::placeholder {
     font-size: 12px;
 }
 
+/* Tier label like the GTNH wiki's: light body, thin grey border, bold dark name, tier colour as a left stripe (set inline). */
 .tier {
     display: inline-block;
-    padding: 0 4px;
-    border-radius: 2px;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 15px;
-    color: #111;
+    padding: 0 6px 0 5px;
+    border: 1px solid #a2a9b1;
+    border-left: 4px solid var(--muted);
+    border-radius: 2px 3px 3px 2px;
+    background: #f8f9fa;
+    font: 700 10px/14px Arial, "Segoe UI", sans-serif;
+    color: #202122;
     flex: none;
 }
 

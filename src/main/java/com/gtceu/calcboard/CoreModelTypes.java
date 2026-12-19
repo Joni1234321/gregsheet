@@ -47,20 +47,9 @@ public final class CoreModelTypes {
             return resolveEffectiveScale(gameGuiScale, 1920, 1080);
         }
 
+        /** Auto uses the game's own GUI scale, so the board is the same size as the rest of Minecraft. */
         public int resolveEffectiveScale(int gameGuiScale, int windowPhysW, int windowPhysH) {
-            if (this.scaleFactor > 0) {
-                return this.scaleFactor;
-            }
-            if (gameGuiScale <= 2) {
-                return Math.max(1, gameGuiScale);
-            }
-            if (windowPhysW >= 1920 && windowPhysH >= 1080) {
-                return 2;
-            }
-            if (windowPhysW < 1280 || windowPhysH < 720) {
-                return 2;
-            }
-            return Math.max(1, gameGuiScale - 1);
+            return this.scaleFactor > 0 ? this.scaleFactor : Math.max(1, gameGuiScale);
         }
     }
 

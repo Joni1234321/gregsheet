@@ -62,6 +62,18 @@ public final class ClientDialogDetailsSections {
         g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, cur ? 0xFFFFFFFF : 0xFF94A3B8);
     }
 
+    /** A tier choice: the tier label in the middle of a chip. Null is "Auto". Locked choices are dimmed. */
+    static void tierChip(GuiGraphics g, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, int h, boolean cur, boolean hov, boolean locked) {
+        if (tier == null) {
+            chip(g, font, "Auto", x, y, w, h, cur, hov);
+            return;
+        }
+        box(g, x, y, w, h, cur ? 0xFF1E3A5F : (hov && !locked ? 0xFF334155 : 0xFF1E293B), cur ? 0xFF38BDF8 : (hov && !locked ? 0xFF64748B : 0xFF334155));
+        int labelW = ClientGui.TierLabel.width(tier);
+        ClientGui.TierLabel.draw(g, tier, x + (w - labelW) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2);
+        if (locked && !cur) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xAA0F172A);
+    }
+
     // Chip grids are 4 columns of 16px-high chips with 4px gaps.
     static int chipW(int w) {
         return (w - 12) / 4;
@@ -527,7 +539,7 @@ public final class ClientDialogDetailsSections {
                 int cx = chipX(x, w, i);
                 int cy = chipY(bannerY + 24, i);
                 boolean hov = ClientDialog.inside(mouseX, mouseY, cx, cy, chipW, 16);
-                chip(graphics, font, t.name(), cx, cy, chipW, 16, t == currentTier, hov);
+                tierChip(graphics, font, t, cx, cy, chipW, 16, t == currentTier, hov, false);
                 if (hov) {
                     pendingTooltip = Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.getName(), 2, (long) t.getVoltage() * 2L);
                 }
@@ -682,13 +694,8 @@ public final class ClientDialogDetailsSections {
                 int cy = chipY(y + 12, i);
                 boolean isCur = t == currentTier;
                 boolean hov = ClientDialog.inside(mouseX, mouseY, cx, cy, chipW, 16);
-                if (!locked) {
-                    chip(graphics, font, t.name(), cx, cy, chipW, 16, isCur, hov);
-                    continue;
-                }
-                box(graphics, cx, cy, chipW, 16, isCur ? 0xFF1E3A5F : 0xFF0F172A, isCur ? 0xFF2563EB : 0xFF1E293B);
-                graphics.drawCenteredString(font, t.name(), cx + chipW / 2, cy + 4, isCur ? 0xFF93C5FD : 0xFF475569);
-                if (hov) {
+                tierChip(graphics, font, t, cx, cy, chipW, 16, isCur, hov, locked);
+                if (locked && hov) {
                     pendingTooltip = Component.translatable("gui.gtcalcboard.inspector.tier_locked_by_energy_hatch", currentTier != null ? currentTier.getName() : "Unknown");
                 }
             }

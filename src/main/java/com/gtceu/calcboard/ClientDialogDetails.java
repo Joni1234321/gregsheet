@@ -1,7 +1,6 @@
 package com.gtceu.calcboard;
 
 import static com.gtceu.calcboard.ClientDialogDetailsSections.box;
-import static com.gtceu.calcboard.ClientDialogDetailsSections.chip;
 import static com.gtceu.calcboard.ClientDialogDetailsSections.chipAt;
 import static com.gtceu.calcboard.ClientDialogDetailsSections.chipW;
 import static com.gtceu.calcboard.ClientDialogDetailsSections.chipX;
@@ -9,6 +8,7 @@ import static com.gtceu.calcboard.ClientDialogDetailsSections.chipY;
 import static com.gtceu.calcboard.ClientDialogDetailsSections.hoverBox;
 import static com.gtceu.calcboard.ClientDialogDetailsSections.panelHeader;
 import static com.gtceu.calcboard.ClientDialogDetailsSections.statRow;
+import static com.gtceu.calcboard.ClientDialogDetailsSections.tierChip;
 import static com.gtceu.calcboard.ClientDialogDetailsSections.tr;
 
 import com.gtceu.calcboard.ClientDialogDetailsSections.Section;
@@ -416,7 +416,7 @@ public final class ClientDialogDetails {
                 int cx = chipX(x, CONTENT_W, i);
                 int cy = chipY(y, i);
                 boolean hov = ClientDialog.inside(mouseX, mouseY, cx, cy, chipW, 16);
-                chip(graphics, font, tier == null ? "Auto" : tier.name(), cx, cy, chipW, 16, tier == currentTier, hov);
+                tierChip(graphics, font, tier, cx, cy, chipW, 16, tier == currentTier, hov, false);
                 if (hov) {
                     pendingTooltip = tier == null
                             ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto")

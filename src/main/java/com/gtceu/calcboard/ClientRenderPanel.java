@@ -40,9 +40,8 @@ public final class ClientRenderPanel {
         String machineName = frame.getSharedMachineName(graph);
         if (machineName == null || machineName.isEmpty()) machineName = frame.getTitle();
         CoreModelTypes.Voltage tier = frame.getSharedVoltageTier(graph);
-        String tierName = tier != null ? "[" + (hasWarning ? "⚠ " : "") + tier.name() + "]" : "";
-        String displayTitle = (hasWarning ? "⚠ " : "") + machineName + " " + tierName + " " + Component.translatable("gui.gtcalcboard.frame.shared_pool_suffix").getString();
-        ClientRenderBox.renderPoolHeader(graphics, font, frame, frame.getSharedMachineIcon(graph), displayTitle, x, y, w, color, isSelected, hasWarning, mouseX, mouseY);
+        String displayTitle = (hasWarning ? "⚠ " : "") + machineName + " " + Component.translatable("gui.gtcalcboard.frame.shared_pool_suffix").getString();
+        ClientRenderBox.renderPoolHeader(graphics, font, frame, frame.getSharedMachineIcon(graph), tier, displayTitle, x, y, w, color, isSelected, hasWarning, mouseX, mouseY);
 
         renderSummaryBar(graphics, font, graph, frame, y + (int) CoreModelBox.HEADER_HEIGHT, hasWarning, mouseX, mouseY);
 

@@ -233,6 +233,9 @@ public final class ClientGuiHotkeys {
                 else screen.undo();
             }
             case GLFW.GLFW_KEY_Y -> screen.redo();
+            case GLFW.GLFW_KEY_W -> {
+                if (!screen.getPageTabBar().closeActiveTab()) return false;
+            }
             case GLFW.GLFW_KEY_X -> screen.cutSelection();
             case GLFW.GLFW_KEY_C -> screen.copySelection();
             case GLFW.GLFW_KEY_V -> screen.pasteSelection(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));

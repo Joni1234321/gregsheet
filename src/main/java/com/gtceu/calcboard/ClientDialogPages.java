@@ -686,9 +686,7 @@ public final class ClientDialogPages {
                 boolean isCur = currentTier == tier;
                 boolean hov = inside(mouseX, mouseY, cx, cy, chipW, CHIP_H);
 
-                graphics.fill(cx, cy, cx + chipW, cy + CHIP_H, isCur ? 0xFF0284C7 : (hov ? 0xFF334155 : 0xFF1E293B));
-                graphics.renderOutline(cx, cy, chipW, CHIP_H, isCur ? 0xFF38BDF8 : (hov ? 0xFF64748B : 0xFF334155));
-                graphics.drawCenteredString(font, tier == null ? "Auto" : tier.name(), cx + chipW / 2, cy + 4, isCur ? 0xFFFFFFFF : 0xFF94A3B8);
+                ClientDialogDetailsSections.tierChip(graphics, font, tier, cx, cy, chipW, CHIP_H, isCur, hov, false);
 
                 if (hov) {
                     this.pendingTooltip = tier == null
