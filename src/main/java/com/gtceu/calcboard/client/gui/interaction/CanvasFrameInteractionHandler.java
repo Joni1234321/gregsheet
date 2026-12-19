@@ -2,6 +2,8 @@ package com.gtceu.calcboard.client.gui.interaction;
 
 import com.gtceu.calcboard.api.history.BoardCommand;
 import com.gtceu.calcboard.api.history.command.FlipFrameCommand;
+import com.gtceu.calcboard.api.history.command.FrameLayoutSnapshot;
+import com.gtceu.calcboard.api.history.command.RestoreLayoutOnUndoCommand;
 import com.gtceu.calcboard.api.history.command.SetFrameViewModeCommand;
 import com.gtceu.calcboard.api.model.CanvasGroupFrame;
 import com.gtceu.calcboard.api.model.CanvasStickyNote;
@@ -417,11 +419,13 @@ public class CanvasFrameInteractionHandler {
         PoolViewMode oldMode = frame.getViewMode();
         PoolViewMode targetMode = (oldMode == PoolViewMode.EMBEDDED_PANEL) ? PoolViewMode.FOLDED_CARD : PoolViewMode.EMBEDDED_PANEL;
 
+        FrameLayoutSnapshot layoutBefore = FrameLayoutSnapshot.capture(screen.getGraph(), frame);
         frame.setViewMode(targetMode, screen.getGraph());
         if (targetMode != PoolViewMode.EXPANDED_FRAME) {
             deselectFoldedFrameNodes(frame, screen);
         }
-        screen.recordCommand(new SetFrameViewModeCommand(frame.getId(), oldMode, targetMode));
+        screen.recordCommand(new RestoreLayoutOnUndoCommand(
+                new SetFrameViewModeCommand(frame.getId(), oldMode, targetMode), layoutBefore));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         if (screen.getWireRenderer() != null) {
@@ -434,8 +438,10 @@ public class CanvasFrameInteractionHandler {
     private boolean handleFrameExpand(CanvasGroupFrame frame, BoardScreen screen) {
         if (!frame.isSharedMachineFrame()) return false;
         PoolViewMode oldMode = frame.getViewMode();
+        FrameLayoutSnapshot layoutBefore = FrameLayoutSnapshot.capture(screen.getGraph(), frame);
         frame.setViewMode(PoolViewMode.EXPANDED_FRAME, screen.getGraph());
-        screen.recordCommand(new SetFrameViewModeCommand(frame.getId(), oldMode, PoolViewMode.EXPANDED_FRAME));
+        screen.recordCommand(new RestoreLayoutOnUndoCommand(
+                new SetFrameViewModeCommand(frame.getId(), oldMode, PoolViewMode.EXPANDED_FRAME), layoutBefore));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         if (screen.getWireRenderer() != null) {

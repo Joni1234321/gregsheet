@@ -2,6 +2,8 @@ package com.gtceu.calcboard.client.gui.action;
 
 import com.gtceu.calcboard.api.history.BoardCommand;
 import com.gtceu.calcboard.api.history.command.BatchChangeTierCommand;
+import com.gtceu.calcboard.api.history.command.FrameLayoutSnapshot;
+import com.gtceu.calcboard.api.history.command.RestoreLayoutOnUndoCommand;
 import com.gtceu.calcboard.api.model.CanvasGroupFrame;
 import com.gtceu.calcboard.api.model.CanvasStickyNote;
 import com.gtceu.calcboard.api.model.FlowGraph;
@@ -450,9 +452,11 @@ public class BoardActionHandler {
             double cy = screen.toCanvasY(screen.height / 2.0) - 60;
             frame = new CanvasGroupFrame(UUID.randomUUID().toString(), defaultTitle, CanvasGroupFrame.COLOR_EMERALD, cx, cy, 200, 120);
         }
+        FrameLayoutSnapshot layoutBefore = FrameLayoutSnapshot.capture(graph, frame);
         frame.setSharedMachineFrame(true);
         graph.addFrame(frame);
-        screen.recordCommand(new BoardCommand.AddFramesCommand(frame, "Create Shared Machine Frame"));
+        screen.recordCommand(new RestoreLayoutOnUndoCommand(
+                new BoardCommand.AddFramesCommand(frame, "Create Shared Machine Frame"), layoutBefore));
         screen.clearSelection();
         screen.rebuildWidgets();
         screen.markSummaryDirty();

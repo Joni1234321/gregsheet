@@ -1,6 +1,8 @@
 package com.gtceu.calcboard.client.gui.dialog;
 
 import com.gtceu.calcboard.api.history.BoardCommand;
+import com.gtceu.calcboard.api.history.command.FrameLayoutSnapshot;
+import com.gtceu.calcboard.api.history.command.RestoreLayoutOnUndoCommand;
 import com.gtceu.calcboard.api.model.CanvasGroupFrame;
 import com.gtceu.calcboard.api.model.FlowGraph;
 import com.gtceu.calcboard.api.model.RecipeNode;
@@ -397,17 +399,21 @@ public class FrameEditDialog implements IBoardModal {
                     || Math.abs(initialTargetCapacity - newCapacity) > 0.0001;
 
             if (changed) {
+                FrameLayoutSnapshot layoutBefore = FrameLayoutSnapshot.capture(parent.getGraph(), targetFrame);
                 targetFrame.setTitle(newTitle);
                 targetFrame.setColor(newColor);
                 targetFrame.setSharedMachineFrame(newShared);
                 targetFrame.setTargetPoolCapacity(newCapacity);
-                parent.recordCommand(new BoardCommand.ModifyFramePropertiesCommand(
+                BoardCommand command = new BoardCommand.ModifyFramePropertiesCommand(
                         targetFrame.getId(),
                         initialTitle, newTitle,
                         initialColor, newColor,
                         initialSharedMode, newShared,
                         initialTargetCapacity, newCapacity
-                ));
+                );
+                parent.recordCommand(initialSharedMode != newShared
+                        ? new RestoreLayoutOnUndoCommand(command, layoutBefore)
+                        : command);
                 parent.markSummaryDirty();
             }
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F));
