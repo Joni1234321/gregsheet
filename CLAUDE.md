@@ -14,8 +14,8 @@ A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credi
 - Tests: set `JAVA_HOME` to the `.tools\jbrsdk-17*` folder, then `.\gradlew.bat test`
 
 ## Good to know
-- Live updates swap code only. Button text (lang files) needs a restart. With the game's normal Java, so do new methods or fields; that limit goes away if CurseForge runs the game with the JDK in `.tools` and `-XX:+AllowEnhancedClassRedefinition`.
-- Live updates work on the real game (checked 2026-12-19 with code changes inside existing methods).
+- Read `dev/LIVE_UPDATES.md` before pushing to the running game or installing. It covers what can change live, the special Java, and working alongside other AI chats.
+- The game runs on the Java in `.tools`, so never move or delete that folder.
 - The user's Windows writes decimals with a comma. Use `Locale.ROOT` when formatting numbers that get trimmed or read back.
 - Do not use the Gradle daemon in the scripts. It keeps the output open and the script never finishes.
 - `.tools` (JDK) and `libs` (mod jars copied from the Star Technology modpack, needed to compile) are git-ignored. A fresh clone needs both again.
