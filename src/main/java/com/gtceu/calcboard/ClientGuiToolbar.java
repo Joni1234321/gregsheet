@@ -80,8 +80,6 @@ public class ClientGuiToolbar {
 
     /** Lays out the bar. On a narrow window Fit View moves into More. */
     private void layoutButtons(Font font) {
-        CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
-        String title = page != null && page.name != null && !page.name.isEmpty() ? page.name : "Untitled Page";
         String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
         int rightStart = tbX + tbW - 70;
 
@@ -89,7 +87,6 @@ public class ClientGuiToolbar {
             buttons.clear();
             fitInMenu = hide >= 1;
             int x = tbX + 2;
-            x = add(font, x, font.plainSubstrByWidth(title, 120) + " ▼", "gui.gtcalcboard.tooltip.btn_switch_page", Theme.TEXT, screen.dialogManager::openQuickPageSwitcher) + 2;
             x = add(font, x, text("gui.gtcalcboard.search"), "gui.gtcalcboard.tooltip.btn_search_recipes", Theme.TEXT, this::openSearch);
             x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard);
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, this.actionHandler::performDefaultAutoRatio);
