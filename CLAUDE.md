@@ -15,7 +15,12 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 1. Never commit directly on `dev`. Start each change with `git switch -c <short-name> dev`, and commit there as often as you like.
 2. When it is done and the tests pass, run `git rebase dev` if `dev` has moved. Then `git switch dev`, `git merge --squash <short-name>` and `git commit`: one commit per change, no merge commits.
 3. Check that `git diff dev..<short-name> --` is empty (the dots and dashes matter, because there is also a `dev` folder), then delete the branch with `git branch -D <short-name>` (`-d` refuses after a squash).
-- One short-lived branch at a time in this folder, and no extra worktrees. Other AI chats share the folder, so switching branches changes the files under them: check `git status` and the current branch first, and wait or ask if another chat is mid-change. Never delete a branch you did not make.
+- One chat uses the folder at a time, and no extra worktrees. Other AI chats share the folder, so switching branches changes the files under them. The lock folder `.git/folder-lock` says who has it (inside `.git`, so branches and commits never see it):
+  - Take it before `git switch -c`: `mkdir .git/folder-lock` (fails if another chat has it), then write your chat's name, branch and the time into `.git/folder-lock/owner.txt`.
+  - If `mkdir` fails, read `owner.txt` and wait, checking again about once a minute. Meanwhile don't switch branches, edit files or run gradle in the folder; reading is fine.
+  - Release it as the very last step, after your branch is deleted and the folder is clean on `dev`: `rm -r .git/folder-lock`.
+  - A lock over an hour old whose branch no longer exists is stale: ask the user before removing it.
+- Never delete a branch you did not make.
 - `stable` is the last version the user confirmed in the game, and moves only when they say so.
 
 ## Working with the user

@@ -20,7 +20,7 @@ The first push of a game session also starts a hidden helper (`dev\install-on-ex
 ## How to push
 
 1. Tell the user first. Before the first push of a session, ask them to save their world, because a push could crash the game.
-2. Check `git status` and what other AI chats are doing. The build uses everything in this folder, including someone else's half-finished work. Only one chat should push or install at a time.
+2. Check `git status`, `.git/folder-lock/owner.txt` and what other AI chats are doing. The build uses everything in this folder, including someone else's half-finished work. Only one chat should push or install at a time.
 3. Run the tests. The command is in `CLAUDE.md`.
 4. Run `powershell -ExecutionPolicy Bypass -File dev\push.ps1`.
 5. Read the result:
