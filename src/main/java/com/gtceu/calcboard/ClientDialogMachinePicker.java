@@ -113,6 +113,11 @@ public class ClientDialogMachinePicker implements ClientDialog.Modal {
         searchBox.setFocused(false);
     }
 
+    @Override
+    public boolean closesOnOutsideClick() {
+        return true;
+    }
+
     private void populateEntries() {
         allEntries.clear();
 
