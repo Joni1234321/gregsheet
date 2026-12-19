@@ -474,6 +474,7 @@ public final class ClientWeb {
                 case "disconnect" -> disconnect(graph, edit);
                 case "delete" -> delete(graph, edit);
                 case "count" -> setCount(graph, edit);
+                case "arrange" -> arrange(graph);
                 default -> throw new EditException("Unknown action: " + action);
             };
             history.record(command);
@@ -536,6 +537,13 @@ public final class ClientWeb {
             if (old == count) throw new EditException("The count is already " + count + ".");
             node.setMachineCount(count);
             return ApiHistoryCommands.ModifyProperty.machineCount(node.getId(), old, count);
+        }
+
+        private static ApiHistory.Command arrange(ApiModelGraph graph) throws EditException {
+            if (graph.getNodes().isEmpty()) throw new EditException("Nothing to arrange.");
+            ApiStorage storage = ApiStorage.getInstance();
+            int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
+            return ApiLayout.arrange(graph, node -> ClientWebJson.cardSize(node, graph), grid);
         }
 
         private static ApiModelGraph.ConnectionEdge wire(ApiModelGraph graph, JsonObject edit) throws EditException {

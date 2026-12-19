@@ -103,8 +103,6 @@ window.addEventListener("keydown", (e) => {
 });
 
 document.getElementById("btnFit").addEventListener("click", fitView);
-document.getElementById("btnReset").addEventListener("click", resetView);
-document.getElementById("btnRefresh").addEventListener("click", fetchBoardData);
 document.getElementById("btnZoomIn").addEventListener("click", () => {
     zoom = Math.min(4.0, zoom * 1.2);
     updateZoomUI();

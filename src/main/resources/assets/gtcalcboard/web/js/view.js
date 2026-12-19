@@ -16,44 +16,34 @@ function parsePortIndex(portStr) {
     return parts.length > 1 ? parseInt(parts[1], 10) || 0 : 0;
 }
 
-function getNodeInputPortPos(node, portIdx) {
+/** Machine card layout, the same as the game's: a name strip, then one 18px row per slot. */
+const CARD = { width: 120, top: 18, row: 18 };
+
+function resolveNodeDimensions(n) {
+    if (n.type === "JUNCTION" || n.type === "PIN") return { w: n.width || 32, h: n.height || 32 };
+    const rows = Math.max((n.inputs || []).length, (n.outputs || []).length);
+    if (n.isEmbedded) return { w: n.width || 245, h: n.height || Math.max(40, 16 + rows * 16 + 4) };
+    return { w: n.width || CARD.width, h: n.height || Math.max(64, CARD.top + rows * CARD.row + 6) };
+}
+
+/** Where a wire meets a slot. Inputs sit on the left edge and outputs on the right, swapped when flipped. */
+function portPos(node, portIdx, isInput) {
     const dims = resolveNodeDimensions(node);
+    const onLeft = isInput !== !!node.isFlipped;
     if (node.isEmbedded) {
-        return {
-            x: node.posX + 4,
-            y: node.posY + 16 + portIdx * 16 + 8
-        };
+        return { x: node.posX + (isInput ? 4 : dims.w - 4), y: node.posY + 16 + portIdx * 16 + 8 };
     }
-    if (node.type === "JUNCTION" || node.type === "PIN") {
-        return {
-            x: node.posX + (node.isFlipped ? dims.w : 0),
-            y: node.posY + dims.h / 2
-        };
-    }
-    const isModule = node.type === "COMPOUND";
-    const startY = node.posY + (isModule ? 62 : 80);
-    const px = node.isFlipped ? (node.posX + dims.w) : node.posX;
-    return { x: px, y: startY + portIdx * 18 + 8 };
+    const x = onLeft ? node.posX : node.posX + dims.w;
+    if (node.type === "JUNCTION" || node.type === "PIN") return { x, y: node.posY + dims.h / 2 };
+    return { x, y: node.posY + CARD.top + portIdx * CARD.row + 8 };
+}
+
+function getNodeInputPortPos(node, portIdx) {
+    return portPos(node, portIdx, true);
 }
 
 function getNodeOutputPortPos(node, portIdx) {
-    const dims = resolveNodeDimensions(node);
-    if (node.isEmbedded) {
-        return {
-            x: node.posX + dims.w - 4,
-            y: node.posY + 16 + portIdx * 16 + 8
-        };
-    }
-    if (node.type === "JUNCTION" || node.type === "PIN") {
-        return {
-            x: node.posX + (node.isFlipped ? 0 : dims.w),
-            y: node.posY + dims.h / 2
-        };
-    }
-    const isModule = node.type === "COMPOUND";
-    const startY = node.posY + (isModule ? 62 : 80);
-    const px = node.isFlipped ? node.posX : (node.posX + dims.w);
-    return { x: px, y: startY + portIdx * 18 + 8 };
+    return portPos(node, portIdx, false);
 }
 
 function screenToCanvas(sx, sy) {
@@ -95,7 +85,9 @@ function fitView() {
         maxY = Math.max(maxY, n.posY + n.height);
     }
 
-    const padding = 60;
+    // Room for the slot tags beside the cards, and the buttons over the top.
+    const padX = 90;
+    const padY = 60;
     const dpr = window.devicePixelRatio || 1;
     const viewW = canvas.width / dpr;
     const viewH = canvas.height / dpr;
@@ -103,12 +95,12 @@ function fitView() {
     const boundsW = Math.max(100, maxX - minX);
     const boundsH = Math.max(100, maxY - minY);
 
-    const zoomX = (viewW - padding * 2) / boundsW;
-    const zoomY = (viewH - padding * 2) / boundsH;
+    const zoomX = (viewW - padX * 2) / boundsW;
+    const zoomY = (viewH - padY * 2) / boundsH;
     zoom = Math.min(1.5, Math.max(0.15, Math.min(zoomX, zoomY)));
 
     panX = (viewW - boundsW * zoom) / 2 - minX * zoom;
-    panY = (viewH - boundsH * zoom) / 2 - minY * zoom;
+    panY = (viewH - boundsH * zoom) / 2 - minY * zoom + 12;
 
     updateZoomUI();
     requestRender();

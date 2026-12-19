@@ -12,7 +12,8 @@ import java.util.function.Function;
  * from position.
  */
 public final class ApiLayout {
-    private static final double COLUMN_GAP = 80;
+    /** Wide enough for the rate tags beside unwired slots. */
+    private static final double COLUMN_GAP = 120;
     private static final double ROW_GAP = 30;
     private static final double GROUP_GAP = 60;
     private static final double NOTE_REACH = 120;

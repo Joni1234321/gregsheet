@@ -3,61 +3,324 @@
   "pageId": "sample_iron",
   "pageTitle": "Sample: Iron Ore",
   "timestamp": 0,
-  "viewport": { "panX": 40.0, "panY": 40.0, "zoom": 1.0 },
+  "viewport": {
+    "panX": 40,
+    "panY": 40,
+    "zoom": 1
+  },
   "nodes": [
     {
-      "id": "macerator", "type": "MACHINE", "title": "Macerator", "machineId": "gtceu:lv_macerator", "tier": "LV",
-      "posX": 0, "posY": 0, "width": 245, "height": 0, "isFlipped": false, "isEmbedded": false, "isFoldedInFrame": false,
-      "metrics": { "eut": -2, "durationSec": 20, "parallel": 1, "efficiency": 1, "machineCount": 2, "overclockMode": "STANDARD", "isGenerator": false },
+      "id": "macerator",
+      "type": "MACHINE",
+      "title": "Macerator",
+      "machineId": "gtceu:lv_macerator",
+      "tier": "LV",
+      "posX": 0,
+      "posY": 0,
+      "width": 120,
+      "height": 64,
+      "isFlipped": false,
+      "isEmbedded": false,
+      "isFoldedInFrame": false,
+      "metrics": {
+        "eut": -2,
+        "durationSec": 20,
+        "parallel": 1,
+        "efficiency": 1,
+        "machineCount": 2,
+        "overclockMode": "STANDARD",
+        "isGenerator": false
+      },
       "inputs": [
-        { "portId": "in_0", "type": "ITEM", "id": "minecraft:raw_iron", "displayName": "Raw Iron", "amount": 1, "ratePerSec": 0.1 }
+        {
+          "portId": "in_0",
+          "type": "ITEM",
+          "id": "minecraft:raw_iron",
+          "displayName": "Raw Iron",
+          "amount": 1,
+          "ratePerSec": 0.1,
+          "wired": false
+        }
       ],
       "outputs": [
-        { "portId": "out_0", "type": "ITEM", "id": "gtceu:crushed_iron_ore", "displayName": "Crushed Iron Ore", "amount": 2, "ratePerSec": 0.2 },
-        { "portId": "out_1", "type": "ITEM", "id": "gtceu:nickel_dust", "displayName": "Nickel Dust", "amount": 1, "ratePerSec": 0.01 }
+        {
+          "portId": "out_0",
+          "type": "ITEM",
+          "id": "gtceu:crushed_iron_ore",
+          "displayName": "Crushed Iron Ore",
+          "amount": 2,
+          "ratePerSec": 0.2,
+          "wired": true
+        },
+        {
+          "portId": "out_1",
+          "type": "ITEM",
+          "id": "gtceu:nickel_dust",
+          "displayName": "Nickel Dust",
+          "amount": 1,
+          "ratePerSec": 0.01,
+          "wired": false
+        }
       ]
     },
     {
-      "id": "washer", "type": "MACHINE", "title": "Ore Washer", "machineId": "gtceu:lv_ore_washer", "tier": "LV",
-      "posX": 340, "posY": 0, "width": 245, "height": 0, "isFlipped": false, "isEmbedded": false, "isFoldedInFrame": false,
-      "metrics": { "eut": -16, "durationSec": 20, "parallel": 1, "efficiency": 1, "machineCount": 4, "overclockMode": "STANDARD", "isGenerator": false },
+      "id": "washer",
+      "type": "MACHINE",
+      "title": "Ore Washer",
+      "machineId": "gtceu:lv_ore_washer",
+      "tier": "LV",
+      "posX": 340,
+      "posY": 0,
+      "width": 120,
+      "height": 64,
+      "isFlipped": false,
+      "isEmbedded": false,
+      "isFoldedInFrame": false,
+      "metrics": {
+        "eut": -16,
+        "durationSec": 20,
+        "parallel": 1,
+        "efficiency": 1,
+        "machineCount": 4,
+        "overclockMode": "STANDARD",
+        "isGenerator": false
+      },
       "inputs": [
-        { "portId": "in_0", "type": "ITEM", "id": "gtceu:crushed_iron_ore", "displayName": "Crushed Iron Ore", "amount": 1, "ratePerSec": 0.2 },
-        { "portId": "in_1", "type": "FLUID", "id": "minecraft:water", "displayName": "Water", "amount": 1000, "ratePerSec": 200 }
+        {
+          "portId": "in_0",
+          "type": "ITEM",
+          "id": "gtceu:crushed_iron_ore",
+          "displayName": "Crushed Iron Ore",
+          "amount": 1,
+          "ratePerSec": 0.2,
+          "wired": true
+        },
+        {
+          "portId": "in_1",
+          "type": "FLUID",
+          "id": "minecraft:water",
+          "displayName": "Water",
+          "amount": 1000,
+          "ratePerSec": 200,
+          "wired": false
+        }
       ],
       "outputs": [
-        { "portId": "out_0", "type": "ITEM", "id": "gtceu:purified_iron_ore", "displayName": "Purified Iron Ore", "amount": 1, "ratePerSec": 0.2 },
-        { "portId": "out_1", "type": "ITEM", "id": "gtceu:stone_dust", "displayName": "Stone Dust", "amount": 1, "ratePerSec": 0.2 }
+        {
+          "portId": "out_0",
+          "type": "ITEM",
+          "id": "gtceu:purified_iron_ore",
+          "displayName": "Purified Iron Ore",
+          "amount": 1,
+          "ratePerSec": 0.2,
+          "wired": true
+        },
+        {
+          "portId": "out_1",
+          "type": "ITEM",
+          "id": "gtceu:stone_dust",
+          "displayName": "Stone Dust",
+          "amount": 1,
+          "ratePerSec": 0.2,
+          "wired": false
+        }
       ]
     },
     {
-      "id": "centrifuge", "type": "MACHINE", "title": "Thermal Centrifuge", "machineId": "gtceu:lv_thermal_centrifuge", "tier": "LV",
-      "posX": 680, "posY": 0, "width": 245, "height": 0, "isFlipped": false, "isEmbedded": false, "isFoldedInFrame": false,
-      "metrics": { "eut": -48, "durationSec": 25, "parallel": 1, "efficiency": 0.8, "machineCount": 4, "overclockMode": "STANDARD", "isGenerator": false },
+      "id": "centrifuge",
+      "type": "MACHINE",
+      "title": "Thermal Centrifuge",
+      "machineId": "gtceu:lv_thermal_centrifuge",
+      "tier": "LV",
+      "posX": 680,
+      "posY": 0,
+      "width": 120,
+      "height": 64,
+      "isFlipped": false,
+      "isEmbedded": false,
+      "isFoldedInFrame": false,
+      "metrics": {
+        "eut": -48,
+        "durationSec": 25,
+        "parallel": 1,
+        "efficiency": 0.8,
+        "machineCount": 4,
+        "overclockMode": "STANDARD",
+        "isGenerator": false
+      },
       "inputs": [
-        { "portId": "in_0", "type": "ITEM", "id": "gtceu:purified_iron_ore", "displayName": "Purified Iron Ore", "amount": 1, "ratePerSec": 0.16 }
+        {
+          "portId": "in_0",
+          "type": "ITEM",
+          "id": "gtceu:purified_iron_ore",
+          "displayName": "Purified Iron Ore",
+          "amount": 1,
+          "ratePerSec": 0.16,
+          "wired": true
+        }
       ],
       "outputs": [
-        { "portId": "out_0", "type": "ITEM", "id": "gtceu:refined_iron_ore", "displayName": "Refined Iron Ore", "amount": 1, "ratePerSec": 0.16 },
-        { "portId": "out_1", "type": "ITEM", "id": "gtceu:tin_dust", "displayName": "Tin Dust", "amount": 1, "ratePerSec": 0.16 }
+        {
+          "portId": "out_0",
+          "type": "ITEM",
+          "id": "gtceu:refined_iron_ore",
+          "displayName": "Refined Iron Ore",
+          "amount": 1,
+          "ratePerSec": 0.16,
+          "wired": false
+        },
+        {
+          "portId": "out_1",
+          "type": "ITEM",
+          "id": "gtceu:tin_dust",
+          "displayName": "Tin Dust",
+          "amount": 1,
+          "ratePerSec": 0.16,
+          "wired": false
+        }
       ]
     },
     {
-      "id": "boiler", "type": "MACHINE", "title": "Steam Boiler", "machineId": "gtceu:hp_steam_solid_boiler", "tier": "ULV",
-      "posX": 0, "posY": 260, "width": 245, "height": 0, "isFlipped": false, "isEmbedded": false, "isFoldedInFrame": false,
-      "metrics": { "eut": 0, "durationSec": 1, "parallel": 1, "efficiency": 1, "machineCount": 1, "overclockMode": "STANDARD", "isGenerator": true },
+      "id": "boiler",
+      "type": "MACHINE",
+      "title": "Steam Boiler",
+      "machineId": "gtceu:hp_steam_solid_boiler",
+      "tier": "ULV",
+      "posX": 0,
+      "posY": 260,
+      "width": 120,
+      "height": 64,
+      "isFlipped": false,
+      "isEmbedded": false,
+      "isFoldedInFrame": false,
+      "metrics": {
+        "eut": 0,
+        "durationSec": 1,
+        "parallel": 1,
+        "efficiency": 1,
+        "machineCount": 1,
+        "overclockMode": "STANDARD",
+        "isGenerator": true
+      },
       "inputs": [
-        { "portId": "in_0", "type": "FLUID", "id": "minecraft:water", "displayName": "Water", "amount": 15, "ratePerSec": 15 }
+        {
+          "portId": "in_0",
+          "type": "FLUID",
+          "id": "minecraft:water",
+          "displayName": "Water",
+          "amount": 15,
+          "ratePerSec": 15,
+          "wired": false
+        }
       ],
       "outputs": [
-        { "portId": "out_0", "type": "FLUID", "id": "gtceu:steam", "displayName": "Steam", "amount": 2400, "ratePerSec": 2400 }
+        {
+          "portId": "out_0",
+          "type": "FLUID",
+          "id": "gtceu:steam",
+          "displayName": "Steam",
+          "amount": 2400,
+          "ratePerSec": 2400,
+          "wired": false
+        }
       ]
     }
   ],
   "connections": [
-    { "fromNode": "macerator", "fromPort": "out_0", "toNode": "washer", "toPort": "in_0", "flowRate": 0.2, "unit": "items/s", "priority": 0, "weight": 1.0 },
-    { "fromNode": "washer", "fromPort": "out_0", "toNode": "centrifuge", "toPort": "in_0", "flowRate": 0.16, "unit": "items/s", "priority": 0, "weight": 1.0 }
+    {
+      "fromNode": "macerator",
+      "fromPort": "out_0",
+      "toNode": "washer",
+      "toPort": "in_0",
+      "flowRate": 0.2,
+      "unit": "items/s",
+      "priority": 0,
+      "weight": 1
+    },
+    {
+      "fromNode": "washer",
+      "fromPort": "out_0",
+      "toNode": "centrifuge",
+      "toPort": "in_0",
+      "flowRate": 0.16,
+      "unit": "items/s",
+      "priority": 0,
+      "weight": 1
+    }
   ],
   "frames": [],
-  "stickyNotes": []
+  "stickyNotes": [],
+  "overview": {
+    "inputs": [
+      {
+        "type": "ITEM",
+        "id": "minecraft:raw_iron",
+        "displayName": "Raw Iron",
+        "amount": 1,
+        "ratePerSec": -0.1
+      },
+      {
+        "type": "FLUID",
+        "id": "minecraft:water",
+        "displayName": "Water",
+        "amount": 1000,
+        "ratePerSec": -215
+      }
+    ],
+    "outputs": [
+      {
+        "type": "ITEM",
+        "id": "gtceu:nickel_dust",
+        "displayName": "Nickel Dust",
+        "amount": 1,
+        "ratePerSec": 0.01
+      },
+      {
+        "type": "ITEM",
+        "id": "gtceu:stone_dust",
+        "displayName": "Stone Dust",
+        "amount": 1,
+        "ratePerSec": 0.2
+      },
+      {
+        "type": "ITEM",
+        "id": "gtceu:refined_iron_ore",
+        "displayName": "Refined Iron Ore",
+        "amount": 1,
+        "ratePerSec": 0.16
+      },
+      {
+        "type": "ITEM",
+        "id": "gtceu:tin_dust",
+        "displayName": "Tin Dust",
+        "amount": 1,
+        "ratePerSec": 0.16
+      },
+      {
+        "type": "FLUID",
+        "id": "gtceu:steam",
+        "displayName": "Steam",
+        "amount": 2400,
+        "ratePerSec": 2400
+      }
+    ],
+    "inside": [
+      {
+        "type": "ITEM",
+        "id": "gtceu:crushed_iron_ore",
+        "displayName": "Crushed Iron Ore",
+        "amount": 1,
+        "ratePerSec": 0.2
+      },
+      {
+        "type": "ITEM",
+        "id": "gtceu:purified_iron_ore",
+        "displayName": "Purified Iron Ore",
+        "amount": 1,
+        "ratePerSec": 0.16
+      }
+    ],
+    "voided": [],
+    "totalEUt": 66
+  }
 }

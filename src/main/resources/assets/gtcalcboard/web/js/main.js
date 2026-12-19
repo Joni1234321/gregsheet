@@ -6,15 +6,8 @@ function initSSE() {
     try {
         const sse = new EventSource("/api/events");
 
-        sse.onopen = () => {
-            connectionBadge.className = "badge badge-live";
-            connectionText.textContent = "Live";
-        };
-
-        sse.addEventListener("connected", () => {
-            connectionBadge.className = "badge badge-live";
-            connectionText.textContent = "Live";
-        });
+        sse.onopen = () => setConnection("live", "Live");
+        sse.addEventListener("connected", () => setConnection("live", "Live"));
 
         sse.addEventListener("board_updated", (evt) => {
             try {
@@ -29,10 +22,7 @@ function initSSE() {
             fetchPagesList();
         });
 
-        sse.onerror = () => {
-            connectionBadge.className = "badge badge-connecting";
-            connectionText.textContent = "Reconnecting...";
-        };
+        sse.onerror = () => setConnection("connecting", "Reconnecting");
     } catch (e) {
         console.warn("SSE unsupported or failed, polling fallback", e);
         setInterval(() => {
@@ -42,7 +32,13 @@ function initSSE() {
     }
 }
 
+function setConnection(state, text) {
+    connectionBadge.className = "conn conn-" + state;
+    connectionText.textContent = text;
+}
+
 // Initialize
+updateUnitModeUI();
 resizeCanvas();
 fetchPagesList();
 loadEditKey();

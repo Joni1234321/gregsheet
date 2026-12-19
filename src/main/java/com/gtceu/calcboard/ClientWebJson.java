@@ -4,7 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Turns a board page into the JSON the web dashboard reads. */
 public final class ClientWebJson {
@@ -40,7 +43,12 @@ public final class ClientWebJson {
                     frame.relayoutEmbeddedCards(graph);
                 }
             }
-            for (ApiModelNode node : graph.getNodes()) nodes.add(node(node, graph));
+            Set<String> wired = new HashSet<>();
+            for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
+                wired.add(edge.fromNodeId() + "|out|" + edge.outputIndex());
+                wired.add(edge.toNodeId() + "|in|" + edge.inputIndex());
+            }
+            for (ApiModelNode node : graph.getNodes()) nodes.add(node(node, graph, wired));
             for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) connections.add(connection(edge, graph));
             for (ApiModelBox frame : graph.getFrames()) frames.add(frame(frame, graph));
             for (ApiModelBox.Note note : graph.getStickyNotes()) {
@@ -60,10 +68,45 @@ public final class ClientWebJson {
         root.add("connections", connections);
         root.add("frames", frames);
         root.add("stickyNotes", notes);
+        if (graph != null) root.add("overview", overview(ApiSolver.computeSummaryPreservingEfficiencies(graph)));
         return root;
     }
 
-    private static JsonObject node(ApiModelNode node, ApiModelGraph graph) {
+    /** The page totals shown in the web Overview panel. Rates are per second. */
+    private static JsonObject overview(ApiSolverSummary.Balance balance) {
+        JsonObject o = new JsonObject();
+        o.add("inputs", totals(balance.rawInputs(), -1));
+        o.add("outputs", totals(balance.netOutputs(), 1));
+        o.add("inside", totals(balance.usedInside(), 1));
+        o.add("voided", totals(balance.voidedOutputs(), 1));
+        o.addProperty("totalEUt", round3(balance.totalEUt()));
+        return o;
+    }
+
+    private static JsonArray totals(Map<ApiModelRecipe.Stack, Double> rates, int sign) {
+        JsonArray list = new JsonArray();
+        if (rates == null) return list;
+        rates.entrySet().stream()
+                .sorted((a, b) -> Double.compare(Math.abs(b.getValue()), Math.abs(a.getValue())))
+                .forEach(e -> list.add(stack(e.getKey(), sign * Math.abs(e.getValue()))));
+        return list;
+    }
+
+    /** Card width of the compact machine card, shared by the web board and Arrange. */
+    public static final double CARD_WIDTH = 120;
+
+    /** A card's {width, height} on the board. */
+    public static double[] cardSize(ApiModelNode node, ApiModelGraph graph) {
+        if (node.isReroute() || node.isBoundaryPin()) return new double[]{32, 32};
+        int rows = Math.max(node.getInputs().size(), node.getOutputs().size());
+        if (graph.isNodeInEmbeddedPanel(node.getId())) {
+            double width = node.getCardWidth() > 0 ? node.getCardWidth() : 245.0;
+            return new double[]{width, Math.max(40.0, 16.0 + (rows > 0 ? rows * 16.0 + 4.0 : 16.0) + 4.0)};
+        }
+        return new double[]{CARD_WIDTH, Math.max(64, 18 + rows * 18 + 6)};
+    }
+
+    private static JsonObject node(ApiModelNode node, ApiModelGraph graph, Set<String> wired) {
         JsonObject o = new JsonObject();
         o.addProperty("id", node.getId());
         o.addProperty("type", node.isReroute() ? "JUNCTION" : node.isBoundaryPin() ? "PIN" : node.isModule() ? "COMPOUND"
@@ -74,21 +117,9 @@ public final class ClientWebJson {
         o.addProperty("posX", node.getPosX());
         o.addProperty("posY", node.getPosY());
 
-        boolean small = node.isReroute() || node.isBoundaryPin();
-        boolean inPanel = graph.isNodeInEmbeddedPanel(node.getId());
-        int rows = Math.max(node.getInputs().size(), node.getOutputs().size());
-        double width, height;
-        if (small) {
-            width = height = 32.0;
-        } else if (inPanel) {
-            width = node.getCardWidth() > 0 ? node.getCardWidth() : 245.0;
-            height = Math.max(40.0, 16.0 + (rows > 0 ? rows * 16.0 + 4.0 : 16.0) + 4.0);
-        } else {
-            width = node.getCardWidth();
-            height = Math.max((node.isModule() ? 62 : 80) + Math.max(1, rows) * 18 + 8, (double) node.getCardHeight());
-        }
-        o.addProperty("width", width);
-        o.addProperty("height", height);
+        double[] size = cardSize(node, graph);
+        o.addProperty("width", size[0]);
+        o.addProperty("height", size[1]);
         o.addProperty("isFlipped", node.isFlipped());
 
         ApiModelBox emb = graph.getEmbeddedFrameForNode(node.getId());
@@ -112,11 +143,13 @@ public final class ClientWebJson {
         for (int i = 0; i < node.getInputs().size(); i++) {
             JsonObject p = stack(node.getInputs().get(i), ApiModelNodeLogic.Rates.getInputSlotRate(node, i, true));
             p.addProperty("portId", "in_" + i);
+            p.addProperty("wired", wired.contains(node.getId() + "|in|" + i));
             inputs.add(p);
         }
         for (int i = 0; i < node.getOutputs().size(); i++) {
             JsonObject p = stack(node.getOutputs().get(i), ApiModelNodeLogic.Rates.getOutputSlotRate(node, i, true));
             p.addProperty("portId", "out_" + i);
+            p.addProperty("wired", wired.contains(node.getId() + "|out|" + i));
             outputs.add(p);
         }
         o.add("inputs", inputs);

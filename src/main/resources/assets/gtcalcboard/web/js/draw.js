@@ -2,6 +2,37 @@
 // The files in js/ are plain scripts loaded in order by index.html and share their top-level names.
 "use strict";
 
+/** The board's colours. The same values are in style.css. */
+const C = {
+    canvas: "#1c1c1e",
+    dot: "#2c2c31",
+    card: "#26272b",
+    cardLine: "#3a3b41",
+    hoverLine: "#5a5c64",
+    slot: "#1d1d20",
+    slotLine: "#34353a",
+    text: "#e6e6e9",
+    muted: "#9b9ba3",
+    faint: "#6c6c74",
+    input: "#7aa7ff",
+    output: "#f2a65a",
+    power: "#7fcf6a",
+    problem: "#e5534b",
+    module: "#a58bd8",
+    wireItem: "#8a8f99",
+    wireFluid: "#5fa8c8",
+    wireStress: "#a58bd8"
+};
+
+/** Below this zoom, cards show only their machine and count. */
+const LOD_ZOOM = 0.35;
+/** From this zoom up, wires show their rate. */
+const WIRE_LABEL_ZOOM = 0.6;
+
+function font(px, weight) {
+    return (weight || 400) + " " + px + "px \"Segoe UI\", system-ui, sans-serif";
+}
+
 function render() {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.width / dpr;
@@ -9,1013 +40,530 @@ function render() {
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#090d16";
+    ctx.fillStyle = C.canvas;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Grid background
     ctx.scale(dpr, dpr);
     drawGrid(w, h);
 
     ctx.translate(panX, panY);
     ctx.scale(zoom, zoom);
     ctx.imageSmoothingEnabled = false;
+    ctx.textBaseline = "middle";
 
-    // 1. Frames (background layer)
     drawFrames();
-
-    // 2. Sticky notes
     drawStickyNotes();
-
-    // 3. Connections (wires)
     drawConnections();
-
-    // 4. Nodes
     drawNodes();
-
-    // 5. A wire being drawn
     drawEditOverlay();
 
     ctx.restore();
 }
 
 function drawGrid(w, h) {
-    ctx.save();
-    const gridSize = 24 * zoom;
-    const startX = (panX % gridSize + gridSize) % gridSize;
-    const startY = (panY % gridSize + gridSize) % gridSize;
-
-    ctx.strokeStyle = "rgba(30, 41, 59, 0.4)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = startX; x < w; x += gridSize) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
+    let step = 24 * zoom;
+    while (step < 12) step *= 2;
+    const startX = (panX % step + step) % step;
+    const startY = (panY % step + step) % step;
+    ctx.fillStyle = C.dot;
+    for (let x = startX; x < w; x += step) {
+        for (let y = startY; y < h; y += step) {
+            ctx.fillRect(Math.round(x), Math.round(y), 1.5, 1.5);
+        }
     }
-    for (let y = startY; y < h; y += gridSize) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-    }
-    ctx.stroke();
-    ctx.restore();
 }
 
+// ---- Small parts ----
+
+function drawIcon(type, id, x, y, size) {
+    const icon = getIconImage(type, id);
+    if (icon && icon.complete && icon.naturalWidth > 0) {
+        ctx.drawImage(icon, x, y, size, size);
+        return true;
+    }
+    return false;
+}
+
+/** The machine's picture, or its initials when there is none. */
+function drawMachineIcon(n, x, y, size) {
+    if (drawIcon("item", n.machineId, x, y, size)) return;
+    ctx.fillStyle = "#303036";
+    roundRect(ctx, x, y, size, size, 3);
+    ctx.fill();
+    const initials = stripFormatting(n.title || "?").split(/\s+/).map(word => word[0]).join("").slice(0, 2).toUpperCase();
+    drawText(initials, x + size / 2, y + size / 2 + 1, C.faint, size * 0.4, 700, "center");
+}
+
+function drawText(text, x, y, color, px, weight, align) {
+    ctx.font = font(px, weight);
+    ctx.fillStyle = color;
+    ctx.textAlign = align || "left";
+    ctx.fillText(text, x, y);
+}
+
+function hexToRgb(hex) {
+    const v = parseInt(hex.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+function rgba(hex, alpha) {
+    const [r, g, b] = hexToRgb(hex);
+    return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+}
+
+function colorOf(intColor, fallback) {
+    return intColor ? "#" + (intColor & 0x00FFFFFF).toString(16).padStart(6, "0") : fallback;
+}
+
+/** A small tier label like LV, in the tier's colour. Returns its width. */
+function drawTierChip(tier, x, yMid) {
+    ctx.font = font(9, 700);
+    const w = ctx.measureText(tier).width + 6;
+    const color = getTierColor(tier);
+    ctx.fillStyle = color;
+    roundRect(ctx, x, yMid - 6, w, 12, 2);
+    ctx.fill();
+    const [r, g, b] = hexToRgb(color);
+    ctx.fillStyle = (r * 0.3 + g * 0.59 + b * 0.11) > 140 ? "#141414" : "#ffffff";
+    ctx.textAlign = "left";
+    ctx.fillText(tier, x + 3, yMid + 0.5);
+    return w;
+}
+
+function drawSlot(port, x, y) {
+    ctx.fillStyle = C.slot;
+    ctx.strokeStyle = C.slotLine;
+    ctx.lineWidth = 1;
+    ctx.fillRect(x, y, 16, 16);
+    ctx.strokeRect(x + 0.5, y + 0.5, 15, 15);
+    const isFluid = port.type === "FLUID";
+    if (!drawIcon(isFluid ? "fluid" : "item", port.id, x + 1, y + 1, 14)) {
+        ctx.fillStyle = isFluid ? C.wireFluid : C.faint;
+        ctx.fillRect(x + 5, y + 5, 6, 6);
+    }
+}
+
+function portColor(port) {
+    if (port.type === "FLUID") return C.wireFluid;
+    if (port.type === "STRESS") return C.wireStress;
+    return C.wireItem;
+}
+
+function drawPortPin(x, y, color) {
+    ctx.fillStyle = C.canvas;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+/** A rate without its time unit, for slot tags. */
+function shortRate(rate, type) {
+    const text = formatRate(rate, type);
+    return text.endsWith(rateUnit[0]) ? text.slice(0, -rateUnit[0].length) : text;
+}
+
+/**
+ * The tag next to an unwired slot: what the machine still needs (blue, minus) or makes too much of (amber, plus).
+ * Drawn outside the card, pointing away from it.
+ */
+function drawSlotTag(port, isInput, pinX, pinY, outward) {
+    const rate = Math.abs(port.ratePerSec || 0);
+    if (rate < 1e-9) return;
+    const text = (isInput ? "−" : "+") + shortRate(rate, port.type);
+    const color = isInput ? C.input : C.output;
+    ctx.font = font(10, 600);
+    const w = ctx.measureText(text).width + 8;
+    const x = outward > 0 ? pinX + 6 : pinX - 6 - w;
+    roundRect(ctx, x, pinY - 7, w, 14, 2);
+    ctx.fillStyle = C.canvas;
+    ctx.fill();
+    ctx.fillStyle = rgba(color, 0.12);
+    ctx.fill();
+    ctx.strokeStyle = rgba(color, 0.5);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.textAlign = "left";
+    ctx.fillText(text, x + 4, pinY + 0.5);
+}
+
+function isHoveredNode(n) {
+    return hoveredObject && hoveredObject.type === "node" && hoveredObject.node.id === n.id;
+}
+
+function cardOutline(n, x, y, w, h) {
+    const selected = isSelected(n.id);
+    ctx.strokeStyle = selected ? SELECTED_COLOR : (isHoveredNode(n) ? C.hoverLine : C.cardLine);
+    ctx.lineWidth = selected ? 1.5 : 1;
+    roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2);
+    ctx.stroke();
+}
+
+function formatCount(count) {
+    return "×" + (Number.isInteger(count) ? count : trimZeros(count.toFixed(2)));
+}
+
+// ---- Boxes ----
+
 function drawFrames() {
-    if (!boardData.frames) return;
-    for (const f of boardData.frames) {
-        const colorHex = f.color ? "#" + (f.color & 0x00FFFFFF).toString(16).padStart(6, "0") : "#3b82f6";
+    for (const f of boardData.frames || []) {
+        const color = colorOf(f.color, "#6c8ebf");
         ctx.save();
-
         if (f.isSharedMachine && f.viewMode === "EMBEDDED_PANEL") {
-            drawSharedMachineEmbeddedPanel(f, colorHex);
-            ctx.restore();
-            continue;
+            drawSharedPanel(f, color);
+        } else if (f.isSharedMachine && f.viewMode === "FOLDED_CARD") {
+            drawSharedFoldedCard(f, color);
+        } else {
+            ctx.fillStyle = rgba(color, 0.06);
+            ctx.strokeStyle = rgba(color, 0.45);
+            ctx.lineWidth = 1;
+            roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 3);
+            ctx.fill();
+            ctx.stroke();
+            drawText(truncateText(ctx, f.title || "Box", f.width - 16), f.posX + 8, f.posY + 12, rgba(color, 0.95), 11, 600);
         }
-        if (f.isSharedMachine && f.viewMode === "FOLDED_CARD") {
-            drawSharedMachineFoldedCard(f, colorHex);
-            ctx.restore();
-            continue;
-        }
-
-        ctx.fillStyle = colorHex + "1a";
-        ctx.strokeStyle = colorHex + "aa";
-        ctx.lineWidth = 2;
-        roundRect(ctx, f.posX, f.posY, f.width, f.height, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        // Header bar
-        ctx.fillStyle = colorHex + "44";
-        roundRect(ctx, f.posX, f.posY, f.width, 24, [8, 8, 0, 0]);
-        ctx.fill();
-
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = "bold 12px sans-serif";
-        ctx.fillText(f.title || "Group Frame", f.posX + 8, f.posY + 16);
         ctx.restore();
     }
 }
 
-function drawSharedMachineEmbeddedPanel(f, colorHex) {
-    ctx.fillStyle = "rgba(20, 23, 30, 0.95)";
-    ctx.strokeStyle = colorHex + "cc";
-    ctx.lineWidth = 2;
-    roundRect(ctx, f.posX, f.posY, f.width, f.height, 8);
+/** The header of a shared machine: icon, name, tier, count, how busy it is, and power. */
+function drawSharedHeader(f, color, h) {
+    ctx.fillStyle = C.card;
+    roundRect(ctx, f.posX, f.posY, f.width, h, 2);
     ctx.fill();
-    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillRect(f.posX, f.posY, 2, h);
 
-    ctx.fillStyle = colorHex + "33";
-    roundRect(ctx, f.posX, f.posY, f.width, 24, [8, 8, 0, 0]);
-    ctx.fill();
-    ctx.strokeStyle = colorHex + "55";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(f.posX, f.posY + 24);
-    ctx.lineTo(f.posX + f.width, f.posY + 24);
-    ctx.stroke();
-
-    const icon = getIconImage("item", f.sharedMachineId);
-    if (icon && icon.complete && icon.naturalWidth > 0) {
-        ctx.drawImage(icon, f.posX + 4, f.posY + 4, 16, 16);
-    } else {
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("↔", f.posX + 12, f.posY + 12);
-    }
-
-    const machineName = f.sharedMachineName || f.title || "Shared Machine";
-    const tierName = f.sharedTier ? " [" + f.sharedTier + "]" : "";
-    const titleText = machineName + tierName + " <공유 기계 풀>";
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 11px sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(truncateText(ctx, titleText, f.width - 40), f.posX + 24, f.posY + 12);
-
-    ctx.fillStyle = "#181f2a";
-    ctx.fillRect(f.posX + 1, f.posY + 24, f.width - 2, 20);
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(f.posX, f.posY + 44);
-    ctx.lineTo(f.posX + f.width, f.posY + 44);
-    ctx.stroke();
-
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "10px sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText("Count:", f.posX + 6, f.posY + 34);
-
-    const countStr = (f.targetCapacity || 1.0).toFixed(2);
-    const countBoxW = Math.max(30, ctx.measureText(countStr).width + 8);
-    ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#475569";
-    roundRect(ctx, f.posX + 42, f.posY + 27, countBoxW, 14, 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ffffaa";
-    ctx.font = "bold 9.5px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(countStr, f.posX + 42 + countBoxW / 2, f.posY + 34);
+    drawIcon("item", f.sharedMachineId, f.posX + 8, f.posY + 6, 16);
+    let x = f.posX + 30;
+    if (f.sharedTier) x += drawTierChip(f.sharedTier, x, f.posY + 14) + 6;
+    ctx.font = font(11, 600);
+    drawText(truncateText(ctx, f.sharedMachineName || f.title || "Shared machine", f.posX + f.width - x - 8), x, f.posY + 14, C.text, 11, 600);
 
     const duty = f.totalDuty || 0;
-    const req = f.requiredMachines || 1;
-    const dutyStr = (duty * 100.0).toFixed(1) + "% (" + req + "x)";
-    const isDeficit = duty > (f.targetCapacity || 1.0) + 0.001;
-    ctx.fillStyle = isDeficit ? "#f87171" : "#34d399";
-    ctx.font = "bold 10px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(dutyStr, f.posX + 46 + countBoxW + 6, f.posY + 34);
-
-    const eut = f.totalEUt || 0;
-    const eutStr = eut.toFixed(1) + " EU/t";
-    ctx.fillStyle = "#fcd34d";
-    ctx.font = "bold 10px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(eutStr, f.posX + f.width - 8, f.posY + 34);
+    const cap = f.targetCapacity || 1.0;
+    const busy = (duty * 100).toFixed(0) + "% busy";
+    drawText(formatCount(f.requiredMachines || 1), f.posX + 8, f.posY + 33, C.text, 12, 700);
+    drawText(busy, f.posX + 44, f.posY + 33, duty > cap + 0.001 ? C.problem : C.muted, 10.5);
+    drawText(formatPower(-(f.totalEUt || 0)), f.posX + f.width - 8, f.posY + 33, C.muted, 10.5, 400, "right");
 }
 
-function drawSharedMachineFoldedCard(f, colorHex) {
-    ctx.fillStyle = "#0d131f";
-    ctx.strokeStyle = colorHex + "dd";
-    ctx.lineWidth = 2;
-    roundRect(ctx, f.posX, f.posY, f.width, f.height, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#070b12";
-    roundRect(ctx, f.posX, f.posY, f.width, 22, [6, 6, 0, 0]);
-    ctx.fill();
-    ctx.strokeStyle = "#1e293b";
+function drawSharedPanel(f, color) {
+    ctx.fillStyle = rgba(color, 0.05);
+    ctx.strokeStyle = rgba(color, 0.5);
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(f.posX, f.posY + 22);
-    ctx.lineTo(f.posX + f.width, f.posY + 22);
+    roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 3);
+    ctx.fill();
     ctx.stroke();
+    drawSharedHeader(f, color, 44);
+}
 
-    const icon = getIconImage("item", f.sharedMachineId);
-    if (icon && icon.complete && icon.naturalWidth > 0) {
-        ctx.drawImage(icon, f.posX + 3, f.posY + 3, 16, 16);
-    } else {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "bold 10px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("↔", f.posX + 11, f.posY + 11);
-    }
+function drawSharedFoldedCard(f, color) {
+    ctx.fillStyle = C.card;
+    roundRect(ctx, f.posX, f.posY, f.width, f.height, 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba(color, 0.7);
+    ctx.lineWidth = 1;
+    roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 2);
+    ctx.stroke();
+    drawSharedHeader(f, color, 44);
 
-    const machineName = f.sharedMachineName || f.title || "Shared Machine";
-    const tierName = f.sharedTier ? " [" + f.sharedTier + "]" : "";
-    const titleText = machineName + tierName + " <공유 기계 풀>";
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 10px sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(truncateText(ctx, titleText, f.width - 30), f.posX + 23, f.posY + 11);
-
-    const duty = f.totalDuty || 0;
-    const req = f.requiredMachines || 1;
-    const dutyStr = (duty * 100.0).toFixed(1) + "% (" + req + "x)";
-    const isDeficit = duty > (f.targetCapacity || 1.0) + 0.001;
-    ctx.fillStyle = isDeficit ? "#f87171" : "#34d399";
-    ctx.font = "bold 9.5px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(dutyStr, f.posX + 6, f.posY + 32);
-
-    const eut = f.totalEUt || 0;
-    const eutStr = eut.toFixed(1) + " EU/t";
-    ctx.fillStyle = "#fcd34d";
-    ctx.textAlign = "right";
-    ctx.fillText(eutStr, f.posX + f.width - 6, f.posY + 32);
-
-    if (f.foldedPorts) {
-        const inList = f.foldedPorts.inputs || [];
-        const outList = f.foldedPorts.outputs || [];
-        const maxP = Math.max(inList.length, outList.length);
-        for (let i = 0; i < maxP; i++) {
-            const py = f.posY + 44 + i * 18 + 8;
-            if (i < inList.length) {
-                const port = inList[i];
-                ctx.fillStyle = "#38bdf8";
-                ctx.beginPath();
-                ctx.arc(f.posX + 5, py, 3, 0, Math.PI * 2);
-                ctx.fill();
-
-                const portIcon = getIconImage(port.type === "FLUID" ? "fluid" : "item", port.id);
-                if (portIcon && portIcon.complete && portIcon.naturalWidth > 0) {
-                    ctx.drawImage(portIcon, f.posX + 10, py - 7, 14, 14);
-                }
-                ctx.fillStyle = "#94a3b8";
-                ctx.font = "8.5px sans-serif";
-                ctx.textAlign = "left";
-                ctx.fillText(formatRate(port.ratePerSec, port.type), f.posX + 27, py);
-            }
-            if (i < outList.length) {
-                const port = outList[i];
-                ctx.fillStyle = "#f59e0b";
-                ctx.beginPath();
-                ctx.arc(f.posX + f.width - 5, py, 3, 0, Math.PI * 2);
-                ctx.fill();
-
-                const portIcon = getIconImage(port.type === "FLUID" ? "fluid" : "item", port.id);
-                if (portIcon && portIcon.complete && portIcon.naturalWidth > 0) {
-                    ctx.drawImage(portIcon, f.posX + f.width - 24, py - 7, 14, 14);
-                }
-                ctx.fillStyle = "#94a3b8";
-                ctx.font = "8.5px sans-serif";
-                ctx.textAlign = "right";
-                ctx.fillText(formatRate(port.ratePerSec, port.type), f.posX + f.width - 27, py);
-            }
-        }
-    }
+    const ports = f.foldedPorts || {};
+    (ports.inputs || []).forEach((port, i) => {
+        const py = f.posY + 44 + i * 18 + 8;
+        drawSlot(port, f.posX + 8, py - 8);
+        drawText(formatRate(port.ratePerSec, port.type), f.posX + 28, py, C.muted, 10);
+        drawPortPin(f.posX + 5, py, portColor(port));
+    });
+    (ports.outputs || []).forEach((port, i) => {
+        const py = f.posY + 44 + i * 18 + 8;
+        drawSlot(port, f.posX + f.width - 24, py - 8);
+        drawText(formatRate(port.ratePerSec, port.type), f.posX + f.width - 28, py, C.muted, 10, 400, "right");
+        drawPortPin(f.posX + f.width - 5, py, portColor(port));
+    });
 }
 
 function drawStickyNotes() {
-    if (!boardData.stickyNotes) return;
-    for (const n of boardData.stickyNotes) {
-        const colorHex = n.color ? "#" + (n.color & 0x00FFFFFF).toString(16).padStart(6, "0") : "#f59e0b";
+    for (const n of boardData.stickyNotes || []) {
+        const color = colorOf(n.color, "#e0c060");
         ctx.save();
-        ctx.fillStyle = colorHex + "26";
-        ctx.strokeStyle = colorHex + "aa";
-        ctx.lineWidth = 1.5;
-        roundRect(ctx, n.posX, n.posY, n.width, n.height, 6);
-        ctx.fill();
-        ctx.stroke();
-
-        // Note title
-        ctx.fillStyle = colorHex;
-        ctx.font = "bold 12px sans-serif";
-        ctx.fillText(n.title || "Note", n.posX + 8, n.posY + 18);
-
-        // Note content
-        ctx.fillStyle = "#e2e8f0";
-        ctx.font = "11px sans-serif";
-        const lines = (n.content || "").split("\n");
-        let lineY = n.posY + 34;
-        for (const line of lines) {
+        ctx.fillStyle = "#26251f";
+        ctx.fillRect(n.posX, n.posY, n.width, n.height);
+        ctx.fillStyle = color;
+        ctx.fillRect(n.posX, n.posY, 2, n.height);
+        drawText(truncateText(ctx, n.title || "Note", n.width - 16), n.posX + 10, n.posY + 14, color, 12, 600);
+        ctx.font = font(11);
+        let lineY = n.posY + 32;
+        for (const line of (n.content || "").split("\n")) {
             if (lineY > n.posY + n.height - 8) break;
-            ctx.fillText(line, n.posX + 8, lineY);
-            lineY += 16;
+            drawText(truncateText(ctx, line, n.width - 16), n.posX + 10, lineY, C.text, 11);
+            lineY += 15;
         }
         ctx.restore();
     }
 }
 
+// ---- Wires ----
+
 /** Where a wire starts and ends, and its two bend points. Null if either end is missing. */
 function wireGeometry(c) {
-    let p1 = null;
-    let fromDirX = 1;
+    let p1, fromDirX;
     if (c.fromFoldedFrame) {
-        const fromFrame = findFrame(c.fromFoldedFrame);
-        if (!fromFrame) return null;
-        const pIdx = c.fromFoldedPortIndex || 0;
-        p1 = { x: fromFrame.posX + fromFrame.width - 5, y: fromFrame.posY + 44 + pIdx * 18 + 8 };
+        const frame = findFrame(c.fromFoldedFrame);
+        if (!frame) return null;
+        p1 = { x: frame.posX + frame.width - 5, y: frame.posY + 44 + (c.fromFoldedPortIndex || 0) * 18 + 8 };
         fromDirX = 1;
     } else {
-        const fromNode = findNode(c.fromNode);
-        if (!fromNode) return null;
-        const fromIdx = parsePortIndex(c.fromPort);
-        p1 = getNodeOutputPortPos(fromNode, fromIdx);
-        fromDirX = fromNode.isFlipped ? -1 : 1;
+        const node = findNode(c.fromNode);
+        if (!node) return null;
+        p1 = getNodeOutputPortPos(node, parsePortIndex(c.fromPort));
+        fromDirX = node.isFlipped ? -1 : 1;
     }
 
-    let p2 = null;
-    let toDirX = -1;
+    let p2, toDirX;
     if (c.toFoldedFrame) {
-        const toFrame = findFrame(c.toFoldedFrame);
-        if (!toFrame) return null;
-        const pIdx = c.toFoldedPortIndex || 0;
-        p2 = { x: toFrame.posX + 5, y: toFrame.posY + 44 + pIdx * 18 + 8 };
+        const frame = findFrame(c.toFoldedFrame);
+        if (!frame) return null;
+        p2 = { x: frame.posX + 5, y: frame.posY + 44 + (c.toFoldedPortIndex || 0) * 18 + 8 };
         toDirX = -1;
     } else {
-        const toNode = findNode(c.toNode);
-        if (!toNode) return null;
-        const toIdx = parsePortIndex(c.toPort);
-        p2 = getNodeInputPortPos(toNode, toIdx);
-        toDirX = toNode.isFlipped ? 1 : -1;
+        const node = findNode(c.toNode);
+        if (!node) return null;
+        p2 = getNodeInputPortPos(node, parsePortIndex(c.toPort));
+        toDirX = node.isFlipped ? 1 : -1;
     }
 
     const dx = Math.max(40, Math.abs(p2.x - p1.x) * 0.5);
-    return {
-        p1,
-        cp1: { x: p1.x + fromDirX * dx, y: p1.y },
-        cp2: { x: p2.x + toDirX * dx, y: p2.y },
-        p2
-    };
+    return { p1, cp1: { x: p1.x + fromDirX * dx, y: p1.y }, cp2: { x: p2.x + toDirX * dx, y: p2.y }, p2 };
+}
+
+function wireType(c) {
+    if (c.unit === "L/s" || c.unit === "mB/s" || c.unit === "B/s") return "FLUID";
+    if (c.unit === "su") return "STRESS";
+    return "ITEM";
 }
 
 function drawConnections() {
-    if (!boardData.connections) return;
-    for (const c of boardData.connections) {
+    for (const c of boardData.connections || []) {
         if (c.isInternalFolded) continue;
         const g = wireGeometry(c);
         if (!g) continue;
         const { p1, cp1, cp2, p2 } = g;
         const selected = isWireSelected(c);
+        const type = wireType(c);
 
-        ctx.save();
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, p2.x, p2.y);
-        ctx.strokeStyle = selected ? SELECTED_COLOR : "#38bdf8";
-        ctx.lineWidth = selected ? 4 : 2.5;
+        ctx.strokeStyle = selected ? SELECTED_COLOR : portColor({ type });
+        ctx.lineWidth = selected ? 2.5 : 1.5;
         ctx.stroke();
 
-        // Midpoint flow badge
-        const midX = 0.125 * p1.x + 0.375 * cp1.x + 0.375 * cp2.x + 0.125 * p2.x;
-        const midY = 0.125 * p1.y + 0.375 * cp1.y + 0.375 * cp2.y + 0.125 * p2.y;
-        drawFlowBadge(midX, midY, c.flowRate, c.unit);
+        if (zoom >= WIRE_LABEL_ZOOM || selected) {
+            const midX = 0.125 * p1.x + 0.375 * cp1.x + 0.375 * cp2.x + 0.125 * p2.x;
+            const midY = 0.125 * p1.y + 0.375 * cp1.y + 0.375 * cp2.y + 0.125 * p2.y;
+            drawWireLabel(midX, midY, formatRate(c.flowRate, type), selected);
+        }
+    }
+}
 
+function drawWireLabel(x, y, text, selected) {
+    ctx.font = font(10, 500);
+    const w = ctx.measureText(text).width + 8;
+    ctx.fillStyle = C.canvas;
+    ctx.fillRect(x - w / 2, y - 7, w, 14);
+    ctx.fillStyle = selected ? SELECTED_COLOR : C.muted;
+    ctx.textAlign = "center";
+    ctx.fillText(text, x, y + 0.5);
+}
+
+// ---- Machines ----
+
+function drawNodes() {
+    for (const n of boardData.nodes || []) {
+        if (n.isFoldedInFrame) continue;
+        ctx.save();
+        if (n.isEmbedded) drawEmbeddedSubCard(n);
+        else if (n.type === "JUNCTION" || n.type === "PIN") drawJunctionNode(n);
+        else drawNodeCard(n);
         ctx.restore();
     }
 }
 
-function drawFlowBadge(x, y, rate, unit) {
-    let text;
-    if (unit === "L/s" || unit === "mB/s" || unit === "B/s") {
-        text = formatFluidRate(rate);
-    } else if (unit === "su") {
-        text = formatStressRate(rate);
-    } else if (unit === "items/s") {
-        text = formatItemRate(rate);
-    } else {
-        text = rate + (unit ? " " + unit : "");
-    }
-    ctx.font = "bold 9px sans-serif";
-    const tw = ctx.measureText(text).width;
-    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1;
-    roundRect(ctx, x - tw / 2 - 4, y - 7, tw + 8, 14, 4);
+function drawNodeCard(n) {
+    const { w, h } = resolveNodeDimensions(n);
+    const x = n.posX, y = n.posY;
+    const count = n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
+    const isModule = n.type === "COMPOUND";
+
+    ctx.fillStyle = C.card;
+    roundRect(ctx, x, y, w, h, 2);
     ctx.fill();
-    ctx.stroke();
+    if (isModule || (n.metrics && n.metrics.isGenerator)) {
+        ctx.fillStyle = isModule ? C.module : C.power;
+        ctx.fillRect(x + 1, y + 1, w - 2, 2);
+    }
+    cardOutline(n, x, y, w, h);
 
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillText(text, x - tw / 2, y + 3);
-}
+    if (zoom < LOD_ZOOM) {
+        const size = Math.min(40, h - 26);
+        drawMachineIcon(n, x + (w - size) / 2, y + (h - size) / 2 - 8, size);
+        drawText(formatCount(count), x + w / 2, y + h - 12, C.text, 16, 700, "center");
+        return;
+    }
 
-function drawNodes() {
-    if (!boardData.nodes) return;
-    for (const n of boardData.nodes) {
-        if (n.isFoldedInFrame) {
-            continue;
-        }
-        if (n.isEmbedded) {
-            drawEmbeddedSubCard(n);
-            continue;
-        }
-        if (n.type === "JUNCTION" || n.type === "PIN") {
-            drawJunctionNode(n);
-        } else {
-            drawNodeCard(n);
-        }
+    // Top strip: tier and name.
+    let tx = x + 5;
+    if (n.tier && !isModule) tx += drawTierChip(n.tier, tx, y + 10) + 5;
+    ctx.font = font(10);
+    drawText(truncateText(ctx, stripFormatting(n.title || "Machine"), x + w - 5 - tx), tx, y + 10, C.muted, 10);
+
+    // Middle: the machine and how many.
+    const middleTop = y + CARD.top;
+    const iconY = middleTop + Math.max(2, (h - CARD.top - 50) / 2);
+    drawMachineIcon(n, x + (w - 32) / 2, iconY, 32);
+    drawText(formatCount(count), x + w / 2, iconY + 42, C.text, 14, 700, "center");
+
+    // Slots on the edges, and tags for the unwired ones.
+    const ports = [[n.inputs || [], true], [n.outputs || [], false]];
+    for (const [list, isInput] of ports) {
+        list.forEach((port, i) => {
+            const pin = isInput ? getNodeInputPortPos(n, i) : getNodeOutputPortPos(n, i);
+            const onLeft = pin.x === x;
+            drawSlot(port, onLeft ? x + 3 : x + w - 19, pin.y - 8);
+            drawPortPin(pin.x, pin.y, portColor(port));
+            if (!port.wired) drawSlotTag(port, isInput, pin.x, pin.y, onLeft ? -1 : 1);
+        });
     }
 }
 
+/** A recipe inside a shared machine panel: a slim row with its slots and rates. */
 function drawEmbeddedSubCard(n) {
-    const dims = resolveNodeDimensions(n);
-    const cardW = dims.w;
-    const cardH = dims.h;
-    const isHovered = hoveredObject && hoveredObject.type === "node" && hoveredObject.node.id === n.id;
-    ctx.save();
-
-    ctx.fillStyle = isHovered ? "#172033" : "#101623";
-    ctx.strokeStyle = isSelected(n.id) ? SELECTED_COLOR : (isHovered ? "#38bdf8" : "#232d3f");
-    ctx.lineWidth = isSelected(n.id) || isHovered ? 1.5 : 1;
-    roundRect(ctx, n.posX, n.posY, cardW, cardH, 4);
+    const { w, h } = resolveNodeDimensions(n);
+    const x = n.posX, y = n.posY;
+    ctx.fillStyle = C.card;
+    roundRect(ctx, x, y, w, h, 2);
     ctx.fill();
-    ctx.stroke();
+    cardOutline(n, x, y, w, h);
 
-    ctx.fillStyle = "#070b12";
-    roundRect(ctx, n.posX, n.posY, cardW, 16, [4, 4, 0, 0]);
-    ctx.fill();
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(n.posX, n.posY + 16);
-    ctx.lineTo(n.posX + cardW, n.posY + 16);
-    ctx.stroke();
+    ctx.font = font(10);
+    drawText(truncateText(ctx, stripFormatting(n.recipeName || n.title || "Recipe"), w - 60), x + 6, y + 8, C.muted, 10);
+    const count = n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
+    drawText(formatCount(count), x + w - 6, y + 8, C.text, 10, 700, "right");
 
-    const recipeName = n.recipeName || n.title || "Recipe";
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "bold 9.5px sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(truncateText(ctx, recipeName, cardW - 55), n.posX + 6, n.posY + 8);
-
-    const count = (n.metrics && typeof n.metrics.machineCount === "number") ? n.metrics.machineCount : 1.0;
-    const countStr = count.toFixed(2) + "x";
-    ctx.fillStyle = "#fcd34d";
-    ctx.font = "bold 9px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(countStr, n.posX + cardW - 6, n.posY + 8);
-
-    const inputs = n.inputs || [];
-    const outputs = n.outputs || [];
-    const maxRows = Math.max(inputs.length, outputs.length);
-
-    for (let i = 0; i < maxRows; i++) {
-        const rowY = n.posY + 16 + i * 16;
-        const py = rowY + 8;
-
-        if (i < inputs.length) {
-            const port = inputs[i];
-            const isFluid = port.type === "FLUID";
-            const portColor = isFluid ? "#06b6d4" : "#38bdf8";
-
-            drawPortPin(ctx, n.posX + 4, py, portColor);
-
-            const icon = getIconImage(isFluid ? "fluid" : "item", port.id);
-            if (icon && icon.complete && icon.naturalWidth > 0) {
-                ctx.drawImage(icon, n.posX + 8, rowY + 1, 14, 14);
-            } else {
-                drawPortFallbackIcon(ctx, n.posX + 8, rowY + 1, isFluid);
-            }
-
-            ctx.fillStyle = "#94a3b8";
-            ctx.font = "8.5px sans-serif";
-            ctx.textAlign = "left";
-            ctx.textBaseline = "middle";
-            ctx.fillText(formatRate(port.ratePerSec, port.type), n.posX + 25, py);
-        }
-
-        if (inputs.length > 0 && outputs.length > 0) {
-            ctx.fillStyle = "#475569";
-            ctx.font = "8px sans-serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText("──>", n.posX + cardW / 2, py);
-        }
-
-        if (i < outputs.length) {
-            const port = outputs[i];
-            const isFluid = port.type === "FLUID";
-            const portColor = isFluid ? "#06b6d4" : "#f59e0b";
-
-            ctx.fillStyle = "#94a3b8";
-            ctx.font = "8.5px sans-serif";
-            ctx.textAlign = "right";
-            ctx.textBaseline = "middle";
-            ctx.fillText(formatRate(port.ratePerSec, port.type), n.posX + cardW - 25, py);
-
-            const icon = getIconImage(isFluid ? "fluid" : "item", port.id);
-            if (icon && icon.complete && icon.naturalWidth > 0) {
-                ctx.drawImage(icon, n.posX + cardW - 22, rowY + 1, 14, 14);
-            } else {
-                drawPortFallbackIcon(ctx, n.posX + cardW - 22, rowY + 1, isFluid);
-            }
-
-            drawPortPin(ctx, n.posX + cardW - 4, py, portColor);
-        }
-    }
-
-    ctx.restore();
+    (n.inputs || []).forEach((port, i) => {
+        const pin = getNodeInputPortPos(n, i);
+        drawIcon(port.type === "FLUID" ? "fluid" : "item", port.id, x + 8, pin.y - 7, 14);
+        drawText(formatRate(port.ratePerSec, port.type), x + 25, pin.y, C.muted, 9.5);
+        drawPortPin(pin.x, pin.y, portColor(port));
+    });
+    (n.outputs || []).forEach((port, i) => {
+        const pin = getNodeOutputPortPos(n, i);
+        drawIcon(port.type === "FLUID" ? "fluid" : "item", port.id, x + w - 22, pin.y - 7, 14);
+        drawText(formatRate(port.ratePerSec, port.type), x + w - 25, pin.y, C.muted, 9.5, 400, "right");
+        drawPortPin(pin.x, pin.y, portColor(port));
+    });
 }
-
 
 function drawJunctionNode(n) {
-    const isHovered = hoveredObject && hoveredObject.type === "node" && hoveredObject.node.id === n.id;
-    ctx.save();
-
-    const bg = isHovered ? "#334155" : "#1e293b";
-    const selected = isSelected(n.id);
-    const border = selected ? SELECTED_COLOR : (isHovered ? "#38bdf8" : "#64748b");
-
-    ctx.fillStyle = bg;
-    ctx.strokeStyle = border;
-    ctx.lineWidth = selected || isHovered ? 2 : 1.5;
-    roundRect(ctx, n.posX, n.posY, n.width, n.height, 6);
+    const { w, h } = resolveNodeDimensions(n);
+    ctx.fillStyle = C.card;
+    roundRect(ctx, n.posX, n.posY, w, h, 2);
     ctx.fill();
-    ctx.stroke();
+    cardOutline(n, n.posX, n.posY, w, h);
 
-    const firstIn = (n.inputs && n.inputs.length > 0) ? n.inputs[0] : null;
-    const firstOut = (n.outputs && n.outputs.length > 0) ? n.outputs[0] : null;
-    const stack = firstOut || firstIn;
-    if (stack && stack.id) {
-        const iconType = stack.type === "FLUID" ? "fluid" : "item";
-        const icon = getIconImage(iconType, stack.id);
-        if (icon && icon.complete && icon.naturalWidth > 0) {
-            ctx.drawImage(icon, n.posX + 6, n.posY + 6, 20, 20);
-        } else {
-            ctx.fillStyle = "#38bdf8";
-            ctx.font = "bold 12px sans-serif";
-            ctx.fillText("↔", n.posX + 10, n.posY + 20);
-        }
-    } else {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "bold 12px sans-serif";
-        ctx.fillText("↔", n.posX + 10, n.posY + 20);
+    const stack = (n.outputs && n.outputs[0]) || (n.inputs && n.inputs[0]);
+    if (!stack || !drawIcon(stack.type === "FLUID" ? "fluid" : "item", stack.id, n.posX + (w - 20) / 2, n.posY + (h - 20) / 2, 20)) {
+        drawText("↔", n.posX + w / 2, n.posY + h / 2, C.muted, 13, 600, "center");
     }
-
+    const color = stack ? portColor(stack) : C.wireItem;
     const pIn = getNodeInputPortPos(n, 0);
     const pOut = getNodeOutputPortPos(n, 0);
-    ctx.fillStyle = "#38bdf8";
-    ctx.beginPath();
-    ctx.arc(pIn.x, pIn.y, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(pOut.x, pOut.y, 3, 0, Math.PI * 2);
-    ctx.fill();
+    drawPortPin(pIn.x, pIn.y, color);
+    drawPortPin(pOut.x, pOut.y, color);
 
-    ctx.restore();
-
-    if (n.linkedSource) {
-        drawLinkedBadge(n);
-    }
+    if (n.linkedSource) drawLinkedBadge(n);
 }
 
 function resolveLinkedBadgeVisual(n) {
     const ls = n.linkedSource;
     if (!ls) return null;
-    if (ls.isBroken) {
-        return { text: "⚠ Broken Link", border: "#ef4444", bg: "#450a0a", textCol: "#fca5a5" };
-    }
-    if (ls.isCircular) {
-        return { text: "⚠ Circular Loop", border: "#a855f7", bg: "#3b0764", textCol: "#e9d5ff" };
-    }
+    if (ls.isBroken) return { text: "Broken link", color: C.problem };
+    if (ls.isCircular) return { text: "Link loop", color: C.module };
     if (ls.isStarved) {
         const bound = (n.outputs && n.outputs[0]) || (n.inputs && n.inputs[0]);
-        const allocStr = formatRate(ls.allocatedInputRate || 0, bound?.type);
-        const demandStr = formatRate(ls.demandRate || 0, bound?.type);
-        return { text: `⚠ ${allocStr} / ${demandStr}`, border: "#f97316", bg: "#431407", textCol: "#fed7aa" };
+        return { text: formatRate(ls.allocatedInputRate || 0, bound?.type) + " / " + formatRate(ls.demandRate || 0, bound?.type), color: C.output };
     }
-    const pageTitle = ls.pageName || ls.pageId || "Page";
-    return { text: `🔗 ${pageTitle}`, border: "#38bdf8", bg: "#082f49", textCol: "#bae6fd" };
+    return { text: "→ " + (ls.pageName || ls.pageId || "Page"), color: C.input };
 }
 
 function getLinkedBadgeBounds(n) {
     if (!n || !n.linkedSource) return null;
     const visual = resolveLinkedBadgeVisual(n);
     if (!visual) return null;
-
     ctx.save();
-    ctx.font = "bold 9px sans-serif";
+    ctx.font = font(10, 600);
     const tw = ctx.measureText(visual.text).width;
     ctx.restore();
-
     const badgeW = Math.max(36, tw + 8);
-    const badgeX = n.posX + (n.width || 32) / 2 - badgeW / 2;
-    const badgeY = n.posY - 14;
-    return { x: badgeX, y: badgeY, w: badgeW, h: 12, visual, textWidth: tw };
+    return { x: n.posX + (n.width || 32) / 2 - badgeW / 2, y: n.posY - 17, w: badgeW, h: 14, visual };
 }
 
 function drawLinkedBadge(n) {
-    const bounds = getLinkedBadgeBounds(n);
-    if (!bounds) return;
-
-    const isBadgeHovered = hoveredObject && hoveredObject.type === "linked_badge" && hoveredObject.node.id === n.id;
-    const border = isBadgeHovered ? "#ffffff" : bounds.visual.border;
-
-    ctx.save();
-    ctx.fillStyle = bounds.visual.bg;
-    ctx.strokeStyle = border;
-    ctx.lineWidth = isBadgeHovered ? 1.5 : 1;
-    roundRect(ctx, bounds.x, bounds.y, bounds.w, bounds.h, 3);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = bounds.visual.textCol;
-    ctx.font = "bold 9px sans-serif";
-    ctx.fillText(bounds.visual.text, bounds.x + 4, bounds.y + 9);
-    ctx.restore();
-}
-
-function resolveNodeDimensions(n) {
-    if (!n) return { w: 32, h: 32 };
-    if (n.isEmbedded) {
-        const inputCount = n.inputs ? n.inputs.length : 0;
-        const outputCount = n.outputs ? n.outputs.length : 0;
-        const maxRows = Math.max(inputCount, outputCount);
-        const autoHeight = Math.max(40, 16 + maxRows * 16 + 4);
-        return { w: n.width || 245, h: n.height || autoHeight };
-    }
-    if (n.type === "JUNCTION" || n.type === "PIN") {
-        return { w: n.width || 32, h: n.height || 32 };
-    }
-    const inputCount = n.inputs ? n.inputs.length : 0;
-    const outputCount = n.outputs ? n.outputs.length : 0;
-    const maxRows = Math.max(inputCount, outputCount);
-    const isModule = n.type === "COMPOUND";
-    const contentStartY = isModule ? 62 : 80;
-    const autoHeight = contentStartY + Math.max(1, maxRows) * 18 + 8;
-    // Normalize width: default in-game card width is 245; ignore legacy 300 padding
-    const w = (n.width && n.width !== 300) ? n.width : 245;
-    const h = Math.max(n.height || 0, autoHeight);
-    return { w, h };
-}
-
-function drawSlotPlate(ctx, x, y, w, h) {
-    ctx.fillStyle = "#030712";
-    ctx.strokeStyle = "#334155";
+    const b = getLinkedBadgeBounds(n);
+    if (!b) return;
+    const hovered = hoveredObject && hoveredObject.type === "linked_badge" && hoveredObject.node.id === n.id;
+    ctx.fillStyle = rgba(b.visual.color, hovered ? 0.25 : 0.12);
+    ctx.strokeStyle = rgba(b.visual.color, hovered ? 0.9 : 0.5);
     ctx.lineWidth = 1;
-    roundRect(ctx, x, y, w, h, 2);
+    roundRect(ctx, b.x, b.y, b.w, b.h, 2);
     ctx.fill();
     ctx.stroke();
+    drawText(b.visual.text, b.x + 4, b.y + 7.5, b.visual.color, 10, 600);
 }
 
-function drawNodeCard(n) {
-    const dims = resolveNodeDimensions(n);
-    const cardW = dims.w;
-    const cardH = dims.h;
-    const isHovered = hoveredObject && hoveredObject.type === "node" && hoveredObject.node.id === n.id;
-    const selected = isSelected(n.id);
-    ctx.save();
-
-    // 1. Card background with sleek border
-    ctx.fillStyle = isHovered ? "#141c2b" : "#0d131f";
-    ctx.strokeStyle = selected ? SELECTED_COLOR : (isHovered ? "#38bdf8" : "#243247");
-    ctx.lineWidth = selected || isHovered ? 2 : 1;
-    roundRect(ctx, n.posX, n.posY, cardW, cardH, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    // 2. Node header bar (height: 22)
-    ctx.fillStyle = "#070b12";
-    roundRect(ctx, n.posX, n.posY, cardW, 22, [6, 6, 0, 0]);
-    ctx.fill();
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(n.posX, n.posY + 22);
-    ctx.lineTo(n.posX + cardW, n.posY + 22);
-    ctx.stroke();
-
-    // 3. Machine Icon (Slot style)
-    drawSlotPlate(ctx, n.posX + 3, n.posY + 3, 16, 16);
-    const machineIcon = getIconImage("item", n.machineId);
-    if (machineIcon && machineIcon.complete && machineIcon.naturalWidth > 0) {
-        ctx.drawImage(machineIcon, n.posX + 3, n.posY + 3, 16, 16);
-    } else {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "bold 10px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("⚙", n.posX + 11, n.posY + 11);
-    }
-
-    // 4. Node Title
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 10px sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    const titleX = n.posX + 23;
-    const badgeW = n.tier ? 28 : 0;
-    const maxTitleW = cardW - 32 - badgeW;
-    ctx.fillText(truncateText(ctx, stripFormatting(n.title || "Machine"), maxTitleW), titleX, n.posY + 11);
-
-    // 5. Tier badge in header
-    if (n.tier) {
-        const tierColor = getTierColor(n.tier);
-        ctx.fillStyle = tierColor + "26";
-        ctx.strokeStyle = tierColor;
-        ctx.lineWidth = 1;
-        const bx = n.posX + cardW - badgeW - 4;
-        roundRect(ctx, bx, n.posY + 3, badgeW, 16, 3);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = tierColor;
-        ctx.font = "bold 8.5px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(n.tier, bx + badgeW / 2, n.posY + 11);
-    }
-
-    // 6. Metrics / Controls rows
-    if (n.metrics) {
-        // Row 1: Machine count & Overclock mode (y + 26 ~ y + 42)
-        const count = n.metrics.machineCount || 1;
-        const countStr = count + "x";
-        const ocMode = n.metrics.overclockMode || "STANDARD";
-
-        ctx.font = "bold 9.5px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-
-        // Count badge
-        const countW = ctx.measureText(countStr).width + 8;
-        ctx.fillStyle = "#1e293b";
-        ctx.strokeStyle = "#334155";
-        ctx.lineWidth = 1;
-        roundRect(ctx, n.posX + 6, n.posY + 26, countW, 15, 3);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillText(countStr, n.posX + 10, n.posY + 33);
-
-        // Parallel / OC mode badge
-        let curX = n.posX + 6 + countW + 4;
-        if (n.metrics.parallel && n.metrics.parallel > 1) {
-            const parStr = n.metrics.parallel + "P";
-            const parW = ctx.measureText(parStr).width + 8;
-            ctx.fillStyle = "#1e293b";
-            ctx.strokeStyle = "#334155";
-            roundRect(ctx, curX, n.posY + 26, parW, 15, 3);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = "#a855f7";
-            ctx.fillText(parStr, curX + 4, n.posY + 33);
-            curX += parW + 4;
-        }
-
-        if (ocMode && ocMode !== "STANDARD") {
-            const ocStr = ocMode.replace("_", " ");
-            ctx.font = "8px sans-serif";
-            ctx.fillStyle = "#94a3b8";
-            ctx.fillText(ocStr, curX, n.posY + 33);
-        }
-
-        // Row 2: Power & Duration (y + 46 ~ y + 62)
-        const eut = typeof n.metrics.eut === "number" ? n.metrics.eut : (parseFloat(n.metrics.eut) || 0);
-        const eutStr = formatPower(eut);
-        const dur = typeof n.metrics.durationSec === "number" ? Math.round(n.metrics.durationSec * 1000) / 1000 : (n.metrics.durationSec || 0);
-        const durStr = dur + "s" + (n.metrics.efficiency ? " (" + Math.round(n.metrics.efficiency * 100) + "%)" : "");
-
-        ctx.font = "9px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = eut < 0 ? "#f97316" : (eut > 0 ? "#10b981" : "#94a3b8");
-        ctx.fillText(eutStr, n.posX + 6, n.posY + 54);
-
-        ctx.textAlign = "right";
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillText(durStr, n.posX + cardW - 6, n.posY + 54);
-
-        // Separator line at y + 76 (or y + 58 for module)
-        const sepY = n.posY + (n.type === "COMPOUND" ? 58 : 76);
-        ctx.strokeStyle = "#1e293b";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(n.posX + 4, sepY);
-        ctx.lineTo(n.posX + cardW - 4, sepY);
-        ctx.stroke();
-    }
-
-    // 7. Ports
-    drawNodePorts(n, dims);
-
-    ctx.restore();
-}
-
-function drawNodePorts(n, dims) {
-    const cardW = dims.w;
-    const isModule = n.type === "COMPOUND";
-    const startY = n.posY + (isModule ? 62 : 80);
-    const rowH = 18;
-
-    const inputs = n.inputs || [];
-    const outputs = n.outputs || [];
-    const hasBoth = inputs.length > 0 && outputs.length > 0;
-    const halfW = hasBoth ? (cardW - 12) / 2 : (cardW - 12);
-
-    if (hasBoth) {
-        const maxRows = Math.max(inputs.length, outputs.length);
-        const sepHeight = maxRows * rowH;
-        ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(n.posX + cardW / 2, startY);
-        ctx.lineTo(n.posX + cardW / 2, startY + sepHeight - 2);
-        ctx.stroke();
-    }
-
-    // 1. Render Input Ports (Left side, or right side if flipped)
-    for (let i = 0; i < inputs.length; i++) {
-        const port = inputs[i];
-        const py = startY + i * rowH;
-        const isFluid = port.type === "FLUID";
-        const portColor = isFluid ? "#06b6d4" : (port.type === "STRESS" ? "#a855f7" : "#f59e0b");
-
-        const pinX = n.isFlipped ? n.posX + cardW : n.posX;
-        const pinY = py + 8;
-        drawPortPin(ctx, pinX, pinY, portColor);
-
-        const slotX = n.isFlipped ? (n.posX + cardW - 20) : (n.posX + 4);
-        const slotY = py;
-        drawSlotPlate(ctx, slotX, slotY, 16, 16);
-
-        const icon = getIconImage(isFluid ? "fluid" : "item", port.id);
-        if (icon && icon.complete && icon.naturalWidth > 0) {
-            if (isFluid) {
-                ctx.save();
-                roundRect(ctx, slotX + 1, slotY + 1, 14, 14, 2);
-                ctx.clip();
-                ctx.drawImage(icon, slotX + 1, slotY + 1, 14, 14);
-                ctx.restore();
-            } else {
-                ctx.drawImage(icon, slotX + 1, slotY + 1, 14, 14);
-            }
-        } else {
-            drawPortFallbackIcon(ctx, slotX, slotY, isFluid);
-        }
-
-        const textX = n.isFlipped ? (slotX - 4) : (slotX + 19);
-        ctx.textAlign = n.isFlipped ? "right" : "left";
-        ctx.textBaseline = "middle";
-
-        const maxTextW = halfW - 25;
-        const rateStr = formatRate(port.ratePerSec, port.type);
-        const nameStr = stripFormatting(port.displayName || port.id || "");
-        const fullText = nameStr + " " + rateStr;
-
-        ctx.fillStyle = "#cbd5e1";
-        ctx.font = "9px sans-serif";
-        ctx.fillText(truncateText(ctx, fullText, maxTextW), textX, py + 8);
-    }
-
-    // 2. Render Output Ports (Right side, or left side if flipped)
-    for (let i = 0; i < outputs.length; i++) {
-        const port = outputs[i];
-        const py = startY + i * rowH;
-        const isFluid = port.type === "FLUID";
-        const portColor = isFluid ? "#06b6d4" : (port.type === "STRESS" ? "#a855f7" : "#f59e0b");
-
-        const pinX = n.isFlipped ? n.posX : n.posX + cardW;
-        const pinY = py + 8;
-        drawPortPin(ctx, pinX, pinY, portColor);
-
-        const slotX = n.isFlipped ? (n.posX + 4) : (n.posX + cardW - 20);
-        const slotY = py;
-        drawSlotPlate(ctx, slotX, slotY, 16, 16);
-
-        const icon = getIconImage(isFluid ? "fluid" : "item", port.id);
-        if (icon && icon.complete && icon.naturalWidth > 0) {
-            if (isFluid) {
-                ctx.save();
-                roundRect(ctx, slotX + 1, slotY + 1, 14, 14, 2);
-                ctx.clip();
-                ctx.drawImage(icon, slotX + 1, slotY + 1, 14, 14);
-                ctx.restore();
-            } else {
-                ctx.drawImage(icon, slotX + 1, slotY + 1, 14, 14);
-            }
-        } else {
-            drawPortFallbackIcon(ctx, slotX, slotY, isFluid);
-        }
-
-        const textX = n.isFlipped ? (slotX + 19) : (slotX - 4);
-        ctx.textAlign = n.isFlipped ? "left" : "right";
-        ctx.textBaseline = "middle";
-
-        const maxTextW = halfW - 25;
-        const rateStr = formatRate(port.ratePerSec, port.type);
-        const nameStr = stripFormatting(port.displayName || port.id || "");
-        const fullText = rateStr + " " + nameStr;
-
-        ctx.fillStyle = "#cbd5e1";
-        ctx.font = "9px sans-serif";
-        ctx.fillText(truncateText(ctx, fullText, maxTextW), textX, py + 8);
-    }
-}
-
-function drawPortPin(ctx, x, y, color) {
-    ctx.fillStyle = "#020617";
-    ctx.beginPath();
-    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, 3, 0, Math.PI * 2);
-    ctx.fill();
-}
+// ---- Numbers ----
 
 function trimZeros(valStr) {
     if (!valStr || !valStr.includes(".")) return valStr;
     return valStr.replace(/(\.\d*?[1-9])0+$/g, "$1").replace(/\.0+$/g, "");
 }
 
-function formatFluidRate(val, mode = currentUnitMode) {
-    if (typeof val !== "number" || isNaN(val)) val = 0;
-    if (val === 0) return mode === "b" ? "0 B/s" : "0 mB/s";
+/** 1234 → 1.23k, 0.25 → 0.25. */
+function compactNumber(abs) {
+    if (abs >= 1e9) return trimZeros((abs / 1e9).toFixed(2)) + "G";
+    if (abs >= 1e6) return trimZeros((abs / 1e6).toFixed(2)) + "M";
+    if (abs >= 1e4) return trimZeros((abs / 1e3).toFixed(2)) + "k";
+    if (abs >= 100) return trimZeros(abs.toFixed(1));
+    if (abs >= 1) return trimZeros(abs.toFixed(2));
+    return trimZeros(abs.toFixed(3));
+}
 
-    const abs = Math.abs(val);
-    const sign = val < 0 ? "-" : "";
+/** A fluid amount in mB, in the chosen fluid unit, without a time unit. */
+function formatFluidAmount(mb, mode = currentUnitMode) {
+    if (typeof mb !== "number" || isNaN(mb)) mb = 0;
+    const sign = mb < 0 ? "-" : "";
+    const abs = Math.abs(mb);
+    if (mode === "b" || (mode !== "mb" && abs >= 1000)) return sign + compactNumber(abs / 1000) + " B";
+    return sign + compactNumber(abs) + " mB";
+}
 
-    if (mode === "mb") {
-        if (abs >= 1e9) {
-            return sign + trimZeros((abs / 1e9).toFixed(2)) + " G mB/s";
-        } else if (abs >= 1e6) {
-            return sign + trimZeros((abs / 1e6).toFixed(2)) + " M mB/s";
-        } else if (abs >= 1e4) {
-            return sign + trimZeros((abs / 1e3).toFixed(2)) + " k mB/s";
-        } else if (abs >= 100) {
-            return sign + trimZeros(abs.toFixed(1)) + " mB/s";
-        } else if (abs >= 1) {
-            return sign + trimZeros(abs.toFixed(2)) + " mB/s";
-        } else {
-            return sign + trimZeros(abs.toFixed(3)) + " mB/s";
-        }
-    } else if (mode === "b") {
-        const b = abs / 1000.0;
-        if (b >= 1e6) {
-            return sign + trimZeros((b / 1e6).toFixed(2)) + " MB/s";
-        } else if (b >= 1e3) {
-            return sign + trimZeros((b / 1e3).toFixed(2)) + " kB/s";
-        } else if (b >= 100) {
-            return sign + trimZeros(b.toFixed(1)) + " B/s";
-        } else if (b >= 1) {
-            return sign + trimZeros(b.toFixed(2)) + " B/s";
-        } else {
-            return sign + trimZeros(b.toFixed(3)) + " B/s";
-        }
-    } else {
-        // "auto" mode: >= 1000 mB scales to Buckets (B, kB, MB)
-        if (abs >= 1000.0) {
-            const b = abs / 1000.0;
-            if (b >= 1e6) {
-                return sign + trimZeros((b / 1e6).toFixed(2)) + " MB/s";
-            } else if (b >= 1e3) {
-                return sign + trimZeros((b / 1e3).toFixed(2)) + " kB/s";
-            } else if (b >= 100) {
-                return sign + trimZeros(b.toFixed(1)) + " B/s";
-            } else if (b >= 1) {
-                return sign + trimZeros(b.toFixed(2)) + " B/s";
-            } else {
-                return sign + trimZeros(b.toFixed(3)) + " B/s";
-            }
-        } else {
-            if (abs >= 100) {
-                return sign + trimZeros(abs.toFixed(1)) + " mB/s";
-            } else if (abs >= 1) {
-                return sign + trimZeros(abs.toFixed(2)) + " mB/s";
-            } else {
-                return sign + trimZeros(abs.toFixed(3)) + " mB/s";
-            }
-        }
-    }
+function formatFluidRate(val) {
+    return formatFluidAmount((val || 0) * rateUnit[1]) + rateUnit[0];
 }
 
 function formatItemRate(val) {
     if (typeof val !== "number" || isNaN(val)) val = 0;
-    if (val === 0) return "0/s";
-
-    const abs = Math.abs(val);
-    const sign = val < 0 ? "-" : "";
-
-    if (abs >= 1e6) {
-        return sign + trimZeros((abs / 1e6).toFixed(2)) + "M/s";
-    } else if (abs >= 1e4) {
-        return sign + trimZeros((abs / 1e3).toFixed(2)) + "k/s";
-    } else if (abs >= 100) {
-        return sign + trimZeros(abs.toFixed(1)) + "/s";
-    } else if (abs >= 1) {
-        return sign + trimZeros(abs.toFixed(2)) + "/s";
-    } else {
-        return sign + trimZeros(abs.toFixed(3)) + "/s";
-    }
+    const scaled = val * rateUnit[1];
+    return (scaled < 0 ? "-" : "") + compactNumber(Math.abs(scaled)) + rateUnit[0];
 }
 
 function formatStressRate(val) {
     if (typeof val !== "number" || isNaN(val)) val = 0;
-    const abs = Math.abs(val);
-    const sign = val < 0 ? "-" : "";
-    if (abs >= 1e6) return sign + trimZeros((abs / 1e6).toFixed(2)) + "M SU";
-    if (abs >= 1e3) return sign + trimZeros((abs / 1e3).toFixed(1)) + "k SU";
-    return sign + trimZeros(abs.toFixed(0)) + " SU";
+    return (val < 0 ? "-" : "") + compactNumber(Math.abs(val)) + " SU";
 }
 
 function formatRate(val, type) {
@@ -1024,41 +572,21 @@ function formatRate(val, type) {
     return formatItemRate(val);
 }
 
-function formatPower(eut) {
-    if (typeof eut !== "number" || isNaN(eut)) eut = 0;
-    if (eut === 0) return "0 EU/t";
-    const abs = Math.abs(eut);
-    const sign = eut < 0 ? "-" : "+";
-    if (abs >= 1e6) {
-        return sign + trimZeros((abs / 1e6).toFixed(2)) + "M EU/t";
-    } else if (abs >= 1e4) {
-        return sign + trimZeros((abs / 1e3).toFixed(2)) + "k EU/t";
-    } else if (abs >= 100) {
-        return sign + trimZeros(abs.toFixed(1)) + " EU/t";
-    } else {
-        return sign + trimZeros(abs.toFixed(2)) + " EU/t";
-    }
+/** What one recipe run takes or makes of a slot. */
+function formatAmount(port) {
+    return port.type === "FLUID" ? formatFluidAmount(port.amount) : String(port.amount);
 }
 
-function drawPortFallbackIcon(ctx, sx, sy, isFluid) {
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    if (isFluid) {
-        ctx.fillStyle = "#06b6d4";
-        ctx.font = "10px sans-serif";
-        ctx.fillText("💧", sx + 9, sy + 9);
-    } else {
-        ctx.fillStyle = "#f59e0b";
-        ctx.font = "bold 9px sans-serif";
-        ctx.fillText("⬡", sx + 9, sy + 9);
-    }
+function formatPower(eut) {
+    if (typeof eut !== "number" || isNaN(eut) || eut === 0) return "0 EU/t";
+    return (eut < 0 ? "-" : "+") + compactNumber(Math.abs(eut)) + " EU/t";
 }
+
+// ---- Helpers ----
 
 function roundRect(ctx, x, y, width, height, radius) {
-    if (typeof radius === "undefined") radius = 5;
-    if (typeof radius === "number") {
-        radius = [radius, radius, radius, radius];
-    }
+    if (typeof radius === "undefined") radius = 2;
+    if (typeof radius === "number") radius = [radius, radius, radius, radius];
     ctx.beginPath();
     ctx.moveTo(x + radius[0], y);
     ctx.lineTo(x + width - radius[1], y);
@@ -1077,6 +605,7 @@ function stripFormatting(text) {
     return String(text).replace(/§\s*[0-9a-fk-or]/gi, "").replace(/\s{2,}/g, " ").trim();
 }
 
+/** Uses the current ctx.font. */
 function truncateText(ctx, text, maxW) {
     if (!text) return "";
     if (ctx.measureText(text).width <= maxW) return text;
@@ -1087,18 +616,11 @@ function truncateText(ctx, text, maxW) {
     return truncated + "…";
 }
 
+/** GregTech's tier colours, brightened a little for a dark background. */
 function getTierColor(tier) {
-    switch (tier) {
-        case "ULV": return "#94a3b8";
-        case "LV":  return "#38bdf8";
-        case "MV":  return "#f59e0b";
-        case "HV":  return "#f97316";
-        case "EV":  return "#8b5cf6";
-        case "IV":  return "#3b82f6";
-        case "LuV": return "#ec4899";
-        case "ZPM": return "#10b981";
-        case "UV":  return "#84cc16";
-        case "UHV": return "#e11d48";
-        default:    return "#38bdf8";
-    }
+    return {
+        ULV: "#8a8a8a", LV: "#d6d6d6", MV: "#5fd8e0", HV: "#f0b040", EV: "#b77ce6",
+        IV: "#5a78ff", LuV: "#f07cc8", ZPM: "#f06060", UV: "#3cb4b4", UHV: "#c83c3c",
+        UEV: "#6ee06e", UIV: "#3ca03c", UXV: "#f0e060", OpV: "#7890ff", MAX: "#ff6a6a"
+    }[tier] || "#9b9ba3";
 }

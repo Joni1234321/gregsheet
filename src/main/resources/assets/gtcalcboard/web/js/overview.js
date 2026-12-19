@@ -1,0 +1,137 @@
+// The Overview panel on the left: what the page takes in, gives out, uses inside, voids, and its machines.
+// The files in js/ are plain scripts loaded in order by index.html and share their top-level names.
+"use strict";
+
+const overviewPanel = document.getElementById("overview");
+const overviewBody = document.getElementById("overviewBody");
+const overviewFilter = document.getElementById("overviewFilter");
+const btnOverviewFold = document.getElementById("btnOverviewFold");
+const foldedSections = new Set(JSON.parse(localStorage.getItem("gtcalcboard_ov_folded") || "[\"inside\"]"));
+
+function el(tag, className, text) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+
+function iconImg(type, id) {
+    const img = el("img", "ov-icon");
+    img.alt = "";
+    img.src = (type === "FLUID" ? "/api/icon/fluid?id=" : "/api/icon/item?id=") + encodeURIComponent(id || "");
+    img.onerror = () => { img.style.visibility = "hidden"; };
+    return img;
+}
+
+function renderOverview() {
+    const ov = boardData.overview || {};
+    const query = overviewFilter.value.trim().toLowerCase();
+    const matches = name => !query || stripFormatting(name).toLowerCase().includes(query);
+    overviewBody.replaceChildren();
+
+    stackSection("inputs", "INPUTS", C.input, ov.inputs, matches);
+    stackSection("outputs", "OUTPUTS", C.output, ov.outputs, matches);
+    stackSection("inside", "USED INSIDE", C.muted, ov.inside, matches);
+    if (ov.voided && ov.voided.length > 0) stackSection("voided", "VOIDED", C.problem, ov.voided, matches);
+    machineSection(ov, matches);
+}
+
+/** A folding section header. Returns whether the section is open. */
+function sectionHeader(key, title, color, count, right) {
+    const head = el("div", "ov-section-head");
+    const open = !foldedSections.has(key);
+    head.append(el("span", "ov-caret", open ? "▼" : "▶"));
+    const name = el("span", "ov-name", title);
+    name.style.color = color;
+    head.append(name, el("span", "ov-count", String(count)), el("span", "ov-unit", right));
+    head.addEventListener("click", () => {
+        if (open) foldedSections.add(key);
+        else foldedSections.delete(key);
+        localStorage.setItem("gtcalcboard_ov_folded", JSON.stringify([...foldedSections]));
+        renderOverview();
+    });
+    overviewBody.append(head);
+    return open;
+}
+
+function stackSection(key, title, color, stacks, matches) {
+    stacks = (stacks || []).filter(s => matches(s.displayName || s.id));
+    if (!sectionHeader(key, title, color, stacks.length, rateUnit[0])) return;
+    if (stacks.length === 0) {
+        overviewBody.append(el("div", "ov-empty", "None"));
+        return;
+    }
+    for (const s of stacks) {
+        const row = el("div", "ov-row clickable");
+        row.title = "Show the machines with this slot";
+        const rate = el("span", "ov-rate", (s.ratePerSec > 0 ? "+" : "") + shortRate(s.ratePerSec, s.type));
+        rate.style.color = color;
+        row.append(iconImg(s.type, s.id), el("span", "ov-label", stripFormatting(s.displayName || s.id)), rate);
+        row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n =>
+            [...(n.inputs || []), ...(n.outputs || [])].some(p => p.id === s.id))));
+        overviewBody.append(row);
+    }
+}
+
+/** Machines grouped by kind and tier, with their total count. */
+function machineSection(ov, matches) {
+    const groups = new Map();
+    for (const n of boardData.nodes || []) {
+        if (n.type === "JUNCTION" || n.type === "PIN" || !matches(n.title || "")) continue;
+        const key = n.machineId + "|" + n.tier + "|" + n.title;
+        if (!groups.has(key)) groups.set(key, { node: n, count: 0, eut: 0, nodes: [] });
+        const g = groups.get(key);
+        g.count += n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
+        g.eut += n.metrics && typeof n.metrics.eut === "number" ? n.metrics.eut : 0;
+        g.nodes.push(n);
+    }
+    const total = [...groups.values()].reduce((sum, g) => sum + Math.ceil(g.count - 1e-9), 0);
+    const power = compactNumber(Math.abs(ov.totalEUt || 0)) + " EU/t";
+    if (!sectionHeader("machines", "MACHINES", C.text, total, power)) return;
+
+    for (const g of [...groups.values()].sort((a, b) => b.count - a.count)) {
+        const row = el("div", "ov-row clickable");
+        row.title = formatPower(g.eut) + " in total";
+        row.append(iconImg("ITEM", g.node.machineId), el("span", "ov-label", stripFormatting(g.node.title || "Machine")));
+        if (g.node.tier && g.node.type !== "COMPOUND") {
+            const chip = el("span", "tier", g.node.tier);
+            chip.style.background = getTierColor(g.node.tier);
+            row.append(chip);
+        }
+        row.append(el("span", "ov-rate", formatCount(g.count)));
+        row.addEventListener("click", () => focusNodes(g.nodes));
+        overviewBody.append(row);
+    }
+}
+
+/** Selects these machines and centres the view on them, keeping the zoom. */
+function focusNodes(nodes) {
+    nodes = nodes.filter(n => !n.isFoldedInFrame);
+    if (nodes.length === 0) return;
+    selectedNodeIds.clear();
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+        selectedNodeIds.add(n.id);
+        const d = resolveNodeDimensions(n);
+        minX = Math.min(minX, n.posX);
+        minY = Math.min(minY, n.posY);
+        maxX = Math.max(maxX, n.posX + d.w);
+        maxY = Math.max(maxY, n.posY + d.h);
+    }
+    panX = canvas.clientWidth / 2 - (minX + maxX) / 2 * zoom;
+    panY = canvas.clientHeight / 2 - (minY + maxY) / 2 * zoom;
+    requestRender();
+}
+
+overviewFilter.addEventListener("input", renderOverview);
+
+function setOverviewFolded(folded) {
+    overviewPanel.classList.toggle("folded", folded);
+    btnOverviewFold.textContent = folded ? "»" : "«";
+    btnOverviewFold.title = folded ? "Show the Overview" : "Hide the Overview";
+    localStorage.setItem("gtcalcboard_ov_hidden", folded ? "1" : "0");
+    resizeCanvas();
+}
+
+btnOverviewFold.addEventListener("click", () => setOverviewFolded(!overviewPanel.classList.contains("folded")));
+setOverviewFolded(localStorage.getItem("gtcalcboard_ov_hidden") === "1");

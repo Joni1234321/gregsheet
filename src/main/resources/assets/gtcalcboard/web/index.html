@@ -7,87 +7,70 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <header class="app-header">
-        <div class="header-left">
-            <div class="logo">
-                <span class="logo-icon">🌐</span>
-                <span class="logo-text">GTCalcBoard Live</span>
-            </div>
-            <div id="connectionBadge" class="badge badge-connecting">
-                <span class="status-dot"></span>
-                <span id="connectionText">Connecting...</span>
-            </div>
+    <header class="topbar">
+        <nav class="tabs">
             <div class="page-selector-wrapper">
-                <button id="pageTitleBadge" class="page-title-badge" title="Browse Pages">
+                <button id="pageTitleBadge" class="tab active" title="Pages">
                     <span id="pageTitleText">Untitled Page</span>
                     <span class="dropdown-arrow">▾</span>
                 </button>
                 <div id="pageBrowserMenu" class="page-browser-dropdown hidden">
                     <div class="page-browser-header">
                         <input type="text" id="pageSearchInput" placeholder="Search pages..." autocomplete="off">
-                        <label class="live-follow-toggle" title="Auto-switch when active page changes in Minecraft">
+                        <label class="live-follow-toggle" title="Switch here when you change page in Minecraft">
                             <input type="checkbox" id="chkLiveFollow" checked>
-                            <span>Live Follow</span>
+                            <span>Follow the game</span>
                         </label>
                     </div>
                     <div id="pageListContainer" class="page-list-container"></div>
                 </div>
             </div>
-        </div>
-
-        <div class="header-center">
-            <div id="statsBar" class="stats-bar">
-                <span id="nodeCount">0 Nodes</span>
-                <span class="separator">•</span>
-                <span id="wireCount">0 Wires</span>
-                <span class="separator">•</span>
-                <span id="powerBalance">0 EU/t</span>
-            </div>
-        </div>
-
-        <div class="header-right">
-            <button id="btnEditMode" class="btn" title="Switch between editing and only viewing">✎ Editing</button>
-            <button id="btnUndo" class="btn btn-icon" title="Undo (Ctrl+Z)">↶</button>
-            <button id="btnRedo" class="btn btn-icon" title="Redo (Ctrl+Y)">↷</button>
-            <button id="btnUnitMode" class="btn" title="Toggle Fluid Unit (Auto / Always B / Always mB)">Unit: Auto</button>
-            <button id="btnFit" class="btn" title="Fit View (F)">⌖ Fit View</button>
-            <button id="btnReset" class="btn" title="Reset View (Home)">↺ Reset</button>
-            <div class="zoom-controls">
-                <button id="btnZoomOut" class="btn btn-icon" title="Zoom Out (-)">−</button>
-                <span id="zoomLevel" class="zoom-text">100%</span>
-                <button id="btnZoomIn" class="btn btn-icon" title="Zoom In (+)">+</button>
-            </div>
-            <button id="btnRefresh" class="btn btn-icon" title="Refresh (R)">↻</button>
+        </nav>
+        <div class="topbar-right">
+            <span id="connectionBadge" class="conn conn-connecting"><span class="status-dot"></span><span id="connectionText">Connecting</span></span>
+            <button id="btnEditMode" class="tb" title="Switch between editing and only viewing">Editing</button>
+            <button class="tb tb-icon" title="Drag empty space to pan, a machine to move it&#10;Drag from a slot to wire&#10;Double-click a machine to type its count&#10;Del deletes, Ctrl+Z / Ctrl+Y undo and redo&#10;Wheel zooms, F fits, Home resets, R reloads">?</button>
         </div>
     </header>
 
-    <main class="canvas-container">
-        <canvas id="boardCanvas"></canvas>
-        <div id="tooltip" class="tooltip hidden"></div>
-        <div id="editMessage" class="edit-message hidden"></div>
-    </main>
+    <div class="workspace">
+        <aside id="overview" class="overview">
+            <div class="ov-head">
+                <span class="ov-title">Overview</span>
+                <button id="btnOverviewFold" class="tb tb-icon" title="Hide the Overview">«</button>
+            </div>
+            <input type="text" id="overviewFilter" class="ov-filter" placeholder="Filter..." autocomplete="off">
+            <div id="overviewBody" class="ov-body"></div>
+        </aside>
 
-    <footer class="app-footer">
-        <div class="footer-left">
-            <span class="hint"><kbd>Drag</kbd> empty space to pan, a machine to move it</span>
-            <span class="hint"><kbd>Drag</kbd> from a slot to wire</span>
-            <span class="hint"><kbd>Del</kbd> Delete</span>
-            <span class="hint"><kbd>Double-Click</kbd> Machine count</span>
-            <span class="hint"><kbd>Wheel</kbd> Zoom</span>
-            <span class="hint"><kbd>F</kbd> Fit All</span>
-            <span class="hint"><kbd>Home</kbd> Reset</span>
-            <span class="hint"><kbd>R</kbd> Refresh</span>
-        </div>
-        <div class="footer-right">
-            <span id="lastUpdated" class="last-updated">Waiting for board data...</span>
-        </div>
-    </footer>
+        <main class="canvas-container">
+            <canvas id="boardCanvas"></canvas>
+            <div class="float float-left">
+                <button id="btnUndo" class="tb tb-icon" title="Undo (Ctrl+Z)">↶</button>
+                <button id="btnRedo" class="tb tb-icon" title="Redo (Ctrl+Y)">↷</button>
+            </div>
+            <div class="float float-right">
+                <button id="btnArrange" class="tb" title="Lay the page out along its wires">Arrange</button>
+                <button id="btnFit" class="tb" title="Fit View (F)">Fit</button>
+                <div id="rateTabs" class="seg"></div>
+                <button id="btnUnitMode" class="tb" title="Fluid unit: automatic, always B, or always mB">Fluid: Auto</button>
+                <div class="seg">
+                    <button id="btnZoomOut" class="tb tb-icon" title="Zoom out (-)">−</button>
+                    <span id="zoomLevel" class="zoom-text">100%</span>
+                    <button id="btnZoomIn" class="tb tb-icon" title="Zoom in (+)">+</button>
+                </div>
+            </div>
+            <div id="tooltip" class="tooltip hidden"></div>
+            <div id="editMessage" class="edit-message hidden"></div>
+        </main>
+    </div>
 
     <script src="js/state.js"></script>
     <script src="js/draw.js"></script>
     <script src="js/view.js"></script>
     <script src="js/tooltip.js"></script>
     <script src="js/pages.js"></script>
+    <script src="js/overview.js"></script>
     <script src="js/edit.js"></script>
     <script src="js/input.js"></script>
     <script src="js/main.js"></script>

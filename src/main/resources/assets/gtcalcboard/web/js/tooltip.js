@@ -62,18 +62,18 @@ function updateTooltip(sx, sy) {
         const duty = f.totalDuty || 0;
         const cap = f.targetCapacity || 1.0;
         const isDeficit = duty > cap + 0.001;
-        const dutyColor = isDeficit ? "var(--accent-red)" : "var(--accent-emerald)";
+        const dutyColor = isDeficit ? "var(--problem)" : "var(--power)";
         const tierStr = f.sharedTier ? ` [${f.sharedTier}]` : "";
 
         let html = `
             <div class="tooltip-header">
                 <span class="tooltip-title">${escapeHtml((f.sharedMachineName || f.title || "Shared Machine") + tierStr)}</span>
-                <span class="tooltip-tier" style="color:var(--accent-sky); border-color:var(--accent-sky)">SHARED</span>
+                <span class="tooltip-tier" style="color:var(--input); border-color:var(--input)">SHARED</span>
             </div>
             <div class="tooltip-section">
-                <div class="tooltip-row"><span class="tooltip-label">Target Capacity:</span><span class="tooltip-val" style="color:#ffffaa;">${cap.toFixed(2)}x</span></div>
+                <div class="tooltip-row"><span class="tooltip-label">Target Capacity:</span><span class="tooltip-val" style="">${cap.toFixed(2)}x</span></div>
                 <div class="tooltip-row"><span class="tooltip-label">Total Duty:</span><span class="tooltip-val" style="color:${dutyColor};">${(duty * 100).toFixed(1)}% (${f.requiredMachines || 1}x)</span></div>
-                <div class="tooltip-row"><span class="tooltip-label">Power Consumption:</span><span class="tooltip-val" style="color:var(--accent-amber);">${(f.totalEUt || 0).toFixed(1)} EU/t</span></div>
+                <div class="tooltip-row"><span class="tooltip-label">Power Consumption:</span><span class="tooltip-val" style="color:var(--output);">${(f.totalEUt || 0).toFixed(1)} EU/t</span></div>
                 <div class="tooltip-row"><span class="tooltip-label">Sub-recipes:</span><span class="tooltip-val">${f.containedNodeIds ? f.containedNodeIds.length : 0} nodes</span></div>
                 <div class="tooltip-row"><span class="tooltip-label">View Mode:</span><span class="tooltip-val">${f.viewMode || "NORMAL"}</span></div>
             </div>
@@ -90,16 +90,16 @@ function updateTooltip(sx, sy) {
         const bound = (n.outputs && n.outputs[0]) || (n.inputs && n.inputs[0]);
         const boundType = bound?.type;
 
-        let statusColor = "#38bdf8";
+        let statusColor = "var(--input)";
         let statusTitle = "Linked Junction Source";
         if (ls.isBroken) {
-            statusColor = "#ef4444";
+            statusColor = "var(--problem)";
             statusTitle = "Broken Virtual Link";
         } else if (ls.isCircular) {
-            statusColor = "#a855f7";
+            statusColor = "var(--muted)";
             statusTitle = "Circular Virtual Link Loop";
         } else if (ls.isStarved) {
-            statusColor = "#f97316";
+            statusColor = "var(--output)";
             statusTitle = "Supply Starvation";
         }
 
@@ -114,17 +114,17 @@ function updateTooltip(sx, sy) {
         `;
 
         if (ls.priority && ls.priority > 0) {
-            html += `    <div class="tooltip-row"><span class="tooltip-label">Priority:</span><span class="tooltip-val" style="color:var(--accent-amber);">P${ls.priority}</span></div>\n`;
+            html += `    <div class="tooltip-row"><span class="tooltip-label">Priority:</span><span class="tooltip-val" style="color:var(--output);">P${ls.priority}</span></div>\n`;
         }
 
         if (ls.metrics) {
             const totalProd = formatRate(ls.metrics.totalProduction || 0, boundType);
             const totalUsage = formatRate(ls.metrics.totalUsage || 0, boundType);
             const available = formatRate(ls.metrics.availableSurplus || 0, boundType);
-            const availColor = (ls.metrics.availableSurplus || 0) <= 0 ? "var(--accent-red)" : "var(--accent-sky)";
+            const availColor = (ls.metrics.availableSurplus || 0) <= 0 ? "var(--problem)" : "var(--input)";
             html += `
-                <div class="tooltip-row"><span class="tooltip-label">Source Production:</span><span class="tooltip-val" style="color:var(--accent-emerald);">+${totalProd}</span></div>
-                <div class="tooltip-row"><span class="tooltip-label">Source Usage:</span><span class="tooltip-val" style="color:var(--accent-amber);">${(ls.metrics.totalUsage || 0) > 0 ? "-" : ""}${totalUsage}</span></div>
+                <div class="tooltip-row"><span class="tooltip-label">Source Production:</span><span class="tooltip-val" style="color:var(--power);">+${totalProd}</span></div>
+                <div class="tooltip-row"><span class="tooltip-label">Source Usage:</span><span class="tooltip-val" style="color:var(--output);">${(ls.metrics.totalUsage || 0) > 0 ? "-" : ""}${totalUsage}</span></div>
                 <div class="tooltip-row"><span class="tooltip-label">Available Surplus:</span><span class="tooltip-val" style="color:${availColor};">${available}</span></div>
             `;
         }
@@ -139,7 +139,7 @@ function updateTooltip(sx, sy) {
 
         if (!ls.isBroken && ls.pageId) {
             html += `
-                <div class="tooltip-row" style="margin-top:6px; font-size:10px; color:var(--text-muted); font-style:italic;">
+                <div class="tooltip-row" style="margin-top:6px; font-size:10px; color:var(--faint); font-style:italic;">
                     Click badge to jump to source page
                 </div>
             `;
@@ -163,7 +163,7 @@ function updateTooltip(sx, sy) {
         let html = `
             <div class="tooltip-header">
                 <span class="tooltip-title">${escapeHtml(n.title || (n.type === "PIN" ? "Boundary Pin" : "Reroute Junction"))}</span>
-                <span class="tooltip-tier" style="color:#38bdf8; border-color:#38bdf8">${n.type}</span>
+                <span class="tooltip-tier" style="color:var(--input); border-color:var(--input)">${n.type}</span>
             </div>
         `;
         if (bound) {
@@ -179,18 +179,18 @@ function updateTooltip(sx, sy) {
             const ls = n.linkedSource;
             const boundType = bound?.type;
             html += `
-                <div class="tooltip-section" style="border-top:1px solid var(--border-color); margin-top:6px; padding-top:6px;">
-                    <div class="tooltip-row"><strong style="color:#38bdf8; font-size:11px;">Linked Supply Source:</strong></div>
+                <div class="tooltip-section" style="border-top:1px solid var(--line); margin-top:6px; padding-top:6px;">
+                    <div class="tooltip-row"><strong style="color:var(--input); font-size:11px;">Linked Supply Source:</strong></div>
                     <div class="tooltip-row"><span class="tooltip-label">Page:</span><span class="tooltip-val">${escapeHtml(ls.pageName || ls.pageId || "Unknown")}</span></div>
             `;
             if (ls.metrics) {
                 const totalProd = formatRate(ls.metrics.totalProduction || 0, boundType);
                 const totalUsage = formatRate(ls.metrics.totalUsage || 0, boundType);
                 const available = formatRate(ls.metrics.availableSurplus || 0, boundType);
-                const availColor = (ls.metrics.availableSurplus || 0) <= 0 ? "var(--accent-red)" : "var(--accent-sky)";
+                const availColor = (ls.metrics.availableSurplus || 0) <= 0 ? "var(--problem)" : "var(--input)";
                 html += `
-                    <div class="tooltip-row"><span class="tooltip-label">Total Prod:</span><span class="tooltip-val" style="color:var(--accent-emerald);">+${totalProd}</span></div>
-                    <div class="tooltip-row"><span class="tooltip-label">Total Usage:</span><span class="tooltip-val" style="color:var(--accent-amber);">${(ls.metrics.totalUsage || 0) > 0 ? "-" : ""}${totalUsage}</span></div>
+                    <div class="tooltip-row"><span class="tooltip-label">Total Prod:</span><span class="tooltip-val" style="color:var(--power);">+${totalProd}</span></div>
+                    <div class="tooltip-row"><span class="tooltip-label">Total Usage:</span><span class="tooltip-val" style="color:var(--output);">${(ls.metrics.totalUsage || 0) > 0 ? "-" : ""}${totalUsage}</span></div>
                     <div class="tooltip-row"><span class="tooltip-label">Available:</span><span class="tooltip-val" style="color:${availColor};">${available}</span></div>
                 `;
             }
@@ -198,8 +198,8 @@ function updateTooltip(sx, sy) {
         }
         if (n.exportTargets && n.exportTargets.length > 0) {
             html += `
-                <div class="tooltip-section" style="border-top:1px solid var(--border-color); margin-top:6px; padding-top:6px;">
-                    <div class="tooltip-row"><strong style="color:#a855f7; font-size:11px;">Export Targets (${n.exportTargets.length}):</strong></div>
+                <div class="tooltip-section" style="border-top:1px solid var(--line); margin-top:6px; padding-top:6px;">
+                    <div class="tooltip-row"><strong style="color:var(--muted); font-size:11px;">Export Targets (${n.exportTargets.length}):</strong></div>
             `;
             for (const target of n.exportTargets) {
                 html += `
@@ -217,55 +217,41 @@ function updateTooltip(sx, sy) {
         return;
     }
 
-    const tierColor = getTierColor(n.tier || "LV");
-
+    const m = n.metrics || {};
     let html = `
         <div class="tooltip-header">
-            <span class="tooltip-title">${escapeHtml(n.title || "Machine")}</span>
-            <span class="tooltip-tier" style="color:${tierColor}; border-color:${tierColor}">${escapeHtml(n.tier || "LV")}</span>
+            <span class="tooltip-title">${escapeHtml(stripFormatting(n.title || "Machine"))}</span>
+            ${n.tier && n.type !== "COMPOUND" ? `<span class="tier" style="background:${getTierColor(n.tier)}">${escapeHtml(n.tier)}</span>` : ""}
         </div>
         <div class="tooltip-section">
-            <div class="tooltip-row"><span class="tooltip-label">Machine Count:</span><span class="tooltip-val">${n.metrics?.machineCount || 1}</span></div>
-            <div class="tooltip-row"><span class="tooltip-label">Total Power:</span><span class="tooltip-val">${formatPower(n.metrics?.eut || 0)}</span></div>
-            <div class="tooltip-row"><span class="tooltip-label">Duration:</span><span class="tooltip-val">${n.metrics?.durationSec || 0}s</span></div>
-            <div class="tooltip-row"><span class="tooltip-label">Parallel:</span><span class="tooltip-val">${n.metrics?.parallel || 1}x</span></div>
-            <div class="tooltip-row"><span class="tooltip-label">Overclock Mode:</span><span class="tooltip-val">${escapeHtml(n.metrics?.overclockMode || "STANDARD")}</span></div>
+            <div class="tooltip-row"><span class="tooltip-label">Machines</span><span class="tooltip-val">${formatCount(m.machineCount ?? 1).slice(1)}</span></div>
+            <div class="tooltip-row"><span class="tooltip-label">Power</span><span class="tooltip-val">${formatPower(m.eut || 0)}</span></div>
+            <div class="tooltip-row"><span class="tooltip-label">Time</span><span class="tooltip-val">${trimZeros(String(m.durationSec || 0))} s${m.parallel > 1 ? " · " + m.parallel + " parallel" : ""}</span></div>
+            ${m.overclockMode && m.overclockMode !== "STANDARD" ? `<div class="tooltip-row"><span class="tooltip-label">Overclock</span><span class="tooltip-val">${escapeHtml(m.overclockMode.replace(/_/g, " ").toLowerCase())}</span></div>` : ""}
         </div>
     `;
-
-    if (n.inputs && n.inputs.length > 0) {
-        html += `<div class="tooltip-io-list"><strong style="color:var(--accent-amber); font-size:11px;">Inputs:</strong>`;
-        for (const inPort of n.inputs) {
-            const rateText = formatRate(inPort.ratePerSec, inPort.type);
-            const amtText = inPort.type === "FLUID" ? formatFluidRate(inPort.amount).replace(/\/s$/, "") : inPort.amount;
-            html += `
-                <div class="tooltip-io-item">
-                    <span>${escapeHtml(inPort.displayName || inPort.id)}</span>
-                    <span class="tooltip-val">${amtText} (${rateText})</span>
-                </div>
-            `;
-        }
-        html += `</div>`;
-    }
-
-    if (n.outputs && n.outputs.length > 0) {
-        html += `<div class="tooltip-io-list"><strong style="color:var(--accent-emerald); font-size:11px;">Outputs:</strong>`;
-        for (const outPort of n.outputs) {
-            const rateText = formatRate(outPort.ratePerSec, outPort.type);
-            const amtText = outPort.type === "FLUID" ? formatFluidRate(outPort.amount).replace(/\/s$/, "") : outPort.amount;
-            html += `
-                <div class="tooltip-io-item">
-                    <span>${escapeHtml(outPort.displayName || outPort.id)}</span>
-                    <span class="tooltip-val">${amtText} (${rateText})</span>
-                </div>
-            `;
-        }
-        html += `</div>`;
-    }
+    html += slotList("Inputs", n.inputs, "var(--input)");
+    html += slotList("Outputs", n.outputs, "var(--output)");
+    html += `<div class="tooltip-hint">Double-click to type the machine count</div>`;
 
     tooltip.innerHTML = html;
     tooltip.classList.remove("hidden");
     positionTooltip(sx, sy);
+}
+
+/** One line per slot: icon, name, amount per run, and rate. Unwired slots are coloured. */
+function slotList(title, ports, color) {
+    if (!ports || ports.length === 0) return "";
+    let html = `<div class="tooltip-io-list"><div class="tooltip-io-title" style="color:${color}">${title}</div>`;
+    for (const p of ports) {
+        const icon = (p.type === "FLUID" ? "/api/icon/fluid?id=" : "/api/icon/item?id=") + encodeURIComponent(p.id || "");
+        html += `
+            <div class="tooltip-io-item">
+                <span><img src="${icon}" alt="">${escapeHtml(stripFormatting(p.displayName || p.id))} <span class="tooltip-label">×${escapeHtml(formatAmount(p))}</span></span>
+                <span class="tooltip-val"${p.wired ? "" : ` style="color:${color}"`}>${formatRate(p.ratePerSec, p.type)}</span>
+            </div>`;
+    }
+    return html + `</div>`;
 }
 
 function positionTooltip(sx, sy) {
@@ -275,8 +261,8 @@ function positionTooltip(sx, sy) {
 
     const tw = tooltip.offsetWidth;
     const th = tooltip.offsetHeight;
-    const ww = window.innerWidth;
-    const wh = window.innerHeight;
+    const ww = canvas.clientWidth;
+    const wh = canvas.clientHeight;
 
     if (tx + tw > ww - 10) tx = sx - tw - offset;
     if (ty + th > wh - 10) ty = sy - th - offset;

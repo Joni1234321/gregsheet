@@ -108,6 +108,14 @@ function sendJson(res, status, value) {
     res.end(JSON.stringify(value));
 }
 
+/** Sets each slot's "wired" flag from the wires, as the game does. */
+function markWiredSlots() {
+    const wired = new Set(sample.connections.flatMap((c) => [c.fromNode + "|" + c.fromPort, c.toNode + "|" + c.toPort]));
+    for (const n of sample.nodes) {
+        for (const p of [...(n.inputs || []), ...(n.outputs || [])]) p.wired = wired.has(n.id + "|" + p.portId);
+    }
+}
+
 function sampleEdit(edit) {
     if (edit.action === "undo" || edit.action === "redo") {
         const from = edit.action === "undo" ? undoStack : redoStack;
@@ -165,9 +173,21 @@ function sampleEdit(edit) {
             message = "Change machine count";
             break;
         }
+        case "arrange": {
+            // The game lays pages out along their wires. Here, a plain row in the current order is enough.
+            let x = 0;
+            for (const n of [...sample.nodes].sort((a, b) => a.posX - b.posX)) {
+                n.posX = x;
+                n.posY = 0;
+                x += (n.width || 120) + 80;
+            }
+            message = "Arrange";
+            break;
+        }
         default:
             throw new Error("Unknown action: " + edit.action);
     }
+    markWiredSlots();
     undoStack.push(before);
     redoStack.length = 0;
     return message + " (sample, rates not recalculated)";

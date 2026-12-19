@@ -3,7 +3,7 @@
 // The files in js/ are plain scripts loaded in order by index.html and share their top-level names.
 "use strict";
 
-const SELECTED_COLOR = "#f59e0b";
+const SELECTED_COLOR = "#e0a84a";
 const PORT_HIT_RADIUS = 7;
 const WIRE_HIT_DISTANCE = 6;
 
@@ -20,6 +20,7 @@ let editMessageTimer = null;
 const btnEditMode = document.getElementById("btnEditMode");
 const btnUndo = document.getElementById("btnUndo");
 const btnRedo = document.getElementById("btnRedo");
+const btnArrange = document.getElementById("btnArrange");
 const editMessage = document.getElementById("editMessage");
 
 // ---- Talking to the game ----
@@ -299,8 +300,8 @@ function drawEditOverlay() {
     const p = from.isInput ? getNodeInputPortPos(from.node, from.index) : getNodeOutputPortPos(from.node, from.index);
     ctx.save();
     ctx.strokeStyle = SELECTED_COLOR;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(editDrag.x, editDrag.y);
@@ -378,11 +379,12 @@ canvas.addEventListener("dblclick", (e) => {
 
 function updateEditModeUI() {
     if (btnEditMode) {
-        btnEditMode.textContent = editingOn ? "✎ Editing" : "👁 View only";
+        btnEditMode.textContent = editingOn ? "Editing" : "View only";
         btnEditMode.classList.toggle("btn-active", editingOn);
     }
     if (btnUndo) btnUndo.disabled = !editingOn;
     if (btnRedo) btnRedo.disabled = !editingOn;
+    btnArrange.disabled = !editingOn;
 }
 
 if (btnEditMode) {
@@ -396,4 +398,7 @@ if (btnEditMode) {
 }
 if (btnUndo) btnUndo.addEventListener("click", () => sendEdit({ action: "undo" }));
 if (btnRedo) btnRedo.addEventListener("click", () => sendEdit({ action: "redo" }));
+btnArrange.addEventListener("click", async () => {
+    if (await sendEdit({ action: "arrange" })) fitView();
+});
 updateEditModeUI();

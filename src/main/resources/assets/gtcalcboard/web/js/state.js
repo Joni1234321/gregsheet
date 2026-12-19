@@ -14,42 +14,46 @@ const pageSearchInput = document.getElementById("pageSearchInput");
 const chkLiveFollow = document.getElementById("chkLiveFollow");
 const pageListContainer = document.getElementById("pageListContainer");
 const pageSelectorWrapper = pageTitleBadge ? pageTitleBadge.closest(".page-selector-wrapper") : null;
-const nodeCountElem = document.getElementById("nodeCount");
-const wireCountElem = document.getElementById("wireCount");
-const powerBalanceElem = document.getElementById("powerBalance");
 const zoomLevelElem = document.getElementById("zoomLevel");
-const lastUpdatedElem = document.getElementById("lastUpdated");
 const btnUnitMode = document.getElementById("btnUnitMode");
+const rateTabs = document.getElementById("rateTabs");
 
 let currentPageId = "";
 let liveFollow = true;
 let availablePages = [];
 let currentUnitMode = localStorage.getItem("gtcalcboard_unit_mode") || "auto";
 
+/** The same rate units as the in-game top bar. Rates arrive per second. */
+const RATE_UNITS = [["/t", 0.05], ["/s", 1], ["/min", 60], ["/h", 3600], ["/d", 86400]];
+let rateUnit = RATE_UNITS.find(u => u[0] === localStorage.getItem("gtcalcboard_rate_unit")) || RATE_UNITS[1];
+
 function updateUnitModeUI() {
-    if (!btnUnitMode) return;
-    const labels = {
-        auto: "Unit: Auto",
-        b: "Unit: B",
-        mb: "Unit: mB"
-    };
-    btnUnitMode.textContent = labels[currentUnitMode] || "Unit: Auto";
+    btnUnitMode.textContent = { auto: "Fluid: Auto", b: "Fluid: B", mb: "Fluid: mB" }[currentUnitMode] || "Fluid: Auto";
+    for (const tab of rateTabs.children) tab.classList.toggle("on", tab.textContent === rateUnit[0]);
 }
 
-if (btnUnitMode) {
-    updateUnitModeUI();
-    btnUnitMode.addEventListener("click", () => {
-        if (currentUnitMode === "auto") {
-            currentUnitMode = "b";
-        } else if (currentUnitMode === "b") {
-            currentUnitMode = "mb";
-        } else {
-            currentUnitMode = "auto";
-        }
-        localStorage.setItem("gtcalcboard_unit_mode", currentUnitMode);
-        updateUnitModeUI();
-        requestRender();
+btnUnitMode.addEventListener("click", () => {
+    currentUnitMode = { auto: "b", b: "mb" }[currentUnitMode] || "auto";
+    localStorage.setItem("gtcalcboard_unit_mode", currentUnitMode);
+    unitsChanged();
+});
+
+for (const unit of RATE_UNITS) {
+    const tab = document.createElement("button");
+    tab.className = "tb";
+    tab.textContent = unit[0];
+    tab.addEventListener("click", () => {
+        rateUnit = unit;
+        localStorage.setItem("gtcalcboard_rate_unit", unit[0]);
+        unitsChanged();
     });
+    rateTabs.appendChild(tab);
+}
+
+function unitsChanged() {
+    updateUnitModeUI();
+    renderOverview();
+    requestRender();
 }
 
 let boardData = {

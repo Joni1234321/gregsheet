@@ -31,26 +31,8 @@ function applyBoard(data) {
 }
 
 function updateBoardUI() {
-    const titleText = boardData.pageTitle || "Untitled Page";
-    if (pageTitleText) {
-        pageTitleText.textContent = titleText;
-    } else if (pageTitleBadge) {
-        pageTitleBadge.textContent = titleText;
-    }
-
-    const nodes = boardData.nodes || [];
-    const conns = boardData.connections || [];
-    nodeCountElem.textContent = nodes.length + " Nodes";
-    wireCountElem.textContent = conns.length + " Wires";
-
-    let totalPower = 0;
-    for (const n of nodes) {
-        if (n.metrics && typeof n.metrics.eut === "number") {
-            totalPower += n.metrics.eut;
-        }
-    }
-    powerBalanceElem.textContent = formatPower(totalPower);
-    lastUpdatedElem.textContent = "Last sync: " + new Date().toLocaleTimeString();
+    pageTitleText.textContent = boardData.pageTitle || "Untitled Page";
+    renderOverview();
 }
 
 async function fetchPagesList() {
@@ -93,7 +75,7 @@ function renderPageList(filterText) {
         if (folder) {
             const groupTitle = document.createElement("div");
             groupTitle.className = "page-list-group-title";
-            groupTitle.textContent = "📁 " + folder;
+            groupTitle.textContent = folder;
             pageListContainer.appendChild(groupTitle);
         }
 
@@ -104,15 +86,9 @@ function renderPageList(filterText) {
             const info = document.createElement("div");
             info.className = "page-item-info";
 
-            const icon = document.createElement("span");
-            icon.className = "page-item-icon";
-            icon.textContent = p.isModule ? "🧩" : (p.isPinned ? "📌" : "📄");
-
             const title = document.createElement("span");
             title.className = "page-item-title";
-            title.textContent = p.title || "Untitled";
-
-            info.appendChild(icon);
+            title.textContent = (p.isPinned ? "★ " : "") + (p.title || "Untitled") + (p.isModule ? " (module)" : "");
             info.appendChild(title);
 
             const badges = document.createElement("div");
@@ -121,13 +97,13 @@ function renderPageList(filterText) {
             if (p.isActive) {
                 const activeTag = document.createElement("span");
                 activeTag.className = "page-item-active-tag";
-                activeTag.textContent = "● IN-GAME";
+                activeTag.textContent = "in game";
                 badges.appendChild(activeTag);
             }
 
             const countBadge = document.createElement("span");
             countBadge.className = "page-item-node-count";
-            countBadge.textContent = (p.nodeCount || 0) + " nodes";
+            countBadge.textContent = (p.nodeCount || 0) + " machines";
             badges.appendChild(countBadge);
 
             item.appendChild(info);
