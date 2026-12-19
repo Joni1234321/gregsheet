@@ -20,46 +20,11 @@ public final class ClientGuiHotkeys {
     public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, double lastMouseX, double lastMouseY) {
         if (Viewer.isAnySearchFocused()) return false;
         ClientGuiInput canvas = screen.canvasHandler;
-
-        // Escape closes the topmost thing that is open, in this order.
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            if (canvas.ctx.contextMenu.open) {
-                canvas.ctx.contextMenu.close();
-                return true;
-            }
-            if (screen.toolbarWidget.menuOpen) {
-                screen.toolbarWidget.closeDropdown();
-                return true;
-            }
-            if (canvas.isDraggingWire()) {
-                canvas.cancelWireDrag();
-                return true;
-            }
-            if (screen.dialogManager.welcomeDialog.isVisible()) {
-                screen.dialogManager.welcomeDialog.hide();
-                return true;
-            }
-            if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers)) return true;
-            CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
-            if (page != null && page.isModuleSubPage()) {
-                screen.returnToParentPage();
-                return true;
-            }
-            if (ClientTutorial.INSTANCE.active) {
-                ClientTutorial.INSTANCE.stopTutorial();
-                return true;
-            }
-        }
-
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && closeTopmost(screen, canvas, keyCode, scanCode, modifiers)) return true;
         if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers)) return true;
-
         for (ClientGuiCard w : screen.nodeWidgets) {
-            if (w.isAnyEditorActive()) {
-                w.keyPressed(keyCode, scanCode, modifiers);
-                return true;
-            }
+            if (w.isAnyEditorActive()) { w.keyPressed(keyCode, scanCode, modifiers); return true; }
         }
-
         if (CalcBoard.Keys.OPEN_BOARD.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode)) && screen.getActiveFocusedWidget() == null) {
             screen.onClose();
             return true;
@@ -72,116 +37,127 @@ public final class ClientGuiHotkeys {
         // The checks further down read only the event's own modifier bits, not the live key state.
         boolean ctrlBit = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
         boolean shiftBit = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
-
         if (isControl && handleControlHotkeys(screen, keyCode, isShift, lastMouseX, lastMouseY)) return true;
         if (isAlt && !isControl && handleAltHotkeys(screen, keyCode, isShift)) return true;
+        double mx = screen.toCanvasX(lastMouseX), my = screen.toCanvasY(lastMouseY);
+        ClientSearchDialog search = screen.dialogManager.searchDialog;
 
-        if (keyCode == GLFW.GLFW_KEY_C && isShift && !isControl && !isAlt) {
-            closePopups(screen);
-            if (screen.getEffectiveSelectedNodeIds().size() >= 2) {
-                screen.performAutoConnectForSelection();
-            } else {
-                screen.toolbarWidget.actionHandler.performAutoConnect();
+        switch (keyCode) {
+            case GLFW.GLFW_KEY_C -> {
+                if (!isShift || isControl || isAlt) break;
+                closePopups(screen);
+                if (screen.getEffectiveSelectedNodeIds().size() >= 2) screen.performAutoConnectForSelection();
+                else screen.toolbarWidget.actionHandler.performAutoConnect();
+                return true;
             }
-            return true;
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_G && noMods) {
-            boolean snap = !CoreStorage.getInstance().isGridSnapEnabled();
-            CoreStorage.getInstance().setGridSnapEnabled(snap);
-            CoreStorage.getInstance().saveForCurrentContext();
-            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap")
-                    .append(": " + (snap ? "ON" : "OFF")));
-            playClick();
-            return true;
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_TAB && modifiers == 0) {
-            screen.dock.togglePages();
-            return true;
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_J && noMods) {
-            screen.actionHandler.addRerouteNodeAt(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
-            return true;
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_N && noMods) {
-            screen.actionHandler.createNoteAt(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
-            return true;
-        }
-
-        if ((keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE) && !screen.selectionModel.isEmpty()) {
-            screen.deleteSelection();
-            return true;
-        }
-
-        // Recipe lookup under the cursor: R (recipes) / U (uses)
-        if (!isControl && !isAlt && (keyCode == GLFW.GLFW_KEY_R || keyCode == GLFW.GLFW_KEY_U)) {
-            if (screen.dock.shows(ClientGuiDock.Tab.OVERVIEW) && screen.summaryOverlay.keyPressed(keyCode, scanCode, modifiers)) return true;
-            double canvasMouseX = screen.toCanvasX(lastMouseX);
-            double canvasMouseY = screen.toCanvasY(lastMouseY);
-            List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
-            for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
-                if (handleHoveredRecipeLookup(nodeWidgets.get(i), canvasMouseX, canvasMouseY, keyCode)) return true;
-            }
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_SPACE && !ctrlBit && screen.dialogManager.searchDialog != null && !screen.dialogManager.searchDialog.isVisible()) {
-            screen.dialogManager.searchDialog.openAt(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
-            return true;
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_H && !ctrlBit) {
-            screen.hotkeyHudWidget.toggle();
-            return true;
-        }
-
-        // All Pages: B opens it on Totals, M or Shift+B on Parts. Once open, the pop-up handles these keys itself.
-        if ((keyCode == GLFW.GLFW_KEY_B || keyCode == GLFW.GLFW_KEY_M) && !ctrlBit) {
-            screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, shiftBit));
-            return true;
-        }
-
-        // T cycles the time unit, Shift+T the fluid unit
-        if (keyCode == GLFW.GLFW_KEY_T && !ctrlBit) {
-            if (shiftBit) {
-                CoreModelTypes.FluidUnit next = ClientGuiFormat.getActiveFluidUnitMode().next();
-                ClientGuiFormat.setActiveFluidUnitMode(next);
-                CoreStorage.getInstance().setFluidUnitMode(next);
+            case GLFW.GLFW_KEY_G -> {
+                if (!noMods) break;
+                boolean snap = !CoreStorage.getInstance().isGridSnapEnabled();
+                CoreStorage.getInstance().setGridSnapEnabled(snap);
                 CoreStorage.getInstance().saveForCurrentContext();
-                ClientGuiWidgets.Notice.show(Component.translatable(
-                        "gui.gtcalcboard.toast.fluid_unit_changed", Component.translatable(next.translationKey).getString()));
-            } else {
-                CoreModelTypes.RateUnit next = ClientGuiFormat.getActiveTimeUnit().next();
-                ClientGuiFormat.setActiveTimeUnit(next);
-                CoreStorage.getInstance().setTimeUnit(next);
-                CoreStorage.getInstance().saveForCurrentContext();
-                ClientGuiWidgets.Notice.show(Component.translatable(
-                        "gui.gtcalcboard.toast.time_unit_changed", next.suffix, Component.translatable(next.translationKey).getString()));
-                ClientTutorial.INSTANCE.onRateUnitToggled();
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toolbar.grid_snap").append(": " + (snap ? "ON" : "OFF")));
+                playClick();
+                return true;
             }
-            playClick();
-            screen.markSummaryDirty();
-            return true;
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_HOME || (keyCode == GLFW.GLFW_KEY_0 && ctrlBit)) {
-            screen.actionHandler.fitToView();
-            return true;
-        }
-
-        // F flips the selected machines, or fits the view with Shift or nothing selected
-        if (keyCode == GLFW.GLFW_KEY_F && !ctrlBit) {
-            if (shiftBit || screen.selectionModel.isEmpty()) {
+            case GLFW.GLFW_KEY_TAB -> {
+                if (modifiers != 0) break;
+                screen.dock.togglePages();
+                return true;
+            }
+            case GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_N -> {
+                if (!noMods) break;
+                if (keyCode == GLFW.GLFW_KEY_J) screen.actionHandler.addRerouteNodeAt(mx, my);
+                else screen.actionHandler.createNoteAt(mx, my);
+                return true;
+            }
+            case GLFW.GLFW_KEY_DELETE, GLFW.GLFW_KEY_BACKSPACE -> {
+                if (screen.selectionModel.isEmpty()) break;
+                screen.deleteSelection();
+                return true;
+            }
+            // Recipe lookup under the cursor: R (recipes) / U (uses)
+            case GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_U -> {
+                if (isControl || isAlt) break;
+                if (screen.dock.shows(ClientGuiDock.Tab.OVERVIEW) && screen.summaryOverlay.keyPressed(keyCode, scanCode, modifiers)) return true;
+                List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
+                for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
+                    if (handleHoveredRecipeLookup(nodeWidgets.get(i), mx, my, keyCode)) return true;
+                }
+            }
+            case GLFW.GLFW_KEY_SPACE -> {
+                if (ctrlBit || search == null || search.isVisible()) break;
+                search.openAt(mx, my);
+                return true;
+            }
+            case GLFW.GLFW_KEY_H -> {
+                if (ctrlBit) break;
+                screen.hotkeyHudWidget.toggle();
+                return true;
+            }
+            // All Pages: B opens it on Totals, M or Shift+B on Parts. Once open, the pop-up handles these keys itself.
+            case GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_M -> {
+                if (ctrlBit) break;
+                screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, shiftBit));
+                return true;
+            }
+            // T cycles the time unit, Shift+T the fluid unit
+            case GLFW.GLFW_KEY_T -> {
+                if (ctrlBit) break;
+                cycleUnit(shiftBit);
+                playClick();
+                screen.markSummaryDirty();
+                return true;
+            }
+            case GLFW.GLFW_KEY_HOME, GLFW.GLFW_KEY_0 -> {
+                if (keyCode == GLFW.GLFW_KEY_0 && !ctrlBit) break;
                 screen.actionHandler.fitToView();
-            } else {
-                screen.flipSelectedNodes();
+                return true;
             }
-            return true;
+            // F flips the selected machines, or fits the view with Shift or nothing selected
+            case GLFW.GLFW_KEY_F -> {
+                if (ctrlBit) break;
+                if (shiftBit || screen.selectionModel.isEmpty()) screen.actionHandler.fitToView();
+                else screen.flipSelectedNodes();
+                return true;
+            }
+            default -> {}
         }
-
         return isPanKey(screen, keyCode, modifiers);
+    }
+
+    /** Escape closes the topmost thing that is open, in this order. */
+    private static boolean closeTopmost(ClientGuiScreen screen, ClientGuiInput canvas, int keyCode, int scanCode, int modifiers) {
+        if (canvas.ctx.contextMenu.open) canvas.ctx.contextMenu.close();
+        else if (screen.toolbarWidget.menuOpen) screen.toolbarWidget.closeDropdown();
+        else if (canvas.isDraggingWire()) canvas.cancelWireDrag();
+        else if (screen.dialogManager.welcomeDialog.isVisible()) screen.dialogManager.welcomeDialog.hide();
+        else if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers)) return true;
+        else if (isSubPage()) screen.returnToParentPage();
+        else if (ClientTutorial.INSTANCE.active) ClientTutorial.INSTANCE.stopTutorial();
+        else return false;
+        return true;
+    }
+
+    private static boolean isSubPage() {
+        CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
+        return page != null && page.isModuleSubPage();
+    }
+
+    private static void cycleUnit(boolean fluid) {
+        CoreStorage storage = CoreStorage.getInstance();
+        if (fluid) {
+            CoreModelTypes.FluidUnit next = ClientGuiFormat.getActiveFluidUnitMode().next();
+            ClientGuiFormat.setActiveFluidUnitMode(next);
+            storage.setFluidUnitMode(next);
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.fluid_unit_changed", Component.translatable(next.translationKey).getString()));
+        } else {
+            CoreModelTypes.RateUnit next = ClientGuiFormat.getActiveTimeUnit().next();
+            ClientGuiFormat.setActiveTimeUnit(next);
+            storage.setTimeUnit(next);
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.time_unit_changed", next.suffix, Component.translatable(next.translationKey).getString()));
+            ClientTutorial.INSTANCE.onRateUnitToggled();
+        }
+        storage.saveForCurrentContext();
     }
 
     /** WASD and the arrow keys pan the canvas elsewhere; here they are only swallowed when panning applies. */

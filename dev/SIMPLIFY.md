@@ -17,7 +17,7 @@ We are going our own way from the author's version, so later author updates are 
 | English only | The Korean, Russian and Chinese text files, 15 unused English keys, and the test that kept the four files in step |
 | Author's documents | `docs/` (manual, design notes, old changelogs), the changelogs, the Korean README, the CurseForge and Modrinth pages and the GitHub issue templates. The README is now short and keeps the credit; the originals are in `author/main` |
 
-| Pop-up kit | Hand-drawn buttons, tabs, rows and the second copy of every click position in all `ClientDialog*` files and `ClientTutorialUi` (recipe search is still to do) |
+| Pop-up kit | Hand-drawn buttons, tabs, rows and the second copy of every click position in all `ClientDialog*` files, `ClientTutorialUi` and recipe search (`ClientSearchDialog`) |
 
 | Fewer files, star imports | 18 small files folded into their neighbours (133 files to 116, new names in `dev/RENAMES.md`), and `import pkg.*;` wherever a file took two or more classes from one package. Code lines after this: 63890 |
 
@@ -49,14 +49,15 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 ## Left to do
 
 ### Pop-ups: done, not tried in the game yet
-Every pop-up except recipe search, and the Details panel, is drawn with `ClientDialog.Kit` (and `ClientDialog.Popup` for centred ones). Mod code is at about 64,000 code lines (no blank lines or comments), from 67,550 before the rewrite.
+Every pop-up, recipe search and the Details panel are drawn with `ClientDialog.Kit` (and `ClientDialog.Popup` for centred ones). Mod code is at about 64,000 code lines (no blank lines or comments), from 67,550 before the rewrite.
 The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDialogTools`, `ClientDialogAllPages`, `ClientDialogBlueprints` and `ClientDialogPages`. The machine, addon and edit pop-ups and `ClientGuiWidgets.ContributionPopup` still scroll by themselves.
 All-Page Totals and the Parts List became one pop-up, and so did the five blueprint pop-ups.
-Still open here: `ClientGuiHotkeys.handleKeyPressed` (about 220 lines).
+The board's plain-key shortcuts in `ClientGuiHotkeys.handleKeyPressed` are one `switch`.
 The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
 
 ### Step 3: what is left
-- Bigger copy-paste that is not word for word (the `CompatSteam`/`CompatThermal` water and steam rates are done): `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ViewerJeiAdapter`/`Integration.Vanilla`.
+- Nothing big. `CoreModelRoles.BoundaryPin`/`Junction` looked like copy-paste but hold different data, and `Integration.Vanilla` no longer exists.
+- **A second pass over the big files** (the user wants to keep this in mind): merge code across the large screen and GregTech files. Maybe 3,000 to 5,000 lines, but riskier and costly in tokens.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
 ## Traps
