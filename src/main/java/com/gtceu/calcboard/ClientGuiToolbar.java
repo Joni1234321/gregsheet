@@ -60,7 +60,6 @@ public class ClientGuiToolbar {
             buttons.clear();
             fitInMenu = hide >= 1;
             int x = tbX + 2;
-            x = add(font, x, text("gui.gtcalcboard.search"), "gui.gtcalcboard.tooltip.btn_search_recipes", Theme.TEXT, this::openSearch);
             x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard);
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, this.actionHandler::performDefaultAutoRatio);
             if (!fitInMenu) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView);
@@ -90,12 +89,6 @@ public class ClientGuiToolbar {
         graphics.fill(b.x(), tbY + 1, b.x() + b.w(), tbY + tbH - 1, fill);
         graphics.renderOutline(b.x(), tbY + 1, b.w(), tbH - 2, outline);
         graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, hovered ? Theme.TEXT : b.color());
-    }
-    private void openSearch() {
-        if (screen.dialogManager.searchDialog != null) {
-            double[] center = screen.getScreenCenterCanvasPosition();
-            screen.dialogManager.searchDialog.openAt(center[0], center[1]);
-        }
     }
     private void setTimeUnit(CoreModelTypes.RateUnit unit) {
         ClientGuiFormat.setActiveTimeUnit(unit);
