@@ -731,12 +731,16 @@ public final class ClientGuiPages {
     }
 
     /**
-     * The tab bar above the board: one tab per open page, with inline renaming, a voltage badge, close buttons,
-     * and horizontal scrolling. On a module's page it shows a back link and the parent page's name instead.
+     * The tab bar above the board: one tab per open page, all the same width, with the tier on the left, the name
+     * (cut with ".." when long), a close x on the right, inline renaming and horizontal scrolling.
+     * On a module's page it shows a back link and the parent page's name instead.
      */
     public static class Tabs {
         public static final int TAB_HEIGHT = 18;
         private static final int NAV_W = 16;
+        private static final int TAB_W = 120;
+        /** As wide as the widest tier label, so the name starts at the same spot whatever the tier. */
+        private static int tierSlot = 0;
 
         /** One tab as laid out this frame; x is before horizontal scrolling. */
         private record Tab(int index, String name, boolean ae2, CoreModelTypes.Voltage tier, boolean active, int x, int w) {}
@@ -756,6 +760,8 @@ public final class ClientGuiPages {
 
         private long lastClickTime = 0;
         private int lastClickedTabIdx = -1;
+        /** The full name of the hovered tab when it was cut, else null. */
+        private String tip = null;
 
         public Tabs(ClientGuiScreen screen) {
             this.screen = screen;
@@ -783,10 +789,8 @@ public final class ClientGuiPages {
                 String name = page != null ? page.name : "Page 1";
                 boolean ae2 = page != null && CompatAe2.Patterns.getInstance().isPageBound(page.id);
                 CoreModelTypes.Voltage tier = page != null ? page.defaultVoltageTier : null;
-                Tab tab = new Tab(i, name, ae2, tier, i == activeIdx, x, 0);
-                int w = nameWidth(font, tab) + badgeWidth(font, tier) + 4 + (count > 1 ? 26 : 16);
-                tabs.add(new Tab(i, name, ae2, tier, i == activeIdx, x, w));
-                x += w + 3;
+                tabs.add(new Tab(i, name, ae2, tier, i == activeIdx, x, TAB_W));
+                x += TAB_W + 3;
             }
             return tabs;
         }
@@ -802,27 +806,30 @@ public final class ClientGuiPages {
             scrollX = Math.max(0, Math.min(maxScrollX, scrollX));
         }
 
-        /** Width of the name with its "AE2" mark. */
-        private static int nameWidth(Font font, Tab tab) {
-            return (tab.ae2() ? font.width("AE2 ") : 0) + font.width(tab.name());
-        }
-
-        /** The name, after "AE2" for a page tied to an AE2 pattern. */
-        private static void drawName(GuiGraphics graphics, Font font, Tab tab, int x, int y, int color) {
+        /** The name after the tier slot, after "AE2" for a page tied to an AE2 pattern, cut with ".." to fit before maxX. Returns whether it was cut. */
+        private static boolean drawName(GuiGraphics graphics, Font font, Tab tab, int maxX, int y, int color) {
+            int x = tab.x() + 4 + tierSlot(font) + 4;
             if (tab.ae2()) x = graphics.drawString(font, "AE2 ", x, y, ClientGui.Theme.INPUT, false);
-            graphics.drawString(font, tab.name(), x, y, color, false);
+            String full = tab.name();
+            boolean cut = font.width(full) > maxX - x;
+            graphics.drawString(font, cut ? font.plainSubstrByWidth(full, maxX - x - font.width("..")) + ".." : full, x, y, color, false);
+            return cut;
         }
 
         private static int badgeWidth(Font font, CoreModelTypes.Voltage tier) {
             return tier != null ? ClientGui.TierLabel.width(tier) : font.width("Auto") + 8;
         }
 
-        private static int badgeX(Font font, Tab tab, int count) {
-            return tab.x() + tab.w() - (count > 1 ? 14 : 4) - badgeWidth(font, tab.tier());
+        private static int tierSlot(Font font) {
+            if (tierSlot == 0) {
+                tierSlot = badgeWidth(font, null);
+                for (CoreModelTypes.Voltage v : CoreModelTypes.Voltage.values()) tierSlot = Math.max(tierSlot, badgeWidth(font, v));
+            }
+            return tierSlot;
         }
 
-        private boolean overBadge(Font font, Tab tab, int count, double virtualMouseX, double mouseY, int tabY) {
-            return editingPageIndex != tab.index() && hit(virtualMouseX, mouseY, badgeX(font, tab, count), tabY + 3, badgeWidth(font, tab.tier()), 12);
+        private boolean overBadge(Font font, Tab tab, double virtualMouseX, double mouseY, int tabY) {
+            return editingPageIndex != tab.index() && hit(virtualMouseX, mouseY, tab.x() + 4, tabY + 3, badgeWidth(font, tab.tier()), 12);
         }
 
         /** A module page whose parent is gone is cleaned up instead of being shown. */
@@ -836,6 +843,7 @@ public final class ClientGuiPages {
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
             Font font = Minecraft.getInstance().font;
             int tabY = screen.getPageTabY();
+            tip = null;
 
             CoreStoragePages.Page activePage = CoreStorage.getInstance().pageManager.getActivePage();
             if (activePage != null && activePage.isModuleSubPage()) {
@@ -890,10 +898,9 @@ public final class ClientGuiPages {
                 ClientGuiDock.field(graphics, renameBox, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, (int) virtualMouseX, mouseY, partialTicks);
                 return;
             }
-            drawName(graphics, font, tab, x + 4, tabY + 5, tab.active() || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
-
-            int bx = badgeX(font, tab, count);
-            drawTierBadge(graphics, font, tab.tier(), bx, tabY + 3, badgeWidth(font, tab.tier()), overBadge(font, tab, count, virtualMouseX, mouseY, tabY));
+            drawTierBadge(graphics, font, tab.tier(), x + 4, tabY + 3, badgeWidth(font, tab.tier()), overBadge(font, tab, virtualMouseX, mouseY, tabY));
+            boolean cut = drawName(graphics, font, tab, x + w - (count > 1 ? 15 : 4), tabY + 5, tab.active() || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
+            if (cut && hover) tip = tab.name();
             if (count > 1) {
                 int closeX = x + w - 12;
                 boolean closeHover = hit(virtualMouseX, mouseY, closeX, tabY + 4, 10, 10);
@@ -940,7 +947,7 @@ public final class ClientGuiPages {
             double virtualMouseX = mouseX + scrollX;
             for (Tab tab : tabs) {
                 if (virtualMouseX >= tab.x() && virtualMouseX <= tab.x() + tab.w()) {
-                    return handleTabClick(font, tab, tabs.size(), button, virtualMouseX, mouseY, tabY);
+                    return handleTabClick(font, tab, button, virtualMouseX, mouseY, tabY);
                 }
             }
 
@@ -963,7 +970,7 @@ public final class ClientGuiPages {
             return false;
         }
 
-        private boolean handleTabClick(Font font, Tab tab, int count, int button, double virtualMouseX, double mouseY, int tabY) {
+        private boolean handleTabClick(Font font, Tab tab, int button, double virtualMouseX, double mouseY, int tabY) {
             int index = tab.index();
             List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             boolean closeClicked = open.size() > 1 && button == 0
@@ -971,7 +978,7 @@ public final class ClientGuiPages {
             if (closeClicked || button == 2) return handleCloseTabClick(index);
 
             CoreStoragePages.Page page = index < open.size() ? open.get(index) : null;
-            if (overBadge(font, tab, count, virtualMouseX, mouseY, tabY)) {
+            if (overBadge(font, tab, virtualMouseX, mouseY, tabY)) {
                 if (page == null || (button != 0 && button != 1)) return false;
                 if (button == 0) {
                     cycleTier(screen, page, true);
@@ -1246,7 +1253,7 @@ public final class ClientGuiPages {
             List<Tab> tabs = layoutTabs(font);
             List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             for (Tab tab : tabs) {
-                if (overBadge(font, tab, tabs.size(), mouseX + scrollX, mouseY, tabY)) {
+                if (overBadge(font, tab, mouseX + scrollX, mouseY, tabY)) {
                     return tab.index() < open.size() ? open.get(tab.index()) : null;
                 }
             }
@@ -1256,6 +1263,7 @@ public final class ClientGuiPages {
         public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
             CoreStoragePages.Page page = hoveredBadgePage(mouseX, mouseY);
             if (page != null) renderTierTooltip(graphics, font, page, mouseX, mouseY, screen);
+            else if (tip != null) ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.literal(tip), mouseX, mouseY);
         }
     }
 }
