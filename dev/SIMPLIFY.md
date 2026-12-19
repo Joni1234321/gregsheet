@@ -15,6 +15,8 @@ We are going our own way from the author's version, so later author updates are 
 | Tests | Two cuts. Left: two or three tests per kind of Balance and overclock math, saving, and the lang check: 71 tests in 19 files, about 3,300 lines (was 195 tests and about 7,500 lines; before that about 51,000 lines) |
 | One folder | About 100 folders and 564 files became one folder of 136 files (`dev/RENAMES.md` has the old names). Also removed: the copy of every undo command inside `BoardCommand`, the `MachineAddon.Category` copy of `AddonCategory`, and the two old `compat/IModAdapter` and `compat/ModAdapterRegistry` aliases |
 
+| English only | The Korean, Russian and Chinese text files, 15 unused English keys, and the test that kept the four files in step |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
