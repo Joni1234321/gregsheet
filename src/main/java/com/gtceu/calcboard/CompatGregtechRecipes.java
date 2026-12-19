@@ -1,9 +1,9 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.*;
+import java.util.function.Predicate;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -15,95 +15,27 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class CompatGregtechRecipes {
     private CompatGregtechRecipes() {}
 
-    // GregTech is read by reflection, so its members are looked up by name and cached per class.
+    // GregTech is read by reflection, so its members are looked up by name. Only the first of the names the object
+    // has is used, even when it gives null.
 
-    /** The first of these public no-argument methods the class has. */
-    private static ClassValue<Method> methodCache(String... names) {
-        return new ClassValue<>() {
-            @Override
-            protected Method computeValue(Class<?> type) {
-                return findMethod(type, names);
-            }
-        };
-    }
-
-    /** The first of these fields declared by the class or, failing that, by its superclasses. */
-    private static ClassValue<Field> fieldCache(String... names) {
-        return new ClassValue<>() {
-            @Override
-            protected Field computeValue(Class<?> type) {
-                return findField(type, names);
-            }
-        };
-    }
-
-    private static ClassValue<Field> publicFieldCache(String name) {
-        return new ClassValue<>() {
-            @Override
-            protected Field computeValue(Class<?> type) {
-                try {
-                    Field f = type.getField(name);
-                    f.setAccessible(true);
-                    return f;
-                } catch (ReflectiveOperationException ignored) {
-                    return null;
-                }
-            }
-        };
-    }
-
-    private static Method findMethod(Class<?> type, String... names) {
-        for (String name : names) {
-            try {
-                Method m = type.getMethod(name);
-                m.setAccessible(true);
-                return m;
-            } catch (ReflectiveOperationException ignored) {}
+    /** The value of the first of these no-argument methods the object has, else of the first of these fields; null if none. */
+    private static Object member(Object target, String[] methods, String... fields) {
+        for (String name : methods) {
+            if (Reflect.method(target.getClass(), name) != null) return Reflect.call(target, name);
+        }
+        for (String name : fields) {
+            if (Reflect.field(target.getClass(), name) != null) return Reflect.get(target, name);
         }
         return null;
     }
 
-    private static Field findField(Class<?> type, String... names) {
-        for (Class<?> cur = type; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
-            for (String name : names) {
-                try {
-                    Field f = cur.getDeclaredField(name);
-                    f.setAccessible(true);
-                    return f;
-                } catch (ReflectiveOperationException ignored) {}
-            }
-        }
-        return null;
+    private static Object callFirst(Object target, String... methods) {
+        return member(target, methods);
     }
 
-    /** Reads a value through the first of these methods the class has, else the first of these fields; null if none. */
-    private static Function<Object, Object> memberReader(Class<?> type, String[] methodNames, String... fieldNames) {
-        Method m = findMethod(type, methodNames);
-        if (m != null) return obj -> invoke(m, obj);
-        for (String name : fieldNames) {
-            Field f = findField(type, name);
-            if (f != null) return obj -> get(f, obj);
-        }
-        return obj -> null;
+    private static Object getFirst(Object target, String... fields) {
+        return member(target, new String[0], fields);
     }
-
-    private static Object invoke(Method m, Object target) {
-        try {
-            return m == null ? null : m.invoke(target);
-        } catch (ReflectiveOperationException e) {
-            return null;
-        }
-    }
-
-    private static Object get(Field f, Object target) {
-        try {
-            return f == null ? null : f.get(target);
-        } catch (ReflectiveOperationException e) {
-            return null;
-        }
-    }
-
-    private static final ClassValue<Field> RECIPE_TYPE_FIELD_CACHE = publicFieldCache("recipeType");
 
     /**
      * Handles GTCEu recipe reflection and detail extraction (EUt, duration, voltage tier, ebf temp, steam boilers).
@@ -122,31 +54,6 @@ public final class CompatGregtechRecipes {
             }
         };
 
-        /** Every non-static field of a wrapper that may hold the GregTech recipe, in the class and its superclasses. */
-        private static final ClassValue<List<Field>> BACKING_FIELDS_CACHE = new ClassValue<>() {
-            @Override
-            protected List<Field> computeValue(Class<?> type) {
-                List<Field> fields = new ArrayList<>();
-                for (String fieldName : RECIPE_BACKING_FIELDS) {
-                    for (Class<?> cur = type; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
-                        try {
-                            Field field = cur.getDeclaredField(fieldName);
-                            if (!Modifier.isStatic(field.getModifiers())) {
-                                field.setAccessible(true);
-                                fields.add(field);
-                            }
-                        } catch (NoSuchFieldException ignored) {
-                        } catch (SecurityException ignored) {
-                            break;
-                        }
-                    }
-                }
-                return fields;
-            }
-        };
-
-        private static final ClassValue<Field> INPUTS_FIELD_CACHE = publicFieldCache("inputs");
-
         public static boolean isGTCategoryNamespace(String namespace) {
             if (namespace == null) return false;
             String ns = namespace.toLowerCase(Locale.ROOT);
@@ -158,8 +65,7 @@ public final class CompatGregtechRecipes {
         }
 
         private static ResourceLocation readRecipeTypeId(Object recipe) {
-            Field recipeTypeField = RECIPE_TYPE_FIELD_CACHE.get(recipe.getClass());
-            return recipeTypeField == null ? null : CoreCatalogMultiblocks.extractRecipeTypeId(get(recipeTypeField, recipe));
+            return CoreCatalogMultiblocks.extractRecipeTypeId(Reflect.get(recipe, "recipeType"));
         }
 
         public static ResourceLocation extractRecipeCategoryId(Object emiRecipeObj, Object backing) {
@@ -217,7 +123,7 @@ public final class CompatGregtechRecipes {
 
         private static boolean isLiquidFuelGTRecipe(Object backing) {
             if (backing == null) return false;
-            if (get(INPUTS_FIELD_CACHE.get(backing.getClass()), backing) instanceof Map<?, ?> map) {
+            if (Reflect.get(backing, "inputs") instanceof Map<?, ?> map) {
                 for (Object key : map.keySet()) {
                     if (key != null && (key.getClass().getSimpleName().equals("FluidRecipeCapability") || key.toString().equalsIgnoreCase("fluid"))) {
                         return true;
@@ -235,7 +141,7 @@ public final class CompatGregtechRecipes {
             return null;
         }
 
-        /** Follows wrapper fields (up to 8 deep) to the GregTech recipe inside; the object itself if there is none. */
+        /** Follows non-static wrapper fields (up to 8 deep) to the GregTech recipe inside; the object itself if there is none. */
         public static Object unwrapRecipe(Object backing) {
             if (backing == null) return null;
             Object cur = backing;
@@ -243,8 +149,9 @@ public final class CompatGregtechRecipes {
             for (int i = 0; i < 8 && cur != null && visited.add(cur); i++) {
                 if (matchesGTRecipeShape(cur)) return cur;
                 Object next = null;
-                for (Field field : BACKING_FIELDS_CACHE.get(cur.getClass())) {
-                    Object value = get(field, cur);
+                for (String name : RECIPE_BACKING_FIELDS) {
+                    Field field = Reflect.field(cur.getClass(), name);
+                    Object value = field == null || Modifier.isStatic(field.getModifiers()) ? null : Reflect.get(cur, name);
                     if (value != null && value != cur) {
                         next = value;
                         break;
@@ -269,31 +176,16 @@ public final class CompatGregtechRecipes {
                 return true;
             }
             boolean hasDuration = hasField(type, "duration") || hasField(type, "durationTicks")
-                    || hasPublicMethod(type, "getDuration", "duration", "getDurationTicks");
-            return hasDuration && hasPublicMethod(type, "getInputEUt", "getOutputEUt", "inputEUt", "outputEUt");
+                    || hasMethod(type, "getDuration", "duration", "getDurationTicks");
+            return hasDuration && hasMethod(type, "getInputEUt", "getOutputEUt", "inputEUt", "outputEUt");
         }
 
-        private static boolean hasPublicMethod(Class<?> type, String... names) {
-            for (String name : names) {
-                try {
-                    type.getMethod(name);
-                    return true;
-                } catch (ReflectiveOperationException ignored) {}
-            }
-            return false;
+        private static boolean hasMethod(Class<?> type, String... names) {
+            return Arrays.stream(names).anyMatch(name -> Reflect.method(type, name) != null);
         }
 
         private static boolean hasField(Class<?> type, String fieldName) {
-            for (Class<?> cur = type; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
-                try {
-                    cur.getDeclaredField(fieldName);
-                    return true;
-                } catch (NoSuchFieldException ignored) {
-                } catch (SecurityException ignored) {
-                    break;
-                }
-            }
-            return false;
+            return Reflect.field(type, fieldName) != null;
         }
 
         private static class EmiGTCEuHelper {
@@ -346,54 +238,7 @@ public final class CompatGregtechRecipes {
 
         private Ingredients() {}
 
-        private record ContentAccessors(Method innerMethod, Field innerField, Method chanceMethod, Field chanceField, Method boostMethod, Field boostField) {}
-
-        private static final ClassValue<Field> INNER_FIELD_CACHE = fieldCache("content", "inner", "stack", "itemStack", "ingredient", "fluid");
-        private static final ClassValue<Field> CHANCE_FIELD_CACHE = fieldCache("chance");
-        private static final ClassValue<Field> BOOST_FIELD_CACHE = fieldCache("tierChanceBoost");
-
-        private static final ClassValue<ContentAccessors> ACCESSOR_CACHE = new ClassValue<>() {
-            @Override
-            protected ContentAccessors computeValue(Class<?> type) {
-                Method innerM = findMethod(type, "content", "getContent", "getInner", "getStack", "getItems", "getItemStack", "getFluid", "getIngredient", "inner");
-                return new ContentAccessors(innerM, innerM == null ? INNER_FIELD_CACHE.get(type) : null,
-                        findMethod(type, "chance", "getChance"), CHANCE_FIELD_CACHE.get(type),
-                        findMethod(type, "tierChanceBoost", "getTierChanceBoost", "tierBoost"), BOOST_FIELD_CACHE.get(type));
-            }
-        };
-
-        private static final ClassValue<Function<Object, Object>> DATA_SUB_OBJECT_EXTRACTOR_CACHE = new ClassValue<>() {
-            @Override
-            protected Function<Object, Object> computeValue(Class<?> type) {
-                return memberReader(type, new String[]{"data", "getData", "getRecipeData"}, "data", "recipeData", "mRecipeData");
-            }
-        };
-
-        /** Readers for the recipe content maps, tried as a getter ("inputs", "getInputs", "getInputsContents"...) and then as a field. */
-        private static final ClassValue<Map<String, Function<Object, Object>>> MAP_ACCESSORS_CACHE = new ClassValue<>() {
-            @Override
-            protected Map<String, Function<Object, Object>> computeValue(Class<?> type) {
-                Map<String, Function<Object, Object>> map = new HashMap<>();
-                for (String fieldName : new String[]{"inputs", "outputs", "tickInputs", "tickOutputs"}) {
-                    String capitalized = Character.toUpperCase(fieldName.charAt(0)) + fieldName.substring(1);
-                    map.put(fieldName, memberReader(type, new String[]{fieldName, "get" + capitalized, "get" + capitalized + "Contents", fieldName + "Contents"}, fieldName));
-                }
-                return map;
-            }
-        };
-
-        private static final ClassValue<Method> INNER_AMOUNT_METHOD_CACHE = methodCache("getAmount");
-        private static final ClassValue<Method> INNER_STACKS_METHOD_CACHE = methodCache("getStacks");
-
-        private record DescriptorAccessors(Method getFluidMethod, Method getAmountMethod, Method getDisplayNameMethod) {}
-
-        private static final ClassValue<DescriptorAccessors> DESCRIPTOR_ACCESSORS_CACHE = new ClassValue<>() {
-            @Override
-            protected DescriptorAccessors computeValue(Class<?> type) {
-                return new DescriptorAccessors(findMethod(type, "getFluid"), findMethod(type, "getAmount"), findMethod(type, "getDisplayName"));
-            }
-        };
-
+        /** {@code fieldName} is one of inputs, outputs, tickInputs and tickOutputs. */
         public static List<CoreModelRecipe.Stack> extractGTRecipeContents(Object gtRecipe, String fieldName) {
             List<CoreModelRecipe.Stack> result = new ArrayList<>();
             if (gtRecipe == null) return result;
@@ -402,11 +247,11 @@ public final class CompatGregtechRecipes {
             // The content map sits on the recipe, or on its data object.
             Object mapObj = findMapOnObject(unwrapped, fieldName);
             if (mapObj == null) {
-                Object dataObj = DATA_SUB_OBJECT_EXTRACTOR_CACHE.get(unwrapped.getClass()).apply(unwrapped);
+                Object dataObj = member(unwrapped, new String[]{"data", "getData", "getRecipeData"}, "data", "recipeData", "mRecipeData");
                 if (dataObj != null && dataObj != unwrapped) mapObj = findMapOnObject(dataObj, fieldName);
             }
             if (mapObj instanceof Map<?, ?> map) {
-                boolean isInput = fieldName != null && fieldName.toLowerCase(Locale.ROOT).contains("input");
+                boolean isInput = fieldName.toLowerCase(Locale.ROOT).contains("input");
                 for (Object contentList : map.values()) {
                     if (!(contentList instanceof List<?> list)) continue;
                     for (Object contentObj : list) {
@@ -421,10 +266,11 @@ public final class CompatGregtechRecipes {
             return result;
         }
 
+        /** The content map, from a getter ("inputs", "getInputs", "getInputsContents"...) or else the field. */
         private static Object findMapOnObject(Object target, String fieldName) {
-            if (fieldName == null) return null;
-            Function<Object, Object> extractor = MAP_ACCESSORS_CACHE.get(target.getClass()).get(fieldName);
-            return extractor != null && extractor.apply(target) instanceof Map<?, ?> map ? map : null;
+            String cap = Character.toUpperCase(fieldName.charAt(0)) + fieldName.substring(1);
+            return member(target, new String[]{fieldName, "get" + cap, "get" + cap + "Contents", fieldName + "Contents"}, fieldName)
+                    instanceof Map<?, ?> map ? map : null;
         }
 
         /** Per-tick contents (EU, fluids) scaled to one whole recipe run. */
@@ -440,35 +286,25 @@ public final class CompatGregtechRecipes {
 
         private static CoreModelRecipe.Stack parseGTContent(Object contentObj) {
             if (contentObj == null) return null;
-            try {
-                ContentAccessors accessors = ACCESSOR_CACHE.get(contentObj.getClass());
-                Object inner = contentObj;
-                Object res = accessors.innerMethod() != null ? accessors.innerMethod().invoke(contentObj) : null;
-                if (res != null && res != contentObj) {
-                    inner = res;
-                } else if (accessors.innerField() != null) {
-                    res = accessors.innerField().get(contentObj);
-                    if (res != null && res != contentObj) inner = res;
-                }
+            Object res = member(contentObj, new String[]{"content", "getContent", "getInner", "getStack", "getItems", "getItemStack", "getFluid", "getIngredient", "inner"},
+                    "content", "inner", "stack", "itemStack", "ingredient", "fluid");
+            Object inner = res != null ? res : contentObj;
 
-                // GregTech stores chances out of 10000.
-                double chance = readNumber(contentObj, accessors.chanceField(), accessors.chanceMethod(), 1.0);
-                if (chance > 1.0) chance = chance / 10000.0;
-                chance = Math.max(0.0, Math.min(1.0, chance));
-                double tierChanceBoost = readNumber(contentObj, accessors.boostField(), accessors.boostMethod(), 0.0);
-                if (Math.abs(tierChanceBoost) > 1.0) tierChanceBoost = tierChanceBoost / 10000.0;
+            // GregTech stores chances out of 10000.
+            double chance = readNumber(contentObj, "chance", 1.0, "chance", "getChance");
+            if (chance > 1.0) chance = chance / 10000.0;
+            chance = Math.max(0.0, Math.min(1.0, chance));
+            double tierChanceBoost = readNumber(contentObj, "tierChanceBoost", 0.0, "tierChanceBoost", "getTierChanceBoost", "tierBoost");
+            if (Math.abs(tierChanceBoost) > 1.0) tierChanceBoost = tierChanceBoost / 10000.0;
 
-                CoreModelRecipe.Stack is = convertToIngredientStack(inner, chance);
-                if (is != null && Math.abs(tierChanceBoost) > 0.00001) is.tierChanceBoost = tierChanceBoost;
-                return is;
-            } catch (ReflectiveOperationException ignored) {
-                return null;
-            }
+            CoreModelRecipe.Stack is = convertToIngredientStack(inner, chance);
+            if (is != null && Math.abs(tierChanceBoost) > 0.00001) is.tierChanceBoost = tierChanceBoost;
+            return is;
         }
 
-        /** A number read from the field if there is one, else from the method; {@code fallback} if neither gives one. */
-        private static double readNumber(Object target, Field field, Method method, double fallback) {
-            Object val = field != null ? get(field, target) : invoke(method, target);
+        /** A number read from the field if there is one, else from the first of the methods; {@code fallback} if neither gives one. */
+        private static double readNumber(Object target, String field, double fallback, String... methods) {
+            Object val = Reflect.field(target.getClass(), field) != null ? Reflect.get(target, field) : callFirst(target, methods);
             return val instanceof Number n ? n.doubleValue() : fallback;
         }
 
@@ -489,13 +325,7 @@ public final class CompatGregtechRecipes {
                 ItemStack[] items = ing.getItems();
                 if (items == null || items.length == 0 || items[0].isEmpty()) return null;
                 ItemStack first = items[0];
-                long amount = 1;
-                Method getAmountMethod = INNER_AMOUNT_METHOD_CACHE.get(inner.getClass());
-                if (getAmountMethod != null) {
-                    try {
-                        amount = ((Number) getAmountMethod.invoke(inner)).longValue();
-                    } catch (ReflectiveOperationException ignored) {}
-                }
+                long amount = Reflect.call(inner, "getAmount") instanceof Number n ? n.longValue() : 1;
                 CoreModelRecipe.Stack is = CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(first.getItem()), first.getHoverName().getString(), amount, (float) chance);
                 for (int i = 1; i < items.length; i++) {
                     if (items[i] != null && !items[i].isEmpty()) addAlternative(is, ForgeRegistries.ITEMS.getKey(items[i].getItem()));
@@ -503,11 +333,9 @@ public final class CompatGregtechRecipes {
                 return is;
             }
             if (inner != null && inner.getClass().getName().contains("FluidIngredient")) {
-                try {
-                    Object res = invokeOrThrow(INNER_STACKS_METHOD_CACHE.get(inner.getClass()), inner);
-                    if (res instanceof FluidStack[] fArray && fArray.length > 0) return convertFluidStackArray(fArray, chance);
-                    if (res instanceof Object[] ldArray && ldArray.length > 0) return convertFluidDescriptorArray(ldArray, chance);
-                } catch (ReflectiveOperationException ignored) {}
+                Object res = Reflect.call(inner, "getStacks");
+                if (res instanceof FluidStack[] fArray && fArray.length > 0) return convertFluidStackArray(fArray, chance);
+                if (res instanceof Object[] ldArray && ldArray.length > 0) return convertFluidDescriptorArray(ldArray, chance);
                 return null;
             }
             if (inner instanceof CoreModelRecipe.Stack existing) {
@@ -516,10 +344,6 @@ public final class CompatGregtechRecipes {
                 return copied;
             }
             return null;
-        }
-
-        private static Object invokeOrThrow(Method m, Object target) throws ReflectiveOperationException {
-            return m == null ? null : m.invoke(target);
         }
 
         private static CoreModelRecipe.Stack convertFluidStackArray(FluidStack[] fArray, double chance) {
@@ -539,40 +363,20 @@ public final class CompatGregtechRecipes {
 
         /** Fluid ingredients given as descriptor objects with getFluid / getAmount / getDisplayName. */
         private static CoreModelRecipe.Stack convertFluidDescriptorArray(Object[] ldArray, double chance) {
-            try {
-                Object first = ldArray[0];
-                DescriptorAccessors accessors = DESCRIPTOR_ACCESSORS_CACHE.get(first.getClass());
-                if (accessors.getFluidMethod() == null) return null;
-                Fluid fluid = (Fluid) accessors.getFluidMethod().invoke(first);
-                ResourceLocation id = fluid != null ? ForgeRegistries.FLUIDS.getKey(fluid) : null;
-                if (id == null) return null;
+            Object first = ldArray[0];
+            ResourceLocation id = descriptorFluidId(first);
+            if (id == null) return null;
+            long amount = Reflect.call(first, "getAmount") instanceof Number n ? n.longValue() : 1;
+            String name = Reflect.call(first, "getDisplayName") instanceof Component c ? c.getString() : "";
+            if (name.isEmpty()) name = formatFallbackName(id);
 
-                long amount = 1;
-                if (accessors.getAmountMethod() != null) {
-                    try {
-                        amount = ((Number) accessors.getAmountMethod().invoke(first)).longValue();
-                    } catch (ReflectiveOperationException ignored) {}
-                }
-                String name = "";
-                if (accessors.getDisplayNameMethod() != null) {
-                    try {
-                        name = ((Component) accessors.getDisplayNameMethod().invoke(first)).getString();
-                    } catch (ReflectiveOperationException ignored) {}
-                }
-                if (name.isEmpty()) name = formatFallbackName(id);
+            CoreModelRecipe.Stack is = CoreModelRecipe.Stack.fluid(id, name, amount, (float) chance);
+            for (int i = 1; i < ldArray.length; i++) addAlternative(is, descriptorFluidId(ldArray[i]));
+            return is;
+        }
 
-                CoreModelRecipe.Stack is = CoreModelRecipe.Stack.fluid(id, name, amount, (float) chance);
-                for (int i = 1; i < ldArray.length; i++) {
-                    if (ldArray[i] == null) continue;
-                    try {
-                        Fluid altFluid = (Fluid) accessors.getFluidMethod().invoke(ldArray[i]);
-                        addAlternative(is, altFluid != null ? ForgeRegistries.FLUIDS.getKey(altFluid) : null);
-                    } catch (ReflectiveOperationException ignored) {}
-                }
-                return is;
-            } catch (ReflectiveOperationException ignored) {
-                return null;
-            }
+        private static ResourceLocation descriptorFluidId(Object descriptor) {
+            return Reflect.call(descriptor, "getFluid") instanceof Fluid fluid ? ForgeRegistries.FLUIDS.getKey(fluid) : null;
         }
 
         private static String formatFallbackName(ResourceLocation id) {
@@ -592,24 +396,22 @@ public final class CompatGregtechRecipes {
      */
     public static final class Layered {
 
+        // GregTech's LayeredRecipeHelper, looked up by hand: getLayeredSteps has a recipe and a tag overload, and
+        // Reflect.call keeps whichever method fitted its first call.
         private static final Method HAS_LAYERED_STEPS;
         private static final Method GET_LAYERED_STEPS_RECIPE;
         private static final Method GET_LAYERED_STEPS_TAG;
         private static final Method CALCULATE_RECIPE_STEPS;
-        private static final Method IS_LAYERED_TYPE;
-        private static final Field RECIPE_FIELD_IN_EMI;
-
-        private static final ClassValue<Method> DIRECT_STEPS_METHOD_CACHE = methodCache("getLayeredSteps");
-        private static final ClassValue<Method> IS_LAYERED_METHOD_CACHE = methodCache("isLayered");
+        private static final Class<?> GT_EMI_RECIPE = Reflect.cls("com.gregtechceu.gtceu.integration.emi.recipe.GTEmiRecipe");
 
         static {
             Method hasSteps = null;
             Method getStepsRecipe = null;
             Method getStepsTag = null;
             Method calcSteps = null;
+            Class<?> helperClass = Reflect.cls("com.gregtechceu.gtceu.api.recipe.LayeredRecipeHelper");
             try {
-                Class<?> helperClass = Class.forName("com.gregtechceu.gtceu.api.recipe.LayeredRecipeHelper");
-                for (Method m : helperClass.getMethods()) {
+                for (Method m : helperClass != null ? helperClass.getMethods() : new Method[0]) {
                     if (m.getParameterCount() != 1) continue;
                     boolean tagParam = CompoundTag.class.isAssignableFrom(m.getParameterTypes()[0]);
                     if ("hasLayeredSteps".equals(m.getName()) && !tagParam) {
@@ -626,71 +428,50 @@ public final class CompatGregtechRecipes {
             GET_LAYERED_STEPS_RECIPE = getStepsRecipe;
             GET_LAYERED_STEPS_TAG = getStepsTag;
             CALCULATE_RECIPE_STEPS = calcSteps;
-
-            Method isLayered = null;
-            try {
-                isLayered = Class.forName("com.gregtechceu.gtceu.api.recipe.GTRecipeType").getMethod("isLayered");
-            } catch (Throwable ignored) {}
-            IS_LAYERED_TYPE = isLayered;
-
-            Field emiRecipe = null;
-            try {
-                emiRecipe = Class.forName("com.gregtechceu.gtceu.integration.emi.recipe.GTEmiRecipe").getDeclaredField("recipe");
-                emiRecipe.setAccessible(true);
-            } catch (Throwable ignored) {}
-            RECIPE_FIELD_IN_EMI = emiRecipe;
         }
 
         private Layered() {}
 
+        private static Object invokeHelper(Method m, Object arg) {
+            try {
+                return m == null ? null : m.invoke(null, arg);
+            } catch (Throwable e) {
+                return null;
+            }
+        }
+
         public static boolean isLayeredRecipe(Object backingRecipe, Object recipeObj) {
             Object candidate = resolveBackingRecipe(backingRecipe, recipeObj);
             if (candidate == null) return false;
-            try {
-                if (HAS_LAYERED_STEPS != null && HAS_LAYERED_STEPS.invoke(null, candidate) instanceof Boolean b && b) return true;
-            } catch (Throwable ignored) {}
+            if (invokeHelper(HAS_LAYERED_STEPS, candidate) instanceof Boolean b && b) return true;
 
             CompoundTag dataTag = Details.extractRecipeDataTag(candidate);
             if (dataTag != null && (dataTag.contains("layered_steps") || dataTag.contains("layered_info") || dataTag.contains("is_layer"))) {
                 return true;
             }
-
-            Field typeField = RECIPE_TYPE_FIELD_CACHE.get(candidate.getClass());
-            if (typeField == null) return false;
-            try {
-                Object recipeType = typeField.get(candidate);
-                if (recipeType == null) return false;
-                Method method = IS_LAYERED_TYPE != null ? IS_LAYERED_TYPE : IS_LAYERED_METHOD_CACHE.get(recipeType.getClass());
-                return method != null && method.invoke(recipeType) instanceof Boolean b && b;
-            } catch (Throwable ignored) {
-                return false;
-            }
+            return Reflect.call(Reflect.get(candidate, "recipeType"), "isLayered") instanceof Boolean b && b;
         }
 
         /** The layer recipes: from GregTech's helper by recipe, by data tag, calculated from layer info, or from the recipe itself. */
         private static List<Object> extractLayeredSteps(Object candidate) {
-            List<Object> steps = listResult(GET_LAYERED_STEPS_RECIPE, null, candidate);
+            List<Object> steps = asList(invokeHelper(GET_LAYERED_STEPS_RECIPE, candidate));
             if (!steps.isEmpty()) return steps;
 
             CompoundTag dataTag = Details.extractRecipeDataTag(candidate);
             if (dataTag != null) {
-                steps = listResult(GET_LAYERED_STEPS_TAG, null, dataTag);
+                steps = asList(invokeHelper(GET_LAYERED_STEPS_TAG, dataTag));
                 if (!steps.isEmpty()) return steps;
                 if (dataTag.contains("layered_info")) {
-                    steps = listResult(CALCULATE_RECIPE_STEPS, null, candidate);
+                    steps = asList(invokeHelper(CALCULATE_RECIPE_STEPS, candidate));
                     if (!steps.isEmpty()) return steps;
                 }
             }
-            return listResult(DIRECT_STEPS_METHOD_CACHE.get(candidate.getClass()), candidate);
+            return asList(Reflect.call(candidate, "getLayeredSteps"));
         }
 
         @SuppressWarnings("unchecked")
-        private static List<Object> listResult(Method m, Object target, Object... args) {
-            if (m == null) return Collections.emptyList();
-            try {
-                if (m.invoke(target, args) instanceof List<?> list && !list.isEmpty()) return (List<Object>) list;
-            } catch (Throwable ignored) {}
-            return Collections.emptyList();
+        private static List<Object> asList(Object result) {
+            return result instanceof List<?> list && !list.isEmpty() ? (List<Object>) list : Collections.emptyList();
         }
 
         public static CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(
@@ -815,13 +596,8 @@ public final class CompatGregtechRecipes {
         /** The GregTech recipe behind the backing object, else the one inside GregTech's EMI recipe. */
         private static Object resolveBackingRecipe(Object backingRecipe, Object recipeObj) {
             if (backingRecipe != null) return Handler.unwrapRecipe(backingRecipe);
-            if (recipeObj != null && RECIPE_FIELD_IN_EMI != null) {
-                try {
-                    Object inner = RECIPE_FIELD_IN_EMI.get(recipeObj);
-                    if (inner != null) return Handler.unwrapRecipe(inner);
-                } catch (Throwable ignored) {}
-            }
-            return null;
+            Object inner = Reflect.is(GT_EMI_RECIPE, recipeObj) ? Reflect.get(recipeObj, "recipe") : null;
+            return inner != null ? Handler.unwrapRecipe(inner) : null;
         }
     }
 
@@ -832,44 +608,6 @@ public final class CompatGregtechRecipes {
 
         private Details() {}
 
-        private static final ClassValue<Method> DURATION_METHOD_CACHE = methodCache("getDuration", "duration", "getDurationTicks", "durationTicks", "getTime", "time", "getCookingTime", "cookingTime");
-        private static final ClassValue<Field> DURATION_FIELD_CACHE = fieldCache("duration", "durationTicks", "time", "cookingTime", "mDuration");
-        private static final ClassValue<Method> OUTPUT_EUT_CACHE = methodCache("getOutputEUt", "outputEUt", "getEUtOutput");
-        private static final ClassValue<Method> INPUT_EUT_CACHE = methodCache("getInputEUt", "inputEUt", "getEUtInput");
-        private static final ClassValue<Method> TEMP_METHOD_CACHE = methodCache("getTemperature", "getTemp", "getEbfTemp", "temperature", "temp");
-        private static final ClassValue<Field> TEMP_FIELD_CACHE = fieldCache("temperature", "temp", "ebfTemp", "blastFurnaceTemp");
-        private static final ClassValue<Method> DATA_METHOD_CACHE = methodCache("data", "getData");
-        private static final ClassValue<Field> DATA_FIELD_CACHE = fieldCache("data");
-        private static final ClassValue<Method> ENERGY_METHOD_CACHE = methodCache("getEUt", "eut", "getAmount", "amount", "getContent", "content", "getValue", "value");
-        private static final ClassValue<Method> AMOUNT_METHOD_CACHE = methodCache("getContent", "content", "getAmount", "amount", "getValue", "value");
-        private static final ClassValue<Field> AMOUNT_FIELD_CACHE = fieldCache("content", "amount", "value");
-        private static final ClassValue<Field> INT_CIRCUIT_CONFIG_FIELD_CACHE = fieldCache("configuration");
-
-        private static final ClassValue<Map<String, Function<Object, Object>>> PROPERTY_EXTRACTORS_CACHE = new ClassValue<>() {
-            @Override
-            protected Map<String, Function<Object, Object>> computeValue(Class<?> type) {
-                return new ConcurrentHashMap<>();
-            }
-        };
-
-        private record VoltageAmperageMethods(Method voltageMethod, Method amperageMethod) {}
-
-        private static final ClassValue<VoltageAmperageMethods> VOLTAGE_AMPERAGE_METHODS_CACHE = new ClassValue<>() {
-            @Override
-            protected VoltageAmperageMethods computeValue(Class<?> type) {
-                for (String[] names : new String[][]{{"voltage", "amperage"}, {"getVoltage", "getAmperage"}}) {
-                    try {
-                        Method v = type.getMethod(names[0]);
-                        Method a = type.getMethod(names[1]);
-                        v.setAccessible(true);
-                        a.setAccessible(true);
-                        return new VoltageAmperageMethods(v, a);
-                    } catch (ReflectiveOperationException ignored) {}
-                }
-                return new VoltageAmperageMethods(null, null);
-            }
-        };
-
         public static void extractGTRecipeDetails(Object backing, CoreModelRecipe.Details details) {
             if (backing == null || details == null) return;
             backing = Handler.unwrapRecipe(backing);
@@ -877,9 +615,10 @@ public final class CompatGregtechRecipes {
             double duration = extractDuration(backing);
             if (duration > 0.0) details.durationTicks = duration;
 
-            double outputEUt = extractEUt(backing, OUTPUT_EUT_CACHE, new String[]{"tickOutputs", "tick_outputs", "outputs"}, "output_eut", "eut_output");
-            double inputEUt = outputEUt > 0.0 ? 0.0
-                    : extractEUt(backing, INPUT_EUT_CACHE, new String[]{"tickInputs", "tick_inputs", "inputs"}, "eut", "EUt", "eu_per_tick", "input_eut", "voltage");
+            double outputEUt = extractEUt(backing, new String[]{"getOutputEUt", "outputEUt", "getEUtOutput"},
+                    new String[]{"tickOutputs", "tick_outputs", "outputs"}, "output_eut", "eut_output");
+            double inputEUt = outputEUt > 0.0 ? 0.0 : extractEUt(backing, new String[]{"getInputEUt", "inputEUt", "getEUtInput"},
+                    new String[]{"tickInputs", "tick_inputs", "inputs"}, "eut", "EUt", "eu_per_tick", "input_eut", "voltage");
             double eut = outputEUt > 0.0 ? outputEUt : inputEUt;
             if (eut > 0.0) {
                 details.eut = eut;
@@ -896,22 +635,21 @@ public final class CompatGregtechRecipes {
         }
 
         private static double extractDuration(Object backing) {
-            Class<?> cls = backing.getClass();
-            if (invoke(DURATION_METHOD_CACHE.get(cls), backing) instanceof Number num && num.doubleValue() > 0) return num.doubleValue();
-            if (get(DURATION_FIELD_CACHE.get(cls), backing) instanceof Number num && num.doubleValue() > 0) return num.doubleValue();
+            if (callFirst(backing, "getDuration", "duration", "getDurationTicks", "durationTicks", "getTime", "time", "getCookingTime", "cookingTime")
+                    instanceof Number num && num.doubleValue() > 0) {
+                return num.doubleValue();
+            }
+            if (getFirst(backing, "duration", "durationTicks", "time", "cookingTime", "mDuration") instanceof Number num && num.doubleValue() > 0) {
+                return num.doubleValue();
+            }
             Double tagged = tagDouble(extractRecipeDataTag(backing), "duration", "duration_ticks", "time");
             return tagged != null ? tagged : 0.0;
         }
 
         /** EU/t from the getter, else summed from the EU entries of the content maps, else from the data tag. */
-        private static double extractEUt(Object backing, ClassValue<Method> getterCache, String[] mapNames, String... tagKeys) {
-            Method m = getterCache.get(backing.getClass());
-            if (m != null) {
-                try {
-                    double val = parseEnergyValue(m.invoke(backing));
-                    if (val > 0.0) return val;
-                } catch (ReflectiveOperationException ignored) {}
-            }
+        private static double extractEUt(Object backing, String[] getters, String[] mapNames, String... tagKeys) {
+            double val = parseEnergyValue(callFirst(backing, getters));
+            if (val > 0.0) return val;
             for (String mapName : mapNames) {
                 if (readFieldOrMethod(backing, mapName) instanceof Map<?, ?> map) {
                     double total = 0.0;
@@ -945,22 +683,15 @@ public final class CompatGregtechRecipes {
             if (energyObj == null) return 0.0;
             if (energyObj instanceof Number num) return Math.max(0.0, num.doubleValue());
 
-            VoltageAmperageMethods vam = VOLTAGE_AMPERAGE_METHODS_CACHE.get(energyObj.getClass());
-            if (vam.voltageMethod() != null && vam.amperageMethod() != null) {
-                try {
-                    long voltage = ((Number) vam.voltageMethod().invoke(energyObj)).longValue();
-                    long amperage = ((Number) vam.amperageMethod().invoke(energyObj)).longValue();
-                    if (voltage > 0) return (double) voltage * Math.max(1L, amperage);
-                } catch (ReflectiveOperationException ignored) {}
+            // Voltage times amperage, from the first getter pair the object has both of.
+            Class<?> type = energyObj.getClass();
+            String[] va = Reflect.method(type, "voltage") != null && Reflect.method(type, "amperage") != null
+                    ? new String[]{"voltage", "amperage"} : new String[]{"getVoltage", "getAmperage"};
+            if (Reflect.call(energyObj, va[0]) instanceof Number v && v.longValue() > 0 && Reflect.call(energyObj, va[1]) instanceof Number a) {
+                return (double) v.longValue() * Math.max(1L, a.longValue());
             }
-
-            Method m = ENERGY_METHOD_CACHE.get(energyObj.getClass());
-            if (m != null) {
-                try {
-                    if (m.invoke(energyObj) instanceof Number num && num.doubleValue() > 0) return num.doubleValue();
-                } catch (ReflectiveOperationException ignored) {}
-            }
-            return 0.0;
+            return callFirst(energyObj, "getEUt", "eut", "getAmount", "amount", "getContent", "content", "getValue", "value")
+                    instanceof Number num && num.doubleValue() > 0 ? num.doubleValue() : 0.0;
         }
 
         /** The summed positive amounts of a content map entry whose capability key looks like EU or energy. */
@@ -980,35 +711,29 @@ public final class CompatGregtechRecipes {
         }
 
         private static Object readFieldOrMethod(Object target, String name) {
-            return PROPERTY_EXTRACTORS_CACHE.get(target.getClass())
-                    .computeIfAbsent(name, n -> memberReader(target.getClass(), new String[]{n}, n)).apply(target);
+            return member(target, new String[]{name}, name);
         }
 
         private static double parseContentAmount(Object contentObj) {
             if (contentObj == null) return 0.0;
             if (contentObj instanceof Number num) return num.doubleValue();
-            Method m = AMOUNT_METHOD_CACHE.get(contentObj.getClass());
-            if (m != null) {
-                try {
-                    if (m.invoke(contentObj) instanceof Number num) return num.doubleValue();
-                } catch (ReflectiveOperationException ignored) {}
-            }
-            return get(AMOUNT_FIELD_CACHE.get(contentObj.getClass()), contentObj) instanceof Number num ? num.doubleValue() : 0.0;
+            if (callFirst(contentObj, "getContent", "content", "getAmount", "amount", "getValue", "value") instanceof Number num) return num.doubleValue();
+            return getFirst(contentObj, "content", "amount", "value") instanceof Number num ? num.doubleValue() : 0.0;
         }
 
         private static int extractRecipeTemperature(Object backing) {
             Integer tagged = tagInt(extractRecipeDataTag(backing), "ebf_temp", "temp", "temperature", "blast_furnace_temp");
             if (tagged != null) return tagged;
-            Class<?> cls = backing.getClass();
-            if (invoke(TEMP_METHOD_CACHE.get(cls), backing) instanceof Number num && num.intValue() > 0) return num.intValue();
-            if (get(TEMP_FIELD_CACHE.get(cls), backing) instanceof Number num && num.intValue() > 0) return num.intValue();
-            return 0;
+            if (callFirst(backing, "getTemperature", "getTemp", "getEbfTemp", "temperature", "temp") instanceof Number num && num.intValue() > 0) {
+                return num.intValue();
+            }
+            return getFirst(backing, "temperature", "temp", "ebfTemp", "blastFurnaceTemp") instanceof Number num && num.intValue() > 0 ? num.intValue() : 0;
         }
 
         public static CompoundTag extractRecipeDataTag(Object backing) {
             if (backing == null) return null;
-            if (invoke(DATA_METHOD_CACHE.get(backing.getClass()), backing) instanceof CompoundTag tag) return tag;
-            return get(DATA_FIELD_CACHE.get(backing.getClass()), backing) instanceof CompoundTag tag ? tag : null;
+            if (callFirst(backing, "data", "getData") instanceof CompoundTag tag) return tag;
+            return getFirst(backing, "data") instanceof CompoundTag tag ? tag : null;
         }
 
         /** The programmed circuit number of a recipe, from its data tag or its circuit input; -1 if none. */
@@ -1034,7 +759,7 @@ public final class CompatGregtechRecipes {
             if (inner == null) inner = readFieldOrMethod(contentObj, "inner");
             if (inner == null) inner = contentObj;
 
-            if (get(INT_CIRCUIT_CONFIG_FIELD_CACHE.get(inner.getClass()), inner) instanceof Number n) return n.intValue();
+            if (Reflect.get(inner, "configuration") instanceof Number n) return n.intValue();
             if (inner instanceof ItemStack stack) return extractCircuitFromItemStack(stack);
             if (inner instanceof net.minecraft.world.item.crafting.Ingredient ing && ing.getItems() != null) {
                 for (ItemStack item : ing.getItems()) {

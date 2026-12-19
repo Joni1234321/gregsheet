@@ -1,5 +1,6 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -305,15 +306,8 @@ public class CompatNewAge implements CoreMods.Adapter {
 
     /** New Age's SU to FE ratio from its config, else its default of 15/512. */
     private static double getSuToEnergyRatio() {
-        try {
-            Object common = Class.forName("org.antarcticgardens.newage.config.NewAgeConfig").getMethod("getCommon").invoke(null);
-            if (common != null
-                    && common.getClass().getField("suToEnergy").get(common) instanceof net.minecraftforge.common.ForgeConfigSpec.ConfigValue<?> cv
-                    && cv.get() instanceof Number n) {
-                return n.doubleValue();
-            }
-        } catch (Throwable ignored) {}
-        return 15.0 / 512.0;
+        Object common = Reflect.callStatic(Reflect.cls("org.antarcticgardens.newage.config.NewAgeConfig"), "getCommon");
+        return Reflect.call(Reflect.get(common, "suToEnergy"), "get") instanceof Number n ? n.doubleValue() : 15.0 / 512.0;
     }
 
     @Override
@@ -398,9 +392,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         private static int invokeGetStrength(Object obj) {
             if (obj == null) return 0;
             for (String mName : STRENGTH_METHODS) {
-                try {
-                    if (obj.getClass().getMethod(mName).invoke(obj) instanceof Number num && num.intValue() > 0) return num.intValue();
-                } catch (Throwable ignored) {}
+                if (Reflect.call(obj, mName) instanceof Number num && num.intValue() > 0) return num.intValue();
             }
             return 0;
         }
@@ -429,14 +421,8 @@ public class CompatNewAge implements CoreMods.Adapter {
             String path = catId.getPath().toLowerCase(Locale.ROOT);
             if ("energising".equals(path) || "energizing".equals(path)) {
                 details.energyType = CoreModelTypes.Energy.ELECTRIC_FE;
-                double energy = 5000.0;
-                int duration = 100;
-                if (backingRecipe != null) {
-                    Number e = reflectNumber(backingRecipe, "getEnergy", "energy");
-                    if (e != null) energy = e.doubleValue();
-                    Number d = reflectNumber(backingRecipe, "getDuration", "duration");
-                    if (d != null) duration = d.intValue();
-                }
+                double energy = number(backingRecipe, "getEnergy", "energy", 5000.0);
+                int duration = (int) number(backingRecipe, "getDuration", "duration", 100);
                 details.durationTicks = duration > 0 ? duration : 100;
                 details.eut = energy / (double) details.durationTicks;
                 details.tier = CoreModelTypes.Voltage.getTierForVoltage((long) (details.eut / 4.0));
@@ -451,15 +437,11 @@ public class CompatNewAge implements CoreMods.Adapter {
             return true;
         }
 
-        /** The value of a public no-argument method, else of a public field, when it is a number. */
-        private static Number reflectNumber(Object target, String method, String field) {
-            try {
-                return (Number) target.getClass().getMethod(method).invoke(target);
-            } catch (Throwable ignored) {}
-            try {
-                return (Number) target.getClass().getField(field).get(target);
-            } catch (Throwable ignored) {}
-            return null;
+        /** The number a no-argument method gives, else the number in a field, else the fallback. */
+        private static double number(Object target, String method, String field, double fallback) {
+            Object v = Reflect.call(target, method);
+            if (!(v instanceof Number)) v = Reflect.get(target, field);
+            return v instanceof Number n ? n.doubleValue() : fallback;
         }
 
         public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {

@@ -1,6 +1,6 @@
 package com.gtceu.calcboard;
 
-import java.lang.reflect.Method;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
 import java.util.function.DoubleSupplier;
 import net.minecraft.network.chat.Component;
@@ -227,60 +227,20 @@ public class CompatSteam implements CoreMods.Adapter {
         private static final Map<String, DoubleSupplier> STEAM_RATIO_SUPPLIERS = new java.util.concurrent.ConcurrentHashMap<>();
         private static final Map<String, DoubleSupplier> SPEED_MULTIPLIER_SUPPLIERS = new java.util.concurrent.ConcurrentHashMap<>();
 
-        private static Class<?> systeamsConfigClass;
-        private static Method configValueGetMethod;
-        private static DoubleSupplier steamDynamoBasePowerSupplier = () -> DEFAULT_STEAM_DYNAMO_BASE_POWER;
-        private static Object boilingRecipeManagerInstance;
-        private static Method boilingRecipeManagerBoilMethod;
-        private static Method boiledFluidRatioMethod;
-        private static Method boiledFluidOutputMethod;
-
-        static {
-            try {
-                systeamsConfigClass = Class.forName("chiefarug.mods.systeams.SysteamsConfig");
-                Object basePowerVal = systeamsConfigClass.getDeclaredField("STEAM_DYNAMO_BASE_POWER").get(null);
-                if (basePowerVal != null) {
-                    configValueGetMethod = basePowerVal.getClass().getMethod("get");
-                    steamDynamoBasePowerSupplier = configSupplier(basePowerVal, DEFAULT_STEAM_DYNAMO_BASE_POWER);
-                }
-            } catch (Throwable ignored) {}
-
-            try {
-                Class<?> brmCls = Class.forName("chiefarug.mods.systeams.recipe.BoilingRecipeManager");
-                boilingRecipeManagerInstance = brmCls.getMethod("instance").invoke(null);
-                if (boilingRecipeManagerInstance != null) {
-                    try {
-                        boilingRecipeManagerBoilMethod = brmCls.getMethod("boil", FluidStack.class);
-                    } catch (NoSuchMethodException e) {
-                        boilingRecipeManagerBoilMethod = brmCls.getMethod("getBoiledFluid", FluidStack.class);
-                    }
-                }
-            } catch (Throwable ignored) {}
-        }
+        private static final Class<?> SYSTEAMS_CONFIG = Reflect.cls("chiefarug.mods.systeams.SysteamsConfig");
+        private static final DoubleSupplier STEAM_DYNAMO_BASE_POWER = configValue("STEAM_DYNAMO_BASE_POWER", DEFAULT_STEAM_DYNAMO_BASE_POWER);
+        private static final Object BOILING_RECIPES = Reflect.callStatic(Reflect.cls("chiefarug.mods.systeams.recipe.BoilingRecipeManager"), "instance");
 
         /** Reads a Systeams config value each time, falling back to the default. */
-        private static DoubleSupplier configSupplier(Object configValue, double defaultVal) {
-            return () -> {
-                try {
-                    if (configValueGetMethod.invoke(configValue) instanceof Number n) return n.doubleValue();
-                } catch (Throwable ignored) {}
-                return defaultVal;
-            };
-        }
-
-        private static DoubleSupplier resolveConfigFieldSupplier(String fieldName, double defaultVal) {
-            if (systeamsConfigClass == null || configValueGetMethod == null) return () -> defaultVal;
-            try {
-                Object val = systeamsConfigClass.getDeclaredField(fieldName).get(null);
-                if (val != null) return configSupplier(val, defaultVal);
-            } catch (Throwable ignored) {}
-            return () -> defaultVal;
+        private static DoubleSupplier configValue(String fieldName, double defaultVal) {
+            Object val = Reflect.getStatic(SYSTEAMS_CONFIG, fieldName);
+            return () -> Reflect.call(val, "get") instanceof Number n ? n.doubleValue() : defaultVal;
         }
 
         private static boolean adaptSteamDynamoRecipe(Object backing, CoreModelRecipe.Details details) {
             long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF <= 0) return false;
-            double basePowerRF = steamDynamoBasePowerSupplier.getAsDouble();
+            double basePowerRF = STEAM_DYNAMO_BASE_POWER.getAsDouble();
             details.isGenerator = true;
             details.energyType = CoreModelTypes.Energy.ELECTRIC_FE;
             details.eut = basePowerRF;
@@ -362,28 +322,18 @@ public class CompatSteam implements CoreMods.Adapter {
         }
 
         private static BoiledFluidResult extractBoiledResultFromMod(ResourceLocation inputFluidId) {
-            if (boilingRecipeManagerInstance == null || boilingRecipeManagerBoilMethod == null) return null;
-            try {
-                var fluid = ForgeRegistries.FLUIDS.getValue(inputFluidId);
-                if (fluid == null || fluid == Fluids.EMPTY) return null;
-                Object boiled = boilingRecipeManagerBoilMethod.invoke(boilingRecipeManagerInstance, new FluidStack(fluid, 1000));
-                if (boiled == null) return null;
-                if (boiledFluidRatioMethod == null) {
-                    boiledFluidRatioMethod = boiled.getClass().getMethod("inToOutRatio");
-                }
-                double ratio = boiledFluidRatioMethod.invoke(boiled) instanceof Number n ? n.doubleValue() : DEFAULT_WATER_TO_STEAM_RATIO;
-                if (boiledFluidOutputMethod == null) {
-                    try {
-                        boiledFluidOutputMethod = boiled.getClass().getMethod("fluidOut");
-                    } catch (NoSuchMethodException e) {
-                        boiledFluidOutputMethod = boiled.getClass().getMethod("fluid");
-                    }
-                }
-                if (boiledFluidOutputMethod.invoke(boiled) instanceof FluidStack fs && !fs.isEmpty()) {
-                    return new BoiledFluidResult(ForgeRegistries.FLUIDS.getKey(fs.getFluid()), fs.getDisplayName().getString(), ratio);
-                }
-            } catch (Throwable ignored) {}
-            return null;
+            if (BOILING_RECIPES == null) return null;
+            var fluid = ForgeRegistries.FLUIDS.getValue(inputFluidId);
+            if (fluid == null || fluid == Fluids.EMPTY) return null;
+            FluidStack in = new FluidStack(fluid, 1000);
+            Object boiled = Reflect.call(BOILING_RECIPES, "boil", in);
+            if (boiled == null) boiled = Reflect.call(BOILING_RECIPES, "getBoiledFluid", in);
+            if (!(Reflect.call(boiled, "inToOutRatio") instanceof Number ratio)) return null;
+            Object out = Reflect.call(boiled, "fluidOut");
+            if (out == null) out = Reflect.call(boiled, "fluid");
+            return out instanceof FluidStack fs && !fs.isEmpty()
+                    ? new BoiledFluidResult(ForgeRegistries.FLUIDS.getKey(fs.getFluid()), fs.getDisplayName().getString(), ratio.doubleValue())
+                    : null;
         }
 
         private static String getFluidDisplayName(ResourceLocation fluidId) {
@@ -533,7 +483,7 @@ public class CompatSteam implements CoreMods.Adapter {
         private static double getSteamRatio(ResourceLocation catId) {
             if (catId == null) return DEFAULT_STEAM_RATIO;
             return STEAM_RATIO_SUPPLIERS.computeIfAbsent(boilerType(catId),
-                    k -> resolveConfigFieldSupplier("STEAM_RATIO_" + k.toUpperCase(Locale.ROOT), DEFAULT_STEAM_RATIO)).getAsDouble();
+                    k -> configValue("STEAM_RATIO_" + k.toUpperCase(Locale.ROOT), DEFAULT_STEAM_RATIO)).getAsDouble();
         }
 
         private static double getSpeedMultiplier(ResourceLocation catId) {
@@ -541,7 +491,7 @@ public class CompatSteam implements CoreMods.Adapter {
             String type = boilerType(catId);
             double fallback = "stirling".equals(type) ? 5.0 : DEFAULT_SPEED_MULTIPLIER;
             return SPEED_MULTIPLIER_SUPPLIERS.computeIfAbsent(type,
-                    k -> resolveConfigFieldSupplier("SPEED_" + k.toUpperCase(Locale.ROOT), fallback)).getAsDouble();
+                    k -> configValue("SPEED_" + k.toUpperCase(Locale.ROOT), fallback)).getAsDouble();
         }
 
         private static double getWaterToSteamRatio() {

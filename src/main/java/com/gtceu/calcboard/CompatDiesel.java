@@ -1,6 +1,6 @@
 package com.gtceu.calcboard;
 
-import java.lang.reflect.Method;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
@@ -85,32 +85,14 @@ public class CompatDiesel extends Compat.KineticAdapter {
         private static final ResourceLocation ITEM_HUGE_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:huge_diesel_engine");
         private static final ResourceLocation FLUID_DIESEL = ResourceLocation.tryParse("createdieselgenerators:diesel");
 
-        private static final String FUEL_TYPE = "com.jesz.createdieselgenerators.fuel_type.FuelType";
-        private static final String ENGINE_PROPS = FUEL_TYPE + "$PerEngineProperties";
-        private static final Method GET_PROCESSING_DURATION_METHOD = method("com.simibubi.create.content.processing.recipe.ProcessingRecipe", "getProcessingDuration");
-        private static final Method GET_PROCESSING_TIME_METHOD = method("net.minecraft.world.item.crafting.Recipe", "getProcessingTime");
-        private static final Method FUEL_NORMAL_METHOD = method(FUEL_TYPE, "normal");
-        private static final Method FUEL_MODULAR_METHOD = method(FUEL_TYPE, "modular");
-        private static final Method FUEL_HUGE_METHOD = method(FUEL_TYPE, "huge");
-        private static final Method PROP_SPEED_METHOD = method(ENGINE_PROPS, "speed");
-        private static final Method PROP_STRENGTH_METHOD = method(ENGINE_PROPS, "strength");
-        private static final Method PROP_BURN_METHOD = method(ENGINE_PROPS, "burn");
         private static final ResourceKey<? extends Registry<?>> FUEL_TYPE_REGISTRY_KEY =
                 ResourceKey.createRegistryKey(ResourceLocation.tryParse("createdieselgenerators:fuel_type"));
-
-        private static Method method(String className, String name) {
-            try {
-                return Class.forName(className).getMethod(name);
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
 
         public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
             ResourceLocation catId = Compat.EmiCategory.of(emiRecipe);
             if (catId == null || !MOD_ID.equals(catId.getNamespace())) return false;
 
-            int duration = extractDuration(backingRecipe);
+            int duration = Reflect.call(backingRecipe, "getProcessingDuration") instanceof Number n ? n.intValue() : 0;
             details.tier = CoreModelTypes.Voltage.ULV;
             details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
@@ -137,17 +119,6 @@ public class CompatDiesel extends Compat.KineticAdapter {
             return true;
         }
 
-        private static int extractDuration(Object backingRecipe) {
-            if (backingRecipe == null) return 0;
-            for (Method m : new Method[]{GET_PROCESSING_DURATION_METHOD, GET_PROCESSING_TIME_METHOD}) {
-                if (m == null) continue;
-                try {
-                    if (m.invoke(backingRecipe) instanceof Number n) return n.intValue();
-                } catch (Throwable ignored) {}
-            }
-            return 0;
-        }
-
         private record EngineSpec(int rpm, double totalSu, double fuelMbPerSec) {}
 
         private static RegistryAccess getRegistryAccess() {
@@ -162,30 +133,21 @@ public class CompatDiesel extends Compat.KineticAdapter {
 
         private static EngineSpec deduceEngineSpec(ResourceLocation itemId, int fallbackRpm, double fallbackSu, double fallbackBurnMbPerSec) {
             EngineSpec fallback = new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-            if (!CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded() || FUEL_NORMAL_METHOD == null || PROP_SPEED_METHOD == null) return fallback;
+            if (!CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded()) return fallback;
             RegistryAccess regAccess = getRegistryAccess();
             if (regAccess == null) return fallback;
-            try {
-                var opt = regAccess.registry(FUEL_TYPE_REGISTRY_KEY);
-                if (opt.isEmpty()) return fallback;
-                Registry<?> reg = opt.get();
-                Object fuelObj = reg.containsKey(FLUID_DIESEL) ? reg.get(FLUID_DIESEL)
-                        : reg.size() > 0 ? reg.iterator().next() : null;
-                Method propMethod = ITEM_MODULAR_DIESEL_ENGINE.equals(itemId) ? FUEL_MODULAR_METHOD
-                        : ITEM_HUGE_DIESEL_ENGINE.equals(itemId) ? FUEL_HUGE_METHOD : FUEL_NORMAL_METHOD;
-                if (fuelObj == null || propMethod == null) return fallback;
-                Object propObj = propMethod.invoke(fuelObj);
-                if (propObj == null) return fallback;
-                Number speedNum = (Number) PROP_SPEED_METHOD.invoke(propObj);
-                Number strengthNum = (Number) PROP_STRENGTH_METHOD.invoke(propObj);
-                Number burnNum = (Number) PROP_BURN_METHOD.invoke(propObj);
-                return new EngineSpec(
-                        speedNum != null ? Math.round(speedNum.floatValue()) : fallbackRpm,
-                        strengthNum != null ? strengthNum.doubleValue() : fallbackSu,
-                        burnNum != null ? burnNum.doubleValue() * 20.0 : fallbackBurnMbPerSec);
-            } catch (Throwable ignored) {
-                return fallback;
-            }
+            var opt = regAccess.registry(FUEL_TYPE_REGISTRY_KEY);
+            if (opt.isEmpty()) return fallback;
+            Registry<?> reg = opt.get();
+            Object fuelObj = reg.containsKey(FLUID_DIESEL) ? reg.get(FLUID_DIESEL)
+                    : reg.size() > 0 ? reg.iterator().next() : null;
+            String engine = ITEM_MODULAR_DIESEL_ENGINE.equals(itemId) ? "modular" : ITEM_HUGE_DIESEL_ENGINE.equals(itemId) ? "huge" : "normal";
+            Object propObj = Reflect.call(fuelObj, engine);
+            if (propObj == null) return fallback;
+            return new EngineSpec(
+                    Reflect.call(propObj, "speed") instanceof Number speed ? Math.round(speed.floatValue()) : fallbackRpm,
+                    Reflect.call(propObj, "strength") instanceof Number su ? su.doubleValue() : fallbackSu,
+                    Reflect.call(propObj, "burn") instanceof Number burn ? burn.doubleValue() * 20.0 : fallbackBurnMbPerSec);
         }
 
         public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {

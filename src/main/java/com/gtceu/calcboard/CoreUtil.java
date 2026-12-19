@@ -1,5 +1,7 @@
 package com.gtceu.calcboard;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
@@ -220,6 +222,113 @@ public final class CoreUtil {
                 }
             } catch (Throwable ignored) {}
             return false;
+        }
+    }
+
+    /**
+     * Looks up classes, methods and fields of other mods by name, so the mod runs with or without them and
+     * across their versions. A miss gives null instead of throwing, and what was found is remembered.
+     */
+    public static final class Reflect {
+        private static final Map<String, Optional<Class<?>>> CLASSES = new ConcurrentHashMap<>();
+        private static final Map<String, Optional<Method>> METHODS = new ConcurrentHashMap<>();
+        private static final Map<String, Optional<Field>> FIELDS = new ConcurrentHashMap<>();
+
+        /** The first of these classes that exists, without running its static setup. */
+        public static Class<?> cls(String... names) {
+            for (String name : names) {
+                Optional<Class<?>> found = CLASSES.computeIfAbsent(name, n -> {
+                    try {
+                        return Optional.of(Class.forName(n, false, Reflect.class.getClassLoader()));
+                    } catch (Throwable e) {
+                        return Optional.empty();
+                    }
+                });
+                if (found.isPresent()) return found.get();
+            }
+            return null;
+        }
+
+        public static boolean is(Class<?> type, Object value) {
+            return type != null && type.isInstance(value);
+        }
+
+        /** A method by name that can take these arguments: public ones first, then hidden ones up the class chain. */
+        public static Method method(Class<?> type, String name, Object... args) {
+            if (type == null) return null;
+            StringBuilder key = new StringBuilder(type.getName()).append("#").append(name);
+            for (Object arg : args) key.append("/").append(arg == null ? "null" : arg.getClass().getName());
+            return METHODS.computeIfAbsent(key.toString(), k -> {
+                for (Method m : type.getMethods()) if (fits(m, name, args)) return Optional.of(m);
+                for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+                    for (Method m : c.getDeclaredMethods()) {
+                        if (!fits(m, name, args)) continue;
+                        try {
+                            m.setAccessible(true);
+                            return Optional.of(m);
+                        } catch (Throwable ignored) {}
+                    }
+                }
+                return Optional.empty();
+            }).orElse(null);
+        }
+
+        private static boolean fits(Method m, String name, Object[] args) {
+            if (!m.getName().equals(name) || m.getParameterCount() != args.length) return false;
+            Class<?>[] types = m.getParameterTypes();
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] == null ? types[i].isPrimitive() : !types[i].isPrimitive() && !types[i].isInstance(args[i])) return false;
+            }
+            return true;
+        }
+
+        /** Calls target.name(args). Null when the target is null, the method is missing or it throws. */
+        public static Object call(Object target, String name, Object... args) {
+            return target == null ? null : invoke(method(target.getClass(), name, args), target, args);
+        }
+
+        public static Object callStatic(Class<?> type, String name, Object... args) {
+            return invoke(method(type, name, args), null, args);
+        }
+
+        private static Object invoke(Method m, Object target, Object[] args) {
+            try {
+                return m == null ? null : m.invoke(target, args);
+            } catch (Throwable e) {
+                return null;
+            }
+        }
+
+        /** A field by name, hidden or not, looked for up the class chain. */
+        public static Field field(Class<?> type, String name) {
+            if (type == null) return null;
+            return FIELDS.computeIfAbsent(type.getName() + "#" + name, k -> {
+                for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+                    try {
+                        Field f = c.getDeclaredField(name);
+                        f.setAccessible(true);
+                        return Optional.of(f);
+                    } catch (Throwable ignored) {}
+                }
+                return Optional.empty();
+            }).orElse(null);
+        }
+
+        /** The value of target.name. Null when the target is null or the field is missing. */
+        public static Object get(Object target, String name) {
+            return target == null ? null : read(field(target.getClass(), name), target);
+        }
+
+        public static Object getStatic(Class<?> type, String name) {
+            return read(field(type, name), null);
+        }
+
+        private static Object read(Field f, Object target) {
+            try {
+                return f == null ? null : f.get(target);
+            } catch (Throwable e) {
+                return null;
+            }
         }
     }
 }

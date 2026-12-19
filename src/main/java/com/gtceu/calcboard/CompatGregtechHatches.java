@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
 import com.gtceu.calcboard.CompatGregtechAddons.Hatch.HatchType;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,11 +27,16 @@ public final class CompatGregtechHatches {
         }
     }
 
-    private static final ClassLoader CL = CompatGregtechHatches.class.getClassLoader();
+    private static final Class<?> GT_REGISTRIES = Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries");
     /** GTCEu's GTRegistries.MACHINES. */
-    static final Field MACHINES_FIELD = (Field) reflect(() -> Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries", false, CL).getField("MACHINES"));
-    private static final Class<?> HOLDER_CLS = (Class<?>) reflect(() -> Class.forName("com.gregtechceu.gtceu.api.machine.IMachineBlockEntity", false, CL));
+    static final Field MACHINES_FIELD = Reflect.field(GT_REGISTRIES, "MACHINES");
+    private static final Class<?> HOLDER_CLS = Reflect.cls("com.gregtechceu.gtceu.api.machine.IMachineBlockEntity");
     private static volatile Object dummyHolder;
+
+    /** GTCEu's machine registry; null without GTCEu. */
+    static Object machines() {
+        return Reflect.getStatic(GT_REGISTRIES, "MACHINES");
+    }
 
     /** A stand-in machine holder that answers every call with zero, false or null, so machines can be built off-world to read their stats. */
     static Object dummyHolder() {
@@ -56,22 +62,18 @@ public final class CompatGregtechHatches {
 
     /** Hands every GTCEu machine definition to process; true when it accepted any. */
     static boolean scanMachineRegistry(Predicate<Object> process) {
-        if (MACHINES_FIELD == null) return false;
         boolean foundAny = false;
-        try {
-            if (MACHINES_FIELD.get(null) instanceof Iterable<?> iterable) {
-                for (Object machineDef : iterable) {
-                    if (machineDef != null && process.test(machineDef)) foundAny = true;
-                }
+        if (machines() instanceof Iterable<?> iterable) {
+            for (Object machineDef : iterable) {
+                if (machineDef != null && process.test(machineDef)) foundAny = true;
             }
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
+        }
         return foundAny;
     }
 
+    /** The definition's id; null when it has none. (The throws clause is only kept for callers that still catch it.) */
     static ResourceLocation machineId(Object machineDef) throws ReflectiveOperationException {
-        Method mGetId = machineDef.getClass().getMethod("getId");
-        mGetId.setAccessible(true);
-        return (ResourceLocation) mGetId.invoke(machineDef);
+        return Reflect.call(machineDef, "getId") instanceof ResourceLocation id ? id : null;
     }
 
     /** "lv_input_hatch" becomes "Lv Input Hatch". */
@@ -91,70 +93,15 @@ public final class CompatGregtechHatches {
         private static final Set<String> LASER_PART_NAMES = Set.of(
                 "LaserHatchPartMachine", "LaserTargetHatchPartMachine", "LaserSourceHatchPartMachine", "SubstationLaserTargetPartMachine");
 
-        private static final Class<?> ENERGY_HATCH_PART_CLS = (Class<?>) reflect(() -> Class.forName("com.gregtechceu.gtceu.common.machine.multiblock.part.EnergyHatchPartMachine", false, CL));
-        private static final Class<?> LASER_HATCH_PART_CLS = (Class<?>) reflect(() -> Class.forName("com.gregtechceu.gtceu.common.machine.multiblock.part.LaserHatchPartMachine", false, CL));
-        private static final Class<?> PART_ABILITY_CLS = (Class<?>) reflect(() -> Class.forName("com.gregtechceu.gtceu.api.machine.multiblock.PartAbility", false, CL));
-        private static final Method PART_ABILITY_IS_APPLICABLE = PART_ABILITY_CLS == null ? null : (Method) reflect(() -> PART_ABILITY_CLS.getMethod("isApplicable", Block.class));
-        private static final Object ABILITY_INPUT_ENERGY = ability("INPUT_ENERGY");
-        private static final Object ABILITY_SUBSTATION_INPUT_ENERGY = ability("SUBSTATION_INPUT_ENERGY");
-        private static final Object ABILITY_INPUT_LASER = ability("INPUT_LASER");
-        private static final Object ABILITY_OUTPUT_ENERGY = ability("OUTPUT_ENERGY");
-        private static final Object ABILITY_SUBSTATION_OUTPUT_ENERGY = ability("SUBSTATION_OUTPUT_ENERGY");
-        private static final Object ABILITY_OUTPUT_LASER = ability("OUTPUT_LASER");
-
-        private static final ClassValue<Field> IO_FIELD_CACHE = new ClassValue<>() {
-            @Override
-            protected Field computeValue(Class<?> type) {
-                for (Class<?> curr = type; curr != null && curr != Object.class; curr = curr.getSuperclass()) {
-                    Class<?> c = curr;
-                    Field f = (Field) reflect(() -> c.getDeclaredField("io"));
-                    if (f != null) {
-                        f.setAccessible(true);
-                        return f;
-                    }
-                }
-                return null;
-            }
-        };
-
-        private static final ClassValue<Method> BLOCK_GETTER_CACHE = new ClassValue<>() {
-            @Override
-            protected Method computeValue(Class<?> type) {
-                Method m = noArgMethod(type, "getBlock");
-                return m != null ? m : noArgMethod(type, "get");
-            }
-        };
-
-        private static final ClassValue<Method> BLOCK_DEF_GETTER_CACHE = new ClassValue<>() {
-            @Override
-            protected Method computeValue(Class<?> type) {
-                Method m = noArgMethod(type, "getDefinition");
-                return m != null ? m : noArgMethod(type, "getMachineDefinition");
-            }
-        };
-
-        private static final ClassValue<Method> CREATE_MACHINE_METHOD_CACHE = new ClassValue<>() {
-            @Override
-            protected Method computeValue(Class<?> type) {
-                for (Method m : type.getMethods()) {
-                    if (m.getParameterCount() == 1 && (m.getName().equals("createMetaMachine") || m.getName().equals("createMachine"))) {
-                        m.setAccessible(true);
-                        return m;
-                    }
-                }
-                return null;
-            }
-        };
-
-        private static Method noArgMethod(Class<?> cls, String name) {
-            Method m = (Method) reflect(() -> cls.getMethod(name));
-            if (m != null) m.setAccessible(true);
-            return m;
-        }
-
-        private static Object ability(String name) {
-            return PART_ABILITY_CLS == null ? null : reflect(() -> PART_ABILITY_CLS.getField(name).get(null));
-        }
+        private static final Class<?> ENERGY_HATCH_PART_CLS = Reflect.cls("com.gregtechceu.gtceu.common.machine.multiblock.part.EnergyHatchPartMachine");
+        private static final Class<?> LASER_HATCH_PART_CLS = Reflect.cls("com.gregtechceu.gtceu.common.machine.multiblock.part.LaserHatchPartMachine");
+        private static final Class<?> PART_ABILITY_CLS = Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.PartAbility");
+        private static final Object ABILITY_INPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "INPUT_ENERGY");
+        private static final Object ABILITY_SUBSTATION_INPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "SUBSTATION_INPUT_ENERGY");
+        private static final Object ABILITY_INPUT_LASER = Reflect.getStatic(PART_ABILITY_CLS, "INPUT_LASER");
+        private static final Object ABILITY_OUTPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "OUTPUT_ENERGY");
+        private static final Object ABILITY_SUBSTATION_OUTPUT_ENERGY = Reflect.getStatic(PART_ABILITY_CLS, "SUBSTATION_OUTPUT_ENERGY");
+        private static final Object ABILITY_OUTPUT_LASER = Reflect.getStatic(PART_ABILITY_CLS, "OUTPUT_LASER");
 
         /** Every GTCEu and Star Technology energy hatch id with its tier, amps and kind, for when GTCEu can't be asked. */
         private static Map<ResourceLocation, EnergyHatchStats> buildKnownHatchSpecs() {
@@ -210,20 +157,15 @@ public final class CompatGregtechHatches {
         }
 
         private static boolean processMachineDefHatch(Object machineDef, List<CoreCatalogAddon> collector) {
-            try {
-                ResourceLocation id = machineId(machineDef);
-                if (id == null) return false;
-                EnergyHatchStats stats = extractStatsFromMachineDef(machineDef, id);
-                if (stats == null) return false;
-                ItemStack stack = getItemStackForDef(machineDef, id);
-                CompatGregtechAddons.EnergyHatch addon = hatchAddon(id, stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : formatDisplayName(id), stats);
-                if (stack != null) addon.setItemStackSample(stack);
-                addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
-                addIfAbsent(collector, addon);
-                return true;
-            } catch (ReflectiveOperationException | LinkageError ignored) {
-                return false;
-            }
+            if (!(Reflect.call(machineDef, "getId") instanceof ResourceLocation id)) return false;
+            EnergyHatchStats stats = extractStatsFromMachineDef(machineDef, id);
+            if (stats == null) return false;
+            ItemStack stack = getItemStackForDef(machineDef, id);
+            CompatGregtechAddons.EnergyHatch addon = hatchAddon(id, stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : formatDisplayName(id), stats);
+            if (stack != null) addon.setItemStackSample(stack);
+            addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
+            addIfAbsent(collector, addon);
+            return true;
         }
 
         private static boolean scanHatchesFromItemRegistry(List<CoreCatalogAddon> collector) {
@@ -248,8 +190,8 @@ public final class CompatGregtechHatches {
         private static EnergyHatchStats resolveStatsForItem(Item item, ResourceLocation id) {
             if (item instanceof BlockItem blockItem) {
                 Block block = blockItem.getBlock();
-                Method m = BLOCK_DEF_GETTER_CACHE.get(block.getClass());
-                Object def = m == null ? null : reflect(() -> m.invoke(block));
+                Object def = Reflect.call(block, "getDefinition");
+                if (def == null) def = Reflect.call(block, "getMachineDefinition");
                 EnergyHatchStats defStats = def != null ? extractStatsFromMachineDef(def, id) : null;
                 if (defStats != null) {
                     STATS_CACHE.put(id, defStats);
@@ -335,17 +277,8 @@ public final class CompatGregtechHatches {
         }
 
         private static EnergyHatchStats queryStatsFromGTRegistries(ResourceLocation id) {
-            if (MACHINES_FIELD == null) return null;
-            try {
-                Object machinesRegistry = MACHINES_FIELD.get(null);
-                if (machinesRegistry != null) {
-                    Method mGet = machinesRegistry.getClass().getMethod("get", ResourceLocation.class);
-                    mGet.setAccessible(true);
-                    Object def = mGet.invoke(machinesRegistry, id);
-                    if (def != null) return extractStatsFromMachineDef(def, id);
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            return null;
+            Object def = Reflect.call(machines(), "get", id);
+            return def != null ? extractStatsFromMachineDef(def, id) : null;
         }
 
         /**
@@ -394,20 +327,13 @@ public final class CompatGregtechHatches {
 
         /** The part's IO direction, from getIo() or its io field. */
         private static Boolean extractIoDirectionIsOut(Object machine) {
-            if (machine == null) return null;
-            if (reflect(() -> machine.getClass().getMethod("getIo").invoke(machine)) instanceof Enum<?> e) return "OUT".equals(e.name());
-            Field fIo = IO_FIELD_CACHE.get(machine.getClass());
-            if (fIo != null && reflect(() -> fIo.get(machine)) instanceof Enum<?> e) return "OUT".equals(e.name());
+            if (Reflect.call(machine, "getIo") instanceof Enum<?> e) return "OUT".equals(e.name());
+            if (Reflect.get(machine, "io") instanceof Enum<?> e) return "OUT".equals(e.name());
             return null;
         }
 
         private static int extractTierIndex(Object target) {
-            try {
-                Method m = target.getClass().getMethod("getTier");
-                m.setAccessible(true);
-                if (m.invoke(target) instanceof Number n) return n.intValue();
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            return -1;
+            return Reflect.call(target, "getTier") instanceof Number n ? n.intValue() : -1;
         }
 
         /** From the machine, its fields or energy container, the definition, the known list, else 256A laser / 64A substation / 2A. */
@@ -423,38 +349,32 @@ public final class CompatGregtechHatches {
             return amp;
         }
 
+        /** The amperage or maxAmperage field, else the amps of the energyContainer or buffer field. */
         private static int extractAmperageFromFields(Object machine) {
-            for (Class<?> curr = machine.getClass(); curr != null && curr != Object.class; curr = curr.getSuperclass()) {
-                for (Field f : curr.getDeclaredFields()) {
-                    try {
-                        f.setAccessible(true);
-                        String fName = f.getName();
-                        if (("amperage".equals(fName) || "maxAmperage".equals(fName)) && f.get(machine) instanceof Number n && n.intValue() > 0) return n.intValue();
-                        if ("energyContainer".equals(fName) || "buffer".equals(fName)) {
-                            Object container = f.get(machine);
-                            int inAmp = container != null ? extractInt(container, "getInputAmperage", "getOutputAmperage", "getAmperage") : 0;
-                            if (inAmp > 0) return inAmp;
-                        }
-                    } catch (ReflectiveOperationException | LinkageError ignored) {}
-                }
+            for (String name : new String[] {"amperage", "maxAmperage"}) {
+                if (Reflect.get(machine, name) instanceof Number n && n.intValue() > 0) return n.intValue();
+            }
+            for (String name : new String[] {"energyContainer", "buffer"}) {
+                int amp = extractInt(Reflect.get(machine, name), "getInputAmperage", "getOutputAmperage", "getAmperage");
+                if (amp > 0) return amp;
             }
             return 0;
         }
 
         private static Block extractBlockFromMachineDef(Object def) {
-            Method m = BLOCK_GETTER_CACHE.get(def.getClass());
-            return m != null && reflect(() -> m.invoke(def)) instanceof Block b ? b : null;
+            if (Reflect.call(def, "getBlock") instanceof Block b) return b;
+            return Reflect.call(def, "get") instanceof Block b ? b : null;
         }
 
         private static boolean isAbilityApplicable(Object abilityObj, Block block) {
-            if (abilityObj == null || block == null || PART_ABILITY_IS_APPLICABLE == null) return false;
-            return Boolean.TRUE.equals(reflect(() -> PART_ABILITY_IS_APPLICABLE.invoke(abilityObj, block)));
+            return block != null && Boolean.TRUE.equals(Reflect.call(abilityObj, "isApplicable", block));
         }
 
         private static Object instantiateDummyMachine(Object def) {
             Object holder = dummyHolder();
-            Method m = holder != null ? CREATE_MACHINE_METHOD_CACHE.get(def.getClass()) : null;
-            return m != null ? reflect(() -> m.invoke(def, holder)) : null;
+            if (holder == null) return null;
+            Object machine = Reflect.call(def, "createMetaMachine", holder);
+            return machine != null ? machine : Reflect.call(def, "createMachine", holder);
         }
 
         public static CoreCatalogAddon parseEnergyHatch(ItemStack stack, ResourceLocation id) {
@@ -468,7 +388,7 @@ public final class CompatGregtechHatches {
         }
 
         private static ItemStack getItemStackForDef(Object def, ResourceLocation id) {
-            if (reflect(() -> def.getClass().getMethod("asItem").invoke(def)) instanceof Item item && item != net.minecraft.world.item.Items.AIR) {
+            if (Reflect.call(def, "asItem") instanceof Item item && item != net.minecraft.world.item.Items.AIR) {
                 return new ItemStack(item);
             }
             if (ForgeRegistries.ITEMS != null) {
@@ -480,26 +400,16 @@ public final class CompatGregtechHatches {
 
         /** The first of the named no-argument methods that returns a positive number. */
         static int extractInt(Object target, String... methodNames) {
-            if (target == null) return 0;
-            for (String mName : methodNames) {
-                try {
-                    Method m = target.getClass().getMethod(mName);
-                    m.setAccessible(true);
-                    if (m.invoke(target) instanceof Number n && n.intValue() > 0) return n.intValue();
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+            for (String name : methodNames) {
+                if (Reflect.call(target, name) instanceof Number n && n.intValue() > 0) return n.intValue();
             }
             return 0;
         }
 
         /** The first of the named no-argument methods that returns a boolean. */
         static boolean extractBoolean(Object target, String... methodNames) {
-            if (target == null) return false;
-            for (String mName : methodNames) {
-                try {
-                    Method m = target.getClass().getMethod(mName);
-                    m.setAccessible(true);
-                    if (m.invoke(target) instanceof Boolean b) return b;
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+            for (String name : methodNames) {
+                if (Reflect.call(target, name) instanceof Boolean b) return b;
             }
             return false;
         }
@@ -676,23 +586,18 @@ public final class CompatGregtechHatches {
         }
 
         private static boolean processMachineDefHatch(Object machineDef, List<CoreCatalogAddon> collector) {
-            try {
-                ResourceLocation id = machineId(machineDef);
-                if (id == null) return false;
-                GTHatchStats stats = extractStatsFromMachineDef(machineDef, id);
-                if (stats == null) return false;
-                ItemStack stack = getItemStackForDef(id);
-                String name = !stack.isEmpty() ? stack.getHoverName().getString() : formatDisplayName(id);
-                CompatGregtechAddons.Hatch addon = new CompatGregtechAddons.Hatch(id.toString(), name, formatHatchDescription(stats), id,
-                        stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME());
-                addon.setAbilities(stats.abilities());
-                addon.setItemStackSample(stack);
-                addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
-                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
-                return true;
-            } catch (ReflectiveOperationException | LinkageError ignored) {
-                return false;
-            }
+            if (!(Reflect.call(machineDef, "getId") instanceof ResourceLocation id)) return false;
+            GTHatchStats stats = extractStatsFromMachineDef(machineDef, id);
+            if (stats == null) return false;
+            ItemStack stack = getItemStackForDef(id);
+            String name = !stack.isEmpty() ? stack.getHoverName().getString() : formatDisplayName(id);
+            CompatGregtechAddons.Hatch addon = new CompatGregtechAddons.Hatch(id.toString(), name, formatHatchDescription(stats), id,
+                    stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME());
+            addon.setAbilities(stats.abilities());
+            addon.setItemStackSample(stack);
+            addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
+            if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
+            return true;
         }
 
         /** Kind, tier, size and abilities of a bus or hatch, mostly from its id; null for anything else (energy, maintenance...). */
@@ -712,14 +617,9 @@ public final class CompatGregtechHatches {
             boolean isSteam = path.contains("steam_") || path.startsWith("lp_steam_") || path.startsWith("hp_steam_");
             Set<String> abilities = new LinkedHashSet<>();
             if (machineDef != null) {
-                try {
-                    for (Method m : machineDef.getClass().getMethods()) {
-                        if (m.getParameterCount() == 0 && m.getName().contains("Abilities")) {
-                            m.setAccessible(true);
-                            extractAbilitiesFromObject(m.invoke(machineDef), abilities);
-                        }
-                    }
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+                for (Method m : machineDef.getClass().getMethods()) {
+                    if (m.getParameterCount() == 0 && m.getName().contains("Abilities")) extractAbilitiesFromObject(Reflect.call(machineDef, m.getName()), abilities);
+                }
             }
 
             HatchTypeAndCapacity parsed = isSteam ? resolveSteamHatch(path, abilities) : resolveHatchTypeAndCapacity(path, tier, isME, abilities);
@@ -781,15 +681,11 @@ public final class CompatGregtechHatches {
                 return;
             }
             for (String mName : new String[] {"getName", "name"}) {
-                try {
-                    Method m = obj.getClass().getMethod(mName);
-                    m.setAccessible(true);
-                    Object nameRes = m.invoke(obj);
-                    if (nameRes != null) {
-                        abilities.add(nameRes.toString().trim().toUpperCase(Locale.ROOT));
-                        return;
-                    }
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+                Object nameRes = Reflect.call(obj, mName);
+                if (nameRes != null) {
+                    abilities.add(nameRes.toString().trim().toUpperCase(Locale.ROOT));
+                    return;
+                }
             }
             for (String token : obj.toString().toUpperCase(Locale.ROOT).split("[,\\s\\[\\]()]+")) {
                 if (!token.isBlank() && (token.contains("IMPORT") || token.contains("EXPORT") || token.contains("STEAM") || token.contains("ENERGY")

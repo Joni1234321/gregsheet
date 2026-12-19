@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
@@ -13,10 +14,11 @@ public final class CompatGregtechReflection {
     private static final String GT = "com.gregtechceu.gtceu.";
     private static final String BASE_PRODUCTION_KEY = "gtceu.universal.tooltip.base_production_eut";
     private static final String TURBINE_EFFICIENCY_KEY = "gtceu.multiblock.turbine.efficiency_tooltip";
-    private static final Map<String, Method> METHOD_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static final Class<?> MULTIBLOCK_DEF_CLASS = loadClass(GT + "api.machine.MultiblockMachineDefinition");
-    private static final List<Class<?>> MULTIBLOCK_MACHINE_CLASSES = loadClasses(
+    private static final Class<?> MULTIBLOCK_DEF_CLASS = Reflect.cls(GT + "api.machine.MultiblockMachineDefinition");
+    /** The class isGenerator and the generator field are read on: the multiblock definition, else any machine definition. */
+    private static final Class<?> GENERATOR_DEF_CLASS = Reflect.cls(GT + "api.machine.MultiblockMachineDefinition", GT + "api.machine.MachineDefinition");
+    private static final List<Class<?>> MULTIBLOCK_MACHINE_CLASSES = classes(
             GT + "api.machine.feature.multiblock.IMultiController",
             GT + "api.machine.multiblock.WorkableElectricMultiblockMachine",
             GT + "api.machine.multiblock.WorkableMultiblockMachine",
@@ -25,127 +27,86 @@ public final class CompatGregtechReflection {
             GT + "api.machine.MultiblockMachine",
             GT + "api.machine.multiblock.MultiblockMachine",
             GT + "api.machine.IMultiblockMachine");
-    private static final List<Class<?>> STEAM_MACHINE_CLASSES = loadClasses(
+    private static final List<Class<?>> STEAM_MACHINE_CLASSES = classes(
             GT + "common.machine.multiblock.steam.SteamParallelMultiblockMachine",
             GT + "api.machine.steam.SteamWorkableTieredMachine",
             GT + "api.machine.steam.SteamProgressMachine",
             GT + "api.machine.steam.SteamMinerMachine",
             GT + "api.machine.steam.SteamBoilerMachine");
-    private static final Class<?> COIL_WORKABLE_CLASS = firstClass(
+    private static final Class<?> COIL_WORKABLE_CLASS = Reflect.cls(
             GT + "api.machine.multiblock.CoilWorkableElectricMultiblockMachine",
             GT + "common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine");
-    private static final Class<?> LARGE_TURBINE_CLASS = loadClass(GT + "common.machine.multiblock.generator.LargeTurbineMachine");
-    private static final Class<?> I_TURBINE_CLASS = loadClass(GT + "api.machine.feature.multiblock.ITurbineMachine");
-    private static final Class<?> LARGE_COMBUSTION_ENGINE_CLASS = loadClass(GT + "common.machine.multiblock.generator.LargeCombustionEngineMachine");
-    private static final Class<?> MUFFLER_PART_CLASS = firstClass(
+    private static final Class<?> LARGE_TURBINE_CLASS = Reflect.cls(GT + "common.machine.multiblock.generator.LargeTurbineMachine");
+    private static final Class<?> I_TURBINE_CLASS = Reflect.cls(GT + "api.machine.feature.multiblock.ITurbineMachine");
+    private static final Class<?> LARGE_COMBUSTION_ENGINE_CLASS = Reflect.cls(GT + "common.machine.multiblock.generator.LargeCombustionEngineMachine");
+    private static final Class<?> MUFFLER_PART_CLASS = Reflect.cls(
             GT + "common.machine.multiblock.part.MufflerPartMachine",
             GT + "common.machine.multiblock.part.MufflerHatchPartMachine");
-    private static final Class<?> MAINTENANCE_HATCH_CLASS = loadClass(GT + "common.machine.multiblock.part.MaintenanceHatchPartMachine");
-    private static final Class<?> CONFIGURABLE_MAINT_HATCH_CLASS = loadClass(GT + "common.machine.multiblock.part.ConfigurableMaintenanceHatchPartMachine");
+    private static final Class<?> MAINTENANCE_HATCH_CLASS = Reflect.cls(GT + "common.machine.multiblock.part.MaintenanceHatchPartMachine");
+    private static final Class<?> CONFIGURABLE_MAINT_HATCH_CLASS = Reflect.cls(GT + "common.machine.multiblock.part.ConfigurableMaintenanceHatchPartMachine");
+    private static final Class<?> GT_REGISTRIES = Reflect.cls(GT + "api.registry.GTRegistries");
 
-    private static final Field MACHINES_REGISTRY_FIELD;
-    private static final Method REGISTRY_GET_METHOD;
-    private static final Method GET_ID_METHOD;
-    private static final Method GET_MACHINE_CLASS_METHOD;
-    private static final Method GET_TIER_METHOD;
-    private static final Method GET_RECIPE_TYPES_METHOD;
-    private static final Method GET_RECIPE_TYPE_METHOD;
-    private static final Method IS_MULTIBLOCK_METHOD;
-    private static final Method GET_RECIPE_MODIFIERS_METHOD;
-    private static final Method GET_RECIPE_MODIFIER_METHOD;
-    private static final Method GET_PAGINATED_TOOLTIPS_METHOD;
-    private static final Field PAGINATED_TOOLTIPS_FIELD;
-    private static final Method IS_GENERATOR_METHOD;
-    private static final Field GENERATOR_FIELD;
+    /** GTRecipeModifiers' constants by object, named after their field. */
     private static final Map<Object, String> RECIPE_MODIFIER_NAMES = new IdentityHashMap<>();
 
     static {
-        Field registryField = null;
-        Method registryGet = null;
-        try {
-            registryField = Class.forName(GT + "api.registry.GTRegistries").getField("MACHINES");
-            Object registry = registryField.get(null);
-            if (registry != null) registryGet = registryGetMethod(registry);
-        } catch (Throwable ignored) {}
-        MACHINES_REGISTRY_FIELD = registryField;
-        REGISTRY_GET_METHOD = registryGet;
-
-        Class<?> machineDefClass = loadClass(GT + "api.machine.MachineDefinition");
-        Class<?> def = machineDefClass != null ? machineDefClass : MULTIBLOCK_DEF_CLASS;
-        GET_ID_METHOD = findMethod(def, "getId");
-        GET_MACHINE_CLASS_METHOD = findMethod(def, "getMachineClass");
-        GET_TIER_METHOD = findMethod(def, "getTier");
-        GET_RECIPE_TYPES_METHOD = findMethod(def, "getRecipeTypes");
-        GET_RECIPE_TYPE_METHOD = findMethod(def, "getRecipeType");
-        IS_MULTIBLOCK_METHOD = findMethod(def, "isMultiblock");
-        GET_RECIPE_MODIFIERS_METHOD = findMethod(def, "getRecipeModifiers");
-        GET_RECIPE_MODIFIER_METHOD = findMethod(def, "getRecipeModifier");
-        GET_PAGINATED_TOOLTIPS_METHOD = findMethod(def, "getPaginatedTooltips");
-        PAGINATED_TOOLTIPS_FIELD = findField(def, "paginatedTooltips");
-        Class<?> mbDef = MULTIBLOCK_DEF_CLASS != null ? MULTIBLOCK_DEF_CLASS : def;
-        IS_GENERATOR_METHOD = findMethod(mbDef, "isGenerator");
-        GENERATOR_FIELD = findField(mbDef, "generator");
-
-        Class<?> modifiers = loadClass(GT + "common.data.GTRecipeModifiers");
+        Class<?> modifiers = Reflect.cls(GT + "common.data.GTRecipeModifiers");
         if (modifiers != null) {
             for (Field f : modifiers.getFields()) {
-                if (!Modifier.isStatic(f.getModifiers())) continue;
-                try {
-                    Object mod = f.get(null);
-                    if (mod != null) RECIPE_MODIFIER_NAMES.put(mod, f.getName().toUpperCase(Locale.ROOT));
-                } catch (Throwable ignored) {}
+                Object mod = Reflect.getStatic(modifiers, f.getName());
+                if (mod != null) RECIPE_MODIFIER_NAMES.put(mod, f.getName().toUpperCase(Locale.ROOT));
             }
         }
     }
 
     private CompatGregtechReflection() {}
 
-    private static Object registry() {
-        try {
-            return MACHINES_REGISTRY_FIELD == null ? null : MACHINES_REGISTRY_FIELD.get(null);
-        } catch (Throwable e) {
-            return null;
-        }
+    private static List<Class<?>> classes(String... names) {
+        return Arrays.stream(names).<Class<?>>map(Reflect::cls).filter(Objects::nonNull).toList();
     }
 
-    private static Method registryGetMethod(Object registry) throws NoSuchMethodException {
-        try {
-            return registry.getClass().getMethod("get", ResourceLocation.class);
-        } catch (NoSuchMethodException e) {
-            return registry.getClass().getMethod("get", Object.class);
-        }
+    private static Object registry() {
+        return Reflect.getStatic(GT_REGISTRIES, "MACHINES");
     }
 
     public static Iterable<?> getMachinesRegistryIterable() {
-        Object registry = registry();
-        if (registry == null) return null;
-        try {
-            return registry.getClass().getMethod("values").invoke(registry) instanceof Iterable<?> it ? it : null;
-        } catch (Throwable e) {
-            return null;
-        }
+        return Reflect.call(registry(), "values") instanceof Iterable<?> it ? it : null;
     }
+
+    /**
+     * The registry's get(ResourceLocation), else get(Object). Looked up by hand because both can take an id,
+     * and Reflect.call picks by argument count only.
+     */
+    private static Method registryGet;
 
     public static Object getMachineDefinition(ResourceLocation id) {
         Object registry = registry();
         if (id == null || registry == null) return null;
+        if (registryGet == null) {
+            for (Class<?> param : new Class<?>[]{ResourceLocation.class, Object.class}) {
+                try {
+                    registryGet = registry.getClass().getMethod("get", param);
+                    break;
+                } catch (NoSuchMethodException ignored) {}
+            }
+        }
         try {
-            return (REGISTRY_GET_METHOD != null ? REGISTRY_GET_METHOD : registryGetMethod(registry)).invoke(registry, id);
+            return registryGet == null ? null : registryGet.invoke(registry, id);
         } catch (Throwable e) {
             return null;
         }
     }
 
     public static ResourceLocation getMachineId(Object def) {
-        return invokeMethodQuietly(GET_ID_METHOD, def, ResourceLocation.class);
+        return Reflect.call(def, "getId") instanceof ResourceLocation id ? id : null;
     }
 
     public static Class<?> getMachineClass(Object def) {
-        return invokeMethodQuietly(GET_MACHINE_CLASS_METHOD, def, Class.class);
+        return Reflect.call(def, "getMachineClass") instanceof Class<?> c ? c : null;
     }
 
     public static Voltage getMachineTier(Object def) {
-        Object val = invokeMethodQuietly(GET_TIER_METHOD, def, Object.class);
+        Object val = Reflect.call(def, "getTier");
         if (val instanceof Number num) {
             int idx = num.intValue();
             return idx > 0 && idx < Voltage.values().length ? Voltage.values()[idx] : null;
@@ -154,7 +115,7 @@ public final class CompatGregtechReflection {
             try {
                 Voltage parsed = Voltage.valueOf(en.name());
                 return parsed != Voltage.ULV ? parsed : null;
-            } catch (Throwable ignored) {}
+            } catch (IllegalArgumentException ignored) {}
         }
         return null;
     }
@@ -165,8 +126,8 @@ public final class CompatGregtechReflection {
     public static TurbineSpecs deductTurbineSpecs(Object def) {
         if (def == null) return new TurbineSpecs(Voltage.HV, 1024.0);
 
-        Object raw = invokeMethodQuietly(GET_PAGINATED_TOOLTIPS_METHOD, def, Object.class);
-        if (raw == null) raw = read(PAGINATED_TOOLTIPS_FIELD, def);
+        Object raw = Reflect.call(def, "getPaginatedTooltips");
+        if (raw == null) raw = Reflect.get(def, "paginatedTooltips");
         Voltage tier = null;
         double base = 0.0;
         for (Object line : tooltipLines(raw)) {
@@ -221,14 +182,9 @@ public final class CompatGregtechReflection {
     }
 
     public static boolean isGenerator(Object def) {
-        if (def == null) return false;
-        Boolean res = invokeMethodQuietly(IS_GENERATOR_METHOD, def, Boolean.class);
-        if (res != null) return res;
-        try {
-            return GENERATOR_FIELD != null && GENERATOR_FIELD.getBoolean(def);
-        } catch (Throwable e) {
-            return false;
-        }
+        if (!Reflect.is(GENERATOR_DEF_CLASS, def)) return false;
+        if (Reflect.call(def, "isGenerator") instanceof Boolean b) return b;
+        return Reflect.get(def, "generator") instanceof Boolean b && b;
     }
 
     public static boolean isCombustionMachineClass(Class<?> mCls) {
@@ -245,7 +201,7 @@ public final class CompatGregtechReflection {
         Class<?> mCls = getMachineClass(def);
         if (isCombustionMachineClass(mCls)) return false;
         if (isLargeTurbineClass(mCls) || isITurbineClass(mCls)) return true;
-        if (tooltipLines(read(PAGINATED_TOOLTIPS_FIELD, def)).stream()
+        if (tooltipLines(Reflect.get(def, "paginatedTooltips")).stream()
                 .anyMatch(line -> tooltipArgs(line, TURBINE_EFFICIENCY_KEY) != null)) {
             return true;
         }
@@ -269,31 +225,23 @@ public final class CompatGregtechReflection {
 
     public static List<Object> getRecipeTypes(Object def) {
         List<Object> list = new ArrayList<>();
-        Object[] array = invokeMethodQuietly(GET_RECIPE_TYPES_METHOD, def, Object[].class);
-        if (array != null) Collections.addAll(list, array);
+        if (Reflect.call(def, "getRecipeTypes") instanceof Object[] array) Collections.addAll(list, array);
         if (list.isEmpty()) {
-            Object single = invokeMethodQuietly(GET_RECIPE_TYPE_METHOD, def, Object.class);
+            Object single = Reflect.call(def, "getRecipeType");
             if (single != null) list.add(single);
         }
         return list;
     }
 
     public static boolean isMultiblockDefinition(Object def) {
-        return (MULTIBLOCK_DEF_CLASS != null && MULTIBLOCK_DEF_CLASS.isInstance(def))
-                || Boolean.TRUE.equals(invokeMethodQuietly(IS_MULTIBLOCK_METHOD, def, Boolean.class));
+        return Reflect.is(MULTIBLOCK_DEF_CLASS, def) || Boolean.TRUE.equals(Reflect.call(def, "isMultiblock"));
     }
 
     public static List<Object> getRecipeModifiers(Object def) {
         List<Object> result = new ArrayList<>();
-        if (def == null) return result;
-        Object rawMod = invokeMethodQuietly(GET_RECIPE_MODIFIER_METHOD, def, Object.class);
-        if (rawMod == null) rawMod = invokeMethodQuietly(GET_RECIPE_MODIFIERS_METHOD, def, Object.class);
-        if (rawMod == null) {
-            Method m = findMethod(def.getClass(), "getRecipeModifier");
-            if (m == null) m = findMethod(def.getClass(), "getRecipeModifiers");
-            rawMod = invokeMethodQuietly(m, def, Object.class);
-        }
-        if (rawMod == null) rawMod = fieldValue(def, "recipeModifier");
+        Object rawMod = Reflect.call(def, "getRecipeModifier");
+        if (rawMod == null) rawMod = Reflect.call(def, "getRecipeModifiers");
+        if (rawMod == null) rawMod = Reflect.get(def, "recipeModifier");
         flattenRecipeModifiers(rawMod, result);
         return result;
     }
@@ -306,8 +254,8 @@ public final class CompatGregtechReflection {
             for (Object m : iterable) flattenRecipeModifiers(m, collector);
             return;
         }
-        Object inner = call(modifier, "modifiers");
-        if (inner == null || inner == modifier) inner = fieldValue(modifier, "modifiers");
+        Object inner = Reflect.call(modifier, "modifiers");
+        if (inner == null || inner == modifier) inner = Reflect.get(modifier, "modifiers");
         if (inner != null && inner != modifier) flattenRecipeModifiers(inner, collector);
         else collector.add(modifier);
     }
@@ -318,10 +266,10 @@ public final class CompatGregtechReflection {
         if (name != null) return name;
         String starTName = CompatStarTech.Reflection.getRecipeModifierName(modifier);
         if (starTName != null) return starTName;
-        Object id = call(modifier, "getId");
-        if (id == null) id = fieldValue(modifier, "id");
+        Object id = Reflect.call(modifier, "getId");
+        if (id == null) id = Reflect.get(modifier, "id");
         if (id != null) return id.toString().toUpperCase(Locale.ROOT);
-        Object delegate = fieldValue(modifier, "delegate");
+        Object delegate = Reflect.get(modifier, "delegate");
         return delegate != null && delegate != modifier ? getRecipeModifierName(delegate) : null;
     }
 
@@ -354,113 +302,28 @@ public final class CompatGregtechReflection {
     }
 
     public static int getDefaultParallel(Object def) {
-        if (def == null) return 1;
         for (String mName : new String[]{"getParallelAmount", "getSteamParallel", "getBaseParallel", "getParallels", "getParallelCount", "getDefaultParallel"}) {
-            if (call(def, mName) instanceof Number num && num.intValue() > 1) return num.intValue();
+            if (Reflect.call(def, mName) instanceof Number num && num.intValue() > 1) return num.intValue();
         }
         return 1;
     }
 
     public static double getSteamDrainRate(Object def) {
-        if (def == null) return 64.0;
         for (String mName : new String[]{"getSteamDrainRate", "getSteamDrain", "getSteamConsumption", "getSteamPerTick", "getSteamRate", "getBaseSteamRate", "getConversionRate"}) {
-            if (call(def, mName) instanceof Number num && num.doubleValue() > 0) return num.doubleValue();
+            if (Reflect.call(def, mName) instanceof Number num && num.doubleValue() > 0) return num.doubleValue();
         }
         return 64.0;
     }
 
     public static Object getBlockMachineDefinition(net.minecraft.world.level.block.Block block) {
-        if (block == null) return null;
-        try {
-            return block.getClass().getMethod("getDefinition").invoke(block);
-        } catch (Throwable e) {
-            return null;
-        }
+        return Reflect.call(block, "getDefinition");
     }
 
     private static boolean isSub(Class<?> base, Class<?> cls) {
         return base != null && cls != null && base.isAssignableFrom(cls);
     }
 
-    private static Class<?> loadClass(String className) {
-        try {
-            return Class.forName(className);
-        } catch (Throwable e) {
-            return null;
-        }
-    }
-
-    private static Class<?> firstClass(String... names) {
-        for (String n : names) {
-            Class<?> c = loadClass(n);
-            if (c != null) return c;
-        }
-        return null;
-    }
-
-    private static List<Class<?>> loadClasses(String... names) {
-        return Arrays.stream(names).map(CompatGregtechReflection::loadClass).filter(Objects::nonNull).toList();
-    }
-
-    private static Method findMethod(Class<?> targetClass, String methodName) {
-        if (targetClass == null) return null;
-        String key = targetClass.getName() + "#" + methodName;
-        Method cached = METHOD_CACHE.get(key);
-        if (cached != null) return cached;
-        for (Class<?> c = targetClass; c != null && c != Object.class; c = c.getSuperclass()) {
-            try {
-                Method m = c.getDeclaredMethod(methodName);
-                m.setAccessible(true);
-                METHOD_CACHE.put(key, m);
-                return m;
-            } catch (NoSuchMethodException ignored) {
-            } catch (Throwable e) {
-                break;
-            }
-        }
-        return null;
-    }
-
     public static Field findField(Class<?> targetClass, String fieldName) {
-        if (targetClass == null || fieldName == null) return null;
-        for (Class<?> c = targetClass; c != null && c != Object.class; c = c.getSuperclass()) {
-            try {
-                Field f = c.getDeclaredField(fieldName);
-                f.setAccessible(true);
-                return f;
-            } catch (NoSuchFieldException ignored) {}
-        }
-        return null;
-    }
-
-    /** Calls a no-argument method found by name on the object or its superclasses; null if missing or failing. */
-    private static Object call(Object target, String methodName) {
-        return invokeMethodQuietly(findMethod(target.getClass(), methodName), target, Object.class);
-    }
-
-    private static Object fieldValue(Object target, String fieldName) {
-        try {
-            return read(findField(target.getClass(), fieldName), target);
-        } catch (Throwable e) {
-            return null;
-        }
-    }
-
-    private static Object read(Field field, Object target) {
-        try {
-            return field == null ? null : field.get(target);
-        } catch (Throwable e) {
-            return null;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> T invokeMethodQuietly(Method method, Object target, Class<T> returnType) {
-        if (method == null || target == null) return null;
-        try {
-            Object result = method.invoke(target);
-            if (returnType.isInstance(result)) return (T) result;
-        } catch (Throwable ignored) {}
-        return null;
+        return Reflect.field(targetClass, fieldName);
     }
 }

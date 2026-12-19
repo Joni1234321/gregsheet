@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
 import com.gtceu.calcboard.ClientSearch.ParsedQuery;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import dev.emi.emi.api.*;
 import dev.emi.emi.api.recipe.*;
 import dev.emi.emi.api.recipe.handler.*;
@@ -703,13 +704,11 @@ public class ViewerEmi implements EmiPlugin {
             for (int i = 0; i < 3; i++) {
                 Object next = null;
                 for (String mName : new String[]{"getRecipe", "value", "recipe"}) {
-                    try {
-                        Object res = cur.getClass().getMethod(mName).invoke(cur);
-                        if (res != null && res != cur) {
-                            next = res;
-                            break;
-                        }
-                    } catch (Throwable ignored) {}
+                    Object res = Reflect.call(cur, mName);
+                    if (res != null && res != cur) {
+                        next = res;
+                        break;
+                    }
                 }
                 if (next == null) break;
                 cur = next;
@@ -755,74 +754,42 @@ public class ViewerEmi implements EmiPlugin {
                 if (!list.isEmpty()) return list;
             }
 
-            if (!isInput) {
-                // Create: getRollableResults() gives ProcessingOutputs with a stack and a chance.
-                try {
-                    if (backing.getClass().getMethod("getRollableResults").invoke(backing) instanceof List<?> rollables) {
-                        for (Object po : rollables) {
-                            try {
-                                Object stackObj = po.getClass().getMethod("getStack").invoke(po);
-                                Object chanceObj = po.getClass().getMethod("getChance").invoke(po);
-                                if (stackObj instanceof ItemStack is && chanceObj instanceof Number n) {
-                                    ResourceLocation id = ForgeRegistries.ITEMS.getKey(is.getItem());
-                                    if (id != null) list.add(new SlotChance(id, Math.max(0.0, Math.min(1.0, n.doubleValue())), 0.0));
-                                }
-                            } catch (Throwable ignored) {}
-                        }
+            // Create: getRollableResults() gives ProcessingOutputs with a stack and a chance.
+            if (!isInput && Reflect.call(backing, "getRollableResults") instanceof List<?> rollables) {
+                for (Object po : rollables) {
+                    if (Reflect.call(po, "getStack") instanceof ItemStack is && Reflect.call(po, "getChance") instanceof Number n) {
+                        ResourceLocation id = ForgeRegistries.ITEMS.getKey(is.getItem());
+                        if (id != null) list.add(new SlotChance(id, Math.max(0.0, Math.min(1.0, n.doubleValue())), 0.0));
                     }
-                } catch (Throwable ignored) {}
+                }
                 if (!list.isEmpty()) return list;
             }
 
-            if (CoreUtil.ModCompat.isGTLoaded() && backing.getClass().getName().contains("GTRecipe")) {
-                // GregTech recipe that the handler did not recognise: read its content map by reflection.
-                try {
-                    Field slotsField = field(backing, key);
-                    if (slotsField != null && slotsField.get(backing) instanceof Map<?, ?> slotMap) {
-                        for (Object listObj : slotMap.values()) {
-                            if (!(listObj instanceof List<?> contentList)) continue;
-                            for (Object content : contentList) {
-                                if (content == null) continue;
-                                double chance = readNumber(content, "chance", 1.0);
-                                if (chance > 1.0) chance /= 10000.0;
-                                double boost = readNumber(content, "tierChanceBoost", 0.0);
-                                if (Math.abs(boost) > 1.0) boost /= 10000.0;
-                                ResourceLocation resId = contentResourceId(content);
-                                if (resId != null) list.add(new SlotChance(resId, Math.max(0.0, Math.min(1.0, chance)), boost));
-                            }
-                        }
+            // GregTech recipe that the handler did not recognise: read its content map by reflection.
+            if (CoreUtil.ModCompat.isGTLoaded() && backing.getClass().getName().contains("GTRecipe")
+                    && Reflect.get(backing, key) instanceof Map<?, ?> slotMap) {
+                for (Object listObj : slotMap.values()) {
+                    if (!(listObj instanceof List<?> contentList)) continue;
+                    for (Object content : contentList) {
+                        if (content == null) continue;
+                        double chance = readNumber(content, "chance", 1.0);
+                        if (chance > 1.0) chance /= 10000.0;
+                        double boost = readNumber(content, "tierChanceBoost", 0.0);
+                        if (Math.abs(boost) > 1.0) boost /= 10000.0;
+                        ResourceLocation resId = contentResourceId(content);
+                        if (resId != null) list.add(new SlotChance(resId, Math.max(0.0, Math.min(1.0, chance)), boost));
                     }
-                } catch (Throwable ignored) {}
+                }
             }
             return list;
         }
 
-        private static Field field(Object obj, String name) {
-            try {
-                return obj.getClass().getField(name);
-            } catch (Throwable ignored) {
-                try {
-                    Field f = obj.getClass().getDeclaredField(name);
-                    f.setAccessible(true);
-                    return f;
-                } catch (Throwable ignored2) {
-                    return null;
-                }
-            }
-        }
-
-        /** Public field {@code name} if it exists, else {@code name()} or {@code getName()}. */
+        /** Field {@code name}, else {@code name()} or {@code getName()}, when it is a number. */
         private static double readNumber(Object obj, String name, double fallback) {
-            try {
-                return obj.getClass().getField(name).get(obj) instanceof Number n ? n.doubleValue() : fallback;
-            } catch (Throwable ignored) {}
-            String getter = "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
-            for (String mName : new String[]{name, getter}) {
-                try {
-                    if (obj.getClass().getMethod(mName).invoke(obj) instanceof Number n) return n.doubleValue();
-                } catch (Throwable ignored) {}
-            }
-            return fallback;
+            Object v = Reflect.get(obj, name);
+            if (!(v instanceof Number)) v = Reflect.call(obj, name);
+            if (!(v instanceof Number)) v = Reflect.call(obj, "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1));
+            return v instanceof Number n ? n.doubleValue() : fallback;
         }
 
         /** Digs through content wrappers (up to five levels) for the item or fluid ID. */
@@ -853,29 +820,20 @@ public class ViewerEmi implements EmiPlugin {
             }
             if (inner instanceof Fluid fl) return ForgeRegistries.FLUIDS.getKey(fl);
             if (inner instanceof ItemStack[] arr && arr.length > 0 && !arr[0].isEmpty()) return ForgeRegistries.ITEMS.getKey(arr[0].getItem());
-            if (inner.getClass().getName().contains("FluidStack")) {
-                try {
-                    if (inner.getClass().getMethod("getFluid").invoke(inner) instanceof Fluid fl) return ForgeRegistries.FLUIDS.getKey(fl);
-                } catch (Throwable ignored) {}
+            if (inner.getClass().getName().contains("FluidStack") && Reflect.call(inner, "getFluid") instanceof Fluid fl) {
+                return ForgeRegistries.FLUIDS.getKey(fl);
             }
             return null;
         }
 
         private static Object probe(Object inner) {
             for (String mName : new String[]{"content", "getContent", "getInner", "getStack", "getItems", "getMatchingStacks", "getItemStack", "getFluid", "getRawFluid", "getIngredient", "inner"}) {
-                try {
-                    Object next = inner.getClass().getMethod(mName).invoke(inner);
-                    if (next != null && next != inner) return next;
-                } catch (Throwable ignored) {}
+                Object next = Reflect.call(inner, mName);
+                if (next != null && next != inner) return next;
             }
             for (String fName : new String[]{"content", "inner", "stack", "itemStack", "ingredient", "fluid"}) {
-                try {
-                    Field f = field(inner, fName);
-                    if (f != null) {
-                        Object next = f.get(inner);
-                        if (next != null && next != inner) return next;
-                    }
-                } catch (Throwable ignored) {}
+                Object next = Reflect.get(inner, fName);
+                if (next != null && next != inner) return next;
             }
             return null;
         }

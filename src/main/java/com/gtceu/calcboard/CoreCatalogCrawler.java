@@ -9,23 +9,12 @@ import net.minecraft.world.item.crafting.*;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.function.*;
 
 public class CoreCatalogCrawler {
-
-    /** GTRegistries.RECIPE_TYPES, found by reflection because GregTech is optional. */
-    private static final Field RECIPE_TYPES_FIELD;
-
-    static {
-        Field rtField = null;
-        try {
-            rtField = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries", false, CoreCatalogCrawler.class.getClassLoader())
-                    .getField("RECIPE_TYPES");
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
-        RECIPE_TYPES_FIELD = rtField;
-    }
 
     public static volatile CoreCatalog.LevelRecipes levelRecipeProvider = new CoreCatalog.LevelRecipes() {
         @Override
@@ -95,32 +84,17 @@ public class CoreCatalogCrawler {
     }
 
     private static void scanGTOutputs(Consumer<ItemStack> collector) {
-        if (!CoreUtil.ModCompat.isGTLoaded() || RECIPE_TYPES_FIELD == null) return;
-        try {
-            if (!(RECIPE_TYPES_FIELD.get(null) instanceof Iterable<?> recipeTypes)) return;
-            List<ItemStack> outputs = new ArrayList<>();
-            for (Object rt : recipeTypes) {
-                if (rt == null) continue;
-                callThen(rt, "getRecipes", recipes -> {
-                    if (!(recipes instanceof Collection<?> col)) return;
-                    for (Object r : col) {
-                        outputs.clear();
-                        extractRecipeOutputs(r, outputs);
-                        outputs.forEach(collector);
-                    }
-                });
+        if (!CoreUtil.ModCompat.isGTLoaded()
+                || !(Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "RECIPE_TYPES") instanceof Iterable<?> recipeTypes)) return;
+        List<ItemStack> outputs = new ArrayList<>();
+        for (Object rt : recipeTypes) {
+            if (!(Reflect.call(rt, "getRecipes") instanceof Collection<?> col)) continue;
+            for (Object r : col) {
+                outputs.clear();
+                extractRecipeOutputs(r, outputs);
+                outputs.forEach(collector);
             }
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
-    }
-
-    /** Calls a public no-argument method and hands a non-null result on. Reflection and missing-class errors are ignored. */
-    private static void callThen(Object obj, String methodName, Consumer<Object> use) {
-        try {
-            Method m = obj.getClass().getMethod(methodName);
-            m.setAccessible(true);
-            Object res = m.invoke(obj);
-            if (res != null) use.accept(res);
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
+        }
     }
 
     public static void extractRecipeOutputs(Object recipe, List<ItemStack> outputStacks) {
@@ -129,25 +103,15 @@ public class CoreCatalogCrawler {
             if (bridge.extractRecipeOutputs(recipe, outputStacks)) return;
         }
         if (recipe.getClass().getName().contains("GTRecipe")) {
-            try {
-                Field outputsField = recipe.getClass().getField("outputs");
-                outputsField.setAccessible(true);
-                Object outs = outputsField.get(recipe);
-                if (outs != null) {
-                    extractItemStacks(outs, outputStacks);
-                    return;
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            callThen(recipe, "outputs", outs -> extractItemStacks(outs, outputStacks));
+            Object outs = Reflect.get(recipe, "outputs");
+            extractItemStacks(outs != null ? outs : Reflect.call(recipe, "outputs"), outputStacks);
         } else if (recipe instanceof Recipe<?> r) {
             ItemStack res = levelRecipeProvider.getRecipeResultItem(r);
             if (res == null || res.isEmpty()) res = r.getResultItem(RegistryAccess.EMPTY);
             if (res != null && !res.isEmpty()) outputStacks.add(res);
         } else {
-            callThen(recipe, "getOutputs", outs -> extractItemStacks(outs, outputStacks));
-            callThen(recipe, "getResultItem", res -> {
-                if (res instanceof ItemStack is && !is.isEmpty()) outputStacks.add(is);
-            });
+            extractItemStacks(Reflect.call(recipe, "getOutputs"), outputStacks);
+            if (Reflect.call(recipe, "getResultItem") instanceof ItemStack is && !is.isEmpty()) outputStacks.add(is);
         }
     }
 
@@ -232,31 +196,19 @@ public class CoreCatalogCrawler {
         } else {
             String clName = obj.getClass().getName();
             if (clName.contains("SizedIngredient")) {
-                invokeAndExtract(obj, "getInner", outputStacks);
-                invokeAndExtract(obj, "getItems", outputStacks);
+                extractUnlessSelf(obj, Reflect.call(obj, "getInner"), outputStacks);
+                extractUnlessSelf(obj, Reflect.call(obj, "getItems"), outputStacks);
             } else if (clName.contains("Content")) {
-                invokeAndExtract(obj, "getContent", outputStacks);
+                extractUnlessSelf(obj, Reflect.call(obj, "getContent"), outputStacks);
             } else {
                 for (Field f : obj.getClass().getFields()) {
-                    if (!STACK_FIELDS.contains(f.getName())) continue;
-                    try {
-                        extractUnlessSelf(obj, f.get(obj), outputStacks);
-                    } catch (ReflectiveOperationException ignored) {}
+                    if (STACK_FIELDS.contains(f.getName())) extractUnlessSelf(obj, Reflect.get(obj, f.getName()), outputStacks);
                 }
                 for (Method m : obj.getClass().getMethods()) {
-                    if (m.getParameterCount() != 0 || !STACK_METHODS.contains(m.getName())) continue;
-                    try {
-                        extractUnlessSelf(obj, m.invoke(obj), outputStacks);
-                    } catch (ReflectiveOperationException ignored) {}
+                    if (m.getParameterCount() == 0 && STACK_METHODS.contains(m.getName())) extractUnlessSelf(obj, Reflect.call(obj, m.getName()), outputStacks);
                 }
             }
         }
-    }
-
-    private static void invokeAndExtract(Object obj, String methodName, List<ItemStack> outputStacks) {
-        try {
-            extractUnlessSelf(obj, obj.getClass().getMethod(methodName).invoke(obj), outputStacks);
-        } catch (ReflectiveOperationException ignored) {}
     }
 
     private static void extractUnlessSelf(Object obj, Object value, List<ItemStack> outputStacks) {

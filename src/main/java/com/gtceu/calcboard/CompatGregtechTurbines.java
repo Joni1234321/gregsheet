@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
-import java.lang.reflect.*;
+import com.gtceu.calcboard.CoreUtil.Reflect;
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.*;
@@ -318,44 +319,15 @@ public final class CompatGregtechTurbines {
 
         private static final Map<String, RotorStats> STATS_CACHE = new ConcurrentHashMap<>();
 
-        private static final Class<?> MATERIAL_CLS = cls("com.gregtechceu.gtceu.api.data.chemical.material.Material");
-        private static final Class<?> PROPERTY_KEY_CLS = cls("com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey");
-        private static final Class<?> BEHAVIOUR_CLS = cls("com.gregtechceu.gtceu.common.item.TurbineRotorBehaviour");
-        private static final Method GET_BEHAVIOUR = method(BEHAVIOUR_CLS, "getBehaviour", ItemStack.class);
-        private static final Method GET_EFFICIENCY = method(BEHAVIOUR_CLS, "getRotorEfficiency", ItemStack.class);
-        private static final Method GET_POWER = method(BEHAVIOUR_CLS, "getRotorPower", ItemStack.class);
-        private static final Method GET_DURABILITY = method(BEHAVIOUR_CLS, "getPartMaxDurability", ItemStack.class);
-        private static final Method SET_PART_MATERIAL = method(BEHAVIOUR_CLS, "setPartMaterial", ItemStack.class, MATERIAL_CLS);
-        private static final Field MATERIALS_REGISTRY = field(cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "MATERIALS");
-        private static final Field ROTOR_KEY = field(PROPERTY_KEY_CLS, "ROTOR");
-        private static final Method HAS_PROPERTY = method(MATERIAL_CLS, "hasProperty", PROPERTY_KEY_CLS);
-        private static final Method GET_PROPERTY = method(MATERIAL_CLS, "getProperty", PROPERTY_KEY_CLS);
-        private static final Method GET_NAME = method(MATERIAL_CLS, "getName");
-        private static final Method GET_LOCALIZED_NAME = method(MATERIAL_CLS, "getLocalizedName");
+        private static final Class<?> MATERIAL_CLS = Reflect.cls("com.gregtechceu.gtceu.api.data.chemical.material.Material");
+        private static final Class<?> BEHAVIOUR_CLS = Reflect.cls("com.gregtechceu.gtceu.common.item.TurbineRotorBehaviour");
 
-        private static Class<?> cls(String name) {
-            try {
-                return Class.forName(name, false, Rotors.class.getClassLoader());
-            } catch (ReflectiveOperationException | LinkageError e) {
-                return null;
-            }
+        private static Object rotorKey() {
+            return Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey"), "ROTOR");
         }
 
-        private static Method method(Class<?> owner, String name, Class<?>... params) {
-            if (owner == null || Arrays.asList(params).contains(null)) return null;
-            try {
-                return owner.getMethod(name, params);
-            } catch (ReflectiveOperationException | LinkageError e) {
-                return null;
-            }
-        }
-
-        private static Field field(Class<?> owner, String name) {
-            try {
-                return owner == null ? null : owner.getField(name);
-            } catch (ReflectiveOperationException | LinkageError e) {
-                return null;
-            }
+        private static Object materialRegistry() {
+            return Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "MATERIALS");
         }
 
         public record RotorStats(int efficiency, int power, double durability) {
@@ -393,18 +365,13 @@ public final class CompatGregtechTurbines {
 
         /** Stats GregTech's rotor behaviour reports for the stack. Without powerRequired a missing power counts as 100. */
         private static RotorStats behaviourStats(ItemStack stack, boolean powerRequired) {
-            if (GET_BEHAVIOUR == null || GET_EFFICIENCY == null || GET_POWER == null || GET_DURABILITY == null) return null;
-            try {
-                Object behaviour = GET_BEHAVIOUR.invoke(null, stack);
-                if (behaviour == null) return null;
-                int eff = GET_EFFICIENCY.invoke(behaviour, stack) instanceof Number n && n.intValue() > 0 ? n.intValue() : 0;
-                int power = GET_POWER.invoke(behaviour, stack) instanceof Number n && n.intValue() > 0 ? n.intValue() : 0;
-                double dur = GET_DURABILITY.invoke(behaviour, stack) instanceof Number n && n.doubleValue() > 0 ? n.doubleValue() : 1600.0;
-                if (eff <= 0 || (powerRequired && power <= 0)) return null;
-                return new RotorStats(eff, power > 0 ? power : 100, dur);
-            } catch (ReflectiveOperationException ignored) {
-                return null;
-            }
+            Object behaviour = Reflect.callStatic(BEHAVIOUR_CLS, "getBehaviour", stack);
+            if (behaviour == null) return null;
+            int eff = Reflect.call(behaviour, "getRotorEfficiency", stack) instanceof Number n && n.intValue() > 0 ? n.intValue() : 0;
+            int power = Reflect.call(behaviour, "getRotorPower", stack) instanceof Number n && n.intValue() > 0 ? n.intValue() : 0;
+            double dur = Reflect.call(behaviour, "getPartMaxDurability", stack) instanceof Number n && n.doubleValue() > 0 ? n.doubleValue() : 1600.0;
+            if (eff <= 0 || (powerRequired && power <= 0)) return null;
+            return new RotorStats(eff, power > 0 ? power : 100, dur);
         }
 
         private static RotorStats computeRotorStats(String matName) {
@@ -420,49 +387,34 @@ public final class CompatGregtechTurbines {
 
         /** Finds the material through any one-argument lookup method of GregTech's material registry. */
         private static RotorStats queryFromMaterialRegistry(String matName) {
-            if (MATERIALS_REGISTRY == null || PROPERTY_KEY_CLS == null || ROTOR_KEY == null) return null;
-            try {
-                Object rotorKey = ROTOR_KEY.get(null);
-                Object registry = MATERIALS_REGISTRY.get(null);
-                if (registry == null) return null;
-                for (Method m : registry.getClass().getMethods()) {
-                    Class<?>[] p = m.getParameterTypes();
-                    if (p.length != 1 || (p[0] != ResourceLocation.class && p[0] != String.class)) continue;
-                    try {
-                        Object param = p[0] == String.class ? matName : ResourceLocation.tryParse(matName.contains(":") ? matName : "gtceu:" + matName);
-                        m.setAccessible(true);
-                        Object mat = m.invoke(registry, param);
-                        if (mat == null) continue;
-                        Method getProp = GET_PROPERTY != null ? GET_PROPERTY : mat.getClass().getMethod("getProperty", PROPERTY_KEY_CLS);
-                        getProp.setAccessible(true);
-                        Object prop = getProp.invoke(mat, rotorKey);
-                        RotorStats stats = prop != null ? propertyStats(prop) : null;
-                        if (stats != null) return stats;
-                    } catch (ReflectiveOperationException | LinkageError ignored) {}
+            Object rotorKey = rotorKey();
+            Object registry = materialRegistry();
+            if (rotorKey == null || registry == null) return null;
+            for (Method m : registry.getClass().getMethods()) {
+                Class<?>[] p = m.getParameterTypes();
+                if (p.length != 1 || (p[0] != ResourceLocation.class && p[0] != String.class)) continue;
+                Object mat;
+                try {
+                    Object param = p[0] == String.class ? matName : ResourceLocation.tryParse(matName.contains(":") ? matName : "gtceu:" + matName);
+                    m.setAccessible(true);
+                    mat = m.invoke(registry, param);
+                } catch (ReflectiveOperationException | LinkageError ignored) {
+                    continue;
                 }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
+                RotorStats stats = propertyStats(Reflect.call(mat, "getProperty", rotorKey));
+                if (stats != null) return stats;
+            }
             return null;
         }
 
         /** Reads a GregTech RotorProperty; efficiency and power may be fractions or percents. */
         private static RotorStats propertyStats(Object prop) {
-            if (prop == null) return null;
-            try {
-                double ev = invokeNumber(prop, "getEfficiency");
-                double pv = invokeNumber(prop, "getPower");
-                double dv = invokeNumber(prop, "getDurability");
-                int eff = ev <= 10.0 ? (int) Math.round(ev * 100.0) : ev <= 1000.0 ? (int) Math.round(ev) : (int) Math.round(ev / 100.0);
-                int power = pv <= 10.0 ? (int) Math.round(pv * 100.0) : (int) Math.round(pv);
-                return new RotorStats(eff > 0 ? eff : 100, power > 0 ? power : 100, dv > 0 ? dv : 1600.0);
-            } catch (ReflectiveOperationException | LinkageError ignored) {
-                return null;
-            }
-        }
-
-        private static double invokeNumber(Object target, String name) throws ReflectiveOperationException {
-            Method m = target.getClass().getMethod(name);
-            m.setAccessible(true);
-            return ((Number) m.invoke(target)).doubleValue();
+            if (!(Reflect.call(prop, "getEfficiency") instanceof Number e) || !(Reflect.call(prop, "getPower") instanceof Number p)
+                    || !(Reflect.call(prop, "getDurability") instanceof Number d)) return null;
+            double ev = e.doubleValue(), pv = p.doubleValue(), dv = d.doubleValue();
+            int eff = ev <= 10.0 ? (int) Math.round(ev * 100.0) : ev <= 1000.0 ? (int) Math.round(ev) : (int) Math.round(ev / 100.0);
+            int power = pv <= 10.0 ? (int) Math.round(pv * 100.0) : (int) Math.round(pv);
+            return new RotorStats(eff > 0 ? eff : 100, power > 0 ? power : 100, dv > 0 ? dv : 1600.0);
         }
 
         public static CompatGregtechAddons.Rotor parseTurbineRotor(ItemStack stack, ResourceLocation id) {
@@ -502,62 +454,46 @@ public final class CompatGregtechTurbines {
         }
 
         private static void discoverRotorsFromMaterials(List<CoreCatalogAddon> list) {
-            if (ROTOR_KEY == null || HAS_PROPERTY == null || GET_NAME == null) return;
-            try {
-                Item rotorItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("gtceu:turbine_rotor"));
-                Object rotorKey = ROTOR_KEY.get(null);
-                Set<Object> materials = new LinkedHashSet<>();
-                Object registry = MATERIALS_REGISTRY != null && MATERIAL_CLS != null ? MATERIALS_REGISTRY.get(null) : null;
-                Iterable<?> all = registry != null ? CoreCatalogMultiblocks.getRegistryIterable(registry) : null;
-                if (all != null) {
-                    for (Object mat : all) if (MATERIAL_CLS.isInstance(mat)) materials.add(mat);
-                }
-                String pattern = Component.translatable("item.gtceu.turbine_rotor").getString();
-                if (pattern.isEmpty() || pattern.contains("item.")) pattern = "%s Turbine Rotor";
-                else if (!pattern.contains("%s")) pattern = "%s " + pattern;
-                for (Object mat : materials) addMaterialRotor(mat, rotorItem, rotorKey, pattern, list);
-            } catch (ReflectiveOperationException ignored) {}
+            Object rotorKey = rotorKey();
+            if (rotorKey == null) return;
+            Item rotorItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("gtceu:turbine_rotor"));
+            Set<Object> materials = new LinkedHashSet<>();
+            Iterable<?> all = CoreCatalogMultiblocks.getRegistryIterable(materialRegistry());
+            if (all != null) {
+                for (Object mat : all) if (Reflect.is(MATERIAL_CLS, mat)) materials.add(mat);
+            }
+            String pattern = Component.translatable("item.gtceu.turbine_rotor").getString();
+            if (pattern.isEmpty() || pattern.contains("item.")) pattern = "%s Turbine Rotor";
+            else if (!pattern.contains("%s")) pattern = "%s " + pattern;
+            for (Object mat : materials) addMaterialRotor(mat, rotorItem, rotorKey, pattern, list);
         }
 
         private static void addMaterialRotor(Object mat, Item rotorItem, Object rotorKey, String pattern, List<CoreCatalogAddon> list) {
-            try {
-                Boolean hasRotor = (Boolean) HAS_PROPERTY.invoke(mat, rotorKey);
-                Object prop = GET_PROPERTY != null ? GET_PROPERTY.invoke(mat, rotorKey) : null;
-                if (!Boolean.TRUE.equals(hasRotor) && prop == null) return;
-                String matName = (String) GET_NAME.invoke(mat);
-                if (matName == null || matName.isEmpty()) return;
-                String clean = matName.contains(":") ? matName.substring(matName.indexOf(':') + 1) : matName;
-                if (Stream.of("standard", "none", "dummy").anyMatch(clean::equalsIgnoreCase)) return;
+            Object hasRotor = Reflect.call(mat, "hasProperty", rotorKey);
+            Object prop = Reflect.call(mat, "getProperty", rotorKey);
+            if (!Boolean.TRUE.equals(hasRotor) && prop == null) return;
+            if (!(Reflect.call(mat, "getName") instanceof String matName) || matName.isEmpty()) return;
+            String clean = matName.contains(":") ? matName.substring(matName.indexOf(':') + 1) : matName;
+            if (Stream.of("standard", "none", "dummy").anyMatch(clean::equalsIgnoreCase)) return;
 
-                ItemStack stack = rotorStack(rotorItem, mat, matName);
-                RotorStats stats = stack.isEmpty() ? null : behaviourStats(stack, true);
-                if (stats == null) stats = propertyStats(prop);
-                if (stats == null || stats.efficiency() <= 0) return;
+            ItemStack stack = rotorStack(rotorItem, mat, matName);
+            RotorStats stats = stack.isEmpty() ? null : behaviourStats(stack, true);
+            if (stats == null) stats = propertyStats(prop);
+            if (stats == null || stats.efficiency() <= 0) return;
 
-                String matDisplay = formatMatName(clean);
-                if (GET_LOCALIZED_NAME != null) {
-                    try {
-                        if (GET_LOCALIZED_NAME.invoke(mat) instanceof Component c) matDisplay = c.getString();
-                    } catch (ReflectiveOperationException ignored) {}
-                }
-                String desc = Component.translatable("gui.gtcalcboard.addon.turbine_efficiency_desc", String.valueOf(stats.efficiency())).getString();
-                CompatGregtechAddons.Rotor rotor = new CompatGregtechAddons.Rotor("gtceu:rotor_" + clean, String.format(pattern, matDisplay), desc,
-                        ResourceLocation.tryParse("gtceu:turbine_rotor"), stats.efficiency(), stats.power(), stats.durability());
-                if (!stack.isEmpty()) rotor.setItemStackSample(stack);
-                rotor.discoverySource = "GTCEu Material Rotor Registry [" + clean + "]";
-                if (list.stream().noneMatch(a -> a.id.equals(rotor.id) || a.getName().equalsIgnoreCase(rotor.getName()))) list.add(rotor);
-            } catch (ReflectiveOperationException ignored) {}
+            String matDisplay = Reflect.call(mat, "getLocalizedName") instanceof Component c ? c.getString() : formatMatName(clean);
+            String desc = Component.translatable("gui.gtcalcboard.addon.turbine_efficiency_desc", String.valueOf(stats.efficiency())).getString();
+            CompatGregtechAddons.Rotor rotor = new CompatGregtechAddons.Rotor("gtceu:rotor_" + clean, String.format(pattern, matDisplay), desc,
+                    ResourceLocation.tryParse("gtceu:turbine_rotor"), stats.efficiency(), stats.power(), stats.durability());
+            if (!stack.isEmpty()) rotor.setItemStackSample(stack);
+            rotor.discoverySource = "GTCEu Material Rotor Registry [" + clean + "]";
+            if (list.stream().noneMatch(a -> a.id.equals(rotor.id) || a.getName().equalsIgnoreCase(rotor.getName()))) list.add(rotor);
         }
 
         private static ItemStack rotorStack(Item rotorItem, Object mat, String matName) {
             if (rotorItem == null) return ItemStack.EMPTY;
             ItemStack stack = new ItemStack(rotorItem);
-            if (GET_BEHAVIOUR != null && SET_PART_MATERIAL != null) {
-                try {
-                    Object behaviour = GET_BEHAVIOUR.invoke(null, stack);
-                    if (behaviour != null) SET_PART_MATERIAL.invoke(behaviour, stack, mat);
-                } catch (ReflectiveOperationException ignored) {}
-            }
+            Reflect.call(Reflect.callStatic(BEHAVIOUR_CLS, "getBehaviour", stack), "setPartMaterial", stack, mat);
             if (materialOf(stack) == null) tagMaterial(stack, matName);
             return stack;
         }

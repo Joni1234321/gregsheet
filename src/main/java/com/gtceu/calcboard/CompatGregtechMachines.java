@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -944,35 +945,27 @@ public final class CompatGregtechMachines {
 
         public static void enrichCapabilities(CoreCatalogCapabilities matrix, Object emiRecipeManager) {
             if (!CoreUtil.ModCompat.isGTLoaded()) return;
-            try {
-                Object machinesRegistry = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries").getField("MACHINES").get(null);
-                Iterable<?> iterable = CoreCatalogMultiblocks.getRegistryIterable(machinesRegistry);
-                if (iterable == null) return;
-                for (Object def : iterable) {
-                    if (def == null) continue;
-                    try {
-                        ResourceLocation mId = (ResourceLocation) def.getClass().getMethod("getId").invoke(def);
-                        if (mId == null) continue;
-                        for (Object rt : extractRecipeTypes(def)) registerMachineRecipeType(mId, def, rt, matrix);
-                    } catch (Throwable ignored) {}
-                }
-            } catch (Throwable ignored) {}
+            Object machinesRegistry = Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "MACHINES");
+            Iterable<?> iterable = CoreCatalogMultiblocks.getRegistryIterable(machinesRegistry);
+            if (iterable == null) return;
+            for (Object def : iterable) {
+                if (!(Reflect.call(def, "getId") instanceof ResourceLocation mId)) continue;
+                try {
+                    for (Object rt : extractRecipeTypes(def)) registerMachineRecipeType(mId, def, rt, matrix);
+                } catch (Throwable ignored) {}
+            }
         }
 
         private static List<Object> extractRecipeTypes(Object def) {
             List<Object> recipeTypesList = new ArrayList<>();
-            try {
-                Object rTypes = def.getClass().getMethod("getRecipeTypes").invoke(def);
-                Iterable<?> types = rTypes instanceof Object[] arr ? Arrays.asList(arr) : rTypes instanceof Iterable<?> it ? it : List.of();
-                for (Object rt : types) {
-                    if (rt != null) recipeTypesList.add(rt);
-                }
-            } catch (Throwable ignored) {}
+            Object rTypes = Reflect.call(def, "getRecipeTypes");
+            Iterable<?> types = rTypes instanceof Object[] arr ? Arrays.asList(arr) : rTypes instanceof Iterable<?> it ? it : List.of();
+            for (Object rt : types) {
+                if (rt != null) recipeTypesList.add(rt);
+            }
             if (recipeTypesList.isEmpty()) {
-                try {
-                    Object rt = def.getClass().getMethod("getRecipeType").invoke(def);
-                    if (rt != null) recipeTypesList.add(rt);
-                } catch (Throwable ignored) {}
+                Object rt = Reflect.call(def, "getRecipeType");
+                if (rt != null) recipeTypesList.add(rt);
             }
             return recipeTypesList;
         }
@@ -1029,18 +1022,10 @@ public final class CompatGregtechMachines {
             return null;
         }
 
-        private static boolean isInstanceOf(String className, Object o) {
-            try {
-                return Class.forName(className).isInstance(o);
-            } catch (Throwable e) {
-                return false;
-            }
-        }
-
         public static boolean isSteamDefinition(Object def, ResourceLocation id) {
             if (id != null && CoreCatalogMultiblocks.isSteamMultiblock(id)) return true;
-            if (def != null && (isInstanceOf("com.gregtechceu.gtceu.api.machine.SteamMachineDefinition", def)
-                    || isInstanceOf("com.gregtechceu.gtceu.api.machine.multiblock.SteamMultiblockMachineDefinition", def))) {
+            if (Reflect.is(Reflect.cls("com.gregtechceu.gtceu.api.machine.SteamMachineDefinition"), def)
+                    || Reflect.is(Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.SteamMultiblockMachineDefinition"), def)) {
                 return true;
             }
             if (id == null) return false;
@@ -1050,9 +1035,7 @@ public final class CompatGregtechMachines {
 
         private static boolean isHighPressureDefinition(Object def, ResourceLocation id) {
             if (CoreCatalogMultiblocks.isSteamMultiblock(id)) return true;
-            try {
-                if (def.getClass().getMethod("isHighPressure").invoke(def) instanceof Boolean b) return b;
-            } catch (Throwable ignored) {}
+            if (Reflect.call(def, "isHighPressure") instanceof Boolean b) return b;
             String path = id.getPath().toLowerCase(Locale.ROOT);
             if (path.startsWith("hp_steam_") || path.contains("_hp_") || path.contains("high_pressure") || path.startsWith("steam_")) return true;
             return !(path.startsWith("lp_steam_") || path.contains("_lp_") || path.contains("low_pressure"));

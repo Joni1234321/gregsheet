@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
-import java.lang.reflect.*;
+import com.gtceu.calcboard.CoreUtil.Reflect;
+import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
@@ -482,49 +483,19 @@ public class CoreCatalogMultiblocks {
 
     // ---- Reading GregTech machine definitions by reflection (GregTech and Star Technology are optional) ----
 
-    private static final Class<?> COIL_WORKABLE_CLS = findClass(
+    private static final Class<?> COIL_WORKABLE_CLS = Reflect.cls(
             "com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine",
             "com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine");
-    private static final Class<?> THREADING_CAPABLE_CLS = findClass("com.startechnology.start_core.machine.threading.StarTThreadingCapableMachine");
-    private static final Class<?> THREADING_MODIFIER_CLS = findClass("com.startechnology.start_core.recipe.modifier.ThreadingMachineRecipeModifier");
-    private static final Class<?> START_THREADING_MOD_CLS = findClass("com.startechnology.start_core.recipe.modifier.StartRecipeModifiers$Threading");
-    private static final Class<?> GT_MODIFIERS_CLS = findClass("com.gregtechceu.gtceu.api.recipe.modifier.GTRecipeModifiers");
-    private static final Field RECIPE_TYPES_FIELD;
-
-    static {
-        Field rtField = null;
-        try {
-            Class<?> gtRegs = findClass("com.gregtechceu.gtceu.api.registry.GTRegistries");
-            if (gtRegs != null) rtField = gtRegs.getField("RECIPE_TYPES");
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
-        RECIPE_TYPES_FIELD = rtField;
-    }
+    private static final Class<?> THREADING_CAPABLE_CLS = Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingCapableMachine");
+    private static final Class<?> THREADING_MODIFIER_CLS = Reflect.cls("com.startechnology.start_core.recipe.modifier.ThreadingMachineRecipeModifier");
+    private static final Class<?> START_THREADING_MOD_CLS = Reflect.cls("com.startechnology.start_core.recipe.modifier.StartRecipeModifiers$Threading");
+    private static final Class<?> GT_MODIFIERS_CLS = Reflect.cls("com.gregtechceu.gtceu.api.recipe.modifier.GTRecipeModifiers");
+    private static final Class<?> GT_REGISTRIES_CLS = Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries");
 
     // Last, so every static field above is set before the built-in machines are registered.
     static {
         CoreCatalog.Turbines.registerBaselineTurbines();
         registerBaselineSteamMultiblocks();
-    }
-
-    /** The first of these classes that exists, without loading it; null if none. */
-    private static Class<?> findClass(String... names) {
-        for (String name : names) {
-            try {
-                return Class.forName(name, false, CoreCatalogMultiblocks.class.getClassLoader());
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-        }
-        return null;
-    }
-
-    /** Calls a public no-argument method; null when it is missing or fails. */
-    private static Object call(Object obj, String methodName) {
-        try {
-            Method m = obj.getClass().getMethod(methodName);
-            m.setAccessible(true);
-            return m.invoke(obj);
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            return null;
-        }
     }
 
     /**
@@ -542,7 +513,7 @@ public class CoreCatalogMultiblocks {
         }
 
         Class<?> cls = def.getClass();
-        Class<?> mCls = call(def, "getMachineClass") instanceof Class<?> c ? c : null;
+        Class<?> mCls = Reflect.call(def, "getMachineClass") instanceof Class<?> c ? c : null;
         if (!isMultiblockDefinition(cls, def, mCls, id)) return false;
 
         registerMultiblock(id);
@@ -553,10 +524,8 @@ public class CoreCatalogMultiblocks {
         }
         if (!isTurbineMachine(id)) {
             var shape = CoreCatalogParts.Structures.getStructure(id);
-            boolean parallel = hasRecipeModifier(cls, def, "PARALLEL_HATCH") || (shape != null && shape.supportsAbility("PARALLEL_HATCH"));
-            boolean batch = hasRecipeModifier(cls, def, "BATCH_MODE");
-            if (parallel) registerParallelHatchController(id);
-            if (batch) registerBatchModeController(id);
+            if (hasRecipeModifier(def, "PARALLEL_HATCH") || (shape != null && shape.supportsAbility("PARALLEL_HATCH"))) registerParallelHatchController(id);
+            if (hasRecipeModifier(def, "BATCH_MODE")) registerBatchModeController(id);
         }
         var shape = CoreCatalogParts.Structures.getStructure(id);
         if (shape != null && (shape.supportsAbility("INPUT_LASER") || shape.supportsAbility("LASER_TARGET_HATCH") || shape.supportsAbility("LASER_SOURCE_HATCH"))) {
@@ -571,7 +540,7 @@ public class CoreCatalogMultiblocks {
 
     private static boolean isMultiblockDefinition(Class<?> cls, Object def, Class<?> mCls, ResourceLocation id) {
         if (cls.getSimpleName().toLowerCase(Locale.ROOT).contains("multiblock") || cls.getName().toLowerCase(Locale.ROOT).contains("multiblock")) return true;
-        if (call(def, "isMultiblock") instanceof Boolean b && b) return true;
+        if (Reflect.call(def, "isMultiblock") instanceof Boolean b && b) return true;
         if (mCls != null) {
             String mClsName = mCls.getName().toLowerCase(Locale.ROOT);
             if (mClsName.contains("multiblock") || mClsName.contains("controller")) return true;
@@ -580,15 +549,11 @@ public class CoreCatalogMultiblocks {
     }
 
     /** Looks for GTRecipeModifiers.{targetName} among the definition's recipe modifiers. */
-    private static boolean hasRecipeModifier(Class<?> cls, Object def, String targetName) {
-        for (Method m : cls.getMethods()) {
-            String name = m.getName();
-            if (m.getParameterCount() != 0 || !(name.equals("getRecipeModifiers") || name.equals("getRecipeModifier") || name.equals("recipeModifiers"))) continue;
-            try {
-                m.setAccessible(true);
-                Object modifiers = m.invoke(def);
-                if (modifiers != null && containsRecipeModifier(modifiers, targetName)) return true;
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
+    private static boolean hasRecipeModifier(Object def, String targetName) {
+        Object target = Reflect.getStatic(GT_MODIFIERS_CLS, targetName);
+        if (target == null) return false;
+        for (String name : new String[] {"getRecipeModifiers", "getRecipeModifier", "recipeModifiers"}) {
+            if (containsModifierObject(Reflect.call(def, name), target)) return true;
         }
         return false;
     }
@@ -601,7 +566,7 @@ public class CoreCatalogMultiblocks {
     }
 
     private static boolean hasThreadingModifier(Object def) {
-        Object modifiers = call(def, "getRecipeModifiers");
+        Object modifiers = Reflect.call(def, "getRecipeModifiers");
         if (modifiers == null) return false;
         if (modifiers instanceof Iterable<?> iterable) {
             for (Object item : iterable) {
@@ -652,24 +617,11 @@ public class CoreCatalogMultiblocks {
             ResourceLocation loc = net.minecraftforge.registries.ForgeRegistries.RECIPE_TYPES.getKey(rType);
             if (loc != null && !loc.getPath().equals("air")) return loc;
         }
-        try {
-            Field f = rt.getClass().getField("registryName");
-            f.setAccessible(true);
-            if (f.get(rt) instanceof ResourceLocation rl) return rl;
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
+        if (Reflect.get(rt, "registryName") instanceof ResourceLocation rl) return rl;
         for (String mName : new String[]{"getRegistryName", "getId"}) {
-            if (call(rt, mName) instanceof ResourceLocation rl) return rl;
+            if (Reflect.call(rt, mName) instanceof ResourceLocation rl) return rl;
         }
-        if (RECIPE_TYPES_FIELD != null) {
-            try {
-                Object recipeTypesReg = RECIPE_TYPES_FIELD.get(null);
-                if (recipeTypesReg != null) {
-                    Method mGetKey = recipeTypesReg.getClass().getMethod("getKey", Object.class);
-                    mGetKey.setAccessible(true);
-                    if (mGetKey.invoke(recipeTypesReg, rt) instanceof ResourceLocation rl) return rl;
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-        }
+        if (Reflect.call(Reflect.getStatic(GT_REGISTRIES_CLS, "RECIPE_TYPES"), "getKey", rt) instanceof ResourceLocation rl) return rl;
         String str = rt.toString();
         return str != null && str.contains(":") ? ResourceLocation.tryParse(str) : null;
     }
@@ -678,18 +630,7 @@ public class CoreCatalogMultiblocks {
     public static Iterable<?> getRegistryIterable(Object registry) {
         if (registry == null) return null;
         if (registry instanceof Iterable<?> iterable) return iterable;
-        return call(registry, "values") instanceof Iterable<?> iterable ? iterable : null;
-    }
-
-    private static boolean containsRecipeModifier(Object modifiersObj, String targetName) {
-        if (GT_MODIFIERS_CLS == null) return false;
-        try {
-            Field f = GT_MODIFIERS_CLS.getField(targetName);
-            f.setAccessible(true);
-            Object targetModifier = f.get(null);
-            if (targetModifier != null) return containsModifierObject(modifiersObj, targetModifier);
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
-        return false;
+        return Reflect.call(registry, "values") instanceof Iterable<?> iterable ? iterable : null;
     }
 
     /** Searches arrays, iterables and the fields of wrapper objects for the target modifier. */

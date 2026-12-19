@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
-import java.lang.reflect.*;
+import com.gtceu.calcboard.CoreUtil.Reflect;
+import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -113,41 +114,21 @@ public final class CompatGregtechHardware {
             for (Class<?> iface : obj.getClass().getInterfaces()) {
                 if (iface.getName().endsWith("ICoilType")) return obj;
             }
-            try {
-                if (obj.getClass().getMethod("getCoilTemperature").getParameterCount() == 0) return obj;
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            for (String mName : new String[] {"getCoilType", "coilType"}) {
-                try {
-                    Method m = obj.getClass().getMethod(mName);
-                    m.setAccessible(true);
-                    Object res = m.invoke(obj);
-                    if (res != null) return res;
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+            if (Reflect.method(obj.getClass(), "getCoilTemperature") != null) return obj;
+            for (String name : new String[] {"getCoilType", "coilType"}) {
+                Object res = Reflect.call(obj, name);
+                if (res != null) return res;
             }
-            for (Class<?> curr = obj.getClass(); curr != null && curr != Object.class; curr = curr.getSuperclass()) {
-                try {
-                    Field f = curr.getDeclaredField("coilType");
-                    f.setAccessible(true);
-                    Object res = f.get(obj);
-                    if (res != null) return res;
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
-            }
+            Object res = Reflect.get(obj, "coilType");
+            if (res != null) return res;
             return obj.getClass().getSimpleName().equals("CoilBlock") ? obj : null;
         }
 
-        /** The first of the named no-argument methods, or else public fields, that gives a number. */
-        private static int extractInt(Object target, String... methodNames) {
-            for (String mName : methodNames) {
-                try {
-                    Method m = target.getClass().getMethod(mName);
-                    m.setAccessible(true);
-                    if (m.invoke(target) instanceof Number n) return n.intValue();
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
-                try {
-                    Field f = target.getClass().getField(mName);
-                    f.setAccessible(true);
-                    if (f.get(target) instanceof Number n) return n.intValue();
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+        /** The first of the named no-argument methods, or else fields, that gives a number. */
+        private static int extractInt(Object target, String... names) {
+            for (String name : names) {
+                if (Reflect.call(target, name) instanceof Number n) return n.intValue();
+                if (Reflect.get(target, name) instanceof Number n) return n.intValue();
             }
             return 0;
         }
@@ -332,10 +313,10 @@ public final class CompatGregtechHardware {
             }
         }
 
-        private static final Class<?> COIL_WORKABLE_CLS;
-        private static final Field CONFIG_HOLDER_INSTANCE_FIELD;
-        private static final Field MACHINES_CONFIG_FIELD;
-        private static final Field LCR_COIL_BENEFITS_FIELD;
+        private static final Class<?> COIL_WORKABLE_CLS = Reflect.cls(
+                "com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine",
+                "com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine");
+        private static final Class<?> CONFIG_HOLDER_CLS = Reflect.cls("com.gregtechceu.gtceu.config.ConfigHolder");
         private static final Map<ResourceLocation, CoilMachineSpec> SPEC_CACHE = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, CoilMachineKind> KNOWN_COIL_MACHINE_KINDS = Map.of(
                 ResourceLocation.tryParse("gtceu:pyrolyse_oven"), CoilMachineKind.PYROLYSE_OVEN,
@@ -353,42 +334,11 @@ public final class CompatGregtechHardware {
                 ResourceLocation.tryParse("gtceu:extreme_chemical_reactor"),
                 ResourceLocation.tryParse("gtceu:industrial_chemical_reactor"));
 
-        static {
-            Class<?> cls = null;
-            try {
-                cls = Class.forName("com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine");
-            } catch (Throwable t) {
-                try {
-                    cls = Class.forName("com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine");
-                } catch (Throwable ignored) {}
-            }
-            COIL_WORKABLE_CLS = cls;
-
-            Field instanceField = null;
-            Field machinesField = null;
-            Field lcrField = null;
-            try {
-                Class<?> configHolderCls = Class.forName("com.gregtechceu.gtceu.config.ConfigHolder");
-                instanceField = configHolderCls.getField("INSTANCE");
-                machinesField = configHolderCls.getField("machines");
-                lcrField = Class.forName("com.gregtechceu.gtceu.config.ConfigHolder$MachineConfigs").getField("lcrCoilBenefits");
-            } catch (Throwable ignored) {}
-            CONFIG_HOLDER_INSTANCE_FIELD = instanceField;
-            MACHINES_CONFIG_FIELD = machinesField;
-            LCR_COIL_BENEFITS_FIELD = lcrField;
-        }
-
         /** Chemical reactors get coil bonuses on Star Technology, or when GTCEu's lcrCoilBenefits config is on. */
         public static boolean isStarTCoilReactor() {
             if (CoreUtil.ModCompat.isStarTLoaded() || CompatStarTech.Reflection.STAR_T_LOADED) return true;
-            if (LCR_COIL_BENEFITS_FIELD == null || MACHINES_CONFIG_FIELD == null || CONFIG_HOLDER_INSTANCE_FIELD == null) return false;
-            try {
-                Object instance = CONFIG_HOLDER_INSTANCE_FIELD.get(null);
-                Object machines = instance != null ? MACHINES_CONFIG_FIELD.get(instance) : null;
-                return machines != null && LCR_COIL_BENEFITS_FIELD.getBoolean(machines);
-            } catch (Throwable ignored) {
-                return false;
-            }
+            Object machines = Reflect.get(Reflect.getStatic(CONFIG_HOLDER_CLS, "INSTANCE"), "machines");
+            return Reflect.get(machines, "lcrCoilBenefits") instanceof Boolean b && b;
         }
 
         public static CoilMachineSpec getCoilMachineSpec(ResourceLocation machineId) {
@@ -433,14 +383,11 @@ public final class CompatGregtechHardware {
 
         private static CoilMachineKind inspectRecipeModifiers(Object def) {
             try {
-                List<Object> modifiers = CompatGregtechReflection.getRecipeModifiers(def);
-                if (modifiers != null) {
-                    for (Object mod : modifiers) {
-                        CoilMachineKind k = classifyModifierObject(mod);
-                        if (k != null) return k;
-                    }
+                for (Object mod : CompatGregtechReflection.getRecipeModifiers(def)) {
+                    CoilMachineKind k = classifyModifierObject(mod);
+                    if (k != null) return k;
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable ignored) {} // a modifier's toString can throw
             return null;
         }
 
@@ -485,18 +432,13 @@ public final class CompatGregtechHardware {
         }
 
         private static CoilMachineKind inspectRecipeTypes(Object def) {
-            try {
-                List<Object> recipeTypes = CompatGregtechReflection.getRecipeTypes(def);
-                if (recipeTypes != null) {
-                    for (Object rt : recipeTypes) {
-                        ResourceLocation rtId = CoreCatalogMultiblocks.extractRecipeTypeId(rt);
-                        if (rtId == null) continue;
-                        CoilMachineKind known = KNOWN_COIL_MACHINE_KINDS.get(rtId);
-                        if (known != null) return known;
-                        if (KNOWN_CHEMICAL_REACTOR_IDS.contains(rtId) && isStarTCoilReactor()) return CoilMachineKind.CHEMICAL_REACTOR;
-                    }
-                }
-            } catch (Throwable ignored) {}
+            for (Object rt : CompatGregtechReflection.getRecipeTypes(def)) {
+                ResourceLocation rtId = CoreCatalogMultiblocks.extractRecipeTypeId(rt);
+                if (rtId == null) continue;
+                CoilMachineKind known = KNOWN_COIL_MACHINE_KINDS.get(rtId);
+                if (known != null) return known;
+                if (KNOWN_CHEMICAL_REACTOR_IDS.contains(rtId) && isStarTCoilReactor()) return CoilMachineKind.CHEMICAL_REACTOR;
+            }
             return null;
         }
 
@@ -637,18 +579,12 @@ public final class CompatGregtechHardware {
         /** Looks for a reflector tier getter or field, then (two levels deep) inside reflector/type fields and getters. */
         private static Integer inspectReflectorObject(Object obj, int depth) {
             if (obj == null || depth > 2) return null;
-            Class<?> clazz = obj.getClass();
-            for (Method m : clazz.getMethods()) {
-                String name = m.getName().toLowerCase(Locale.ROOT);
-                if (m.getParameterCount() != 0 || !(name.equals("getreflectortier") || name.equals("gettier")
-                        || name.equals("getfusionreflectortier") || name.equals("reflectortier"))) continue;
-                try {
-                    m.setAccessible(true);
-                    Integer tier = positiveInt(m.invoke(obj));
-                    if (tier != null) return tier;
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+            for (String name : new String[]{"getReflectorTier", "getTier", "getFusionReflectorTier", "reflectorTier"}) {
+                Integer tier = positiveInt(Reflect.call(obj, name));
+                if (tier != null) return tier;
             }
-            for (Field f : clazz.getFields()) {
+            // Fields are matched by part of their name, so they are listed by hand.
+            for (Field f : obj.getClass().getFields()) {
                 String name = f.getName().toLowerCase(Locale.ROOT);
                 boolean direct = name.equals("reflectortier") || name.equals("tier") || name.equals("fusionreflectortier");
                 boolean nested = depth < 2 && (name.contains("reflector") || name.contains("type"));
@@ -662,15 +598,10 @@ public final class CompatGregtechHardware {
                 } catch (ReflectiveOperationException | LinkageError ignored) {}
             }
             if (depth >= 2) return null;
-            for (Method m : clazz.getMethods()) {
-                String name = m.getName().toLowerCase(Locale.ROOT);
-                if (m.getParameterCount() != 0 || !(name.equals("getreflectortype") || name.equals("getreflector"))) continue;
-                try {
-                    m.setAccessible(true);
-                    Object res = m.invoke(obj);
-                    Integer tier = res != null && res != obj ? inspectReflectorObject(res, depth + 1) : null;
-                    if (tier != null) return tier;
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
+            for (String name : new String[]{"getReflectorType", "getReflector"}) {
+                Object res = Reflect.call(obj, name);
+                Integer tier = res != null && res != obj ? inspectReflectorObject(res, depth + 1) : null;
+                if (tier != null) return tier;
             }
             return null;
         }
@@ -781,8 +712,7 @@ public final class CompatGregtechHardware {
         private static final Set<String> PARALLEL_FIELDS = Set.of("maxparallel", "currentparallel", "parallel");
         private static final Set<String> ABSOLUTE_FIELDS = Set.of("isabsolute", "isfixedenergy", "powerconstant", "energyfree");
 
-        private static final Class<?> BASE_HATCH_CLS = (Class<?>) CompatGregtechHatches.reflect(() ->
-                Class.forName("com.gregtechceu.gtceu.common.machine.multiblock.part.ParallelHatchPartMachine", false, Parallel.class.getClassLoader()));
+        private static final Class<?> BASE_HATCH_CLS = Reflect.cls("com.gregtechceu.gtceu.common.machine.multiblock.part.ParallelHatchPartMachine");
 
         public record ParallelStats(int maxParallel, boolean isAbsolute) {
             public static final ParallelStats DEFAULT = new ParallelStats(4, false);
@@ -797,13 +727,10 @@ public final class CompatGregtechHardware {
             }
             if (stack.getItem() instanceof BlockItem blockItem) {
                 Block block = blockItem.getBlock();
-                for (Method m : block.getClass().getMethods()) {
-                    if (m.getParameterCount() != 0 || !(m.getName().equalsIgnoreCase("getMachineDefinition") || m.getName().equalsIgnoreCase("getDefinition"))) continue;
-                    try {
-                        Object def = m.invoke(block);
-                        ParallelStats s = def != null ? extractStatsFromMachineDef(def) : null;
-                        if (s != null) return s;
-                    } catch (ReflectiveOperationException ignored) {}
+                for (String name : new String[]{"getMachineDefinition", "getDefinition"}) {
+                    Object def = Reflect.call(block, name);
+                    ParallelStats s = def != null ? extractStatsFromMachineDef(def) : null;
+                    if (s != null) return s;
                 }
                 ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
                 return id != null ? getParallelStats(id.toString()) : null;
@@ -821,32 +748,18 @@ public final class CompatGregtechHardware {
 
         /** Looks the machine up in GTRegistries.MACHINES. */
         private static ParallelStats computeParallelStats(String identifier) {
-            ResourceLocation id = ResourceLocation.tryParse(identifier.contains(":") ? identifier : "gtceu:" + identifier);
-            if (id == null || CompatGregtechHatches.MACHINES_FIELD == null) return null;
-            try {
-                Object machinesRegistry = CompatGregtechHatches.MACHINES_FIELD.get(null);
-                if (machinesRegistry == null) return null;
-                for (Method m : machinesRegistry.getClass().getMethods()) {
-                    if (m.getParameterCount() == 1 && m.getParameterTypes()[0] == ResourceLocation.class) {
-                        Object machineDef = m.invoke(machinesRegistry, id);
-                        return machineDef != null ? extractStatsFromMachineDef(machineDef) : null;
-                    }
-                }
-            } catch (ReflectiveOperationException ignored) {}
-            return null;
+            Object machineDef = CompatGregtechReflection.getMachineDefinition(ResourceLocation.tryParse(identifier.contains(":") ? identifier : "gtceu:" + identifier));
+            return machineDef != null ? extractStatsFromMachineDef(machineDef) : null;
         }
 
         /** Builds a throwaway machine on a dummy holder to read its parallel, else asks the definition itself. */
         private static ParallelStats extractStatsFromMachineDef(Object machineDef) {
             Object dummyHolder = CompatGregtechHatches.dummyHolder();
             if (dummyHolder != null) {
-                for (Method m : machineDef.getClass().getMethods()) {
-                    if (m.getParameterCount() != 1 || !(m.getName().equals("createMetaMachine") || m.getName().equals("createMachine"))) continue;
-                    try {
-                        Object machine = m.invoke(machineDef, dummyHolder);
-                        ParallelStats stats = machine != null ? extractStatsFromMachineInstance(machine) : null;
-                        if (stats != null) return stats;
-                    } catch (ReflectiveOperationException ignored) {}
+                for (String name : new String[]{"createMetaMachine", "createMachine"}) {
+                    Object machine = Reflect.call(machineDef, name, dummyHolder);
+                    ParallelStats stats = machine != null ? extractStatsFromMachineInstance(machine) : null;
+                    if (stats != null) return stats;
                 }
             }
             int maxPar = CompatGregtechHatches.EnergyHatches.extractInt(machineDef, "getCurrentParallel", "getMaxParallel", "getParallel", "getMaxParallelAmount");
@@ -899,21 +812,17 @@ public final class CompatGregtechHardware {
         }
 
         private static boolean processParallelMachineDefinition(Object machineDef, List<CoreCatalogAddon> collector) {
-            try {
-                ResourceLocation id = CompatGregtechHatches.machineId(machineDef);
-                if (id == null || !id.getPath().toLowerCase(Locale.ROOT).contains("parallel")) return false;
-                ParallelStats stats = extractStatsFromMachineDef(machineDef);
-                if (stats == null) stats = getParallelStats(id.toString());
-                if (stats == null || stats.maxParallel() <= 1) return false;
+            ResourceLocation id = CompatGregtechReflection.getMachineId(machineDef);
+            if (id == null || !id.getPath().toLowerCase(Locale.ROOT).contains("parallel")) return false;
+            ParallelStats stats = extractStatsFromMachineDef(machineDef);
+            if (stats == null) stats = getParallelStats(id.toString());
+            if (stats == null || stats.maxParallel() <= 1) return false;
 
-                ItemStack stack = getItemStackForDef(machineDef, id);
-                String name = stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : CompatGregtechHatches.formatDisplayName(id);
-                CompatGregtechAddons.ParallelHatch addon = parallelAddon(id, name, stats, stack, "GTCEu Machine Registry [" + id + "]");
-                if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
-                return true;
-            } catch (ReflectiveOperationException ignored) {
-                return false;
-            }
+            ItemStack stack = getItemStackForDef(machineDef, id);
+            String name = stack != null && !stack.isEmpty() ? stack.getHoverName().getString() : CompatGregtechHatches.formatDisplayName(id);
+            CompatGregtechAddons.ParallelHatch addon = parallelAddon(id, name, stats, stack, "GTCEu Machine Registry [" + id + "]");
+            if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon);
+            return true;
         }
 
         /** GTCEu's parallel hatch sizes per tier; Star Technology's IV hatch gives 8 instead of 16. */
@@ -929,9 +838,7 @@ public final class CompatGregtechHardware {
         }
 
         private static ItemStack getItemStackForDef(Object machineDef, ResourceLocation id) {
-            try {
-                if (machineDef.getClass().getMethod("asItem").invoke(machineDef) instanceof Item item) return new ItemStack(item);
-            } catch (ReflectiveOperationException ignored) {}
+            if (Reflect.call(machineDef, "asItem") instanceof Item item) return new ItemStack(item);
             if (ForgeRegistries.ITEMS != null) {
                 Item item = ForgeRegistries.ITEMS.getValue(id);
                 if (item != null && item != net.minecraft.world.item.Items.AIR) return new ItemStack(item);

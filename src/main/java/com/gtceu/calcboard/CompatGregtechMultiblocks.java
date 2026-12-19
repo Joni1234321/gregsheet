@@ -5,6 +5,7 @@ import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition;
 import com.gregtechceu.gtceu.api.pattern.*;
 import com.gregtechceu.gtceu.api.pattern.predicates.*;
 import com.gtceu.calcboard.CoreCatalogParts.*;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -97,12 +98,7 @@ public final class CompatGregtechMultiblocks {
                         return;
                     }
 
-                    Object recipes = rmObj;
-                    if (!(rmObj instanceof Iterable<?>)) {
-                        try {
-                            recipes = rmObj.getClass().getMethod("getRecipes").invoke(rmObj);
-                        } catch (Throwable ignored) {}
-                    }
+                    Object recipes = rmObj instanceof Iterable<?> ? rmObj : Reflect.call(rmObj, "getRecipes");
                     if (!(recipes instanceof Iterable<?> list)) return;
                     for (Object recipeObj : list) {
                         if (recipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe recipe && recipe.getCategory() != null
@@ -159,22 +155,12 @@ public final class CompatGregtechMultiblocks {
         private static final Map<Item, ResourceLocation> ITEM_ID_CACHE = new ConcurrentHashMap<>();
         private static final Map<Block, ResourceLocation> BLOCK_ID_CACHE = new ConcurrentHashMap<>();
 
-        // The block info class is the same for every shape, so its getters are looked up once.
-        private static volatile Method mGetItemStackCached = null;
-        private static volatile Method mGetBlockStateCached = null;
-        private static volatile boolean reflectionMethodsInitialized = false;
-
-        private static Object machinesRegistry() throws ReflectiveOperationException {
-            return Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries").getField("MACHINES").get(null);
-        }
-
         public static StructureDef scanSingle(ResourceLocation controllerId) {
             if (!CoreUtil.ModCompat.isGTLoaded() || controllerId == null) return null;
             StructureDef existing = CoreCatalogParts.Structures.getStructureCached(controllerId);
             if (existing != null) return existing;
+            Object def = Reflect.call(CompatGregtechHatches.machines(), "get", controllerId);
             try {
-                Object registry = machinesRegistry();
-                Object def = registry.getClass().getMethod("get", ResourceLocation.class).invoke(registry, controllerId);
                 return def == null ? null : scanDefinition(controllerId, def);
             } catch (Throwable ignored) {
                 return null;
@@ -182,34 +168,27 @@ public final class CompatGregtechMultiblocks {
         }
 
         public static void scan() {
-            if (!CoreUtil.ModCompat.isGTLoaded()) return;
-            try {
-                Object registry = machinesRegistry();
-                Iterator<?> it = (Iterator<?>) registry.getClass().getMethod("iterator").invoke(registry);
-                int count = 0;
-                while (it.hasNext()) {
-                    Object def = it.next();
-                    if (def == null) continue;
-                    try {
-                        ResourceLocation controllerId = CompatGregtechReflection.getMachineId(def);
-                        if (controllerId != null && scanDefinition(controllerId, def) != null && (++count % 3) == 0) {
-                            Thread.yield();
-                        }
-                    } catch (Throwable ignored) {}
-                }
-            } catch (Throwable ignored) {}
+            if (!CoreUtil.ModCompat.isGTLoaded() || !(Reflect.call(CompatGregtechHatches.machines(), "iterator") instanceof Iterator<?> it)) return;
+            int count = 0;
+            while (it.hasNext()) {
+                Object def = it.next();
+                if (def == null) continue;
+                try {
+                    ResourceLocation controllerId = CompatGregtechReflection.getMachineId(def);
+                    if (controllerId != null && scanDefinition(controllerId, def) != null && (++count % 3) == 0) {
+                        Thread.yield();
+                    }
+                } catch (Throwable ignored) {}
+            }
         }
 
         /** Builds and registers the structure of a multiblock definition from its preview shapes; null if it has none. */
-        private static StructureDef scanDefinition(ResourceLocation controllerId, Object def) throws ReflectiveOperationException {
-            if (!def.getClass().getName().contains("MultiblockMachineDefinition")) return null;
-            List<?> shapes = (List<?>) def.getClass().getMethod("getMatchingShapes").invoke(def);
-            if (shapes == null) return null;
+        private static StructureDef scanDefinition(ResourceLocation controllerId, Object def) {
+            if (!def.getClass().getName().contains("MultiblockMachineDefinition")
+                    || !(Reflect.call(def, "getMatchingShapes") instanceof List<?> shapes)) return null;
             List<StructureDef> variants = new ArrayList<>();
             for (Object shape : shapes) {
-                if (shape == null) continue;
-                Object[][][] blockGrid = (Object[][][]) shape.getClass().getMethod("getBlocks").invoke(shape);
-                StructureDef sDef = blockGrid != null ? parseShapeToDef(controllerId, blockGrid) : null;
+                StructureDef sDef = Reflect.call(shape, "getBlocks") instanceof Object[][][] blockGrid ? parseShapeToDef(controllerId, blockGrid) : null;
                 if (sDef != null) variants.add(sDef);
             }
             return variants.isEmpty() ? null : finalizeAndRegisterStructure(controllerId, def, variants);
@@ -251,34 +230,16 @@ public final class CompatGregtechMultiblocks {
         }
 
         private static void countBlockInfo(Object bInfo, Map<ResourceLocation, Integer> partCounts, Map<ResourceLocation, String> partNames) {
-            if (!reflectionMethodsInitialized) {
-                try {
-                    mGetItemStackCached = bInfo.getClass().getMethod("getItemStackForm");
-                } catch (Throwable ignored) {}
-                try {
-                    mGetBlockStateCached = bInfo.getClass().getMethod("getBlockState");
-                } catch (Throwable ignored) {}
-                reflectionMethodsInitialized = true;
-            }
-
             ResourceLocation id = null;
             String name = null;
-            try {
-                ItemStack itemStack = null;
-                try {
-                    if (mGetItemStackCached != null) itemStack = (ItemStack) mGetItemStackCached.invoke(bInfo);
-                } catch (Throwable ignored) {}
-                if (itemStack != null && !itemStack.isEmpty()) {
-                    id = ITEM_ID_CACHE.computeIfAbsent(itemStack.getItem(), ForgeRegistries.ITEMS::getKey);
-                    name = cachedName(ITEM_NAME_CACHE, itemStack.getItem(), itemStack, id);
-                } else if (mGetBlockStateCached != null && mGetBlockStateCached.invoke(bInfo) instanceof BlockState bs) {
-                    Block blk = bs.getBlock();
-                    id = BLOCK_ID_CACHE.computeIfAbsent(blk, ForgeRegistries.BLOCKS::getKey);
-                    Item itm = blk.asItem();
-                    name = cachedName(BLOCK_NAME_CACHE, blk, itm != null && itm != net.minecraft.world.item.Items.AIR ? new ItemStack(itm) : null, id);
-                }
-            } catch (Throwable ignored) {
-                id = null;
+            if (Reflect.call(bInfo, "getItemStackForm") instanceof ItemStack itemStack && !itemStack.isEmpty()) {
+                id = ITEM_ID_CACHE.computeIfAbsent(itemStack.getItem(), ForgeRegistries.ITEMS::getKey);
+                name = cachedName(ITEM_NAME_CACHE, itemStack.getItem(), itemStack, id);
+            } else if (Reflect.call(bInfo, "getBlockState") instanceof BlockState bs) {
+                Block blk = bs.getBlock();
+                id = BLOCK_ID_CACHE.computeIfAbsent(blk, ForgeRegistries.BLOCKS::getKey);
+                Item itm = blk.asItem();
+                name = cachedName(BLOCK_NAME_CACHE, blk, itm != null && itm != net.minecraft.world.item.Items.AIR ? new ItemStack(itm) : null, id);
             }
             if (id == null || id.getPath().equals("air")) return;
 
@@ -378,47 +339,22 @@ public final class CompatGregtechMultiblocks {
 
         private Patterns() {}
 
-        private static final Field BLOCK_MATCHES_FIELD;
-        private static final Field CANDIDATES_FIELD;
-        private static final Method PART_ABILITY_IS_APPLICABLE;
+        /** GTCEu's PartAbility constants (the hatch kinds) with their names. */
         private static final Map<Object, String> KNOWN_PART_ABILITIES = new IdentityHashMap<>();
-        private static final boolean STAR_T_THREADING_PRESENT;
+        private static final boolean STAR_T_THREADING_PRESENT =
+                Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"), "statBlocks") != null;
         /** Recipe modifier name -> abilities it gives the multiblock. */
         private static final Map<String, List<String>> MODIFIER_ABILITIES = new HashMap<>();
 
         static {
-            Field fMatches = null;
-            try {
-                fMatches = BlockPattern.class.getDeclaredField("blockMatches");
-                fMatches.setAccessible(true);
-            } catch (Throwable ignored) {}
-            BLOCK_MATCHES_FIELD = fMatches;
-
-            Field fCand = null;
-            try {
-                fCand = SimplePredicate.class.getField("candidates");
-            } catch (Throwable ignored) {}
-            CANDIDATES_FIELD = fCand;
-
-            Method mIsApplicable = null;
-            try {
-                Class<?> partAbilityCls = Class.forName("com.gregtechceu.gtceu.api.machine.multiblock.PartAbility");
-                mIsApplicable = partAbilityCls.getMethod("isApplicable", Block.class);
+            Class<?> partAbilityCls = Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.PartAbility");
+            if (partAbilityCls != null) {
                 for (Field f : partAbilityCls.getFields()) {
-                    if (Modifier.isStatic(f.getModifiers()) && partAbilityCls.isAssignableFrom(f.getType())) {
-                        Object abilityObj = f.get(null);
-                        if (abilityObj != null) KNOWN_PART_ABILITIES.put(abilityObj, f.getName().toUpperCase(Locale.ROOT));
-                    }
+                    if (!Modifier.isStatic(f.getModifiers()) || !partAbilityCls.isAssignableFrom(f.getType())) continue;
+                    Object abilityObj = Reflect.getStatic(partAbilityCls, f.getName());
+                    if (abilityObj != null) KNOWN_PART_ABILITIES.put(abilityObj, f.getName().toUpperCase(Locale.ROOT));
                 }
-            } catch (Throwable ignored) {}
-            PART_ABILITY_IS_APPLICABLE = mIsApplicable;
-
-            boolean starT = false;
-            try {
-                Class.forName("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks").getField("statBlocks");
-                starT = true;
-            } catch (Throwable ignored) {}
-            STAR_T_THREADING_PRESENT = starT;
+            }
 
             modifierGives(List.of("PARALLEL_HATCH"), "PARALLEL_HATCH", "ABSOLUTE_PARALLEL");
             modifierGives(List.of("BATCH_MODE"), "BATCH_MODE");
@@ -462,22 +398,16 @@ public final class CompatGregtechMultiblocks {
             if (!(machineDef instanceof MultiblockMachineDefinition multiDef)) return PatternScanResult.EMPTY;
 
             ScanContext ctx = new ScanContext();
-            if (multiDef.getPatternFactory() != null) {
-                BlockPattern pattern = multiDef.getPatternFactory().get();
-                TraceabilityPredicate[][][] grid = null;
-                try {
-                    if (pattern != null && BLOCK_MATCHES_FIELD != null) grid = (TraceabilityPredicate[][][]) BLOCK_MATCHES_FIELD.get(pattern);
-                } catch (Throwable ignored) {}
-                if (grid != null) {
-                    for (TraceabilityPredicate[][] plane : grid) {
-                        if (plane == null) continue;
-                        for (TraceabilityPredicate[] row : plane) {
-                            if (row == null) continue;
-                            for (TraceabilityPredicate pred : row) {
-                                if (pred == null) continue;
-                                scanSimpleList(pred.common, ctx);
-                                scanSimpleList(pred.limited, ctx);
-                            }
+            if (multiDef.getPatternFactory() != null
+                    && Reflect.get(multiDef.getPatternFactory().get(), "blockMatches") instanceof TraceabilityPredicate[][][] grid) {
+                for (TraceabilityPredicate[][] plane : grid) {
+                    if (plane == null) continue;
+                    for (TraceabilityPredicate[] row : plane) {
+                        if (row == null) continue;
+                        for (TraceabilityPredicate pred : row) {
+                            if (pred == null) continue;
+                            scanSimpleList(pred.common, ctx);
+                            scanSimpleList(pred.limited, ctx);
                         }
                     }
                 }
@@ -547,12 +477,9 @@ public final class CompatGregtechMultiblocks {
         /** Names of the GregTech part abilities (hatch kinds) that accept this block. */
         private static Set<String> partAbilitiesOf(Block b) {
             Set<String> names = new HashSet<>();
-            if (PART_ABILITY_IS_APPLICABLE == null) return names;
-            for (Map.Entry<Object, String> entry : KNOWN_PART_ABILITIES.entrySet()) {
-                try {
-                    if (PART_ABILITY_IS_APPLICABLE.invoke(entry.getKey(), b) instanceof Boolean bool && bool) names.add(entry.getValue());
-                } catch (Throwable ignored) {}
-            }
+            KNOWN_PART_ABILITIES.forEach((ability, name) -> {
+                if (Boolean.TRUE.equals(Reflect.call(ability, "isApplicable", b))) names.add(name);
+            });
             return names;
         }
 
@@ -566,33 +493,23 @@ public final class CompatGregtechMultiblocks {
                 for (BlockState state : ps.states) {
                     if (state != null && state.getBlock() != null) list.add(state.getBlock());
                 }
-            } else if (CANDIDATES_FIELD != null) {
+            } else if (Reflect.get(sp, "candidates") instanceof Supplier<?> supplier) {
                 try {
-                    if (CANDIDATES_FIELD.get(sp) instanceof Supplier<?> supplier && supplier.get() instanceof Object[] arr) {
+                    if (supplier.get() instanceof Object[] arr) {
                         for (Object item : arr) {
                             Block b = extractBlockFromCandidate(item);
                             if (b != null) list.add(b);
                         }
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable ignored) {} // the candidates are built by GTCEu code and may fail
             }
             return list;
         }
 
         private static Block extractBlockFromCandidate(Object item) {
-            if (item == null) return null;
-            try {
-                if (item.getClass().getMethod("getBlockState").invoke(item) instanceof BlockState bs) return bs.getBlock();
-            } catch (Throwable ignored) {}
-            try {
-                if (item.getClass().getField("blockState").get(item) instanceof BlockState bs) return bs.getBlock();
-            } catch (Throwable ignored) {}
-            try {
-                if (item.getClass().getMethod("getItemStackForm").invoke(item) instanceof ItemStack stack && !stack.isEmpty()) {
-                    return Block.byItem(stack.getItem());
-                }
-            } catch (Throwable ignored) {}
-            return null;
+            if (Reflect.call(item, "getBlockState") instanceof BlockState bs) return bs.getBlock();
+            if (Reflect.get(item, "blockState") instanceof BlockState bs) return bs.getBlock();
+            return Reflect.call(item, "getItemStackForm") instanceof ItemStack stack && !stack.isEmpty() ? Block.byItem(stack.getItem()) : null;
         }
 
         private static void enrichFromMachineDefinition(MultiblockMachineDefinition multiDef, Set<String> abilities) {

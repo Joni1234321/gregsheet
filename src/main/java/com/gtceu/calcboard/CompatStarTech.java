@@ -2,6 +2,7 @@ package com.gtceu.calcboard;
 
 import com.google.gson.*;
 import com.gtceu.calcboard.CompatGregtechTurbines.Plasma;
+import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.function.*;
@@ -637,30 +638,27 @@ public class CompatStarTech extends CompatGregtech {
                 "gtceu:gcrop_harvester", "gtceu:void_mesh", "gtceu:void_gas_collector", "gtceu:genome_gathering",
                 "gtceu:genome_mixing", "gtceu:genome_separating", "gtceu:genome_insertion", "gtceu:vacuum_chemical_reaction_chamber"));
         public static final boolean STAR_T_LOADED;
-        private static final Class<?> I_BULKING_CLASS = loadClassQuietly("com.startechnology.start_core.machine.bulking.IBulking");
+        private static final Class<?> I_BULKING_CLASS = Reflect.cls("com.startechnology.start_core.machine.bulking.IBulking");
 
         static {
             // StarTRecipeModifiers' public static fields are the modifiers; their field names are the display names.
-            Class<?> modifiers = loadClassQuietly("com.startechnology.start_core.recipe.StarTRecipeModifiers");
+            Class<?> modifiers = Reflect.cls("com.startechnology.start_core.recipe.StarTRecipeModifiers");
             STAR_T_LOADED = modifiers != null;
-            for (Field f : staticFields(modifiers)) {
-                try {
-                    Object mod = f.get(null);
-                    if (mod != null) START_RECIPE_MODIFIER_NAMES.put(mod, f.getName().toUpperCase(Locale.ROOT));
-                } catch (Throwable ignored) {}
+            for (String name : staticFieldNames(modifiers)) {
+                Object mod = Reflect.getStatic(modifiers, name);
+                if (mod != null) START_RECIPE_MODIFIER_NAMES.put(mod, name.toUpperCase(Locale.ROOT));
             }
-            for (Field f : staticFields(loadClassQuietly("com.startechnology.start_core.recipe.StarTRecipeTypes"))) {
-                try {
-                    ResourceLocation id = recipeTypeId(f.get(null));
-                    if (id != null) START_RECIPE_TYPE_IDS.add(id);
-                } catch (Throwable ignored) {}
+            Class<?> types = Reflect.cls("com.startechnology.start_core.recipe.StarTRecipeTypes");
+            for (String name : staticFieldNames(types)) {
+                ResourceLocation id = recipeTypeId(Reflect.getStatic(types, name));
+                if (id != null) START_RECIPE_TYPE_IDS.add(id);
             }
         }
 
         private Reflection() {}
 
-        private static List<Field> staticFields(Class<?> cls) {
-            return cls == null ? List.of() : Stream.of(cls.getFields()).filter(f -> Modifier.isStatic(f.getModifiers())).toList();
+        private static List<String> staticFieldNames(Class<?> cls) {
+            return cls == null ? List.of() : Stream.of(cls.getFields()).filter(f -> Modifier.isStatic(f.getModifiers())).map(Field::getName).toList();
         }
 
         private static boolean isStarTNamespace(String namespace) {
@@ -697,58 +695,15 @@ public class CompatStarTech extends CompatGregtech {
             if (modifier == null) return null;
             String name = START_RECIPE_MODIFIER_NAMES.get(modifier);
             if (name != null) return name;
-            try {
-                Method getId = findMethod(modifier.getClass(), "getId");
-                Object id = getId != null ? getId.invoke(modifier) : null;
-                if (id == null) {
-                    Field idField = CompatGregtechReflection.findField(modifier.getClass(), "id");
-                    if (idField != null) {
-                        idField.setAccessible(true);
-                        id = idField.get(modifier);
-                    }
-                }
-                if (id != null) return id.toString().toUpperCase(Locale.ROOT);
-            } catch (Throwable ignored) {}
-            return null;
+            Object id = Reflect.call(modifier, "getId");
+            if (id == null) id = Reflect.get(modifier, "id");
+            return id != null ? id.toString().toUpperCase(Locale.ROOT) : null;
         }
 
         private static ResourceLocation recipeTypeId(Object obj) {
-            if (obj == null) return null;
             if (obj instanceof ResourceLocation rl) return rl;
-            try {
-                Field regName = CompatGregtechReflection.findField(obj.getClass(), "registryName");
-                if (regName != null) {
-                    regName.setAccessible(true);
-                    if (regName.get(obj) instanceof ResourceLocation rl) return rl;
-                }
-                Method getId = findMethod(obj.getClass(), "getId");
-                if (getId != null && getId.invoke(obj) instanceof ResourceLocation rl) return rl;
-            } catch (Throwable ignored) {}
-            return null;
-        }
-
-        private static Class<?> loadClassQuietly(String className) {
-            try {
-                return Class.forName(className);
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-
-        /** A no-argument method declared on the class or a superclass, made accessible. */
-        private static Method findMethod(Class<?> targetClass, String methodName) {
-            for (Class<?> current = targetClass; current != null && current != Object.class; current = current.getSuperclass()) {
-                try {
-                    Method m = current.getDeclaredMethod(methodName);
-                    m.setAccessible(true);
-                    return m;
-                } catch (NoSuchMethodException e) {
-                    // try the superclass
-                } catch (Throwable ignored) {
-                    return null;
-                }
-            }
-            return null;
+            if (Reflect.get(obj, "registryName") instanceof ResourceLocation rl) return rl;
+            return Reflect.call(obj, "getId") instanceof ResourceLocation rl ? rl : null;
         }
     }
 

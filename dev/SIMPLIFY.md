@@ -21,6 +21,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Fewer files, star imports | 18 small files folded into their neighbours (133 files to 116, new names in `dev/RENAMES.md`), and `import pkg.*;` wherever a file took two or more classes from one package. Code lines after this: 63890 |
 
+| One lookup helper | Classes, methods and fields of GregTech and other optional mods are looked up by name through `CoreUtil.Reflect`; the per-file copies of that code are gone. Code lines after this: 62872 |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
