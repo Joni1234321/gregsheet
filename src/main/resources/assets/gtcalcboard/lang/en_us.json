@@ -814,7 +814,6 @@
   "gui.gtcalcboard.frame.tooltip_add_recipe": "Add Recipe to this Shared Machine",
   "gui.gtcalcboard.frame.inline_add_recipe_placeholder": "Add a recipe to this machine",
   "gui.gtcalcboard.subpage.back": "Back",
-  "gui.gtcalcboard.subpage.module_section": "Modules",
   "gui.gtcalcboard.subpage.open_canvas": "Open Module",
   "gui.gtcalcboard.menu.cut_port_wires": "Cut Wires",
   "gui.gtcalcboard.frame.tooltip_autofit": "Fit Box to Contents",

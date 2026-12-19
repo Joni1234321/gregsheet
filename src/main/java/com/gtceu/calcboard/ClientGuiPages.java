@@ -61,9 +61,11 @@ public final class ClientGuiPages {
 
         private record TreeItemRef(boolean isFolder, String idOrPath) {}
 
-        /** A visible row: a folder (page == null) or a page inside {@code node}. */
-        private record Row(FolderTreeNode node, CoreStoragePages.Page page) {
-            int depth() { return page == null ? node.depth - 1 : node.depth; }
+        /** A visible row: a folder (page == null) or a page inside {@code node}; a module page sits {@code sub} levels under its page. */
+        private record Row(FolderTreeNode node, CoreStoragePages.Page page, int sub) {
+            int depth() { return page == null ? node.depth - 1 : node.depth + sub; }
+
+            boolean isModule() { return page != null && page.isModuleSubPage(); }
 
             TreeItemRef ref() { return page == null ? new TreeItemRef(true, node.folderPath) : new TreeItemRef(false, page.id); }
         }
@@ -158,23 +160,40 @@ public final class ClientGuiPages {
 
         // ---------------------------------------------------------------- tree
 
-        /** The made-up folder that lists the pages inside modules. It can't be renamed, deleted or dropped into. */
-        private static String moduleSection() { return text("gui.gtcalcboard.subpage.module_section"); }
-
-        private static FolderTreeNode buildFolderTree(String query) {
-            FolderTreeNode root = new FolderTreeNode("", "", 0);
-            // By name, with "Page 10" after "Page 9".
-            List<CoreStoragePages.Page> sorted = new ArrayList<>(pages().getPages());
+        /** By name, with "Page 10" after "Page 9". */
+        private static List<CoreStoragePages.Page> byName(List<CoreStoragePages.Page> list) {
+            List<CoreStoragePages.Page> sorted = new ArrayList<>(list);
             sorted.sort(Comparator.comparing(p -> NUMBER.matcher(p.name.toLowerCase(Locale.ROOT))
                     .replaceAll(m -> "0".repeat(Math.max(0, 9 - m.group().length())) + m.group())));
-            for (CoreStoragePages.Page p : sorted) {
-                String f = p.isModuleSubPage() ? moduleSection() : p.folderPath;
-                if (!query.isEmpty() && !p.name.toLowerCase(Locale.ROOT).contains(query) && !f.toLowerCase(Locale.ROOT).contains(query)) continue;
+            return sorted;
+        }
+
+        /** The module pages inside each page, by the parent page's id. */
+        private static Map<String, List<CoreStoragePages.Page>> modulesByParent() {
+            Map<String, List<CoreStoragePages.Page>> map = new HashMap<>();
+            for (CoreStoragePages.Page p : byName(pages().getPages())) {
+                if (p.isModuleSubPage()) map.computeIfAbsent(p.parentPageId, k -> new ArrayList<>()).add(p);
+            }
+            return map;
+        }
+
+        /** A page matches a search by its name, its folder, or the name of a module inside it. */
+        private static boolean matches(CoreStoragePages.Page p, String query, Map<String, List<CoreStoragePages.Page>> modules) {
+            if (p.name.toLowerCase(Locale.ROOT).contains(query) || p.folderPath.toLowerCase(Locale.ROOT).contains(query)) return true;
+            return modules.getOrDefault(p.id, List.of()).stream().anyMatch(m -> matches(m, query, modules));
+        }
+
+        /** Folders and normal pages; module pages are listed under their page by {@link #addRows}. */
+        private static FolderTreeNode buildFolderTree(String query, Map<String, List<CoreStoragePages.Page>> modules) {
+            FolderTreeNode root = new FolderTreeNode("", "", 0);
+            for (CoreStoragePages.Page p : byName(pages().getPages())) {
+                if (p.isModuleSubPage() || (!query.isEmpty() && !matches(p, query, modules))) continue;
+                String f = p.folderPath;
                 FolderTreeNode node = root;
                 if (!f.isEmpty()) {
                     String path = "";
                     int depth = 0;
-                    for (String part : p.isModuleSubPage() ? new String[] {f} : f.split("/")) {
+                    for (String part : f.split("/")) {
                         path = path.isEmpty() ? part : path + "/" + part;
                         String curPath = path;
                         int curDepth = ++depth;
@@ -186,21 +205,37 @@ public final class ClientGuiPages {
             return root;
         }
 
-        private void addRows(FolderTreeNode node, boolean searching, List<Row> rows) {
+        private void addRows(FolderTreeNode node, boolean searching, Map<String, List<CoreStoragePages.Page>> modules, List<Row> rows) {
             if (node.depth > 0) {
-                rows.add(new Row(node, null));
+                rows.add(new Row(node, null, 0));
                 if (collapsedFolders.contains(node.folderPath) && !searching) return;
             }
-            for (FolderTreeNode sub : node.subFolders.values()) addRows(sub, searching, rows);
-            for (CoreStoragePages.Page page : node.pages) rows.add(new Row(node, page));
+            for (FolderTreeNode sub : node.subFolders.values()) addRows(sub, searching, modules, rows);
+            for (CoreStoragePages.Page page : node.pages) addPageRows(node, page, 0, searching, modules, rows);
+        }
+
+        /** A page, then the modules inside it unless it is folded. Folding is kept by page id with the folders. */
+        private void addPageRows(FolderTreeNode node, CoreStoragePages.Page page, int sub, boolean searching,
+                                 Map<String, List<CoreStoragePages.Page>> modules, List<Row> rows) {
+            rows.add(new Row(node, page, sub));
+            if (collapsedFolders.contains(page.id) && !searching) return;
+            for (CoreStoragePages.Page m : modules.getOrDefault(page.id, List.of())) addPageRows(node, m, sub + 1, searching, modules, rows);
         }
 
         private List<Row> visibleRows() {
             String query = searchQuery();
+            Map<String, List<CoreStoragePages.Page>> modules = modulesByParent();
             List<Row> rows = new ArrayList<>();
-            addRows(buildFolderTree(query), !query.isEmpty(), rows);
+            addRows(buildFolderTree(query, modules), !query.isEmpty(), modules, rows);
             return rows;
         }
+
+        private static boolean hasModules(CoreStoragePages.Page page) {
+            return pages().getPages().stream().anyMatch(p -> p.isModuleSubPage() && p.parentPageId.equals(page.id));
+        }
+
+        /** Where a page row's fold arrow is drawn. */
+        private int chevronX(Row row) { return x + 5 + row.depth() * INDENT; }
 
         private Row rowAt(List<Row> rows, double mouseY) {
             int i = (int) Math.floor((mouseY - listTop() + (int) scrollY) / ROW_H);
@@ -242,7 +277,7 @@ public final class ClientGuiPages {
         }
 
         /** The folder a new or dropped page goes in when it lands on this row. */
-        private static String folderOf(Row row) { return row == null || row.node().folderPath.equals(moduleSection()) ? "" : row.node().folderPath; }
+        private static String folderOf(Row row) { return row == null ? "" : row.node().folderPath; }
 
         // ---------------------------------------------------------------- drawing
 
@@ -292,6 +327,13 @@ public final class ClientGuiPages {
             g.renderOutline(ix, iy, 7, 9, color);
             g.fill(ix + 2, iy + 3, ix + 5, iy + 4, color);
             g.fill(ix + 2, iy + 5, ix + 5, iy + 6, color);
+        }
+
+        /** A module: a box holding two machines. */
+        private static void drawModuleIcon(GuiGraphics g, int ix, int iy, int color) {
+            g.renderOutline(ix, iy, 9, 8, color);
+            g.fill(ix + 2, iy + 2, ix + 4, iy + 6, color);
+            g.fill(ix + 5, iy + 2, ix + 7, iy + 6, color);
         }
 
         private static void drawFolderIcon(GuiGraphics g, int ix, int iy, int color) {
@@ -367,7 +409,11 @@ public final class ClientGuiPages {
                 boolean folded = collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty();
                 drawChevron(graphics, cx, y + 4, folded, hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
                 drawFolderIcon(graphics, ix, y + 3, hover ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT);
+            } else if (row.isModule()) {
+                if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty(), hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
+                drawModuleIcon(graphics, ix + 1, y + 3, active || hover ? ClientGui.Theme.POWER : ClientGui.Theme.FAINT);
             } else {
+                if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty(), hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
                 ItemStack icon = row.page().getEffectiveRepresentativeIcon();
                 if (icon.isEmpty()) {
                     drawPageIcon(graphics, ix + 2, y + 2, ClientGui.Theme.FAINT);
@@ -386,7 +432,7 @@ public final class ClientGuiPages {
             }
 
             // The tier shows when the page has one; "Auto" only on hover, where a click sets it.
-            if (!folder && (row.page().defaultVoltageTier != null || hover)) {
+            if (!folder && !row.isModule() && (row.page().defaultVoltageTier != null || hover)) {
                 int badgeX = badgeX(font, row.page());
                 int badgeW = badgeWidth(font, row.page().defaultVoltageTier);
                 boolean badgeHover = hover && hit(mouseX, mouseY, badgeX, y, badgeW, ROW_H);
@@ -431,6 +477,8 @@ public final class ClientGuiPages {
             String folder = row.node().folderPath;
             if (selectedCount() > 1) {
                 menu.addDanger(Component.translatable("gui.gtcalcboard.browser.delete_multiple_pages", selectedCount()).getString(), this::deleteSelected);
+            } else if (row.isModule()) {
+                menu.add(text("gui.gtcalcboard.subpage.open_canvas"), () -> screen.openPage(row.page().id));
             } else if (row.page() != null) {
                 CoreStoragePages.Page page = row.page();
                 menu.add(text("gui.gtcalcboard.browser.rename_page"), () -> startRename(ref))
@@ -440,7 +488,7 @@ public final class ClientGuiPages {
                             screen.dialogManager.openPageSettingsDialog(page);
                         })
                         .addDanger(text("gui.gtcalcboard.browser.delete_page"), this::deleteSelected);
-            } else if (!folder.equals(moduleSection())) {
+            } else {
                 menu.add(text("gui.gtcalcboard.browser.new_page"), () -> newPage(folder))
                         .add(text("gui.gtcalcboard.browser.new_subfolder"), () -> newFolder(folder))
                         .add(text("gui.gtcalcboard.browser.export_folder"), () -> screen.dialogManager.openExportFolder(folder))
@@ -463,6 +511,7 @@ public final class ClientGuiPages {
         private void deleteSelected() {
             for (String f : selectedFolderPaths) pages().deleteFolder(f);
             selectedFolderPaths.clear();
+            selectedPageIds.removeIf(id -> CoreStorage.PageRegistry.resolvePage(id).isModuleSubPage());
             if (!selectedPageIds.isEmpty()) screen.dialogManager.openDeletePagesDialog(new ArrayList<>(selectedPageIds));
         }
 
@@ -496,11 +545,10 @@ public final class ClientGuiPages {
                 for (int i = folder.indexOf('/'); i > 0; i = folder.indexOf('/', i + 1)) collapsedFolders.add(folder.substring(0, i));
                 collapsedFolders.add(folder);
             }
-            collapsedFolders.add(moduleSection());
         }
 
         private void startRename(TreeItemRef ref) {
-            if (ref.equals(new TreeItemRef(true, moduleSection()))) return;
+            if (!ref.isFolder() && CoreStorage.PageRegistry.resolvePage(ref.idOrPath()).isModuleSubPage()) return;
             renaming = ref;
             renameBox = ClientGuiDock.newField(Component.empty(), 64);
             renameBox.setValue(nameOf(ref));
@@ -566,7 +614,10 @@ public final class ClientGuiPages {
         private void clickRow(Row row, double mouseX, double mouseY, int button) {
             TreeItemRef ref = row.ref();
             CoreStoragePages.Page page = row.page();
-            if (page != null && button <= 1 && mouseX >= badgeX(Minecraft.getInstance().font, page) && mouseX <= x + w - 8) {
+            if (page != null && button == 0 && mouseX >= chevronX(row) - 1 && mouseX < chevronX(row) + 7 && hasModules(page)) {
+                flip(collapsedFolders, page.id);
+                click();
+            } else if (page != null && !row.isModule() && button <= 1 && mouseX >= badgeX(Minecraft.getInstance().font, page) && mouseX <= x + w - 8) {
                 if (button == 0) cycleTier(screen, page, true);
                 else screen.dialogManager.openPageSettingsDialog(page);
                 click();
@@ -583,7 +634,7 @@ public final class ClientGuiPages {
                     if (!isSelected(ref)) selectOnly(ref);
                     cursor = ref;
                     if (page != null) screen.openPage(page.id);
-                    dragging = ref;
+                    if (!row.isModule()) dragging = ref;
                     dragStartX = mouseX;
                     dragStartY = mouseY;
                 }
@@ -608,7 +659,7 @@ public final class ClientGuiPages {
                 String target = folderOf(rowAt(visibleRows(), mouseY));
                 if (!isSelected(dragging)) selectOnly(dragging);
                 for (String f : selectedFolderPaths) pages().moveFolder(f, target);
-                pages().getPages().stream().filter(p -> selectedPageIds.contains(p.id)).forEach(p -> p.setFolderPath(target));
+                pages().getPages().stream().filter(p -> selectedPageIds.contains(p.id) && !p.isModuleSubPage()).forEach(p -> p.setFolderPath(target));
                 selectedFolderPaths.clear();
                 click();
             }
@@ -730,6 +781,7 @@ public final class ClientGuiPages {
         private int activeIndex() {
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
             if (active == null) return 0;
+            active = CoreStorage.getInstance().pageManager.rootOf(active);
             List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             for (int i = 0; i < open.size(); i++) {
                 if (open.get(i).id.equals(active.id)) return i;

@@ -90,7 +90,7 @@ public class CoreStoragePages {
         if (removed.isModuleSubPage()) {
             getPage(removed.parentPageId).ifPresent(parent -> activePageIndex = pages.indexOf(parent));
         }
-        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().id);
+        if (openPageIds.isEmpty()) openPageIds.add(rootOf(getActivePage()).id);
         notifyRemoved(removed, index);
         cleanupOrphanSubpages();
         return true;
@@ -127,8 +127,19 @@ public class CoreStoragePages {
             return;
         }
         if (activePageIndex < 0 || activePageIndex >= pages.size()) activePageIndex = 0;
-        openPageIds.removeIf(id -> getPage(id).isEmpty());
-        if (openPageIds.isEmpty()) openPageIds.add(getActivePage().id);
+        // Module pages are never tabs; older saves could have them open as one.
+        openPageIds.removeIf(id -> getPage(id).map(Page::isModuleSubPage).orElse(true));
+        if (openPageIds.isEmpty()) openPageIds.add(rootOf(getActivePage()).id);
+    }
+
+    /** The normal page a module page sits in, through any modules in between; a normal page is its own. */
+    public Page rootOf(Page page) {
+        for (int i = 0; i < 16 && page.isModuleSubPage(); i++) {
+            Page parent = getPage(page.parentPageId).orElse(null);
+            if (parent == null) break;
+            page = parent;
+        }
+        return page;
     }
 
     public boolean removePage(String pageId) { return getPage(pageId).map(p -> removePage(pages.indexOf(p))).orElse(false); }
@@ -140,7 +151,7 @@ public class CoreStoragePages {
         Page prev = getActivePage();
         activePageIndex = index;
         Page cur = pages.get(index);
-        openTab(cur);
+        if (!cur.isModuleSubPage()) openTab(cur);
         firePage(l -> l.onPageSwitched(prev, cur, index));
     }
 
@@ -157,7 +168,7 @@ public class CoreStoragePages {
         List<Page> list = new ArrayList<>();
         for (String id : openPageIds) getPage(id).ifPresent(list::add);
         if (list.isEmpty()) {
-            Page active = getActivePage();
+            Page active = rootOf(getActivePage());
             list.add(active);
             if (!openPageIds.contains(active.id)) openPageIds.add(active.id);
         }
