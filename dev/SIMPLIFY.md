@@ -44,7 +44,7 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 
 ### Pop-ups: done, not tried in the game yet
 Every pop-up except recipe search, and the Details panel, is drawn with `ClientDialog.Kit` (and `ClientDialog.Popup` for centred ones). Mod code is at about 64,000 code lines (no blank lines or comments), from 67,550 before the rewrite.
-Still open here: `ClientGuiHotkeys.handleKeyPressed` (about 230 lines), a shared scroll bar in the kit (several list pop-ups draw their own), and Enter in recipe search always adds a new card, even when the pop-up was opened to switch a recipe.
+Still open here: `ClientGuiHotkeys.handleKeyPressed` (about 230 lines) and a shared scroll bar in the kit (several list pop-ups draw their own).
 The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
 
 ### Next: the old second card row (dead since the compact cards)

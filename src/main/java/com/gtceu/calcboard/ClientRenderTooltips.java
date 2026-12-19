@@ -138,9 +138,6 @@ public final class ClientRenderTooltips {
                     || renderWireTooltip(screen, graphics, font, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
                 return;
             }
-            if (screen.summaryOverlay != null) {
-                screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY);
-            }
         }
 
         private static boolean renderWidgetHoverAction(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) {

@@ -101,8 +101,8 @@ public class CoreStorage {
     public Set<String> getCollapsedFolders() { return settings.collapsedFolders; }
 
 
-    public boolean isFavoritesDockExpanded() { return settings.favoritesDockExpanded; }
-    public void setFavoritesDockExpanded(boolean expanded) { settings.favoritesDockExpanded = expanded; }
+    public String getDockTab() { return settings.dockTab; }
+    public void setDockTab(String tab) { settings.dockTab = tab; }
 
 
     public CoreModelTypes.WireAnimation getWireAnimationMode() { return settings.wireAnimationMode; }
@@ -334,7 +334,8 @@ public class CoreStorage {
         CoreModelTypes.RateUnit timeUnit = CoreModelTypes.RateUnit.PER_SECOND;
         boolean pauseGameInSingleplayer = false;
         boolean summaryOverlayCollapsed = false;
-        boolean favoritesDockExpanded = true;
+        /** The left dock's open tab (a ClientGuiDock.Tab name). Folded or not is summaryOverlayCollapsed. */
+        String dockTab = "OVERVIEW";
         CoreModelTypes.GuiScale boardGuiScale = CoreModelTypes.GuiScale.AUTO;
         CoreModelTypes.ToolbarMode toolbarDisplayMode = CoreModelTypes.ToolbarMode.AUTO;
         boolean addonCatalogListView = false;
@@ -369,7 +370,7 @@ public class CoreStorage {
             tag.putString("timeUnit", timeUnit.name());
             tag.putBoolean("pauseGameInSingleplayer", pauseGameInSingleplayer);
             tag.putBoolean("summaryOverlayCollapsed", summaryOverlayCollapsed);
-            tag.putBoolean("favoritesDockExpanded", favoritesDockExpanded);
+            tag.putString("dockTab", dockTab);
             tag.putString("boardGuiScale", boardGuiScale.name());
             tag.putString("toolbarDisplayMode", toolbarDisplayMode.name());
             tag.putBoolean("addonCatalogListView", addonCatalogListView);
@@ -401,7 +402,7 @@ public class CoreStorage {
             timeUnit = enumOf(t, "timeUnit", timeUnit);
             pauseGameInSingleplayer = bool(t, "pauseGameInSingleplayer", pauseGameInSingleplayer);
             summaryOverlayCollapsed = bool(t, "summaryOverlayCollapsed", summaryOverlayCollapsed);
-            favoritesDockExpanded = bool(t, "favoritesDockExpanded", favoritesDockExpanded);
+            if (t.contains("dockTab")) dockTab = t.getString("dockTab");
             boardGuiScale = enumOf(t, "boardGuiScale", boardGuiScale);
             toolbarDisplayMode = enumOf(t, "toolbarDisplayMode", toolbarDisplayMode);
             addonCatalogListView = bool(t, "addonCatalogListView", addonCatalogListView);

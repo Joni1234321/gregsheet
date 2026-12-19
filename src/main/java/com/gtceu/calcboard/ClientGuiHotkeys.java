@@ -20,7 +20,6 @@ public final class ClientGuiHotkeys {
     public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, double lastMouseX, double lastMouseY) {
         if (Viewer.isAnySearchFocused()) return false;
         ClientGuiInput canvas = screen.canvasHandler;
-        ClientGuiPages.Browser drawer = screen.pageBrowserDrawer;
 
         // Escape closes the topmost thing that is open, in this order.
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -34,10 +33,6 @@ public final class ClientGuiHotkeys {
             }
             if (canvas.isDraggingWire()) {
                 canvas.cancelWireDrag();
-                return true;
-            }
-            if (drawer.open) {
-                drawer.setOpen(false);
                 return true;
             }
             if (screen.dialogManager.welcomeDialog.isVisible()) {
@@ -57,7 +52,6 @@ public final class ClientGuiHotkeys {
         }
 
         if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers)) return true;
-        if (screen.favoritesDockWidget.keyPressed(keyCode, scanCode, modifiers)) return true;
 
         for (ClientGuiCard w : screen.nodeWidgets) {
             if (w.isAnyEditorActive()) {
@@ -104,7 +98,7 @@ public final class ClientGuiHotkeys {
         }
 
         if (keyCode == GLFW.GLFW_KEY_TAB && modifiers == 0) {
-            drawer.toggle();
+            screen.dock.togglePages();
             return true;
         }
 
@@ -125,7 +119,7 @@ public final class ClientGuiHotkeys {
 
         // Recipe lookup under the cursor: R (recipes) / U (uses)
         if (!isControl && !isAlt && (keyCode == GLFW.GLFW_KEY_R || keyCode == GLFW.GLFW_KEY_U)) {
-            if (screen.summaryOverlay.keyPressed(keyCode, scanCode, modifiers)) return true;
+            if (screen.dock.shows(ClientGuiDock.Tab.OVERVIEW) && screen.summaryOverlay.keyPressed(keyCode, scanCode, modifiers)) return true;
             double canvasMouseX = screen.toCanvasX(lastMouseX);
             double canvasMouseY = screen.toCanvasY(lastMouseY);
             List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
@@ -209,7 +203,7 @@ public final class ClientGuiHotkeys {
     /** WASD and the arrow keys pan the canvas elsewhere; here they are only swallowed when panning applies. */
     private static boolean isPanKey(ClientGuiScreen screen, int keyCode, int modifiers) {
         if ((modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) != 0) return false;
-        if (screen.dialogManager.isAnyModalOpen() || screen.pageBrowserDrawer.open || screen.pageTabBar.isEditing()) return false;
+        if (screen.dialogManager.isAnyModalOpen() || screen.getActiveFocusedWidget() != null || screen.pageTabBar.isEditing()) return false;
         if (screen.dialogManager.searchDialog != null && screen.dialogManager.searchDialog.isVisible()) return false;
         if (Viewer.isAnySearchFocused()) return false;
         for (ClientGuiCard w : screen.nodeWidgets) {
@@ -306,14 +300,14 @@ public final class ClientGuiHotkeys {
         return false;
     }
 
-    /** Key and character routing: dialogs first, then the page tabs and drawer, then the board shortcuts. */
+    /** Key and character routing: dialogs first, then the page tabs and the left dock, then the board shortcuts. */
     public static class Keybinds {
 
         public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, int lastMouseX, int lastMouseY) {
             if (screen.dialogManager.handleKeyPressed(keyCode, scanCode, modifiers) || screen.dialogManager.isAnyModalOpen()) return true;
             ClientGuiPages.Tabs tabs = screen.pageTabBar;
             if (tabs.isEditing()) return tabs.keyPressed(keyCode, scanCode, modifiers);
-            if (screen.pageBrowserDrawer.open && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers)) return true;
+            if (screen.dock.keyPressed(keyCode, scanCode, modifiers)) return true;
             if (tabs.keyPressed(keyCode, scanCode, modifiers)) return true;
             if (Viewer.isAnySearchFocused()) return false;
             ClientTutorial tutorial = ClientTutorial.INSTANCE;
@@ -329,7 +323,7 @@ public final class ClientGuiHotkeys {
             if (screen.dialogManager.handleCharTyped(codePoint, modifiers) || screen.dialogManager.isAnyModalOpen()) return true;
             ClientGuiPages.Tabs tabs = screen.pageTabBar;
             if (tabs.isEditing()) return tabs.charTyped(codePoint, modifiers);
-            if (screen.pageBrowserDrawer.open && screen.pageBrowserDrawer.charTyped(codePoint, modifiers)) return true;
+            if (screen.dock.charTyped(codePoint, modifiers)) return true;
             if (tabs.charTyped(codePoint, modifiers)) return true;
             if (Viewer.isAnySearchFocused()) return false;
             for (ClientGuiCard w : screen.nodeWidgets) {

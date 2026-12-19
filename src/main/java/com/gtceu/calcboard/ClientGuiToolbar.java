@@ -232,11 +232,22 @@ public class ClientGuiToolbar {
             }, false));
         }
         menuItems.add(MenuItem.divider());
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.blueprints"), null, "gui.gtcalcboard.tooltip.btn_blueprints", () -> {
+            if (screen.dialogManager.diskBlueprintsDialog != null) screen.dialogManager.diskBlueprintsDialog.open();
+        }, false));
+        if (CoreUtil.ModCompat.isBoMSupported() && screen.dialogManager.multiblockBOMDialog != null) {
+            menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.parts_list"), "M", "gui.gtcalcboard.tooltip.btn_parts_list", screen.dialogManager.multiblockBOMDialog::open, false));
+        }
+        if (screen.dialogManager.globalBalanceDialog != null) {
+            menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals", screen.dialogManager.globalBalanceDialog::open, false));
+        }
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.settings.title"), null, null, screen.dialogManager::openSettingsDialog, false));
+        menuItems.add(MenuItem.divider());
         menuItems.add(new MenuItem(text("gui.gtcalcboard.guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {
             if (screen.dialogManager.guideDialog != null) screen.dialogManager.guideDialog.open();
         }, false));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, false));
-        menuItems.add(new MenuItem(text("gui.gtcalcboard.activity_bar.help"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.hotkeys"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, false));
     }
 
     private int menuTop() {

@@ -406,17 +406,17 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/widget/AdaptiveStatusBar` | `ClientGuiWidgets.StatusBar` |
 | `client/gui/widget/BoardMultiLineEditBox` | `ClientGuiWidgets.BoardEditBox` |
 | `client/gui/widget/BoardToast` | `ClientGuiWidgets.Notice` |
-| `client/gui/widget/FavoritesDockWidget` | `ClientGuiWidgets.FavoritesDock` |
+| `client/gui/widget/FavoritesDockWidget` | `ClientGuiWidgets.FavoritesDock` (the Favorites tab of `ClientGuiDock`) |
 | `client/gui/widget/HiddenPortsPopup` | `ClientGuiWidgets.HiddenPortsPopup` |
 | `client/gui/widget/HotkeyHudWidget` | `ClientGuiWidgets.HotkeyHud` |
 | `client/gui/widget/IFavoritesDockHandler` | `ClientGuiWidgets.FavoritesDockHandler` |
 | `client/gui/widget/ItemContributionPopup` | `ClientGuiWidgets.ContributionPopup` |
-| `client/gui/widget/LeftActivityBarWidget` | `ClientGuiWidgets.ActivityBar` |
+| `client/gui/widget/LeftActivityBarWidget` | removed: its buttons are in **More**, pages and favourites are tabs of `ClientGuiDock` |
 | `client/gui/widget/NodeInspectorPanel` | `ClientGuiWidgets.DetailsPanel` |
 | `client/gui/widget/NodeTierChangeHandler` | `ClientGuiCard.TierChange` |
 | `client/gui/widget/NodeWidget` | `ClientGuiCard` |
 | `client/gui/widget/NodeWidgetInteractionHandler` | `ClientGuiCard.Interaction` |
-| `client/gui/widget/PageBrowserDrawer` | `ClientGuiPages.Browser` |
+| `client/gui/widget/PageBrowserDrawer` | `ClientGuiPages.Browser` (the Pages tab of `ClientGuiDock`) |
 | `client/gui/widget/PageBrowserDrawerRenderer` | `ClientGuiPages.BrowserRenderer` |
 | `client/gui/widget/PageBrowserTreeModel` | `ClientGuiPages.Tree` |
 | `client/gui/widget/PageTabBarWidget` | `ClientGuiPages.Tabs` |

@@ -2,6 +2,7 @@ package com.gtceu.calcboard;
 
 import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
+import com.gtceu.calcboard.ClientGui.Theme;
 import java.io.*;
 import java.nio.file.Path;
 import java.util.*;
@@ -36,6 +37,7 @@ public class ClientSearchFilter {
 
     public boolean visible = false;
     public final EditBox searchBox;
+    private final ClientDialog.Kit kit = new ClientDialog.Kit();
     private final List<CategoryEntry> allCategories = new ArrayList<>();
     private final List<CategoryEntry> filteredCategories = new ArrayList<>();
     private int scrollOffset = 0;
@@ -44,6 +46,8 @@ public class ClientSearchFilter {
     public ClientSearchFilter() {
         searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, 100, 14, Component.translatable("gui.gtcalcboard.search"));
         searchBox.setMaxLength(256);
+        searchBox.setBordered(false);
+        searchBox.setTextColor(Theme.TEXT);
         searchBox.setResponder(this::applyFilter);
         searchBox.setHint(Component.translatable("gui.gtcalcboard.filter.search_hint"));
     }
@@ -106,100 +110,88 @@ public class ClientSearchFilter {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, int screenW, int screenH) {
         if (!visible) return;
 
-        Font font = Minecraft.getInstance().font;
+        ClientDialog.Kit k = kit.begin(graphics, mouseX, mouseY);
+        Font font = k.font;
         Layout l = layout(font, screenW, screenH);
-        int x = l.x(), y = l.y(), dialogW = l.w();
+        int x = l.x(), y = l.y(), w = l.w();
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 1000);
 
-        graphics.fill(0, 0, screenW, screenH, 0x99000000);
-        graphics.fill(x, y, x + dialogW, y + l.h(), 0xFF14171E);
-        graphics.renderOutline(x, y, dialogW, l.h(), 0xFF38BDF8);
+        k.frame(x, y, w, l.h(), Component.translatable("gui.gtcalcboard.filter.title").getString());
+        k.closeBox(x + w - 18, y + 3, this::close);
 
-        graphics.fill(x, y, x + dialogW, y + 22, 0xFF1E293B);
-        graphics.drawString(font, "§6⚙ " + Component.translatable("gui.gtcalcboard.filter.title").getString(), x + 8, y + 7, 0xFFFFFFFF, false);
-
-        int closeX = x + dialogW - 16;
-        boolean closeHover = in(mouseX, mouseY, closeX, y + 6, 12, 12);
-        if (closeHover) ClientGui.Theme.hoverBox(graphics, closeX - 2, y + 4, 12, 13);
-        graphics.drawString(font, "✕", closeX, y + 6, closeHover ? 0xFFFF5555 : 0xFF94A3B8, false);
-
+        // All / None / Defaults, then the category search box
         int btnY = y + 26;
         for (int i = 0; i < 3; i++) {
-            int bx = l.btnX()[i], bw = l.btnW()[i];
-            boolean hov = in(mouseX, mouseY, bx, btnY, bw, 14);
-            graphics.fill(bx, btnY, bx + bw, btnY + 14, hov ? 0xFF334155 : 0xFF1E293B);
-            graphics.renderOutline(bx, btnY, bw, 14, 0xFF475569);
-            graphics.drawCenteredString(font, PRESETS[i].getString(), bx + bw / 2, btnY + 3, hov ? 0xFFFFFFFF : 0xFF94A3B8);
+            int preset = i;
+            k.button(PRESETS[i].getString(), l.btnX()[i], btnY, l.btnW()[i], 14, () -> applyPreset(preset));
         }
+        int boxX = l.btnX()[2] + l.btnW()[2] + 6;
+        int boxW = x + w - 8 - boxX;
+        k.box(boxX, btnY, boxW, 14, Theme.BAR, searchBox.isFocused() ? Theme.HOVER_LINE : Theme.CARD_LINE);
+        searchBox.setX(boxX + 4);
+        searchBox.setY(btnY + 3);
+        searchBox.setWidth(boxW - 8);
+        searchBox.render(graphics, mouseX, mouseY, 0);
 
-        int searchBoxX = l.btnX()[2] + l.btnW()[2] + 6;
-        int searchBoxW = (x + dialogW - 8) - searchBoxX;
-        if (searchBoxW > 40) {
-            searchBox.setX(searchBoxX);
-            searchBox.setY(btnY);
-            searchBox.setWidth(searchBoxW);
-            searchBox.setHeight(14);
-            searchBox.render(graphics, mouseX, mouseY, 0);
-        }
-
+        // The categories, each a checkbox row with its recipe count
         int listX = l.listX(), listY = l.listY(), listW = l.listW(), listH = l.listH();
-        graphics.fill(listX, listY, listX + listW, listY + listH, 0xFF0B0F17);
-        graphics.renderOutline(listX, listY, listW, listH, 0xFF1E293B);
-
-        int visibleRows = visibleRows(l);
-        int maxScroll = Math.max(0, filteredCategories.size() - visibleRows);
+        k.box(listX, listY, listW, listH, Theme.BAR, Theme.LINE);
+        int rows = visibleRows(l);
+        int maxScroll = Math.max(0, filteredCategories.size() - rows);
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
-
         Config config = Config.getInstance();
         if (filteredCategories.isEmpty()) {
-            graphics.drawCenteredString(font, "§7" + Component.translatable("gui.gtcalcboard.no_matching_recipes").getString(), listX + listW / 2, listY + listH / 2 - 4, 0xFF888888);
-        } else {
-            for (int i = 0; i < visibleRows && scrollOffset + i < filteredCategories.size(); i++) {
-                CategoryEntry entry = filteredCategories.get(scrollOffset + i);
-                int rowY = listY + i * ROW_HEIGHT;
-                boolean rowHover = in(mouseX, mouseY, listX, rowY, listW, ROW_HEIGHT);
-                graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, rowHover ? 0xFF1E293B : (i % 2 == 0 ? 0xFF0F141F : 0xFF0B0F17));
-
-                boolean included = !config.isCategoryExcluded(entry.id());
-                graphics.drawString(font, included ? "§a[✔]" : "§c[  ]", listX + 4, rowY + 5, 0xFFFFFFFF, false);
-                graphics.drawString(font, font.plainSubstrByWidth(entry.displayName(), listW - 70), listX + 26, rowY + 5, included ? 0xFFFFFFFF : 0xFF64748B, false);
-                String countStr = "§8(" + entry.count() + ")";
-                graphics.drawString(font, countStr, listX + listW - font.width(countStr) - 6, rowY + 5, 0xFF888888, false);
-            }
-
-            if (filteredCategories.size() > visibleRows) {
-                int trackH = listH - 4;
-                int barH = Math.max(12, (int) ((double) visibleRows / filteredCategories.size() * trackH));
-                int barY = listY + 2 + (int) ((double) scrollOffset / maxScroll * (trackH - barH));
-                int barX = listX + listW - 4;
-                graphics.fill(barX, barY, barX + 3, barY + barH, 0xFF38BDF8);
-            }
+            graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.no_matching_recipes").getString(), listX + listW / 2, listY + listH / 2 - 4, Theme.MUTED);
+        }
+        for (int i = 0; i < rows && scrollOffset + i < filteredCategories.size(); i++) {
+            CategoryEntry entry = filteredCategories.get(scrollOffset + i);
+            int rowY = listY + i * ROW_HEIGHT;
+            boolean included = !config.isCategoryExcluded(entry.id());
+            k.row(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 1, false, null);
+            k.checkbox(font.plainSubstrByWidth(entry.displayName(), listW - 70), listX, rowY, listW, ROW_HEIGHT, included, () -> {
+                config.setCategoryExcluded(entry.id(), included);
+                changed();
+            });
+            k.textRight(String.valueOf(entry.count()), listX + listW - 8, rowY + 5, Theme.FAINT);
+        }
+        if (maxScroll > 0) {
+            int trackH = listH - 4;
+            int barH = Math.max(12, rows * trackH / filteredCategories.size());
+            int barY = listY + 2 + scrollOffset * (trackH - barH) / maxScroll;
+            int barX = listX + listW - 4;
+            graphics.fill(barX, listY + 2, barX + 3, listY + 2 + trackH, Theme.LINE);
+            graphics.fill(barX, barY, barX + 3, barY + barH, Theme.HOVER_LINE);
         }
 
-        int unsuppY = l.unsuppY();
-        boolean unsuppHover = in(mouseX, mouseY, listX, unsuppY, listW, 14);
-        if (unsuppHover) {
-            graphics.fill(listX, unsuppY, listX + listW, unsuppY + 14, 0xFF1E293B);
-            graphics.renderOutline(listX, unsuppY, listW, 14, 0xFF38BDF8);
-        }
         boolean incUnsupp = config.includeUnsupported;
-        graphics.drawString(font, incUnsupp ? "§e[✔]" : "§8[  ]", listX + 4, unsuppY + 3, 0xFFFFFFFF, false);
-        graphics.drawString(font, (incUnsupp ? "§f" : "§7") + Component.translatable("gui.gtcalcboard.filter.include_unsupported").getString(),
-                listX + 26, unsuppY + 3, incUnsupp ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+        boolean unsuppHover = k.checkbox(Component.translatable("gui.gtcalcboard.filter.include_unsupported").getString(),
+                listX, l.unsuppY(), listW, 14, incUnsupp, () -> {
+                    config.setIncludeUnsupported(!incUnsupp);
+                    changed();
+                });
+        k.button(Component.translatable("gui.gtcalcboard.filter.done").getString(), l.doneX(), l.doneY(), 60, 16, ClientDialog.Kit.Style.PRIMARY, this::close);
         if (unsuppHover) {
-            ClientRenderTooltips.Board.renderTooltip(graphics, font,
-                    Component.literal(Component.translatable("gui.gtcalcboard.filter.include_unsupported.desc").getString()), mouseX, mouseY, screenW, screenH);
+            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.filter.include_unsupported.desc"), mouseX, mouseY, screenW, screenH);
         }
-
-        int doneX = l.doneX(), doneY = l.doneY();
-        boolean doneHover = in(mouseX, mouseY, doneX, doneY, 60, 16);
-        graphics.fill(doneX, doneY, doneX + 60, doneY + 16, doneHover ? 0xFF2563EB : 0xFF1D4ED8);
-        graphics.renderOutline(doneX, doneY, 60, 16, doneHover ? 0xFFFFFFFF : 0xFF38BDF8);
-        graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.filter.done").getString(), doneX + 30, doneY + 4, 0xFFFFFFFF);
 
         graphics.pose().popPose();
+    }
+
+    /** All, None or Defaults; while searching, All and None only touch the categories shown. */
+    private void applyPreset(int i) {
+        Config config = Config.getInstance();
+        if (i == 2) {
+            config.resetDefaults();
+        } else if (!searchBox.getValue().trim().isEmpty()) {
+            filteredCategories.forEach(c -> config.setCategoryExcluded(c.id(), i == 1));
+        } else if (i == 0) {
+            config.selectAll();
+        } else {
+            config.deselectAll(allCategories.stream().map(CategoryEntry::id).toList());
+        }
+        changed();
     }
 
     private void changed() {
@@ -212,50 +204,14 @@ public class ClientSearchFilter {
         return true;
     }
 
+    /** Left clicks go to the parts drawn; a click outside closes. The category search box keeps the typing focus. */
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenW, int screenH) {
         if (!visible) return false;
-
         Layout l = layout(Minecraft.getInstance().font, screenW, screenH);
-        int x = l.x(), y = l.y();
-        if (in(mouseX, mouseY, x + l.w() - 16, y + 6, 12, 12)) return close();
-
-        Config config = Config.getInstance();
-        boolean searching = !searchBox.getValue().trim().isEmpty();
-        for (int i = 0; i < 3; i++) {
-            if (!in(mouseX, mouseY, l.btnX()[i], y + 26, l.btnW()[i], 14)) continue;
-            if (i == 2) {
-                config.resetDefaults();
-            } else if (searching) {
-                boolean exclude = i == 1;
-                filteredCategories.forEach(c -> config.setCategoryExcluded(c.id(), exclude));
-            } else if (i == 0) {
-                config.selectAll();
-            } else {
-                config.deselectAll(allCategories.stream().map(CategoryEntry::id).toList());
-            }
-            changed();
-            return true;
-        }
-
+        if (!in(mouseX, mouseY, l.x(), l.y(), l.w(), l.h())) return close();
+        if (button == 0 && kit.click(mouseX, mouseY)) return true;
         searchBox.mouseClicked(mouseX, mouseY, button);
-
-        if (in(mouseX, mouseY, l.listX(), l.listY(), l.listW(), l.listH())) {
-            int idx = scrollOffset + (int) ((mouseY - l.listY()) / ROW_HEIGHT);
-            if (idx >= 0 && idx < filteredCategories.size()) {
-                String id = filteredCategories.get(idx).id();
-                config.setCategoryExcluded(id, !config.isCategoryExcluded(id));
-                changed();
-                return true;
-            }
-        }
-
-        if (in(mouseX, mouseY, l.listX(), l.unsuppY(), l.listW(), 14)) {
-            config.setIncludeUnsupported(!config.includeUnsupported);
-            changed();
-            return true;
-        }
-
-        if (in(mouseX, mouseY, l.doneX(), l.doneY(), 60, 16) || !in(mouseX, mouseY, x, y, l.w(), l.h())) return close();
+        searchBox.setFocused(true);
         return true;
     }
 

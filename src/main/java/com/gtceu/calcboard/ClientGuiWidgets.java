@@ -182,44 +182,29 @@ public final class ClientGuiWidgets {
     }
 
     /**
-     * Favorites dock at the top left of the board. The EMI part lives behind {@link FavoritesDockHandler},
-     * so this class loads without EMI.
+     * The Favorites tab of the left dock ({@link ClientGuiDock}). The EMI part lives behind {@link FavoritesDockHandler},
+     * so this class loads without EMI; without EMI the tab is not shown.
      */
     public static class FavoritesDock {
 
-        private final ClientGuiScreen screen;
-        public boolean expanded;
         /** Only set when EMI is loaded. */
         private final FavoritesDockHandler handler;
 
         public FavoritesDock(ClientGuiScreen screen) {
-            this.screen = screen;
-            this.expanded = CoreStorage.getInstance().isFavoritesDockExpanded();
             this.handler = CoreUtil.ModCompat.isEmiLoaded() ? createEmiHandler(screen) : null;
         }
 
-        private FavoritesDockHandler createEmiHandler(ClientGuiScreen screen) {
-            return new ViewerEmiFavorites(this, screen);
+        private static FavoritesDockHandler createEmiHandler(ClientGuiScreen screen) {
+            return new ViewerEmiFavorites(screen);
         }
 
-        public void setExpanded(boolean expanded) {
-            this.expanded = expanded;
-            CoreStorage.getInstance().setFavoritesDockExpanded(expanded);
-            if (expanded && isDrawerOpen()) {
-                screen.pageBrowserDrawer.setOpen(false);
-            }
-            if (!expanded && handler != null) {
-                handler.closeFlyout();
-                handler.resetScrollBarDrag();
-            }
+        public boolean available() {
+            return handler != null;
         }
 
-        public void closeFlyout() {
-            if (handler != null) handler.closeFlyout();
-        }
-
-        public void toggle() {
-            expanded = !expanded;
+        /** The dock switched to another tab or folded. */
+        public void onHidden() {
+            if (handler != null) handler.onHidden();
         }
 
         public boolean isEmiLoading() {
@@ -236,46 +221,38 @@ public final class ClientGuiWidgets {
             if (handler != null) handler.render(graphics, mouseX, mouseY, partialTick);
         }
 
-        /** Input and tooltips go to the dock only while the page browser is closed. */
-        private boolean takesInput() {
-            return handler != null && !isDrawerOpen();
-        }
-
-        public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            if (takesInput()) handler.renderTooltips(graphics, font, mouseX, mouseY);
+        public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+            return handler != null && handler.renderTooltips(graphics, font, mouseX, mouseY);
         }
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            return takesInput() && handler.keyPressed(keyCode, scanCode, modifiers);
+            return handler != null && handler.keyPressed(keyCode, scanCode, modifiers);
         }
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            return takesInput() && handler.mouseClicked(mouseX, mouseY, button);
+            return handler != null && handler.mouseClicked(mouseX, mouseY, button);
         }
 
         public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-            return takesInput() && handler.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+            return handler != null && handler.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
 
         public boolean mouseReleased(double mouseX, double mouseY, int button) {
-            return takesInput() && handler.mouseReleased(mouseX, mouseY, button);
+            return handler != null && handler.mouseReleased(mouseX, mouseY, button);
         }
 
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            return takesInput() && handler.mouseScrolled(mouseX, mouseY, delta);
-        }
-
-        private boolean isDrawerOpen() {
-            return screen.pageBrowserDrawer != null && screen.pageBrowserDrawer.open;
+            return handler != null && handler.mouseScrolled(mouseX, mouseY, delta);
         }
     }
 
-    /** The favorites dock's recipe-viewer side (EMI). */
+    /** The Favorites tab's recipe-viewer side (EMI). It draws in the dock's content area and may open a flyout right of it. */
     public interface FavoritesDockHandler {
 
         void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick);
 
-        void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY);
+        /** Returns true when it drew one, or the mouse is on the flyout, so the board shows none. */
+        boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY);
 
         boolean keyPressed(int keyCode, int scanCode, int modifiers);
 
@@ -287,9 +264,7 @@ public final class ClientGuiWidgets {
 
         boolean mouseScrolled(double mouseX, double mouseY, double delta);
 
-        void closeFlyout();
-
-        void resetScrollBarDrag();
+        void onHidden();
 
         boolean isEmiLoading();
     }
@@ -647,129 +622,6 @@ public final class ClientGuiWidgets {
             if (!visible) return false;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
             return true;
-        }
-    }
-
-    /** The icon column on the left: pages, favorites, blueprints, parts list, All-Page Totals and settings. */
-    public static class ActivityBar {
-
-        public static final int BAR_WIDTH = 22;
-        private static final int BTN_SIZE = 18;
-        private static final int BTN_SPACING = 3;
-        private static final int PAGES = 0;
-        private static final int BOM = 3;
-        private static final int SETTINGS = 5;
-
-        private record Button(String icon, int iconColor, String tooltipKey, BooleanSupplier active, Runnable action) {}
-
-        private final ClientGuiScreen screen;
-        private final List<Button> buttons;
-        private final int[] buttonY = new int[6];
-
-        public ActivityBar(ClientGuiScreen screen) {
-            this.screen = screen;
-            this.buttons = List.of(
-                    new Button("📁", 0xFFFCD34D, "gui.gtcalcboard.activity_bar.pages",
-                            () -> screen.pageBrowserDrawer != null && screen.pageBrowserDrawer.open, this::togglePageBrowser),
-                    new Button("⭐", 0xFF38BDF8, "gui.gtcalcboard.activity_bar.favorites",
-                            () -> screen.favoritesDockWidget != null && screen.favoritesDockWidget.expanded, () -> {
-                                if (screen.favoritesDockWidget != null) screen.favoritesDockWidget.toggle();
-                            }),
-                    new Button("📋", 0xFFF97316, "gui.gtcalcboard.activity_bar.blueprints", () -> false, () -> {
-                        if (screen.dialogManager.diskBlueprintsDialog != null) screen.dialogManager.diskBlueprintsDialog.open();
-                    }),
-                    new Button("▦", 0xFFFBBF24, "gui.gtcalcboard.activity_bar.bom",
-                            () -> screen.dialogManager.multiblockBOMDialog != null && screen.dialogManager.multiblockBOMDialog.isVisible(), () -> {
-                                ClientDialogParts bom = screen.dialogManager.multiblockBOMDialog;
-                                if (bom == null) return;
-                                if (bom.isVisible()) bom.close(); else bom.open();
-                            }),
-                    new Button("📊", 0xFF38BDF8, "gui.gtcalcboard.activity_bar.balance",
-                            () -> screen.dialogManager.globalBalanceDialog != null && screen.dialogManager.globalBalanceDialog.isVisible(), () -> {
-                                ClientDialogTools.Totals totals = screen.dialogManager.globalBalanceDialog;
-                                if (totals == null) return;
-                                if (totals.isVisible()) totals.close(); else totals.open();
-                            }),
-                    new Button("⚙", 0xFFF59E0B, "gui.gtcalcboard.activity_bar.settings", () -> false, () -> screen.dialogManager.openSettingsDialog()));
-        }
-
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            int topY = screen.getHeaderBottomY();
-            int bottomY = screen.height - StatusBar.BAR_HEIGHT;
-            if (bottomY - topY <= 40) return;
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 340.0f);
-            graphics.fill(0, topY, BAR_WIDTH, bottomY, ClientGui.Theme.BAR);
-            graphics.fill(BAR_WIDTH - 1, topY, BAR_WIDTH, bottomY, ClientGui.Theme.LINE);
-
-            // Stacked from the top; the parts list only with a recipe viewer; settings at the bottom
-            int curY = topY + 4;
-            for (int i = 0; i < SETTINGS; i++) {
-                if (i == BOM && !CoreUtil.ModCompat.isBoMSupported()) {
-                    buttonY[i] = -100;
-                    continue;
-                }
-                buttonY[i] = curY;
-                curY += BTN_SIZE + BTN_SPACING;
-            }
-            buttonY[SETTINGS] = bottomY - BTN_SIZE - 4;
-
-            Font font = Minecraft.getInstance().font;
-            for (int i = 0; i < buttons.size(); i++) {
-                if (buttonY[i] == -100) continue;
-                Button b = buttons.get(i);
-                int y = buttonY[i];
-                boolean active = b.active().getAsBoolean();
-                boolean hovered = isHovered(mouseX, mouseY, i);
-                graphics.fill(2, y, 2 + BTN_SIZE, y + BTN_SIZE, active ? 0xEE0C4A6E : (hovered ? 0xFF1E293B : 0xFF0F172A));
-                graphics.renderOutline(2, y, BTN_SIZE, BTN_SIZE, active ? 0xFF38BDF8 : (hovered ? 0xFF64748B : 0xFF1E293B));
-                graphics.drawString(font, b.icon(), 2 + (BTN_SIZE - font.width(b.icon())) / 2, y + 5, active ? 0xFFFFFFFF : b.iconColor(), false);
-            }
-            graphics.pose().popPose();
-        }
-
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button != 0 || mouseX < 0 || mouseX > BAR_WIDTH) return false;
-            if (isHovered(mouseX, mouseY, PAGES)) {
-                playClickSound();
-                togglePageBrowser();
-                return true;
-            }
-            // Any other click on the bar closes the page browser
-            if (screen.pageBrowserDrawer != null && screen.pageBrowserDrawer.open) {
-                screen.pageBrowserDrawer.setOpen(false);
-            }
-            for (int i = PAGES + 1; i < buttons.size(); i++) {
-                if (isHovered(mouseX, mouseY, i)) {
-                    playClickSound();
-                    buttons.get(i).action().run();
-                    return true;
-                }
-            }
-            return mouseY >= screen.getHeaderBottomY() && mouseY <= screen.height - StatusBar.BAR_HEIGHT;
-        }
-
-        private void togglePageBrowser() {
-            if (screen.pageBrowserDrawer == null) return;
-            if (!screen.pageBrowserDrawer.open && screen.favoritesDockWidget != null) {
-                screen.favoritesDockWidget.setExpanded(false);
-            }
-            screen.pageBrowserDrawer.toggle();
-        }
-
-        public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-            if (mouseX < 0 || mouseX > BAR_WIDTH) return;
-            for (int i = 0; i < buttons.size(); i++) {
-                if (isHovered(mouseX, mouseY, i)) {
-                    renderTooltip(graphics, font, screen, Component.translatable(buttons.get(i).tooltipKey()), mouseX, mouseY);
-                    return;
-                }
-            }
-        }
-
-        private boolean isHovered(double mouseX, double mouseY, int index) {
-            return hit(mouseX, mouseY, 2, buttonY[index], BTN_SIZE, BTN_SIZE);
         }
     }
 

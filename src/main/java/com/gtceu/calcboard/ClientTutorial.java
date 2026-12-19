@@ -139,7 +139,7 @@ public class ClientTutorial {
         tutorialPageId = CoreStorage.getInstance().pageManager.addPage(pageName).id;
 
         if (screen != null) {
-            screen.summaryOverlay.setCollapsed(true);
+            screen.dock.setFolded(true);
             screen.setPanX(screen.width / 2.0);
             screen.setPanY(screen.height / 2.0);
             screen.setZoom(1.0);
@@ -298,7 +298,7 @@ public class ClientTutorial {
                         graph.addFrame(CoreModelBox.createFromNodes(Component.translatable("gui.gtcalcboard.default_frame_name").getString(),
                                 List.of(boiler, turbine), CoreModelBox.COLOR_BLUE));
                     }
-                    if (currentScreen != null) currentScreen.summaryOverlay.setCollapsed(false);
+                    if (currentScreen != null) currentScreen.dock.show(ClientGuiDock.Tab.OVERVIEW);
                 }
                 default -> { }
             }
@@ -483,8 +483,8 @@ public class ClientTutorial {
         completeChapter("ch3_packaging", 3);
     }
 
-    public void onFolderBrowserOpened() {
-        completeChapter("ch4_workspace", 1);
+    public void onPagesTabOpened() {
+        if (!completeChapter("ch4_workspace", 1)) complete(Step.STEP_13_FOLDER_BROWSER);
     }
 
     public boolean isFastTrackActive() {
