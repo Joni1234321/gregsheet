@@ -8,7 +8,7 @@ A sandbox. The user forked the mod to rewrite it quickly for fun, not to ship it
 - Move fast. Make big changes in one go, and don't stop to ask after every small step.
 - Don't ask the user to test each change in the game. They play and say what breaks; fixing it afterwards is fine.
 - Keep tests few: only for numbers that are hard to check by eye (Balance math, GregTech overclock math, saving and loading). Don't add tests that just repeat the code.
-- Less code is better. Remove checks for things that can't happen, layers with only one user, and copy-paste. A method whose body is one statement goes on one line.
+- Less code is better. Remove checks for things that can't happen, layers with only one user, and copy-paste. A method or block whose body is one statement goes on one line, braces kept (`if (x) { foo(); }`); `@Override` sits on the method's line; a statement that fits in 150 characters is not wrapped.
 
 ## Branches
 Like GitHub's "squash and merge, then delete branch", done locally because there is no GitHub repo of our own. Only `dev` and `stable` are permanent.

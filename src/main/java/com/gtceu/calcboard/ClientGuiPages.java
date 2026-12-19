@@ -416,9 +416,7 @@ public final class ClientGuiPages {
             } else {
                 if (hasModules(row.page())) drawChevron(graphics, cx, y + 4, collapsedFolders.contains(ref.idOrPath()) && searchQuery().isEmpty(), hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
                 ItemStack icon = row.page().getEffectiveRepresentativeIcon();
-                if (icon.isEmpty()) {
-                    drawPageIcon(graphics, ix + 2, y + 2, ClientGui.Theme.FAINT);
-                } else {
+                if (icon.isEmpty()) { drawPageIcon(graphics, ix + 2, y + 2, ClientGui.Theme.FAINT); } else {
                     graphics.pose().pushPose();
                     graphics.pose().translate(ix, y + 2, 0);
                     graphics.pose().scale(ICON_SCALE, ICON_SCALE, ICON_SCALE);
@@ -613,9 +611,7 @@ public final class ClientGuiPages {
                 searchBox.setFocused(true);
             } else if (listFocused) {
                 Row row = rowAt(visibleRows(), mouseY);
-                if (row != null) {
-                    clickRow(row, mouseX, mouseY, button);
-                } else {
+                if (row != null) { clickRow(row, mouseX, mouseY, button); } else {
                     selectedFolderPaths.clear();
                     selectedPageIds.clear();
                     if (button == 1) openListMenu(mouseX, mouseY);
@@ -641,9 +637,7 @@ public final class ClientGuiPages {
                 if (Screen.hasControlDown()) {
                     flip(ref.isFolder() ? selectedFolderPaths : selectedPageIds, ref.idOrPath());
                     cursor = ref;
-                } else if (Screen.hasShiftDown() && cursor != null) {
-                    selectRange(ref);
-                } else {
+                } else if (Screen.hasShiftDown() && cursor != null) { selectRange(ref); } else {
                     if (!isSelected(ref)) selectOnly(ref);
                     cursor = ref;
                     if (page != null) screen.openPage(page.id);
@@ -721,9 +715,7 @@ public final class ClientGuiPages {
             switch (keyCode) {
                 case GLFW.GLFW_KEY_UP -> reveal(rows.get(Math.max(0, i - 1)).ref());
                 case GLFW.GLFW_KEY_DOWN -> reveal(rows.get(Math.min(rows.size() - 1, i + 1)).ref());
-                case GLFW.GLFW_KEY_RIGHT -> {
-                    if (onFolder) collapsedFolders.remove(folder);
-                }
+                case GLFW.GLFW_KEY_RIGHT -> { if (onFolder) collapsedFolders.remove(folder); }
                 case GLFW.GLFW_KEY_LEFT -> {
                     if (onFolder && !collapsedFolders.contains(folder)) collapsedFolders.add(folder);
                     else if (onFolder && folder.contains("/")) reveal(new TreeItemRef(true, folder.substring(0, folder.lastIndexOf('/'))));
@@ -798,9 +790,7 @@ public final class ClientGuiPages {
             if (active == null) return 0;
             active = CoreStorage.getInstance().pageManager.rootOf(active);
             List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
-            for (int i = 0; i < open.size(); i++) {
-                if (open.get(i).id.equals(active.id)) return i;
-            }
+            for (int i = 0; i < open.size(); i++) { if (open.get(i).id.equals(active.id)) return i; }
             return 0;
         }
 
@@ -917,9 +907,7 @@ public final class ClientGuiPages {
                 graphics.fill(x, tabY, x + 1, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
                 graphics.fill(x + w - 1, tabY, x + w, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
                 graphics.fill(x, tabY, x + w, tabY + 2, ClientGui.Theme.SELECTED);
-            } else if (hover) {
-                graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, ClientGui.Theme.ROW_HOVER);
-            }
+            } else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, ClientGui.Theme.ROW_HOVER); }
 
             if (editingPageIndex == tab.index() && renameBox != null) {
                 ClientGuiDock.field(graphics, renameBox, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, (int) virtualMouseX, mouseY, partialTicks);
@@ -1007,9 +995,7 @@ public final class ClientGuiPages {
             CoreStoragePages.Page page = index < open.size() ? open.get(index) : null;
             if (overBadge(font, tab, virtualMouseX, mouseY, tabY)) {
                 if (page == null || (button != 0 && button != 1)) return false;
-                if (button == 0) {
-                    cycleTier(screen, page, true);
-                } else {
+                if (button == 0) { cycleTier(screen, page, true); } else {
                     performTabSwitch(index);
                     screen.dialogManager.openPageSettingsDialog(page);
                 }
@@ -1157,14 +1143,10 @@ public final class ClientGuiPages {
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!isEditing()) return false;
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                commitRename();
-            } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { commitRename(); } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 editingPageIndex = -1;
                 renameBox = null;
-            } else {
-                renameBox.keyPressed(keyCode, scanCode, modifiers);
-            }
+            } else { renameBox.keyPressed(keyCode, scanCode, modifiers); }
             return true;
         }
 
@@ -1243,8 +1225,7 @@ public final class ClientGuiPages {
             int backX = screen.getDynamicLeftMargin();
             int backW = font.width(backLabel()) + 10;
             int parentX = backX + backW + 8;
-            if ((mouseX >= backX && mouseX <= backX + backW)
-                    || (mouseX >= parentX && mouseX <= parentX + font.width(parentText(activePage)))) {
+            if ((mouseX >= backX && mouseX <= backX + backW) || (mouseX >= parentX && mouseX <= parentX + font.width(parentText(activePage)))) {
                 screen.returnToParentPage();
                 return true;
             }
@@ -1258,9 +1239,7 @@ public final class ClientGuiPages {
             List<Tab> tabs = layoutTabs(font);
             List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             for (Tab tab : tabs) {
-                if (overBadge(font, tab, mouseX + scrollX, mouseY, tabY)) {
-                    return tab.index() < open.size() ? open.get(tab.index()) : null;
-                }
+                if (overBadge(font, tab, mouseX + scrollX, mouseY, tabY)) { return tab.index() < open.size() ? open.get(tab.index()) : null; }
             }
             return null;
         }

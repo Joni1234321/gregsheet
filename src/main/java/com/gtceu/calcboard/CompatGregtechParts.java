@@ -72,9 +72,7 @@ public final class CompatGregtechParts {
         if (node == null) return List.of();
 
         ResourceLocation machineId = node.getMachineIcon();
-        if (machineId == null && !node.getAvailableWorkstations().isEmpty()) {
-            machineId = node.getAvailableWorkstations().get(0);
-        }
+        if (machineId == null && !node.getAvailableWorkstations().isEmpty()) { machineId = node.getAvailableWorkstations().get(0); }
         if (machineId == null) return List.of();
 
         // Hatches the player equipped lower how many slots the matching structure must offer.
@@ -140,9 +138,7 @@ public final class CompatGregtechParts {
         if (def == null) return resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches);
 
         PartsBuild build = new PartsBuild(node, def, tier, isSteam, dualLowerTierEnergyHatches, tierMode);
-        for (StructurePart part : def.parts()) {
-            if (part != null) build.placeStructurePart(part);
-        }
+        for (StructurePart part : def.parts()) { if (part != null) build.placeStructurePart(part); }
         appendCounted(build.list, build.customHatches);
         build.addLeftoverHelixesAndParallel();
         int baseHatchCount = countHatches(def.parts());
@@ -163,14 +159,10 @@ public final class CompatGregtechParts {
             String controllerName = CoreCatalogParts.Names.resolve(machineId, CoreCatalogParts.Structures.formatMachineName(machineId.getPath()));
             list.add(new StructurePart(machineId, controllerName, 1, Category.CONTROLLER));
         }
-        if (isSteam) {
-            list.add(steamInputHatch());
-        } else if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU) {
+        if (isSteam) { list.add(steamInputHatch()); } else if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU) {
             list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), dualLowerTierEnergyHatches ? 2 : 1));
         }
-        for (CoreCatalogAddon addon : node.getAddons()) {
-            if (addon != null && addon.itemIcon != null) list.add(addonPart(addon, 1));
-        }
+        for (CoreCatalogAddon addon : node.getAddons()) { if (addon != null && addon.itemIcon != null) list.add(addonPart(addon, 1)); }
         return list;
     }
 
@@ -197,9 +189,7 @@ public final class CompatGregtechParts {
         int adjustedAmount = Math.max(0, primaryCasing.amount() - extraHatches);
         if (adjustedAmount > 0) {
             list.set(maxCasingIdx, new StructurePart(primaryCasing.itemId(), primaryCasing.displayName(), adjustedAmount, Category.CASING));
-        } else {
-            list.remove(maxCasingIdx);
-        }
+        } else { list.remove(maxCasingIdx); }
     }
 
     /** The parts list for one machine with a known structure, built in steps. */
@@ -251,9 +241,7 @@ public final class CompatGregtechParts {
                 if (addon.category == CoreCatalogAddon.Category.MAINTENANCE) {
                     if (addon.id != null && addon.id.toLowerCase(Locale.ROOT).contains("muffler")) {
                         equippedMuffler = addon;
-                    } else if (equippedMaint == null) {
-                        equippedMaint = addon;
-                    }
+                    } else if (equippedMaint == null) { equippedMaint = addon; }
                 }
                 if (addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) equippedEnergyHatches.add(addon);
                 if (addon.category == CoreCatalogAddon.Category.PARALLEL && equippedParallel == null) equippedParallel = addon;
@@ -272,9 +260,7 @@ public final class CompatGregtechParts {
                             ? new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon,
                                     stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME())
                             : new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon);
-                } else {
-                    continue;
-                }
+                } else { continue; }
                 applyCustomHatch(h);
             }
         }
@@ -330,9 +316,7 @@ public final class CompatGregtechParts {
             } else if (part.category() == Category.COIL || CompatGregtechHardware.Coils.isHeatingCoil(part.itemId())) {
                 if (equippedCoil != null && equippedCoil.itemIcon != null && def.coilSlotCount() > 0) {
                     list.add(new StructurePart(equippedCoil.itemIcon, equippedCoil.getName(), part.amount(), Category.COIL));
-                } else {
-                    list.add(part);
-                }
+                } else { list.add(part); }
             } else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || path.contains("laser_target") || path.contains("laser_source")) {
                 handledEnergyHatch = true;
                 if (!placeSteamOrEquippedEnergy()) {
@@ -351,26 +335,18 @@ public final class CompatGregtechParts {
                 handledMaint = true;
                 if (!isSteam) list.add(maintenancePart(equippedMaint, part.amount()));
             } else if (path.contains("muffler")) {
-                if (equippedMuffler != null && equippedMuffler.itemIcon != null) {
-                    list.add(addonPart(equippedMuffler, part.amount()));
-                } else {
+                if (equippedMuffler != null && equippedMuffler.itemIcon != null) { list.add(addonPart(equippedMuffler, part.amount())); } else {
                     Voltage mufflerTier = tier.ordinal() < Voltage.LV.ordinal() ? Voltage.LV : tier;
                     list.add(named(tieredId(mufflerTier, "_muffler_hatch"), part.amount()));
                 }
-            } else {
-                list.add(part);
-            }
+            } else { list.add(part); }
         }
 
         /** Steam machines take a steam hatch and equipped energy hatches replace the default; false if neither applies. */
         private boolean placeSteamOrEquippedEnergy() {
-            if (isSteam) {
-                ensureSteamInputHatch(list);
-            } else if (!equippedEnergyHatches.isEmpty()) {
+            if (isSteam) { ensureSteamInputHatch(list); } else if (!equippedEnergyHatches.isEmpty()) {
                 appendCounted(list, equippedEnergyHatches);
-            } else {
-                return false;
-            }
+            } else { return false; }
             return true;
         }
 
@@ -426,9 +402,7 @@ public final class CompatGregtechParts {
         /** Helixes and parallel hatches the player equipped that the structure has no slot for. */
         void addLeftoverHelixesAndParallel() {
             if (!handledHelixes && equippedHelixes != null) appendHelixes();
-            if (!handledParallel && equippedParallel != null && equippedParallel.itemIcon != null) {
-                list.add(addonPart(equippedParallel, 1));
-            }
+            if (!handledParallel && equippedParallel != null && equippedParallel.itemIcon != null) { list.add(addonPart(equippedParallel, 1)); }
         }
 
         /** Adds the hatches and buses the recipe needs that the structure did not list. */
@@ -437,15 +411,11 @@ public final class CompatGregtechParts {
                     && node.getEnergyType() != CoreModelTypes.Energy.NONE && node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU) {
                 list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches), dualLowerTierEnergyHatches ? 2 : 1));
             }
-            for (int kind = ITEM_IN; kind <= FLUID_OUT; kind++) {
-                if (!handled[kind] && needed[kind] > 0 && !custom[kind]) addIoPart(kind, null);
-            }
+            for (int kind = ITEM_IN; kind <= FLUID_OUT; kind++) { if (!handled[kind] && needed[kind] > 0 && !custom[kind]) addIoPart(kind, null); }
             if (!handledMaint && !isSteam) {
                 if (equippedMaint != null && equippedMaint.itemIcon != null) {
                     list.add(addonPart(equippedMaint, 1));
-                } else if (baseHatchCount == 0 && node.getEnergyType() != CoreModelTypes.Energy.NONE) {
-                    list.add(maintenancePart(null, 1));
-                }
+                } else if (baseHatchCount == 0 && node.getEnergyType() != CoreModelTypes.Energy.NONE) { list.add(maintenancePart(null, 1)); }
             }
         }
     }
@@ -483,9 +453,7 @@ public final class CompatGregtechParts {
             result.add(new StructurePart(type.machineId, type.displayName + " Controller", 1, Category.CONTROLLER));
             StructurePart inputHatch = named(tieredId(type.tier, "_input_hatch"), 2);
             result.add(inputHatch);
-            if (slot.oxidizerBoosted) {
-                result.add(new StructurePart(inputHatch.itemId(), inputHatch.displayName(), 1, Category.HATCH_BUS));
-            }
+            if (slot.oxidizerBoosted) { result.add(new StructurePart(inputHatch.itemId(), inputHatch.displayName(), 1, Category.HATCH_BUS)); }
         }
         return result;
     }

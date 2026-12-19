@@ -106,9 +106,7 @@ public class CoreCatalogAddon {
             if (stackName == null || stackName.isEmpty() || stackName.contains("%s")) return null;
             int count = itemStackSample.getCount();
             return count > 1 && !stackName.startsWith(count + "x") && !stackName.startsWith(count + " ") ? count + "x " + stackName : stackName;
-        } catch (Throwable ignored) {
-            return null;
-        }
+        } catch (Throwable ignored) { return null; }
     }
 
     private String nameFromItemIcon() {
@@ -132,9 +130,7 @@ public class CoreCatalogAddon {
     private String resolveDescription() {
         if (!description.trim().isEmpty()) {
             if (description.startsWith("gui.gtcalcboard.") || description.startsWith("item.") || description.startsWith("block.")) {
-                try {
-                    return Component.translatable(description).getString();
-                } catch (Throwable ignored) {}
+                try { return Component.translatable(description).getString(); } catch (Throwable ignored) {}
             }
             return description;
         }
@@ -160,9 +156,7 @@ public class CoreCatalogAddon {
             String joined = lines.subList(1, lines.size()).stream().map(l -> l.getString().trim())
                     .filter(s -> !s.isEmpty()).collect(Collectors.joining(" | "));
             return joined.isEmpty() ? null : joined;
-        } catch (Throwable ignored) {
-            return null;
-        }
+        } catch (Throwable ignored) { return null; }
     }
 
     public ItemStack getItemStackSample() { return itemStackSample; }
@@ -178,9 +172,7 @@ public class CoreCatalogAddon {
                 }
             }
             return ItemStack.EMPTY;
-        } catch (Throwable ignored) {
-            return null;
-        }
+        } catch (Throwable ignored) { return null; }
     }
 
     public void setItemStackSample(ItemStack itemStackSample) {
@@ -269,9 +261,7 @@ public class CoreCatalogAddon {
     public void deserializeAdditionalNBT(CompoundTag tag) {
         if (tag.contains("modId")) modId = tag.getString("modId");
         if (tag.contains("itemStackSample")) {
-            try {
-                setItemStackSample(ItemStack.of(tag.getCompound("itemStackSample")));
-            } catch (Throwable ignored) {}
+            try { setItemStackSample(ItemStack.of(tag.getCompound("itemStackSample"))); } catch (Throwable ignored) {}
         }
         if (tag.contains("durationMultiplier")) setDurationMultiplier(tag.getDouble("durationMultiplier"));
         if (tag.contains("eutMultiplier")) setEutMultiplier(tag.getDouble("eutMultiplier"));
@@ -307,11 +297,9 @@ public class CoreCatalogAddon {
         return addon;
     }
 
-    @Override
-    public boolean equals(Object o) { return this == o || (o instanceof CoreCatalogAddon that && Objects.equals(id, that.id)); }
+    @Override public boolean equals(Object o) { return this == o || (o instanceof CoreCatalogAddon that && Objects.equals(id, that.id)); }
 
-    @Override
-    public int hashCode() { return Objects.hash(id); }
+    @Override public int hashCode() { return Objects.hash(id); }
 
     /** Addon categories. Mod adapters can register their own; values() lists them by priority, highest first. */
     public static final class Category {
@@ -363,23 +351,18 @@ public class CoreCatalogAddon {
 
         public String name() { return id.toUpperCase(Locale.ROOT); }
 
-        @Override
-        public boolean equals(Object o) { return this == o || (o instanceof Category that && Objects.equals(id, that.id)); }
+        @Override public boolean equals(Object o) { return this == o || (o instanceof Category that && Objects.equals(id, that.id)); }
 
-        @Override
-        public int hashCode() { return Objects.hash(id); }
+        @Override public int hashCode() { return Objects.hash(id); }
 
-        @Override
-        public String toString() { return id; }
+        @Override public String toString() { return id; }
     }
 
     /** Per-category factories, so saved addons load back as the mod's own subclass. */
     public static final class Factories {
 
         @FunctionalInterface
-        public interface AddonFactory {
-            CoreCatalogAddon create(String id, String name, String description, ResourceLocation icon, CompoundTag tag);
-        }
+        public interface AddonFactory { CoreCatalogAddon create(String id, String name, String description, ResourceLocation icon, CompoundTag tag); }
 
         private static final Map<Category, AddonFactory> FACTORIES = new ConcurrentHashMap<>();
 
@@ -391,11 +374,7 @@ public class CoreCatalogAddon {
         public static CoreCatalogAddon create(Category category, String id, String name, String description, ResourceLocation icon, CompoundTag tag) {
             AddonFactory factory = FACTORIES.get(category);
             if (factory == null) return null;
-            try {
-                return factory.create(id, name, description, icon, tag);
-            } catch (Throwable ignored) {
-                return null;
-            }
+            try { return factory.create(id, name, description, icon, tag); } catch (Throwable ignored) { return null; }
         }
     }
 
@@ -443,11 +422,7 @@ public class CoreCatalogAddon {
 
         /** The language the names were read in, so a language change reloads them. */
         private static String currentLanguage() {
-            try {
-                return CoreCatalog.Crawler.levelRecipeProvider.getSelectedLanguage();
-            } catch (Throwable ignored) {
-                return null;
-            }
+            try { return CoreCatalog.Crawler.levelRecipeProvider.getSelectedLanguage(); } catch (Throwable ignored) { return null; }
         }
 
         private void replaceAll(List<CoreCatalogAddon> found) {
@@ -486,9 +461,7 @@ public class CoreCatalogAddon {
                     () -> CoreCatalog.Crawler.crawlExhaustiveRecipesParallel(p -> exhaustiveProgress = p), Util.backgroundExecutor()
             ).thenAccept(extraList -> {
                 if (!extraList.isEmpty()) {
-                    synchronized (allAddons) {
-                        replaceAll(extraList);
-                    }
+                    synchronized (allAddons) { replaceAll(extraList); }
                 }
                 isExhaustiveScanRunning = false;
                 isExhaustiveScanComplete = true;
@@ -545,9 +518,7 @@ public class CoreCatalogAddon {
         }
 
         public CoreCatalogAddon getAddon(String id) {
-            for (CoreCatalogAddon addon : getAllAddons()) {
-                if (id.equals(addon.id)) return addon;
-            }
+            for (CoreCatalogAddon addon : getAllAddons()) { if (id.equals(addon.id)) return addon; }
             return null;
         }
 

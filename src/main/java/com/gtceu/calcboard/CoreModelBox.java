@@ -59,9 +59,7 @@ public class CoreModelBox {
     }
 
     private static int nextColor(int[] palette, int color) {
-        for (int i = 0; i < palette.length; i++) {
-            if (palette[i] == color) return palette[(i + 1) % palette.length];
-        }
+        for (int i = 0; i < palette.length; i++) { if (palette[i] == color) return palette[(i + 1) % palette.length]; }
         return palette[0];
     }
 
@@ -111,9 +109,7 @@ public class CoreModelBox {
 
     public List<CoreModelNode> getEnclosedNodes(Collection<CoreModelNode> nodes) {
         List<CoreModelNode> result = new ArrayList<>();
-        for (CoreModelNode n : nodes) {
-            if (isPointInside(n.posX + n.getCardWidth() / 2.0, n.posY + n.getDisplayHeight() / 2.0)) result.add(n);
-        }
+        for (CoreModelNode n : nodes) { if (isPointInside(n.posX + n.getCardWidth() / 2.0, n.posY + n.getDisplayHeight() / 2.0)) result.add(n); }
         return result;
     }
 
@@ -133,9 +129,7 @@ public class CoreModelBox {
 
     public List<Note> getEnclosedNotes(CoreModelGraph graph) {
         List<Note> result = new ArrayList<>();
-        for (Note note : graph.getStickyNotes()) {
-            if (isPointInside(note.posX + note.width / 2.0, note.posY + note.height / 2.0)) result.add(note);
-        }
+        for (Note note : graph.getStickyNotes()) { if (isPointInside(note.posX + note.width / 2.0, note.posY + note.height / 2.0)) result.add(note); }
         return result;
     }
 
@@ -253,20 +247,14 @@ public class CoreModelBox {
             if (tag.contains("savedUnfoldedHeight")) frame.savedUnfoldedHeight = tag.getDouble("savedUnfoldedHeight");
         }
         if (tag.contains("poolViewMode")) {
-            try {
-                frame.setViewMode(CoreModelTypes.PoolView.valueOf(tag.getString("poolViewMode")));
-            } catch (Exception ignored) {
+            try { frame.setViewMode(CoreModelTypes.PoolView.valueOf(tag.getString("poolViewMode"))); } catch (Exception ignored) {
                 frame.setViewMode(CoreModelTypes.PoolView.EXPANDED_FRAME);
             }
-        } else {
-            frame.setViewMode(tag.getBoolean("isFolded") ? CoreModelTypes.PoolView.FOLDED_CARD : CoreModelTypes.PoolView.EXPANDED_FRAME);
-        }
+        } else { frame.setViewMode(tag.getBoolean("isFolded") ? CoreModelTypes.PoolView.FOLDED_CARD : CoreModelTypes.PoolView.EXPANDED_FRAME); }
         if (tag.contains("sharedMachineId")) frame.sharedMachineId = ResourceLocation.tryParse(tag.getString("sharedMachineId"));
         if (tag.contains("sharedRecipeCategoryId")) frame.sharedRecipeCategoryId = ResourceLocation.tryParse(tag.getString("sharedRecipeCategoryId"));
         if (tag.contains("sharedTier")) {
-            try {
-                frame.sharedTier = CoreModelTypes.Voltage.valueOf(tag.getString("sharedTier"));
-            } catch (Exception ignored) {}
+            try { frame.sharedTier = CoreModelTypes.Voltage.valueOf(tag.getString("sharedTier")); } catch (Exception ignored) {}
         }
         if (tag.contains("nodes", Tag.TAG_LIST)) {
             ListTag list = tag.getList("nodes", Tag.TAG_STRING);
@@ -304,9 +292,7 @@ public class CoreModelBox {
     /** Sums a value over the working recipe nodes. */
     private static double sumWorking(Collection<CoreModelNode> nodes, CoreModelGraph graph, ToDoubleFunction<CoreModelNode> value) {
         double total = 0.0;
-        for (CoreModelNode node : nodes) {
-            if (!node.isJunction() && node.role.isOperational(graph)) total += value.applyAsDouble(node);
-        }
+        for (CoreModelNode node : nodes) { if (!node.isJunction() && node.role.isOperational(graph)) total += value.applyAsDouble(node); }
         return total;
     }
 
@@ -344,9 +330,7 @@ public class CoreModelBox {
             if (firstIcon == null) {
                 firstIcon = icon;
                 firstTier = tier;
-            } else if ((icon != null && !firstIcon.equals(icon)) || (firstTier != null && tier != null && !firstTier.equals(tier))) {
-                return false;
-            }
+            } else if ((icon != null && !firstIcon.equals(icon)) || (firstTier != null && tier != null && !firstTier.equals(tier))) { return false; }
         }
         return true;
     }
@@ -357,9 +341,7 @@ public class CoreModelBox {
     }
 
     public CoreModelNode getFirstOperationalNode(CoreModelGraph graph) {
-        for (CoreModelNode node : getEnclosedNodes(graph)) {
-            if (!node.isJunction()) return node;
-        }
+        for (CoreModelNode node : getEnclosedNodes(graph)) { if (!node.isJunction()) return node; }
         return null;
     }
 
@@ -397,9 +379,7 @@ public class CoreModelBox {
     public String getSharedMachineName(CoreModelGraph graph) { return getSharedMachineName(getEnclosedNodes(graph)); }
 
     public String getSharedMachineName(Collection<CoreModelNode> nodes) {
-        for (CoreModelNode node : nodes) {
-            if (!node.isJunction()) return node.getMachineDisplayName();
-        }
+        for (CoreModelNode node : nodes) { if (!node.isJunction()) return node.getMachineDisplayName(); }
         return "";
     }
 
@@ -454,9 +434,7 @@ public class CoreModelBox {
 
     public double computeMinEmbeddedHeight(CoreModelGraph graph) {
         double currentY = posY + HEADER_HEIGHT + 20.0 + 6.0;
-        for (CoreModelNode node : getEnclosedNodes(graph)) {
-            if (!node.isJunction()) currentY += embeddedCardHeight(node) + 6.0;
-        }
+        for (CoreModelNode node : getEnclosedNodes(graph)) { if (!node.isJunction()) currentY += embeddedCardHeight(node) + 6.0; }
         double addButtonHeight = 22.0;
         return Math.max(MIN_HEIGHT, (currentY + addButtonHeight + 6.0) - posY);
     }
@@ -494,9 +472,7 @@ public class CoreModelBox {
 
         if (node.getRecipeCategoryId() != null) {
             if (sharedRecipeCategoryId == null) sharedRecipeCategoryId = node.getRecipeCategoryId();
-        } else if (sharedRecipeCategoryId != null) {
-            node.setRecipeCategoryId(sharedRecipeCategoryId);
-        }
+        } else if (sharedRecipeCategoryId != null) { node.setRecipeCategoryId(sharedRecipeCategoryId); }
         if (sharedMachineId != null) node.setMachineIcon(sharedMachineId);
         else if (node.getMachineIcon() != null) sharedMachineId = node.getMachineIcon();
         if (sharedTier != null) node.setTargetTier(sharedTier);
@@ -554,9 +530,7 @@ public class CoreModelBox {
         Set<String> seen = new HashSet<>();
         for (CoreModelNode n : getEnclosedNodes(graph)) {
             if (n.isJunction()) continue;
-            for (Component w : n.getOperationalWarnings(graph)) {
-                if (seen.add(w.getString())) allWarnings.add(w);
-            }
+            for (Component w : n.getOperationalWarnings(graph)) { if (seen.add(w.getString())) allWarnings.add(w); }
         }
         return allWarnings;
     }

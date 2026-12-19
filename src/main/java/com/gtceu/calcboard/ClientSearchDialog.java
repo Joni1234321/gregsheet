@@ -83,9 +83,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         this.searchBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.search.search_help"), 256);
         this.searchBox.setResponder(this::onSearchQueryChanged);
         this.filterDialog.onFilterChanged = () -> onSearchQueryChanged(searchBox.getValue());
-        this.refreshIfVisible = () -> {
-            if (this.visible) onSearchQueryChanged(searchBox.getValue());
-        };
+        this.refreshIfVisible = () -> { if (this.visible) onSearchQueryChanged(searchBox.getValue()); };
         ClientSearch.Cache.registerFavoritesListener(refreshIfVisible);
     }
 
@@ -117,9 +115,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         String prefill = "";
         if (targetNode.getMachineIcon() != null) {
             prefill = "m:" + targetNode.getMachineIcon().getPath() + " ";
-        } else if (targetNode.getRecipeCategoryId() != null) {
-            prefill = "[" + targetNode.getRecipeCategoryId().getPath() + "] ";
-        }
+        } else if (targetNode.getRecipeCategoryId() != null) { prefill = "[" + targetNode.getRecipeCategoryId().getPath() + "] "; }
         show(prefill);
     }
 
@@ -139,13 +135,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         CoreModelGraph graph = parent.getGraph();
         ResourceLocation icon = frame.getSharedMachineIcon(graph);
         ResourceLocation catId = icon == null ? frame.getSharedRecipeCategoryId(graph) : null;
-        if (icon != null) {
-            prefill = "m:" + icon.getPath() + " ";
-        } else if (catId != null) {
+        if (icon != null) { prefill = "m:" + icon.getPath() + " "; } else if (catId != null) {
             prefill = "[" + catId.getPath() + "] ";
-        } else if (frame.title != null && !frame.title.isEmpty()) {
-            prefill = "[" + frame.title + "] ";
-        }
+        } else if (frame.title != null && !frame.title.isEmpty()) { prefill = "[" + frame.title + "] "; }
         show(prefill);
     }
     private void show(String prefill) {
@@ -170,8 +162,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         kit.release();
     }
 
-    @Override
-    public void close() { hide(); }
+    @Override public void close() { hide(); }
 
     private void onSearchQueryChanged(String query) {
         scroll.toTop();
@@ -203,8 +194,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         stickyHoverRecipe = filteredRecipes.get(cursor);
     }
 
-    @Override
-    public GuiEventListener getFocusedWidget() {
+    @Override public GuiEventListener getFocusedWidget() {
         if (filterDialog.visible) {
             EditBox fb = filterDialog.searchBox;
             if (fb != null && fb.isFocused() && fb.isVisible()) return fb;
@@ -212,13 +202,11 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return searchBox.isFocused() && searchBox.isVisible() ? searchBox : null;
     }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         return mouseClicked(mouseX, mouseY, button, parent.width, parent.height);
     }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
         if (!visible) return false;
         if (filterDialog.visible) return filterDialog.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
         Layout l = layout();
@@ -252,11 +240,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             CoreModelNode template = Viewer.getActiveAdapter().convertToNode(sr.recipe());
             if (template != null) parent.actionHandler.switchNodeRecipe(switchTargetNode, template);
             hide();
-        } else if (targetSharedFrame != null) {
-            addRecipeToSharedFrame(sr);
-        } else {
-            addRecipeAt(sr, parent.width, parent.height);
-        }
+        } else if (targetSharedFrame != null) { addRecipeToSharedFrame(sr); } else { addRecipeAt(sr, parent.width, parent.height); }
     }
 
     private void addRecipeToSharedFrame(CoreModelRecipe.Searchable sr) {
@@ -331,21 +315,17 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         parent.rebuildWidgets();
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!visible) return false;
         if (filterDialog.visible) return filterDialog.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         Layout l = layout();
         if (l.hasTabs() && ClientDialog.inside(mouseX, mouseY, l.listX(), l.tabY(), l.listW(), TAB_H)) {
             tabScroll = Math.max(0, tabScroll - (int) Math.signum(delta) * 40); // the upper bound is applied when drawing
-        } else if (kit.scroll(mouseX, mouseY, delta * 2)) {
-            mouseCursor = true;
-        }
+        } else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = true; }
         return true;
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!visible) return false;
         if (filterDialog.visible) return filterDialog.keyPressed(keyCode, scanCode, modifiers);
         boolean any = !filteredRecipes.isEmpty();
@@ -365,20 +345,17 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return ingredient != null && Viewer.getActiveAdapter().handleHoveredIngredientLookup(ingredient, keyCode == GLFW.GLFW_KEY_R);
     }
 
-    @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    @Override public boolean charTyped(char codePoint, int modifiers) {
         if (!visible) return false;
         if (filterDialog.visible) return filterDialog.charTyped(codePoint, modifiers);
         return searchBox.charTyped(codePoint, modifiers);
     }
 
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
+    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
         return visible && kit.drag(mouseY);
     }
 
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
+    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
 
     public void destroy() { ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible); }
 
@@ -386,11 +363,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private String rowInfo(CoreModelRecipe.Searchable sr) {
         return rowInfo.computeIfAbsent(sr, k -> {
             CoreModelNode node;
-            try {
-                node = Spawner.convertRecipeToNode(k.recipe());
-            } catch (RuntimeException e) {
-                return "";
-            }
+            try { node = Spawner.convertRecipeToNode(k.recipe()); } catch (RuntimeException e) { return ""; }
             if (node == null) return "";
             List<String> parts = new ArrayList<>();
             double seconds = node.getBaseDurationTicks() / 20.0;
@@ -408,8 +381,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     // ---- Rendering ----
 
-    @Override
-    public void renderModal(ClientDialog.ModalContext context) {
+    @Override public void renderModal(ClientDialog.ModalContext context) {
         if (!visible) return;
         int sw = context.screenWidth(), sh = context.screenHeight();
         int mouseX = context.mouseX(), mouseY = context.mouseY();
@@ -651,16 +623,10 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         }
 
         public static CoreModelNode convertRecipeToNode(Object recipe) {
-            if (recipe instanceof Supplier<?> supp) {
-                return supp.get() instanceof CoreModelNode rn ? rn : null;
-            }
-            if (recipe instanceof CoreModelNode rn) {
-                return rn.copy();
-            }
+            if (recipe instanceof Supplier<?> supp) { return supp.get() instanceof CoreModelNode rn ? rn : null; }
+            if (recipe instanceof CoreModelNode rn) { return rn.copy(); }
             CoreModelNode node = Viewer.getActiveAdapter().convertToNode(recipe);
-            if (node == null && recipe instanceof ViewerJei.Wrapper<?> jrw) {
-                return ViewerJei.Converter.convert(jrw);
-            }
+            if (node == null && recipe instanceof ViewerJei.Wrapper<?> jrw) { return ViewerJei.Converter.convert(jrw); }
             return node;
         }
 
@@ -668,9 +634,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
                 CoreModelRecipe.Stack in = node.inputs.get(inIdx);
                 if (in.equals(sourceStack) || in.matchesOrAlternative(sourceStack) || (in.isStressUnit() && sourceStack.isStressUnit())) {
-                    if (!in.equals(sourceStack) && !in.isStressUnit()) {
-                        in.selectAlternative(sourceStack.id);
-                    }
+                    if (!in.equals(sourceStack) && !in.isStressUnit()) { in.selectAlternative(sourceStack.id); }
                     return inIdx;
                 }
             }
@@ -681,9 +645,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             for (int outIdx = 0; outIdx < node.outputs.size(); outIdx++) {
                 CoreModelRecipe.Stack out = node.outputs.get(outIdx);
                 if (out.equals(sourceStack) || sourceStack.matchesOrAlternative(out) || (out.isStressUnit() && sourceStack.isStressUnit())) {
-                    if (!out.equals(sourceStack) && !out.isStressUnit()) {
-                        sourceStack.selectAlternative(out.id);
-                    }
+                    if (!out.equals(sourceStack) && !out.isStressUnit()) { sourceStack.selectAlternative(out.id); }
                     return outIdx;
                 }
             }

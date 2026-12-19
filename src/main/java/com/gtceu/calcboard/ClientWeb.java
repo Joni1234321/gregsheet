@@ -44,9 +44,7 @@ public final class ClientWeb {
         try {
             if (CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) return;
         } catch (Throwable ignored) {}
-        try {
-            if (CalcBoard.Config.LOCAL_WEB_SERVER_PORT != null) port = CalcBoard.Config.LOCAL_WEB_SERVER_PORT.get();
-        } catch (Throwable ignored) {}
+        try { if (CalcBoard.Config.LOCAL_WEB_SERVER_PORT != null) port = CalcBoard.Config.LOCAL_WEB_SERVER_PORT.get(); } catch (Throwable ignored) {}
         start(port);
     }
 
@@ -95,9 +93,7 @@ public final class ClientWeb {
             sendJson(ex, 200, session);
         }));
         server.createContext("/api/recipes", get(ClientWeb::serveRecipes));
-        server.createContext("/api/edit", ex -> {
-            if (checkRequest(ex, "POST")) handleEdit(ex);
-        });
+        server.createContext("/api/edit", ex -> { if (checkRequest(ex, "POST")) handleEdit(ex); });
 
         server.start();
         running = true;
@@ -121,14 +117,10 @@ public final class ClientWeb {
         CalcBoard.LOGGER.info("[GTCalcBoard] Local Web Server stopped.");
     }
 
-    public String getUrl() {
-        return "http://127.0.0.1:" + boundPort + "/";
-    }
+    public String getUrl() { return "http://127.0.0.1:" + boundPort + "/"; }
 
     private static HttpHandler get(HttpHandler handler) {
-        return ex -> {
-            if (checkRequest(ex, "GET")) handler.handle(ex);
-        };
+        return ex -> { if (checkRequest(ex, "GET")) handler.handle(ex); };
     }
 
     /** Lets a request through only if it comes for this PC and uses the expected method. */
@@ -151,9 +143,7 @@ public final class ClientWeb {
             int end = name.indexOf(']');
             if (end < 0) return false;
             name = name.substring(0, end + 1);
-        } else if (name.indexOf(':') >= 0) {
-            name = name.substring(0, name.indexOf(':'));
-        }
+        } else if (name.indexOf(':') >= 0) { name = name.substring(0, name.indexOf(':')); }
         return name.equals("127.0.0.1") || name.equals("localhost") || name.equals("[::1]");
     }
 
@@ -170,9 +160,7 @@ public final class ClientWeb {
         byte[] msg = message.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
         exchange.sendResponseHeaders(status, msg.length);
-        try (OutputStream os = exchange.getResponseBody()) {
-            os.write(msg);
-        }
+        try (OutputStream os = exchange.getResponseBody()) { os.write(msg); }
         exchange.close();
     }
 
@@ -183,9 +171,7 @@ public final class ClientWeb {
             return;
         }
         exchange.sendResponseHeaders(statusCode, data.length);
-        try (OutputStream os = exchange.getResponseBody()) {
-            os.write(data);
-        }
+        try (OutputStream os = exchange.getResponseBody()) { os.write(data); }
     }
 
     private static void sendJson(HttpExchange exchange, int status, JsonObject body) throws IOException {
@@ -202,9 +188,7 @@ public final class ClientWeb {
             if (idx > 0) {
                 map.put(URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8),
                         URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8));
-            } else if (!pair.isEmpty()) {
-                map.put(URLDecoder.decode(pair, StandardCharsets.UTF_8), "");
-            }
+            } else if (!pair.isEmpty()) { map.put(URLDecoder.decode(pair, StandardCharsets.UTF_8), ""); }
         }
         return map;
     }
@@ -223,9 +207,7 @@ public final class ClientWeb {
         if (location != null) {
             var resource = Minecraft.getInstance().getResourceManager().getResource(location);
             if (resource.isPresent()) {
-                try (InputStream is = resource.get().open()) {
-                    content = is.readAllBytes();
-                } catch (IOException ignored) {}
+                try (InputStream is = resource.get().open()) { content = is.readAllBytes(); } catch (IOException ignored) {}
             }
         }
         if (content == null) {
@@ -236,9 +218,7 @@ public final class ClientWeb {
                 : name.endsWith(".css") ? "text/css; charset=UTF-8"
                 : name.endsWith(".js") ? "application/javascript; charset=UTF-8"
                 : name.endsWith(".png") ? "image/png"
-                : name.endsWith(".svg") ? "image/svg+xml"
-                : name.endsWith(".json") ? JSON
-                : "text/plain; charset=UTF-8";
+                : name.endsWith(".svg") ? "image/svg+xml" : name.endsWith(".json") ? JSON : "text/plain; charset=UTF-8";
         sendResponse(exchange, 200, mime, content);
     }
 
@@ -314,9 +294,7 @@ public final class ClientWeb {
     private static void serveRecipes(HttpExchange exchange) throws IOException {
         Map<String, String> params = queryParams(exchange);
         ClientSearchDialog.ContextualWireTarget context;
-        try {
-            context = GameThread.call(() -> searchContext(params));
-        } catch (Exception e) {
+        try { context = GameThread.call(() -> searchContext(params)); } catch (Exception e) {
             sendError(exchange, 503, "The game is busy. Try again.");
             return;
         }
@@ -348,11 +326,7 @@ public final class ClientWeb {
         boolean fromInput = "in".equals(params.get("side"));
         List<CoreModelRecipe.Stack> stacks = fromInput ? node.inputs : node.outputs;
         int port;
-        try {
-            port = Integer.parseInt(params.getOrDefault("port", ""));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        try { port = Integer.parseInt(params.getOrDefault("port", "")); } catch (NumberFormatException e) { return null; }
         if (port < 0 || port >= stacks.size()) return null;
         return new ClientSearchDialog.ContextualWireTarget(node, port, fromInput, stacks.get(port), 0, 0, false);
     }
@@ -379,9 +353,7 @@ public final class ClientWeb {
         if (result.isPlaceholder()) {
             headers.set("X-Icon-Placeholder", "true");
             headers.set("Cache-Control", "no-cache");
-        } else {
-            headers.set("Cache-Control", "public, max-age=86400, immutable");
-        }
+        } else { headers.set("Cache-Control", "public, max-age=86400, immutable"); }
         sendResponse(exchange, 200, "image/png", result.data());
     }
 
@@ -396,11 +368,7 @@ public final class ClientWeb {
             clean = clean.substring(2);
             radix = 16;
         }
-        try {
-            return (int) Long.parseLong(clean, radix);
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
+        try { return (int) Long.parseLong(clean, radix); } catch (NumberFormatException ignored) { return null; }
     }
 
     /**
@@ -435,9 +403,7 @@ public final class ClientWeb {
         }
 
         JsonObject answer;
-        try {
-            answer = GameThread.call(() -> applyEdit(edit));
-        } catch (Exception e) {
+        try { answer = GameThread.call(() -> applyEdit(edit)); } catch (Exception e) {
             CalcBoard.LOGGER.warn("[GTCalcBoard] Web edit failed", e);
             sendJson(exchange, 500, editAnswer(false, "The game could not make this change. See the game log."));
             return;
@@ -450,11 +416,7 @@ public final class ClientWeb {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null);
         if (page == null) return editAnswer(false, "That page no longer exists. Reload the page.");
         String message;
-        try {
-            message = Edits.apply(page, edit);
-        } catch (Edits.EditException e) {
-            return editAnswer(false, e.getMessage());
-        }
+        try { message = Edits.apply(page, edit); } catch (Edits.EditException e) { return editAnswer(false, e.getMessage()); }
         // Show the change on the in-game board if it is open, save, and tell other open web pages.
         try {
             Minecraft mc = GameThread.gameOrNull();
@@ -462,9 +424,7 @@ public final class ClientWeb {
                 screen.rebuildWidgets();
                 screen.markSummaryDirty();
             }
-        } catch (Throwable e) {
-            CalcBoard.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e);
-        }
+        } catch (Throwable e) { CalcBoard.LOGGER.warn("[GTCalcBoard] Could not refresh the board screen after a web edit", e); }
         CoreStorage.getInstance().saveForCurrentContext();
         SyncBus.publishPageChanged(page.id);
 
@@ -694,15 +654,9 @@ public final class ClientWeb {
             Minecraft mc = gameOrNull();
             if (mc == null || mc.isSameThread()) return work.call();
             CompletableFuture<T> result = mc.submit(() -> {
-                try {
-                    return work.call();
-                } catch (Exception e) {
-                    throw new WrappedException(e);
-                }
+                try { return work.call(); } catch (Exception e) { throw new WrappedException(e); }
             });
-            try {
-                return result.get(5, TimeUnit.SECONDS);
-            } catch (ExecutionException e) {
+            try { return result.get(5, TimeUnit.SECONDS); } catch (ExecutionException e) {
                 if (e.getCause() instanceof WrappedException wrapped) throw wrapped.inner;
                 throw e;
             }
@@ -712,9 +666,7 @@ public final class ClientWeb {
             try {
                 if (java.awt.GraphicsEnvironment.isHeadless()) return null;
                 return Minecraft.getInstance();
-            } catch (Throwable notInGame) {
-                return null;
-            }
+            } catch (Throwable notInGame) { return null; }
         }
 
         private static final class WrappedException extends RuntimeException {
@@ -747,11 +699,7 @@ public final class ClientWeb {
         /** Tells open web pages that a page changed. The active page's stored copy is refreshed too. */
         public static void publishPageChanged(String pageId) {
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
-            if (active != null && active.id.equals(pageId)) {
-                publishCurrentBoard();
-            } else {
-                broadcastPageUpdated(pageId != null ? pageId : "");
-            }
+            if (active != null && active.id.equals(pageId)) { publishCurrentBoard(); } else { broadcastPageUpdated(pageId != null ? pageId : ""); }
         }
 
         private static void broadcastPageUpdated(String pageId) {
@@ -771,9 +719,7 @@ public final class ClientWeb {
                 }
             } catch (Throwable ignored) {}
 
-            if (active != null) {
-                publishSnapshot(active.graph, active.id, active.name, active.panX, active.panY, active.zoom);
-            } else {
+            if (active != null) { publishSnapshot(active.graph, active.id, active.name, active.panX, active.panY, active.zoom); } else {
                 publishSnapshot(new CoreModelGraph(), "default", "Untitled Page", 40.0, 40.0, 1.0);
             }
         }
@@ -817,9 +763,7 @@ public final class ClientWeb {
             } catch (IOException | InterruptedException ignored) {
             } finally {
                 clients.remove(client);
-                try {
-                    exchange.close();
-                } catch (Throwable ignored) {}
+                try { exchange.close(); } catch (Throwable ignored) {}
             }
         }
 
@@ -832,9 +776,7 @@ public final class ClientWeb {
             active = false;
             for (SseClient client : clients) {
                 client.queue().offer("__CLOSE__");
-                try {
-                    client.exchange().close();
-                } catch (Throwable ignored) {}
+                try { client.exchange().close(); } catch (Throwable ignored) {}
             }
             clients.clear();
             currentSnapshot.set("{}");

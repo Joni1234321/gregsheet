@@ -82,9 +82,7 @@ public final class CoreModelProps {
             try {
                 T val = deserializer.apply(tag);
                 return val != null ? val : defaultValue;
-            } catch (Throwable ignored) {
-                return defaultValue;
-            }
+            } catch (Throwable ignored) { return defaultValue; }
         }
 
         public static Key<Integer> ofInt(String id, int defaultValue) {
@@ -124,14 +122,11 @@ public final class CoreModelProps {
                     tag -> tag.contains(id, Tag.TAG_COMPOUND) ? tag.getCompound(id).copy() : new CompoundTag());
         }
 
-        @Override
-        public boolean equals(Object o) { return o instanceof Key<?> that && id.equals(that.id); }
+        @Override public boolean equals(Object o) { return o instanceof Key<?> that && id.equals(that.id); }
 
-        @Override
-        public int hashCode() { return id.hashCode(); }
+        @Override public int hashCode() { return id.hashCode(); }
 
-        @Override
-        public String toString() { return "Key[" + id + " : " + type.getSimpleName() + "]"; }
+        @Override public String toString() { return "Key[" + id + " : " + type.getSimpleName() + "]"; }
     }
 
     /** A node's extra settings (temperatures, RPM, cleanroom...). Only values that differ from the default are kept. */
@@ -192,9 +187,7 @@ public final class CoreModelProps {
         public void deserializeNBT(CompoundTag tag) {
             values.clear();
             if (tag == null || tag.isEmpty()) return;
-            for (Key<?> key : REGISTRY.values()) {
-                if (key.presenceChecker.test(tag)) readAndPutKey(tag, key);
-            }
+            for (Key<?> key : REGISTRY.values()) { if (key.presenceChecker.test(tag)) readAndPutKey(tag, key); }
         }
 
         private <T> void readAndPutKey(CompoundTag tag, Key<T> key) {
@@ -208,14 +201,11 @@ public final class CoreModelProps {
             return copy;
         }
 
-        @Override
-        public boolean equals(Object o) { return o instanceof Store that && getClass() == that.getClass() && values.equals(that.values); }
+        @Override public boolean equals(Object o) { return o instanceof Store that && getClass() == that.getClass() && values.equals(that.values); }
 
-        @Override
-        public int hashCode() { return values.hashCode(); }
+        @Override public int hashCode() { return values.hashCode(); }
 
-        @Override
-        public String toString() { return "Store" + values; }
+        @Override public String toString() { return "Store" + values; }
     }
 
     /** Reads mod-specific recipe data (EBF temperature, fusion start EU, RPM...) into a node's {@link Store}. */
@@ -405,12 +395,10 @@ public final class CoreModelProps {
     /** A {@link BadgeProvider} that also looks at the page's wiring. */
     @FunctionalInterface
     public interface GraphBadgeProvider extends BadgeProvider {
-        @Override
-        default List<Badge> createBadges(CoreModelNode node, Store store) {
+        @Override default List<Badge> createBadges(CoreModelNode node, Store store) {
             return createBadges(node, store, node != null ? node.parentGraph : null);
         }
 
-        @Override
-        List<Badge> createBadges(CoreModelNode node, Store store, CoreModelGraph graph);
+        @Override List<Badge> createBadges(CoreModelNode node, Store store, CoreModelGraph graph);
     }
 }

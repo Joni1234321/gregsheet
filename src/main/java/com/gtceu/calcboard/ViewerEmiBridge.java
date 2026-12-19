@@ -21,17 +21,13 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
 
     public static ViewerEmiBridge getInstance() { return INSTANCE; }
 
-    @Override
-    public void invalidateTextCaches() { ITEM_NAME_CACHE.clear(); }
+    @Override public void invalidateTextCaches() { ITEM_NAME_CACHE.clear(); }
 
-    @Override
-    public String getViewerId() { return "emi"; }
+    @Override public String getViewerId() { return "emi"; }
 
-    @Override
-    public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
+    @Override public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
 
-    @Override
-    public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
+    @Override public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
 
     private boolean ready() { return isAvailable() && isRecipeBakingComplete(); }
 
@@ -44,15 +40,12 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 if (cat == null || cat.getId() == null || !cat.getId().getPath().toLowerCase(Locale.ROOT).contains("multiblock")) continue;
                 List<EmiRecipe> recipes = rm.getRecipes(cat);
                 if (recipes == null) continue;
-                for (EmiRecipe r : recipes) {
-                    if (r != null) action.accept(cat.getId(), r);
-                }
+                for (EmiRecipe r : recipes) { if (r != null) action.accept(cat.getId(), r); }
             }
         } catch (Throwable ignored) {}
     }
 
-    @Override
-    public void discoverMultiblockStructures(Consumer<CoreCatalogParts.StructureDef> consumer) {
+    @Override public void discoverMultiblockStructures(Consumer<CoreCatalogParts.StructureDef> consumer) {
         if (!isAvailable()) return;
         if (!isRecipeBakingComplete()) {
             ViewerEmi.Lifecycle.runWhenEmiReady(() -> discoverMultiblockStructures(consumer));
@@ -167,8 +160,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         return id != null ? new ControllerInfo(id, name) : null;
     }
 
-    @Override
-    public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
+    @Override public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
         if (!ready()) return;
         try {
             EmiRecipeManager rm = EmiApi.getRecipeManager();
@@ -187,20 +179,16 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         } catch (Throwable ignored) {}
     }
 
-    @Override
-    public void discoverRecipeOutputs(Consumer<ItemStack> outputConsumer) {
+    @Override public void discoverRecipeOutputs(Consumer<ItemStack> outputConsumer) {
         if (!ready()) return;
         try {
             EmiRecipeManager rm = EmiApi.getRecipeManager();
             if (rm == null || rm.getRecipes() == null) return;
-            for (EmiRecipe recipe : rm.getRecipes()) {
-                if (recipe != null) addOutputs(recipe.getOutputs(), outputConsumer);
-            }
+            for (EmiRecipe recipe : rm.getRecipes()) { if (recipe != null) addOutputs(recipe.getOutputs(), outputConsumer); }
         } catch (Throwable ignored) {}
     }
 
-    @Override
-    public boolean extractRecipeOutputs(Object recipe, List<ItemStack> outputs) {
+    @Override public boolean extractRecipeOutputs(Object recipe, List<ItemStack> outputs) {
         if (recipe instanceof EmiRecipe emiRecipe) {
             addOutputs(emiRecipe.getOutputs(), outputs::add);
             return true;
@@ -227,8 +215,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         }
     }
 
-    @Override
-    public void discoverMultiblockControllers(Consumer<ResourceLocation> controllerConsumer) {
+    @Override public void discoverMultiblockControllers(Consumer<ResourceLocation> controllerConsumer) {
         if (!ready()) return;
         forEachMultiblockRecipe((catId, recipe) -> {
             ResourceLocation controllerId = null;
@@ -250,13 +237,11 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         });
     }
 
-    @Override
-    public ResourceLocation findMachineIcon(Object recipe) {
+    @Override public ResourceLocation findMachineIcon(Object recipe) {
         return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findMachineIcon(emi) : null;
     }
 
-    @Override
-    public List<ResourceLocation> findAllWorkstations(Object recipe) {
+    @Override public List<ResourceLocation> findAllWorkstations(Object recipe) {
         return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findAllWorkstations(emi) : List.of();
     }
 }

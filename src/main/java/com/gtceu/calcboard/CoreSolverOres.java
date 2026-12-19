@@ -230,14 +230,10 @@ public final class CoreSolverOres {
     private Set<String> findDownstream(List<Change> roots) {
         Set<String> found = new HashSet<>();
         Deque<String> queue = new ArrayDeque<>();
-        for (Change root : roots) {
-            if (found.add(root.node().id)) queue.add(root.node().id);
-        }
+        for (Change root : roots) { if (found.add(root.node().id)) queue.add(root.node().id); }
         while (!queue.isEmpty()) {
             String id = queue.poll();
-            for (ConnectionEdge edge : oldEdges) {
-                if (edge.fromNodeId().equals(id) && found.add(edge.toNodeId())) queue.add(edge.toNodeId());
-            }
+            for (ConnectionEdge edge : oldEdges) { if (edge.fromNodeId().equals(id) && found.add(edge.toNodeId())) queue.add(edge.toNodeId()); }
         }
         return found;
     }
@@ -254,9 +250,7 @@ public final class CoreSolverOres {
     private Change createRootChange(OreSlot root, String material) {
         OreSlot slot = root;
         CoreModelRecipe.Stack from = stackAt(root.machine(), true, root.inputIndex());
-        if (isRelay(root.machine())) {
-            slot = from != null && oreOf(from) != null ? toMachineSlot(root, oreOf(from).material()) : null;
-        }
+        if (isRelay(root.machine())) { slot = from != null && oreOf(from) != null ? toMachineSlot(root, oreOf(from).material()) : null; }
         ResourceLocation newId = slot != null ? findOreItem(slot, material) : null;
         return newId != null ? new Change(root.machine(), root.inputIndex(), from.copy(), createStack(newId, from)) : null;
     }
@@ -278,11 +272,7 @@ public final class CoreSolverOres {
     private void apply(Change change) {
         CoreModelNode node = change.node();
         if (changed.containsKey(node.id)) return;
-        if (isRelay(node)) {
-            if (!node.isLinkedJunction()) relabel(change);
-        } else if (isPlainMachine(node)) {
-            switchMachine(change);
-        }
+        if (isRelay(node)) { if (!node.isLinkedJunction()) relabel(change); } else if (isPlainMachine(node)) { switchMachine(change); }
     }
 
     private void relabel(Change change) {
@@ -295,9 +285,7 @@ public final class CoreSolverOres {
         node.bindRerouteIngredient(bound);
         node.setTargetBatchAmount(targetBatch);
         changed.put(node.id, new SlotMoves(sameSlots(1), sameSlots(1)));
-        for (ConnectionEdge edge : oldEdges) {
-            if (edge.fromNodeId().equals(node.id)) enqueue(edge, from, bound);
-        }
+        for (ConnectionEdge edge : oldEdges) { if (edge.fromNodeId().equals(node.id)) enqueue(edge, from, bound); }
     }
 
     private void switchMachine(Change change) {
@@ -340,9 +328,7 @@ public final class CoreSolverOres {
 
     private void enqueue(ConnectionEdge edge, CoreModelRecipe.Stack from, CoreModelRecipe.Stack to) {
         CoreModelNode target = graph.findNodeById(edge.toNodeId());
-        if (target != null && !Objects.equals(from.id, to.id)) {
-            pending.add(new Change(target, edge.inputIndex(), from.copy(), to.copy()));
-        }
+        if (target != null && !Objects.equals(from.id, to.id)) { pending.add(new Change(target, edge.inputIndex(), from.copy(), to.copy())); }
     }
 
     private void remember(CoreModelNode node) { before.computeIfAbsent(node.id, id -> NodeState.of(node)); }
@@ -352,9 +338,7 @@ public final class CoreSolverOres {
         old.copyFrom(node.portVisibility);
         node.portVisibility.unhideAllPorts();
         node.portVisibility.clearVoidedOutputPorts();
-        for (int i = 0; i < inputs.length; i++) {
-            if (inputs[i] >= 0 && old.isInputPortHidden(i)) node.hideInputPort(inputs[i]);
-        }
+        for (int i = 0; i < inputs.length; i++) { if (inputs[i] >= 0 && old.isInputPortHidden(i)) node.hideInputPort(inputs[i]); }
         for (int i = 0; i < outputs.length; i++) {
             if (outputs[i] < 0) continue;
             if (old.isOutputPortHidden(i)) node.hideOutputPort(outputs[i]);
@@ -378,9 +362,7 @@ public final class CoreSolverOres {
         for (CoreModelRecipe.Searchable match : matches.subList(0, Math.min(matches.size(), MAX_BUILT_CANDIDATES))) {
             CoreModelNode recipe = recipes.build(match);
             boolean sameMachine = recipe != null && node.getRecipeCategoryId().equals(recipe.getRecipeCategoryId());
-            if (sameMachine && indexOf(recipe.inputs, newId) >= 0) {
-                candidates.add(rate(node, inputIndex, otherInputs, recipe, newId, material));
-            }
+            if (sameMachine && indexOf(recipe.inputs, newId) >= 0) { candidates.add(rate(node, inputIndex, otherInputs, recipe, newId, material)); }
         }
         if (!namesItsOutputs(node, material)) {
             // The outputs give no hint (smelting magnetite makes iron), so only an unmistakable recipe will do.
@@ -393,8 +375,7 @@ public final class CoreSolverOres {
                         .thenComparing(candidate -> !candidate.sameCircuit())
                         .thenComparing(candidate -> -candidate.keptOutputs())
                         .thenComparingDouble(Candidate::distance))
-                .map(Candidate::recipe)
-                .orElse(null);
+                .map(Candidate::recipe).orElse(null);
     }
 
     private static Candidate rate(CoreModelNode node, int inputIndex, List<CoreModelRecipe.Stack> otherInputs, CoreModelNode recipe, ResourceLocation newId, MaterialChange material) {
@@ -412,8 +393,7 @@ public final class CoreSolverOres {
         int[] outputs = matchNamedSlots(node.outputs, recipe.outputs, material);
         int kept = (int) Arrays.stream(outputs).filter(index -> index >= 0).count();
         double distance = ratio(node.getBaseDurationTicks(), recipe.getBaseDurationTicks())
-                + ratio(node.getBaseEUt(), recipe.getBaseEUt())
-                + ratio(node.inputs.get(inputIndex).amount, newInput.amount);
+                + ratio(node.getBaseEUt(), recipe.getBaseEUt()) + ratio(node.inputs.get(inputIndex).amount, newInput.amount);
         return new Candidate(recipe, missing + unmatched.size(), node.getCircuitNumber() == recipe.getCircuitNumber(), kept, distance);
     }
 
@@ -475,9 +455,7 @@ public final class CoreSolverOres {
         CoreModelRecipe.Stack item = stackAt(source, false, output);
         if (!accepts(target, input, item)) {
             input = -1;
-            for (int i = 0; to != null && i < target.inputs.size() && input < 0; i++) {
-                if (accepts(target, i, item)) input = i;
-            }
+            for (int i = 0; to != null && i < target.inputs.size() && input < 0; i++) { if (accepts(target, i, item)) input = i; }
         }
         if (input < 0) return null;
         CoreModelRecipe.Stack slot = stackAt(target, true, input);
@@ -505,9 +483,7 @@ public final class CoreSolverOres {
         Set<Integer> used = new HashSet<>();
         for (int index : moves) used.add(index);
         for (int i = 0; i < moves.length; i++) {
-            for (int j = 0; j < after.size() && moves[i] < 0; j++) {
-                if (after.get(j).type == before.get(i).type && used.add(j)) moves[i] = j;
-            }
+            for (int j = 0; j < after.size() && moves[i] < 0; j++) { if (after.get(j).type == before.get(i).type && used.add(j)) moves[i] = j; }
         }
         return moves;
     }
@@ -533,8 +509,7 @@ public final class CoreSolverOres {
 
     private static boolean isRenamed(CoreModelRecipe.Stack before, CoreModelRecipe.Stack after, MaterialChange material) {
         return before.type == after.type && after.id != null
-                && Items.mentions(before.id, material.from())
-                && Items.rename(before.id.getPath(), material).equals(after.id.getPath());
+                && Items.mentions(before.id, material.from()) && Items.rename(before.id.getPath(), material).equals(after.id.getPath());
     }
 
     private static int[] sameSlots(int count) {
@@ -544,9 +519,7 @@ public final class CoreSolverOres {
     }
 
     private static int indexOf(List<CoreModelRecipe.Stack> stacks, ResourceLocation id) {
-        for (int i = 0; i < stacks.size(); i++) {
-            if (id.equals(stacks.get(i).id) || stacks.get(i).alternatives.contains(id)) return i;
-        }
+        for (int i = 0; i < stacks.size(); i++) { if (id.equals(stacks.get(i).id) || stacks.get(i).alternatives.contains(id)) return i; }
         return -1;
     }
 
@@ -564,8 +537,7 @@ public final class CoreSolverOres {
     private static CoreModelRecipe.Stack createStack(ResourceLocation id, CoreModelRecipe.Stack like) {
         String name = id.getPath().replace('_', ' ');
         return like.isFluid()
-                ? CoreModelRecipe.Stack.fluid(id, name, like.amount, like.chance)
-                : CoreModelRecipe.Stack.item(id, name, like.amount, like.chance);
+                ? CoreModelRecipe.Stack.fluid(id, name, like.amount, like.chance) : CoreModelRecipe.Stack.item(id, name, like.amount, like.chance);
     }
 
     private static List<CoreModelRecipe.Stack> copyOf(List<CoreModelRecipe.Stack> stacks) {
@@ -586,9 +558,7 @@ public final class CoreSolverOres {
     }
 
     private static int findOreInput(CoreModelNode node, String material) {
-        for (int i = 0; i < node.inputs.size(); i++) {
-            if (isOre(node.inputs.get(i), material)) return i;
-        }
+        for (int i = 0; i < node.inputs.size(); i++) { if (isOre(node.inputs.get(i), material)) return i; }
         return -1;
     }
 
@@ -648,9 +618,7 @@ public final class CoreSolverOres {
             if (name.startsWith("refined_")) return of(Form.REFINED, name.substring("refined_".length()), "");
             // "nether" belongs to the material here, not to the rock.
             if (name.equals("nether_quartz")) return of(Form.ORE, name, "");
-            for (String stone : STONES) {
-                if (name.startsWith(stone + "_")) return of(Form.ORE, name.substring(stone.length() + 1), stone);
-            }
+            for (String stone : STONES) { if (name.startsWith(stone + "_")) return of(Form.ORE, name.substring(stone.length() + 1), stone); }
             return of(Form.ORE, name, "");
         }
 

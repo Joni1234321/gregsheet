@@ -57,13 +57,9 @@ public class ClientSearchPreview {
         int rightSpace = screenW - (dialogX + dialogW + 6);
         int leftSpace = dialogX - 6;
         int cardX;
-        if (rightSpace >= cardW) {
-            cardX = dialogX + dialogW + 6;
-        } else if (leftSpace >= cardW) {
+        if (rightSpace >= cardW) { cardX = dialogX + dialogW + 6; } else if (leftSpace >= cardW) {
             cardX = dialogX - cardW - 6;
-        } else if (rightSpace >= leftSpace) {
-            cardX = Math.min(screenW - cardW - 4, dialogX + dialogW + 6);
-        } else {
+        } else if (rightSpace >= leftSpace) { cardX = Math.min(screenW - cardW - 4, dialogX + dialogW + 6); } else {
             cardX = Math.max(4, dialogX - cardW - 6);
         }
 
@@ -75,14 +71,10 @@ public class ClientSearchPreview {
                                               int hoveredRowY, int mouseX, int mouseY, int screenW, int screenH) {
         if (sr == null || sr.recipe() == null) return null;
         int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
-        if (isEmi(sr.recipe())) {
-            return EmiPreviewRendererImpl.hoveredIngredient(sr.recipe(), bounds[0] + 8, bounds[1] + 22, mouseX, mouseY);
-        }
+        if (isEmi(sr.recipe())) { return EmiPreviewRendererImpl.hoveredIngredient(sr.recipe(), bounds[0] + 8, bounds[1] + 22, mouseX, mouseY); }
         CoreModelNode rn = nodeOf(sr.recipe());
         if (rn == null) return null;
-        for (Slot slot : slots(rn, bounds)) {
-            if (slot.hovered(mouseX, mouseY)) return slot.stack();
-        }
+        for (Slot slot : slots(rn, bounds)) { if (slot.hovered(mouseX, mouseY)) return slot.stack(); }
         return null;
     }
 
@@ -201,9 +193,7 @@ public class ClientSearchPreview {
         CoreModelRecipe.Stack hoveredIngredient = null;
         if (twoColumns(rn)) {
             int rows = Math.max(1, Math.max(rn.inputs.size(), rn.outputs.size()));
-            for (int i = 0; i < rows; i++) {
-                graphics.drawString(font, "➔", cardX + cardW / 2 - 4, cardY + 22 + i * 18 + 5, Theme.FAINT, false);
-            }
+            for (int i = 0; i < rows; i++) { graphics.drawString(font, "➔", cardX + cardW / 2 - 4, cardY + 22 + i * 18 + 5, Theme.FAINT, false); }
         }
         for (Slot slot : slots(rn, b)) {
             ClientRender.Ingredients.render(graphics, slot.stack(), slot.x(), slot.y());
@@ -243,15 +233,10 @@ public class ClientSearchPreview {
             var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(stack.id);
             if (item != null && item != net.minecraft.world.item.Items.AIR) {
                 var flag = mc.options.advancedItemTooltips
-                        ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED
-                        : net.minecraft.world.item.TooltipFlag.Default.NORMAL;
+                        ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED : net.minecraft.world.item.TooltipFlag.Default.NORMAL;
                 lines.addAll(new net.minecraft.world.item.ItemStack(item).getTooltipLines(mc.player, flag));
-            } else {
-                lines.add(Component.literal(stack.getDisplayName()));
-            }
-            if (stack.amount > 0) {
-                lines.add(muted(String.format(Locale.ROOT, "%s %.0f", amountLabel, stack.amount)));
-            }
+            } else { lines.add(Component.literal(stack.getDisplayName())); }
+            if (stack.amount > 0) { lines.add(muted(String.format(Locale.ROOT, "%s %.0f", amountLabel, stack.amount))); }
         }
         if (stack.chance < 0.999) {
             lines.add(muted(Component.translatable("gui.gtcalcboard.chance", String.format(Locale.ROOT, "%.1f", stack.chance * 100.0)).getString()));
@@ -270,10 +255,8 @@ public class ClientSearchPreview {
 
         private static final int MAX_CACHE_SIZE = 40;
 
-        private static final Map<Object, ViewerEmi.PreviewWidget> WIDGET_CACHE =
-                new LinkedHashMap<>(MAX_CACHE_SIZE, 0.75f, true) {
-                    @Override
-                    protected boolean removeEldestEntry(Map.Entry<Object, ViewerEmi.PreviewWidget> eldest) { return size() > MAX_CACHE_SIZE; }
+        private static final Map<Object, ViewerEmi.PreviewWidget> WIDGET_CACHE = new LinkedHashMap<>(MAX_CACHE_SIZE, 0.75f, true) {
+                    @Override protected boolean removeEldestEntry(Map.Entry<Object, ViewerEmi.PreviewWidget> eldest) { return size() > MAX_CACHE_SIZE; }
                 };
 
         private static boolean isEmiRecipe(Object recipe) { return recipe instanceof dev.emi.emi.api.recipe.EmiRecipe; }
@@ -333,9 +316,7 @@ public class ClientSearchPreview {
             String catName = cat != null && cat.getName() != null ? cat.getName().getString() : "";
             String name = "Recipe";
             var stacks = recipe.getOutputs().isEmpty() ? null : recipe.getOutputs().get(0).getEmiStacks();
-            if (stacks != null && !stacks.isEmpty()) {
-                name = stacks.get(0).getName().getString();
-            } else if (recipe.getId() != null) {
+            if (stacks != null && !stacks.isEmpty()) { name = stacks.get(0).getName().getString(); } else if (recipe.getId() != null) {
                 name = recipe.getId().getPath();
                 if (name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
             }

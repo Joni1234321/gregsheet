@@ -30,9 +30,7 @@ public final class CompatAe2Gui {
 
     static Class<?> resolveClass(String... candidates) {
         for (String candidate : candidates) {
-            try {
-                return Class.forName(candidate);
-            } catch (Throwable ignored) {
+            try { return Class.forName(candidate); } catch (Throwable ignored) {
             }
         }
         return null;
@@ -70,9 +68,7 @@ public final class CompatAe2Gui {
                 getPlanMethod = resolveMethod(menuClass, "getPlan");
             }
             Class<?> planSummaryClass = resolveClass("appeng.menu.me.crafting.CraftingPlanSummary");
-            if (planSummaryClass != null) {
-                getEntriesMethod = resolveMethod(planSummaryClass, "getEntries");
-            }
+            if (planSummaryClass != null) { getEntriesMethod = resolveMethod(planSummaryClass, "getEntries"); }
             Class<?> entryClass = resolveClass("appeng.menu.me.crafting.CraftingPlanSummaryEntry");
             if (entryClass != null) {
                 getCraftAmountMethod = resolveMethod(entryClass, "getCraftAmount");
@@ -81,11 +77,7 @@ public final class CompatAe2Gui {
         }
 
         private static Method resolveMethod(Class<?> targetClass, String name) {
-            try {
-                return targetClass.getMethod(name);
-            } catch (Throwable ignored) {
-                return null;
-            }
+            try { return targetClass.getMethod(name); } catch (Throwable ignored) { return null; }
         }
 
         private static boolean isCraftConfirmScreen(Screen screen) {
@@ -111,11 +103,7 @@ public final class CompatAe2Gui {
         public static void onItemTooltip(ItemTooltipEvent event) {
             if (!CoreUtil.ModCompat.isAe2Loaded()) return;
             ItemStack stack = event.getItemStack();
-            try {
-                if (stack.isEmpty() || !PatternDetailsHelper.isEncodedPattern(stack)) return;
-            } catch (Throwable ignored) {
-                return;
-            }
+            try { if (stack.isEmpty() || !PatternDetailsHelper.isEncodedPattern(stack)) return; } catch (Throwable ignored) { return; }
             Optional<CoreStoragePages.Page> bound = CompatAe2.Patterns.getInstance().getDirectBoundPage(CompatAe2.PatternId.of(stack));
             event.getToolTip().add(bound.isPresent()
                     ? line(Theme.INPUT, text("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().name))
@@ -127,9 +115,7 @@ public final class CompatAe2Gui {
             if (menu == null || getPlanMethod == null || getEntriesMethod == null) return null;
             try {
                 Object planSummary = getPlanMethod.invoke(menu);
-                if (planSummary != null && planSummary == lastEvaluatedPlan && cachedPlanResult != null) {
-                    return cachedPlanResult;
-                }
+                if (planSummary != null && planSummary == lastEvaluatedPlan && cachedPlanResult != null) { return cachedPlanResult; }
                 lastEvaluatedPlan = planSummary;
                 cachedPlanResult = null;
                 if (planSummary == null) return null;
@@ -139,14 +125,10 @@ public final class CompatAe2Gui {
                 if (entries == null || entries.isEmpty()) return null;
 
                 Map<CompatAe2.PatternId, Long> patternCounts = new HashMap<>();
-                for (Object entry : entries) {
-                    if (entry != null) addEntry(entry, patternCounts);
-                }
+                for (Object entry : entries) { if (entry != null) addEntry(entry, patternCounts); }
                 cachedPlanResult = CompatAe2.PlanEvaluator.evaluatePatternCounts(patternCounts, coProcessors);
                 return cachedPlanResult;
-            } catch (Throwable t) {
-                return null;
-            }
+            } catch (Throwable t) { return null; }
         }
 
         private static void addEntry(Object entry, Map<CompatAe2.PatternId, Long> map) {
@@ -164,9 +146,7 @@ public final class CompatAe2Gui {
                 } else if (aeKey instanceof AEFluidKey fk) {
                     ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fk.getFluid());
                     map.put(new CompatAe2.PatternId(fluidId.toString(), fk.getDisplayName().getString(), ItemStack.EMPTY, fluidId), craftAmount);
-                } else if (aeKey != null) {
-                    map.put(CompatAe2.PatternId.ofKey(aeKey.toString(), aeKey.toString(), null), craftAmount);
-                }
+                } else if (aeKey != null) { map.put(CompatAe2.PatternId.ofKey(aeKey.toString(), aeKey.toString(), null), craftAmount); }
             } catch (Throwable ignored) {
             }
         }
@@ -246,9 +226,7 @@ public final class CompatAe2Gui {
             if (!isPatternEncodingScreen(screen) || !(containerScreen.getMenu() instanceof PatternEncodingTermMenu termMenu)) return false;
             var pattern = CompatAe2.PageGenerator.readTerminal(termMenu);
             Optional<CoreStoragePages.Page> existing = CompatAe2.Patterns.getInstance().getBoundPage(pattern.patternId());
-            if (existing.isPresent()) {
-                switchToPage(existing.get(), screen);
-            } else {
+            if (existing.isPresent()) { switchToPage(existing.get(), screen); } else {
                 openNewPage(CompatAe2.PageGenerator.createPage(pattern), screen);
             }
             return true;

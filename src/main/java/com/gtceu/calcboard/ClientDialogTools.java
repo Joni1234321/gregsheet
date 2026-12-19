@@ -110,14 +110,12 @@ public final class ClientDialogTools {
             };
         }
 
-        @Override
-        public void renderModal(ClientDialog.ModalContext ctx) {
+        @Override public void renderModal(ClientDialog.ModalContext ctx) {
             fitSize(510, 275);
             super.renderModal(ctx);
         }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
             k.box(x, y + HEADER_H, SIDEBAR_WIDTH, h - HEADER_H, Theme.BAR, Theme.LINE);
             for (SettingsTab tab : SettingsTab.values()) {
@@ -237,17 +235,14 @@ public final class ClientDialogTools {
                 boolean wasEnabled = CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get();
                 CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.set(!wasEnabled);
                 CalcBoard.Config.SPEC.save();
-                if (wasEnabled) {
-                    ClientWeb.INSTANCE.stop();
-                } else {
+                if (wasEnabled) { ClientWeb.INSTANCE.stop(); } else {
                     ClientWeb.INSTANCE.start();
                     ClientWeb.SyncBus.publishCurrentBoard();
                 }
             });
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
     }
 
     /**
@@ -294,8 +289,7 @@ public final class ClientDialogTools {
             recalculate();
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
         private static String tr(String key) { return ClientDialog.text("gui.gtcalcboard.dialog.batch_run." + key); }
 
@@ -306,9 +300,7 @@ public final class ClientDialogTools {
 
         private String getDefaultAmountString(CoreModelRecipe.Stack stack) {
             if (stack == null) return "100";
-            if (stack.isFluid()) {
-                return stack.amount >= 1000.0 ? ClientGuiFormat.formatEditAmount(stack.amount, true) : "10000mB";
-            }
+            if (stack.isFluid()) { return stack.amount >= 1000.0 ? ClientGuiFormat.formatEditAmount(stack.amount, true) : "10000mB"; }
             return stack.amount > 1.0 ? ClientGuiFormat.formatEditAmount(stack.amount, false) : "64";
         }
 
@@ -343,8 +335,7 @@ public final class ClientDialogTools {
             recalculate();
         }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
             k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, isInputMode, () -> switchMode(true));
             k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, !isInputMode, () -> switchMode(false));
@@ -362,9 +353,7 @@ public final class ClientDialogTools {
 
             k.text(tr("required_inputs"), x + 12, y + 122, Theme.MUTED);
             k.text(tr("produced_outputs"), x + 18 + COL_W, y + 122, Theme.MUTED);
-            for (int col = 0; col < 2; col++) {
-                drawList(k, col, x + 12 + col * (COL_W + 6), y + 136, COL_W, h - 144);
-            }
+            for (int col = 0; col < 2; col++) { drawList(k, col, x + 12 + col * (COL_W + 6), y + 136, COL_W, h - 144); }
         }
 
         private void drawCandidates(Kit k, int areaX, int stripY, List<CoreModelRecipe.Stack> candidates, CoreSolverSummary.Balance summary) {
@@ -402,9 +391,7 @@ public final class ClientDialogTools {
         private void drawDuration(Kit k, int x, int y) {
             double seconds = currentResult.durationSeconds();
             int end = k.text(tr("duration") + ": ", x, y, Theme.MUTED);
-            if (seconds <= 0.0) {
-                k.text("0s", end, y, Theme.MUTED);
-            } else if (currentResult.isInfinite()) {
+            if (seconds <= 0.0) { k.text("0s", end, y, Theme.MUTED); } else if (currentResult.isInfinite()) {
                 k.text(tr("duration_infinite"), end, y, Theme.PROBLEM);
             } else {
                 end = k.text(ClientGuiFormat.formatETA(seconds), end, y, Theme.TEXT);
@@ -432,9 +419,7 @@ public final class ClientDialogTools {
             List<Row> rows = new ArrayList<>();
             if (currentResult.isInfinite()) {
                 // Nothing to list: the bar above says the rate is zero.
-            } else if (col == 0) {
-                currentResult.requiredInputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_INPUT)));
-            } else {
+            } else if (col == 0) { currentResult.requiredInputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_INPUT))); } else {
                 currentResult.producedOutputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_OUTPUT)));
                 currentResult.voidedOutputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_VOIDED)));
             }
@@ -459,8 +444,7 @@ public final class ClientDialogTools {
         }
 
         /** The wheel over the item chips pages through them. */
-        @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (ClientDialog.inside(mouseX, mouseY, x() + 12, y() + 62, 306, 30)) {
                 int maxOffset = Math.max(0, getCandidates(getEffectiveSummary()).size() - VISIBLE_CANDIDATE_COUNT);
                 candidateOffset = Math.max(0, Math.min(maxOffset, candidateOffset - (int) Math.signum(delta)));
@@ -491,9 +475,7 @@ public final class ClientDialogTools {
             if (selectedIngredient == null) return;
             for (int i = 0; i < candidates.size(); i++) {
                 if (candidates.get(i).equals(selectedIngredient) || candidates.get(i).matchesOrAlternative(selectedIngredient)) {
-                    if (i < candidateOffset) {
-                        candidateOffset = i;
-                    } else if (i >= candidateOffset + VISIBLE_CANDIDATE_COUNT) {
+                    if (i < candidateOffset) { candidateOffset = i; } else if (i >= candidateOffset + VISIBLE_CANDIDATE_COUNT) {
                         candidateOffset = Math.max(0, i - VISIBLE_CANDIDATE_COUNT + 1);
                     }
                     return;
@@ -568,8 +550,7 @@ public final class ClientDialogTools {
             do {
                 for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                     boolean fromHere = current == null
-                            ? edge.fromNodeId().equals(fromNodeId) && edge.outputIndex() == outIdx
-                            : edge.fromNodeId().equals(current);
+                            ? edge.fromNodeId().equals(fromNodeId) && edge.outputIndex() == outIdx : edge.fromNodeId().equals(current);
                     if (!fromHere) continue;
                     if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx) return true;
                     if (isReroute(graph, edge.toNodeId()) && visited.add(edge.toNodeId())) queue.add(edge.toNodeId());
@@ -623,14 +604,12 @@ public final class ClientDialogTools {
 
         private void selectAll(boolean selected) { for (ResourceEntry e : entries) e.selected = selected; }
 
-        @Override
-        public void renderModal(ClientDialog.ModalContext ctx) {
+        @Override public void renderModal(ClientDialog.ModalContext ctx) {
             fitSize(360, 280);
             super.renderModal(ctx);
         }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
             k.text(tr("desc"), x + 10, y + 30, Theme.MUTED);
             k.button(tr("select_all"), x + w - 170, y + 26, 74, 16, () -> selectAll(true));
@@ -647,17 +626,13 @@ public final class ClientDialogTools {
             k.button(tr("connect_count", wires), x + 96, y + h - 28, w - 106, 20, Kit.Style.PRIMARY, wires > 0 ? this::executeConnect : null);
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
-        @Override
-        protected void enter() { if (getSelectedWireCount() > 0) executeConnect(); }
+        @Override protected void enter() { if (getSelectedWireCount() > 0) executeConnect(); }
 
         private void executeConnect() {
             Set<ResourceLocation> allowedIds = new HashSet<>();
-            for (ResourceEntry e : entries) {
-                if (e.selected && e.stack.id != null) allowedIds.add(e.stack.id);
-            }
+            for (ResourceEntry e : entries) { if (e.selected && e.stack.id != null) allowedIds.add(e.stack.id); }
             close();
             ClientGuiActions.Toolbar.performAutoConnectWithFilter(parent, allowedIds);
         }

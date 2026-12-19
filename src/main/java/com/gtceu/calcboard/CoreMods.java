@@ -15,17 +15,13 @@ public class CoreMods {
     private static Adapter fallbackAdapter = new DefaultFallbackAdapter();
     private static boolean initialized = false;
 
-    static {
-        init();
-    }
+    static { init(); }
 
     public static synchronized void init() {
         if (initialized) return;
         initialized = true;
         register(fallbackAdapter);
-        try {
-            Class.forName("com.gtceu.calcboard.Compat").getMethod("registerBuiltinAdapters").invoke(null);
-        } catch (Throwable ignored) {}
+        try { Class.forName("com.gtceu.calcboard.Compat").getMethod("registerBuiltinAdapters").invoke(null); } catch (Throwable ignored) {}
         // Adapters from other mods and KubeJS
         try {
             var event = new CoreModelTypes.Events.AdapterRegister();
@@ -40,9 +36,7 @@ public class CoreMods {
         ADAPTERS.add(adapter);
         ADAPTERS.sort((a, b) -> Integer.compare(b.getPriority(), a.getPriority()));
         ADAPTER_MAP.put(adapter.getModId(), adapter);
-        try {
-            adapter.initialize();
-        } catch (Throwable ignored) {} // an adapter's mod may be missing or broken
+        try { adapter.initialize(); } catch (Throwable ignored) {} // an adapter's mod may be missing or broken
     }
 
     public static List<Adapter> getAllLoadedAdapters() {
@@ -64,9 +58,7 @@ public class CoreMods {
     public static boolean isCategorySupported(ResourceLocation categoryId) {
         init();
         if (categoryId == null) return false;
-        for (Adapter a : ADAPTERS) {
-            if (!a.isGenericFallback() && a.isLoaded() && a.handlesCategory(categoryId)) return true;
-        }
+        for (Adapter a : ADAPTERS) { if (!a.isGenericFallback() && a.isLoaded() && a.handlesCategory(categoryId)) return true; }
         return "minecraft".equals(categoryId.getNamespace());
     }
 
@@ -86,9 +78,7 @@ public class CoreMods {
     public static Adapter getAdapterForCategory(ResourceLocation categoryId) {
         init();
         if (categoryId == null) return fallbackAdapter;
-        for (Adapter a : ADAPTERS) {
-            if (a.isLoaded() && a.handlesCategory(categoryId)) return a;
-        }
+        for (Adapter a : ADAPTERS) { if (a.isLoaded() && a.handlesCategory(categoryId)) return a; }
         return fallbackAdapter;
     }
 
@@ -125,9 +115,7 @@ public class CoreMods {
     public static void accumulateStructureSlots(ResourceLocation itemId, CoreCatalogParts.Category category, int amount, CoreCatalogParts.Structures.StructureSlotCounts slots) {
         init();
         for (Adapter a : ADAPTERS) {
-            if (a.isLoaded() && a.hasExtension(PartsProvider.class)) {
-                a.accumulateStructureSlots(itemId, category, amount, slots);
-            }
+            if (a.isLoaded() && a.hasExtension(PartsProvider.class)) { a.accumulateStructureSlots(itemId, category, amount, slots); }
         }
     }
 
@@ -148,13 +136,7 @@ public class CoreMods {
 
     /** What a mod adapter can do; each area is its own extension interface. */
     public interface Adapter extends
-            HardwareAddons,
-            PartsProvider,
-            EnergySimulation,
-            CompoundRecipes,
-            Boosters,
-            CapabilityMatrixProvider,
-            PortProjection {
+            HardwareAddons, PartsProvider, EnergySimulation, CompoundRecipes, Boosters, CapabilityMatrixProvider, PortProjection {
 
         String getModId();
 
@@ -251,9 +233,7 @@ public class CoreMods {
                 ResourceLocation preferredWorkstation,
                 double startX,
                 double startY
-        ) {
-            return null;
-        }
+        ) { return null; }
     }
 
     /** Energy forms (EU, FE, SU, steam), overclocking, parallels and machine power. */
@@ -269,9 +249,7 @@ public class CoreMods {
 
         default double computeSingleMachinePower(CoreModelNode node) {
             if (node == null || !node.role.isOperational(null)) return 0.0;
-            if (node.isGenerator()) {
-                return computeOverclock(node, node.getTargetTier(), true).eut() * computeEffectiveParallel(node);
-            }
+            if (node.isGenerator()) { return computeOverclock(node, node.getTargetTier(), true).eut() * computeEffectiveParallel(node); }
             return computeOverclock(node, node.getTargetTier(), false).eut() * node.getCombinedEutMultiplier();
         }
 

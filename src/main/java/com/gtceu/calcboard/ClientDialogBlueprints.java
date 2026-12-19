@@ -124,14 +124,12 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
 
     // ---------------------------------------------------------------- drawing
 
-    @Override
-    public void renderModal(ClientDialog.ModalContext context) {
+    @Override public void renderModal(ClientDialog.ModalContext context) {
         fitSize(440, 270);
         super.renderModal(context);
     }
 
-    @Override
-    protected void draw(Kit k, int x, int y) {
+    @Override protected void draw(Kit k, int x, int y) {
         frame(k, x, y, dlg("blueprints_title"));
         for (Tab t : Tab.values()) {
             k.tab(dlg("bp_tab_" + t.name().toLowerCase(Locale.ROOT)), x + 10 + t.ordinal() * 68, y + 24, 64, 16, t == tab, () -> showTab(t));
@@ -215,9 +213,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         drawContents(k, importing, x, y + 28, w, by - y - 34);
 
         k.button(dlg("btn_paste_from_clipboard"), x, by, 124, 20, this::paste);
-        if (importing.folder != null) {
-            k.button(dlg("btn_import_folder"), x + w - 140, by, 140, 20, Kit.Style.PRIMARY, this::enter);
-        } else {
+        if (importing.folder != null) { k.button(dlg("btn_import_folder"), x + w - 140, by, 140, 20, Kit.Style.PRIMARY, this::enter); } else {
             k.button(dlg("btn_import_overwrite"), x + w - 270, by, 134, 20, this::importOverPage);
             k.button(dlg("btn_import_new_page"), x + w - 130, by, 130, 20, Kit.Style.PRIMARY, this::enter);
         }
@@ -282,8 +278,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
 
     // ---------------------------------------------------------------- actions
 
-    @Override
-    protected void enter() {
+    @Override protected void enter() {
         if (tab == Tab.IMPORT && importing != null) {
             if (importing.folder != null) importFolder();
             else importAsPage();
@@ -407,8 +402,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                     .filter(r -> query.isEmpty() || r.displayName().toLowerCase(Locale.ROOT).contains(query)
                             || (r.categoryName() != null && r.categoryName().toLowerCase(Locale.ROOT).contains(query))
                             || r.modId().toLowerCase(Locale.ROOT).contains(query))
-                    .limit(100)
-                    .forEach(searchResults::add);
+                    .limit(100).forEach(searchResults::add);
         }
 
         private boolean canCreate() { return selectedRecipe != null && !pageNameBox.getValue().trim().isEmpty(); }
@@ -418,11 +412,9 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             if (pageNameBox.getValue().trim().isEmpty()) pageNameBox.setValue(recipe.displayName() + " Line");
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text("gui.gtcalcboard.template_clone.title"));
             k.box(x + 14, y + 24, w - 28, 22, Theme.CARD, Theme.CARD_LINE);
             k.text(k.fit(template.displayName + " (" + template.getHardwareSummary() + ")", w - 40), x + 20, y + 31, Theme.TEXT);
@@ -447,8 +439,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             k.button(text("gui.gtcalcboard.template_clone.create_btn"), x + w - 108, y + h - 30, 94, 20, Kit.Style.PRIMARY, canCreate() ? this::performCreatePage : null);
         }
 
-        @Override
-        protected void enter() { if (canCreate()) performCreatePage(); }
+        @Override protected void enter() { if (canCreate()) performCreatePage(); }
 
         private void performCreatePage() {
             String pageName = pageNameBox.getValue().trim();

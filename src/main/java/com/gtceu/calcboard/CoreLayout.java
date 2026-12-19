@@ -196,16 +196,13 @@ public final class CoreLayout {
         // ------------------------------------------------ who belongs where
 
         private static boolean isRigid(CoreModelBox box) {
-            return box.isSharedMachineFrame || box.isFolded() || box.isCompoundFrame
-                    || box.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL;
+            return box.isSharedMachineFrame || box.isFolded() || box.isCompoundFrame || box.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL;
         }
 
         /** The smallest box around a point, or null. */
         private CoreModelBox smallestBoxAt(double px, double py) {
             CoreModelBox best = null;
-            for (CoreModelBox b : graph.getFrames()) {
-                if (b.isPointInside(px, py) && (best == null || area(b) < area(best))) best = b;
-            }
+            for (CoreModelBox b : graph.getFrames()) { if (b.isPointInside(px, py) && (best == null || area(b) < area(best))) best = b; }
             return best;
         }
 
@@ -224,9 +221,7 @@ public final class CoreLayout {
             }
             for (CoreModelBox b : graph.getFrames()) {
                 CoreModelBox outerRigid = null;
-                for (CoreModelBox a = b; a != null; a = parentOf.get(a)) {
-                    if (isRigid(a)) outerRigid = a;
-                }
+                for (CoreModelBox a = b; a != null; a = parentOf.get(a)) { if (isRigid(a)) outerRigid = a; }
                 movesWith.put(b, outerRigid != null ? outerRigid : b);
             }
         }
@@ -275,9 +270,7 @@ public final class CoreLayout {
         /** The direct contents of a box, or of the page when {@code box} is null. Inner boxes are laid out first. */
         private List<Item> itemsInside(CoreModelBox box) {
             List<Item> items = new ArrayList<>();
-            for (CoreModelNode n : graph.getNodes()) {
-                if (ownerOf.get(n) == box) items.add(new NodeItem(n, sizeOf.apply(n)));
-            }
+            for (CoreModelNode n : graph.getNodes()) { if (ownerOf.get(n) == box) items.add(new NodeItem(n, sizeOf.apply(n))); }
             for (CoreModelBox b : graph.getFrames()) {
                 if (parentOf.get(b) != box || movesWith.get(b) != b) continue;
                 items.add(isRigid(b) ? rigidItem(b) : boxItem(b));
@@ -287,9 +280,7 @@ public final class CoreLayout {
 
         private Item rigidItem(CoreModelBox box) {
             RigidBox item = new RigidBox(box);
-            for (CoreModelBox b : graph.getFrames()) {
-                if (movesWith.get(b) == box) item.boxes.add(b);
-            }
+            for (CoreModelBox b : graph.getFrames()) { if (movesWith.get(b) == box) item.boxes.add(b); }
             for (Map.Entry<CoreModelNode, CoreModelBox> e : ownerOf.entrySet()) {
                 if (e.getValue() != box) continue;
                 item.nodes.add(e.getKey());
@@ -317,9 +308,7 @@ public final class CoreLayout {
         /** Places items from (left, top) and returns the {width, height} they take. */
         private double[] place(List<Item> items, double left, double top) {
             Map<String, Integer> indexOfNode = new HashMap<>();
-            for (int i = 0; i < items.size(); i++) {
-                for (String id : items.get(i).nodeIds) indexOfNode.put(id, i);
-            }
+            for (int i = 0; i < items.size(); i++) { for (String id : items.get(i).nodeIds) indexOfNode.put(id, i); }
             List<Set<Integer>> out = new ArrayList<>(), in = new ArrayList<>();
             for (int i = 0; i < items.size(); i++) {
                 out.add(new LinkedHashSet<>());
@@ -401,9 +390,7 @@ public final class CoreLayout {
                             forward.computeIfAbsent(top2[0], k -> new HashSet<>()).add(u);
                             state.put(u, 1);
                             stack.push(new int[]{u, 0});
-                        } else if (s == 2) {
-                            forward.computeIfAbsent(top2[0], k -> new HashSet<>()).add(u);
-                        }
+                        } else if (s == 2) { forward.computeIfAbsent(top2[0], k -> new HashSet<>()).add(u); }
                     } else {
                         state.put(top2[0], 2);
                         finished.add(top2[0]);
@@ -478,9 +465,7 @@ public final class CoreLayout {
             for (int sweep = 0; sweep < SWEEPS; sweep++) {
                 boolean down = sweep % 2 == 0;
                 Map<Integer, Double> rank = new HashMap<>();
-                for (List<Integer> col : columns) {
-                    for (int i = 0; i < col.size(); i++) rank.put(col.get(i), (i + 0.5) / col.size());
-                }
+                for (List<Integer> col : columns) { for (int i = 0; i < col.size(); i++) rank.put(col.get(i), (i + 0.5) / col.size()); }
                 int from = down ? 1 : columns.size() - 2, to = down ? columns.size() : -1, step = down ? 1 : -1;
                 for (int c = from; c != to; c += step) {
                     final int here = c;

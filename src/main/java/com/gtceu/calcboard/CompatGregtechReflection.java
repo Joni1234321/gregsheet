@@ -86,11 +86,7 @@ public final class CompatGregtechReflection {
                 } catch (NoSuchMethodException ignored) {}
             }
         }
-        try {
-            return registryGet == null ? null : registryGet.invoke(registry, id);
-        } catch (Throwable e) {
-            return null;
-        }
+        try { return registryGet == null ? null : registryGet.invoke(registry, id); } catch (Throwable e) { return null; }
     }
 
     public static ResourceLocation getMachineId(Object def) { return Reflect.call(def, "getId") instanceof ResourceLocation id ? id : null; }
@@ -124,9 +120,7 @@ public final class CompatGregtechReflection {
         double base = 0.0;
         for (Object line : tooltipLines(raw)) {
             Object[] args = tooltipArgs(line, BASE_PRODUCTION_KEY);
-            if (base <= 0.0 && args != null && args.length > 0 && args[0] instanceof Number n && n.doubleValue() > 0.0) {
-                base = n.doubleValue();
-            }
+            if (base <= 0.0 && args != null && args.length > 0 && args[0] instanceof Number n && n.doubleValue() > 0.0) { base = n.doubleValue(); }
             args = tooltipArgs(line, TURBINE_EFFICIENCY_KEY);
             if (tier == null && args != null && args.length > 0) {
                 tier = Voltage.fromName(args[0] instanceof Component c ? c.getString() : String.valueOf(args[0]));
@@ -162,9 +156,7 @@ public final class CompatGregtechReflection {
     /** The tooltip lines of all pages of a paginated tooltip (a list of pages, each a list of components). */
     private static List<Object> tooltipLines(Object raw) {
         List<Object> lines = new ArrayList<>();
-        if (raw instanceof List<?> pages) {
-            for (Object page : pages) if (page instanceof List<?> l) lines.addAll(l);
-        }
+        if (raw instanceof List<?> pages) { for (Object page : pages) if (page instanceof List<?> l) lines.addAll(l); }
         return lines;
     }
 
@@ -184,15 +176,13 @@ public final class CompatGregtechReflection {
     public static boolean hasTurbineSignature(Object def) {
         if (!isGenerator(def)) return false;
         ResourceLocation id = getMachineId(def);
-        if (id != null && (CompatGregtechCombustion.isCombustionEngine(id)
-                || CompatGregtechCombustion.isSingleblockCombustionGenerator(id))) {
+        if (id != null && (CompatGregtechCombustion.isCombustionEngine(id) || CompatGregtechCombustion.isSingleblockCombustionGenerator(id))) {
             return false;
         }
         Class<?> mCls = getMachineClass(def);
         if (isCombustionMachineClass(mCls)) return false;
         if (isLargeTurbineClass(mCls) || isITurbineClass(mCls)) return true;
-        if (tooltipLines(Reflect.get(def, "paginatedTooltips")).stream()
-                .anyMatch(line -> tooltipArgs(line, TURBINE_EFFICIENCY_KEY) != null)) {
+        if (tooltipLines(Reflect.get(def, "paginatedTooltips")).stream().anyMatch(line -> tooltipArgs(line, TURBINE_EFFICIENCY_KEY) != null)) {
             return true;
         }
         String modName = getRecipeModifierName(def);
@@ -203,9 +193,7 @@ public final class CompatGregtechReflection {
     public static boolean isSteamMachine(Object def) {
         if (def == null) return false;
         Class<?> mCls = getMachineClass(def);
-        for (Class<?> steamCls : STEAM_MACHINE_CLASSES) {
-            if (isSub(steamCls, mCls) || steamCls.isInstance(def)) return true;
-        }
+        for (Class<?> steamCls : STEAM_MACHINE_CLASSES) { if (isSub(steamCls, mCls) || steamCls.isInstance(def)) return true; }
         for (Object mod : getRecipeModifiers(def)) {
             String name = getRecipeModifierName(mod);
             if (name != null && name.contains("STEAM")) return true;

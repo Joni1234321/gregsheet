@@ -14,17 +14,11 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class CompatGregtechHatches {
     private CompatGregtechHatches() {}
 
-    interface ReflectiveLookup {
-        Object get() throws ReflectiveOperationException;
-    }
+    interface ReflectiveLookup { Object get() throws ReflectiveOperationException; }
 
     /** Runs a reflective lookup; null when GTCEu or the member is missing. */
     static Object reflect(ReflectiveLookup lookup) {
-        try {
-            return lookup.get();
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            return null;
-        }
+        try { return lookup.get(); } catch (ReflectiveOperationException | LinkageError ignored) { return null; }
     }
 
     private static final Class<?> GT_REGISTRIES = Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries");
@@ -62,9 +56,7 @@ public final class CompatGregtechHatches {
     static boolean scanMachineRegistry(Predicate<Object> process) {
         boolean foundAny = false;
         if (machines() instanceof Iterable<?> iterable) {
-            for (Object machineDef : iterable) {
-                if (machineDef != null && process.test(machineDef)) foundAny = true;
-            }
+            for (Object machineDef : iterable) { if (machineDef != null && process.test(machineDef)) foundAny = true; }
         }
         return foundAny;
     }
@@ -384,9 +376,7 @@ public final class CompatGregtechHatches {
         }
 
         private static ItemStack getItemStackForDef(Object def, ResourceLocation id) {
-            if (Reflect.call(def, "asItem") instanceof Item item && item != net.minecraft.world.item.Items.AIR) {
-                return new ItemStack(item);
-            }
+            if (Reflect.call(def, "asItem") instanceof Item item && item != net.minecraft.world.item.Items.AIR) { return new ItemStack(item); }
             if (ForgeRegistries.ITEMS != null) {
                 Item item = ForgeRegistries.ITEMS.getValue(id);
                 if (item != null && item != net.minecraft.world.item.Items.AIR) return new ItemStack(item);
@@ -396,17 +386,13 @@ public final class CompatGregtechHatches {
 
         /** The first of the named no-argument methods that returns a positive number. */
         static int extractInt(Object target, String... methodNames) {
-            for (String name : methodNames) {
-                if (Reflect.call(target, name) instanceof Number n && n.intValue() > 0) return n.intValue();
-            }
+            for (String name : methodNames) { if (Reflect.call(target, name) instanceof Number n && n.intValue() > 0) return n.intValue(); }
             return 0;
         }
 
         /** The first of the named no-argument methods that returns a boolean. */
         static boolean extractBoolean(Object target, String... methodNames) {
-            for (String name : methodNames) {
-                if (Reflect.call(target, name) instanceof Boolean b) return b;
-            }
+            for (String name : methodNames) { if (Reflect.call(target, name) instanceof Boolean b) return b; }
             return false;
         }
     }
@@ -445,9 +431,7 @@ public final class CompatGregtechHatches {
                 return base.ordinal() < CoreModelTypes.Voltage.MAX.ordinal() ? CoreModelTypes.Voltage.getByIndex(base.ordinal() + 1) : base;
             }
             CoreModelTypes.Voltage maxSingleHatchTier = CoreModelTypes.Voltage.ULV;
-            for (var h : hatches) {
-                if (h.tier.ordinal() > maxSingleHatchTier.ordinal()) maxSingleHatchTier = h.tier;
-            }
+            for (var h : hatches) { if (h.tier.ordinal() > maxSingleHatchTier.ordinal()) maxSingleHatchTier = h.tier; }
             return maxSingleHatchTier;
         }
 
@@ -523,16 +507,10 @@ public final class CompatGregtechHatches {
         private static long calculateEffectiveOverclockVoltage(long totalInputVoltage, long inputAmperage) {
             long voltage = totalInputVoltage;
             long amperage = inputAmperage;
-            if (hasPrimeFactorGreaterThanTwo(amperage) || isPowerOfFour(amperage)) {
-                amperage = 1;
-            } else if (amperage % 4 == 0) {
+            if (hasPrimeFactorGreaterThanTwo(amperage) || isPowerOfFour(amperage)) { amperage = 1; } else if (amperage % 4 == 0) {
                 while (amperage > 4) amperage /= 4;
                 voltage /= amperage;
-            } else if (amperage == 2) {
-                voltage /= amperage;
-            } else {
-                amperage = 1;
-            }
+            } else if (amperage == 2) { voltage /= amperage; } else { amperage = 1; }
             if (amperage == 1) {
                 CoreModelTypes.Voltage floorTier = CoreModelTypes.Voltage.getMaxTierProvided(voltage);
                 return floorTier != null ? floorTier.voltage : voltage;
@@ -547,9 +525,7 @@ public final class CompatGregtechHatches {
                 if (l % i == 0) {
                     if (i > 2) return true;
                     l /= i;
-                } else {
-                    i++;
-                }
+                } else { i++; }
             }
             return false;
         }

@@ -152,18 +152,15 @@ public class ClientGuiInput {
 
     /** Dragging a marquee selection box across the canvas. */
     public static final class BoxSelecting implements State {
-        @Override
-        public void onExit(Context ctx) { ctx.selection.stopBoxSelection(); }
+        @Override public void onExit(Context ctx) { ctx.selection.stopBoxSelection(); }
 
-        @Override
-        public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
+        @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             if (button != 0 || !ctx.selection.isBoxSelecting) return false;
             ctx.selection.updateBoxSelection(canvasX, canvasY);
             return true;
         }
 
-        @Override
-        public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0) return false;
             finishMarqueeBoxSelection(ctx);
             ctx.stateMachine.returnToIdle();
@@ -194,11 +191,9 @@ public class ClientGuiInput {
 
         ItemInteracting(boolean note) { this.note = note; }
 
-        @Override
-        public void onExit(Context ctx) { ctx.dragStartPositions.clear(); }
+        @Override public void onExit(Context ctx) { ctx.dragStartPositions.clear(); }
 
-        @Override
-        public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
+        @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             boolean handled = note
                     ? ctx.notes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions)
                     : ctx.frames.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions);
@@ -209,8 +204,7 @@ public class ClientGuiInput {
             return handled;
         }
 
-        @Override
-        public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0) return false;
             boolean handled = note
                     ? ctx.notes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions)
@@ -222,8 +216,7 @@ public class ClientGuiInput {
 
     /** Default state, listening for clicks that start the other states. */
     public static final class Idle implements State {
-        @Override
-        public void cancel(Context ctx) {
+        @Override public void cancel(Context ctx) {
             ctx.selection.stopBoxSelection();
             ctx.wires.cancelWireDrag();
             ctx.panZoom.stopPan();
@@ -233,8 +226,7 @@ public class ClientGuiInput {
             ctx.potentialRightClick = false;
         }
 
-        @Override
-        public boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) {
             ClientGuiScreen screen = ctx.screen;
             if (ctx.contextMenu.open) {
                 if (ctx.contextMenu.mouseClicked(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button)) return true;
@@ -248,9 +240,7 @@ public class ClientGuiInput {
                 return true;
             }
 
-            if (!isPointInsideAnyNode(screen, canvasX, canvasY) && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) {
-                return true;
-            }
+            if (!isPointInsideAnyNode(screen, canvasX, canvasY) && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) { return true; }
 
             boolean onFrame = ctx.frames.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions);
             if (onFrame || ctx.notes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)) {
@@ -352,9 +342,7 @@ public class ClientGuiInput {
         }
 
         private boolean isPointInsideAnyNode(ClientGuiScreen screen, double canvasX, double canvasY) {
-            for (ClientGuiCard nw : screen.nodeWidgets) {
-                if (!isHidden(screen, nw) && nw.isPointInside(canvasX, canvasY)) return true;
-            }
+            for (ClientGuiCard nw : screen.nodeWidgets) { if (!isHidden(screen, nw) && nw.isPointInside(canvasX, canvasY)) return true; }
             return false;
         }
 
@@ -402,9 +390,7 @@ public class ClientGuiInput {
 
                 if (button == 0) {
                     String id = widget.node.id;
-                    if (CalcBoard.Safety.isShiftDown()) {
-                        screen.selectionModel.toggle(id);
-                    } else if (!screen.selectionModel.isSelected(id)) {
+                    if (CalcBoard.Safety.isShiftDown()) { screen.selectionModel.toggle(id); } else if (!screen.selectionModel.isSelected(id)) {
                         screen.selectNode(id, false);
                     }
                     if (widget.getLayoutBounds().isHeaderHovered(canvasX, canvasY) && !widget.nameEditor.editor.isEditing) {
@@ -439,9 +425,7 @@ public class ClientGuiInput {
                     CoreModelBox frame = graph.findFrameById(id);
                     if (frame != null) ctx.dragStartPositions.put(frame.id, posOf(frame));
                 }
-            } else {
-                captureNodePositions(ctx, widget.node, graph);
-            }
+            } else { captureNodePositions(ctx, widget.node, graph); }
             ctx.stateMachine.transitionTo(new NodeDragging());
         }
 
@@ -449,9 +433,7 @@ public class ClientGuiInput {
         private void captureNodePositions(Context ctx, CoreModelNode node, CoreModelGraph graph) {
             ctx.dragStartPositions.put(node.id, posOf(node));
             if (!node.isCompoundNode()) return;
-            for (CoreModelNode sib : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
-                ctx.dragStartPositions.put(sib.id, posOf(sib));
-            }
+            for (CoreModelNode sib : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) { ctx.dragStartPositions.put(sib.id, posOf(sib)); }
             CoreModelBox compoundFrame = graph.findCompoundFrame(node.getCompoundGroupId());
             if (compoundFrame != null) ctx.dragStartPositions.put(compoundFrame.id, posOf(compoundFrame));
         }
@@ -480,9 +462,7 @@ public class ClientGuiInput {
                 if (marker.hasQuickAddWireContext()) {
                     ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx,
                             marker.quickAddWireIsInput, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftAutoRatio);
-                } else {
-                    ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY);
-                }
+                } else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
                     addWiredJunction(ctx, markerX, markerY, null, 0.0);
@@ -491,9 +471,7 @@ public class ClientGuiInput {
                 ctx.screen.actionHandler.addRerouteNodeAt(markerX, markerY);
             } else if (canvasX >= markerX + 2 && canvasX <= markerX + 22) {
                 ctx.screen.actionHandler.createFrameAt(markerX, markerY);
-            } else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) {
-                ctx.screen.actionHandler.createNoteAt(markerX, markerY);
-            } else {
+            } else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) { ctx.screen.actionHandler.createNoteAt(markerX, markerY); } else {
                 return false;
             }
             marker.clearQuickAddMarker();
@@ -544,9 +522,7 @@ public class ClientGuiInput {
             graph.addNode(reroute);
             String srcId = marker.quickAddWireSourceNode.id;
             int portIdx = marker.quickAddWirePortIdx;
-            if (marker.quickAddWireIsInput) {
-                graph.addConnection(reroute.id, 0, srcId, portIdx);
-            } else {
+            if (marker.quickAddWireIsInput) { graph.addConnection(reroute.id, 0, srcId, portIdx); } else {
                 graph.addConnection(srcId, portIdx, reroute.id, 0);
             }
 
@@ -561,11 +537,9 @@ public class ClientGuiInput {
 
     /** Dragging one or more machines, boxes and notes across the canvas. */
     public static final class NodeDragging implements State {
-        @Override
-        public void onExit(Context ctx) { ctx.draggingNode = null; }
+        @Override public void onExit(Context ctx) { ctx.draggingNode = null; }
 
-        @Override
-        public void cancel(Context ctx) {
+        @Override public void cancel(Context ctx) {
             CoreModelGraph graph = ctx.screen.getGraph();
             for (Map.Entry<String, double[]> entry : ctx.dragStartPositions.entrySet()) {
                 Object item = findMovable(graph, entry.getKey());
@@ -576,8 +550,7 @@ public class ClientGuiInput {
             ctx.stateMachine.returnToIdle();
         }
 
-        @Override
-        public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
+        @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             if (ctx.draggingNode == null || button != 0) return false;
             if (CalcBoard.Safety.isControlDown() || CoreStorage.getInstance().isGridSnapEnabled()) {
                 // Snap the grabbed machine to the grid and move everything else by the same amount from where it started.
@@ -587,9 +560,7 @@ public class ClientGuiInput {
                 double snappedX = Math.round((start[0] + (canvasX - ctx.dragStartMouseX)) / (double) gridSize) * (double) gridSize;
                 double snappedY = Math.round((start[1] + (canvasY - ctx.dragStartMouseY)) / (double) gridSize) * (double) gridSize;
                 moveAll(ctx, snappedX - start[0], snappedY - start[1], true);
-            } else {
-                moveAll(ctx, canvasX - ctx.lastDragX, canvasY - ctx.lastDragY, false);
-            }
+            } else { moveAll(ctx, canvasX - ctx.lastDragX, canvasY - ctx.lastDragY, false); }
             ctx.lastDragX = canvasX;
             ctx.lastDragY = canvasY;
             ctx.screen.wireRenderer.markDirty();
@@ -607,8 +578,7 @@ public class ClientGuiInput {
             }
         }
 
-        @Override
-        public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0 || ctx.draggingNode == null) return false;
             recordDragMoveCommand(ctx);
             ctx.stateMachine.returnToIdle();
@@ -642,11 +612,9 @@ public class ClientGuiInput {
 
     /** Dragging a machine card's resize handle. */
     public static final class NodeResizing implements State {
-        @Override
-        public void onExit(Context ctx) { ctx.resizingNode = null; }
+        @Override public void onExit(Context ctx) { ctx.resizingNode = null; }
 
-        @Override
-        public void cancel(Context ctx) {
+        @Override public void cancel(Context ctx) {
             ClientGuiCard resizingNode = ctx.resizingNode;
             if (resizingNode != null) {
                 resizingNode.node.setCardWidth(ctx.origCardWidth);
@@ -657,8 +625,7 @@ public class ClientGuiInput {
             ctx.stateMachine.returnToIdle();
         }
 
-        @Override
-        public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
+        @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             ClientGuiCard resizingNode = ctx.resizingNode;
             if (resizingNode == null || button != 0) return false;
 
@@ -679,8 +646,7 @@ public class ClientGuiInput {
             return true;
         }
 
-        @Override
-        public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0 || ctx.resizingNode == null) return false;
             ctx.resizingNode.textCache.markDirty();
             ctx.screen.wireRenderer.markDirty();
@@ -691,14 +657,12 @@ public class ClientGuiInput {
 
     /** Dragging with the right or middle button to pan; a right click without moving opens the menu. */
     public static final class Panning implements State {
-        @Override
-        public void onExit(Context ctx) {
+        @Override public void onExit(Context ctx) {
             ctx.panZoom.stopPan();
             ctx.potentialRightClick = false;
         }
 
-        @Override
-        public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
+        @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
             ClientGuiScreen screen = ctx.screen;
             if (ctx.panZoom.handleMouseDragged(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)) return true;
             if (ctx.panZoom.isPanning && (button == 1 || button == 2)) {
@@ -710,8 +674,7 @@ public class ClientGuiInput {
             return false;
         }
 
-        @Override
-        public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 1 && button != 2) return false;
             if (button == 1 && ctx.potentialRightClick) {
                 ctx.potentialRightClick = false;
@@ -734,17 +697,13 @@ public class ClientGuiInput {
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard nw = nodeWidgets.get(i);
                 if (!nw.isPointInside(canvasX, canvasY)) continue;
-                if (multi && screen.selectionModel.isSelected(nw.node.id)) {
-                    ctx.contextMenu.openForSelection(mouseX, mouseY);
-                } else {
+                if (multi && screen.selectionModel.isSelected(nw.node.id)) { ctx.contextMenu.openForSelection(mouseX, mouseY); } else {
                     ctx.contextMenu.openForNode(mouseX, mouseY, nw);
                 }
                 return;
             }
 
-            if (multi && isInsideSelectionBounds(screen, canvasX, canvasY)) {
-                ctx.contextMenu.openForSelection(mouseX, mouseY);
-            } else {
+            if (multi && isInsideSelectionBounds(screen, canvasX, canvasY)) { ctx.contextMenu.openForSelection(mouseX, mouseY); } else {
                 ctx.contextMenu.openForCanvas(mouseX, mouseY, canvasX, canvasY);
             }
         }
@@ -764,24 +723,20 @@ public class ClientGuiInput {
 
     /** Dragging a wire from a slot. */
     public static final class WireConnecting implements State {
-        @Override
-        public void onExit(Context ctx) { if (ctx.wires.isDraggingWire()) ctx.wires.cancelWireDrag(); }
+        @Override public void onExit(Context ctx) { if (ctx.wires.isDraggingWire()) ctx.wires.cancelWireDrag(); }
 
-        @Override
-        public void cancel(Context ctx) {
+        @Override public void cancel(Context ctx) {
             ctx.wires.cancelWireDrag();
             ctx.stateMachine.returnToIdle();
         }
 
-        @Override
-        public boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 1) return false;
             cancel(ctx);
             return true;
         }
 
-        @Override
-        public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
+        @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0) return false;
             ClientGuiScreen screen = ctx.screen;
             boolean handled = ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen, ctx.quickAdd);

@@ -27,21 +27,15 @@ public final class Compat {
         try {
             net.minecraftforge.fml.ModList list = net.minecraftforge.fml.ModList.get();
             if (list == null) return true;
-            for (String id : modIds) {
-                if (list.isLoaded(id)) return true;
-            }
+            for (String id : modIds) { if (list.isLoaded(id)) return true; }
             return orDev && !net.minecraftforge.fml.loading.FMLLoader.isProduction();
-        } catch (Throwable t) {
-            return true;
-        }
+        } catch (Throwable t) { return true; }
     }
 
     /** Reads an EMI recipe's category. Its own class, so EMI classes load only when it is used. */
     static final class EmiCategory {
         static ResourceLocation of(Object emiRecipe) {
-            if (emiRecipe instanceof dev.emi.emi.api.recipe.EmiRecipe recipe && recipe.getCategory() != null) {
-                return recipe.getCategory().getId();
-            }
+            if (emiRecipe instanceof dev.emi.emi.api.recipe.EmiRecipe recipe && recipe.getCategory() != null) { return recipe.getCategory().getId(); }
             return null;
         }
     }
@@ -79,8 +73,7 @@ public final class Compat {
             if (OTHER_GENERATOR_CATEGORIES.contains(categoryId)) return true;
             String path = categoryId.getPath();
             return path.endsWith("_generator") || path.equals("generator")
-                    || path.endsWith("_turbine") || path.equals("turbine")
-                    || path.endsWith("_dynamo") || path.equals("dynamo");
+                    || path.endsWith("_turbine") || path.equals("turbine") || path.endsWith("_dynamo") || path.equals("dynamo");
         }
 
         public static boolean isKineticUnitOrGear(ResourceLocation id) { return id != null && KINETIC_SEARCH_IDS.contains(id); }
@@ -94,8 +87,7 @@ public final class Compat {
                 "stonecutting", "smithing", "brewing", "composting", "anvil"
         );
 
-        @Override
-        public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
+        @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
 
         @Override public String getModId() { return "minecraft"; }
         @Override public int getPriority() { return 0; }
@@ -105,23 +97,19 @@ public final class Compat {
         @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.NONE; }
         @Override public double computeSingleMachinePower(CoreModelNode node) { return 0.0; }
 
-        @Override
-        public boolean handlesCategory(ResourceLocation categoryId) {
+        @Override public boolean handlesCategory(ResourceLocation categoryId) {
             if (categoryId == null) return false;
             return categoryId.getNamespace().toLowerCase(Locale.ROOT).equals("minecraft")
                     || VANILLA_CATEGORIES.contains(categoryId.getPath().toLowerCase(Locale.ROOT));
         }
 
-        @Override
-        public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
+        @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
 
-        @Override
-        public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
+        @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
             return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
         }
 
-        @Override
-        public List<Component> buildEnergyTooltip(CoreModelNode node) {
+        @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
             return List.of(
                     Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()),
                     Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
@@ -134,8 +122,7 @@ public final class Compat {
         private static final Set<String> FAN_PROCESSING_PATHS = Set.of("splashing", "washing", "haunting", "smoking", "blasting");
         private static final Set<String> FAN_ICON_PATHS = Set.of("encased_fan", "fan");
 
-        @Override
-        public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
+        @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
 
         public static boolean isFanProcessingRecipe(CoreModelNode node) {
             if (node == null) return false;
@@ -145,17 +132,13 @@ public final class Compat {
                     || (icon != null && FAN_ICON_PATHS.contains(icon.getPath().toLowerCase(Locale.ROOT)));
         }
 
-        @Override
-        public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.KINETIC_SU; }
+        @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.KINETIC_SU; }
 
-        @Override
-        public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
+        @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
 
-        @Override
-        public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
+        @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
 
-        @Override
-        public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+        @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
             int rpm = node.getRpm();
             double baseDuration = node.getBaseDurationTicks();
             double basePower = node.getBaseEUt();
@@ -163,9 +146,7 @@ public final class Compat {
 
             double durationTicks;
             double batchesPerTick = 1.0;
-            if (isGenerator || isFanProcessingRecipe(node)) {
-                durationTicks = Math.max(1.0, baseDuration);
-            } else {
+            if (isGenerator || isFanProcessingRecipe(node)) { durationTicks = Math.max(1.0, baseDuration); } else {
                 double rawDuration = baseDuration / speedFactor;
                 durationTicks = Math.max(1.0, rawDuration);
                 if (rawDuration < 1.0 && rawDuration > 0.0) batchesPerTick = 1.0 / rawDuration;
@@ -179,14 +160,12 @@ public final class Compat {
             return new CoreModelTypes.Overclock.OverclockResult(durationTicks, effectivePower, batchesPerTick, 0);
         }
 
-        @Override
-        public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
+        @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
             if (node == null) return "";
             return String.format(Locale.ROOT, node.isGenerator() ? "§6+%,.0f SU" : "§e%,.0f SU", node.getEffectiveTotalEUt());
         }
 
-        @Override
-        public List<Component> buildEnergyTooltip(CoreModelNode node) {
+        @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
             List<Component> lines = new ArrayList<>();
             if (node == null) return lines;
             double totSU = node.getEffectiveTotalEUt();
@@ -199,9 +178,7 @@ public final class Compat {
             }
             lines.add(Component.literal(String.format(Locale.ROOT, "§7Rotation Speed: §6%d RPM", node.getRpm())));
             lines.add(Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
-            if (isFanProcessingRecipe(node)) {
-                lines.add(Component.translatable("gui.gtcalcboard.tooltip.fan_fixed_duration_hint"));
-            }
+            if (isFanProcessingRecipe(node)) { lines.add(Component.translatable("gui.gtcalcboard.tooltip.fan_fixed_duration_hint")); }
             return lines;
         }
     }

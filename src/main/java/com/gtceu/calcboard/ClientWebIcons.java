@@ -49,9 +49,7 @@ public final class ClientWebIcons {
         private static Path defaultCacheDir() {
             try {
                 Minecraft mc = Minecraft.getInstance();
-                if (mc != null && mc.gameDirectory != null) {
-                    return mc.gameDirectory.toPath().resolve("calcboard_cache").resolve("icons_v2");
-                }
+                if (mc != null && mc.gameDirectory != null) { return mc.gameDirectory.toPath().resolve("calcboard_cache").resolve("icons_v2"); }
             } catch (Throwable ignored) {}
             return Path.of("build", "calcboard_cache", "icons_v2");
         }
@@ -112,9 +110,7 @@ public final class ClientWebIcons {
             byte[] data = memoryCache.get(key);
             if (data == null) {
                 data = readFromDisk(fileName);
-                if (data != null) {
-                    memoryCache.put(key, data);
-                } else {
+                if (data != null) { memoryCache.put(key, data); } else {
                     data = render.get();
                     if (data == null) return new IconResult(placeholder.get(), true);
                     memoryCache.put(key, data);
@@ -138,11 +134,7 @@ public final class ClientWebIcons {
             g2d.dispose();
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            try {
-                ImageIO.write(image, "PNG", baos);
-            } catch (IOException e) {
-                return new byte[0];
-            }
+            try { ImageIO.write(image, "PNG", baos); } catch (IOException e) { return new byte[0]; }
             return baos.toByteArray();
         }
 
@@ -243,13 +235,9 @@ public final class ClientWebIcons {
                 try {
                     // PNG compression is slow, so it runs off the game thread.
                     Util.ioPool().execute(() -> {
-                        try (image) {
-                            DiskCache.INSTANCE.save(key, req.file(), image.asByteArray());
-                        } catch (Throwable ignored) {}
+                        try (image) { DiskCache.INSTANCE.save(key, req.file(), image.asByteArray()); } catch (Throwable ignored) {}
                     });
-                } catch (Throwable t) {
-                    image.close();
-                }
+                } catch (Throwable t) { image.close(); }
             }
         }
 
@@ -271,9 +259,7 @@ public final class ClientWebIcons {
             try {
                 Minecraft mc = Minecraft.getInstance();
                 return mc != null && mc.level != null && mc.getItemRenderer() != null;
-            } catch (Throwable t) {
-                return false;
-            }
+            } catch (Throwable t) { return false; }
         }
 
         public static byte[] renderItem(String itemId, String nbt) {
@@ -290,16 +276,12 @@ public final class ClientWebIcons {
             if (RenderSystem.isOnRenderThread()) return render.apply(mc);
             CompletableFuture<byte[]> future = new CompletableFuture<>();
             mc.execute(() -> {
-                try {
-                    future.complete(render.apply(mc));
-                } catch (Throwable t) {
+                try { future.complete(render.apply(mc)); } catch (Throwable t) {
                     CalcBoard.LOGGER.error("[IconRenderer] mc.execute failed for " + what, t);
                     future.complete(null);
                 }
             });
-            try {
-                return future.get(5000, TimeUnit.MILLISECONDS);
-            } catch (Throwable t) {
+            try { return future.get(5000, TimeUnit.MILLISECONDS); } catch (Throwable t) {
                 CalcBoard.LOGGER.error("[IconRenderer] future.get timed out or failed for " + what, t);
                 return null;
             }
@@ -310,18 +292,14 @@ public final class ClientWebIcons {
                 CalcBoard.LOGGER.warn("[IconRenderer] image is null for " + what);
                 return null;
             }
-            try (image) {
-                return image.asByteArray();
-            } catch (Throwable t) {
+            try (image) { return image.asByteArray(); } catch (Throwable t) {
                 CalcBoard.LOGGER.error("[IconRenderer] image.asByteArray failed for " + what, t);
                 return null;
             }
         }
 
         public static void releaseSharedTarget() {
-            if (RenderSystem.isOnRenderThread()) {
-                destroySharedTargetNow();
-            } else {
+            if (RenderSystem.isOnRenderThread()) { destroySharedTargetNow(); } else {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc != null) mc.execute(Renderer::destroySharedTargetNow);
             }
@@ -411,9 +389,7 @@ public final class ClientWebIcons {
                 CalcBoard.LOGGER.error("Renderer failed to render " + what, t);
                 return null;
             } finally {
-                try {
-                    if (graphics != null) graphics.flush();
-                } finally {
+                try { if (graphics != null) graphics.flush(); } finally {
                     GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawTarget);
                     GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readTarget);
                     RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
@@ -449,9 +425,7 @@ public final class ClientWebIcons {
             if (item == null || item == Items.AIR) return null;
             ItemStack stack = new ItemStack(item);
             if (nbt != null && !nbt.isEmpty()) {
-                try {
-                    stack.setTag(net.minecraft.nbt.TagParser.parseTag(nbt));
-                } catch (Throwable ignored) {}
+                try { stack.setTag(net.minecraft.nbt.TagParser.parseTag(nbt)); } catch (Throwable ignored) {}
             }
             return stack;
         }

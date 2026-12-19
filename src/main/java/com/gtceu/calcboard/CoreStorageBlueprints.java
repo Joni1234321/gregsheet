@@ -38,9 +38,7 @@ public final class CoreStorageBlueprints {
             payload = body.substring(lastColon + 1).trim();
         }
         byte[] bytes = null;
-        try {
-            bytes = Base64.getDecoder().decode(payload);
-        } catch (Exception e) {
+        try { bytes = Base64.getDecoder().decode(payload); } catch (Exception e) {
             if (lastColon != -1) {
                 try {
                     bytes = Base64.getDecoder().decode(body);
@@ -49,11 +47,7 @@ public final class CoreStorageBlueprints {
             }
         }
         if (bytes == null || bytes.length == 0) return null;
-        try {
-            return read.apply(NbtIo.readCompressed(new ByteArrayInputStream(bytes)), title);
-        } catch (Exception e) {
-            return null;
-        }
+        try { return read.apply(NbtIo.readCompressed(new ByteArrayInputStream(bytes)), title); } catch (Exception e) { return null; }
     }
 
     private static List<CoreModelRecipe.Stack> readStacks(CompoundTag tag, String key) {
@@ -120,11 +114,7 @@ public final class CoreStorageBlueprints {
 
         private static String sanitizeFilename(String name) {
             if (name == null) return "blueprint";
-            String sanitized = name.trim()
-                    .replaceAll("[\\\\/:*?\"<>|]+", "_")
-                    .replaceAll("\\s+", " ")
-                    .replaceAll("^[_\\s]+|[_\\s]+$", "")
-                    .trim();
+            String sanitized = name.trim().replaceAll("[\\\\/:*?\"<>|]+", "_").replaceAll("\\s+", " ").replaceAll("^[_\\s]+|[_\\s]+$", "").trim();
             return sanitized.isEmpty() ? "blueprint" : sanitized;
         }
 
@@ -140,9 +130,7 @@ public final class CoreStorageBlueprints {
                 NbtIo.writeCompressed(tag.get(), tempFile);
                 try {
                     Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } catch (Exception e) {
-                    Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
+                } catch (Exception e) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
                 return file;
             } catch (Exception e) {
                 e.printStackTrace();
@@ -159,15 +147,11 @@ public final class CoreStorageBlueprints {
         /** Reads compressed NBT; a file that is not NBT may hold a pasted code as text. */
         private static <T> T load(File file, Function<CompoundTag, T> fromTag, Function<String, T> fromText) {
             if (file == null || !file.isFile()) return null;
-            try {
-                return fromTag.apply(NbtIo.readCompressed(file));
-            } catch (Exception notNbt) {
+            try { return fromTag.apply(NbtIo.readCompressed(file)); } catch (Exception notNbt) {
                 try {
                     String text = Files.readString(file.toPath()).trim();
                     return text.isEmpty() ? null : fromText.apply(text);
-                } catch (Exception ignored) {
-                    return null;
-                }
+                } catch (Exception ignored) { return null; }
             }
         }
 
@@ -208,11 +192,7 @@ public final class CoreStorageBlueprints {
         public static boolean deleteBlueprint(File file) { return file != null && file.exists() && file.delete(); }
 
         public static void openBlueprintsFolder() {
-            try {
-                Util.getPlatform().openFile(getBlueprintsDirectory());
-            } catch (Throwable t) {
-                t.printStackTrace();
-            }
+            try { Util.getPlatform().openFile(getBlueprintsDirectory()); } catch (Throwable t) { t.printStackTrace(); }
         }
     }
 
@@ -360,23 +340,17 @@ public final class CoreStorageBlueprints {
             for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
                 String pFolder = page.folderPath.trim();
                 String relativePath;
-                if (targetFolder.isEmpty()) {
-                    relativePath = pFolder;
-                } else if (pFolder.equalsIgnoreCase(targetFolder)) {
+                if (targetFolder.isEmpty()) { relativePath = pFolder; } else if (pFolder.equalsIgnoreCase(targetFolder)) {
                     relativePath = "";
                 } else if (pFolder.toLowerCase().startsWith(targetFolder.toLowerCase() + "/")) {
                     relativePath = pFolder.substring(targetFolder.length() + 1);
-                } else {
-                    continue;
-                }
+                } else { continue; }
                 pkg.pages.add(new FolderBundle.FolderPageEntry(page.name, relativePath, page.representativeIcon,
                         page.panX, page.panY, page.zoom, page.graph));
             }
 
             for (String f : CoreStorage.getInstance().pageManager.getAllFolders()) {
-                if (targetFolder.isEmpty()) {
-                    pkg.addSubFolder(f);
-                } else if (f.startsWith(targetFolder + "/")) {
+                if (targetFolder.isEmpty()) { pkg.addSubFolder(f); } else if (f.startsWith(targetFolder + "/")) {
                     pkg.addSubFolder(f.substring(targetFolder.length() + 1));
                 }
             }
@@ -407,8 +381,7 @@ public final class CoreStorageBlueprints {
             if (pkg == null || pkg.pages.isEmpty()) return -1;
             CoreStorage bm = CoreStorage.getInstance();
             String baseFolder = targetParentFolder != null && !targetParentFolder.trim().isEmpty()
-                    ? targetParentFolder.trim() + "/" + pkg.rootFolderName
-                    : pkg.rootFolderName;
+                    ? targetParentFolder.trim() + "/" + pkg.rootFolderName : pkg.rootFolderName;
             List<String> existing = bm.pageManager.getAllFolders();
             if (existing.contains(baseFolder)) {
                 int counter = 1;

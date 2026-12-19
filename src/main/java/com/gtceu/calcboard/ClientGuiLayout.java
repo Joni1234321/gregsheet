@@ -11,9 +11,7 @@ public final class ClientGuiLayout {
     private ClientGuiLayout() {}
 
     public static Bounds compute(CoreModelNode node, int fontCountBoxW, boolean targetBatchEditing) {
-        if (node.isJunction()) {
-            return computeRerouteLayout(node, targetBatchEditing);
-        }
+        if (node.isJunction()) { return computeRerouteLayout(node, targetBatchEditing); }
         return computeStandardLayout(node, fontCountBoxW);
     }
 
@@ -39,14 +37,10 @@ public final class ClientGuiLayout {
         int y = (int) node.posY;
         boolean isFlipped = node.isFlipped;
         Bounds b = smallSquare(x, y, REROUTE_SIZE);
-        if (node.hasTargetBatch() || targetBatchEditing) {
-            b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28);
-        }
+        if (node.hasTargetBatch() || targetBatchEditing) { b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28); }
         b.inputPorts = sidePort(true, x, y, isFlipped);
         b.outputPorts = sidePort(false, x, y, !isFlipped);
-        if (node.isLinkedJunction()) {
-            b.linkedBadgeBounds = new RectBounds(x - 12, y - 13, 56, 12);
-        }
+        if (node.isLinkedJunction()) { b.linkedBadgeBounds = new RectBounds(x - 12, y - 13, 56, 12); }
         return b;
     }
 
@@ -71,28 +65,20 @@ public final class ClientGuiLayout {
 
         b.headerBounds = new RectBounds(x, y, cardW, STRIP_HEIGHT - 2);
         RectBounds switchOrExpand = new RectBounds(x + cardW - 53, y + 2, 12, 12);
-        if (node.isModule()) {
-            b.expandBtnBounds = switchOrExpand;
-        } else {
-            b.switchBtnBounds = switchOrExpand;
-        }
+        if (node.isModule()) { b.expandBtnBounds = switchOrExpand; } else { b.switchBtnBounds = switchOrExpand; }
         b.flipBtnBounds = new RectBounds(x + cardW - 40, y + 2, 12, 12);
         b.targetBtnBounds = new RectBounds(x + cardW - 27, y + 2, 12, 12);
         b.closeBtnBounds = new RectBounds(x + cardW - 14, y + 2, 12, 12);
 
         int iconY = y + STRIP_HEIGHT + Math.max(1, (h - STRIP_HEIGHT - 4 - 52) / 2);
-        if (!node.isModule() && node.getMachineIcon() != null) {
-            b.machineIconBounds = new RectBounds(x + (cardW - 32) / 2, iconY, 32, 32);
-        }
+        if (!node.isModule() && node.getMachineIcon() != null) { b.machineIconBounds = new RectBounds(x + (cardW - 32) / 2, iconY, 32, 32); }
         int countBoxW = (int) ((fontCountBoxW + 6) * COUNT_SCALE) + 6;
         int countBoxX = x + (cardW - countBoxW) / 2;
         int countY = iconY + 33;
         b.countBoxBounds = new RectBounds(countBoxX, countY, countBoxW, 18);
         b.countMinusBtnBounds = new RectBounds(countBoxX - 13, countY + 3, 12, 12);
         b.countPlusBtnBounds = new RectBounds(countBoxX + countBoxW + 1, countY + 3, 12, 12);
-        if (node.getCircuitNumber() >= 0) {
-            b.circuitIconBounds = new RectBounds(x + cardW - 38, y + STRIP_HEIGHT + 1, 16, 16);
-        }
+        if (node.getCircuitNumber() >= 0) { b.circuitIconBounds = new RectBounds(x + cardW - 38, y + STRIP_HEIGHT + 1, 16, 16); }
 
         b.separatorY = y + STRIP_HEIGHT - 2;
         b.contentStartY = y + STRIP_HEIGHT;
@@ -157,9 +143,7 @@ public final class ClientGuiLayout {
         private Bounds() {}
 
         private static PortBounds hovered(List<PortBounds> ports, double mouseX, double mouseY) {
-            for (PortBounds port : ports) {
-                if (port.hitBox().contains(mouseX, mouseY)) return port;
-            }
+            for (PortBounds port : ports) { if (port.hitBox().contains(mouseX, mouseY)) return port; }
             return null;
         }
 
@@ -167,8 +151,7 @@ public final class ClientGuiLayout {
             return cardBounds.contains(mouseX, mouseY)
                     || hovered(inputPorts, mouseX, mouseY) != null
                     || hovered(outputPorts, mouseX, mouseY) != null
-                    || linkedBadgeBounds.contains(mouseX, mouseY)
-                    || targetBatchBadgeBounds.contains(mouseX, mouseY);
+                    || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY);
         }
 
         public int getHoveredInputPortIndex(double mouseX, double mouseY) {
@@ -182,9 +165,7 @@ public final class ClientGuiLayout {
         }
 
         public PortBounds findPort(boolean isInput, int index) {
-            for (PortBounds port : isInput ? inputPorts : outputPorts) {
-                if (port.portIndex() == index) return port;
-            }
+            for (PortBounds port : isInput ? inputPorts : outputPorts) { if (port.portIndex() == index) return port; }
             return null;
         }
 
@@ -200,8 +181,7 @@ public final class ClientGuiLayout {
                     && !targetBatchBadgeBounds.contains(mouseX, mouseY)
                     && hovered(inputPorts, mouseX, mouseY) == null
                     && hovered(outputPorts, mouseX, mouseY) == null
-                    && !closeBtnBounds.contains(mouseX, mouseY)
-                    && headerBounds.contains(mouseX, mouseY);
+                    && !closeBtnBounds.contains(mouseX, mouseY) && headerBounds.contains(mouseX, mouseY);
         }
     }
 
@@ -232,19 +212,13 @@ public final class ClientGuiLayout {
         }
 
         public SubCardPortBounds findHoveredPort(double x, double y) {
-            for (SubCardPortBounds port : inputPorts) {
-                if (port.isHovered(x, y)) return port;
-            }
-            for (SubCardPortBounds port : outputPorts) {
-                if (port.isHovered(x, y)) return port;
-            }
+            for (SubCardPortBounds port : inputPorts) { if (port.isHovered(x, y)) return port; }
+            for (SubCardPortBounds port : outputPorts) { if (port.isHovered(x, y)) return port; }
             return null;
         }
 
         public SubCardPortBounds findPort(boolean isInput, int index) {
-            for (SubCardPortBounds p : isInput ? inputPorts : outputPorts) {
-                if (p.portIndex() == index) return p;
-            }
+            for (SubCardPortBounds p : isInput ? inputPorts : outputPorts) { if (p.portIndex() == index) return p; }
             return null;
         }
     }
@@ -260,9 +234,7 @@ public final class ClientGuiLayout {
         public static SubCardBounds compute(CoreModelBox frame, CoreModelNode subNode) {
             int cardX = (int) subNode.posX;
             int cardY = (int) subNode.posY;
-            int cardW = subNode.getCardWidth() > 0
-                    ? subNode.getCardWidth()
-                    : (int) Math.max(200.0, (frame != null ? frame.width - 12.0 : 200.0));
+            int cardW = subNode.getCardWidth() > 0 ? subNode.getCardWidth() : (int) Math.max(200.0, (frame != null ? frame.width - 12.0 : 200.0));
             int cardH = subNode.getCardHeight() > 0 ? subNode.getCardHeight() : 56;
 
             int curX = cardX + cardW - 16;

@@ -442,17 +442,14 @@ public final class ClientDialogMachineViews {
                     int amtBoxX = startX + 30 + k.font.width(prefix);
                     dialog.place(amountBox, amtBoxX, y + 3, AMT_BOX_W);
                     buttons(k, amountButtons, amtBoxX + AMT_BOX_W + 6, y + 3);
-                } else {
-                    k.text(text("gui.gtcalcboard.config.override.auxiliary_notice"), startX + 24, y + 6, Theme.MUTED);
-                }
+                } else { k.text(text("gui.gtcalcboard.config.override.auxiliary_notice"), startX + 24, y + 6, Theme.MUTED); }
             }
 
             boolean overridden = node.isManualOverride();
             int resetX = startX + width - RESET_W - 2;
             String reset = text("gui.gtcalcboard.config.override.reset");
             if (k.button(reset, resetX, y + 2, RESET_W, 16, overridden ? Kit.Style.DANGER : Kit.Style.NORMAL, this::resetRecipe)) {
-                dialog.deferredTooltip = List.of(
-                        line(Theme.TEXT, reset), line(Theme.MUTED, text("gui.gtcalcboard.config.override.reset_tooltip")));
+                dialog.deferredTooltip = List.of(line(Theme.TEXT, reset), line(Theme.MUTED, text("gui.gtcalcboard.config.override.reset_tooltip")));
             }
             if (overridden) k.textRight(text("gui.gtcalcboard.config.override.active_status"), resetX - 8, y + 6, Theme.SELECTED);
         }

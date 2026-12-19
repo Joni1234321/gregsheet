@@ -10,10 +10,7 @@ public final class CoreSolverEfficiency {
 
     private CoreSolverEfficiency() {}
 
-    public record SelfSustainingResource(
-            CoreModelRecipe.Stack.Type type,
-            net.minecraft.resources.ResourceLocation id
-    ) {
+    public record SelfSustainingResource(CoreModelRecipe.Stack.Type type, net.minecraft.resources.ResourceLocation id) {
         public boolean matches(CoreModelRecipe.Stack stack) {
             if (stack == null) return false;
             return stack.type == type && Objects.equals(stack.id, id);
@@ -63,9 +60,7 @@ public final class CoreSolverEfficiency {
 
         public double computeSteadyStateSupply(CoreModelGraph graph, Map<String, Double> effMap, CoreSolverEdges.SolverContext context) {
             double sExt = computeExternalSupply(graph, effMap, context);
-            if (recirculationRatio >= 1.0 - 1e-4) {
-                return sExt;
-            }
+            if (recirculationRatio >= 1.0 - 1e-4) { return sExt; }
             return sExt / (1.0 - recirculationRatio);
         }
 
@@ -85,9 +80,7 @@ public final class CoreSolverEfficiency {
         if (graph == null) return effMap;
         graph.cleanupInvalidConnections();
 
-        for (CoreModelNode node : graph.getNodes()) {
-            effMap.put(node.id, 1.0);
-        }
+        for (CoreModelNode node : graph.getNodes()) { effMap.put(node.id, 1.0); }
 
         CoreSolverEdges.SolverContext context = CoreSolverEdges.SolverContext.create(graph);
         List<PrecomputedLoopMeta> loopMetas = precomputeLoopMetas(graph, context);
@@ -106,18 +99,14 @@ public final class CoreSolverEfficiency {
                 }
             }
 
-            if (propagateCompoundBottlenecks(graph, effMap)) {
-                changed = true;
-            }
+            if (propagateCompoundBottlenecks(graph, effMap)) { changed = true; }
 
             if (!changed) break;
         }
 
         for (CoreModelNode node : graph.getNodes()) {
             Double finalEff = effMap.get(node.id);
-            if (finalEff != null) {
-                node.setEfficiency(finalEff);
-            }
+            if (finalEff != null) { node.setEfficiency(finalEff); }
         }
 
         graph.invalidatePortStatsCache();
@@ -128,9 +117,7 @@ public final class CoreSolverEfficiency {
     private static boolean propagateCompoundBottlenecks(CoreModelGraph graph, Map<String, Double> effMap) {
         boolean changed = false;
         for (CoreModelNode node : graph.getNodes()) {
-            if (!node.isCompoundNode() || node.getCompoundLayerIndex() <= 0) {
-                continue;
-            }
+            if (!node.isCompoundNode() || node.getCompoundLayerIndex() <= 0) { continue; }
             String groupId = node.getCompoundGroupId();
             int myLayer = node.getCompoundLayerIndex();
             CoreModelNode prevLayer = null;
@@ -173,9 +160,7 @@ public final class CoreSolverEfficiency {
             Map<String, Double> effMap,
             CoreSolverEdges.SolverContext context
     ) {
-        if (meta.externalFeedPorts().isEmpty()) {
-            return 1.0;
-        }
+        if (meta.externalFeedPorts().isEmpty()) { return 1.0; }
         double minFeedEff = 1.0;
         for (ExternalFeedPort p : meta.externalFeedPorts()) {
             double supply = computeIncomingSupply(graph, p.inEdges(), effMap, context);
@@ -198,9 +183,7 @@ public final class CoreSolverEfficiency {
 
         for (int inIdx = 0; inIdx < consumer.inputs.size(); inIdx++) {
             double portRatio = computePortRatio(graph, consumer, inIdx, loops, dampedLoopMetas, effMap, context);
-            if (portRatio < 0.0) {
-                continue;
-            }
+            if (portRatio < 0.0) { continue; }
             hasConnectedInput = true;
             minRatio = Math.min(minRatio, portRatio);
         }
@@ -219,14 +202,10 @@ public final class CoreSolverEfficiency {
     ) {
         CoreSolverEdges.CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : null;
         List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, consumer.id, inIdx, edgeIndex);
-        if (inEdges.isEmpty()) {
-            return -1.0;
-        }
+        if (inEdges.isEmpty()) { return -1.0; }
         CoreModelRecipe.Stack inStack = consumer.inputs.get(inIdx);
         double nominalInRate = context != null ? context.getInputRate(consumer, inIdx) : consumer.getInputSlotRate(inIdx, false);
-        if (nominalInRate <= 0.00001) {
-            return -1.0;
-        }
+        if (nominalInRate <= 0.00001) { return -1.0; }
 
         PrecomputedDampedLoopMeta matchingDampedMeta = findMatchingDampedLoop(consumer, inStack, dampedLoopMetas);
         double portRatio;
@@ -234,12 +213,8 @@ public final class CoreSolverEfficiency {
             double totalIncomingSupply = computeIncomingSupply(graph, inEdges, effMap, context);
             double actualRatio = totalIncomingSupply / nominalInRate;
             double sExt = matchingDampedMeta.computeExternalSupply(graph, effMap, context);
-            double sSteady = matchingDampedMeta.recirculationRatio() < 1.0 - 1e-4
-                    ? sExt / (1.0 - matchingDampedMeta.recirculationRatio())
-                    : sExt;
-            double steadyRatio = matchingDampedMeta.nominalDemand() > 1e-5
-                    ? (sSteady / matchingDampedMeta.nominalDemand())
-                    : 1.0;
+            double sSteady = matchingDampedMeta.recirculationRatio() < 1.0 - 1e-4 ? sExt / (1.0 - matchingDampedMeta.recirculationRatio()) : sExt;
+            double steadyRatio = matchingDampedMeta.nominalDemand() > 1e-5 ? (sSteady / matchingDampedMeta.nominalDemand()) : 1.0;
             portRatio = Math.min(steadyRatio, actualRatio);
         } else {
             double totalIncomingSupply = computeIncomingSupply(graph, inEdges, effMap, context);
@@ -247,9 +222,7 @@ public final class CoreSolverEfficiency {
             portRatio = applyLoopRelaxation(consumer, inStack, portRatio, loops);
         }
 
-        if (inStack.isStressUnit() && portRatio < 0.9999) {
-            return 0.0;
-        }
+        if (inStack.isStressUnit() && portRatio < 0.9999) { return 0.0; }
         return portRatio;
     }
 
@@ -260,9 +233,7 @@ public final class CoreSolverEfficiency {
     ) {
         if (dampedLoopMetas == null || dampedLoopMetas.isEmpty()) return null;
         for (PrecomputedDampedLoopMeta meta : dampedLoopMetas) {
-            if (meta.matches(consumer, inStack)) {
-                return meta;
-            }
+            if (meta.matches(consumer, inStack)) { return meta; }
         }
         return null;
     }
@@ -284,14 +255,10 @@ public final class CoreSolverEfficiency {
     }
 
     public static List<CoreModelGraph.ConnectionEdge> findIncomingEdges(CoreModelGraph graph, String nodeId, int inputIndex, CoreSolverEdges.CachedEdgeIndex edgeIndex) {
-        if (edgeIndex != null) {
-            return edgeIndex.getInPortEdges(nodeId, inputIndex);
-        }
+        if (edgeIndex != null) { return edgeIndex.getInPortEdges(nodeId, inputIndex); }
         List<CoreModelGraph.ConnectionEdge> inEdges = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == inputIndex) {
-                inEdges.add(edge);
-            }
+            if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == inputIndex) { inEdges.add(edge); }
         }
         return inEdges;
     }
@@ -314,27 +281,19 @@ public final class CoreSolverEfficiency {
 
     public static List<PrecomputedLoopMeta> precomputeLoopMetas(CoreModelGraph graph, CoreSolverEdges.SolverContext context) {
         List<PrecomputedLoopMeta> result = new ArrayList<>();
-        if (graph == null || graph.getNodes().isEmpty() || graph.getConnections().isEmpty()) {
-            return result;
-        }
+        if (graph == null || graph.getNodes().isEmpty() || graph.getConnections().isEmpty()) { return result; }
 
         CoreSolverEdges.CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : CoreSolverEdges.buildEdgeIndex(graph);
         List<Set<String>> sccs = CoreSolverStability.findStronglyConnectedComponents(graph, edgeIndex);
         for (Set<String> scc : sccs) {
-            if (scc.size() < 2 && !CoreSolverStability.hasSelfLoop(graph, scc, edgeIndex)) {
-                continue;
-            }
+            if (scc.size() < 2 && !CoreSolverStability.hasSelfLoop(graph, scc, edgeIndex)) { continue; }
             Map<SelfSustainingResource, Double> prodTotals = new HashMap<>();
             Map<SelfSustainingResource, Double> demTotals = new HashMap<>();
 
             accumulateLoopResourceTotals(graph, scc, prodTotals, demTotals, context);
-            if (isStrictlyDampedScc(prodTotals, demTotals)) {
-                continue;
-            }
+            if (isStrictlyDampedScc(prodTotals, demTotals)) { continue; }
 
-            if (!areAllResourcesSelfSustaining(prodTotals, demTotals)) {
-                continue;
-            }
+            if (!areAllResourcesSelfSustaining(prodTotals, demTotals)) { continue; }
 
             for (Map.Entry<SelfSustainingResource, Double> entry : demTotals.entrySet()) {
                 SelfSustainingResource res = entry.getKey();
@@ -357,17 +316,12 @@ public final class CoreSolverEfficiency {
         for (Map.Entry<SelfSustainingResource, Double> entry : demTotals.entrySet()) {
             double dem = entry.getValue();
             double prod = prodTotals.getOrDefault(entry.getKey(), 0.0);
-            if (dem > 0.0001 && prod < dem - 0.001) {
-                return false;
-            }
+            if (dem > 0.0001 && prod < dem - 0.001) { return false; }
         }
         return true;
     }
 
-    private static double computeSccLoopGain(
-            Map<SelfSustainingResource, Double> prodTotals,
-            Map<SelfSustainingResource, Double> demTotals
-    ) {
+    private static double computeSccLoopGain(Map<SelfSustainingResource, Double> prodTotals, Map<SelfSustainingResource, Double> demTotals) {
         if (demTotals.isEmpty()) return 1.0;
         double gain = 1.0;
         for (Map.Entry<SelfSustainingResource, Double> entry : demTotals.entrySet()) {
@@ -379,10 +333,7 @@ public final class CoreSolverEfficiency {
         return gain;
     }
 
-    private static boolean isStrictlyDampedScc(
-            Map<SelfSustainingResource, Double> prodTotals,
-            Map<SelfSustainingResource, Double> demTotals
-    ) {
+    private static boolean isStrictlyDampedScc(Map<SelfSustainingResource, Double> prodTotals, Map<SelfSustainingResource, Double> demTotals) {
         if (demTotals.isEmpty()) return false;
         double loopGain = computeSccLoopGain(prodTotals, demTotals);
         return (loopGain < 1.0 - 1e-4) && (loopGain > 1e-5);
@@ -390,16 +341,12 @@ public final class CoreSolverEfficiency {
 
     public static List<PrecomputedDampedLoopMeta> precomputeDampedLoopMetas(CoreModelGraph graph, CoreSolverEdges.SolverContext context) {
         List<PrecomputedDampedLoopMeta> result = new ArrayList<>();
-        if (graph == null || graph.getNodes().isEmpty() || graph.getConnections().isEmpty()) {
-            return result;
-        }
+        if (graph == null || graph.getNodes().isEmpty() || graph.getConnections().isEmpty()) { return result; }
 
         CoreSolverEdges.CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : CoreSolverEdges.buildEdgeIndex(graph);
         List<Set<String>> sccs = CoreSolverStability.findStronglyConnectedComponents(graph, edgeIndex);
         for (Set<String> scc : sccs) {
-            if (scc.size() < 2 && !CoreSolverStability.hasSelfLoop(graph, scc, edgeIndex)) {
-                continue;
-            }
+            if (scc.size() < 2 && !CoreSolverStability.hasSelfLoop(graph, scc, edgeIndex)) { continue; }
             collectDampedMetasForScc(graph, scc, edgeIndex, context, result);
         }
         return result;
@@ -412,9 +359,7 @@ public final class CoreSolverEfficiency {
             CoreSolverEdges.CachedEdgeIndex edgeIndex
     ) {
         Map<SelfSustainingResource, List<CoreModelGraph.ConnectionEdge>> map = new HashMap<>();
-        for (SelfSustainingResource res : resources) {
-            map.put(res, findExternalEdgesForResource(graph, scc, res, edgeIndex));
-        }
+        for (SelfSustainingResource res : resources) { map.put(res, findExternalEdgesForResource(graph, scc, res, edgeIndex)); }
         return map;
     }
 
@@ -429,16 +374,12 @@ public final class CoreSolverEfficiency {
         Map<SelfSustainingResource, Double> demTotals = new HashMap<>();
         accumulateLoopResourceTotals(graph, scc, prodTotals, demTotals, context);
 
-        if (!isStrictlyDampedScc(prodTotals, demTotals)) {
-            return;
-        }
+        if (!isStrictlyDampedScc(prodTotals, demTotals)) { return; }
 
         double loopGain = computeSccLoopGain(prodTotals, demTotals);
         Map<SelfSustainingResource, List<CoreModelGraph.ConnectionEdge>> extEdgesMap = findExternalEdgesMap(graph, scc, demTotals.keySet(), edgeIndex);
         long feedCount = extEdgesMap.values().stream().filter(edges -> !edges.isEmpty()).count();
-        if (feedCount > 1) {
-            return;
-        }
+        if (feedCount > 1) { return; }
 
         boolean hasAnyExternalFeed = feedCount > 0;
 
@@ -448,9 +389,7 @@ public final class CoreSolverEfficiency {
             if (dem <= 0.0001) continue;
 
             List<CoreModelGraph.ConnectionEdge> extEdges = extEdgesMap.getOrDefault(res, List.of());
-            if (hasAnyExternalFeed && extEdges.isEmpty()) {
-                continue;
-            }
+            if (hasAnyExternalFeed && extEdges.isEmpty()) { continue; }
 
             double prod = prodTotals.getOrDefault(res, 0.0);
             result.add(new PrecomputedDampedLoopMeta(scc, res, loopGain, dem, prod, extEdges));
@@ -485,17 +424,11 @@ public final class CoreSolverEfficiency {
             List<CoreModelGraph.ConnectionEdge> extEdges
     ) {
         CoreModelRecipe.Stack rStack = junction.getRerouteIngredient();
-        if (rStack == null && !junction.inputs.isEmpty()) {
-            rStack = junction.inputs.get(0);
-        }
-        if (rStack == null || !res.matches(rStack)) {
-            return;
-        }
+        if (rStack == null && !junction.inputs.isEmpty()) { rStack = junction.inputs.get(0); }
+        if (rStack == null || !res.matches(rStack)) { return; }
         List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, junction.id, 0, edgeIndex);
         for (CoreModelGraph.ConnectionEdge edge : inEdges) {
-            if (!scc.contains(edge.fromNodeId())) {
-                extEdges.add(edge);
-            }
+            if (!scc.contains(edge.fromNodeId())) { extEdges.add(edge); }
         }
     }
 
@@ -512,36 +445,26 @@ public final class CoreSolverEfficiency {
             if (!res.matches(inStack)) continue;
             List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, node.id, inIdx, edgeIndex);
             for (CoreModelGraph.ConnectionEdge edge : inEdges) {
-                if (!scc.contains(edge.fromNodeId())) {
-                    extEdges.add(edge);
-                }
+                if (!scc.contains(edge.fromNodeId())) { extEdges.add(edge); }
             }
         }
     }
 
     public static PrecomputedDampedLoopMeta findDampedLoopMeta(CoreModelGraph graph, CoreModelNode node, int inIdx) {
-        if (graph == null || node == null || node.isJunction() || inIdx < 0 || inIdx >= node.inputs.size()) {
-            return null;
-        }
+        if (graph == null || node == null || node.isJunction() || inIdx < 0 || inIdx >= node.inputs.size()) { return null; }
         CoreModelRecipe.Stack stack = node.inputs.get(inIdx);
         List<PrecomputedDampedLoopMeta> metas = precomputeDampedLoopMetas(graph, null);
         for (PrecomputedDampedLoopMeta meta : metas) {
-            if (meta.matches(node, stack)) {
-                return meta;
-            }
+            if (meta.matches(node, stack)) { return meta; }
         }
         return null;
     }
 
     public static PrecomputedDampedLoopMeta findDampedLoopMetaForNode(CoreModelGraph graph, CoreModelNode node) {
-        if (graph == null || node == null || node.isJunction()) {
-            return null;
-        }
+        if (graph == null || node == null || node.isJunction()) { return null; }
         List<PrecomputedDampedLoopMeta> metas = precomputeDampedLoopMetas(graph, null);
         for (PrecomputedDampedLoopMeta meta : metas) {
-            if (meta.scc().contains(node.id)) {
-                return meta;
-            }
+            if (meta.scc().contains(node.id)) { return meta; }
         }
         return null;
     }
@@ -560,31 +483,22 @@ public final class CoreSolverEfficiency {
 
             for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
                 CoreModelRecipe.Stack inStack = node.inputs.get(inIdx);
-                if (recirculatedRes.matches(inStack)) {
-                    continue;
-                }
+                if (recirculatedRes.matches(inStack)) { continue; }
                 double nomRate = context != null ? context.getInputRate(node, inIdx) : node.getInputSlotRate(inIdx, false);
                 if (nomRate <= 0.0001) continue;
 
                 List<CoreModelGraph.ConnectionEdge> inEdges = findIncomingEdges(graph, nodeId, inIdx, edgeIndex);
                 List<CoreModelGraph.ConnectionEdge> externalEdges = filterExternalFeedEdges(inEdges, scc);
-                if (!externalEdges.isEmpty()) {
-                    extPorts.add(new ExternalFeedPort(nodeId, inIdx, nomRate, externalEdges));
-                }
+                if (!externalEdges.isEmpty()) { extPorts.add(new ExternalFeedPort(nodeId, inIdx, nomRate, externalEdges)); }
             }
         }
         return extPorts;
     }
 
-    private static List<CoreModelGraph.ConnectionEdge> filterExternalFeedEdges(
-            List<CoreModelGraph.ConnectionEdge> inEdges,
-            Set<String> scc
-    ) {
+    private static List<CoreModelGraph.ConnectionEdge> filterExternalFeedEdges(List<CoreModelGraph.ConnectionEdge> inEdges, Set<String> scc) {
         List<CoreModelGraph.ConnectionEdge> externalEdges = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : inEdges) {
-            if (!scc.contains(edge.fromNodeId())) {
-                externalEdges.add(edge);
-            }
+            if (!scc.contains(edge.fromNodeId())) { externalEdges.add(edge); }
         }
         return externalEdges;
     }
@@ -598,9 +512,7 @@ public final class CoreSolverEfficiency {
     ) {
         CoreSolverEdges.CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : null;
         for (String nodeId : scc) {
-            List<CoreModelGraph.ConnectionEdge> outEdges = edgeIndex != null
-                    ? edgeIndex.getOutEdges(nodeId)
-                    : graph.getConnections();
+            List<CoreModelGraph.ConnectionEdge> outEdges = edgeIndex != null ? edgeIndex.getOutEdges(nodeId) : graph.getConnections();
             for (CoreModelGraph.ConnectionEdge edge : outEdges) {
                 if (!scc.contains(edge.toNodeId())) continue;
                 CoreModelNode producer = graph.findNodeById(edge.fromNodeId());

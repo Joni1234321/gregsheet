@@ -15,17 +15,13 @@ public final class CoreSolverHarmonize {
     public static void optimizeMaxThroughput(CoreModelGraph graph, boolean preferParallels, boolean integerCounts) {
         if (graph == null) return;
         CoreModelNode anchor = graph.findBaseNode();
-        if (anchor == null && !graph.getNodes().isEmpty()) {
-            anchor = graph.getNodes().get(0);
-        }
+        if (anchor == null && !graph.getNodes().isEmpty()) { anchor = graph.getNodes().get(0); }
         if (anchor == null) return;
 
         for (CoreModelNode n : graph.getNodes()) {
             CoreModelTypes.Voltage baseTier = n.getRecipeTier();
             CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.MAX;
-            if (targetTier.ordinal() < baseTier.ordinal()) {
-                targetTier = baseTier;
-            }
+            if (targetTier.ordinal() < baseTier.ordinal()) { targetTier = baseTier; }
             n.setTargetTier(targetTier);
         }
 
@@ -56,9 +52,7 @@ public final class CoreSolverHarmonize {
         int[] standardParallels = {1, 2, 4, 8, 16, 64, 128, 256};
         int bestP = 1;
         for (int p : standardParallels) {
-            if (p <= Math.ceil(count)) {
-                bestP = p;
-            }
+            if (p <= Math.ceil(count)) { bestP = p; }
         }
         return bestP;
     }
@@ -69,9 +63,7 @@ public final class CoreSolverHarmonize {
         if (outPortIdx < 0 || outPortIdx >= producer.outputs.size() || inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 1.0;
 
         double producedRate;
-        if (producer.isJunction()) {
-            producedRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outPortIdx, null);
-        } else {
+        if (producer.isJunction()) { producedRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outPortIdx, null); } else {
             CoreModelRecipe.Stack outStack = producer.outputs.get(outPortIdx);
             double prodEff = producer.getEfficiency();
             double effFactor = (prodEff > 0.00001) ? prodEff : 1.0;
@@ -94,9 +86,7 @@ public final class CoreSolverHarmonize {
         if (outPortIdx < 0 || outPortIdx >= producer.outputs.size() || inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 1.0;
 
         double totalDemand;
-        if (consumer.isJunction()) {
-            totalDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inPortIdx);
-        } else {
+        if (consumer.isJunction()) { totalDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inPortIdx); } else {
             CoreModelRecipe.Stack inStack = consumer.inputs.get(inPortIdx);
             totalDemand = consumer.calculateSingleMachineInputRate(inStack) * consumer.getMachineCount();
         }
@@ -131,9 +121,7 @@ public final class CoreSolverHarmonize {
     private static int countPortOutDegree(CoreModelGraph graph, String producerId, int outputIndex) {
         int outDegree = 0;
         for (CoreModelGraph.ConnectionEdge outEdge : graph.getConnections()) {
-            if (outEdge.fromNodeId().equals(producerId) && outEdge.outputIndex() == outputIndex) {
-                outDegree++;
-            }
+            if (outEdge.fromNodeId().equals(producerId) && outEdge.outputIndex() == outputIndex) { outDegree++; }
         }
         return outDegree;
     }
@@ -142,18 +130,14 @@ public final class CoreSolverHarmonize {
         if (graph == null || anchor == null || graph.getNodes().isEmpty()) return 1.0;
 
         Map<String, Double> originalCounts = new HashMap<>();
-        for (CoreModelNode n : graph.getNodes()) {
-            originalCounts.put(n.id, n.getMachineCount());
-        }
+        for (CoreModelNode n : graph.getNodes()) { originalCounts.put(n.id, n.getMachineCount()); }
 
         anchor.setMachineCount(1.0);
         CoreSolverBalance.autoRatioFromAnchor(graph, anchor, false);
 
         Map<String, Double> baseRatios = new HashMap<>();
         for (CoreModelNode n : graph.getNodes()) {
-            if (!n.isJunction()) {
-                baseRatios.put(n.id, n.getMachineCount());
-            }
+            if (!n.isJunction()) { baseRatios.put(n.id, n.getMachineCount()); }
         }
 
         for (Map.Entry<String, Double> e : originalCounts.entrySet()) {
@@ -172,9 +156,7 @@ public final class CoreSolverHarmonize {
         double tolerance = Math.max(0.0, configuredTolerance);
 
         for (int scale = 1; scale <= maxScale; scale++) {
-            if (isScaleHarmonizedMatch(baseRatios.values(), scale, tolerance)) {
-                return (double) scale;
-            }
+            if (isScaleHarmonizedMatch(baseRatios.values(), scale, tolerance)) { return (double) scale; }
         }
 
         int bestScale = 1;
@@ -195,17 +177,13 @@ public final class CoreSolverHarmonize {
         for (double r : baseRatios) {
             if (r <= 1e-4) continue;
             double scaled = r * scale;
-            if (!isScaledValueTolerable(scaled, tolerance)) {
-                return false;
-            }
+            if (!isScaledValueTolerable(scaled, tolerance)) { return false; }
         }
         return true;
     }
 
     private static boolean isScaledValueTolerable(double scaled, double tolerance) {
-        if (tolerance <= 1e-5) {
-            return Math.abs(scaled - Math.round(scaled)) <= 0.005;
-        }
+        if (tolerance <= 1e-5) { return Math.abs(scaled - Math.round(scaled)) <= 0.005; }
         if (scaled < 0.8) return true;
         double nearestInt = Math.max(1.0, Math.round(scaled));
         return Math.abs(scaled - nearestInt) / scaled <= tolerance;
@@ -221,9 +199,7 @@ public final class CoreSolverHarmonize {
             double scaled = r * scale;
             double nearestInt = Math.max(1.0, Math.round(scaled));
             double err = Math.abs(scaled - nearestInt) / Math.max(1.0, scaled);
-            if (scaled >= 0.8) {
-                maxMajorError = Math.max(maxMajorError, err);
-            }
+            if (scaled >= 0.8) { maxMajorError = Math.max(maxMajorError, err); }
             totalError += err;
             totalMachines += nearestInt;
         }
@@ -233,9 +209,7 @@ public final class CoreSolverHarmonize {
     }
 
     public static CoreSolverBalance.Result autoRatioHarmonized(CoreModelGraph graph, CoreModelNode anchor) {
-        if (graph == null || anchor == null) {
-            return new CoreSolverBalance.Result(0, Collections.emptySet(), false);
-        }
+        if (graph == null || anchor == null) { return new CoreSolverBalance.Result(0, Collections.emptySet(), false); }
         double harmonizedAnchorCount = findPerfectHarmonizedAnchorCount(graph, anchor);
         anchor.setMachineCount(harmonizedAnchorCount);
         return CoreSolverBalance.autoRatioFromAnchor(graph, anchor, true);
@@ -261,9 +235,7 @@ public final class CoreSolverHarmonize {
         CoreSolverBalance.Mode effectiveMode = mode != null ? mode : CoreSolverBalance.Mode.INTEGER_CEIL;
         int changedCount = applyPoolScaling(graph, poolFrame, connectedIds, scale, effectiveMode);
 
-        if (changedCount > 0) {
-            postSolveEvent(graph);
-        }
+        if (changedCount > 0) { postSolveEvent(graph); }
         return changedCount;
     }
 
@@ -292,9 +264,7 @@ public final class CoreSolverHarmonize {
             }
         }
 
-        if (changed > 0) {
-            postSolveEvent(graph);
-        }
+        if (changed > 0) { postSolveEvent(graph); }
         return changed;
     }
 
@@ -305,17 +275,11 @@ public final class CoreSolverHarmonize {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (edge.fromNodeId().equals(sub.id) && !poolFrame.containsNode(edge.toNodeId())) {
                 externalOutEdges.add(edge);
-            } else if (edge.toNodeId().equals(sub.id) && !poolFrame.containsNode(edge.fromNodeId())) {
-                externalInEdges.add(edge);
-            }
+            } else if (edge.toNodeId().equals(sub.id) && !poolFrame.containsNode(edge.fromNodeId())) { externalInEdges.add(edge); }
         }
 
-        if (!externalOutEdges.isEmpty()) {
-            return computeDemandFromOutputs(graph, sub, externalOutEdges);
-        }
-        if (!externalInEdges.isEmpty()) {
-            return computeSupplyFromInputs(graph, sub, externalInEdges);
-        }
+        if (!externalOutEdges.isEmpty()) { return computeDemandFromOutputs(graph, sub, externalOutEdges); }
+        if (!externalInEdges.isEmpty()) { return computeSupplyFromInputs(graph, sub, externalInEdges); }
         return -1.0;
     }
 
@@ -351,9 +315,7 @@ public final class CoreSolverHarmonize {
 
     private static double calculateConsumerRemainingDemand(CoreModelGraph graph, String producerId, CoreModelNode consumer, int inPortIdx) {
         double totalDemand;
-        if (consumer.isJunction()) {
-            totalDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inPortIdx);
-        } else {
+        if (consumer.isJunction()) { totalDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, inPortIdx); } else {
             if (inPortIdx < 0 || inPortIdx >= consumer.inputs.size()) return 0.0;
             CoreModelRecipe.Stack inStack = consumer.inputs.get(inPortIdx);
             totalDemand = consumer.calculateSingleMachineInputRate(inStack) * consumer.getMachineCount();
@@ -393,9 +355,7 @@ public final class CoreSolverHarmonize {
     }
 
     private static double calculateIncomingSupplyRate(CoreModelGraph graph, CoreModelNode producer, int outIdx) {
-        if (producer.isJunction()) {
-            return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outIdx, null);
-        }
+        if (producer.isJunction()) { return CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, outIdx, null); }
         if (outIdx < 0 || outIdx >= producer.outputs.size()) return 0.0;
         CoreModelRecipe.Stack outStack = producer.outputs.get(outIdx);
         double prodEff = producer.getEfficiency() > 0.00001 ? producer.getEfficiency() : 1.0;
@@ -406,18 +366,14 @@ public final class CoreSolverHarmonize {
         List<CoreModelNode> enclosed = poolFrame.getEnclosedNodes(graph);
         List<CoreModelNode> operational = new ArrayList<>();
         for (CoreModelNode n : enclosed) {
-            if (n != null && !n.isJunction() && n.role.isOperational(graph)) {
-                operational.add(n);
-            }
+            if (n != null && !n.isJunction() && n.role.isOperational(graph)) { operational.add(n); }
         }
         return operational;
     }
 
     private static double computePoolDuty(List<CoreModelNode> poolNodes) {
         double duty = 0.0;
-        for (CoreModelNode n : poolNodes) {
-            duty += n.getMachineCount();
-        }
+        for (CoreModelNode n : poolNodes) { duty += n.getMachineCount(); }
         return duty;
     }
 
@@ -433,9 +389,7 @@ public final class CoreSolverHarmonize {
         int changed = 0;
         for (String id : connectedIds) {
             CoreModelNode n = graph.findNodeById(id);
-            if (n != null && !n.isJunction() && updateNodeCount(n, roundFractional(n.getMachineCount() * scale))) {
-                changed++;
-            }
+            if (n != null && !n.isJunction() && updateNodeCount(n, roundFractional(n.getMachineCount() * scale))) { changed++; }
         }
         return changed;
     }
@@ -447,12 +401,9 @@ public final class CoreSolverHarmonize {
             if (n == null || n.isJunction()) continue;
 
             double targetCount = isNodeInPool(poolFrame, n)
-                    ? roundFractional(n.getMachineCount() * scale)
-                    : Math.max(1.0, Math.ceil(n.getMachineCount() * scale - 0.00001));
+                    ? roundFractional(n.getMachineCount() * scale) : Math.max(1.0, Math.ceil(n.getMachineCount() * scale - 0.00001));
 
-            if (updateNodeCount(n, targetCount)) {
-                changed++;
-            }
+            if (updateNodeCount(n, targetCount)) { changed++; }
         }
         return changed;
     }
@@ -470,9 +421,7 @@ public final class CoreSolverHarmonize {
                     ? roundFractional(n.getMachineCount() * effectiveScale)
                     : Math.max(1.0, (double) Math.round(n.getMachineCount() * effectiveScale));
 
-            if (updateNodeCount(n, targetCount)) {
-                changed++;
-            }
+            if (updateNodeCount(n, targetCount)) { changed++; }
         }
         return changed;
     }
@@ -504,9 +453,7 @@ public final class CoreSolverHarmonize {
         if (externalNodes.isEmpty()) return 1;
 
         for (int k = 1; k <= maxScale; k++) {
-            if (isHarmonizedMatch(externalNodes, baseScale * k, tolerance)) {
-                return k;
-            }
+            if (isHarmonizedMatch(externalNodes, baseScale * k, tolerance)) { return k; }
         }
         return findBestScoredMultiplier(externalNodes, baseScale, maxScale, tolerance);
     }
@@ -515,9 +462,7 @@ public final class CoreSolverHarmonize {
         List<CoreModelNode> external = new ArrayList<>();
         for (String id : connectedIds) {
             CoreModelNode n = graph.findNodeById(id);
-            if (n != null && !n.isJunction() && !isNodeInPool(poolFrame, n)) {
-                external.add(n);
-            }
+            if (n != null && !n.isJunction() && !isNodeInPool(poolFrame, n)) { external.add(n); }
         }
         return external;
     }
@@ -526,9 +471,7 @@ public final class CoreSolverHarmonize {
         for (CoreModelNode n : nodes) {
             double scaled = n.getMachineCount() * scale;
             if (scaled <= 1e-4) continue;
-            if (tolerance <= 1e-5) {
-                if (Math.abs(scaled - Math.round(scaled)) > 0.005) return false;
-            } else if (scaled >= 0.8) {
+            if (tolerance <= 1e-5) { if (Math.abs(scaled - Math.round(scaled)) > 0.005) return false; } else if (scaled >= 0.8) {
                 double nearestInt = Math.max(1.0, Math.round(scaled));
                 if (Math.abs(scaled - nearestInt) / scaled > tolerance) return false;
             }
@@ -561,9 +504,7 @@ public final class CoreSolverHarmonize {
 
             double nearestInt = Math.max(1.0, Math.round(scaled));
             double err = Math.abs(scaled - nearestInt) / Math.max(1.0, scaled);
-            if (scaled >= 0.8) {
-                maxMajorError = Math.max(maxMajorError, err);
-            }
+            if (scaled >= 0.8) { maxMajorError = Math.max(maxMajorError, err); }
             totalError += err;
             totalMachines += nearestInt;
         }
@@ -573,8 +514,6 @@ public final class CoreSolverHarmonize {
     }
 
     private static void postSolveEvent(CoreModelGraph graph) {
-        try {
-            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.PostSolve(graph));
-        } catch (Throwable ignored) {}
+        try { MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.PostSolve(graph)); } catch (Throwable ignored) {}
     }
 }

@@ -15,23 +15,15 @@ public final class CoreSolverEta {
      */
     public static double calculateNetInflowRate(CoreModelGraph graph, CoreModelNode targetNode, int inputPortIndex) {
         if (graph == null || targetNode == null) return 0.0;
-        if (targetNode.isJunction() && targetNode.isInfiniteSupply()) {
-            return Double.POSITIVE_INFINITY;
-        }
+        if (targetNode.isJunction() && targetNode.isInfiniteSupply()) { return Double.POSITIVE_INFINITY; }
 
-        double totalIncomingSupply = targetNode.isJunction() && targetNode.isExternalSupply()
-                ? targetNode.getExternalSupplyRate()
-                : 0.0;
+        double totalIncomingSupply = targetNode.isJunction() && targetNode.isExternalSupply() ? targetNode.getExternalSupplyRate() : 0.0;
 
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.toNodeId().equals(targetNode.id) || edge.inputIndex() != inputPortIndex) {
-                continue;
-            }
+            if (!edge.toNodeId().equals(targetNode.id) || edge.inputIndex() != inputPortIndex) { continue; }
             CoreModelNode producer = graph.findNodeById(edge.fromNodeId());
             if (producer == null) continue;
-            if (isInfiniteProducer(graph, producer, new HashSet<>())) {
-                return Double.POSITIVE_INFINITY;
-            }
+            if (isInfiniteProducer(graph, producer, new HashSet<>())) { return Double.POSITIVE_INFINITY; }
             totalIncomingSupply += CoreSolverEdges.getEdgeAllocatedFlow(graph, edge, null);
         }
         return totalIncomingSupply;
@@ -117,9 +109,7 @@ public final class CoreSolverEta {
             CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
             if (fromNode == null || !visited.add(fromNode.id)) continue;
 
-            if (fromNode.isJunction()) {
-                queue.add(fromNode.id);
-            } else {
+            if (fromNode.isJunction()) { queue.add(fromNode.id); } else {
                 maxDuration = Math.max(maxDuration, fromNode.role.getEffectiveDurationSeconds());
             }
         }
@@ -150,9 +140,7 @@ public final class CoreSolverEta {
             CoreModelNode toNode = graph.findNodeById(edge.toNodeId());
             if (toNode == null || !visited.add(toNode.id)) continue;
 
-            if (toNode.isJunction()) {
-                queue.add(toNode.id);
-            } else {
+            if (toNode.isJunction()) { queue.add(toNode.id); } else {
                 maxDuration = Math.max(maxDuration, toNode.role.getEffectiveDurationSeconds());
             }
         }
@@ -175,9 +163,7 @@ public final class CoreSolverEta {
         while (!queue.isEmpty()) {
             ConsumerHop hop = queue.poll();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (!edge.fromNodeId().equals(hop.nodeId)) {
-                    continue;
-                }
+                if (!edge.fromNodeId().equals(hop.nodeId)) { continue; }
                 totalOutflow += processConsumerEdge(graph, edge, hop, queue, visited);
             }
         }
@@ -190,14 +176,10 @@ public final class CoreSolverEta {
 
         if (consumer.isJunction()) {
             double drain = consumer.isFixedDrain() ? consumer.getExternalDrainRate() * hop.weight : 0.0;
-            if (visited.add(consumer.id)) {
-                queue.add(new ConsumerHop(consumer.id, hop.weight));
-            }
+            if (visited.add(consumer.id)) { queue.add(new ConsumerHop(consumer.id, hop.weight)); }
             return drain;
         }
-        if (edge.inputIndex() >= consumer.inputs.size() || !consumer.role.isOperational(graph)) {
-            return 0.0;
-        }
+        if (edge.inputIndex() >= consumer.inputs.size() || !consumer.role.isOperational(graph)) { return 0.0; }
 
         CoreModelRecipe.Stack inStack = consumer.inputs.get(edge.inputIndex());
         double cRate = consumer.calculateSingleMachineInputRate(inStack) * consumer.getMachineCount() * consumer.getEfficiency();
@@ -208,9 +190,7 @@ public final class CoreSolverEta {
     private static int countConsumerPortInDegree(CoreModelGraph graph, String consumerId, int inputIndex) {
         int inDegree = 0;
         for (CoreModelGraph.ConnectionEdge inEdge : graph.getConnections()) {
-            if (inEdge.toNodeId().equals(consumerId) && inEdge.inputIndex() == inputIndex) {
-                inDegree++;
-            }
+            if (inEdge.toNodeId().equals(consumerId) && inEdge.inputIndex() == inputIndex) { inDegree++; }
         }
         return inDegree;
     }
@@ -320,27 +300,19 @@ public final class CoreSolverEta {
 
     private static boolean hasIncomingEdge(CoreModelGraph graph, String nodeId, int inputIndex) {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == inputIndex) {
-                return true;
-            }
+            if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == inputIndex) { return true; }
         }
         return false;
     }
 
     private static void accumulateRawMaterialDemand(Map<CoreModelRecipe.Stack, Double> result, CoreModelRecipe.Stack inStack, double totalNeeded) {
         CoreModelRecipe.Stack canonical = findCanonicalMatchingKey(result.keySet(), inStack);
-        if (canonical != null) {
-            result.put(canonical, result.get(canonical) + totalNeeded);
-        } else {
-            result.put(inStack.copy(), totalNeeded);
-        }
+        if (canonical != null) { result.put(canonical, result.get(canonical) + totalNeeded); } else { result.put(inStack.copy(), totalNeeded); }
     }
 
     private static CoreModelRecipe.Stack findCanonicalMatchingKey(Set<CoreModelRecipe.Stack> keys, CoreModelRecipe.Stack inStack) {
         for (CoreModelRecipe.Stack s : keys) {
-            if (s.matchesOrAlternative(inStack)) {
-                return s;
-            }
+            if (s.matchesOrAlternative(inStack)) { return s; }
         }
         return null;
     }

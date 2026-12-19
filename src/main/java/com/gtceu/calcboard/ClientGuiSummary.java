@@ -79,9 +79,7 @@ public class ClientGuiSummary {
         for (CoreModelNode node : graph.getNodes()) {
             if (node.isJunction()) continue;
             boolean match;
-            if (hoveredMachineName != null) {
-                match = !node.isModule() && hoveredMachineName.equals(node.getMachineDisplayName());
-            } else {
+            if (hoveredMachineName != null) { match = !node.isModule() && hoveredMachineName.equals(node.getMachineDisplayName()); } else {
                 boolean in = "inputs".equals(hoveredRowSection) || "inside".equals(hoveredRowSection);
                 boolean out = !"inputs".equals(hoveredRowSection);
                 match = (in && has(node.inputs, hoveredStack)) || (out && has(node.outputs, hoveredStack));
@@ -277,9 +275,7 @@ public class ClientGuiSummary {
             double totSU = lastSummary.totalSU();
             String amount = String.format(Locale.ROOT, "%,.0f", Math.abs(totSU));
             tip.line(text("gui.gtcalcboard.total_stress"));
-            if (totSU >= 0) {
-                tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount));
-            } else {
+            if (totSU >= 0) { tip.line(text("gui.gtcalcboard.summary.capacity_surplus", amount)); } else {
                 tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.stress_deficit", amount));
                 tip.line(Theme.PROBLEM, "⚠ " + text("gui.gtcalcboard.tooltip.overstressed"));
             }
@@ -297,9 +293,7 @@ public class ClientGuiSummary {
             tip.line(p.node().getMachineDisplayName());
             if (p.stack() != null) {
                 tip.line(Theme.PROBLEM, text("gui.gtcalcboard.summary.problem_short", p.percent(), p.stack().getDisplayName()));
-            } else if (p.warnings().isEmpty()) {
-                tip.problems(List.of());
-            }
+            } else if (p.warnings().isEmpty()) { tip.problems(List.of()); }
             for (Component w : p.warnings()) tip.line(Theme.PROBLEM, w.getString());
             tip.hint(text("gui.gtcalcboard.summary.click_show"));
         } else if (hoveredMachineName != null) {

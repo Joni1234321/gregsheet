@@ -51,9 +51,7 @@ public class ClientRenderBox {
             if (frame == null) continue;
             double fx = frame.posX;
             double fy = frame.posY;
-            if (fx + frame.width < screenLeft || fx > screenRight || fy + frame.height < screenTop || fy > screenBottom) {
-                continue;
-            }
+            if (fx + frame.width < screenLeft || fx > screenRight || fy + frame.height < screenTop || fy > screenBottom) { continue; }
             boolean isSelected = selectedFrameIds != null && selectedFrameIds.contains(frame.id);
             renderSingleFrame(graphics, font, graph, frame, canvasMouseX, canvasMouseY, isSelected);
         }
@@ -76,9 +74,7 @@ public class ClientRenderBox {
         int y = (int) frame.posY;
         int w = (int) frame.width;
         int count = headerButtons(frame).length;
-        for (int i = 0; i < count; i++) {
-            if (isMouseOver(mx, my, buttonX(x, w, i), y + 4, BTN_SIZE, BTN_SIZE)) return i;
-        }
+        for (int i = 0; i < count; i++) { if (isMouseOver(mx, my, buttonX(x, w, i), y + 4, BTN_SIZE, BTN_SIZE)) return i; }
         return -1;
     }
 
@@ -110,9 +106,7 @@ public class ClientRenderBox {
     }
 
     private static String clip(Font font, String text, int maxW) {
-        if (maxW > 0 && font.width(text) > maxW) {
-            return font.plainSubstrByWidth(text, Math.max(0, maxW - font.width("..."))) + "...";
-        }
+        if (maxW > 0 && font.width(text) > maxW) { return font.plainSubstrByWidth(text, Math.max(0, maxW - font.width("..."))) + "..."; }
         return text;
     }
 
@@ -126,13 +120,9 @@ public class ClientRenderBox {
         boolean rendered = false;
         if (icon != null) {
             ItemStack iconStack = ClientRenderCard.getOrCreateMachineIcon(icon);
-            if (!iconStack.isEmpty()) {
-                rendered = ClientRender.Ingredients.renderItemStack(graphics, iconStack, iconX, iconY);
-            }
+            if (!iconStack.isEmpty()) { rendered = ClientRender.Ingredients.renderItemStack(graphics, iconStack, iconX, iconY); }
         }
-        if (!rendered) {
-            graphics.drawString(font, "↔", iconX + 4, iconY + 4, Theme.MUTED, false);
-        }
+        if (!rendered) { graphics.drawString(font, "↔", iconX + 4, iconY + 4, Theme.MUTED, false); }
 
         int btnCount = headerButtons(frame).length;
         int rightBoundary = x + w - (BTN_SIZE * btnCount + BTN_SPACING * (btnCount - 1) + 6);
@@ -147,9 +137,7 @@ public class ClientRenderBox {
         graphics.fill(x, y, x + w, y + h, hasWarning ? Theme.PROBLEM_FILL : Theme.PANEL);
         int borderCol = isSelected ? Theme.SELECTED : (hasWarning ? Theme.PROBLEM : Theme.alpha(frame.color, 0x88));
         graphics.renderOutline(x, y, w, h, borderCol);
-        if (isSelected) {
-            graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.alpha(Theme.SELECTED, 0x88));
-        }
+        if (isSelected) { graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.alpha(Theme.SELECTED, 0x88)); }
         return borderCol;
     }
 
@@ -174,9 +162,7 @@ public class ClientRenderBox {
         graphics.fill(x, y, x + w, y + h, Theme.alpha(color, isSelected ? 0x1E : 0x10));
         int borderCol = isSelected ? Theme.SELECTED : Theme.alpha(color, 0x77);
         graphics.renderOutline(x, y, w, h, borderCol);
-        if (isSelected) {
-            graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.alpha(Theme.SELECTED, 0x88));
-        }
+        if (isSelected) { graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, Theme.alpha(Theme.SELECTED, 0x88)); }
         graphics.fill(x + 1, y + 1, x + w - 1, y + (int) CoreModelBox.HEADER_HEIGHT, Theme.alpha(color, 0x26));
 
         String title = frame.title;
@@ -202,9 +188,7 @@ public class ClientRenderBox {
                 badgeStartX = Math.max(x + 6, rightButtonsBoundary - totalBadgeW - 3);
                 maxTitleW = Math.max(0, badgeStartX - (x + 6) - 4);
             }
-            if (maxTitleW > 0) {
-                graphics.drawString(font, clip(font, displayTitle, maxTitleW), x + 6, y + 5, Theme.TEXT, false);
-            }
+            if (maxTitleW > 0) { graphics.drawString(font, clip(font, displayTitle, maxTitleW), x + 6, y + 5, Theme.TEXT, false); }
 
             if (badgeStartX + badgeW <= x + w - 4) {
                 graphics.fill(badgeStartX, badgeY, badgeStartX + badgeW, badgeY + 12, Theme.CARD);
@@ -215,9 +199,7 @@ public class ClientRenderBox {
                     graphics.drawString(font, "\u26A0", warnX, badgeY + 1, Theme.PROBLEM, false);
                 }
             }
-        } else {
-            graphics.drawString(font, clip(font, displayTitle, rightButtonsBoundary - (x + 6) - 4), x + 6, y + 5, Theme.TEXT, false);
-        }
+        } else { graphics.drawString(font, clip(font, displayTitle, rightButtonsBoundary - (x + 6) - 4), x + 6, y + 5, Theme.TEXT, false); }
 
         drawHeaderButtons(graphics, font, frame, x, y, w, color, false, mouseX, mouseY);
         renderGripsAndHighlight(graphics, frame, x, y, w, h, color, borderCol, mouseX, mouseY);
@@ -230,17 +212,13 @@ public class ClientRenderBox {
         if (!ClientRender.ExportScope.isActive()) drawResizeGrip(graphics, x + w - 12, y + h - 12, borderCol);
 
         ResizeDirection hoverDir = getResizeDirection(frame, mouseX, mouseY);
-        if (hoverDir != ResizeDirection.NONE) {
-            renderResizeHighlight(graphics, x, y, w, h, color, hoverDir);
-        }
+        if (hoverDir != ResizeDirection.NONE) { renderResizeHighlight(graphics, x, y, w, h, color, hoverDir); }
     }
 
     public static void renderFrameTooltips(GuiGraphics graphics, Font font, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         if (graph == null) return;
         for (CoreModelBox frame : graph.getFrames()) {
-            if (renderSingleFrameTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
-                return;
-            }
+            if (renderSingleFrameTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) { return; }
         }
     }
 
@@ -258,9 +236,7 @@ public class ClientRenderBox {
         if (canvasMouseY < y || canvasMouseY > y + (int) CoreModelBox.HEADER_HEIGHT || canvasMouseX < x || canvasMouseX > x + (int) frame.width) {
             return false;
         }
-        if (renderButtonTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
-            return true;
-        }
+        if (renderButtonTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) { return true; }
         if (frame.isSharedMachineFrame) {
             renderSharedMachineBreakdownTooltip(graphics, font, graph, frame, mouseX, mouseY);
             return true;
@@ -290,9 +266,7 @@ public class ClientRenderBox {
                 String key = frame.isSharedMachineFrame ? "gui.gtcalcboard.frame.tooltip_auto_ratio_" : "gui.gtcalcboard.frame.tooltip_group_auto_ratio_";
                 tip.line(text(key + 1, String.format(Locale.ROOT, "%.1f", frame.targetPoolCapacity))).line(text(key + 2)).line(text(key + 3));
             }
-            default -> {
-                return false;
-            }
+            default -> { return false; }
         }
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY);
         return true;
@@ -303,9 +277,7 @@ public class ClientRenderBox {
         int y = (int) frame.posY;
         int w = (int) frame.width;
         int h = (int) frame.height;
-        if (canvasMouseX < x || canvasMouseX > x + w || canvasMouseY < y || canvasMouseY > y + h) {
-            return false;
-        }
+        if (canvasMouseX < x || canvasMouseX > x + w || canvasMouseY < y || canvasMouseY > y + h) { return false; }
 
         int headerH = (int) CoreModelBox.HEADER_HEIGHT;
         if (canvasMouseY <= y + headerH) {
@@ -336,8 +308,7 @@ public class ClientRenderBox {
         if (portHit != null) {
             CoreModelRecipe.Stack is = portHit.stack();
             double rate = portHit.isInput()
-                    ? portHit.subNode().getInputSlotRate(portHit.portIndex(), true)
-                    : portHit.subNode().getOutputSlotRate(portHit.portIndex(), true);
+                    ? portHit.subNode().getInputSlotRate(portHit.portIndex(), true) : portHit.subNode().getOutputSlotRate(portHit.portIndex(), true);
             ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, new Tip().line(is.getDisplayName())
                     .value(text(portHit.isInput() ? "gui.gtcalcboard.input" : "gui.gtcalcboard.output"), portHit.isInput() ? Theme.INPUT : Theme.OUTPUT,
                             ClientGuiFormat.formatRate(rate, is), ""), mouseX, mouseY);
@@ -442,8 +413,7 @@ public class ClientRenderBox {
         double w = frame.width;
         double h = frame.height;
 
-        if (mouseX < x - RESIZE_MARGIN || mouseX > x + w + RESIZE_MARGIN ||
-            mouseY < y - RESIZE_MARGIN || mouseY > y + h + RESIZE_MARGIN) {
+        if (mouseX < x - RESIZE_MARGIN || mouseX > x + w + RESIZE_MARGIN || mouseY < y - RESIZE_MARGIN || mouseY > y + h + RESIZE_MARGIN) {
             return ResizeDirection.NONE;
         }
 
@@ -487,17 +457,13 @@ public class ClientRenderBox {
             if (frame.isSharedMachineFrame && frame.poolViewMode != PoolView.EXPANDED_FRAME) return FrameAction.NONE;
         }
 
-        if (getResizeDirection(frame, mouseX, mouseY) != ResizeDirection.NONE) {
-            return FrameAction.RESIZE;
-        }
+        if (getResizeDirection(frame, mouseX, mouseY) != ResizeDirection.NONE) { return FrameAction.RESIZE; }
         return FrameAction.NONE;
     }
 
     private static void renderFoldedMachineCard(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double mouseX, double mouseY, boolean isSelected) {
         int targetW = (int) Math.max(frame.width, CoreModelBox.MIN_SHARED_FRAME_WIDTH);
-        if (!ClientRender.ExportScope.isActive() && frame.width < targetW) {
-            frame.setWidth(targetW);
-        }
+        if (!ClientRender.ExportScope.isActive() && frame.width < targetW) { frame.setWidth(targetW); }
         int x = (int) frame.posX;
         int y = (int) frame.posY;
         int w = (int) frame.width;
@@ -506,9 +472,7 @@ public class ClientRenderBox {
         CoreSolverTopology.FoldedPortSummary summary = CoreSolverTopology.aggregateFoldedPorts(graph, frame);
         int portRows = summary.maxPortCount();
         int h = 64 + Math.max(portRows, 1) * 18 + 6;
-        if (!ClientRender.ExportScope.isActive() && Math.abs(frame.height - h) > 0.5) {
-            frame.setHeight(h);
-        }
+        if (!ClientRender.ExportScope.isActive() && Math.abs(frame.height - h) > 0.5) { frame.setHeight(h); }
 
         boolean hasWarning = frame.hasOperationalWarnings(graph);
         renderPoolBody(graphics, frame, x, y, w, h, isSelected, hasWarning);
@@ -524,9 +488,7 @@ public class ClientRenderBox {
         boolean flipped = frame.isFlipped;
         for (int r = 0; r < portRows; r++) {
             int rowY = y + 64 + r * 18;
-            if (r < summary.inputs().size()) {
-                renderFoldedPort(graphics, font, summary.inputs().get(r), true, x, w, rowY, flipped, mouseX, mouseY);
-            }
+            if (r < summary.inputs().size()) { renderFoldedPort(graphics, font, summary.inputs().get(r), true, x, w, rowY, flipped, mouseX, mouseY); }
             if (r < summary.outputs().size()) {
                 renderFoldedPort(graphics, font, summary.outputs().get(r), false, x, w, rowY, flipped, mouseX, mouseY);
             }
@@ -590,26 +552,19 @@ public class ClientRenderBox {
     private static void renderFoldedPort(GuiGraphics graphics, Font font, CoreSolverTopology.AggregatedFoldedPort port, boolean isInput, int x, int w, int rowY, boolean flipped, double mouseX, double mouseY) {
         boolean left = isInput != flipped;
         int portX = left ? x + 3 : x + w - 9;
-        boolean hover = mouseY >= rowY && mouseY <= rowY + 16
-                && (left ? mouseX >= x && mouseX <= x + 32 : mouseX >= x + w - 32 && mouseX <= x + w);
+        boolean hover = mouseY >= rowY && mouseY <= rowY + 16 && (left ? mouseX >= x && mouseX <= x + 32 : mouseX >= x + w - 32 && mouseX <= x + w);
         int color = isInput ? Theme.INPUT : Theme.OUTPUT;
 
         graphics.fill(portX, rowY + 5, portX + 6, rowY + 11, hover ? Theme.TEXT : color);
-        if (hover) {
-            graphics.renderOutline(left ? x + 1 : x + w - 31, rowY, 30, 16, Theme.HOVER_LINE);
-        }
+        if (hover) { graphics.renderOutline(left ? x + 1 : x + w - 31, rowY, 30, 16, Theme.HOVER_LINE); }
         ClientRender.Ingredients.render(graphics, port.ingredient(), left ? x + 12 : x + w - 28, rowY - 1);
 
         boolean fluid = port.ingredient().isFluid();
         String rateText;
-        if (!isInput) {
-            rateText = "+" + ClientGuiFormat.formatRate(port.nominalRate(), fluid);
-        } else if (port.hasDeficit()) {
+        if (!isInput) { rateText = "+" + ClientGuiFormat.formatRate(port.nominalRate(), fluid); } else if (port.hasDeficit()) {
             rateText = "+" + ClientGuiFormat.formatRate(port.actualRate(), fluid) + " -" + ClientGuiFormat.formatRate(port.nominalRate(), fluid) + " \u26A0";
             color = Theme.PROBLEM;
-        } else {
-            rateText = "-" + ClientGuiFormat.formatRate(port.nominalRate(), fluid);
-        }
+        } else { rateText = "-" + ClientGuiFormat.formatRate(port.nominalRate(), fluid); }
         graphics.drawString(font, rateText, left ? x + 32 : x + w - 32 - font.width(rateText), rowY + 4, color, false);
     }
 
@@ -650,9 +605,7 @@ public class ClientRenderBox {
     /** A small button on a box, panel or note: its symbol is color, and hoverCol under the mouse. */
     static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, double mouseX, double mouseY, int color, int hoverCol) {
         boolean hover = isMouseOver(mouseX, mouseY, bx, by, bw, bh);
-        if (hover) {
-            Theme.hoverBox(graphics, bx, by, bw, bh);
-        } else {
+        if (hover) { Theme.hoverBox(graphics, bx, by, bw, bh); } else {
             graphics.fill(bx, by, bx + bw, by + bh, Theme.CARD);
             graphics.renderOutline(bx, by, bw, bh, Theme.CARD_LINE);
         }
@@ -670,12 +623,8 @@ public class ClientRenderBox {
         int y = (int) frame.posY;
         int w = (int) frame.width;
         int h = (int) frame.height;
-        if (canvasMouseX < x || canvasMouseX > x + w || canvasMouseY < y || canvasMouseY > y + h) {
-            return false;
-        }
-        if (renderButtonTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
-            return true;
-        }
+        if (canvasMouseX < x || canvasMouseX > x + w || canvasMouseY < y || canvasMouseY > y + h) { return false; }
+        if (renderButtonTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) { return true; }
 
         // The count box and the hardware row both show the breakdown.
         int ctrlY = y + 26;
@@ -701,9 +650,7 @@ public class ClientRenderBox {
                 tip.line(text("gui.gtcalcboard.frame.nominal_demand", rate))
                         .line(text("gui.gtcalcboard.frame.actual_rate", ClientGuiFormat.formatRate(port.actualRate(), fluid)));
                 if (port.hasDeficit()) tip.line(Theme.PROBLEM, text("gui.gtcalcboard.frame.upstream_deficit"));
-            } else {
-                tip.line(text("gui.gtcalcboard.frame.production_rate", rate));
-            }
+            } else { tip.line(text("gui.gtcalcboard.frame.production_rate", rate)); }
             ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY);
             return true;
         }
@@ -810,16 +757,12 @@ public class ClientRenderBox {
 
             List<CoreModelProps.Badge> badges = frame.getSharedBadges(graph);
             List<int[]> placed = s.placeBadges(badges, font);
-            for (int[] p : placed) {
-                drawWarningBadge(graphics, font, badges.get(p[0]).text(), p[1], y + 3, p[2]);
-            }
+            for (int[] p : placed) { drawWarningBadge(graphics, font, badges.get(p[0]).text(), p[1], y + 3, p[2]); }
             if (hasWarning && placed.isEmpty()) {
                 String inactTxt = "⚠ " + Component.translatable("gui.gtcalcboard.node_warning.inactive").getString();
                 int bw = font.width(inactTxt) + 8;
                 int bx = s.syncX + 22;
-                if (bx + bw <= s.eutX - 6) {
-                    drawWarningBadge(graphics, font, inactTxt, bx, y + 3, bw);
-                }
+                if (bx + bw <= s.eutX - 6) { drawWarningBadge(graphics, font, inactTxt, bx, y + 3, bw); }
             }
 
             graphics.drawString(font, s.eutStr, s.eutX, y + 5, hasWarning ? Theme.FAINT : Theme.TEXT, false);
@@ -856,12 +799,8 @@ public class ClientRenderBox {
             drawBtn(graphics, font, "-", minusB.x(), minusB.y(), minusB.width(), minusB.height(), mouseX, mouseY, Theme.TEXT, Theme.TEXT);
 
             boolean flipped = frame.isFlipped;
-            for (var portB : bounds.inputPorts()) {
-                renderSubCardPort(graphics, font, node, portB, true, flipped);
-            }
-            for (var portB : bounds.outputPorts()) {
-                renderSubCardPort(graphics, font, node, portB, false, !flipped);
-            }
+            for (var portB : bounds.inputPorts()) { renderSubCardPort(graphics, font, node, portB, true, flipped); }
+            for (var portB : bounds.outputPorts()) { renderSubCardPort(graphics, font, node, portB, false, !flipped); }
 
             var arrowB = bounds.centerArrowBounds();
             graphics.drawString(font, flipped ? "<──" : "──>", arrowB.x(), arrowB.y(), Theme.FAINT, false);
@@ -903,9 +842,7 @@ public class ClientRenderBox {
                     if (portB == null) continue;
                     List<CoreModelRecipe.Stack> stacks = portB.isInput() ? subNode.inputs : subNode.outputs;
                     CoreModelRecipe.Stack stack = portB.portIndex() < stacks.size() ? stacks.get(portB.portIndex()) : null;
-                    if (stack != null) {
-                        return new EmbeddedPortHit(frame, subNode, portB.isInput(), portB.portIndex(), stack);
-                    }
+                    if (stack != null) { return new EmbeddedPortHit(frame, subNode, portB.isInput(), portB.portIndex(), stack); }
                 }
             }
             return null;
@@ -929,9 +866,7 @@ public class ClientRenderBox {
             if (!onSummaryRow(frame, canvasMouseY)) return null;
             List<CoreModelProps.Badge> badges = frame.getSharedBadges(graph);
             for (int[] p : Summary.of(frame, graph, font).placeBadges(badges, font)) {
-                if (canvasMouseX >= p[1] && canvasMouseX <= p[1] + p[2]) {
-                    return badges.get(p[0]);
-                }
+                if (canvasMouseX >= p[1] && canvasMouseX <= p[1] + p[2]) { return badges.get(p[0]); }
             }
             return null;
         }

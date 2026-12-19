@@ -32,33 +32,23 @@ public class CompatGregtech implements CoreMods.Adapter {
             ResourceLocation.tryParse("minecraft:smelting"), ResourceLocation.tryParse("minecraft:blasting"), ResourceLocation.tryParse("minecraft:smoking"),
             ResourceLocation.tryParse("minecraft:campfire_cooking"), ResourceLocation.tryParse("minecraft:furnace"));
 
-    @Override
-    public String getModId() { return "gtceu"; }
+    @Override public String getModId() { return "gtceu"; }
 
-    @Override
-    public int getPriority() { return 100; }
+    @Override public int getPriority() { return 100; }
 
-    @Override
-    public void invalidateTextCaches() { CompatGregtechMultiblocks.StructureScanner.invalidateTextCaches(); }
+    @Override public void invalidateTextCaches() { CompatGregtechMultiblocks.StructureScanner.invalidateTextCaches(); }
 
-    @Override
-    public boolean isLoaded() {
-        try {
-            return ModList.get() == null || ModList.get().isLoaded("gtceu");
-        } catch (Throwable ignored) {
-            return true;
-        }
+    @Override public boolean isLoaded() {
+        try { return ModList.get() == null || ModList.get().isLoaded("gtceu"); } catch (Throwable ignored) { return true; }
     }
 
-    @Override
-    public boolean handlesCategory(ResourceLocation categoryId) {
+    @Override public boolean handlesCategory(ResourceLocation categoryId) {
         // Info pages (ore processing / vein / bedrock diagrams, multiblock previews) are not recipes a machine runs
         return CompatGregtechRecipes.Handler.isGTCategoryNamespace(categoryId.getNamespace())
                 && !categoryId.getPath().endsWith("_diagram") && !categoryId.getPath().equals("multiblock_info");
     }
 
-    @Override
-    public boolean handlesNode(CoreModelNode node) {
+    @Override public boolean handlesNode(CoreModelNode node) {
         if (CoreUtil.ModCompat.isCreateMachine(node) || CompatThermal.Augments.isThermalMachine(node)) return false;
         if (node.getEnergyTypeOverride() == CoreModelTypes.Energy.KINETIC_SU) return false;
         if (CompatGregtechHardware.Fusion.isFusion(node)) return true;
@@ -77,29 +67,23 @@ public class CompatGregtech implements CoreMods.Adapter {
                 && (node.getMachineIcon() == null || !node.getMachineIcon().getNamespace().equals("minecraft")));
     }
 
-    @Override
-    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
+    @Override public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
         CompatGregtechAddons.Crawler.discoverAddons(collector, recipeOutputStacks);
     }
 
-    @Override
-    public void enrichCapabilities(CoreCatalogCapabilities matrix, Object emiRecipeManager) {
+    @Override public void enrichCapabilities(CoreCatalogCapabilities matrix, Object emiRecipeManager) {
         CompatGregtechMachines.Capabilities.enrichCapabilities(matrix, emiRecipeManager);
     }
 
-    @Override
-    public void scanMultiblocks(Object emiRecipeManager) { CompatGregtechMultiblocks.Scanner.scan(emiRecipeManager); }
+    @Override public void scanMultiblocks(Object emiRecipeManager) { CompatGregtechMultiblocks.Scanner.scan(emiRecipeManager); }
 
-    @Override
-    public void scanMultiblockStructures() { CompatGregtechMultiblocks.StructureScanner.scan(); }
+    @Override public void scanMultiblockStructures() { CompatGregtechMultiblocks.StructureScanner.scan(); }
 
-    @Override
-    public CoreCatalogParts.StructureDef scanMultiblockStructure(ResourceLocation machineId) {
+    @Override public CoreCatalogParts.StructureDef scanMultiblockStructure(ResourceLocation machineId) {
         return CompatGregtechMultiblocks.StructureScanner.scanSingle(machineId);
     }
 
-    @Override
-    public CoreCatalogParts.Category classifyBOMPart(ResourceLocation itemId) {
+    @Override public CoreCatalogParts.Category classifyBOMPart(ResourceLocation itemId) {
         return CompatGregtechMultiblocks.PartsResolver.classifyBOMPart(itemId);
     }
 
@@ -108,65 +92,50 @@ public class CompatGregtech implements CoreMods.Adapter {
         CompatGregtechMultiblocks.PartsResolver.accumulateStructureSlots(itemId, category, amount, slots);
     }
 
-    @Override
-    public boolean isTurbine(CoreModelNode node) { return CompatGregtechTurbines.isTurbine(node); }
+    @Override public boolean isTurbine(CoreModelNode node) { return CompatGregtechTurbines.isTurbine(node); }
 
-    @Override
-    public boolean isLargeTurbine(CoreModelNode node) { return CompatGregtechTurbines.isLargeTurbine(node); }
+    @Override public boolean isLargeTurbine(CoreModelNode node) { return CompatGregtechTurbines.isLargeTurbine(node); }
 
-    @Override
-    public boolean isGenerator(CoreModelNode node) {
+    @Override public boolean isGenerator(CoreModelNode node) {
         if (CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon()) || CoreCatalogMultiblocks.isCoilRecipeCategory(node.getRecipeCategoryId())) return false;
         return node.isGenerator() || CompatGregtechTurbines.isTurbine(node) || node.getBaseEUt() < 0;
     }
 
-    @Override
-    public double getGeneratorMaxPower(CoreModelNode node) { return CompatGregtechTurbines.getGeneratorMaxEUt(node); }
+    @Override public double getGeneratorMaxPower(CoreModelNode node) { return CompatGregtechTurbines.getGeneratorMaxEUt(node); }
 
-    @Override
-    public double computeEffectiveOutputChance(CoreModelNode node, int outputIndex, double defaultChance) {
+    @Override public double computeEffectiveOutputChance(CoreModelNode node, int outputIndex, double defaultChance) {
         return CompatGregtechPower.computeEffectiveOutputChance(node, outputIndex, defaultChance);
     }
 
-    @Override
-    public int getMaxParallelCapacity(CoreModelNode node) { return CompatGregtechPower.getMaxParallelCapacity(node); }
+    @Override public int getMaxParallelCapacity(CoreModelNode node) { return CompatGregtechPower.getMaxParallelCapacity(node); }
 
-    @Override
-    public boolean supportsAddons(CoreModelNode node) { return CompatGregtechAddons.Compatibility.supportsAddons(node); }
+    @Override public boolean supportsAddons(CoreModelNode node) { return CompatGregtechAddons.Compatibility.supportsAddons(node); }
 
-    @Override
-    public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
+    @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
         return CompatGregtechAddons.Compatibility.getApplicableAddonCategories(node);
     }
 
-    @Override
-    public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
         return CompatGregtechAddons.Compatibility.isAddonCompatible(node, addon);
     }
 
-    @Override
-    public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         return CompatGregtechAddons.Compatibility.canInstallAddon(node, addon);
     }
 
-    @Override
-    public ResourceLocation getPreferredMultiblockWorkstation(CoreModelNode node, List<ResourceLocation> availableWorkstations) {
+    @Override public ResourceLocation getPreferredMultiblockWorkstation(CoreModelNode node, List<ResourceLocation> availableWorkstations) {
         return CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node, availableWorkstations);
     }
 
-    @Override
-    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { CompatGregtechAddons.Lifecycle.onAddonInstalled(node, addon); }
+    @Override public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { CompatGregtechAddons.Lifecycle.onAddonInstalled(node, addon); }
 
-    @Override
-    public void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) { CompatGregtechAddons.Lifecycle.onAddonRemoved(node, addon); }
+    @Override public void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) { CompatGregtechAddons.Lifecycle.onAddonRemoved(node, addon); }
 
-    @Override
-    public void onAddonsUpdated(CoreModelNode node) {
+    @Override public void onAddonsUpdated(CoreModelNode node) {
         if (node.isMultiblock()) CompatGregtechHatches.EnergyCalculator.updateNodeTierFromEnergyHatches(node);
     }
 
-    @Override
-    public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
         if (addon.category == CoreCatalogAddon.Category.ROTOR) {
             int eff = (int) Math.round(addon.durationMultiplier * 100.0);
             int pwr = addon.rotorPower > 0 ? addon.rotorPower : 100;
@@ -189,8 +158,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         }
     }
 
-    @Override
-    public List<CoreCatalogAddon> getResetAddonCards(CoreModelNode node) {
+    @Override public List<CoreCatalogAddon> getResetAddonCards(CoreModelNode node) {
         List<CoreCatalogAddon> list = new ArrayList<>();
         if (node.isTurbine() && node.isMultiblock()) {
             CompatGregtechAddons.Rotor stdRotor = new CompatGregtechAddons.Rotor("gtceu:rotor_standard",
@@ -210,37 +178,30 @@ public class CompatGregtech implements CoreMods.Adapter {
         return list;
     }
 
-    @Override
-    public boolean validateNode(CoreModelNode node, List<Component> warnings) { return validateNode(node, (CoreModelGraph) null, warnings); }
+    @Override public boolean validateNode(CoreModelNode node, List<Component> warnings) { return validateNode(node, (CoreModelGraph) null, warnings); }
 
-    @Override
-    public boolean validateNode(CoreModelNode node, CoreModelGraph graph, List<Component> warnings) {
+    @Override public boolean validateNode(CoreModelNode node, CoreModelGraph graph, List<Component> warnings) {
         return CompatGregtechMachines.Validator.validateNode(node, graph, warnings);
     }
 
-    @Override
-    public CoreCatalogAddon tailorAddon(CoreCatalogAddon addon, CoreModelNode targetNode) {
+    @Override public CoreCatalogAddon tailorAddon(CoreCatalogAddon addon, CoreModelNode targetNode) {
         if (addon != null && targetNode != null && addon.category == CoreCatalogAddon.Category.COIL) {
             return CompatGregtechHardware.Coils.tailorCoilAddon(addon, targetNode);
         }
         return addon;
     }
 
-    @Override
-    public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         return CompatGregtechPower.computeOverclock(node, targetTier, isGenerator);
     }
 
-    @Override
-    public List<Component> buildEnergyTooltip(CoreModelNode node) { return CompatGregtechPower.buildEnergyTooltip(node); }
+    @Override public List<Component> buildEnergyTooltip(CoreModelNode node) { return CompatGregtechPower.buildEnergyTooltip(node); }
 
-    @Override
-    public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
+    @Override public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
         return CompatGregtechRecipes.Handler.adaptRecipeDetails(emiRecipeObj, backing, details);
     }
 
-    @Override
-    public CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundRecipe(Object recipeObj, Object backingRecipe,
+    @Override public CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundRecipe(Object recipeObj, Object backingRecipe,
             ResourceLocation preferredWorkstation, double startX, double startY) {
         if (!CompatGregtechRecipes.Layered.isLayeredRecipe(backingRecipe, recipeObj)) return null;
 
@@ -264,20 +225,15 @@ public class CompatGregtech implements CoreMods.Adapter {
         return "Machine";
     }
 
-    @Override
-    public double computeSingleMachinePower(CoreModelNode node) { return CompatGregtechPower.computeSingleMachinePower(node); }
+    @Override public double computeSingleMachinePower(CoreModelNode node) { return CompatGregtechPower.computeSingleMachinePower(node); }
 
-    @Override
-    public int computeEffectiveParallel(CoreModelNode node) { return CompatGregtechPower.computeEffectiveParallel(node); }
+    @Override public int computeEffectiveParallel(CoreModelNode node) { return CompatGregtechPower.computeEffectiveParallel(node); }
 
-    @Override
-    public int getDefaultParallel(CoreModelNode node) { return CompatGregtechPower.getDefaultParallel(node); }
+    @Override public int getDefaultParallel(CoreModelNode node) { return CompatGregtechPower.getDefaultParallel(node); }
 
-    @Override
-    public void autoTuneParallel(CoreModelNode node) { CompatGregtechPower.autoTuneParallel(node); }
+    @Override public void autoTuneParallel(CoreModelNode node) { CompatGregtechPower.autoTuneParallel(node); }
 
-    @Override
-    public boolean supportsSteamMode(CoreModelNode node) {
+    @Override public boolean supportsSteamMode(CoreModelNode node) {
         if (node.getSteamMode().isSteam()) return true;
         if (CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) || CoreCatalogMultiblocks.isSteamMultiblock(node.getMultiblockWorkstation())) return true;
         if (node.getRecipeCategoryId() != null) {
@@ -296,49 +252,39 @@ public class CompatGregtech implements CoreMods.Adapter {
         return false;
     }
 
-    @Override
-    public List<ResourceLocation> getMultiblockWorkstations(CoreModelNode node) {
+    @Override public List<ResourceLocation> getMultiblockWorkstations(CoreModelNode node) {
         return CompatGregtechMachines.Workstations.getMultiblockWorkstations(node);
     }
 
-    @Override
-    public ResourceLocation getWorkstationForTier(CoreModelNode node, CoreModelTypes.Voltage tier) {
+    @Override public ResourceLocation getWorkstationForTier(CoreModelNode node, CoreModelTypes.Voltage tier) {
         return CompatGregtechMachines.Workstations.getWorkstationForTier(node, tier);
     }
 
-    @Override
-    public void onMachineIconChanged(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
+    @Override public void onMachineIconChanged(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
         CompatGregtechMachines.Lifecycle.onMachineIconChanged(node, oldIcon, newIcon);
     }
 
-    @Override
-    public boolean hasNativePerfectOverclock(ResourceLocation machineId) {
+    @Override public boolean hasNativePerfectOverclock(ResourceLocation machineId) {
         return CompatGregtechMachines.Overclock.hasNativePerfectOverclock(machineId, null);
     }
 
-    @Override
-    public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CompatGregtechPower.getEnergyType(node); }
+    @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CompatGregtechPower.getEnergyType(node); }
 
-    @Override
-    public void onSteamModeChanged(CoreModelNode node, CoreModelTypes.SteamMode oldMode, CoreModelTypes.SteamMode newMode) {
+    @Override public void onSteamModeChanged(CoreModelNode node, CoreModelTypes.SteamMode oldMode, CoreModelTypes.SteamMode newMode) {
         CompatGregtechMachines.Lifecycle.onSteamModeChanged(node, oldMode, newMode);
     }
 
-    @Override
-    public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, isInput, defaultRate, true);
     }
 
-    @Override
-    public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, isInput, defaultRate, false);
     }
 
-    @Override
-    public boolean isBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isBoilerRecipe(node); }
+    @Override public boolean isBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isBoilerRecipe(node); }
 
-    @Override
-    public boolean isLiquidBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node); }
+    @Override public boolean isLiquidBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node); }
 
     @Override
     public List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
@@ -349,62 +295,44 @@ public class CompatGregtech implements CoreMods.Adapter {
     }
 
     /** A Modular Combustion Frame counts as itself plus one multiblock per docked module. */
-    @Override
-    public int getMultiblockCount(CoreModelNode node, int baseMachineCount) {
+    @Override public int getMultiblockCount(CoreModelNode node, int baseMachineCount) {
         if (!CompatGregtechCombustion.isModularCombustionFrame(node)) return baseMachineCount;
         return baseMachineCount * (1 + CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlotCount());
     }
 
-    @Override
-    public boolean isFusion(CoreModelNode node) { return CompatGregtechHardware.Fusion.isFusion(node); }
+    @Override public boolean isFusion(CoreModelNode node) { return CompatGregtechHardware.Fusion.isFusion(node); }
 
-    @Override
-    public int getFusionTier(CoreModelNode node) { return CompatGregtechHardware.Fusion.getFusionTier(node); }
+    @Override public int getFusionTier(CoreModelNode node) { return CompatGregtechHardware.Fusion.getFusionTier(node); }
 
-    @Override
-    public CoreModelTypes.Voltage getMinFusionVoltageTier(CoreModelNode node) { return CompatGregtechHardware.Fusion.getMinFusionVoltageTier(node); }
+    @Override public CoreModelTypes.Voltage getMinFusionVoltageTier(CoreModelNode node) { return CompatGregtechHardware.Fusion.getMinFusionVoltageTier(node); }
 
-    @Override
-    public CoreModelTypes.Voltage getMinimumWorkstationTier(CoreModelNode node) {
+    @Override public CoreModelTypes.Voltage getMinimumWorkstationTier(CoreModelNode node) {
         return CompatGregtechMachines.Workstations.getMinimumWorkstationTier(node);
     }
 
-    @Override
-    public ResourceLocation getRecipeCategoryIdForMachine(ResourceLocation machineId) {
+    @Override public ResourceLocation getRecipeCategoryIdForMachine(ResourceLocation machineId) {
         return CompatGregtechMachines.Workstations.getRecipeCategoryIdForMachine(machineId);
     }
 
-    @Override
-    public CoreModelTypes.Voltage sanitizeTargetTier(CoreModelNode node, CoreModelTypes.Voltage requestedTier) {
+    @Override public CoreModelTypes.Voltage sanitizeTargetTier(CoreModelNode node, CoreModelTypes.Voltage requestedTier) {
         return CompatGregtechMachines.Workstations.sanitizeTargetTier(node, requestedTier);
     }
 
-    @Override
-    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
-        if (addon instanceof CompatGregtechAddons.EnergyHatch eh) {
-            return String.format("Tier: %s (%,dA)", eh.tier.name, eh.amperage);
-        }
-        if (addon instanceof CompatGregtechAddons.Hatch h) {
-            return String.format("Tier: %s", h.tier.name);
-        }
+    @Override public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
+        if (addon instanceof CompatGregtechAddons.EnergyHatch eh) { return String.format("Tier: %s (%,dA)", eh.tier.name, eh.amperage); }
+        if (addon instanceof CompatGregtechAddons.Hatch h) { return String.format("Tier: %s", h.tier.name); }
         return CoreMods.Adapter.super.formatAddonSubtitle(node, addon);
     }
 
-    @Override
-    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
         if (addon instanceof CompatGregtechAddons.EnergyHatch eh) {
-            return eh.amperage > 2
-                    ? String.format("§e⚡%s (%,dA)", eh.tier.name, eh.amperage)
-                    : String.format("§e⚡%s", eh.tier.name);
+            return eh.amperage > 2 ? String.format("§e⚡%s (%,dA)", eh.tier.name, eh.amperage) : String.format("§e⚡%s", eh.tier.name);
         }
-        if (addon instanceof CompatGregtechAddons.Hatch h) {
-            return String.format("§d⚡%s", h.tier.name);
-        }
+        if (addon instanceof CompatGregtechAddons.Hatch h) { return String.format("§d⚡%s", h.tier.name); }
         return CoreMods.Adapter.super.formatAddonBadge(node, addon);
     }
 
-    @Override
-    public void initialize() {
+    @Override public void initialize() {
         CoreModelProps.Extractors.register(new EbfExtractor());
         CoreModelProps.Extractors.register(new FusionEnergyExtractor());
         CoreModelProps.Extractors.register(new CleanroomExtractor());
@@ -412,63 +340,50 @@ public class CompatGregtech implements CoreMods.Adapter {
     }
 
     /** GregTech overclocks count tiers above the recipe; a ULV recipe gets one fewer. */
-    @Override
-    public int calculateTierDelta(CoreModelNode node, CoreModelTypes.Voltage targetTier, CoreModelTypes.Voltage recipeTier) {
+    @Override public int calculateTierDelta(CoreModelNode node, CoreModelTypes.Voltage targetTier, CoreModelTypes.Voltage recipeTier) {
         if (targetTier == null || recipeTier == null) return 0;
         int delta = targetTier.ordinal() - recipeTier.ordinal();
         if (recipeTier == CoreModelTypes.Voltage.ULV) delta--;
         return Math.max(0, delta);
     }
 
-    @Override
-    public boolean isMultiblock(ResourceLocation machineId) {
+    @Override public boolean isMultiblock(ResourceLocation machineId) {
         return isCombustionEngine(machineId) || CompatGregtechReflection.isMultiblockDefinition(CompatGregtechReflection.getMachineDefinition(machineId));
     }
 
-    @Override
-    public boolean isCoilMultiblock(ResourceLocation machineId) {
+    @Override public boolean isCoilMultiblock(ResourceLocation machineId) {
         Object def = CompatGregtechReflection.getMachineDefinition(machineId);
         return CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(def))
                 || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(machineId).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
     }
 
-    @Override
-    public boolean isCombustionEngine(ResourceLocation machineId) { return CompatGregtechCombustion.isCombustionEngine(machineId); }
+    @Override public boolean isCombustionEngine(ResourceLocation machineId) { return CompatGregtechCombustion.isCombustionEngine(machineId); }
 
-    @Override
-    public boolean isPlasmaTurbine(CoreModelNode node) { return CompatGregtechTurbines.Plasma.isPlasmaTurbine(node); }
+    @Override public boolean isPlasmaTurbine(CoreModelNode node) { return CompatGregtechTurbines.Plasma.isPlasmaTurbine(node); }
 
-    @Override
-    public boolean isCombustionMachine(CoreModelNode node) { return CompatGregtechCombustion.isCombustionEngine(node); }
+    @Override public boolean isCombustionMachine(CoreModelNode node) { return CompatGregtechCombustion.isCombustionEngine(node); }
 
-    @Override
-    public boolean hasTurbineSignature(ResourceLocation machineId, ResourceLocation alias) {
+    @Override public boolean hasTurbineSignature(ResourceLocation machineId, ResourceLocation alias) {
         Object gtDef = CompatGregtechReflection.getMachineDefinition(machineId);
         if (gtDef == null && alias != null) gtDef = CompatGregtechReflection.getMachineDefinition(alias);
         return gtDef != null && CompatGregtechReflection.hasTurbineSignature(gtDef);
     }
 
-    @Override
-    public boolean isThreadingAvailable(CoreModelNode node) { return CompatStarTech.Threading.isThreadingAvailable(node); }
+    @Override public boolean isThreadingAvailable(CoreModelNode node) { return CompatStarTech.Threading.isThreadingAvailable(node); }
 
-    @Override
-    public boolean hasThreading(CoreModelNode node) { return CompatStarTech.Threading.hasThreading(node); }
+    @Override public boolean hasThreading(CoreModelNode node) { return CompatStarTech.Threading.hasThreading(node); }
 
-    @Override
-    public void setThreadingActive(CoreModelNode node, boolean active) { CompatStarTech.Threading.setThreadingActive(node, active); }
+    @Override public void setThreadingActive(CoreModelNode node, boolean active) { CompatStarTech.Threading.setThreadingActive(node, active); }
 
-    @Override
-    public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+    @Override public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
         return Ports.INSTANCE.projectInputPorts(node, baseSpec);
     }
 
-    @Override
-    public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+    @Override public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
         return Ports.INSTANCE.projectOutputPorts(node, baseSpec);
     }
 
-    @Override
-    public List<CoreModelRecipe.Stack> sanitizeLegacyCoreInputs(CoreModelNode node, List<CoreModelRecipe.Stack> savedInputs) {
+    @Override public List<CoreModelRecipe.Stack> sanitizeLegacyCoreInputs(CoreModelNode node, List<CoreModelRecipe.Stack> savedInputs) {
         return Ports.INSTANCE.sanitizeLegacyCoreInputs(node, savedInputs);
     }
 
@@ -539,8 +454,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
         private Ports() {}
 
-        @Override
-        public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        @Override public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             List<CoreModelTypes.Ports.Projected> ports = new ArrayList<>();
             double durSec = Math.max(0.05, node.getBaseDurationTicks() / 20.0);
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
@@ -556,8 +470,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             return Collections.unmodifiableList(ports);
         }
 
-        @Override
-        public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        @Override public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             List<CoreModelRecipe.Stack> baseOutputs = baseSpec != null && !baseSpec.baseOutputs().isEmpty() ? baseSpec.baseOutputs() : node.outputs;
             List<CoreModelTypes.Ports.Projected> ports = new ArrayList<>(baseOutputs.size());
             for (int i = 0; i < baseOutputs.size(); i++) ports.add(CoreModelTypes.Ports.Projected.ofCore(baseOutputs.get(i), i));
@@ -632,8 +545,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         }
 
         /** Drops the steam and combustion extras that older boards saved as normal recipe inputs. */
-        @Override
-        public List<CoreModelRecipe.Stack> sanitizeLegacyCoreInputs(CoreModelNode node, List<CoreModelRecipe.Stack> savedInputs) {
+        @Override public List<CoreModelRecipe.Stack> sanitizeLegacyCoreInputs(CoreModelNode node, List<CoreModelRecipe.Stack> savedInputs) {
             boolean isSteam = node.getSteamMode().isSteam();
             boolean isCombustion = CompatGregtechCombustion.isCombustionEngine(node) || CompatGregtechCombustion.isModularCombustionFrame(node);
             List<CoreModelRecipe.Stack> result = new ArrayList<>();
@@ -801,9 +713,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             List<CoreModelProps.Badge> badges = new ArrayList<>();
             if (CompatGregtechCombustion.isOxygenBoosted(node)) {
                 badges.add(boostBadge("💨 Boost (3.0x)", "oxygen_boost"));
-            } else if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) {
-                badges.add(boostBadge("💨 Boost (4.0x)", "liquid_oxygen_boost"));
-            }
+            } else if (CompatGregtechCombustion.isLiquidOxygenBoosted(node)) { badges.add(boostBadge("💨 Boost (4.0x)", "liquid_oxygen_boost")); }
             if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
                 String oxName = CompatGregtechCombustion.getOxidizerDisplayName(store.get(Properties.COMBUSTION_OXIDIZER_TYPE));
                 badges.add(new CoreModelProps.Badge("💨 " + oxName, 0xFF55FFAA, 0xEE1E3D2D, 0xFF55FFAA, List.of(
@@ -862,11 +772,9 @@ public class CompatGregtech implements CoreMods.Adapter {
 
     /** Recipe data extractors for GTCEu recipes; by default they match the gtceu namespace or a GTRecipe object. */
     private abstract static class GtExtractor implements CoreModelProps.Extractor {
-        @Override
-        public String getModId() { return "gtceu"; }
+        @Override public String getModId() { return "gtceu"; }
 
-        @Override
-        public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
+        @Override public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
             return (categoryId != null && categoryId.getNamespace().equals("gtceu"))
                     || (backingRecipe != null && backingRecipe.getClass().getName().contains("GTRecipe"));
         }
@@ -874,14 +782,12 @@ public class CompatGregtech implements CoreMods.Adapter {
 
     /** Programmed Circuit number. */
     private static class CircuitExtractor extends GtExtractor {
-        @Override
-        public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
+        @Override public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
             return (categoryId != null && "gtceu".equals(categoryId.getNamespace()))
                     || (backingRecipe != null && CompatGregtechRecipes.Handler.isGTRecipe(backingRecipe));
         }
 
-        @Override
-        public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
+        @Override public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
             int circuit = CompatGregtechRecipes.Details.extractCircuitNumber(backingRecipe);
             if (circuit >= 0) store.set(CoreModelProps.CIRCUIT_NUMBER, circuit);
         }
@@ -889,8 +795,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
     /** Cleanroom type the recipe needs. */
     private static class CleanroomExtractor extends GtExtractor {
-        @Override
-        public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
+        @Override public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
             if (recipeDataTag != null && !recipeDataTag.getString("cleanroom").isEmpty()) {
                 store.setById("cleanroom_type", recipeDataTag.getString("cleanroom"));
             }
@@ -899,8 +804,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
     /** Electric Blast Furnace temperature. */
     private static class EbfExtractor extends GtExtractor {
-        @Override
-        public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
+        @Override public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
             if (recipeDataTag == null) return;
             int temp = 0;
             if (recipeDataTag.contains("ebf_temp")) temp = recipeDataTag.getInt("ebf_temp");
@@ -912,8 +816,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
     /** Fusion start energy and required reflector tier: from the recipe data, else the recipe's conditions, else the category name. */
     private static class FusionEnergyExtractor extends GtExtractor {
-        @Override
-        public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
+        @Override public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
             if (categoryId != null) {
                 String ns = categoryId.getNamespace().toLowerCase(Locale.ROOT);
                 String path = categoryId.getPath().toLowerCase(Locale.ROOT);
@@ -924,8 +827,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             return backingRecipe != null && backingRecipe.getClass().getName().contains("GTRecipe");
         }
 
-        @Override
-        public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
+        @Override public void extract(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, CoreModelProps.Store store) {
             long euToStart = 0L;
             int minReflectorTier = 0;
             if (recipeDataTag != null) {

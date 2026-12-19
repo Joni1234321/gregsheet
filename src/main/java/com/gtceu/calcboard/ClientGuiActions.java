@@ -45,15 +45,11 @@ public class ClientGuiActions {
             if (!needsTierChange(node, effectiveTier)) continue;
 
             var prev = CoreHistory.ChangeTiers.NodeTierSnapshot.of(node);
-            if (node.isMultiblock()) {
-                CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier);
-            } else {
+            if (node.isMultiblock()) { CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier); } else {
                 Provisioning.provisionSingleblock(node, effectiveTier);
             }
             var next = CoreHistory.ChangeTiers.NodeTierSnapshot.of(node);
-            if (node.isCompoundNode() && node.parentGraph != null) {
-                node.parentGraph.syncCompoundParameters(node);
-            }
+            if (node.isCompoundNode() && node.parentGraph != null) { node.parentGraph.syncCompoundParameters(node); }
             prevSnapshots.add(prev);
             newSnapshots.add(next);
         }
@@ -84,9 +80,7 @@ public class ClientGuiActions {
         if (!node.isMultiblock()) return node.getTargetTier() != effectiveTier;
         if (!CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) return false;
         List<CompatGregtechAddons.EnergyHatch> hatches = new ArrayList<>();
-        for (CoreCatalogAddon a : node.getAddons()) {
-            if (a instanceof CompatGregtechAddons.EnergyHatch h) hatches.add(h);
-        }
+        for (CoreCatalogAddon a : node.getAddons()) { if (a instanceof CompatGregtechAddons.EnergyHatch h) hatches.add(h); }
         if (hatches.stream().anyMatch(h -> h.isLaser || h.isSubstation || h.amperage > 2)) return false;
         return hatches.size() != 1 || hatches.get(0).tier != effectiveTier;
     }
@@ -94,8 +88,7 @@ public class ClientGuiActions {
     public static int countBatchApplicableNodes(CoreModelGraph graph, CoreModelTypes.Voltage targetTier) {
         if (graph == null || targetTier == null) return 0;
         return (int) graph.getNodes().stream()
-                .filter(node -> isTierCandidate(node) && needsTierChange(node, resolveEffectiveTier(node, targetTier)))
-                .count();
+                .filter(node -> isTierCandidate(node) && needsTierChange(node, resolveEffectiveTier(node, targetTier))).count();
     }
 
     public void removeNode(ClientGuiCard widget) {
@@ -108,9 +101,7 @@ public class ClientGuiActions {
             removedNodes.addAll(graph.findCompoundSiblingNodes(targetNode.getCompoundGroupId()));
             CoreModelBox cFrame = graph.findCompoundFrame(targetNode.getCompoundGroupId());
             if (cFrame != null) removedFrames.add(cFrame);
-        } else {
-            removedNodes.add(targetNode);
-        }
+        } else { removedNodes.add(targetNode); }
         Set<String> targetNodeIds = new HashSet<>();
         removedNodes.forEach(n -> targetNodeIds.add(n.id));
 
@@ -125,9 +116,7 @@ public class ClientGuiActions {
         }
 
         CoreHistory.Command removeCmd = new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.name);
-        if (removedFrames.isEmpty()) {
-            screen.recordCommand(removeCmd);
-        } else {
+        if (removedFrames.isEmpty()) { screen.recordCommand(removeCmd); } else {
             screen.recordCommand(new CoreHistory.Compound(
                     List.of(removeCmd, new CoreHistory.RemoveFrames(removedFrames, "Delete compound frame")),
                     "Delete compound " + targetNode.name));
@@ -152,9 +141,7 @@ public class ClientGuiActions {
         }
         if (nodeIds.isEmpty()) {
             CoreModelBox hoveredFrame = findHoveredSharedFrame(canvasX, canvasY);
-            if (hoveredFrame != null && screen.canvasHandler.ctx.frames != null) {
-                screen.canvasHandler.ctx.frames.flipFrame(hoveredFrame, screen);
-            }
+            if (hoveredFrame != null && screen.canvasHandler.ctx.frames != null) { screen.canvasHandler.ctx.frames.flipFrame(hoveredFrame, screen); }
             return;
         }
 
@@ -172,9 +159,7 @@ public class ClientGuiActions {
 
         screen.recordCommand(new CoreHistory.FlipNodes(prevStates, newStates));
         screen.markSummaryDirty();
-        for (ClientGuiCard widget : screen.nodeWidgets) {
-            if (newStates.containsKey(widget.node.id)) widget.invalidateCache();
-        }
+        for (ClientGuiCard widget : screen.nodeWidgets) { if (newStates.containsKey(widget.node.id)) widget.invalidateCache(); }
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
         notice("message.gtcalcboard.flipped_nodes", newStates.size());
     }
@@ -206,8 +191,7 @@ public class ClientGuiActions {
         ClientTutorial.INSTANCE.onMachineSwitched(node, newWs);
 
         String machineDisplayName = newMachineDisplayName != null && !newMachineDisplayName.isBlank()
-                ? newMachineDisplayName
-                : CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs);
+                ? newMachineDisplayName : CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs);
 
         String newName = oldName;
         if (!node.hasCustomName) {
@@ -252,9 +236,7 @@ public class ClientGuiActions {
 
         screen.recordCommand(cmd);
         screen.markSummaryDirty();
-        for (ClientGuiCard widget : screen.nodeWidgets) {
-            if (widget.node.id.equals(targetNode.id)) widget.invalidateCache();
-        }
+        for (ClientGuiCard widget : screen.nodeWidgets) { if (widget.node.id.equals(targetNode.id)) widget.invalidateCache(); }
         rebindMachineConfig(targetNode);
         notice("message.gtcalcboard.recipe_switched", targetNode.name);
     }
@@ -266,9 +248,7 @@ public class ClientGuiActions {
             return;
         }
         screen.recordCommand(result.command());
-        if (isModuleSubPage()) {
-            CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.getGraph()));
-        }
+        if (isModuleSubPage()) { CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.getGraph())); }
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         if (result.leftBehind().isEmpty()) {
@@ -328,8 +308,7 @@ public class ClientGuiActions {
         CoreHistory.LayoutSnapshot layoutBefore = CoreHistory.LayoutSnapshot.capture(graph, frame);
         frame.setSharedMachineFrame(true);
         graph.addFrame(frame);
-        screen.recordCommand(new CoreHistory.RestoreLayoutOnUndo(
-                new CoreHistory.AddFrames(frame, "Create Shared Machine Frame"), layoutBefore));
+        screen.recordCommand(new CoreHistory.RestoreLayoutOnUndo(new CoreHistory.AddFrames(frame, "Create Shared Machine Frame"), layoutBefore));
         screen.clearSelection();
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -468,15 +447,11 @@ public class ClientGuiActions {
         for (CoreModelNode n : nodes) {
             if (!hasSelection || selNodes.contains(n.id)) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
         }
-        for (CoreModelBox f : frames) {
-            if (!hasSelection || selFrames.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height);
-        }
+        for (CoreModelBox f : frames) { if (!hasSelection || selFrames.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height); }
         for (CoreModelBox.Note note : notes) {
             if (!hasSelection || selNotes.contains(note.id)) grow(b, note.posX, note.posY, note.width, note.height);
         }
-        if (b[0] == Double.MAX_VALUE) {
-            for (CoreModelNode n : nodes) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
-        }
+        if (b[0] == Double.MAX_VALUE) { for (CoreModelNode n : nodes) grow(b, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight()); }
         if (b[0] == Double.MAX_VALUE) return;
         fitBounds(b, 1.5);
         notice("gui.gtcalcboard.toast.fit_view");
@@ -594,9 +569,7 @@ public class ClientGuiActions {
             }
             CoreModelTypes.Voltage effectiveTier = atLeast(targetTier, recipeTier);
 
-            if (node.isMultiblock()) {
-                provisionMultiblock(node, page, effectiveTier);
-            } else {
+            if (node.isMultiblock()) { provisionMultiblock(node, page, effectiveTier); } else {
                 CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
                 if (adapter != null) effectiveTier = adapter.sanitizeTargetTier(node, effectiveTier);
                 provisionSingleblock(node, effectiveTier);
@@ -630,11 +603,7 @@ public class ClientGuiActions {
         public Toolbar(ClientGuiScreen screen) { this.screen = screen; }
 
         public void performAutoConnect() {
-            if (Screen.hasShiftDown()) {
-                performAutoConnectWithFilter(screen, null);
-            } else {
-                screen.dialogManager.openAutoConnectDialog();
-            }
+            if (Screen.hasShiftDown()) { performAutoConnectWithFilter(screen, null); } else { screen.dialogManager.openAutoConnectDialog(); }
         }
 
         public static void performAutoConnectWithFilter(ClientGuiScreen screen, Set<ResourceLocation> allowedItemIds) {
@@ -659,9 +628,7 @@ public class ClientGuiActions {
             if (!addedEdges.isEmpty()) {
                 subCommands.add(new CoreHistory.AddNodes(Collections.emptyList(), addedEdges, label + edgeCount + " wires"));
             }
-            if (subCommands.isEmpty()) {
-                problem(noneKey);
-            } else {
+            if (subCommands.isEmpty()) { problem(noneKey); } else {
                 screen.recordCommand(subCommands.size() == 1 ? subCommands.get(0) : new CoreHistory.Compound(subCommands, label + edgeCount + " wires"));
                 notice(doneKey, String.valueOf(edgeCount));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
@@ -717,9 +684,7 @@ public class ClientGuiActions {
                 ResourceLocation oldAlt = in.id;
                 in.selectAlternative(out.id);
                 ResourceLocation newAlt = in.id;
-                if (!Objects.equals(oldAlt, newAlt)) {
-                    subCommands.add(new CoreHistory.SelectAlternative(to.id, inIdx, true, oldAlt, newAlt));
-                }
+                if (!Objects.equals(oldAlt, newAlt)) { subCommands.add(new CoreHistory.SelectAlternative(to.id, inIdx, true, oldAlt, newAlt)); }
             }
 
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(from.id, outIdx, targetNode.id, targetInIdx);
@@ -813,13 +778,9 @@ public class ClientGuiActions {
 
         /** Alt: exact, Shift: no waste, otherwise the Default Ratio Mode setting. */
         public void performAutoRatio() {
-            if (Screen.hasAltDown()) {
-                performAutoRatio(false, true);
-            } else if (Screen.hasShiftDown()) {
+            if (Screen.hasAltDown()) { performAutoRatio(false, true); } else if (Screen.hasShiftDown()) {
                 performAutoRatio(true, false);
-            } else {
-                performAutoRatio(false, CoreStorage.getInstance().isAutoRatioFractionalDefault());
-            }
+            } else { performAutoRatio(false, CoreStorage.getInstance().isAutoRatioFractionalDefault()); }
         }
 
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
@@ -857,13 +818,9 @@ public class ClientGuiActions {
             }
 
             refreshCounts();
-            if (harmonized) {
-                ClientTutorial.INSTANCE.onIntegerRatioTriggered();
-            } else if (fractional) {
+            if (harmonized) { ClientTutorial.INSTANCE.onIntegerRatioTriggered(); } else if (fractional) {
                 ClientTutorial.INSTANCE.onFractionalRatioTriggered();
-            } else {
-                ClientTutorial.INSTANCE.onAutoRatioTriggered();
-            }
+            } else { ClientTutorial.INSTANCE.onAutoRatioTriggered(); }
 
             String baseName = baseNode != null ? baseNode.name : "Graph";
             if (result != null && result.hasDivergence()) {
@@ -904,9 +861,7 @@ public class ClientGuiActions {
             for (CoreModelNode n : graph.getNodes()) {
                 oldProps.put(n.id, new Object[]{n.getTargetTier(), n.getOverclockMode(), n.getParallel(), n.getMachineCount()});
             }
-            for (CoreModelNode n : graph.getNodes()) {
-                n.setTargetTier(Provisioning.atLeast(CoreModelTypes.Voltage.MAX, n.getRecipeTier()));
-            }
+            for (CoreModelNode n : graph.getNodes()) { n.setTargetTier(Provisioning.atLeast(CoreModelTypes.Voltage.MAX, n.getRecipeTier())); }
             if (baseNode != null) graph.autoRatioFromAnchor(baseNode);
 
             List<CoreHistory.Command> subCmds = new ArrayList<>();
@@ -919,16 +874,12 @@ public class ClientGuiActions {
                 if (oldP[1] != n.getOverclockMode()) {
                     subCmds.add(CoreHistory.ModifyProperty.overclockMode(n.id, (CoreModelTypes.Overclock) oldP[1], n.getOverclockMode()));
                 }
-                if (!oldP[2].equals(n.getParallel())) {
-                    subCmds.add(CoreHistory.ModifyProperty.parallel(n.id, (Integer) oldP[2], n.getParallel()));
-                }
+                if (!oldP[2].equals(n.getParallel())) { subCmds.add(CoreHistory.ModifyProperty.parallel(n.id, (Integer) oldP[2], n.getParallel())); }
                 if (Math.abs((Double) oldP[3] - n.getMachineCount()) > 0.0001) {
                     subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, (Double) oldP[3], n.getMachineCount()));
                 }
             }
-            if (!subCmds.isEmpty()) {
-                screen.recordCommand(new CoreHistory.Compound(subCmds, "Max Flow Optimization"));
-            }
+            if (!subCmds.isEmpty()) { screen.recordCommand(new CoreHistory.Compound(subCmds, "Max Flow Optimization")); }
             refreshCounts();
             notice("message.gtcalcboard.max_flow_optimized", "MAX");
             playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
@@ -947,8 +898,7 @@ public class ClientGuiActions {
             List<CoreModelGraph.ConnectionEdge> origEdges = new ArrayList<>(graph.getConnections());
             String defaultModuleName = Component.translatable("gui.gtcalcboard.default_compound_name").getString();
             CoreModelNode moduleNode = hasSpecificSelection
-                    ? graph.groupIntoModule(selectedIds, defaultModuleName)
-                    : graph.groupIntoModule(defaultModuleName);
+                    ? graph.groupIntoModule(selectedIds, defaultModuleName) : graph.groupIntoModule(defaultModuleName);
             if (moduleNode != null) recordModuleGrouping(screen, graph, origNodes, origEdges, moduleNode, screen::rebuildWidgets);
         }
     }

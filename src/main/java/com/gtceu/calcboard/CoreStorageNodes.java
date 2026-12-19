@@ -67,9 +67,7 @@ public final class CoreStorageNodes {
         double baseEUt = tag.getDouble("baseEUt");
         CoreModelTypes.Voltage recipeTier = null;
         if (tag.contains("recipeTier")) {
-            try {
-                recipeTier = CoreModelTypes.Voltage.valueOf(tag.getString("recipeTier"));
-            } catch (Throwable ignored) {}
+            try { recipeTier = CoreModelTypes.Voltage.valueOf(tag.getString("recipeTier")); } catch (Throwable ignored) {}
         }
         if (recipeTier == null) recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) baseEUt);
 
@@ -96,26 +94,18 @@ public final class CoreStorageNodes {
         readStacks(tag, "inputs", node.inputs);
         readStacks(tag, "outputs", node.outputs);
         if (tag.contains("steamMode")) {
-            try {
-                node.setSteamMode(CoreModelTypes.SteamMode.valueOf(tag.getString("steamMode")));
-            } catch (Throwable ignored) {}
+            try { node.setSteamMode(CoreModelTypes.SteamMode.valueOf(tag.getString("steamMode"))); } catch (Throwable ignored) {}
         }
 
         if (node.isJunction()) {
             CoreModelRecipe.Stack bound = node.asJunction() != null ? node.asJunction().boundIngredient : null;
-            if (bound != null) {
-                CoreModelNodeLogic.Junction.bindRerouteIngredient(node, bound);
-            } else if (!node.inputs.isEmpty()) {
+            if (bound != null) { CoreModelNodeLogic.Junction.bindRerouteIngredient(node, bound); } else if (!node.inputs.isEmpty()) {
                 node.bindRerouteIngredient(node.inputs.get(0));
-            } else if (!node.outputs.isEmpty()) {
-                node.bindRerouteIngredient(node.outputs.get(0));
-            }
+            } else if (!node.outputs.isEmpty()) { node.bindRerouteIngredient(node.outputs.get(0)); }
         } else {
             if (tag.contains("baseSpec", Tag.TAG_COMPOUND)) {
                 node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec")));
-            } else {
-                reconstructLegacyBaseSpec(node);
-            }
+            } else { reconstructLegacyBaseSpec(node); }
             node.syncProjectedPorts();
         }
         for (int idx : tag.getIntArray("hiddenInputs")) node.hideInputPort(idx);
@@ -129,16 +119,12 @@ public final class CoreStorageNodes {
         // Modules used to have pin cards on their page; their slots are worked out now, so old pins are dropped.
         if (tag.contains("pinType") || "BOUNDARY_PIN".equals(tag.getString("roleType"))) return null;
         if (tag.contains("roleType")) {
-            try {
-                type = CoreModelRoles.Type.valueOf(tag.getString("roleType"));
-            } catch (Throwable ignored) {}
+            try { type = CoreModelRoles.Type.valueOf(tag.getString("roleType")); } catch (Throwable ignored) {}
         }
         CompoundTag roleData = type != null && tag.contains("roleData", Tag.TAG_COMPOUND) ? tag.getCompound("roleData") : null;
         if (type == null) {
             // Saves from before roles mark the node kind with flags.
-            if (tag.getBoolean("isReroute")) {
-                type = CoreModelRoles.Type.JUNCTION;
-            } else if (tag.getBoolean("isModule")) {
+            if (tag.getBoolean("isReroute")) { type = CoreModelRoles.Type.JUNCTION; } else if (tag.getBoolean("isModule")) {
                 type = CoreModelRoles.Type.MODULE;
             } else {
                 CoreModelNode node = new CoreModelNode(id, name, baseDuration, baseEUt, recipeTier);
@@ -191,8 +177,7 @@ public final class CoreStorageNodes {
         CoreMods.PortProjection provider = CoreMods.findExtension(node, CoreMods.PortProjection.class).orElse(null);
         if (provider == null) provider = CoreMods.getAdapterForNode(node);
         List<CoreModelRecipe.Stack> coreInputs = provider != null
-                ? provider.sanitizeLegacyCoreInputs(node, node.inputs)
-                : new ArrayList<>(node.inputs);
+                ? provider.sanitizeLegacyCoreInputs(node, node.inputs) : new ArrayList<>(node.inputs);
         List<CoreModelRecipe.Stack> coreOutputs = new ArrayList<>();
         for (CoreModelRecipe.Stack out : node.outputs) coreOutputs.add(out.copy());
         node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.id, node.getRecipeCategoryId(),
@@ -226,9 +211,7 @@ public final class CoreStorageNodes {
 
         public boolean hasContent() {
             if (clipboardData == null) return false;
-            for (String key : List.of("nodes", "notes", "frames")) {
-                if (!clipboardData.getList(key, Tag.TAG_COMPOUND).isEmpty()) return true;
-            }
+            for (String key : List.of("nodes", "notes", "frames")) { if (!clipboardData.getList(key, Tag.TAG_COMPOUND).isEmpty()) return true; }
             return false;
         }
 

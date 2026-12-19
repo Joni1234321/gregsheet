@@ -37,25 +37,19 @@ public final class Viewer {
     }
 
     private static void load(List<Adapter> list, String className) {
-        try {
-            list.add((Adapter) Class.forName(className).getConstructor().newInstance());
-        } catch (Throwable t) {
+        try { list.add((Adapter) Class.forName(className).getConstructor().newInstance()); } catch (Throwable t) {
             CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to instantiate {}: {}", className, t.getMessage());
         }
     }
 
     public static Adapter getActiveAdapter() {
-        for (Adapter adapter : adapters()) {
-            if (adapter.isAvailable()) return adapter;
-        }
+        for (Adapter adapter : adapters()) { if (adapter.isAvailable()) return adapter; }
         return FALLBACK_ADAPTER;
     }
 
     public static boolean isAnySearchFocused() {
         for (Adapter adapter : adapters()) {
-            try {
-                if (adapter.isAvailable() && adapter.isSearchFieldFocused()) return true;
-            } catch (Throwable ignored) {}
+            try { if (adapter.isAvailable() && adapter.isSearchFieldFocused()) return true; } catch (Throwable ignored) {}
         }
         return false;
     }
@@ -187,77 +181,57 @@ public final class Viewer {
 
     public static class Vanilla implements Adapter {
 
-        @Override
-        public String getViewerId() { return "vanilla"; }
+        @Override public String getViewerId() { return "vanilla"; }
 
-        @Override
-        public boolean isAvailable() { return true; }
+        @Override public boolean isAvailable() { return true; }
 
-        @Override
-        public boolean isRecipeBakingComplete() {
+        @Override public boolean isRecipeBakingComplete() {
             Minecraft mc = Minecraft.getInstance();
             return mc != null && mc.level != null;
         }
 
-        @Override
-        public void runWhenReady(Runnable callback) { if (callback != null) callback.run(); }
+        @Override public void runWhenReady(Runnable callback) { if (callback != null) callback.run(); }
 
-        @Override
-        public CoreModelRecipe.Fingerprint computeFingerprint() {
+        @Override public CoreModelRecipe.Fingerprint computeFingerprint() {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null || mc.level == null) return CoreModelRecipe.Fingerprint.EMPTY;
             try {
                 var recipes = mc.level.getRecipeManager().getRecipes();
                 long hash = 1125899906842597L;
-                for (var r : recipes) {
-                    if (r != null && r.getId() != null) hash = hash * 31L + r.getId().hashCode();
-                }
+                for (var r : recipes) { if (r != null && r.getId() != null) hash = hash * 31L + r.getId().hashCode(); }
                 return new CoreModelRecipe.Fingerprint(getViewerId(), recipes.size(), hash);
-            } catch (Throwable t) {
-                return CoreModelRecipe.Fingerprint.EMPTY;
-            }
+            } catch (Throwable t) { return CoreModelRecipe.Fingerprint.EMPTY; }
         }
 
-        @Override
-        public List<CoreModelRecipe.Searchable> collectSearchableRecipes() { return Collections.emptyList(); }
+        @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() { return Collections.emptyList(); }
 
-        @Override
-        public CoreModelNode convertToNode(Object viewerRecipe) {
+        @Override public CoreModelNode convertToNode(Object viewerRecipe) {
             if (!(viewerRecipe instanceof CoreModelNode rn)) return null;
             CoreModelNode copy = rn.copy();
             CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(copy);
             return copy;
         }
 
-        @Override
-        public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return false; }
+        @Override public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return false; }
 
-        @Override
-        public boolean displayUses(CoreModelRecipe.Stack ingredient) { return false; }
+        @Override public boolean displayUses(CoreModelRecipe.Stack ingredient) { return false; }
 
-        @Override
-        public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.emptySet(); }
+        @Override public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.emptySet(); }
 
-        @Override
-        public boolean isFavorite(Object viewerRecipe) { return false; }
+        @Override public boolean isFavorite(Object viewerRecipe) { return false; }
 
-        @Override
-        public void toggleFavorite(Object viewerRecipe) {}
+        @Override public void toggleFavorite(Object viewerRecipe) {}
 
-        @Override
-        public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) { return false; }
+        @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) { return false; }
 
         @Override
         public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
             return viewerRecipe instanceof CoreModelNode rn
-                    ? renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName)
-                    : 58;
+                    ? renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58;
         }
 
-        @Override
-        public boolean isBoMGoalRegistrationSupported() { return false; }
+        @Override public boolean isBoMGoalRegistrationSupported() { return false; }
 
-        @Override
-        public void registerBoMGoal(CoreCatalogParts.Summary summary) {}
+        @Override public void registerBoMGoal(CoreCatalogParts.Summary summary) {}
     }
 }

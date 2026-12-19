@@ -172,15 +172,9 @@ public class ClientSearchFilter {
     /** All, None or Defaults; while searching, All and None only touch the categories shown. */
     private void applyPreset(int i) {
         Config config = Config.getInstance();
-        if (i == 2) {
-            config.resetDefaults();
-        } else if (!searchBox.getValue().trim().isEmpty()) {
+        if (i == 2) { config.resetDefaults(); } else if (!searchBox.getValue().trim().isEmpty()) {
             filteredCategories.forEach(c -> config.setCategoryExcluded(c.id(), i == 1));
-        } else if (i == 0) {
-            config.selectAll();
-        } else {
-            config.deselectAll(allCategories.stream().map(CategoryEntry::id).toList());
-        }
+        } else if (i == 0) { config.selectAll(); } else { config.deselectAll(allCategories.stream().map(CategoryEntry::id).toList()); }
         changed();
     }
 
@@ -251,9 +245,7 @@ public class ClientSearchFilter {
 
         private void changed() {
             for (Runnable listener : changeListeners) {
-                try {
-                    listener.run();
-                } catch (Throwable ignored) {}
+                try { listener.run(); } catch (Throwable ignored) {}
             }
             save();
         }
@@ -275,13 +267,9 @@ public class ClientSearchFilter {
         void setCategoryExcluded(String categoryId, boolean excluded) {
             if (categoryId == null || categoryId.isEmpty()) return;
             String lower = categoryId.toLowerCase(Locale.ROOT);
-            if (excluded) {
-                exclude(lower);
-            } else {
+            if (excluded) { exclude(lower); } else {
                 excludedCategories.remove(lower);
-                if (lower.contains(":")) {
-                    excludedCategories.remove(lower.substring(lower.indexOf(':') + 1));
-                } else {
+                if (lower.contains(":")) { excludedCategories.remove(lower.substring(lower.indexOf(':') + 1)); } else {
                     excludedCategories.removeIf(s -> s.endsWith(":" + lower));
                 }
             }
@@ -309,9 +297,7 @@ public class ClientSearchFilter {
         }
 
         void deselectAll(Collection<String> categories) {
-            for (String cat : categories) {
-                if (cat != null) exclude(cat.toLowerCase(Locale.ROOT));
-            }
+            for (String cat : categories) { if (cat != null) exclude(cat.toLowerCase(Locale.ROOT)); }
             changed();
         }
 
@@ -348,13 +334,9 @@ public class ClientSearchFilter {
                 }
                 if (loaded != null) {
                     excludedCategories.clear();
-                    for (String s : loaded) {
-                        if (s != null) excludedCategories.add(s.toLowerCase(Locale.ROOT));
-                    }
+                    for (String s : loaded) { if (s != null) excludedCategories.add(s.toLowerCase(Locale.ROOT)); }
                 }
-            } catch (Throwable t) {
-                t.printStackTrace();
-            }
+            } catch (Throwable t) { t.printStackTrace(); }
         }
 
         private void save() {
@@ -367,9 +349,7 @@ public class ClientSearchFilter {
                     data.includeUnsupported = includeUnsupported;
                     GSON.toJson(data, writer);
                 }
-            } catch (Throwable t) {
-                t.printStackTrace();
-            }
+            } catch (Throwable t) { t.printStackTrace(); }
         }
     }
 }

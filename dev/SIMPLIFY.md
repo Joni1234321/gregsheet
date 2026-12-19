@@ -31,6 +31,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Seven more small files folded in | 113 files to 106: `CoreSolverBatch`, `CompatCreateGui`, `CompatDiesel`, both recipe-viewer converters and `CoreCatalogCrawler` are nested classes now, and `CoreHistoryCommands` is part of `CoreHistory` (new names in `dev/RENAMES.md`). `Viewer` stays: its only possible home is an EMI file. |
 
+| Packed formatting | Blocks with one statement on one line with their braces, `@Override` on the method's line, and wrapped statements joined when the whole statement fits in 150 characters (script, no code changed). Code lines after this: 52593 |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

@@ -45,31 +45,19 @@ public final class CoreSolverWorkspace {
         public double getDemandRate(String nodeId) { return demandRates.getOrDefault(nodeId, 0.0); }
     }
 
-    public record SourceJunctionMetrics(
-            double totalProduction,
-            double localDemand,
-            double remoteExport,
-            double totalUsage,
-            double availableSurplus
-    ) {
+    public record SourceJunctionMetrics(double totalProduction, double localDemand, double remoteExport, double totalUsage, double availableSurplus) {
         public static final SourceJunctionMetrics EMPTY = new SourceJunctionMetrics(0.0, 0.0, 0.0, 0.0, 0.0);
     }
 
     public static SourceJunctionMetrics calculateSourceJunctionMetrics(CoreStoragePages.Page srcPage, CoreModelNode srcNode) {
-        if (srcPage == null || srcNode == null || srcPage.graph == null) {
-            return SourceJunctionMetrics.EMPTY;
-        }
+        if (srcPage == null || srcNode == null || srcPage.graph == null) { return SourceJunctionMetrics.EMPTY; }
         CoreModelGraph graph = srcPage.graph;
         double totalProduction = calculateJunctionProduction(srcNode, graph);
         double localDemand = CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, srcNode, 0, null, true);
-        if (srcNode.isFixedDrain()) {
-            localDemand += srcNode.getExternalDrainRate();
-        }
+        if (srcNode.isFixedDrain()) { localDemand += srcNode.getExternalDrainRate(); }
         double remoteExport = srcNode.getAllocatedExportRate();
         double totalUsage = localDemand + remoteExport;
-        double availableSurplus = Double.isInfinite(totalProduction)
-                ? Double.POSITIVE_INFINITY
-                : Math.max(0.0, totalProduction - totalUsage);
+        double availableSurplus = Double.isInfinite(totalProduction) ? Double.POSITIVE_INFINITY : Math.max(0.0, totalProduction - totalUsage);
         return new SourceJunctionMetrics(totalProduction, localDemand, remoteExport, totalUsage, availableSurplus);
     }
 
@@ -78,16 +66,12 @@ public final class CoreSolverWorkspace {
         if (node.isInfiniteSupply()) return Double.POSITIVE_INFINITY;
         if (node.isExternalSupply()) return node.getExternalSupplyRate();
         if (graph == null) return 0.0;
-        return hasIncomingConnection(graph, node.id)
-                ? CoreSolverEta.calculateNetInflowRate(graph, node, 0)
-                : 0.0;
+        return hasIncomingConnection(graph, node.id) ? CoreSolverEta.calculateNetInflowRate(graph, node, 0) : 0.0;
     }
 
     private static boolean hasIncomingConnection(CoreModelGraph graph, String nodeId) {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == 0) {
-                return true;
-            }
+            if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == 0) { return true; }
         }
         return false;
     }
@@ -103,14 +87,10 @@ public final class CoreSolverWorkspace {
     }
 
     public static List<InterPageLink> getLinksForSource(String srcPageId, String srcNodeId) {
-        if (srcPageId == null || srcNodeId == null || lastLinks.isEmpty()) {
-            return Collections.emptyList();
-        }
+        if (srcPageId == null || srcNodeId == null || lastLinks.isEmpty()) { return Collections.emptyList(); }
         List<InterPageLink> matched = new ArrayList<>();
         for (InterPageLink link : lastLinks) {
-            if (srcPageId.equals(link.sourcePageId()) && srcNodeId.equals(link.sourceNodeId())) {
-                matched.add(link);
-            }
+            if (srcPageId.equals(link.sourcePageId()) && srcNodeId.equals(link.sourceNodeId())) { matched.add(link); }
         }
         return matched;
     }
@@ -145,16 +125,12 @@ public final class CoreSolverWorkspace {
     public static String findPageIdForGraph(CoreModelGraph graph) {
         if (graph == null) return null;
         for (Map.Entry<String, CoreStoragePages.Page> entry : lastPageMap.entrySet()) {
-            if (entry.getValue() != null && entry.getValue().graph == graph) {
-                return entry.getKey();
-            }
+            if (entry.getValue() != null && entry.getValue().graph == graph) { return entry.getKey(); }
         }
         CoreStorage bm = CoreStorage.getInstance();
         if (bm != null) {
             for (CoreStoragePages.Page p : bm.pageManager.getPages()) {
-                if (p != null && p.graph == graph) {
-                    return p.id;
-                }
+                if (p != null && p.graph == graph) { return p.id; }
             }
         }
         return null;
@@ -171,9 +147,7 @@ public final class CoreSolverWorkspace {
 
         Map<String, CoreStoragePages.Page> pageMap = new LinkedHashMap<>();
         for (CoreStoragePages.Page page : pages) {
-            if (page != null && page.id != null) {
-                pageMap.put(page.id, page);
-            }
+            if (page != null && page.id != null) { pageMap.put(page.id, page); }
         }
         lastPageMap = Collections.unmodifiableMap(pageMap);
 
@@ -184,9 +158,7 @@ public final class CoreSolverWorkspace {
 
         if (links.isEmpty() && brokenLinkNodeIds.isEmpty()) {
             if (!lastResult.allocatedRates().isEmpty() || !lastResult.demandRates().isEmpty()) {
-                for (CoreStoragePages.Page page : pageMap.values()) {
-                    resetPageRerouteRates(page);
-                }
+                for (CoreStoragePages.Page page : pageMap.values()) { resetPageRerouteRates(page); }
             }
             lastResult = WorkspaceFlowResult.EMPTY;
             return lastResult;
@@ -206,9 +178,7 @@ public final class CoreSolverWorkspace {
 
         for (String pid : involvedPages) {
             CoreStoragePages.Page page = pageMap.get(pid);
-            if (page != null) {
-                resetPageRerouteRates(page);
-            }
+            if (page != null) { resetPageRerouteRates(page); }
         }
 
         Map<String, Double> allocatedRates = new LinkedHashMap<>();
@@ -254,9 +224,7 @@ public final class CoreSolverWorkspace {
             Set<String> brokenLinkPageIds
     ) {
         List<InterPageLink> links = new ArrayList<>();
-        for (CoreStoragePages.Page page : pageMap.values()) {
-            collectPageInterLinks(page, pageMap, brokenLinkNodeIds, brokenLinkPageIds, links);
-        }
+        for (CoreStoragePages.Page page : pageMap.values()) { collectPageInterLinks(page, pageMap, brokenLinkNodeIds, brokenLinkPageIds, links); }
         return links;
     }
 
@@ -293,9 +261,7 @@ public final class CoreSolverWorkspace {
             CoreModelNode consumer = findConsumerNode(targetPage, page.id, node.id);
             String targetNodeId = consumer != null ? consumer.id : "";
             int pri = target.priority();
-            if (consumer != null && targetPage.graph != null) {
-                pri = Math.max(pri, getOutgoingMaxPriority(targetPage.graph, consumer));
-            }
+            if (consumer != null && targetPage.graph != null) { pri = Math.max(pri, getOutgoingMaxPriority(targetPage.graph, consumer)); }
             links.add(new InterPageLink(page.id, node.id, target.targetPageId(), targetNodeId, pri, target.fixedLimit()));
         }
     }
@@ -325,8 +291,7 @@ public final class CoreSolverWorkspace {
             brokenLinkPageIds.add(page.id);
             return;
         }
-        boolean hasExplicitExport = srcNode.getExportTargets().stream()
-                .anyMatch(exp -> exp.targetPageId().equals(page.id));
+        boolean hasExplicitExport = srcNode.getExportTargets().stream().anyMatch(exp -> exp.targetPageId().equals(page.id));
         if (!hasExplicitExport) {
             int derivedPriority = getOutgoingMaxPriority(page.graph, node);
             links.add(new InterPageLink(srcPageId, srcNodeId, page.id, node.id, derivedPriority, 0.0));
@@ -335,9 +300,7 @@ public final class CoreSolverWorkspace {
 
     private static Map<String, Set<String>> buildAdjacencyMap(Set<String> allPageIds, List<InterPageLink> links) {
         Map<String, Set<String>> adj = new LinkedHashMap<>();
-        for (String pageId : allPageIds) {
-            adj.put(pageId, new LinkedHashSet<>());
-        }
+        for (String pageId : allPageIds) { adj.put(pageId, new LinkedHashSet<>()); }
         for (InterPageLink link : links) {
             if (adj.containsKey(link.sourcePageId()) && adj.containsKey(link.targetPageId())) {
                 adj.get(link.sourcePageId()).add(link.targetPageId());
@@ -357,9 +320,7 @@ public final class CoreSolverWorkspace {
         int[] indexCounter = new int[]{0};
 
         for (String node : adj.keySet()) {
-            if (!indices.containsKey(node)) {
-                tarjanStrongConnect(node, adj, indices, lowlinks, stack, onStack, sccs, indexCounter);
-            }
+            if (!indices.containsKey(node)) { tarjanStrongConnect(node, adj, indices, lowlinks, stack, onStack, sccs, indexCounter); }
         }
 
         Set<String> circularPageIds = new HashSet<>();
@@ -383,24 +344,16 @@ public final class CoreSolverWorkspace {
         return false;
     }
 
-    private static void collectCircularNodesFromLinks(
-            List<String> scc,
-            List<InterPageLink> links,
-            Set<String> circularNodeIds
-    ) {
+    private static void collectCircularNodesFromLinks(List<String> scc, List<InterPageLink> links, Set<String> circularNodeIds) {
         for (InterPageLink link : links) {
-            if (!scc.contains(link.sourcePageId()) || !scc.contains(link.targetPageId())) {
-                continue;
-            }
+            if (!scc.contains(link.sourcePageId()) || !scc.contains(link.targetPageId())) { continue; }
             addNodeIdIfPresent(circularNodeIds, link.sourceNodeId());
             addNodeIdIfPresent(circularNodeIds, link.targetNodeId());
         }
     }
 
     private static void addNodeIdIfPresent(Set<String> set, String nodeId) {
-        if (nodeId != null && !nodeId.isBlank()) {
-            set.add(nodeId);
-        }
+        if (nodeId != null && !nodeId.isBlank()) { set.add(nodeId); }
     }
 
     private static void tarjanStrongConnect(
@@ -423,9 +376,7 @@ public final class CoreSolverWorkspace {
             if (!indices.containsKey(v)) {
                 tarjanStrongConnect(v, adj, indices, lowlinks, stack, onStack, sccs, indexCounter);
                 lowlinks.put(u, Math.min(lowlinks.get(u), lowlinks.get(v)));
-            } else if (onStack.contains(v)) {
-                lowlinks.put(u, Math.min(lowlinks.get(u), indices.get(v)));
-            }
+            } else if (onStack.contains(v)) { lowlinks.put(u, Math.min(lowlinks.get(u), indices.get(v))); }
         }
 
         if (lowlinks.get(u).equals(indices.get(u))) {
@@ -440,31 +391,21 @@ public final class CoreSolverWorkspace {
         }
     }
 
-    private static List<String> computeTopologicalOrder(
-            Set<String> allPages,
-            Map<String, Set<String>> adj,
-            Set<String> circularPages
-    ) {
+    private static List<String> computeTopologicalOrder(Set<String> allPages, Map<String, Set<String>> adj, Set<String> circularPages) {
         Map<String, Integer> inDegrees = new LinkedHashMap<>();
-        for (String p : allPages) {
-            inDegrees.put(p, 0);
-        }
+        for (String p : allPages) { inDegrees.put(p, 0); }
 
         for (Map.Entry<String, Set<String>> entry : adj.entrySet()) {
             String u = entry.getKey();
             for (String v : entry.getValue()) {
-                if (circularPages.contains(u) && circularPages.contains(v)) {
-                    continue;
-                }
+                if (circularPages.contains(u) && circularPages.contains(v)) { continue; }
                 inDegrees.put(v, inDegrees.getOrDefault(v, 0) + 1);
             }
         }
 
         Queue<String> queue = new ArrayDeque<>();
         for (Map.Entry<String, Integer> entry : inDegrees.entrySet()) {
-            if (entry.getValue() == 0) {
-                queue.add(entry.getKey());
-            }
+            if (entry.getValue() == 0) { queue.add(entry.getKey()); }
         }
 
         List<String> order = new ArrayList<>();
@@ -473,21 +414,15 @@ public final class CoreSolverWorkspace {
             order.add(u);
 
             for (String v : adj.getOrDefault(u, Collections.emptySet())) {
-                if (circularPages.contains(u) && circularPages.contains(v)) {
-                    continue;
-                }
+                if (circularPages.contains(u) && circularPages.contains(v)) { continue; }
                 int nextDeg = inDegrees.get(v) - 1;
                 inDegrees.put(v, nextDeg);
-                if (nextDeg == 0) {
-                    queue.add(v);
-                }
+                if (nextDeg == 0) { queue.add(v); }
             }
         }
 
         for (String p : allPages) {
-            if (!order.contains(p)) {
-                order.add(p);
-            }
+            if (!order.contains(p)) { order.add(p); }
         }
 
         return order;
@@ -517,9 +452,7 @@ public final class CoreSolverWorkspace {
 
         for (String pageId : involvedPages) {
             CoreStoragePages.Page page = pageMap.get(pageId);
-            if (page != null && page.graph != null) {
-                page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph));
-            }
+            if (page != null && page.graph != null) { page.graph.setCachedSummary(CoreSolverSummary.computeSummary(page.graph)); }
         }
     }
 
@@ -570,9 +503,7 @@ public final class CoreSolverWorkspace {
         applyAllocations(pageId, allocations, targetConsumerMap, targetDemands, circularPages, allocatedRates, starvedNodeIds);
 
         double totalExport = 0.0;
-        for (double val : allocations.values()) {
-            totalExport += val;
-        }
+        for (double val : allocations.values()) { totalExport += val; }
         node.asJunction().setAllocatedExportRate(totalExport);
     }
 
@@ -601,9 +532,7 @@ public final class CoreSolverWorkspace {
             }
             if (circularPages.contains(pageId) && circularPages.contains(target.targetPageId())) {
                 targetDemands.put(effectiveTarget, 0.0);
-                if (consumer != null) {
-                    consumer.asJunction().setAllocatedInputRate(0.0);
-                }
+                if (consumer != null) { consumer.asJunction().setAllocatedInputRate(0.0); }
                 continue;
             }
             if (consumer == null) {
@@ -617,13 +546,9 @@ public final class CoreSolverWorkspace {
     }
 
     private static CoreModelTypes.Ports.CrossPageTarget resolveEffectiveTarget(CoreModelTypes.Ports.CrossPageTarget target, CoreModelNode consumer, CoreStoragePages.Page dstPage) {
-        if (consumer == null || dstPage == null || dstPage.graph == null) {
-            return target;
-        }
+        if (consumer == null || dstPage == null || dstPage.graph == null) { return target; }
         int consumerPri = getOutgoingMaxPriority(dstPage.graph, consumer);
-        if (consumerPri <= target.priority()) {
-            return target;
-        }
+        if (consumerPri <= target.priority()) { return target; }
         return new CoreModelTypes.Ports.CrossPageTarget(target.targetPageId(), consumerPri, target.fixedLimit());
     }
 
@@ -637,26 +562,16 @@ public final class CoreSolverWorkspace {
             Map<String, Double> demandRates
     ) {
         for (InterPageLink link : links) {
-            if (!link.sourcePageId().equals(pageId) || !node.id.equals(link.sourceNodeId())) {
-                continue;
-            }
+            if (!link.sourcePageId().equals(pageId) || !node.id.equals(link.sourceNodeId())) { continue; }
             CoreStoragePages.Page dstPage = pageMap.get(link.targetPageId());
-            if (dstPage == null) {
-                continue;
-            }
+            if (dstPage == null) { continue; }
             CoreModelNode consumer = resolveLinkConsumer(link, dstPage, pageId, node.id);
-            if (consumer == null) {
-                continue;
-            }
+            if (consumer == null) { continue; }
 
             int pri = link.priority();
-            if (dstPage.graph != null) {
-                pri = Math.max(pri, getOutgoingMaxPriority(dstPage.graph, consumer));
-            }
+            if (dstPage.graph != null) { pri = Math.max(pri, getOutgoingMaxPriority(dstPage.graph, consumer)); }
             CoreModelTypes.Ports.CrossPageTarget implicitTarget = new CoreModelTypes.Ports.CrossPageTarget(link.targetPageId(), pri, link.fixedLimit());
-            if (targetDemands.containsKey(implicitTarget)) {
-                continue;
-            }
+            if (targetDemands.containsKey(implicitTarget)) { continue; }
             targetConsumerMap.put(implicitTarget, consumer);
             syncLinkedJunctionIngredient(node, consumer);
             double demand = calculateConsumerDemand(dstPage.graph, consumer);
@@ -687,28 +602,20 @@ public final class CoreSolverWorkspace {
             double alloc = circularPages.contains(pageId) && circularPages.contains(target.targetPageId()) ? 0.0 : entry.getValue();
 
             CoreModelNode consumer = targetConsumerMap.get(target);
-            if (consumer == null) {
-                continue;
-            }
+            if (consumer == null) { continue; }
             consumer.asJunction().setAllocatedInputRate(alloc);
             allocatedRates.put(consumer.id, alloc);
 
             double demand = targetDemands.getOrDefault(target, 0.0);
-            if (demand > 0.0001 && alloc < demand - 0.001) {
-                starvedNodeIds.add(consumer.id);
-            }
+            if (demand > 0.0001 && alloc < demand - 0.001) { starvedNodeIds.add(consumer.id); }
         }
     }
 
     private static double calculateConsumerDemand(CoreModelGraph graph, CoreModelNode consumerNode) {
         if (graph == null || consumerNode == null) return 0.0;
         double downstreamDemand = CoreSolverEdges.getConnectedConsumerDemand(graph, consumerNode, 0);
-        if (downstreamDemand > 0.0001) {
-            return downstreamDemand;
-        }
-        if (isUnconstrainedRelayConsumer(graph, consumerNode, new HashSet<>())) {
-            return Double.MAX_VALUE;
-        }
+        if (downstreamDemand > 0.0001) { return downstreamDemand; }
+        if (isUnconstrainedRelayConsumer(graph, consumerNode, new HashSet<>())) { return Double.MAX_VALUE; }
         return 0.0;
     }
 
@@ -718,18 +625,12 @@ public final class CoreSolverWorkspace {
 
         List<CoreModelGraph.ConnectionEdge> outEdges = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(node.id) && edge.outputIndex() == 0) {
-                outEdges.add(edge);
-            }
+            if (edge.fromNodeId().equals(node.id) && edge.outputIndex() == 0) { outEdges.add(edge); }
         }
-        if (outEdges.isEmpty()) {
-            return true;
-        }
+        if (outEdges.isEmpty()) { return true; }
         for (CoreModelGraph.ConnectionEdge edge : outEdges) {
             CoreModelNode next = graph.findNodeById(edge.toNodeId());
-            if (next != null && next.isJunction() && isUnconstrainedRelayConsumer(graph, next, visited)) {
-                return true;
-            }
+            if (next != null && next.isJunction() && isUnconstrainedRelayConsumer(graph, next, visited)) { return true; }
         }
         return false;
     }
@@ -749,12 +650,8 @@ public final class CoreSolverWorkspace {
     private enum MatchResult { NONE, EXACT, FALLBACK }
 
     private static boolean isCandidateLinkedJunction(CoreModelNode n, String srcPageId) {
-        if (n == null || !n.isJunction() || n.getSupplyMode() != CoreModelTypes.Supply.LINKED_JUNCTION) {
-            return false;
-        }
-        if (srcPageId == null || srcPageId.isBlank()) {
-            return true;
-        }
+        if (n == null || !n.isJunction() || n.getSupplyMode() != CoreModelTypes.Supply.LINKED_JUNCTION) { return false; }
+        if (srcPageId == null || srcPageId.isBlank()) { return true; }
         return srcPageId.equals(n.getLinkedSourcePageId());
     }
 
@@ -768,29 +665,21 @@ public final class CoreSolverWorkspace {
 
     private static void resetPageRerouteRates(CoreStoragePages.Page page) {
         if (page == null || page.graph == null) return;
-        for (CoreModelNode node : page.graph.getNodes()) {
-            resetNodeRates(node);
-        }
+        for (CoreModelNode node : page.graph.getNodes()) { resetNodeRates(node); }
     }
 
     private static void resetNodeRates(CoreModelNode node) {
         if (node == null || !node.isJunction()) return;
-        if (node.getSupplyMode() == CoreModelTypes.Supply.LINKED_JUNCTION) {
-            node.asJunction().setAllocatedInputRate(0.0);
-        }
+        if (node.getSupplyMode() == CoreModelTypes.Supply.LINKED_JUNCTION) { node.asJunction().setAllocatedInputRate(0.0); }
         node.asJunction().setAllocatedExportRate(0.0);
     }
 
     private static void syncLinkedJunctionIngredient(CoreModelNode sourceNode, CoreModelNode consumerNode) {
-        if (sourceNode == null || consumerNode == null || !consumerNode.isLinkedJunction()) {
-            return;
-        }
+        if (sourceNode == null || consumerNode == null || !consumerNode.isLinkedJunction()) { return; }
         CoreModelRecipe.Stack srcIng = sourceNode.getRerouteIngredient();
         if (srcIng != null) {
             CoreModelRecipe.Stack curIng = consumerNode.getRerouteIngredient();
-            if (curIng == null || !curIng.equals(srcIng)) {
-                consumerNode.bindRerouteIngredient(srcIng.copy());
-            }
+            if (curIng == null || !curIng.equals(srcIng)) { consumerNode.bindRerouteIngredient(srcIng.copy()); }
         }
     }
 }

@@ -111,9 +111,7 @@ public class ClientDialog {
     /** Adds dialogs that opened themselves, and returns the top one. */
     private Modal syncActiveModals() {
         prune();
-        for (Modal modal : allModals) {
-            if (modal.isVisible() && !active.contains(modal)) push(modal);
-        }
+        for (Modal modal : allModals) { if (modal.isVisible() && !active.contains(modal)) push(modal); }
         return active.peekFirst();
     }
 
@@ -152,9 +150,7 @@ public class ClientDialog {
     public boolean handleMouseClicked(double mouseX, double mouseY, int button, int width, int height) {
         Modal top = syncActiveModals();
         if (top == null) return false;
-        if (!top.mouseClicked(mouseX, mouseY, button, width, height) && top.closesOnOutsideClick()) {
-            active.pop().close();
-        }
+        if (!top.mouseClicked(mouseX, mouseY, button, width, height) && top.closesOnOutsideClick()) { active.pop().close(); }
         return true;
     }
 
@@ -190,9 +186,7 @@ public class ClientDialog {
 
     public void closeAllDialogs() {
         while (!active.isEmpty()) active.pop().close();
-        for (Modal modal : allModals) {
-            if (modal.isVisible()) modal.close();
-        }
+        for (Modal modal : allModals) { if (modal.isVisible()) modal.close(); }
     }
 
     public void destroy() {
@@ -584,9 +578,7 @@ public class ClientDialog {
     }
 
     @FunctionalInterface
-    interface RowDrawer<T> {
-        void draw(T item, int index, int x, int y, int w);
-    }
+    interface RowDrawer<T> { void draw(T item, int index, int x, int y, int w); }
 
     /** Where a {@link Kit#list} is and how far it is scrolled, in pixels. */
     static final class Scroll {
@@ -645,14 +637,12 @@ public class ClientDialog {
 
         @Override public boolean isVisible() { return visible; }
 
-        @Override
-        public void close() {
+        @Override public void close() {
             visible = false;
             menu.open = false;
         }
 
-        @Override
-        public void renderModal(ModalContext context) {
+        @Override public void renderModal(ModalContext context) {
             if (!visible) return;
             boolean busy = menu.open;
             draw(kit.begin(context.graphics(), busy ? OFF_SCREEN : context.mouseX(), busy ? OFF_SCREEN : context.mouseY()), x(), y());
@@ -680,44 +670,35 @@ public class ClientDialog {
         /** What the Enter key does: the main button. */
         protected void enter() {}
 
-        @Override
-        public GuiEventListener getFocusedWidget() { return kit.focused(); }
+        @Override public GuiEventListener getFocusedWidget() { return kit.focused(); }
 
         /** Clicks go to the menu or the parts drawn; any click inside the pop-up is swallowed. */
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
             return visible && (menu.mouseClicked(mouseX, mouseY) || kit.click(mouseX, mouseY, button) || inside(mouseX, mouseY, x(), y(), w, h));
         }
 
-        @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!menu.open) kit.scroll(mouseX, mouseY, delta);
             return true;
         }
 
-        @Override
-        public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
+        @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
             return kit.drag(mouseY);
         }
 
-        @Override
-        public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
+        @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
 
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 if (menu.open) menu.open = false;
                 else close();
-            } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                enter();
-            } else if (kit.focused() != null) {
+            } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { enter(); } else if (kit.focused() != null) {
                 kit.focused().keyPressed(keyCode, scanCode, modifiers);
             }
             return true;
         }
 
-        @Override
-        public boolean charTyped(char codePoint, int modifiers) { return kit.focused() != null && kit.focused().charTyped(codePoint, modifiers); }
+        @Override public boolean charTyped(char codePoint, int modifiers) { return kit.focused() != null && kit.focused().charTyped(codePoint, modifiers); }
     }
 
     /** Asks before something that can't be undone. Enter does it; Esc or a click outside cancels. */
@@ -736,17 +717,14 @@ public class ClientDialog {
             visible = true;
         }
 
-        @Override
-        protected void enter() {
+        @Override protected void enter() {
             close();
             action.run();
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, title);
             k.g.renderOutline(x, y, w, h, Theme.PROBLEM);
             int lineY = y + 28;

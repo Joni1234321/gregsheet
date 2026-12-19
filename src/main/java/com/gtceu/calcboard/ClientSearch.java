@@ -82,9 +82,7 @@ public class ClientSearch {
 
     public static CoreModelRecipe.Searchable buildIndex(Object recipe) {
         if (recipe == null) return null;
-        if (recipe instanceof ViewerJei.Wrapper<?> jrw) {
-            return ViewerJei.Indexer.buildIndex(jrw, ViewerJeiAdapter.jeiRuntime);
-        }
+        if (recipe instanceof ViewerJei.Wrapper<?> jrw) { return ViewerJei.Indexer.buildIndex(jrw, ViewerJeiAdapter.jeiRuntime); }
         String className = recipe.getClass().getName();
         if (CoreUtil.ModCompat.isEmiLoaded() || className.startsWith("dev.emi.emi") || className.startsWith("com.gtceu.calcboard.ViewerEmi")) {
             return ViewerEmi.Indexer.buildIndex(recipe);
@@ -113,9 +111,7 @@ public class ClientSearch {
         }
 
         Set<ResourceLocation> templateInputIds = new HashSet<>();
-        for (CoreModelRecipe.Stack in : templateNode.inputs) {
-            if (in != null && in.id != null) templateInputIds.add(in.id);
-        }
+        for (CoreModelRecipe.Stack in : templateNode.inputs) { if (in != null && in.id != null) templateInputIds.add(in.id); }
 
         CoreModelRecipe.Searchable best = bestBySharedInputs(allRecipes, inputId, templateInputIds,
                 sr -> matchesCategoryOrWorkstation(sr.categoryId(), targetKeys));
@@ -159,16 +155,12 @@ public class ClientSearch {
 
     /** Parses a search query into OR groups of AND terms. */
     public static ParsedQuery parseQuery(String query) {
-        if (query == null || query.trim().isEmpty()) {
-            return new ParsedQuery(Collections.emptyList(), true);
-        }
+        if (query == null || query.trim().isEmpty()) { return new ParsedQuery(Collections.emptyList(), true); }
         List<AndGroup> orGroups = new ArrayList<>();
         for (String part : query.split("\\|")) {
             String trimmedPart = part.trim();
             if (trimmedPart.isEmpty()) continue;
-            if (trimmedPart.chars().filter(ch -> ch == '"').count() % 2 != 0) {
-                trimmedPart += "\"";
-            }
+            if (trimmedPart.chars().filter(ch -> ch == '"').count() % 2 != 0) { trimmedPart += "\""; }
             List<QueryTerm> terms = new ArrayList<>();
             Matcher matcher = TOKEN_PATTERN.matcher(trimmedPart);
             while (matcher.find()) {
@@ -257,8 +249,7 @@ public class ClientSearch {
     private static boolean containsAny(String hay, String text, String spaced, String under, String clean) {
         return hay.contains(text)
                 || (!spaced.isEmpty() && hay.contains(spaced))
-                || (!under.isEmpty() && hay.contains(under))
-                || (!clean.isEmpty() && hay.contains(clean));
+                || (!under.isEmpty() && hay.contains(under)) || (!clean.isEmpty() && hay.contains(clean));
     }
 
     private static boolean matchesTerm(CoreModelRecipe.Searchable recipe, QueryTerm term) {
@@ -272,8 +263,7 @@ public class ClientSearch {
 
         return switch (term.type()) {
             case MOD_ID -> (scope == Scope.ALL && recipe.modId().contains(t))
-                    || (scope != Scope.OUTPUT && in.contains(t))
-                    || (scope != Scope.INPUT && out.contains(t));
+                    || (scope != Scope.OUTPUT && in.contains(t)) || (scope != Scope.INPUT && out.contains(t));
             case TAG -> (scope != Scope.OUTPUT && containsAny(in, t, "", un, ""))
                     || (scope != Scope.INPUT && containsAny(out, t, "", un, ""));
             case CATEGORY -> scope == Scope.ALL && (recipe.categoryId().contains(t) || recipe.categoryId().contains(un)
@@ -288,8 +278,7 @@ public class ClientSearch {
                             || containsAny(out, t, sp, un, cl)
                             || containsAny(in, t, sp, un, cl)
                             || containsAny(recipe.categoryName(), t, sp, "", cl)
-                            || containsAny(recipe.categoryId(), t, "", un, "")
-                            || recipe.modId().contains(t);
+                            || containsAny(recipe.categoryId(), t, "", un, "") || recipe.modId().contains(t);
                 };
             }
         };
@@ -336,9 +325,7 @@ public class ClientSearch {
         if (contextName != null && !contextName.isEmpty() && recipe.outputNames() != null) {
             for (int i = 0; i < recipe.outputNames().length; i++) {
                 String outName = recipe.outputNames()[i];
-                if (outName != null && outName.equalsIgnoreCase(contextName)) {
-                    return new MatchedOutputResult(outputId(recipe, i), outName, i);
-                }
+                if (outName != null && outName.equalsIgnoreCase(contextName)) { return new MatchedOutputResult(outputId(recipe, i), outName, i); }
             }
         }
         if (query == null || query.isEmpty() || recipe.outputNames() == null) return null;
@@ -361,9 +348,7 @@ public class ClientSearch {
         for (int i = 0; i < recipe.outputNames().length; i++) {
             String outName = recipe.outputNames()[i];
             ResourceLocation outId = outputId(recipe, i);
-            if (matchesOutputNameOrPath(outName, outId, t, tSpaced, tUnder, exactOnly)) {
-                return new MatchedOutputResult(outId, outName, i);
-            }
+            if (matchesOutputNameOrPath(outName, outId, t, tSpaced, tUnder, exactOnly)) { return new MatchedOutputResult(outId, outName, i); }
         }
         return null;
     }
@@ -436,9 +421,7 @@ public class ClientSearch {
             if (out.contains(t)) s += 3000;
             return s;
         }
-        if (term.scope() == Scope.INPUT) {
-            return in.contains(t) ? 4000 : 0;
-        }
+        if (term.scope() == Scope.INPUT) { return in.contains(t) ? 4000 : 0; }
         if (dn.equals(t)) s += 10000;
         else if (dn.startsWith(t)) s += 5000;
         else if (dn.contains(t)) s += 2500;
@@ -458,8 +441,7 @@ public class ClientSearch {
         private final List<CoreModelRecipe.Searchable> recipes = Cache.getGlobalRecipes();
         private final Map<ResourceLocation, List<CoreModelRecipe.Searchable>> byCategory = new HashMap<>();
 
-        @Override
-        public List<CoreModelRecipe.Searchable> inCategory(ResourceLocation categoryId) {
+        @Override public List<CoreModelRecipe.Searchable> inCategory(ResourceLocation categoryId) {
             if (categoryId == null) return List.of();
             // The index keeps only the path of a category, so recipes from same-named categories are
             // told apart when they are built.
@@ -468,8 +450,7 @@ public class ClientSearch {
                     .toList());
         }
 
-        @Override
-        public CoreModelNode build(CoreModelRecipe.Searchable recipe) { return ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe()); }
+        @Override public CoreModelNode build(CoreModelRecipe.Searchable recipe) { return ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe()); }
     }
 
     /** The global recipe cache, its background indexing, and recipe favorites. */
@@ -508,34 +489,22 @@ public class ClientSearch {
             ClientGuiWidgets.FavoritesDock.clearCache();
             for (Runnable r : FAVORITES_LISTENERS) {
                 // One broken listener must not stop the others.
-                try {
-                    r.run();
-                } catch (Throwable ignored) {}
+                try { r.run(); } catch (Throwable ignored) {}
             }
         }
 
         public static Set<ResourceLocation> getFavoriteRecipeIds() {
-            try {
-                return Viewer.getActiveAdapter().getFavoriteRecipeIds();
-            } catch (Throwable t) {
-                return Collections.emptySet();
-            }
+            try { return Viewer.getActiveAdapter().getFavoriteRecipeIds(); } catch (Throwable t) { return Collections.emptySet(); }
         }
 
         public static boolean isRecipeFavorite(Object recipe) {
             if (recipe == null) return false;
-            try {
-                return Viewer.getActiveAdapter().isFavorite(recipe);
-            } catch (Throwable t) {
-                return false;
-            }
+            try { return Viewer.getActiveAdapter().isFavorite(recipe); } catch (Throwable t) { return false; }
         }
 
         public static void toggleFavoriteRecipe(Object recipe) {
             if (recipe == null) return;
-            try {
-                Viewer.getActiveAdapter().toggleFavorite(recipe);
-            } catch (Throwable ignored) {}
+            try { Viewer.getActiveAdapter().toggleFavorite(recipe); } catch (Throwable ignored) {}
         }
 
         public static void clearGlobalCache() {
@@ -550,15 +519,11 @@ public class ClientSearch {
         public static int getCachedRecipeCount() { return GLOBAL_RECIPES.size(); }
 
         public static List<CoreModelRecipe.Searchable> getGlobalRecipes() {
-            synchronized (GLOBAL_RECIPES) {
-                return new ArrayList<>(GLOBAL_RECIPES);
-            }
+            synchronized (GLOBAL_RECIPES) { return new ArrayList<>(GLOBAL_RECIPES); }
         }
 
         public static void ensureGlobalRecipesCachedAsync(Runnable onComplete) {
-            if (onComplete != null && !ON_COMPLETE_CALLBACKS.contains(onComplete)) {
-                ON_COMPLETE_CALLBACKS.add(onComplete);
-            }
+            if (onComplete != null && !ON_COMPLETE_CALLBACKS.contains(onComplete)) { ON_COMPLETE_CALLBACKS.add(onComplete); }
 
             var adapter = Viewer.getActiveAdapter();
             String viewer = adapter.getViewerId().toUpperCase(Locale.ROOT);
@@ -604,9 +569,7 @@ public class ClientSearch {
                     List<CoreModelRecipe.Searchable> tempList = new ArrayList<>(adapter.collectSearchableRecipes());
                     CACHING_PROGRESS = progress(2, tempList.size() + " Recipes");
                     for (CoreMods.Adapter modAdapter : CoreMods.getAllLoadedAdapters()) {
-                        try {
-                            modAdapter.collectNativeCatalogRecipes(tempList);
-                        } catch (Throwable ignored) {}
+                        try { modAdapter.collectNativeCatalogRecipes(tempList); } catch (Throwable ignored) {}
                     }
 
                     synchronized (GLOBAL_RECIPES) {
@@ -619,9 +582,7 @@ public class ClientSearch {
 
                     CACHING_PROGRESS = progress(3, "Baking Machine Capabilities Matrix");
                     ClientSearchFilter.LAST_DISCOVERED = discoverCategories(tempList);
-                    try {
-                        CoreCatalogCapabilities.INSTANCE.bake(null);
-                    } catch (Throwable ignored) {}
+                    try { CoreCatalogCapabilities.INSTANCE.bake(null); } catch (Throwable ignored) {}
                     CACHING_PROGRESS = progress(4, "Completed");
 
                     long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
@@ -631,9 +592,7 @@ public class ClientSearch {
                     } catch (Throwable ignored) {}
 
                     dispatchCompletedCallbacks();
-                } catch (Throwable t) {
-                    CalcBoard.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t);
-                } finally {
+                } catch (Throwable t) { CalcBoard.LOGGER.error("[GTCalcBoard] [RecipeSearch] Error during recipe indexing", t); } finally {
                     IS_CACHING = false;
                 }
             }, INDEX_EXECUTOR);
@@ -675,13 +634,9 @@ public class ClientSearch {
                     if (currentVersion != searchVersion.get()) return;
                     Results results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory);
                     if (currentVersion == searchVersion.get()) {
-                        Minecraft.getInstance().execute(() -> {
-                            if (currentVersion == searchVersion.get()) onResults.accept(results);
-                        });
+                        Minecraft.getInstance().execute(() -> { if (currentVersion == searchVersion.get()) onResults.accept(results); });
                     }
-                } catch (Throwable t) {
-                    t.printStackTrace();
-                }
+                } catch (Throwable t) { t.printStackTrace(); }
             }, 50, TimeUnit.MILLISECONDS);
         }
 
@@ -704,9 +659,7 @@ public class ClientSearch {
             this.currentParsedQuery = parsedQuery;
 
             List<CoreModelRecipe.Searchable> sourceList;
-            if (ClientTutorial.INSTANCE.active) {
-                sourceList = getTutorialDummyRecipes();
-            } else {
+            if (ClientTutorial.INSTANCE.active) { sourceList = getTutorialDummyRecipes(); } else {
                 sourceList = Cache.getGlobalRecipes();
                 if (sourceList.isEmpty()) {
                     Cache.ensureGlobalRecipesCachedAsync(null);
@@ -735,8 +688,7 @@ public class ClientSearch {
                     .filter(sr -> (!excludeCategories || !filterConfig.isCategoryExcluded(sr.categoryId()))
                             && (!supportedOnly || sr.isSupported())
                             && (!showFavoritesOnly || (sr.recipeId() != null && favoriteIds.contains(sr.recipeId())))
-                            && matches(sr, parsedQuery))
-                    .map(sr -> {
+                            && matches(sr, parsedQuery)).map(sr -> {
                         int contextualScore = hasContext ? contextualScore(sr, target, wantProducers, targetIdPath, targetName) : 0;
                         int totalScore = contextualScore;
                         String cat = sr.categoryId().toLowerCase(Locale.ROOT);
@@ -744,14 +696,11 @@ public class ClientSearch {
                         if (!VANILLA_CATEGORIES.contains(cat)) totalScore += 100;
                         if (hasQuery) {
                             totalScore += calculateRelevanceScore(sr, parsedQuery);
-                        } else if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) {
-                            totalScore += 50;
-                        }
+                        } else if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) { totalScore += 50; }
                         boolean isFav = sr.recipeId() != null && favoriteIds.contains(sr.recipeId());
                         return new ScoredRecipe(sr, totalScore, contextualScore, false, isFav);
                     })
-                    .filter(sr -> !hasContext || sr.contextualScore() > 0)
-                    .toList();
+                    .filter(sr -> !hasContext || sr.contextualScore() > 0).toList();
 
             Map<String, Integer> counts = new HashMap<>();
             Map<String, String> names = new HashMap<>();
@@ -762,15 +711,12 @@ public class ClientSearch {
             }
             List<Tab> tabs = counts.entrySet().stream()
                     .map(e -> new Tab(e.getKey(), names.get(e.getKey()), e.getValue()))
-                    .sorted(Comparator.comparingInt(Tab::count).reversed().thenComparing(Tab::name))
-                    .toList();
+                    .sorted(Comparator.comparingInt(Tab::count).reversed().thenComparing(Tab::name)).toList();
             if (onlyCategory != null && !counts.containsKey(onlyCategory)) onlyCategory = null;
             String only = onlyCategory;
             candidates = candidates.stream()
                     .filter(sr -> only == null || only.equals(sr.recipe().categoryId()))
-                    .sorted((a, b) -> Integer.compare(b.score(), a.score()))
-                    .limit(200)
-                    .toList();
+                    .sorted((a, b) -> Integer.compare(b.score(), a.score())).limit(200).toList();
 
             // Default-recipe lookup is not thread-safe, so it runs here on the top candidates only.
             List<ScoredRecipe> resolved = new ArrayList<>(candidates.size());
@@ -833,8 +779,7 @@ public class ClientSearch {
                     }
                     if (s.id != null) {
                         ids.add(s.id);
-                        sb.append(s.id.toString().toLowerCase(Locale.ROOT)).append(' ')
-                                .append(s.id.getPath().toLowerCase(Locale.ROOT)).append(' ');
+                        sb.append(s.id.toString().toLowerCase(Locale.ROOT)).append(' ').append(s.id.getPath().toLowerCase(Locale.ROOT)).append(' ');
                     }
                 }
                 return new Side(ids.isEmpty() ? null : ids.toArray(new ResourceLocation[0]),

@@ -18,9 +18,7 @@ public final class CoreModelNodeLogic {
     private static boolean isSteam(CoreModelNode node) { return node.getSteamMode().isSteam(); }
 
     private static void syncCompoundGroup(CoreModelNode node) {
-        if (node.isCompoundNode() && node.parentGraph != null) {
-            node.parentGraph.syncCompoundParameters(node);
-        }
+        if (node.isCompoundNode() && node.parentGraph != null) { node.parentGraph.syncCompoundParameters(node); }
     }
 
     /** Installing and removing machine addons, and their combined multipliers. */
@@ -50,9 +48,7 @@ public final class CoreModelNodeLogic {
         }
 
         private static int indexOf(List<CoreCatalogAddon> addons, String addonId) {
-            for (int i = 0; i < addons.size(); i++) {
-                if (addons.get(i).id.equals(addonId)) return i;
-            }
+            for (int i = 0; i < addons.size(); i++) { if (addons.get(i).id.equals(addonId)) return i; }
             return -1;
         }
 
@@ -80,8 +76,7 @@ public final class CoreModelNodeLogic {
         }
 
         public static int getPowerConsumingParallelMultiplier(List<CoreCatalogAddon> addons) {
-            return counted(addons).filter(a -> !a.powerConstant)
-                    .mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b);
+            return counted(addons).filter(a -> !a.powerConstant).mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b);
         }
 
         public static int getPowerConstantParallelMultiplier(List<CoreCatalogAddon> addons) {
@@ -250,9 +245,7 @@ public final class CoreModelNodeLogic {
                 node.autoCalculateTurbineParallel();
                 return;
             }
-            if (Addons.getCombinedParallelMultiplier(node.getAddons()) > 1 && node.getCustomParallel() <= 1) {
-                node.setCustomParallel(0);
-            }
+            if (Addons.getCombinedParallelMultiplier(node.getAddons()) > 1 && node.getCustomParallel() <= 1) { node.setCustomParallel(0); }
             int parallel = node.getCustomParallel() > 0 ? node.getCustomParallel() : CoreMods.getAdapterForNode(node).getDefaultParallel(node);
             node.setParallel(Math.max(1, parallel));
         }
@@ -350,9 +343,7 @@ public final class CoreModelNodeLogic {
         private Performance() {}
 
         public static CoreModelTypes.Overclock.OverclockResult computeOverclockResult(CoreModelNode node) {
-            try {
-                MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PreCalculation(node));
-            } catch (Throwable ignored) {}
+            try { MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PreCalculation(node)); } catch (Throwable ignored) {}
             return CoreMods.getAdapterForNode(node).computeOverclock(node, node.getTargetTier(), node.isGenerator());
         }
 
@@ -524,9 +515,7 @@ public final class CoreModelNodeLogic {
         /** Rate of one slot at the given cycles per second, after the mod adapter's adjustments. */
         private static double slotRate(CoreModelNode node, int index, boolean input, double cps, boolean effective, boolean nominal) {
             CoreModelRecipe.Stack s = slots(node, input).get(index);
-            double r = s.isStressUnit()
-                    ? computeStressRate(node, s, effective, nominal)
-                    : s.amount * chance(node, index, input) * cps;
+            double r = s.isStressUnit() ? computeStressRate(node, s, effective, nominal) : s.amount * chance(node, index, input) * cps;
             return CoreMods.getAdapterForNode(node).computeEffectiveIngredientRate(node, s, input, r);
         }
 
@@ -541,9 +530,7 @@ public final class CoreModelNodeLogic {
             }
             double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
             List<CoreModelRecipe.Stack> slots = slots(node, input);
-            for (int i = 0; i < slots.size(); i++) {
-                rates.merge(slots.get(i), slotRate(node, i, input, cps, effective, false), Double::sum);
-            }
+            for (int i = 0; i < slots.size(); i++) { rates.merge(slots.get(i), slotRate(node, i, input, cps, effective, false), Double::sum); }
             if (postEvent) {
                 try {
                     MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PostCalculation(node,
@@ -607,8 +594,7 @@ public final class CoreModelNodeLogic {
             double baseRate;
             if (s.isStressUnit()) {
                 baseRate = node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU
-                        ? node.role.getSingleMachinePower()
-                        : s.amount * node.getTotalParallel();
+                        ? node.role.getSingleMachinePower() : s.amount * node.getTotalParallel();
             } else {
                 double singleCps = Performance.computeSingleMachineCyclesPerSecond(node) * node.getTotalParallel();
                 int idx = findSlot(slots(node, input), s);
@@ -620,9 +606,7 @@ public final class CoreModelNodeLogic {
 
         /** The slot holding this exact stack, else the first equal one. */
         private static int findSlot(List<CoreModelRecipe.Stack> slots, CoreModelRecipe.Stack target) {
-            for (int i = 0; i < slots.size(); i++) {
-                if (slots.get(i) == target) return i;
-            }
+            for (int i = 0; i < slots.size(); i++) { if (slots.get(i) == target) return i; }
             return slots.indexOf(target);
         }
 
@@ -655,8 +639,7 @@ public final class CoreModelNodeLogic {
         private static CoreMods.Adapter steamAdapter(CoreModelNode node) {
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
             if (!adapter.isGenericFallback()) return adapter;
-            return CoreMods.getAllLoadedAdapters().stream()
-                    .filter(a -> !a.isGenericFallback() && a.supportsSteamMode(node)).findFirst().orElse(null);
+            return CoreMods.getAllLoadedAdapters().stream().filter(a -> !a.isGenericFallback() && a.supportsSteamMode(node)).findFirst().orElse(null);
         }
 
         public static boolean supportsSteamMode(CoreModelNode node) {
@@ -757,8 +740,7 @@ public final class CoreModelNodeLogic {
 
         public static String formatId(ResourceLocation id) {
             return Arrays.stream(id.getPath().split("_")).filter(part -> !part.isEmpty())
-                    .map(part -> Character.toUpperCase(part.charAt(0)) + part.substring(1))
-                    .collect(Collectors.joining(" "));
+                    .map(part -> Character.toUpperCase(part.charAt(0)) + part.substring(1)).collect(Collectors.joining(" "));
         }
 
         public static String getWorkstationDisplayName(ResourceLocation id) {
@@ -835,9 +817,7 @@ public final class CoreModelNodeLogic {
         }
 
         public static int getInstalledReflectorTier(List<CoreCatalogAddon> addons) {
-            for (CoreCatalogAddon addon : addons) {
-                if (addon.category == CoreCatalogAddon.Category.REFLECTOR) return addon.reflectorTier;
-            }
+            for (CoreCatalogAddon addon : addons) { if (addon.category == CoreCatalogAddon.Category.REFLECTOR) return addon.reflectorTier; }
             return 0;
         }
 

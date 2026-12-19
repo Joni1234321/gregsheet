@@ -235,9 +235,7 @@ public final class ClientWebJson {
 
         CoreModelBox fromFolded = graph.getFoldedFrameForNode(edge.fromNodeId());
         CoreModelBox toFolded = graph.getFoldedFrameForNode(edge.toNodeId());
-        if (fromFolded != null && toFolded != null && fromFolded.id.equals(toFolded.id)) {
-            o.addProperty("isInternalFolded", true);
-        }
+        if (fromFolded != null && toFolded != null && fromFolded.id.equals(toFolded.id)) { o.addProperty("isInternalFolded", true); }
         if (fromFolded != null) {
             int idx = CoreSolverTopology.aggregateFoldedPorts(graph, fromFolded).findOutputIndexForOrigin(edge.fromNodeId(), edge.outputIndex());
             o.addProperty("fromFoldedFrame", fromFolded.id);
@@ -269,19 +267,14 @@ public final class ClientWebJson {
         double rate;
         if (!from.isJunction()) {
             rate = CoreModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);
-        } else if (from.isInfiniteSupply()) {
-            rate = 999999.0;
-        } else if (from.isExternalSupply()) {
+        } else if (from.isInfiniteSupply()) { rate = 999999.0; } else if (from.isExternalSupply()) {
             rate = from.getExternalSupplyRate();
         } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.id))) {
             rate = CoreSolverEta.calculateNetInflowRate(graph, from, 0);
-        } else {
-            rate = 0.0;
-        }
+        } else { rate = 0.0; }
 
         List<CoreModelGraph.ConnectionEdge> siblings = graph.getConnections().stream()
-                .filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex())
-                .toList();
+                .filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex()).toList();
         if (siblings.size() > 1) {
             double totalWeight = siblings.stream().mapToDouble(CoreModelGraph.ConnectionEdge::weight).sum();
             rate *= totalWeight > 0.0001 ? edge.weight() / totalWeight : 1.0 / siblings.size();

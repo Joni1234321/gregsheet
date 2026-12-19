@@ -19,9 +19,7 @@ public class ClientRenderCard {
             var item = ForgeRegistries.ITEMS.getValue(id);
             if (item == null || item == Items.AIR) {
                 var block = ForgeRegistries.BLOCKS.getValue(id);
-                if (block != null && block.asItem() != Items.AIR) {
-                    item = block.asItem();
-                }
+                if (block != null && block.asItem() != Items.AIR) { item = block.asItem(); }
             }
             return item != null && item != Items.AIR ? item.getDefaultInstance() : ItemStack.EMPTY;
         });
@@ -79,9 +77,7 @@ public class ClientRenderCard {
         }
         renderSlots(widget, graphics, font, node, bounds, textCache, activeMouseX, activeMouseY);
 
-        if (node.portVisibility.getTotalHiddenCount() > 0) {
-            renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY);
-        }
+        if (node.portVisibility.getTotalHiddenCount() > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY); }
         widget.hiddenPortsPopup.render(graphics, mouseX, mouseY);
         if (isCardHovered) {
             boolean handleHover = widget.getLayoutBounds().resizeHandleBounds.contains(mouseX, mouseY);
@@ -107,11 +103,7 @@ public class ClientRenderCard {
             // Lit up by the Overview row under the mouse.
             outline = Theme.TEXT;
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.TEXT, 0x88));
-        } else if (!isOperational) {
-            outline = Theme.PROBLEM;
-        } else {
-            outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE;
-        }
+        } else if (!isOperational) { outline = Theme.PROBLEM; } else { outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE; }
         graphics.renderOutline(x, y, cardW, height, outline);
     }
 
@@ -125,9 +117,7 @@ public class ClientRenderCard {
             var editor = nameEditor.editor;
             if (editor != null && editor.hasSelection()) {
                 drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), x + 5, y + 4, y + 14, y + 5);
-            } else {
-                graphics.drawString(font, nameEditor.getDisplayText(), x + 5, y + 5, Theme.TEXT, false);
-            }
+            } else { graphics.drawString(font, nameEditor.getDisplayText(), x + 5, y + 5, Theme.TEXT, false); }
             return;
         }
         int titleX = x + 4;
@@ -177,9 +167,7 @@ public class ClientRenderCard {
         if (showAll || node.isBaseNode || targetGlow) {
             smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.isBaseNode || targetGlow);
         }
-        if (showAll || closeGlow) {
-            smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow);
-        }
+        if (showAll || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow); }
     }
 
     /** The machine, drawn twice the size of an item. Modules show their symbol. */
@@ -194,9 +182,7 @@ public class ClientRenderCard {
         graphics.pose().pushPose();
         graphics.pose().translate(iconX, iconY, 0);
         graphics.pose().scale(2.0f, 2.0f, 1.0f);
-        if (!node.isModule() && !stack.isEmpty()) {
-            ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0);
-        } else {
+        if (!node.isModule() && !stack.isEmpty()) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0); } else {
             String symbol = node.isModule() ? "▦" : "?";
             graphics.drawString(font, symbol, 8 - font.width(symbol) / 2, 4, node.isModule() ? Theme.MODULE : Theme.FAINT, false);
         }
@@ -216,9 +202,7 @@ public class ClientRenderCard {
             int textX = box.x() + (box.width() - font.width(text)) / 2;
             if (editor != null && editor.hasSelection()) {
                 drawSelectedText(graphics, font, editor.getText(), editor.getSelectionStart(), editor.getSelectionEnd(), textX, box.y() + 2, box.y() + 12, box.y() + 3);
-            } else {
-                graphics.drawString(font, text, textX, box.y() + 3, Theme.TEXT, false);
-            }
+            } else { graphics.drawString(font, text, textX, box.y() + 3, Theme.TEXT, false); }
             return;
         }
         if (box.contains(mx, my)) Theme.hoverBox(graphics, box.x(), box.y(), box.width(), box.height());
@@ -251,9 +235,7 @@ public class ClientRenderCard {
                 graphics.pose().popPose();
             }
         }
-        if (bounds.contains(mouseX, mouseY)) {
-            graphics.renderOutline(cx - 1, cy - 1, bounds.width() + 2, bounds.height() + 2, Theme.HOVER_LINE);
-        }
+        if (bounds.contains(mouseX, mouseY)) { graphics.renderOutline(cx - 1, cy - 1, bounds.width() + 2, bounds.height() + 2, Theme.HOVER_LINE); }
     }
 
     /** Slots down both edges, each with its wire dot on the card edge, and a rate tag outside the card when unwired. */
@@ -285,9 +267,7 @@ public class ClientRenderCard {
         int edge = selected ? Theme.SELECTED : voided ? Theme.VOIDED : glowing ? ClientTutorial.getGlowBorderColor(Theme.SELECTED) : hover ? Theme.HOVER_LINE : Theme.SLOT_LINE;
         graphics.renderOutline(sx - (selected || glowing ? 1 : 0), sy - (selected || glowing ? 1 : 0), selected || glowing ? 18 : 16, selected || glowing ? 18 : 16, edge);
         ClientRender.Ingredients.render(graphics, stack, sx, sy);
-        if (isInput && stack.hasAlternatives()) {
-            renderAlternativeBadge(graphics, font, sx, sy);
-        }
+        if (isInput && stack.hasAlternatives()) { renderAlternativeBadge(graphics, font, sx, sy); }
 
         int ax = Math.round(port.anchorX());
         int ay = Math.round(port.anchorY());
@@ -386,8 +366,7 @@ public class ClientRenderCard {
         int accent = isGlow ? ClientTutorial.getGlowBorderColor(Theme.SELECTED)
                 : marked ? Theme.SELECTED
                 : node.isVoidSink() ? Theme.VOIDED
-                : node.isFixedDrain() ? Theme.OUTPUT
-                : node.isInfiniteSupply() || node.isExternalSupply() ? Theme.INPUT : 0;
+                : node.isFixedDrain() ? Theme.OUTPUT : node.isInfiniteSupply() || node.isExternalSupply() ? Theme.INPUT : 0;
         graphics.renderOutline(x + 2, y + 2, 28, 28, accent != 0 ? accent : isHovered ? Theme.HOVER_LINE : Theme.CARD_LINE);
         if (accent != 0) graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(accent, isGlow ? 0xFF : marked ? 0x88 : 0x44));
 
@@ -416,9 +395,7 @@ public class ClientRenderCard {
         renderSmallDot(graphics, isFlipped ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
         renderSmallDot(graphics, isFlipped ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0);
 
-        if (stack != null) {
-            ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8);
-        } else {
+        if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); } else {
             graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false);
         }
 
@@ -447,18 +424,12 @@ public class ClientRenderCard {
             if (textW > 26) {
                 graphics.pose().scale(0.8f, 0.8f, 1.0f);
                 graphics.drawString(font, amountStr, (int) ((x + 16) / 0.8f - textW / 2), (int) ((y + 21) / 0.8f), Theme.TEXT, true);
-            } else {
-                graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true);
-            }
+            } else { graphics.drawString(font, amountStr, x + 16 - textW / 2, y + 21, Theme.TEXT, true); }
             graphics.pose().popPose();
         }
 
-        if (node.hasTargetBatch() || batchEditor.editor.isEditing) {
-            renderJunctionTimeBadge(graphics, font, graphOf(widget), node, x, y);
-        }
-        if (node.isLinkedJunction()) {
-            renderLinkedJunctionBadge(widget, graphics, font, x, y, mouseX, mouseY);
-        }
+        if (node.hasTargetBatch() || batchEditor.editor.isEditing) { renderJunctionTimeBadge(graphics, font, graphOf(widget), node, x, y); }
+        if (node.isLinkedJunction()) { renderLinkedJunctionBadge(widget, graphics, font, x, y, mouseX, mouseY); }
     }
 
     /** Badge above a junction linked to another page: link, broken link, loop, or short supply. */
@@ -583,14 +554,11 @@ public class ClientRenderCard {
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx));
             boolean isConnected = stats != null && stats.isConnected();
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
-            if (!isConnected) {
-                return new PortView(amount > 1e-9 ? "-" + shortAmount(amount, in, batch) : null, Theme.INPUT);
-            }
+            if (!isConnected) { return new PortView(amount > 1e-9 ? "-" + shortAmount(amount, in, batch) : null, Theme.INPUT); }
             boolean buffered = !batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null;
             int pin = stats.isBalanced() ? Theme.POWER
                     : stats.isSteadyStateRecirculating() ? Theme.WIRE_FLUID
-                    : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT)
-                    : Theme.WIRE_FLUID;
+                    : stats.isInputDeficit() ? (buffered ? Theme.CAUTION : Theme.OUTPUT) : Theme.WIRE_FLUID;
             return new PortView(null, pin);
         }
 

@@ -75,8 +75,7 @@ public final class ClientDialogPages {
             if (right - end > 24) k.text(k.fit(note, right - end - 8), end + 8, y, Theme.FAINT);
         }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text(keyPrefix + "title"));
             searchBox.setFocused(true);
             k.input(searchBox, x + 10, y + 26, w - 20, 16);
@@ -89,14 +88,11 @@ public final class ClientDialogPages {
             hint(k, text(keyPrefix + "keys"));
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
-        @Override
-        protected void enter() { if (!results.isEmpty()) pick(results.get(selectedIndex)); }
+        @Override protected void enter() { if (!results.isEmpty()) pick(results.get(selectedIndex)); }
 
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode != GLFW.GLFW_KEY_UP && keyCode != GLFW.GLFW_KEY_DOWN) return super.keyPressed(keyCode, scanCode, modifiers);
             if (!results.isEmpty()) {
                 selectedIndex = Math.floorMod(selectedIndex + (keyCode == GLFW.GLFW_KEY_UP ? -1 : 1), results.size());
@@ -138,8 +134,7 @@ public final class ClientDialogPages {
             open();
         }
 
-        @Override
-        protected void fillResults(String query) {
+        @Override protected void fillResults(String query) {
             boolean hideOthers = target != null && query.isEmpty();
             for (SourceCandidate c : allCandidates) {
                 if (hideOthers && !c.matchesTargetResource()) continue;
@@ -152,11 +147,9 @@ public final class ClientDialogPages {
             results.sort(Comparator.comparing(c -> !c.matchesTargetResource()));
         }
 
-        @Override
-        protected boolean isCurrent(SourceCandidate c) { return c.page().id.equals(selectedPageId) && c.junctionNode().id.equals(selectedNodeId); }
+        @Override protected boolean isCurrent(SourceCandidate c) { return c.page().id.equals(selectedPageId) && c.junctionNode().id.equals(selectedNodeId); }
 
-        @Override
-        protected void drawRow(Kit k, SourceCandidate c, int x, int y, int w) {
+        @Override protected void drawRow(Kit k, SourceCandidate c, int x, int y, int w) {
             CoreModelRecipe.Stack resource = c.resource();
             if (resource != null) ClientRender.Ingredients.render(k.g, resource, x + 5, y + 2);
             boolean hasSurplus = c.surplus() > 0.0001;
@@ -168,34 +161,29 @@ public final class ClientDialogPages {
             drawName(k, name, isCurrent(c) ? Theme.POWER : Theme.TEXT, c.page().name + " > " + junction, x + 26, y + 6, rateX - 8);
         }
 
-        @Override
-        protected void onPick(SourceCandidate c) { if (onSelect != null) onSelect.accept(c.page().id, c.junctionNode().id); }
+        @Override protected void onPick(SourceCandidate c) { if (onSelect != null) onSelect.accept(c.page().id, c.junctionNode().id); }
     }
 
     /** Jumps to a page by typing part of its name or folder. */
     public static class QuickSwitcher extends PickList<CoreStoragePages.Page> {
         public QuickSwitcher(ClientGuiScreen parent) { super(parent, "gui.gtcalcboard.quick_switcher.", 340); }
 
-        @Override
-        protected void fillResults(String query) {
+        @Override protected void fillResults(String query) {
             for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
                 if (contains(page.name, query) || contains(page.folderPath, query)) results.add(page);
             }
         }
 
-        @Override
-        protected boolean isCurrent(CoreStoragePages.Page page) { return page == CoreStorage.getInstance().pageManager.getActivePage(); }
+        @Override protected boolean isCurrent(CoreStoragePages.Page page) { return page == CoreStorage.getInstance().pageManager.getActivePage(); }
 
-        @Override
-        protected void drawRow(Kit k, CoreStoragePages.Page page, int x, int y, int w) {
+        @Override protected void drawRow(Kit k, CoreStoragePages.Page page, int x, int y, int w) {
             ItemStack icon = page.getEffectiveRepresentativeIcon();
             if (!icon.isEmpty()) k.g.renderItem(icon, x + 5, y + 2);
             boolean ae2 = CompatAe2.Patterns.getInstance().isPageBound(page.id) && !page.name.startsWith("[AE2]");
             drawName(k, (ae2 ? "[AE2] " : "") + page.name, isCurrent(page) ? Theme.POWER : Theme.TEXT, page.folderPath, x + 26, y + 6, x + w - 6);
         }
 
-        @Override
-        protected void onPick(CoreStoragePages.Page page) {
+        @Override protected void onPick(CoreStoragePages.Page page) {
             parent.openPage(page.id);
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.switched_to_page", page.name));
         }
@@ -236,8 +224,7 @@ public final class ClientDialogPages {
             ClientTutorial.INSTANCE.onPageSettingsConfigured();
         }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text("gui.gtcalcboard.page_settings.title"));
             int innerX = x + 16;
             int innerW = w - 32;
@@ -269,9 +256,7 @@ public final class ClientDialogPages {
             if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches, () -> {
                 targetPage.autoEquipEnergyHatches = !targetPage.autoEquipEnergyHatches;
                 changed();
-            })) {
-                k.tooltip = List.of(Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip"));
-            }
+            })) { k.tooltip = List.of(Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip")); }
 
             int applicable = ClientGuiActions.countBatchApplicableNodes(parent.getGraph(), targetPage.defaultVoltageTier);
             k.button(text("gui.gtcalcboard.page_settings.apply_to_existing", applicable), innerX, y + 188, innerW, 22, Kit.Style.PRIMARY,
@@ -282,8 +267,7 @@ public final class ClientDialogPages {
             if (k.hover(innerX, y + 188, innerW, 22)) k.tooltip = List.of(Component.translatable("gui.gtcalcboard.page_settings.apply_to_existing_tooltip"));
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
     }
 
     /** Shows and removes the link between a page and an AE2 autocrafting pattern. */
@@ -300,8 +284,7 @@ public final class ClientDialogPages {
             visible = true;
         }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text("gui.gtcalcboard.ae2.pattern.bind_title"));
             k.text(k.fit(text("gui.gtcalcboard.ae2.pattern.page", targetPage.name), w - 24), x + 12, y + 28, Theme.TEXT);
 
@@ -310,9 +293,7 @@ public final class ClientDialogPages {
             if (entry != null) {
                 k.text(text("gui.gtcalcboard.ae2.pattern.bound_to", entry.patternId().displayName()), x + 12, y + 46, Theme.POWER);
                 k.text(k.fit(entry.patternId().key(), w - 54), x + 12, y + 62, Theme.FAINT);
-                if (!entry.patternId().outputIcon().isEmpty()) {
-                    k.g.renderItem(entry.patternId().outputIcon(), x + w - 32, y + 42);
-                }
+                if (!entry.patternId().outputIcon().isEmpty()) { k.g.renderItem(entry.patternId().outputIcon(), x + w - 32, y + 42); }
                 k.button(text("gui.gtcalcboard.ae2.pattern.unbind"), x + 12, btnY, BTN_W, 20, Kit.Style.DANGER, () -> {
                     CompatAe2.Patterns.getInstance().unbindPage(targetPage.id);
                     close();

@@ -80,11 +80,7 @@ public final class CoreModelRoles {
     /** Reads an enum saved by name; a missing or unknown name keeps {@code current}. */
     private static <E extends Enum<E>> E readEnum(CompoundTag tag, String key, Class<E> type, E current) {
         if (!tag.contains(key)) return current;
-        try {
-            return Enum.valueOf(type, tag.getString(key));
-        } catch (IllegalArgumentException ignored) {
-            return current;
-        }
+        try { return Enum.valueOf(type, tag.getString(key)); } catch (IllegalArgumentException ignored) { return current; }
     }
 
     private static void writeStrings(CompoundTag tag, String key, List<String> values) {
@@ -120,21 +116,16 @@ public final class CoreModelRoles {
 
         @Override public Type getRoleType() { return Type.JUNCTION; }
 
-        @Override
-        public void attach(CoreModelNode owner) {
+        @Override public void attach(CoreModelNode owner) {
             this.owner = owner;
             if (isBuffer) {
                 owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, true);
                 owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
             }
-            if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) {
-                owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode);
-            }
+            if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) { owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode); }
             if (boundIngredient != null) {
                 CoreModelNodeLogic.Junction.bindRerouteIngredient(owner, boundIngredient);
-            } else if (owner.getRerouteIngredient() != null) {
-                boundIngredient = owner.getRerouteIngredient().copy();
-            }
+            } else if (owner.getRerouteIngredient() != null) { boundIngredient = owner.getRerouteIngredient().copy(); }
         }
 
         public void setSupplyMode(CoreModelTypes.Supply supplyMode) {
@@ -217,8 +208,7 @@ public final class CoreModelRoles {
             return owner == null ? 0.0 : CoreModelNodeLogic.Junction.getJunctionChargeDuration(owner, graph);
         }
 
-        @Override
-        public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
+        @Override public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
             tag.putBoolean("isReroute", true);
             if (supplyMode != CoreModelTypes.Supply.NONE) tag.putString("supplyMode", supplyMode.name());
             if (externalSupplyRate > 0.0) tag.putDouble("externalSupplyRate", externalSupplyRate);
@@ -242,8 +232,7 @@ public final class CoreModelRoles {
             }
         }
 
-        @Override
-        public void deserializeRoleNBT(CompoundTag tag) {
+        @Override public void deserializeRoleNBT(CompoundTag tag) {
             supplyMode = readEnum(tag, "supplyMode", CoreModelTypes.Supply.class, supplyMode);
             if (tag.contains("externalSupplyRate")) externalSupplyRate = tag.getDouble("externalSupplyRate");
             if (tag.contains("externalDrainRate")) externalDrainRate = tag.getDouble("externalDrainRate");
@@ -268,8 +257,7 @@ public final class CoreModelRoles {
 
         @Override public CalcSnapshot captureSnapshot(CoreModelGraph graph) { return passiveSnapshot(); }
 
-        @Override
-        public Junction copy(Set<CoreModelGraph> visitedGraphs, int depth) {
+        @Override public Junction copy(Set<CoreModelGraph> visitedGraphs, int depth) {
             Junction cp = new Junction();
             cp.supplyMode = supplyMode;
             cp.externalSupplyRate = Math.max(0.0, externalSupplyRate);
@@ -326,20 +314,17 @@ public final class CoreModelRoles {
 
         @Override public Type getRoleType() { return Type.MACHINE; }
 
-        @Override
-        public void attach(CoreModelNode owner) {
+        @Override public void attach(CoreModelNode owner) {
             this.owner = owner;
             markDirty();
         }
 
-        @Override
-        public void detach() {
+        @Override public void detach() {
             this.owner = null;
             markDirty();
         }
 
-        @Override
-        public void markDirty() {
+        @Override public void markDirty() {
             cachedOverclockResult = null;
             cachedTotalParallel = -1;
             cachedNominalCps = -1.0;
@@ -376,9 +361,7 @@ public final class CoreModelRoles {
 
         public List<ResourceLocation> getAvailableWorkstations() {
             if (availableWorkstations.isEmpty()) {
-                for (ResourceLocation ws : capabilityWorkstations()) {
-                    if (!availableWorkstations.contains(ws)) availableWorkstations.add(ws);
-                }
+                for (ResourceLocation ws : capabilityWorkstations()) { if (!availableWorkstations.contains(ws)) availableWorkstations.add(ws); }
             }
             return availableWorkstations;
         }
@@ -402,9 +385,7 @@ public final class CoreModelRoles {
                 this.targetTier = CoreMods.getAdapterForNode(owner).sanitizeTargetTier(owner, targetTier);
                 sanitizeTargetTierWorkstation();
                 if (owner.isTurbine()) owner.autoCalculateTurbineParallel();
-            } else {
-                this.targetTier = targetTier;
-            }
+            } else { this.targetTier = targetTier; }
             markDirty();
         }
 
@@ -449,20 +430,12 @@ public final class CoreModelRoles {
         }
 
         public void addAddon(CoreCatalogAddon addon) {
-            if (owner != null) {
-                CoreModelNodeLogic.Addons.addAddon(owner, addon);
-            } else {
-                addons.add(addon);
-            }
+            if (owner != null) { CoreModelNodeLogic.Addons.addAddon(owner, addon); } else { addons.add(addon); }
             markDirty();
         }
 
         public void removeSingleAddon(String addonId) {
-            if (owner != null) {
-                CoreModelNodeLogic.Addons.removeSingleAddon(owner, addons, addonId);
-            } else {
-                removeOneAddon(addonId);
-            }
+            if (owner != null) { CoreModelNodeLogic.Addons.removeSingleAddon(owner, addons, addonId); } else { removeOneAddon(addonId); }
             markDirty();
         }
 
@@ -484,8 +457,7 @@ public final class CoreModelRoles {
         public int getCombinedParallelMultiplier() { return CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(addons); }
         public boolean hasPowerConstantAddon() { return CoreModelNodeLogic.Addons.hasPowerConstantAddon(addons); }
 
-        @Override
-        public boolean isOperational(CoreModelGraph graph) {
+        @Override public boolean isOperational(CoreModelGraph graph) {
             if (owner == null) return true;
             if (cachedOperational != null) {
                 if (!cachedOperational) return false;
@@ -504,15 +476,13 @@ public final class CoreModelRoles {
             return op;
         }
 
-        @Override
-        public double getSingleMachinePower() {
+        @Override public double getSingleMachinePower() {
             if (owner == null) return 0.0;
             if (cachedSingleMachinePower < 0.0) cachedSingleMachinePower = CoreModelNodeLogic.Performance.computeSingleMachinePower(owner);
             return cachedSingleMachinePower;
         }
 
-        @Override
-        public double getTotalPower() { return owner == null ? 0.0 : CoreModelNodeLogic.Performance.computeTotalEUt(owner); }
+        @Override public double getTotalPower() { return owner == null ? 0.0 : CoreModelNodeLogic.Performance.computeTotalEUt(owner); }
 
         public CoreModelTypes.Overclock.OverclockResult getOverclockResult() {
             if (cachedOverclockResult == null) {
@@ -523,8 +493,7 @@ public final class CoreModelRoles {
             return cachedOverclockResult;
         }
 
-        @Override
-        public double getEffectiveDurationSeconds() { return getOverclockResult().durationTicks() / 20.0; }
+        @Override public double getEffectiveDurationSeconds() { return getOverclockResult().durationTicks() / 20.0; }
 
         public int getTotalParallel() {
             if (owner != null && owner.isMultiblock() && (customParallel <= 1 || CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(owner.getAddons()) > 1)) {
@@ -541,11 +510,9 @@ public final class CoreModelRoles {
             return cachedNominalCps;
         }
 
-        @Override
-        public double getCyclesPerSecond() { return isOperational(null) ? getNominalCyclesPerSecond() : 0.0; }
+        @Override public double getCyclesPerSecond() { return isOperational(null) ? getNominalCyclesPerSecond() : 0.0; }
 
-        @Override
-        public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
+        @Override public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
             if (machineIcon != null) tag.putString("icon", machineIcon.toString());
             if (baseDurationTicks != 0.0) tag.putDouble("baseDuration", baseDurationTicks);
             if (baseEUt != 0.0) tag.putDouble("baseEUt", baseEUt);
@@ -570,8 +537,7 @@ public final class CoreModelRoles {
             }
         }
 
-        @Override
-        public void deserializeRoleNBT(CompoundTag tag) {
+        @Override public void deserializeRoleNBT(CompoundTag tag) {
             if (tag.contains("icon")) machineIcon = ResourceLocation.tryParse(tag.getString("icon"));
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration");
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt");
@@ -610,8 +576,7 @@ public final class CoreModelRoles {
             markDirty();
         }
 
-        @Override
-        public CalcSnapshot captureSnapshot(CoreModelGraph graph) {
+        @Override public CalcSnapshot captureSnapshot(CoreModelGraph graph) {
             if (owner == null) return CalcSnapshot.EMPTY;
             boolean op = isOperational(graph);
             double nomCps = getNominalCyclesPerSecond();
@@ -622,8 +587,7 @@ public final class CoreModelRoles {
             return workingSnapshot(graph, op, nomCps, efficiency, singlePower, totPower, durSec, totPar, getEnergyType());
         }
 
-        @Override
-        public Machine copy(Set<CoreModelGraph> visitedGraphs, int depth) {
+        @Override public Machine copy(Set<CoreModelGraph> visitedGraphs, int depth) {
             Machine cp = new Machine(baseDurationTicks, baseEUt, recipeTier);
             cp.machineIcon = machineIcon;
             cp.recipeCategoryId = recipeCategoryId;
@@ -688,8 +652,7 @@ public final class CoreModelRoles {
             this.energyType = Objects.requireNonNullElse(energyType, CoreModelTypes.Energy.ELECTRIC_EU);
         }
 
-        @Override
-        public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
+        @Override public void serializeRoleNBT(CompoundTag tag, Set<CoreModelGraph> visitedGraphs, int depth) {
             tag.putBoolean("isModule", true);
             if (!subPageId.isEmpty()) tag.putString("subPageId", subPageId);
             if (containedMachineCount > 0) tag.putInt("containedMachineCount", containedMachineCount);
@@ -708,13 +671,10 @@ public final class CoreModelRoles {
             }
         }
 
-        @Override
-        public void deserializeRoleNBT(CompoundTag tag) {
+        @Override public void deserializeRoleNBT(CompoundTag tag) {
             if (tag.contains("subPageId")) subPageId = tag.getString("subPageId");
             if (tag.contains("containedMachineCount")) containedMachineCount = tag.getInt("containedMachineCount");
-            if (tag.contains("scaleMultiplier")) {
-                scaleMultiplier = tag.getDouble("scaleMultiplier");
-            } else if (tag.contains("machineCount")) {
+            if (tag.contains("scaleMultiplier")) { scaleMultiplier = tag.getDouble("scaleMultiplier"); } else if (tag.contains("machineCount")) {
                 scaleMultiplier = tag.getDouble("machineCount");
             }
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt");
@@ -726,8 +686,7 @@ public final class CoreModelRoles {
             if (tag.contains("subGraph")) subGraph = CoreModelGraph.deserializeNBT(tag.getCompound("subGraph"));
         }
 
-        @Override
-        public CalcSnapshot captureSnapshot(CoreModelGraph graph) {
+        @Override public CalcSnapshot captureSnapshot(CoreModelGraph graph) {
             if (owner == null) return CalcSnapshot.EMPTY;
             boolean op = isOperational(graph);
             double cps = getCyclesPerSecond();
@@ -736,8 +695,7 @@ public final class CoreModelRoles {
             return workingSnapshot(graph, op, cps, eff, getSingleMachinePower(), totPower, getEffectiveDurationSeconds(), 1, energyType);
         }
 
-        @Override
-        public SubPage copy(Set<CoreModelGraph> visitedGraphs, int depth) {
+        @Override public SubPage copy(Set<CoreModelGraph> visitedGraphs, int depth) {
             SubPage cp = new SubPage(subPageId);
             cp.containedMachineCount = containedMachineCount;
             cp.scaleMultiplier = scaleMultiplier;

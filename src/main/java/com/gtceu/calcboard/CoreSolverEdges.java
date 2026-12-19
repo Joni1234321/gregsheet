@@ -29,33 +29,23 @@ public final class CoreSolverEdges {
         }
     }
 
-    public record CachedPortRates(
-            Map<String, double[]> inputRates,
-            Map<String, double[]> outputRates
-    ) {
+    public record CachedPortRates(Map<String, double[]> inputRates, Map<String, double[]> outputRates) {
         public double getInputRate(CoreModelNode node, int inIdx) {
             if (node == null || inIdx < 0) return 0.0;
             double[] rates = inputRates.get(node.id);
-            if (rates != null && inIdx < rates.length) {
-                return rates[inIdx];
-            }
+            if (rates != null && inIdx < rates.length) { return rates[inIdx]; }
             return node.getInputSlotRate(inIdx, false);
         }
 
         public double getOutputRate(CoreModelNode node, int outIdx) {
             if (node == null || outIdx < 0) return 0.0;
             double[] rates = outputRates.get(node.id);
-            if (rates != null && outIdx < rates.length) {
-                return rates[outIdx];
-            }
+            if (rates != null && outIdx < rates.length) { return rates[outIdx]; }
             return node.getOutputSlotRate(outIdx, false);
         }
     }
 
-    public record SolverContext(
-            CachedEdgeIndex edgeIndex,
-            CachedPortRates portRates
-    ) {
+    public record SolverContext(CachedEdgeIndex edgeIndex, CachedPortRates portRates) {
         public static SolverContext create(CoreModelGraph graph) { return new SolverContext(buildEdgeIndex(graph), buildPortRates(graph)); }
 
         public List<CoreModelGraph.ConnectionEdge> getInEdges(String nodeId) {
@@ -103,25 +93,19 @@ public final class CoreSolverEdges {
     }
 
     public static CachedPortRates buildPortRates(CoreModelGraph graph) {
-        if (graph == null) {
-            return new CachedPortRates(Collections.emptyMap(), Collections.emptyMap());
-        }
+        if (graph == null) { return new CachedPortRates(Collections.emptyMap(), Collections.emptyMap()); }
         Map<String, double[]> inRates = new HashMap<>(graph.getNodes().size() * 2);
         Map<String, double[]> outRates = new HashMap<>(graph.getNodes().size() * 2);
         for (CoreModelNode node : graph.getNodes()) {
             if (node == null || node.isJunction()) continue;
             int inCount = node.inputs.size();
             double[] ins = new double[inCount];
-            for (int i = 0; i < inCount; i++) {
-                ins[i] = node.getInputSlotRate(i, false);
-            }
+            for (int i = 0; i < inCount; i++) { ins[i] = node.getInputSlotRate(i, false); }
             inRates.put(node.id, ins);
 
             int outCount = node.outputs.size();
             double[] outs = new double[outCount];
-            for (int i = 0; i < outCount; i++) {
-                outs[i] = node.getOutputSlotRate(i, false);
-            }
+            for (int i = 0; i < outCount; i++) { outs[i] = node.getOutputSlotRate(i, false); }
             outRates.put(node.id, outs);
         }
         return new CachedPortRates(inRates, outRates);
@@ -159,9 +143,7 @@ public final class CoreSolverEdges {
         if (graph != null) {
             outEdges.addAll(collectOutgoingEdgesForPort(graph, producer.id, outputIndex, context != null ? context.edgeIndex() : null));
         }
-        if (extraEdges != null) {
-            outEdges.addAll(extraEdges);
-        }
+        if (extraEdges != null) { outEdges.addAll(extraEdges); }
         if (outEdges.isEmpty()) return allocations;
 
         if (outEdges.size() == 1 && !outEdges.get(0).hasFixedLimit()) {
@@ -175,11 +157,8 @@ public final class CoreSolverEdges {
         }
 
         CoreModelTypes.SplitMode splitMode = (producer != null && producer.isJunction())
-                ? producer.getJunctionSplitMode()
-                : CoreModelTypes.SplitMode.PROPORTIONAL;
-        if (splitMode == null) {
-            splitMode = CoreModelTypes.SplitMode.PROPORTIONAL;
-        }
+                ? producer.getJunctionSplitMode() : CoreModelTypes.SplitMode.PROPORTIONAL;
+        if (splitMode == null) { splitMode = CoreModelTypes.SplitMode.PROPORTIONAL; }
 
         if (hasCustomPriority(outEdges)) {
             allocateHierarchicalPriorityEdges(graph, outEdges, totalProducerRate, effMap, allocations, splitMode, context, extraDemands);
@@ -203,14 +182,10 @@ public final class CoreSolverEdges {
                 double alloc = Math.min(edge.fixedFlowLimit(), remainingFlow);
                 allocations.put(edge, alloc);
                 remainingFlow = Math.max(0.0, remainingFlow - alloc);
-            } else {
-                variableEdges.add(edge);
-            }
+            } else { variableEdges.add(edge); }
         }
 
-        if (variableEdges.isEmpty()) {
-            return allocations;
-        }
+        if (variableEdges.isEmpty()) { return allocations; }
 
         if (variableEdges.size() == 1) {
             allocations.put(variableEdges.get(0), remainingFlow);
@@ -230,9 +205,7 @@ public final class CoreSolverEdges {
         if (producerNode == null || totalProducerRate <= 0.00001 || targetDemands == null || targetDemands.isEmpty()) {
             Map<CoreModelTypes.Ports.CrossPageTarget, Double> zero = new LinkedHashMap<>();
             if (targetDemands != null) {
-                for (CoreModelTypes.Ports.CrossPageTarget t : targetDemands.keySet()) {
-                    zero.put(t, 0.0);
-                }
+                for (CoreModelTypes.Ports.CrossPageTarget t : targetDemands.keySet()) { zero.put(t, 0.0); }
             }
             return zero;
         }
@@ -273,49 +246,37 @@ public final class CoreSolverEdges {
     private static boolean hasCustomPriority(List<CoreModelGraph.ConnectionEdge> outEdges) {
         if (outEdges == null) return false;
         for (CoreModelGraph.ConnectionEdge edge : outEdges) {
-            if (edge.priority() != 0) {
-                return true;
-            }
+            if (edge.priority() != 0) { return true; }
         }
         return false;
     }
 
     public static List<CoreModelGraph.ConnectionEdge> collectOutgoingEdgesForPort(
             CoreModelGraph graph, String producerId, int outputIndex, CachedEdgeIndex edgeIndex) {
-        if (edgeIndex != null) {
-            return edgeIndex.getOutPortEdges(producerId, outputIndex);
-        }
+        if (edgeIndex != null) { return edgeIndex.getOutPortEdges(producerId, outputIndex); }
         List<CoreModelGraph.ConnectionEdge> result = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(producerId) && edge.outputIndex() == outputIndex) {
-                result.add(edge);
-            }
+            if (edge.fromNodeId().equals(producerId) && edge.outputIndex() == outputIndex) { result.add(edge); }
         }
         return result;
     }
 
     private static double getEdgeDemand(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, Map<String, Double> effMap, SolverContext context, Map<CoreModelGraph.ConnectionEdge, Double> extraDemands) {
-        if (extraDemands != null && extraDemands.containsKey(edge)) {
-            return extraDemands.get(edge);
-        }
+        if (extraDemands != null && extraDemands.containsKey(edge)) { return extraDemands.get(edge); }
         if (graph == null) return 0.0;
         CoreModelNode consumer = graph.findNodeById(edge.toNodeId());
         return getConnectedConsumerDemand(graph, consumer, edge.inputIndex(), effMap, context);
     }
 
     private static boolean isEdgeVoidSink(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, Map<CoreModelGraph.ConnectionEdge, Double> extraDemands) {
-        if (extraDemands != null && extraDemands.containsKey(edge)) {
-            return false;
-        }
+        if (extraDemands != null && extraDemands.containsKey(edge)) { return false; }
         if (graph == null) return false;
         CoreModelNode consumer = graph.findNodeById(edge.toNodeId());
         return consumer != null && consumer.isVoidSink();
     }
 
     private static boolean isEdgeFixedCapped(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, Map<CoreModelGraph.ConnectionEdge, Double> extraDemands) {
-        if (extraDemands != null && extraDemands.containsKey(edge)) {
-            return true;
-        }
+        if (extraDemands != null && extraDemands.containsKey(edge)) { return true; }
         if (graph == null) return false;
         return isFixedCappedConsumer(graph, graph.findNodeById(edge.toNodeId()));
     }
@@ -350,9 +311,7 @@ public final class CoreSolverEdges {
             if (!voidEdges.isEmpty()) {
                 distributeEvenly(voidEdges, remainingFlow, allocations);
                 distributeEvenly(normalEdges, 0.0, allocations);
-            } else {
-                distributeEvenly(variableEdges, remainingFlow, allocations);
-            }
+            } else { distributeEvenly(variableEdges, remainingFlow, allocations); }
             return;
         }
 
@@ -360,25 +319,20 @@ public final class CoreSolverEdges {
             double surplus = remainingFlow - totalNormalDemand;
             double shareableDemand = 0.0;
             for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-                if (!isEdgeFixedCapped(graph, edge, extraDemands)) {
-                    shareableDemand += demandMap.get(edge);
-                }
+                if (!isEdgeFixedCapped(graph, edge, extraDemands)) { shareableDemand += demandMap.get(edge); }
             }
             for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
                 double demand = demandMap.get(edge);
                 boolean isFixedCapped = isEdgeFixedCapped(graph, edge, extraDemands);
                 double surplusShare = (!isFixedCapped && voidEdges.isEmpty() && shareableDemand > 0.0001)
-                        ? surplus * (demand / shareableDemand)
-                        : 0.0;
+                        ? surplus * (demand / shareableDemand) : 0.0;
                 allocations.put(edge, demand + surplusShare);
             }
             distributeEvenly(voidEdges, voidEdges.isEmpty() ? 0.0 : surplus, allocations);
             return;
         }
 
-        for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-            allocations.put(edge, remainingFlow * (demandMap.get(edge) / totalNormalDemand));
-        }
+        for (CoreModelGraph.ConnectionEdge edge : normalEdges) { allocations.put(edge, remainingFlow * (demandMap.get(edge) / totalNormalDemand)); }
         distributeEvenly(voidEdges, 0.0, allocations);
     }
 
@@ -398,20 +352,14 @@ public final class CoreSolverEdges {
 
         boolean hasUncapped = false;
         for (CoreModelGraph.ConnectionEdge edge : outEdges) {
-            if (isEdgeVoidSink(graph, edge, extraDemands)) {
-                voidEdges.add(edge);
-            } else {
+            if (isEdgeVoidSink(graph, edge, extraDemands)) { voidEdges.add(edge); } else {
                 normalEdges.add(edge);
                 double demand = getEdgeDemand(graph, edge, effMap, context, extraDemands);
                 double cap = edge.hasFixedLimit()
                         ? (demand > 0.0001 ? Math.min(demand, edge.fixedFlowLimit()) : edge.fixedFlowLimit())
                         : (demand > 0.0001 ? demand : Double.MAX_VALUE);
                 capMap.put(edge, cap);
-                if (cap < Double.MAX_VALUE) {
-                    totalNormalCap += cap;
-                } else {
-                    hasUncapped = true;
-                }
+                if (cap < Double.MAX_VALUE) { totalNormalCap += cap; } else { hasUncapped = true; }
             }
         }
 
@@ -435,9 +383,7 @@ public final class CoreSolverEdges {
             Map<CoreModelGraph.ConnectionEdge, Double> allocations
     ) {
         Map<CoreModelGraph.ConnectionEdge, Double> limits = new LinkedHashMap<>();
-        for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-            limits.put(edge, edge.hasFixedLimit() ? edge.fixedFlowLimit() : Double.MAX_VALUE);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : normalEdges) { limits.put(edge, edge.hasFixedLimit() ? edge.fixedFlowLimit() : Double.MAX_VALUE); }
         allocateEqualWithCaps(normalEdges, limits, flow, allocations);
     }
 
@@ -457,16 +403,12 @@ public final class CoreSolverEdges {
 
         if (totalNormalCap <= 0.0001) {
             distributeEvenly(voidEdges, flow, allocations);
-            for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-                allocations.put(edge, 0.0);
-            }
+            for (CoreModelGraph.ConnectionEdge edge : normalEdges) { allocations.put(edge, 0.0); }
             return;
         }
 
         if (flow >= totalNormalCap - 0.0001) {
-            for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-                allocations.put(edge, capMap.getOrDefault(edge, 0.0));
-            }
+            for (CoreModelGraph.ConnectionEdge edge : normalEdges) { allocations.put(edge, capMap.getOrDefault(edge, 0.0)); }
             double surplus = Math.max(0.0, flow - totalNormalCap);
             distributeEvenly(voidEdges, surplus, allocations);
             return;
@@ -491,15 +433,11 @@ public final class CoreSolverEdges {
 
             for (CoreModelGraph.ConnectionEdge edge : active) {
                 double cap = caps.getOrDefault(edge, Double.MAX_VALUE);
-                if (cap <= share + 0.000001) {
-                    cappedThisPass.add(edge);
-                }
+                if (cap <= share + 0.000001) { cappedThisPass.add(edge); }
             }
 
             if (cappedThisPass.isEmpty()) {
-                for (CoreModelGraph.ConnectionEdge edge : active) {
-                    allocations.put(edge, share);
-                }
+                for (CoreModelGraph.ConnectionEdge edge : active) { allocations.put(edge, share); }
                 return;
             }
 
@@ -511,9 +449,7 @@ public final class CoreSolverEdges {
             }
         }
 
-        for (CoreModelGraph.ConnectionEdge edge : active) {
-            allocations.put(edge, 0.0);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : active) { allocations.put(edge, 0.0); }
     }
 
     private static void allocateWeightedEdges(
@@ -532,20 +468,14 @@ public final class CoreSolverEdges {
 
         boolean hasUncapped = false;
         for (CoreModelGraph.ConnectionEdge edge : outEdges) {
-            if (isEdgeVoidSink(graph, edge, extraDemands)) {
-                voidEdges.add(edge);
-            } else {
+            if (isEdgeVoidSink(graph, edge, extraDemands)) { voidEdges.add(edge); } else {
                 normalEdges.add(edge);
                 double demand = getEdgeDemand(graph, edge, effMap, context, extraDemands);
                 double cap = edge.hasFixedLimit()
                         ? (demand > 0.0001 ? Math.min(demand, edge.fixedFlowLimit()) : edge.fixedFlowLimit())
                         : (demand > 0.0001 ? demand : Double.MAX_VALUE);
                 capMap.put(edge, cap);
-                if (cap < Double.MAX_VALUE) {
-                    totalNormalCap += cap;
-                } else {
-                    hasUncapped = true;
-                }
+                if (cap < Double.MAX_VALUE) { totalNormalCap += cap; } else { hasUncapped = true; }
             }
         }
 
@@ -569,9 +499,7 @@ public final class CoreSolverEdges {
             Map<CoreModelGraph.ConnectionEdge, Double> allocations
     ) {
         Map<CoreModelGraph.ConnectionEdge, Double> limits = new LinkedHashMap<>();
-        for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-            limits.put(edge, edge.hasFixedLimit() ? edge.fixedFlowLimit() : Double.MAX_VALUE);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : normalEdges) { limits.put(edge, edge.hasFixedLimit() ? edge.fixedFlowLimit() : Double.MAX_VALUE); }
         allocateWeightedWithCaps(normalEdges, limits, flow, allocations);
     }
 
@@ -591,16 +519,12 @@ public final class CoreSolverEdges {
 
         if (totalNormalCap <= 0.0001) {
             distributeWeighted(voidEdges, flow, allocations);
-            for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-                allocations.put(edge, 0.0);
-            }
+            for (CoreModelGraph.ConnectionEdge edge : normalEdges) { allocations.put(edge, 0.0); }
             return;
         }
 
         if (flow >= totalNormalCap - 0.0001) {
-            for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-                allocations.put(edge, capMap.getOrDefault(edge, 0.0));
-            }
+            for (CoreModelGraph.ConnectionEdge edge : normalEdges) { allocations.put(edge, capMap.getOrDefault(edge, 0.0)); }
             double surplus = Math.max(0.0, flow - totalNormalCap);
             distributeWeighted(voidEdges, surplus, allocations);
             return;
@@ -621,28 +545,20 @@ public final class CoreSolverEdges {
 
         while (!active.isEmpty() && remaining > 0.0001) {
             double totalWeight = 0.0;
-            for (CoreModelGraph.ConnectionEdge edge : active) {
-                totalWeight += getEdgeWeight(edge);
-            }
+            for (CoreModelGraph.ConnectionEdge edge : active) { totalWeight += getEdgeWeight(edge); }
 
             boolean useEqual = (totalWeight <= 0.000001);
             List<CoreModelGraph.ConnectionEdge> cappedThisPass = new ArrayList<>();
 
             for (CoreModelGraph.ConnectionEdge edge : active) {
-                double share = useEqual
-                        ? (remaining / active.size())
-                        : (remaining * (getEdgeWeight(edge) / totalWeight));
+                double share = useEqual ? (remaining / active.size()) : (remaining * (getEdgeWeight(edge) / totalWeight));
                 double cap = caps.getOrDefault(edge, Double.MAX_VALUE);
-                if (cap <= share + 0.000001) {
-                    cappedThisPass.add(edge);
-                }
+                if (cap <= share + 0.000001) { cappedThisPass.add(edge); }
             }
 
             if (cappedThisPass.isEmpty()) {
                 for (CoreModelGraph.ConnectionEdge edge : active) {
-                    double share = useEqual
-                            ? (remaining / active.size())
-                            : (remaining * (getEdgeWeight(edge) / totalWeight));
+                    double share = useEqual ? (remaining / active.size()) : (remaining * (getEdgeWeight(edge) / totalWeight));
                     allocations.put(edge, share);
                 }
                 return;
@@ -656,9 +572,7 @@ public final class CoreSolverEdges {
             }
         }
 
-        for (CoreModelGraph.ConnectionEdge edge : active) {
-            allocations.put(edge, 0.0);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : active) { allocations.put(edge, 0.0); }
     }
 
     public static double getEdgeWeight(CoreModelGraph.ConnectionEdge edge) {
@@ -673,22 +587,16 @@ public final class CoreSolverEdges {
     ) {
         if (edges == null || edges.isEmpty()) return;
         if (flow <= 0.000001) {
-            for (CoreModelGraph.ConnectionEdge edge : edges) {
-                allocations.put(edge, 0.0);
-            }
+            for (CoreModelGraph.ConnectionEdge edge : edges) { allocations.put(edge, 0.0); }
             return;
         }
         double totalWeight = 0.0;
-        for (CoreModelGraph.ConnectionEdge edge : edges) {
-            totalWeight += getEdgeWeight(edge);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : edges) { totalWeight += getEdgeWeight(edge); }
         if (totalWeight <= 0.000001) {
             distributeEvenly(edges, flow, allocations);
             return;
         }
-        for (CoreModelGraph.ConnectionEdge edge : edges) {
-            allocations.put(edge, flow * (getEdgeWeight(edge) / totalWeight));
-        }
+        for (CoreModelGraph.ConnectionEdge edge : edges) { allocations.put(edge, flow * (getEdgeWeight(edge) / totalWeight)); }
     }
 
     private static void allocateHierarchicalPriorityEdges(
@@ -716,9 +624,7 @@ public final class CoreSolverEdges {
                 normalEdges.add(edge);
                 double demand = getEdgeDemand(graph, edge, effMap, context, extraDemands);
                 demandMap.put(edge, demand);
-                double cap = edge.hasFixedLimit()
-                        ? (demand > 0.0001 ? Math.min(demand, edge.fixedFlowLimit()) : edge.fixedFlowLimit())
-                        : demand;
+                double cap = edge.hasFixedLimit() ? (demand > 0.0001 ? Math.min(demand, edge.fixedFlowLimit()) : edge.fixedFlowLimit()) : demand;
                 capMap.put(edge, cap);
                 totalNormalCap += cap;
             }
@@ -727,30 +633,22 @@ public final class CoreSolverEdges {
         distributeEvenly(voidEdges, 0.0, allocations);
 
         if (normalEdges.isEmpty()) {
-            if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) {
-                distributeWeighted(voidEdges, totalProducerRate, allocations);
-            } else {
+            if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) { distributeWeighted(voidEdges, totalProducerRate, allocations); } else {
                 distributeEvenly(voidEdges, totalProducerRate, allocations);
             }
             return;
         }
 
         Map<Integer, List<CoreModelGraph.ConnectionEdge>> priorityTiers = new TreeMap<>(Collections.reverseOrder());
-        for (CoreModelGraph.ConnectionEdge edge : normalEdges) {
-            priorityTiers.computeIfAbsent(edge.priority(), p -> new ArrayList<>()).add(edge);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : normalEdges) { priorityTiers.computeIfAbsent(edge.priority(), p -> new ArrayList<>()).add(edge); }
 
         if (totalNormalCap <= 0.0001) {
             if (!voidEdges.isEmpty()) {
-                if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) {
-                    distributeWeighted(voidEdges, totalProducerRate, allocations);
-                } else {
+                if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) { distributeWeighted(voidEdges, totalProducerRate, allocations); } else {
                     distributeEvenly(voidEdges, totalProducerRate, allocations);
                 }
                 distributeEvenly(normalEdges, 0.0, allocations);
-            } else {
-                allocateZeroDemandPriorityTiers(priorityTiers, totalProducerRate, allocations, splitMode);
-            }
+            } else { allocateZeroDemandPriorityTiers(priorityTiers, totalProducerRate, allocations, splitMode); }
             return;
         }
 
@@ -777,9 +675,7 @@ public final class CoreSolverEdges {
         }
 
         double tierDemand = 0.0;
-        for (CoreModelGraph.ConnectionEdge edge : tierEdges) {
-            tierDemand += capMap.getOrDefault(edge, 0.0);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : tierEdges) { tierDemand += capMap.getOrDefault(edge, 0.0); }
 
         if (tierDemand <= 0.0001) {
             distributeEvenly(tierEdges, 0.0, allocations);
@@ -787,20 +683,14 @@ public final class CoreSolverEdges {
         }
 
         if (currentFlow >= tierDemand - 0.0001) {
-            for (CoreModelGraph.ConnectionEdge edge : tierEdges) {
-                allocations.put(edge, capMap.get(edge));
-            }
+            for (CoreModelGraph.ConnectionEdge edge : tierEdges) { allocations.put(edge, capMap.get(edge)); }
             return Math.max(0.0, currentFlow - tierDemand);
         }
 
         if (splitMode == CoreModelTypes.SplitMode.EQUAL) {
             allocateEqualWithCaps(tierEdges, capMap, currentFlow, allocations);
-        } else if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) {
-            allocateWeightedWithCaps(tierEdges, capMap, currentFlow, allocations);
-        } else {
-            for (CoreModelGraph.ConnectionEdge edge : tierEdges) {
-                allocations.put(edge, currentFlow * (capMap.get(edge) / tierDemand));
-            }
+        } else if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) { allocateWeightedWithCaps(tierEdges, capMap, currentFlow, allocations); } else {
+            for (CoreModelGraph.ConnectionEdge edge : tierEdges) { allocations.put(edge, currentFlow * (capMap.get(edge) / tierDemand)); }
         }
         return 0.0;
     }
@@ -814,15 +704,11 @@ public final class CoreSolverEdges {
         boolean firstTier = true;
         for (List<CoreModelGraph.ConnectionEdge> tierEdges : priorityTiers.values()) {
             if (firstTier) {
-                if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) {
-                    distributeWeighted(tierEdges, flow, allocations);
-                } else {
+                if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) { distributeWeighted(tierEdges, flow, allocations); } else {
                     distributeEvenly(tierEdges, flow, allocations);
                 }
                 firstTier = false;
-            } else {
-                distributeEvenly(tierEdges, 0.0, allocations);
-            }
+            } else { distributeEvenly(tierEdges, 0.0, allocations); }
         }
     }
 
@@ -837,9 +723,7 @@ public final class CoreSolverEdges {
             Map<CoreModelGraph.ConnectionEdge, Double> extraDemands
     ) {
         if (!voidEdges.isEmpty()) {
-            if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) {
-                distributeWeighted(voidEdges, surplus, allocations);
-            } else {
+            if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) { distributeWeighted(voidEdges, surplus, allocations); } else {
                 distributeEvenly(voidEdges, surplus, allocations);
             }
             return;
@@ -856,16 +740,12 @@ public final class CoreSolverEdges {
             }
         }
 
-        if (shareableEdges.isEmpty()) {
-            return;
-        }
+        if (shareableEdges.isEmpty()) { return; }
 
         if (splitMode == CoreModelTypes.SplitMode.WEIGHTED) {
             if (shareableWeight <= 0.0001) {
                 double split = surplus / shareableEdges.size();
-                for (CoreModelGraph.ConnectionEdge edge : shareableEdges) {
-                    allocations.put(edge, allocations.getOrDefault(edge, 0.0) + split);
-                }
+                for (CoreModelGraph.ConnectionEdge edge : shareableEdges) { allocations.put(edge, allocations.getOrDefault(edge, 0.0) + split); }
             } else {
                 for (CoreModelGraph.ConnectionEdge edge : shareableEdges) {
                     double edgeWeight = getEdgeWeight(edge);
@@ -874,9 +754,7 @@ public final class CoreSolverEdges {
             }
         } else if (splitMode == CoreModelTypes.SplitMode.EQUAL || shareableDemand <= 0.0001) {
             double split = surplus / shareableEdges.size();
-            for (CoreModelGraph.ConnectionEdge edge : shareableEdges) {
-                allocations.put(edge, allocations.getOrDefault(edge, 0.0) + split);
-            }
+            for (CoreModelGraph.ConnectionEdge edge : shareableEdges) { allocations.put(edge, allocations.getOrDefault(edge, 0.0) + split); }
         } else {
             for (CoreModelGraph.ConnectionEdge edge : shareableEdges) {
                 double demand = demandMap.get(edge);
@@ -893,17 +771,13 @@ public final class CoreSolverEdges {
     ) {
         if (edges.isEmpty()) return;
         double split = flow / edges.size();
-        for (CoreModelGraph.ConnectionEdge edge : edges) {
-            allocations.put(edge, split);
-        }
+        for (CoreModelGraph.ConnectionEdge edge : edges) { allocations.put(edge, split); }
     }
 
     private static boolean isFixedCappedConsumer(CoreModelGraph graph, CoreModelNode consumer) {
         if (consumer == null || !consumer.isFixedDrain()) return false;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(consumer.id)) {
-                return false;
-            }
+            if (edge.fromNodeId().equals(consumer.id)) { return false; }
         }
         return true;
     }
@@ -922,9 +796,7 @@ public final class CoreSolverEdges {
             Map<String, Double> effMap,
             Set<String> visited,
             CachedEdgeIndex edgeIndex
-    ) {
-        return getEdgeAllocatedFlow(graph, targetEdge, effMap, visited, edgeIndex != null ? new SolverContext(edgeIndex, null) : null);
-    }
+    ) { return getEdgeAllocatedFlow(graph, targetEdge, effMap, visited, edgeIndex != null ? new SolverContext(edgeIndex, null) : null); }
 
     public static double getEdgeAllocatedFlow(
             CoreModelGraph graph,
@@ -939,9 +811,7 @@ public final class CoreSolverEdges {
             return 0.0;
         }
         double prodActualRate = getEffectiveProducerOutputRate(graph, producer, targetEdge.outputIndex(), effMap, visited, context);
-        if (prodActualRate <= 0.00001) {
-            return 0.0;
-        }
+        if (prodActualRate <= 0.00001) { return 0.0; }
 
         CachedEdgeIndex edgeIndex = context != null ? context.edgeIndex() : null;
         List<CoreModelGraph.ConnectionEdge> outEdges = edgeIndex != null
@@ -950,12 +820,9 @@ public final class CoreSolverEdges {
 
         String srcPageId = CoreSolverWorkspace.findPageIdForGraph(graph);
         List<CoreSolverWorkspace.InterPageLink> activeLinks = (srcPageId != null && producer.isJunction())
-                ? CoreSolverWorkspace.getLinksForSource(srcPageId, producer.id)
-                : Collections.emptyList();
+                ? CoreSolverWorkspace.getLinksForSource(srcPageId, producer.id) : Collections.emptyList();
         boolean hasVirtualTargets = producer.isJunction() && (!producer.getExportTargets().isEmpty() || !activeLinks.isEmpty());
-        if (outEdges.size() == 1 && !outEdges.get(0).hasFixedLimit() && !hasVirtualTargets) {
-            return prodActualRate;
-        }
+        if (outEdges.size() == 1 && !outEdges.get(0).hasFixedLimit() && !hasVirtualTargets) { return prodActualRate; }
 
         List<CoreModelGraph.ConnectionEdge> extraEdges = null;
         Map<CoreModelGraph.ConnectionEdge, Double> extraDemands = null;
@@ -988,9 +855,7 @@ public final class CoreSolverEdges {
             CoreStoragePages.Page dstPage = CoreSolverWorkspace.getPage(target.targetPageId());
             if (dstPage != null && dstPage.graph != null) {
                 CoreModelNode consumer = CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producer.id);
-                if (consumer != null) {
-                    pri = Math.max(pri, CoreSolverWorkspace.getOutgoingMaxPriority(dstPage.graph, consumer));
-                }
+                if (consumer != null) { pri = Math.max(pri, CoreSolverWorkspace.getOutgoingMaxPriority(dstPage.graph, consumer)); }
             }
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(
                     producer.id,
@@ -1033,12 +898,9 @@ public final class CoreSolverEdges {
         CoreStoragePages.Page dstPage = CoreSolverWorkspace.getPage(link.targetPageId());
         if (dstPage == null || dstPage.graph == null) return 0.0;
         CoreModelNode consumer = (link.targetNodeId() != null && !link.targetNodeId().isBlank())
-                ? dstPage.graph.findNodeById(link.targetNodeId())
-                : CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producerId);
+                ? dstPage.graph.findNodeById(link.targetNodeId()) : CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producerId);
         if (consumer == null) return 0.0;
-        if (flowResult != null && flowResult.getDemandRate(consumer.id) > 0.0001) {
-            return flowResult.getDemandRate(consumer.id);
-        }
+        if (flowResult != null && flowResult.getDemandRate(consumer.id) > 0.0001) { return flowResult.getDemandRate(consumer.id); }
         return getConnectedConsumerDemand(dstPage.graph, consumer, 0);
     }
 
@@ -1052,9 +914,7 @@ public final class CoreSolverEdges {
         if (dstPage == null) return target.hasFixedLimit() ? target.fixedLimit() : 0.0;
         CoreModelNode consumer = CoreSolverWorkspace.findConsumerNode(dstPage, srcPageId, producerId);
         if (consumer == null) return target.hasFixedLimit() ? target.fixedLimit() : 0.0;
-        if (flowResult != null && flowResult.getDemandRate(consumer.id) > 0.0001) {
-            return flowResult.getDemandRate(consumer.id);
-        }
+        if (flowResult != null && flowResult.getDemandRate(consumer.id) > 0.0001) { return flowResult.getDemandRate(consumer.id); }
         return getConnectedConsumerDemand(dstPage.graph, consumer, 0);
     }
 
@@ -1101,9 +961,7 @@ public final class CoreSolverEdges {
 
             boolean hasIncoming = false;
             double incomingSupply = 0.0;
-            List<CoreModelGraph.ConnectionEdge> inCandidates = context != null
-                    ? context.getInEdges(producer.id)
-                    : graph.getConnections();
+            List<CoreModelGraph.ConnectionEdge> inCandidates = context != null ? context.getInEdges(producer.id) : graph.getConnections();
             for (CoreModelGraph.ConnectionEdge inEdge : inCandidates) {
                 if (inEdge.toNodeId().equals(producer.id) && inEdge.inputIndex() == 0) {
                     hasIncoming = true;
@@ -1111,26 +969,18 @@ public final class CoreSolverEdges {
                 }
             }
 
-            if (producer.isInfiniteSupply()) {
-                return calculateTotalConnectedDemand(graph, producer, outputIndex, effMap, context);
-            }
+            if (producer.isInfiniteSupply()) { return calculateTotalConnectedDemand(graph, producer, outputIndex, effMap, context); }
 
-            if (producer.isExternalSupply() && producer.getExternalSupplyRate() > 0.0) {
-                return incomingSupply + producer.getExternalSupplyRate();
-            }
+            if (producer.isExternalSupply() && producer.getExternalSupplyRate() > 0.0) { return incomingSupply + producer.getExternalSupplyRate(); }
 
             if (producer.isFixedDrain() && producer.getExternalDrainRate() > 0.0) {
                 return Math.max(0.0, incomingSupply - producer.getExternalDrainRate());
             }
 
-            if (!hasIncoming) {
-                return calculateTotalConnectedDemand(graph, producer, outputIndex, effMap, context);
-            }
+            if (!hasIncoming) { return calculateTotalConnectedDemand(graph, producer, outputIndex, effMap, context); }
 
             return incomingSupply;
-        } finally {
-            visited.remove(producer.id);
-        }
+        } finally { visited.remove(producer.id); }
     }
 
     private static double calculateTotalConnectedDemand(
@@ -1141,9 +991,7 @@ public final class CoreSolverEdges {
             SolverContext context
     ) {
         double totalPortDemand = 0.0;
-        List<CoreModelGraph.ConnectionEdge> outCandidates = context != null
-                ? context.getOutEdges(producer.id)
-                : graph.getConnections();
+        List<CoreModelGraph.ConnectionEdge> outCandidates = context != null ? context.getOutEdges(producer.id) : graph.getConnections();
         for (CoreModelGraph.ConnectionEdge outEdge : outCandidates) {
             if (outEdge.fromNodeId().equals(producer.id) && outEdge.outputIndex() == outputIndex) {
                 CoreModelNode c = graph.findNodeById(outEdge.toNodeId());
@@ -1183,15 +1031,11 @@ public final class CoreSolverEdges {
             }
             if (inputIndex < consumer.inputs.size()) {
                 double nominalRate = context != null ? context.getInputRate(consumer, inputIndex) : consumer.getInputSlotRate(inputIndex, false);
-                if (effMap != null && effMap.containsKey(consumer.id)) {
-                    return nominalRate * effMap.get(consumer.id);
-                }
+                if (effMap != null && effMap.containsKey(consumer.id)) { return nominalRate * effMap.get(consumer.id); }
                 return nominalRate * consumer.getEfficiency();
             }
             return 0.0;
-        } finally {
-            visited.remove(consumer.id);
-        }
+        } finally { visited.remove(consumer.id); }
     }
 
     private static double calculateTotalRerouteOutputDemand(
@@ -1202,9 +1046,7 @@ public final class CoreSolverEdges {
             Set<String> visited
     ) {
         double total = 0.0;
-        List<CoreModelGraph.ConnectionEdge> outCandidates = context != null
-                ? context.getOutEdges(rerouteNode.id)
-                : graph.getConnections();
+        List<CoreModelGraph.ConnectionEdge> outCandidates = context != null ? context.getOutEdges(rerouteNode.id) : graph.getConnections();
         for (CoreModelGraph.ConnectionEdge edge : outCandidates) {
             if (edge.fromNodeId().equals(rerouteNode.id) && edge.outputIndex() == 0) {
                 CoreModelNode target = graph.findNodeById(edge.toNodeId());
@@ -1219,14 +1061,10 @@ public final class CoreSolverEdges {
     }
 
     private static int countTargetInDegree(CoreModelGraph graph, String targetId, int inputIndex, SolverContext context) {
-        if (context != null && context.edgeIndex() != null) {
-            return context.edgeIndex().getInPortEdges(targetId, inputIndex).size();
-        }
+        if (context != null && context.edgeIndex() != null) { return context.edgeIndex().getInPortEdges(targetId, inputIndex).size(); }
         int count = 0;
         for (CoreModelGraph.ConnectionEdge inEdge : graph.getConnections()) {
-            if (inEdge.toNodeId().equals(targetId) && inEdge.inputIndex() == inputIndex) {
-                count++;
-            }
+            if (inEdge.toNodeId().equals(targetId) && inEdge.inputIndex() == inputIndex) { count++; }
         }
         return count;
     }

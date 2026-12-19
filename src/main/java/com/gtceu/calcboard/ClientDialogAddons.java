@@ -36,9 +36,7 @@ public final class ClientDialogAddons {
         tooltip.add(line(Theme.TEXT, addon.getName()));
         CoreMods.getAdapterForNode(node).buildAddonTooltip(node, addon, installed, tooltip);
         String desc = addon.getDescription();
-        if (tooltip.size() <= 1 && desc != null) {
-            for (String part : desc.split("\n")) if (!part.isEmpty()) tooltip.add(line(Theme.MUTED, part));
-        }
+        if (tooltip.size() <= 1 && desc != null) { for (String part : desc.split("\n")) if (!part.isEmpty()) tooltip.add(line(Theme.MUTED, part)); }
         return tooltip;
     }
 
@@ -132,9 +130,7 @@ public final class ClientDialogAddons {
             // A reset card counts as installed while no add-on of its kind is
             CoreCatalogAddon.Category kind = "gtceu:rotor_standard".equals(addon.id) ? CoreCatalogAddon.Category.ROTOR : CoreCatalogAddon.Category.REFLECTOR;
             installed = node.getAddons().stream().noneMatch(a -> a.category == kind);
-        } else {
-            installed = count > 0;
-        }
+        } else { installed = count > 0; }
 
         boolean thermalFull = addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && !addon.isThermalUpgradeKit() && node.getAddons().stream()
                 .filter(a -> a.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && !a.isThermalUpgradeKit()).count() >= 3;
@@ -160,8 +156,7 @@ public final class ClientDialogAddons {
             sameTypeTotal = countAddons(node, addon.category);
         }
 
-        return new CardData(addon, addon.getRenderItemStack(), name, badge, subtitle,
-                installed, count, thermalFull, maxSlots, sameTypeTotal);
+        return new CardData(addon, addon.getRenderItemStack(), name, badge, subtitle, installed, count, thermalFull, maxSlots, sameTypeTotal);
     }
 
     /** The text, cut with dots at the end when it is wider than maxW. */
@@ -177,9 +172,7 @@ public final class ClientDialogAddons {
             k.textRight(card.badge(), right - 28, by + 6, Theme.MUTED);
             if (card.installed()) {
                 k.textRight(hover ? "✕" : card.count() > 1 ? card.count() + "x" : "✔", right, by + 6, hover ? Theme.PROBLEM : Theme.POWER);
-            } else {
-                k.textRight("+", right, by + 6, hover ? Theme.POWER : Theme.MUTED);
-            }
+            } else { k.textRight("+", right, by + 6, hover ? Theme.POWER : Theme.MUTED); }
             return;
         }
         renderItem(k, card.sample(), bx + 4, by + (cardH - 16) / 2);
@@ -199,16 +192,12 @@ public final class ClientDialogAddons {
 
         if (!energy && !hatch && !thermal) {
             if (card.installed()) k.textRight(hover ? "✕" : "✔", right, y, hover ? Theme.PROBLEM : Theme.POWER);
-        } else if (count > 1) {
-            k.textRight(count + "x", right, y, Theme.POWER);
-        } else if (count == 1) {
+        } else if (count > 1) { k.textRight(count + "x", right, y, Theme.POWER); } else if (count == 1) {
             boolean canAddMore = !energy || card.sameTypeTotal() < card.maxSlots();
             k.textRight(!hover ? "✔" : canAddMore ? "+" : "✕", right, y, hover && !canAddMore ? Theme.PROBLEM : Theme.POWER);
         } else if (hatch && card.sameTypeTotal() >= card.maxSlots()) {
             k.textRight(card.sameTypeTotal() + "/" + card.maxSlots(), right, y, Theme.FAINT);
-        } else if (thermal && card.thermalFull()) {
-            k.textRight("3/3", right, y, Theme.FAINT);
-        }
+        } else if (thermal && card.thermalFull()) { k.textRight("3/3", right, y, Theme.FAINT); }
     }
 
     private static List<Component> catalogTooltip(CoreModelNode node, CoreCatalogAddon addon) {
@@ -235,9 +224,7 @@ public final class ClientDialogAddons {
         CoreCatalogAddon.Category cat = addon.category;
         boolean shift = Screen.hasShiftDown();
         boolean install;
-        if (button == 1) {
-            install = false;
-        } else if (cat == CoreCatalogAddon.Category.ENERGY_HATCH) {
+        if (button == 1) { install = false; } else if (cat == CoreCatalogAddon.Category.ENERGY_HATCH) {
             install = adapter.getAddonInstalledCount(node, addon) == 0
                     || countAddons(node, cat) < CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
             shift = false;
@@ -354,8 +341,7 @@ public final class ClientDialogAddons {
 
     private static int installedHatchesOfType(CoreModelNode node, CoreCatalogAddon addon) {
         CompatGregtechAddons.Hatch.HatchType type = hatchType(addon);
-        return (int) node.getAddons().stream()
-                .filter(a -> a.category == CoreCatalogAddon.Category.HATCH_BUS && hatchType(a) == type).count();
+        return (int) node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.HATCH_BUS && hatchType(a) == type).count();
     }
 
     private static CompatGregtechAddons.Hatch.HatchType hatchType(CoreCatalogAddon addon) {
@@ -569,8 +555,7 @@ public final class ClientDialogAddons {
                 k.g.fill(barX + 1, barY + 1, barX + (int) (barW * Math.max(0.05f, (float) prog)) - 1, barY + 5, Theme.INPUT);
             } else {
                 String msg = searchBox.getValue().isEmpty() && !node.isMultiblock()
-                        ? text("gui.gtcalcboard.config.singleblock_no_addons")
-                        : text("gui.gtcalcboard.search.no_results");
+                        ? text("gui.gtcalcboard.config.singleblock_no_addons") : text("gui.gtcalcboard.search.no_results");
                 k.textCenter(msg, midX, gridStartY + 24, Theme.FAINT);
             }
         }

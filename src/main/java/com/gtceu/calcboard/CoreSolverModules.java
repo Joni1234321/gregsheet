@@ -50,9 +50,7 @@ public final class CoreSolverModules {
 
         Set<String> ids = targetNodeIds != null && !targetNodeIds.isEmpty() ? targetNodeIds : null;
         List<CoreModelNode> selectedNodes = new ArrayList<>();
-        for (CoreModelNode n : graph.getNodes()) {
-            if (ids == null || ids.contains(n.id)) selectedNodes.add(n);
-        }
+        for (CoreModelNode n : graph.getNodes()) { if (ids == null || ids.contains(n.id)) selectedNodes.add(n); }
         CoreModelNode moduleNode = pack(graph, selectedNodes, moduleName, primaryFrame, true);
         if (moduleNode == null) return null;
 
@@ -66,9 +64,7 @@ public final class CoreSolverModules {
     public static CoreModelNode compressToVirtualModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName) {
         if (graph == null || targetNodeIds == null || targetNodeIds.isEmpty()) return null;
         List<CoreModelNode> selectedNodes = new ArrayList<>();
-        for (CoreModelNode n : graph.getNodes()) {
-            if (targetNodeIds.contains(n.id)) selectedNodes.add(n);
-        }
+        for (CoreModelNode n : graph.getNodes()) { if (targetNodeIds.contains(n.id)) selectedNodes.add(n); }
         return pack(graph, selectedNodes, moduleName, null, false);
     }
 
@@ -141,9 +137,7 @@ public final class CoreSolverModules {
         if (primaryFrame != null) {
             capturedFrames.add(primaryFrame);
             for (CoreModelBox f : graph.getFrames()) {
-                if (!f.equals(primaryFrame) && isFrameStrictlyInside(f, primaryFrame)) {
-                    capturedFrames.add(f);
-                }
+                if (!f.equals(primaryFrame) && isFrameStrictlyInside(f, primaryFrame)) { capturedFrames.add(f); }
             }
         } else {
             List<CoreModelBox> candidateFrames = findCandidateFrames(graph, selectedIdSet);
@@ -151,13 +145,9 @@ public final class CoreSolverModules {
         }
 
         Set<CoreModelBox.Note> capturedNotes = new HashSet<>();
-        for (CoreModelBox f : capturedFrames) {
-            capturedNotes.addAll(f.getEnclosedNotes(graph));
-        }
+        for (CoreModelBox f : capturedFrames) { capturedNotes.addAll(f.getEnclosedNotes(graph)); }
 
-        if (!selectedNodes.isEmpty()) {
-            capturedNotes.addAll(findSpatiallyEnclosedNotes(graph, selectedNodes));
-        }
+        if (!selectedNodes.isEmpty()) { capturedNotes.addAll(findSpatiallyEnclosedNotes(graph, selectedNodes)); }
 
         for (CoreModelBox f : capturedFrames) {
             graph.removeFrame(f);
@@ -176,35 +166,28 @@ public final class CoreSolverModules {
 
         capturedFrames.add(tightestFrame);
         for (CoreModelBox cf : candidateFrames) {
-            if (!cf.equals(tightestFrame) && isFrameStrictlyInside(cf, tightestFrame)) {
-                capturedFrames.add(cf);
-            }
+            if (!cf.equals(tightestFrame) && isFrameStrictlyInside(cf, tightestFrame)) { capturedFrames.add(cf); }
         }
     }
 
     private static boolean isFrameStrictlyInside(CoreModelBox inner, CoreModelBox outer) {
         return inner.posX >= outer.posX - 5
                 && inner.posY >= outer.posY - 5
-                && inner.posX + inner.width <= outer.posX + outer.width + 5
-                && inner.posY + inner.height <= outer.posY + outer.height + 5;
+                && inner.posX + inner.width <= outer.posX + outer.width + 5 && inner.posY + inner.height <= outer.posY + outer.height + 5;
     }
 
     private static List<CoreModelBox> findCandidateFrames(CoreModelGraph graph, Set<String> selectedIdSet) {
         List<CoreModelBox> candidateFrames = new ArrayList<>();
         for (CoreModelBox f : graph.getFrames()) {
             List<CoreModelNode> enclosed = f.getEnclosedNodes(graph);
-            if (!enclosed.isEmpty() && isAllEnclosedNodesSelected(enclosed, selectedIdSet)) {
-                candidateFrames.add(f);
-            }
+            if (!enclosed.isEmpty() && isAllEnclosedNodesSelected(enclosed, selectedIdSet)) { candidateFrames.add(f); }
         }
         return candidateFrames;
     }
 
     private static boolean isAllEnclosedNodesSelected(List<CoreModelNode> enclosed, Set<String> selectedIdSet) {
         for (CoreModelNode n : enclosed) {
-            if (!selectedIdSet.contains(n.id)) {
-                return false;
-            }
+            if (!selectedIdSet.contains(n.id)) { return false; }
         }
         return true;
     }
@@ -260,9 +243,7 @@ public final class CoreSolverModules {
     static boolean pointsAtMissingNodes(CoreModelNode moduleNode, CoreModelGraph subGraph) {
         for (List<List<CoreModelNode.PortOrigin>> side : List.of(moduleNode.getModuleInputOrigins(), moduleNode.getModuleOutputOrigins())) {
             for (List<CoreModelNode.PortOrigin> origins : side) {
-                for (CoreModelNode.PortOrigin o : origins) {
-                    if (subGraph.findNodeById(o.internalNodeId()) == null) return true;
-                }
+                for (CoreModelNode.PortOrigin o : origins) { if (subGraph.findNodeById(o.internalNodeId()) == null) return true; }
             }
         }
         return false;
@@ -333,13 +314,9 @@ public final class CoreSolverModules {
     /** Items already on the card first, then new ones in the order the page's machines list them. */
     private static List<CoreModelRecipe.Stack> slotOrder(List<CoreModelRecipe.Stack> current, Map<CoreModelRecipe.Stack, Double> rates, CoreModelGraph subGraph, boolean inputs) {
         Set<CoreModelRecipe.Stack> order = new LinkedHashSet<>();
-        for (CoreModelRecipe.Stack s : current) {
-            if (rates.containsKey(s)) order.add(s);
-        }
+        for (CoreModelRecipe.Stack s : current) { if (rates.containsKey(s)) order.add(s); }
         for (CoreModelNode n : subGraph.getNodes()) {
-            for (CoreModelRecipe.Stack s : inputs ? n.inputs : n.outputs) {
-                if (rates.containsKey(s)) order.add(s);
-            }
+            for (CoreModelRecipe.Stack s : inputs ? n.inputs : n.outputs) { if (rates.containsKey(s)) order.add(s); }
         }
         order.addAll(rates.keySet());
         return new ArrayList<>(order);
@@ -409,17 +386,13 @@ public final class CoreSolverModules {
      * Expands a Compound Module back into its constituent sub-graph nodes, frames, and N:N connections.
      */
     public static boolean expandModule(CoreModelGraph graph, CoreModelNode moduleNode) {
-        if (graph == null || moduleNode == null || !moduleNode.isModule() || moduleNode.getSubGraph() == null) {
-            return false;
-        }
+        if (graph == null || moduleNode == null || !moduleNode.isModule() || moduleNode.getSubGraph() == null) { return false; }
 
         CoreModelGraph subGraph = moduleNode.getSubGraph();
         if (subGraph.getNodes().isEmpty()) return false;
 
         String subPageId = moduleNode.getSubPageId();
-        if (subPageId != null && !subPageId.isEmpty()) {
-            removeModuleSubPageSafely(subPageId);
-        }
+        if (subPageId != null && !subPageId.isEmpty()) { removeModuleSubPageSafely(subPageId); }
 
         double sumX = 0, sumY = 0;
         for (CoreModelNode n : subGraph.getNodes()) {
@@ -439,9 +412,7 @@ public final class CoreSolverModules {
         for (CoreModelGraph.ConnectionEdge edge : currentEdges) {
             if (edge.toNodeId().equals(moduleNode.id)) {
                 rewireModuleIncomingEdge(edge, moduleNode, rewiredEdges);
-            } else if (edge.fromNodeId().equals(moduleNode.id)) {
-                rewireModuleOutgoingEdge(edge, moduleNode, rewiredEdges);
-            } else {
+            } else if (edge.fromNodeId().equals(moduleNode.id)) { rewireModuleOutgoingEdge(edge, moduleNode, rewiredEdges); } else {
                 rewiredEdges.add(edge);
             }
         }
@@ -450,9 +421,7 @@ public final class CoreSolverModules {
 
         for (CoreModelNode n : subGraph.getNodes()) {
             n.setPos(n.posX + offsetX, n.posY + offsetY);
-            if (moduleScale > 0.0 && Math.abs(moduleScale - 1.0) > 1e-6) {
-                n.setMachineCount(n.getMachineCount() * moduleScale);
-            }
+            if (moduleScale > 0.0 && Math.abs(moduleScale - 1.0) > 1e-6) { n.setMachineCount(n.getMachineCount() * moduleScale); }
             graph.addNode(n);
         }
 

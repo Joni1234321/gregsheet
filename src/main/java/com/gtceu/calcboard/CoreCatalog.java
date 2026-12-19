@@ -58,9 +58,7 @@ public final class CoreCatalog {
 
             StringBuilder ws = new StringBuilder();
             if (templateNode.getMachineIcon() != null) appendId(ws, templateNode.getMachineIcon());
-            for (ResourceLocation id : templateNode.getAvailableWorkstations()) {
-                if (id != null) appendId(ws, id);
-            }
+            for (ResourceLocation id : templateNode.getAvailableWorkstations()) { if (id != null) appendId(ws, id); }
 
             return new CoreModelRecipe.Searchable(
                     nodeSupplier,
@@ -290,9 +288,7 @@ public final class CoreCatalog {
             if (overclockMode != CoreModelTypes.Overclock.STANDARD) parts.add(overclockMode.name());
             if (isMultiblock) parts.add("Multiblock");
             if (steamMode != CoreModelTypes.SteamMode.NONE) parts.add(steamMode.name());
-            for (CoreCatalogAddon addon : addons) {
-                if (addon.category == CoreCatalogAddon.Category.COIL) parts.add(addon.getName());
-            }
+            for (CoreCatalogAddon addon : addons) { if (addon.category == CoreCatalogAddon.Category.COIL) parts.add(addon.getName()); }
             return String.join(" / ", parts);
         }
     }
@@ -300,20 +296,16 @@ public final class CoreCatalog {
         public static class Crawler {
 
         public static volatile CoreCatalog.LevelRecipes levelRecipeProvider = new CoreCatalog.LevelRecipes() {
-            @Override
-            public boolean isRecipeBakingComplete() { return true; }
+            @Override public boolean isRecipeBakingComplete() { return true; }
 
-            @Override
-            public void collectClientRecipes(Consumer<ItemStack> collector) {
+            @Override public void collectClientRecipes(Consumer<ItemStack> collector) {
             }
 
-            @Override
-            public ItemStack getRecipeResultItem(Recipe<?> recipe) {
+            @Override public ItemStack getRecipeResultItem(Recipe<?> recipe) {
                 return recipe != null ? recipe.getResultItem(RegistryAccess.EMPTY) : ItemStack.EMPTY;
             }
 
-            @Override
-            public String getSelectedLanguage() { return "en_us"; }
+            @Override public String getSelectedLanguage() { return "en_us"; }
         };
 
         private static final Set<String> ADDON_NAMESPACES = Set.of("gtceu", "start_core", "gtceu_start", "thermal", "thermal_expansion",
@@ -327,14 +319,10 @@ public final class CoreCatalog {
 
         public static List<CoreCatalogAddon> getBuiltinTraits() {
             List<CoreCatalogAddon> list = new ArrayList<>();
-            for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
-                adapter.discoverAddons(list, Collections.emptyList());
-            }
+            for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(list, Collections.emptyList()); }
             CoreModelTypes.Events.AddonRegister event = new CoreModelTypes.Events.AddonRegister();
             MinecraftForge.EVENT_BUS.post(event);
-            for (CoreCatalogAddon custom : event.getRegisteredAddons()) {
-                if (custom != null) list.add(custom);
-            }
+            for (CoreCatalogAddon custom : event.getRegisteredAddons()) { if (custom != null) list.add(custom); }
             return list;
         }
 
@@ -394,9 +382,7 @@ public final class CoreCatalog {
             long startNanos = System.nanoTime();
             List<CoreCatalogAddon> rawList = new ArrayList<>();
             List<ItemStack> activeStacks = collectAllActiveItemStacks();
-            for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
-                adapter.discoverAddons(rawList, activeStacks);
-            }
+            for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(rawList, activeStacks); }
             List<CoreCatalogAddon> result = deduplicateAddons(rawList);
             CalcBoard.LOGGER.info("[GTCalcBoard] [Crawler] Fast Track: Loaded {} registry addons (raw: {}, active stacks: {}) in {}ms.",
                     result.size(), rawList.size(), activeStacks.size(), (System.nanoTime() - startNanos) / 1_000_000L);
@@ -425,12 +411,8 @@ public final class CoreCatalog {
                 if (progressCallback != null) progressCallback.accept(0.1);
                 List<ItemStack> activeStacks = collectAllActiveItemStacks();
                 if (progressCallback != null) progressCallback.accept(0.5);
-                for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
-                    adapter.discoverAddons(extraAddons, activeStacks);
-                }
-            } finally {
-                if (progressCallback != null) progressCallback.accept(1.0);
-            }
+                for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) { adapter.discoverAddons(extraAddons, activeStacks); }
+            } finally { if (progressCallback != null) progressCallback.accept(1.0); }
             List<CoreCatalogAddon> result = deduplicateAddons(extraAddons);
             CalcBoard.LOGGER.info("[GTCalcBoard] [Crawler] Exhaustive Track: Completed scan in {}ms, total {} addons (raw: {}).",
                     (System.nanoTime() - startNanos) / 1_000_000L, result.size(), extraAddons.size());
@@ -440,9 +422,7 @@ public final class CoreCatalog {
         /** Keeps the first addon for each id. */
         public static List<CoreCatalogAddon> deduplicateAddons(List<CoreCatalogAddon> sourceList) {
             Map<String, CoreCatalogAddon> unique = new LinkedHashMap<>();
-            for (CoreCatalogAddon a : sourceList) {
-                if (a != null && a.id != null) unique.putIfAbsent(a.id, a);
-            }
+            for (CoreCatalogAddon a : sourceList) { if (a != null && a.id != null) unique.putIfAbsent(a.id, a); }
             return new ArrayList<>(unique.values());
         }
 
@@ -454,9 +434,7 @@ public final class CoreCatalog {
                 return;
             }
             if (obj instanceof Ingredient ing) {
-                for (ItemStack is : ing.getItems()) {
-                    if (is != null && !is.isEmpty()) outputStacks.add(is);
-                }
+                for (ItemStack is : ing.getItems()) { if (is != null && !is.isEmpty()) outputStacks.add(is); }
                 return;
             }
             for (CoreMods.ViewerBridge bridge : CoreMods.ViewerBridges.getActiveBridges()) {
@@ -466,16 +444,12 @@ public final class CoreCatalog {
                 for (Object val : map.values()) extractItemStacks(val, outputStacks);
             } else if (obj instanceof Iterable<?> iter) {
                 for (Object item : iter) extractItemStacks(item, outputStacks);
-            } else if (obj instanceof Object[] arr) {
-                for (Object item : arr) extractItemStacks(item, outputStacks);
-            } else {
+            } else if (obj instanceof Object[] arr) { for (Object item : arr) extractItemStacks(item, outputStacks); } else {
                 String clName = obj.getClass().getName();
                 if (clName.contains("SizedIngredient")) {
                     extractUnlessSelf(obj, Reflect.call(obj, "getInner"), outputStacks);
                     extractUnlessSelf(obj, Reflect.call(obj, "getItems"), outputStacks);
-                } else if (clName.contains("Content")) {
-                    extractUnlessSelf(obj, Reflect.call(obj, "getContent"), outputStacks);
-                } else {
+                } else if (clName.contains("Content")) { extractUnlessSelf(obj, Reflect.call(obj, "getContent"), outputStacks); } else {
                     for (Field f : obj.getClass().getFields()) {
                         if (STACK_FIELDS.contains(f.getName())) extractUnlessSelf(obj, Reflect.get(obj, f.getName()), outputStacks);
                     }

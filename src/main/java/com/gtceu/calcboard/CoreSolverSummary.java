@@ -11,15 +11,9 @@ public final class CoreSolverSummary {
     private CoreSolverSummary() {}
 
     public static CoreSolver.PortFlowStats getInputPortStats(CoreModelGraph graph, CoreModelNode node, int inputIndex) {
-        if (graph == null || node == null || inputIndex < 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (!node.isJunction() && inputIndex >= node.inputs.size()) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (node.isJunction() && inputIndex != 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
+        if (graph == null || node == null || inputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (!node.isJunction() && inputIndex >= node.inputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (node.isJunction() && inputIndex != 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         double nominalReq = node.isJunction()
                 ? (CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null) + (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0))
                 : node.getInputSlotRate(inputIndex, false);
@@ -57,8 +51,7 @@ public final class CoreSolverSummary {
         boolean isUpstreamThrottled = isConnected && (effectiveReq < nominalReq - 0.001) && (totalSupplied > effectiveReq + 0.001);
 
         CoreSolverEfficiency.PrecomputedDampedLoopMeta dampedMeta = (!node.isJunction())
-                ? CoreSolverEfficiency.findDampedLoopMeta(graph, node, inputIndex)
-                : null;
+                ? CoreSolverEfficiency.findDampedLoopMeta(graph, node, inputIndex) : null;
         boolean isSteadyStateRecirculating = false;
         boolean isUnfedDampedLoop = false;
         double externalSupplyRate = 0.0;
@@ -71,9 +64,7 @@ public final class CoreSolverSummary {
                 isUnfedDampedLoop = true;
                 recirculationRatio = dampedMeta.recirculationRatio();
             } else {
-                double sSteady = dampedMeta.recirculationRatio() < 1.0 - 1e-4
-                        ? sExt / (1.0 - dampedMeta.recirculationRatio())
-                        : sExt;
+                double sSteady = dampedMeta.recirculationRatio() < 1.0 - 1e-4 ? sExt / (1.0 - dampedMeta.recirculationRatio()) : sExt;
                 double steadyReq = dampedMeta.nominalDemand() > 0 ? sSteady * (nominalReq / dampedMeta.nominalDemand()) : sSteady;
                 boolean fulfillsSteady = totalSupplied >= steadyReq * 0.999 - 1e-4;
                 boolean belowNominal = totalSupplied < nominalReq - 0.001;
@@ -130,35 +121,23 @@ public final class CoreSolverSummary {
             if (!inEdge.toNodeId().equals(junction.id) || inEdge.inputIndex() != 0) continue;
             double flow = CoreSolverEdges.getEdgeAllocatedFlow(graph, inEdge, null);
             totalIn += flow;
-            if (!scc.contains(inEdge.fromNodeId())) {
-                extIn += flow;
-            }
+            if (!scc.contains(inEdge.fromNodeId())) { extIn += flow; }
         }
         return totalIn > 1e-5 ? Math.min(1.0, extIn / totalIn) : 0.0;
     }
 
     public static CoreSolver.PortFlowStats getOutputPortStats(CoreModelGraph graph, CoreModelNode node, int outputIndex) {
-        if (graph == null || node == null || outputIndex < 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (!node.isJunction() && outputIndex >= node.outputs.size()) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (node.isJunction() && outputIndex != 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
+        if (graph == null || node == null || outputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (!node.isJunction() && outputIndex >= node.outputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (node.isJunction() && outputIndex != 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         double produced = CoreSolverEdges.getEffectiveProducerOutputRate(graph, node, outputIndex, null);
 
         double totalDemanded = 0.0;
         int count = 0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.fromNodeId().equals(node.id) || edge.outputIndex() != outputIndex) {
-                continue;
-            }
+            if (!edge.fromNodeId().equals(node.id) || edge.outputIndex() != outputIndex) { continue; }
             CoreModelNode c = graph.findNodeById(edge.toNodeId());
-            if (c == null || c.isVoidSink()) {
-                continue;
-            }
+            if (c == null || c.isVoidSink()) { continue; }
             totalDemanded += resolveConnectedDemand(graph, edge, c, produced);
             count++;
         }
@@ -166,27 +145,19 @@ public final class CoreSolverSummary {
     }
 
     private static double resolveConnectedDemand(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, CoreModelNode consumer, double producedRate) {
-        if (edge.hasFixedLimit()) {
-            return edge.fixedFlowLimit();
-        }
+        if (edge.hasFixedLimit()) { return edge.fixedFlowLimit(); }
         if (consumer.isJunction()) {
             double drain = (consumer.isFixedDrain() ? consumer.getExternalDrainRate() : 0.0)
                     + (consumer.getAllocatedExportRate() > 0.0 ? consumer.getAllocatedExportRate() : 0.0);
             double totalDemand = drain + CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, consumer, 0, null, true);
             double totalProducerSupply = calculateTotalSupplyToInputSlot(graph, consumer.id, edge.inputIndex());
-            if (totalProducerSupply > 0.0001) {
-                return totalDemand * (producedRate / totalProducerSupply);
-            }
+            if (totalProducerSupply > 0.0001) { return totalDemand * (producedRate / totalProducerSupply); }
             return totalDemand;
         }
-        if (edge.inputIndex() >= consumer.inputs.size()) {
-            return 0.0;
-        }
+        if (edge.inputIndex() >= consumer.inputs.size()) { return 0.0; }
         double cReq = consumer.getInputSlotRate(edge.inputIndex(), true);
         double totalProducerSupply = calculateTotalSupplyToInputSlot(graph, consumer.id, edge.inputIndex());
-        if (totalProducerSupply > 0.0001) {
-            return cReq * (producedRate / totalProducerSupply);
-        }
+        if (totalProducerSupply > 0.0001) { return cReq * (producedRate / totalProducerSupply); }
         return cReq;
     }
 
@@ -220,33 +191,21 @@ public final class CoreSolverSummary {
         if (graph == null || nodeIds == null || nodeIds.isEmpty()) {
             return graph != null ? computeSummaryPreservingEfficiencies(graph) : emptySummary();
         }
-        if (nodeIds.size() == graph.getNodes().size()) {
-            return computeSummaryPreservingEfficiencies(graph);
-        }
+        if (nodeIds.size() == graph.getNodes().size()) { return computeSummaryPreservingEfficiencies(graph); }
 
         List<CoreModelNode> selectedNodes = new ArrayList<>();
         for (CoreModelNode n : graph.getNodes()) {
-            if (nodeIds.contains(n.id)) {
-                selectedNodes.add(n);
-            }
+            if (nodeIds.contains(n.id)) { selectedNodes.add(n); }
         }
-        if (selectedNodes.isEmpty()) {
-            return computeSummaryPreservingEfficiencies(graph);
-        }
+        if (selectedNodes.isEmpty()) { return computeSummaryPreservingEfficiencies(graph); }
 
         CoreModelGraph subGraph = new CoreModelGraph();
-        for (CoreModelNode n : selectedNodes) {
-            subGraph.addNode(n);
-        }
+        for (CoreModelNode n : selectedNodes) { subGraph.addNode(n); }
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (nodeIds.contains(edge.fromNodeId()) && nodeIds.contains(edge.toNodeId())) {
-                subGraph.addConnection(edge);
-            }
+            if (nodeIds.contains(edge.fromNodeId()) && nodeIds.contains(edge.toNodeId())) { subGraph.addConnection(edge); }
         }
         for (CoreModelBox frame : graph.getFrames()) {
-            if (frame != null && frame.isSharedMachineFrame) {
-                subGraph.addFrame(frame);
-            }
+            if (frame != null && frame.isSharedMachineFrame) { subGraph.addFrame(frame); }
         }
 
         return computeSummaryPreservingEfficiencies(subGraph);
@@ -259,20 +218,13 @@ public final class CoreSolverSummary {
     public static Balance computeSummary(CoreModelGraph graph, boolean recomputeEfficiencies) {
         Balance summary = computeSummaryInternal(graph, recomputeEfficiencies, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (graph != null) {
-            if (recomputeEfficiencies) {
-                graph.setCachedSummary(summary);
-            }
+            if (recomputeEfficiencies) { graph.setCachedSummary(summary); }
             graph.captureSnapshot();
         }
         return summary;
     }
 
-    private static Balance computeSummaryInternal(
-            CoreModelGraph graph,
-            boolean recomputeEfficiencies,
-            int depth,
-            Set<CoreModelGraph> visitedGraphs
-    ) {
+    private static Balance computeSummaryInternal(CoreModelGraph graph, boolean recomputeEfficiencies, int depth, Set<CoreModelGraph> visitedGraphs) {
         if (graph == null || depth > MAX_MODULE_DEPTH || !visitedGraphs.add(graph)) {
             return new Balance(0, CoreModelTypes.Voltage.ULV, 0, Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap());
         }
@@ -350,19 +302,13 @@ public final class CoreSolverSummary {
             double netSurplus = produced - consumed;
             double effectiveVoided = Math.min(Math.max(0.0, netSurplus), voided);
 
-            if (effectiveVoided > 0.0001) {
-                voidedOutputs.put(stack, effectiveVoided);
-            }
+            if (effectiveVoided > 0.0001) { voidedOutputs.put(stack, effectiveVoided); }
 
             double delta = netSurplus - effectiveVoided;
 
-            if (Math.abs(delta) < 0.0001) {
-                balanced.put(stack, produced);
-            } else if (delta > 0) {
+            if (Math.abs(delta) < 0.0001) { balanced.put(stack, produced); } else if (delta > 0) {
                 netOutputs.put(stack, delta);
-            } else {
-                rawInputs.put(stack, -delta);
-            }
+            } else { rawInputs.put(stack, -delta); }
         }
 
         double netEUt = totalConsumedEUt - totalGeneratedEUt;
@@ -395,16 +341,12 @@ public final class CoreSolverSummary {
         if (enclosed.isEmpty()) return;
 
         for (CoreModelNode n : enclosed) {
-            if (n != null && !n.isJunction()) {
-                sharedMachineNodeIds.add(n.id);
-            }
+            if (n != null && !n.isJunction()) { sharedMachineNodeIds.add(n.id); }
         }
         int sharedCount = frame.computeRequiredMachines(graph);
         totalMachineCountHolder[0] += sharedCount;
         String machineKey = frame.getSharedMachineName(graph);
-        if (machineKey == null || machineKey.isBlank()) {
-            machineKey = frame.title;
-        }
+        if (machineKey == null || machineKey.isBlank()) { machineKey = frame.title; }
         machineBreakdown.put(machineKey, machineBreakdown.getOrDefault(machineKey, 0) + sharedCount);
     }
 
@@ -473,9 +415,7 @@ public final class CoreSolverSummary {
         for (int i = 0; i < node.outputs.size(); i++) {
             if (!node.portVisibility.isOutputPortVoided(i)) continue;
             double portVoidRate = calculatePortVoidRate(graph, node, i);
-            if (portVoidRate > 0.0001) {
-                mergeRate(totalVoided, node.outputs.get(i), portVoidRate);
-            }
+            if (portVoidRate > 0.0001) { mergeRate(totalVoided, node.outputs.get(i), portVoidRate); }
         }
     }
 
@@ -485,13 +425,9 @@ public final class CoreSolverSummary {
         double totalPortOut = singleRate * node.getMachineCount() * node.getEfficiency();
         double connectedDemand = 0.0;
         for (CoreModelGraph.ConnectionEdge outEdge : graph.getConnections()) {
-            if (!outEdge.fromNodeId().equals(node.id) || outEdge.outputIndex() != portIndex) {
-                continue;
-            }
+            if (!outEdge.fromNodeId().equals(node.id) || outEdge.outputIndex() != portIndex) { continue; }
             CoreModelNode c = graph.findNodeById(outEdge.toNodeId());
-            if (c != null && !c.isVoidSink()) {
-                connectedDemand += CoreSolverEdges.getConnectedConsumerDemand(graph, c, outEdge.inputIndex());
-            }
+            if (c != null && !c.isVoidSink()) { connectedDemand += CoreSolverEdges.getConnectedConsumerDemand(graph, c, outEdge.inputIndex()); }
         }
         return Math.max(0.0, totalPortOut - connectedDemand);
     }
@@ -525,17 +461,11 @@ public final class CoreSolverSummary {
                 accumulateKineticPower(node, effectivePower);
             } else if (eType == CoreModelTypes.Energy.ELECTRIC_FE) {
                 accumulateFePower(node, effectivePower, nominalPower);
-            } else if (eType == CoreModelTypes.Energy.ELECTRIC_EU) {
-                accumulateEuPower(node, effectivePower, nominalPower);
-            }
+            } else if (eType == CoreModelTypes.Energy.ELECTRIC_EU) { accumulateEuPower(node, effectivePower, nominalPower); }
         }
 
         private void accumulateKineticPower(CoreModelNode node, double rawPower) {
-            if (node.isGenerator()) {
-                generatedSU += rawPower;
-            } else {
-                consumedSU += rawPower;
-            }
+            if (node.isGenerator()) { generatedSU += rawPower; } else { consumedSU += rawPower; }
         }
 
         private void accumulateFePower(CoreModelNode node, double effectivePower, double nominalPower) {
@@ -558,9 +488,7 @@ public final class CoreSolverSummary {
                 consumedEUt += effectivePower;
                 peakConsumedEUt += nominalPower;
             }
-            if (node.getTargetTier().ordinal() > highestTier.ordinal()) {
-                highestTier = node.getTargetTier();
-            }
+            if (node.getTargetTier().ordinal() > highestTier.ordinal()) { highestTier = node.getTargetTier(); }
         }
     }
 
@@ -593,15 +521,9 @@ public final class CoreSolverSummary {
     }
 
     public static CoreSolver.PortFlowStats getBatchInputPortStats(CoreModelGraph graph, CoreModelNode node, int inputIndex) {
-        if (graph == null || node == null || inputIndex < 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (!node.isJunction() && inputIndex >= node.inputs.size()) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (node.isJunction() && inputIndex != 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
+        if (graph == null || node == null || inputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (!node.isJunction() && inputIndex >= node.inputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (node.isJunction() && inputIndex != 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         double reqBatch = node.role.isOperational(null) ? getEffectiveConsumerBatchAmount(graph, node, inputIndex, new HashSet<>()) : 0.0;
         double totalSupplied = 0.0;
         int count = 0;
@@ -618,15 +540,9 @@ public final class CoreSolverSummary {
     }
 
     public static CoreSolver.PortFlowStats getBatchOutputPortStats(CoreModelGraph graph, CoreModelNode node, int outputIndex) {
-        if (graph == null || node == null || outputIndex < 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (!node.isJunction() && outputIndex >= node.outputs.size()) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
-        if (node.isJunction() && outputIndex != 0) {
-            return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        }
+        if (graph == null || node == null || outputIndex < 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (!node.isJunction() && outputIndex >= node.outputs.size()) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
+        if (node.isJunction() && outputIndex != 0) { return new CoreSolver.PortFlowStats(0, 0, 0, false); }
         double prodBatch = node.role.isOperational(null) ? getEffectiveProducerBatchAmount(graph, node, outputIndex, new HashSet<>()) : 0.0;
         double totalDemanded = 0.0;
         int count = 0;
@@ -648,9 +564,7 @@ public final class CoreSolverSummary {
         if (prodBatch <= 0.00001) return 0.0;
 
         double totalPortDemanded = calculateTotalBatchPortDemand(graph, producer, edge.outputIndex());
-        if (totalPortDemanded > 0.0001) {
-            return prodBatch * (consumerReqBatch / totalPortDemanded);
-        }
+        if (totalPortDemanded > 0.0001) { return prodBatch * (consumerReqBatch / totalPortDemanded); }
         int edgeCount = countOutgoingEdges(graph, producer.id, edge.outputIndex());
         return edgeCount > 0 ? prodBatch / edgeCount : prodBatch;
     }
@@ -661,17 +575,13 @@ public final class CoreSolverSummary {
         if (reqBatch <= 0.00001) return 0.0;
 
         double totalPortSupplied = calculateTotalBatchPortSupply(graph, consumer, edge.inputIndex());
-        if (totalPortSupplied > 0.0001) {
-            return reqBatch * (producerProdBatch / totalPortSupplied);
-        }
+        if (totalPortSupplied > 0.0001) { return reqBatch * (producerProdBatch / totalPortSupplied); }
         int edgeCount = countIncomingEdges(graph, consumer.id, edge.inputIndex());
         return edgeCount > 0 ? reqBatch / edgeCount : reqBatch;
     }
 
     private static double getEffectiveProducerBatchAmount(CoreModelGraph graph, CoreModelNode producer, int outputIndex, Set<String> visited) {
-        if (producer == null || outputIndex < 0 || !visited.add(producer.id)) {
-            return 0.0;
-        }
+        if (producer == null || outputIndex < 0 || !visited.add(producer.id)) { return 0.0; }
         try {
             if (!producer.isJunction()) {
                 if (outputIndex >= producer.outputs.size()) return 0.0;
@@ -689,40 +599,28 @@ public final class CoreSolverSummary {
                 }
             }
 
-            if (producer.isInfiniteSupply()) {
-                return calculateTotalBatchPortDemand(graph, producer, outputIndex);
-            }
+            if (producer.isInfiniteSupply()) { return calculateTotalBatchPortDemand(graph, producer, outputIndex); }
 
-            if (producer.isExternalSupply() && producer.getExternalSupplyRate() > 0.0) {
-                return totalIncoming + producer.getExternalSupplyRate();
-            }
+            if (producer.isExternalSupply() && producer.getExternalSupplyRate() > 0.0) { return totalIncoming + producer.getExternalSupplyRate(); }
 
             if (producer.isFixedDrain() && producer.getExternalDrainRate() > 0.0) {
                 return Math.max(0.0, totalIncoming - producer.getExternalDrainRate());
             }
 
-            if (!hasIncoming) {
-                return calculateTotalBatchPortDemand(graph, producer, outputIndex);
-            }
+            if (!hasIncoming) { return calculateTotalBatchPortDemand(graph, producer, outputIndex); }
 
             return totalIncoming;
-        } finally {
-            visited.remove(producer.id);
-        }
+        } finally { visited.remove(producer.id); }
     }
 
     private static double getEffectiveConsumerBatchAmount(CoreModelGraph graph, CoreModelNode consumer, int inputIndex, Set<String> visited) {
-        if (consumer == null || inputIndex < 0 || !visited.add(consumer.id)) {
-            return 0.0;
-        }
+        if (consumer == null || inputIndex < 0 || !visited.add(consumer.id)) { return 0.0; }
         try {
             if (!consumer.isJunction()) {
                 if (inputIndex >= consumer.inputs.size()) return 0.0;
                 return consumer.inputs.get(inputIndex).amount;
             }
-            if (consumer.isVoidSink()) {
-                return calculateTotalBatchPortSupply(graph, consumer, inputIndex);
-            }
+            if (consumer.isVoidSink()) { return calculateTotalBatchPortSupply(graph, consumer, inputIndex); }
             double totalOutgoing = 0.0;
             for (CoreModelGraph.ConnectionEdge outEdge : graph.getConnections()) {
                 if (outEdge.fromNodeId().equals(consumer.id) && outEdge.outputIndex() == 0) {
@@ -731,9 +629,7 @@ public final class CoreSolverSummary {
                 }
             }
             return totalOutgoing;
-        } finally {
-            visited.remove(consumer.id);
-        }
+        } finally { visited.remove(consumer.id); }
     }
 
     private static double calculateTotalBatchPortDemand(CoreModelGraph graph, CoreModelNode producer, int outputIndex) {
@@ -741,9 +637,7 @@ public final class CoreSolverSummary {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (edge.fromNodeId().equals(producer.id) && edge.outputIndex() == outputIndex) {
                 CoreModelNode c = graph.findNodeById(edge.toNodeId());
-                if (c != null && !c.isVoidSink()) {
-                    demand += getEffectiveConsumerBatchAmount(graph, c, edge.inputIndex(), new HashSet<>());
-                }
+                if (c != null && !c.isVoidSink()) { demand += getEffectiveConsumerBatchAmount(graph, c, edge.inputIndex(), new HashSet<>()); }
             }
         }
         return demand;
@@ -754,9 +648,7 @@ public final class CoreSolverSummary {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (edge.toNodeId().equals(consumer.id) && edge.inputIndex() == inputIndex) {
                 CoreModelNode p = graph.findNodeById(edge.fromNodeId());
-                if (p != null) {
-                    supply += getEffectiveProducerBatchAmount(graph, p, edge.outputIndex(), new HashSet<>());
-                }
+                if (p != null) { supply += getEffectiveProducerBatchAmount(graph, p, edge.outputIndex(), new HashSet<>()); }
             }
         }
         return supply;
@@ -765,9 +657,7 @@ public final class CoreSolverSummary {
     private static int countOutgoingEdges(CoreModelGraph graph, String producerId, int outputIndex) {
         int count = 0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(producerId) && edge.outputIndex() == outputIndex) {
-                count++;
-            }
+            if (edge.fromNodeId().equals(producerId) && edge.outputIndex() == outputIndex) { count++; }
         }
         return count;
     }
@@ -775,9 +665,7 @@ public final class CoreSolverSummary {
     private static int countIncomingEdges(CoreModelGraph graph, String consumerId, int inputIndex) {
         int count = 0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(consumerId) && edge.inputIndex() == inputIndex) {
-                count++;
-            }
+            if (edge.toNodeId().equals(consumerId) && edge.inputIndex() == inputIndex) { count++; }
         }
         return count;
     }
@@ -793,15 +681,9 @@ public final class CoreSolverSummary {
             aggregateVoidSinkReroute(graph, node, totalVoided);
             return;
         }
-        if (node.isExternalSupply()) {
-            aggregateExternalSupplyReroute(graph, node, totalProduction);
-        }
-        if (node.isFixedDrain()) {
-            aggregateFixedDrainReroute(node, totalConsumption);
-        }
-        if (node.getAllocatedExportRate() > 0.0) {
-            aggregateExportFlowReroute(node, totalConsumption);
-        }
+        if (node.isExternalSupply()) { aggregateExternalSupplyReroute(graph, node, totalProduction); }
+        if (node.isFixedDrain()) { aggregateFixedDrainReroute(node, totalConsumption); }
+        if (node.getAllocatedExportRate() > 0.0) { aggregateExportFlowReroute(node, totalConsumption); }
     }
 
     private static void aggregateExportFlowReroute(CoreModelNode node, Map<CoreModelRecipe.Stack, Double> totalConsumption) {
@@ -821,12 +703,8 @@ public final class CoreSolverSummary {
         if (rStack == null) return;
         if (node.isInfiniteSupply()) {
             double downstreamDemand = CoreSolverBalance.Traverser.calculateTotalConnectedPortDemand(graph, node, 0, null);
-            if (downstreamDemand > 0.0) {
-                mergeRate(totalProduction, rStack, downstreamDemand);
-            }
-        } else if (node.getExternalSupplyRate() > 0.0) {
-            mergeRate(totalProduction, rStack, node.getExternalSupplyRate());
-        }
+            if (downstreamDemand > 0.0) { mergeRate(totalProduction, rStack, downstreamDemand); }
+        } else if (node.getExternalSupplyRate() > 0.0) { mergeRate(totalProduction, rStack, node.getExternalSupplyRate()); }
     }
 
     private static void aggregateVoidSinkReroute(CoreModelGraph graph, CoreModelNode node, Map<CoreModelRecipe.Stack, Double> totalVoided) {
@@ -839,9 +717,7 @@ public final class CoreSolverSummary {
             double pRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, producer, inEdge.outputIndex(), null);
             double totalPortDemand = computeConnectedNonVoidPortDemand(graph, producer.id, inEdge.outputIndex());
             double voidRate = Math.max(0.0, pRate - totalPortDemand);
-            if (voidRate > 0.0001) {
-                mergeRate(totalVoided, outStack, voidRate);
-            }
+            if (voidRate > 0.0001) { mergeRate(totalVoided, outStack, voidRate); }
         }
     }
 
@@ -973,9 +849,7 @@ public final class CoreSolverSummary {
          * Aggregates process summaries across the specified collection of CoreStoragePages.Page instances.
          */
         public static GlobalSummary compute(Collection<CoreStoragePages.Page> pages) {
-            if (pages == null || pages.isEmpty()) {
-                return GlobalSummary.empty();
-            }
+            if (pages == null || pages.isEmpty()) { return GlobalSummary.empty(); }
 
             List<CoreStoragePages.Page> selectedPagesList = new ArrayList<>(pages);
             double totalGeneratedEUt = 0.0;
@@ -995,8 +869,7 @@ public final class CoreSolverSummary {
 
                 CoreModelGraph graph = page.graph;
                 Balance pageSummary = (!graph.isSummaryDirty() && graph.cachedSummary != null)
-                    ? graph.cachedSummary
-                    : CoreSolverSummary.computeSummary(graph);
+                    ? graph.cachedSummary : CoreSolverSummary.computeSummary(graph);
 
                 totalMachineCount += pageSummary.totalMachineCount();
                 for (Map.Entry<String, Integer> entry : pageSummary.machineBreakdown().entrySet()) {
@@ -1011,15 +884,9 @@ public final class CoreSolverSummary {
                     double nodeEffectiveEUt = node.getEffectiveTotalEUt();
                     if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
                         nodeEffectiveEUt = nodeEffectiveEUt / 4.0;
-                    } else if (node.getEnergyType() != CoreModelTypes.Energy.ELECTRIC_EU) {
-                        nodeEffectiveEUt = 0.0;
-                    }
+                    } else if (node.getEnergyType() != CoreModelTypes.Energy.ELECTRIC_EU) { nodeEffectiveEUt = 0.0; }
 
-                    if (node.isGenerator()) {
-                        totalGeneratedEUt += nodeEffectiveEUt;
-                    } else {
-                        totalConsumedEUt += nodeEffectiveEUt;
-                    }
+                    if (node.isGenerator()) { totalGeneratedEUt += nodeEffectiveEUt; } else { totalConsumedEUt += nodeEffectiveEUt; }
                     if (node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && node.getTargetTier() != null && node.getTargetTier().ordinal() > highestTier.ordinal()) {
                         highestTier = node.getTargetTier();
                     }
@@ -1029,23 +896,15 @@ public final class CoreSolverSummary {
                 Map<CoreModelRecipe.Stack, Double> pageCons = pageSummary.totalConsumption();
 
                 List<CoreModelRecipe.Stack> pageStacks = new ArrayList<>();
-                for (CoreModelRecipe.Stack s : pageProd.keySet()) {
-                    if (!containsMatching(pageStacks, s)) pageStacks.add(s);
-                }
-                for (CoreModelRecipe.Stack s : pageCons.keySet()) {
-                    if (!containsMatching(pageStacks, s)) pageStacks.add(s);
-                }
+                for (CoreModelRecipe.Stack s : pageProd.keySet()) { if (!containsMatching(pageStacks, s)) pageStacks.add(s); }
+                for (CoreModelRecipe.Stack s : pageCons.keySet()) { if (!containsMatching(pageStacks, s)) pageStacks.add(s); }
 
                 for (CoreModelRecipe.Stack stack : pageStacks) {
                     double prodRate = findRate(pageProd, stack);
                     double consRate = findRate(pageCons, stack);
 
-                    if (prodRate > 0.0001) {
-                        mergeRate(totalProduction, stack, prodRate);
-                    }
-                    if (consRate > 0.0001) {
-                        mergeRate(totalConsumption, stack, consRate);
-                    }
+                    if (prodRate > 0.0001) { mergeRate(totalProduction, stack, prodRate); }
+                    if (consRate > 0.0001) { mergeRate(totalConsumption, stack, consRate); }
 
                     if (prodRate > 0.0001 || consRate > 0.0001) {
                         CoreModelRecipe.Stack canonicalKey = findOrCreateCanonicalKey(itemContributions.keySet(), stack);
@@ -1060,25 +919,17 @@ public final class CoreSolverSummary {
             Map<CoreModelRecipe.Stack, Double> fullyBalanced = new LinkedHashMap<>();
 
             List<CoreModelRecipe.Stack> allUniqueStacks = new ArrayList<>();
-            for (CoreModelRecipe.Stack s : totalProduction.keySet()) {
-                if (!containsMatching(allUniqueStacks, s)) allUniqueStacks.add(s);
-            }
-            for (CoreModelRecipe.Stack s : totalConsumption.keySet()) {
-                if (!containsMatching(allUniqueStacks, s)) allUniqueStacks.add(s);
-            }
+            for (CoreModelRecipe.Stack s : totalProduction.keySet()) { if (!containsMatching(allUniqueStacks, s)) allUniqueStacks.add(s); }
+            for (CoreModelRecipe.Stack s : totalConsumption.keySet()) { if (!containsMatching(allUniqueStacks, s)) allUniqueStacks.add(s); }
 
             for (CoreModelRecipe.Stack stack : allUniqueStacks) {
                 double produced = findRate(totalProduction, stack);
                 double consumed = findRate(totalConsumption, stack);
                 double delta = produced - consumed;
 
-                if (Math.abs(delta) < 0.0001) {
-                    fullyBalanced.put(stack, produced);
-                } else if (delta > 0) {
+                if (Math.abs(delta) < 0.0001) { fullyBalanced.put(stack, produced); } else if (delta > 0) {
                     netOutputs.put(stack, delta);
-                } else {
-                    rawInputs.put(stack, -delta);
-                }
+                } else { rawInputs.put(stack, -delta); }
             }
 
             double netEUt = totalConsumedEUt - totalGeneratedEUt;
@@ -1102,9 +953,7 @@ public final class CoreSolverSummary {
         private static boolean containsMatching(List<CoreModelRecipe.Stack> list, CoreModelRecipe.Stack target) {
             if (target == null) return false;
             for (CoreModelRecipe.Stack s : list) {
-                if (s.equals(target) || s.matchesOrAlternative(target) || target.matchesOrAlternative(s)) {
-                    return true;
-                }
+                if (s.equals(target) || s.matchesOrAlternative(target) || target.matchesOrAlternative(s)) { return true; }
             }
             return false;
         }
@@ -1112,9 +961,7 @@ public final class CoreSolverSummary {
         private static CoreModelRecipe.Stack findOrCreateCanonicalKey(Set<CoreModelRecipe.Stack> set, CoreModelRecipe.Stack target) {
             if (target == null) return null;
             for (CoreModelRecipe.Stack s : set) {
-                if (s.equals(target) || s.matchesOrAlternative(target) || target.matchesOrAlternative(s)) {
-                    return s;
-                }
+                if (s.equals(target) || s.matchesOrAlternative(target) || target.matchesOrAlternative(s)) { return s; }
             }
             return target;
         }
@@ -1162,12 +1009,7 @@ public final class CoreSolverSummary {
         /**
          * Individual page contribution breakdown for a specific ingredient.
          */
-        public record PageContribution(
-            String pageId,
-            String pageName,
-            double producedRate,
-            double consumedRate
-        ) {
+        public record PageContribution(String pageId, String pageName, double producedRate, double consumedRate) {
             public double netRate() { return producedRate - consumedRate; }
 
             public boolean hasProduction() { return producedRate > 0.0001; }

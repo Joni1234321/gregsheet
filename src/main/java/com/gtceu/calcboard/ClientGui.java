@@ -36,9 +36,7 @@ public final class ClientGui {
                 int gx2 = (int) Math.ceil(transform.toGameX(maxX));
                 int gy2 = (int) Math.ceil(transform.toGameY(maxY));
                 graphics.enableScissor(gx1, gy1, Math.max(gx1, gx2), Math.max(gy1, gy2));
-            } else {
-                graphics.enableScissor(minX, minY, Math.max(minX, maxX), Math.max(minY, maxY));
-            }
+            } else { graphics.enableScissor(minX, minY, Math.max(minX, maxX), Math.max(minY, maxY)); }
         }
     }
 
@@ -74,9 +72,7 @@ public final class ClientGui {
         public double toGameY(double virtualY) { return virtualY * scaleRatio; }
 
         public void applyPose(PoseStack pose) {
-            if (isScaled()) {
-                pose.scale((float) scaleRatio, (float) scaleRatio, 1.0f);
-            }
+            if (isScaled()) { pose.scale((float) scaleRatio, (float) scaleRatio, 1.0f); }
         }
     }
 
@@ -91,9 +87,7 @@ public final class ClientGui {
             Minecraft mc = Minecraft.getInstance();
             Screen returnScreen = parent != null ? parent : mc.screen;
             mc.setScreen(new ConfirmLinkScreen(confirmed -> {
-                if (confirmed) {
-                    Util.getPlatform().openUri(URI.create(url));
-                }
+                if (confirmed) { Util.getPlatform().openUri(URI.create(url)); }
                 mc.setScreen(returnScreen);
             }, url, true));
         }
@@ -104,8 +98,7 @@ public final class ClientGui {
         private static final Pattern FRACTION_PATTERN =
                 Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*/\\s*([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$");
 
-        private static final Pattern STANDARD_PATTERN =
-                Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*(mb|b|su)?\\s*(?:/\\s*([a-zA-Z]+))?$");
+        private static final Pattern STANDARD_PATTERN = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*(mb|b|su)?\\s*(?:/\\s*([a-zA-Z]+))?$");
 
         private RateParser() {}
 
@@ -133,9 +126,7 @@ public final class ClientGui {
 
         private static double resolveTimeFactor(String timeUnitStr, CoreModelTypes.RateUnit defaultUnit) {
             if (timeUnitStr == null || timeUnitStr.isEmpty()) {
-                if (defaultUnit == null || defaultUnit.isRecipeBatchMode()) {
-                    return 1.0;
-                }
+                if (defaultUnit == null || defaultUnit.isRecipeBatchMode()) { return 1.0; }
                 return defaultUnit.factor;
             }
             return switch (timeUnitStr) {
@@ -245,9 +236,7 @@ public final class ClientGui {
             graphics.pose().pushPose();
             graphics.pose().translate(x, y, 0);
             graphics.pose().scale(1.0f / RES, 1.0f / RES, 1.0f);
-            graphics.drawManaged(() -> {
-                for (Run run : picture.runs()) graphics.fill(run.x0(), run.y(), run.x1(), run.y() + 1, run.argb());
-            });
+            graphics.drawManaged(() -> { for (Run run : picture.runs()) graphics.fill(run.x0(), run.y(), run.x1(), run.y() + 1, run.argb()); });
             graphics.pose().popPose();
             return picture.width();
         }
@@ -352,9 +341,7 @@ public final class ClientGui {
         }
 
         public static synchronized int[] getWireColorLut(int defColor, int matchedColor) {
-            if (cachedWireLut != null && cachedDefColor == defColor && cachedMatchedColor == matchedColor) {
-                return cachedWireLut;
-            }
+            if (cachedWireLut != null && cachedDefColor == defColor && cachedMatchedColor == matchedColor) { return cachedWireLut; }
             cachedDefColor = defColor;
             cachedMatchedColor = matchedColor;
             cachedWireLut = createOklabLut(defColor, matchedColor, LUT_STEPS);
@@ -441,9 +428,7 @@ public final class ClientGui {
         private int frameCounter = 0;
         private long lastFpsUpdateNano = 0;
 
-        private static class SubsystemTimer {
-            double emaDurationMs;
-        }
+        private static class SubsystemTimer { double emaDurationMs; }
 
         public void startFrame() {
             long now = System.nanoTime();
@@ -471,9 +456,7 @@ public final class ClientGui {
 
         public void startSection(String sectionName) {
             long now = System.nanoTime();
-            if (currentSectionName != null) {
-                recordSection(currentSectionName, now - currentSectionStartNano);
-            }
+            if (currentSectionName != null) { recordSection(currentSectionName, now - currentSectionStartNano); }
             currentSectionName = sectionName;
             currentSectionStartNano = now;
         }
@@ -543,9 +526,7 @@ public final class ClientGui {
     /** Identifies one slot of a machine. */
     public record PortRef(String nodeId, boolean isInput, int portIndex) {
 
-        public PortRef {
-            Objects.requireNonNull(nodeId, "nodeId cannot be null");
-        }
+        public PortRef { Objects.requireNonNull(nodeId, "nodeId cannot be null"); }
 
         public static PortRef of(String nodeId, boolean isInput, int portIndex) { return new PortRef(nodeId, isInput, portIndex); }
     }
@@ -579,8 +560,7 @@ public final class ClientGui {
             double w = (Math.ceil(right) + PADDING - x) * SCALE;
             double h = (Math.ceil(bottom) + PADDING - y) * SCALE;
             // Never silently shrink labels to fit an allocation limit.
-            if (w > maxTextureSize || h > maxTextureSize || w * h > MAX_PIXELS
-                    || w < 1 || h < 1) throw new IllegalArgumentException("too_large");
+            if (w > maxTextureSize || h > maxTextureSize || w * h > MAX_PIXELS || w < 1 || h < 1) throw new IllegalArgumentException("too_large");
             return new Plan(x, y, (int) w, (int) h);
         }
 
@@ -594,9 +574,7 @@ public final class ClientGui {
         private PngClipboard() {}
 
         static {
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                if (owner != null) owner.destroy();
-            }, "gtcalcboard-clipboard-shutdown"));
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> { if (owner != null) owner.destroy(); }, "gtcalcboard-clipboard-shutdown"));
         }
 
         public static synchronized void copy(byte[] png) throws IOException, InterruptedException {
@@ -631,9 +609,7 @@ public final class ClientGui {
                 Process previous = owner;
                 owner = next;
                 if (previous != null) previous.destroy();
-            } finally {
-                if (!ready) next.destroyForcibly();
-            }
+            } finally { if (!ready) next.destroyForcibly(); }
         }
     }
 
@@ -657,13 +633,10 @@ public final class ClientGui {
                 RenderSystem.assertOnRenderThread();
                 var graph = screen.getGraph();
                 List<ClientGuiCard> nodes = graph.getNodes().stream()
-                        .filter(n -> !graph.isNodeInFoldedOrEmbeddedFrame(n.id))
-                        .map(n -> new ClientGuiCard(n, screen)).toList();
+                        .filter(n -> !graph.isNodeInFoldedOrEmbeddedFrame(n.id)).map(n -> new ClientGuiCard(n, screen)).toList();
                 var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.node.id, n -> n));
                 ImageBounds bounds = new ImageBounds();
-                for (ClientGuiCard node : nodes) {
-                    bounds.include(node.node.posX, node.node.posY, node.node.getCardWidth(), node.getHeight());
-                }
+                for (ClientGuiCard node : nodes) { bounds.include(node.node.posX, node.node.posY, node.node.getCardWidth(), node.getHeight()); }
                 for (var frame : graph.getFrames()) {
                     double height = frame.height;
                     if (frame.isSharedMachineFrame && frame.isFolded()) {
@@ -671,9 +644,7 @@ public final class ClientGui {
                     }
                     bounds.include(frame.posX, frame.posY, frame.width, height);
                 }
-                for (var note : graph.getStickyNotes()) {
-                    bounds.include(note.posX, note.posY, note.width, note.height);
-                }
+                for (var note : graph.getStickyNotes()) { bounds.include(note.posX, note.posY, note.width, note.height); }
                 float[] path = new float[ClientRender.Connections.PATH_SIZE];
                 for (var edge : graph.getConnections()) {
                     var p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, n -> widgets.get(n.id), edge);
@@ -798,9 +769,7 @@ public final class ClientGui {
             } catch (Exception | OutOfMemoryError e) {
                 CalcBoard.LOGGER.error("Flow PNG encoding/copy failed", e);
                 notifyResult("gui.gtcalcboard.png.failed");
-            } finally {
-                Minecraft.getInstance().execute(() -> busy = false);
-            }
+            } finally { Minecraft.getInstance().execute(() -> busy = false); }
         }
 
         private static void toast(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable(key, args)); }
@@ -881,15 +850,9 @@ public final class ClientGui {
 
             try (FileReader reader = new FileReader(file, StandardCharsets.UTF_8)) {
                 JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                if (json.has("hasSeenWelcomeMessage")) {
-                    hasSeenWelcomeMessage = json.get("hasSeenWelcomeMessage").getAsBoolean();
-                }
-                if (json.has("preserveUnitPreferences")) {
-                    preserveUnitPreferences = json.get("preserveUnitPreferences").getAsBoolean();
-                }
-                try {
-                    preferredTimeUnit = CoreModelTypes.RateUnit.valueOf(json.get("preferredTimeUnit").getAsString());
-                } catch (Exception ignored) {}
+                if (json.has("hasSeenWelcomeMessage")) { hasSeenWelcomeMessage = json.get("hasSeenWelcomeMessage").getAsBoolean(); }
+                if (json.has("preserveUnitPreferences")) { preserveUnitPreferences = json.get("preserveUnitPreferences").getAsBoolean(); }
+                try { preferredTimeUnit = CoreModelTypes.RateUnit.valueOf(json.get("preferredTimeUnit").getAsString()); } catch (Exception ignored) {}
                 try {
                     preferredFluidUnitMode = CoreModelTypes.FluidUnit.valueOf(json.get("preferredFluidUnitMode").getAsString());
                 } catch (Exception ignored) {}
@@ -904,9 +867,7 @@ public final class ClientGui {
             json.addProperty("preserveUnitPreferences", preserveUnitPreferences);
             json.addProperty("preferredTimeUnit", preferredTimeUnit.name());
             json.addProperty("preferredFluidUnitMode", preferredFluidUnitMode.name());
-            try (FileWriter writer = new FileWriter(preferencesFile(), StandardCharsets.UTF_8)) {
-                GSON.toJson(json, writer);
-            } catch (Throwable t) {
+            try (FileWriter writer = new FileWriter(preferencesFile(), StandardCharsets.UTF_8)) { GSON.toJson(json, writer); } catch (Throwable t) {
                 CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to save client preferences: {}", t.getMessage());
             }
         }
@@ -986,9 +947,7 @@ public final class ClientGui {
         public void togglePort(String nodeId, boolean isInput, int portIndex) {
             if (nodeId == null) return;
             ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, isInput, portIndex);
-            if (selectedPorts.remove(ref)) {
-                if (ref.equals(lastSelectedPort)) lastSelectedPort = null;
-            } else {
+            if (selectedPorts.remove(ref)) { if (ref.equals(lastSelectedPort)) lastSelectedPort = null; } else {
                 selectedPorts.add(ref);
                 lastSelectedPort = ref;
             }
@@ -999,12 +958,8 @@ public final class ClientGui {
             if (lastSelectedPort != null && lastSelectedPort.nodeId().equals(nodeId) && lastSelectedPort.isInput() == isInput) {
                 int start = Math.min(lastSelectedPort.portIndex(), targetPortIndex);
                 int end = Math.max(lastSelectedPort.portIndex(), targetPortIndex);
-                for (int i = start; i <= end; i++) {
-                    selectedPorts.add(ClientGui.PortRef.of(nodeId, isInput, i));
-                }
-            } else {
-                selectPort(nodeId, isInput, targetPortIndex, true);
-            }
+                for (int i = start; i <= end; i++) { selectedPorts.add(ClientGui.PortRef.of(nodeId, isInput, i)); }
+            } else { selectPort(nodeId, isInput, targetPortIndex, true); }
         }
 
         public void clearPorts() {
@@ -1024,9 +979,7 @@ public final class ClientGui {
             clear();
             CoreModelGraph graph = screen.getGraph();
             if (graph != null) {
-                for (CoreModelNode n : graph.getNodes()) {
-                    if (!graph.isNodeInFoldedOrEmbeddedFrame(n.id)) selectedNodeIds.add(n.id);
-                }
+                for (CoreModelNode n : graph.getNodes()) { if (!graph.isNodeInFoldedOrEmbeddedFrame(n.id)) selectedNodeIds.add(n.id); }
                 graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.id));
                 graph.getFrames().forEach(frame -> selectedFrameIds.add(frame.id));
             }
@@ -1077,15 +1030,9 @@ public final class ClientGui {
             if (res.isEmpty()) return;
 
             List<CoreHistory.Command> commands = new ArrayList<>();
-            if (!res.nodes().isEmpty() || !res.edges().isEmpty()) {
-                commands.add(new CoreHistory.AddNodes(res.nodes(), res.edges(), "Paste nodes"));
-            }
-            if (!res.notes().isEmpty()) {
-                commands.add(new CoreHistory.AddNotes(res.notes(), "Paste sticky notes"));
-            }
-            if (!res.frames().isEmpty()) {
-                commands.add(new CoreHistory.AddFrames(res.frames(), "Paste frames"));
-            }
+            if (!res.nodes().isEmpty() || !res.edges().isEmpty()) { commands.add(new CoreHistory.AddNodes(res.nodes(), res.edges(), "Paste nodes")); }
+            if (!res.notes().isEmpty()) { commands.add(new CoreHistory.AddNotes(res.notes(), "Paste sticky notes")); }
+            if (!res.frames().isEmpty()) { commands.add(new CoreHistory.AddFrames(res.frames(), "Paste frames")); }
 
             recordAll(screen, commands, "Paste " + res.size() + " components");
 
@@ -1109,20 +1056,15 @@ public final class ClientGui {
             int count = size();
             CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
 
-            List<CoreModelNode> removedNodes = graph.getNodes().stream()
-                    .filter(n -> selectedNodeIds.contains(n.id)).toList();
+            List<CoreModelNode> removedNodes = graph.getNodes().stream().filter(n -> selectedNodeIds.contains(n.id)).toList();
             List<CoreModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream()
                     .filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
-            List<CoreModelBox.Note> removedNotes = graph.getStickyNotes().stream()
-                    .filter(note -> selectedNoteIds.contains(note.id)).toList();
-            List<CoreModelBox> removedFrames = graph.getFrames().stream()
-                    .filter(frame -> selectedFrameIds.contains(frame.id)).toList();
+            List<CoreModelBox.Note> removedNotes = graph.getStickyNotes().stream().filter(note -> selectedNoteIds.contains(note.id)).toList();
+            List<CoreModelBox> removedFrames = graph.getFrames().stream().filter(frame -> selectedFrameIds.contains(frame.id)).toList();
 
             for (CoreModelNode n : removedNodes) {
                 graph.removeNode(n.id);
-                if (n.isModule() && n.getSubPageId() != null) {
-                    CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId());
-                }
+                if (n.isModule() && n.getSubPageId() != null) { CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId()); }
             }
             removedEdges.forEach(graph::removeConnection);
             removedNotes.forEach(graph::removeStickyNote);
@@ -1132,12 +1074,8 @@ public final class ClientGui {
             if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) {
                 commands.add(new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Cut nodes"));
             }
-            if (!removedNotes.isEmpty()) {
-                commands.add(new CoreHistory.RemoveNotes(removedNotes, "Cut sticky notes"));
-            }
-            if (!removedFrames.isEmpty()) {
-                commands.add(new CoreHistory.RemoveFrames(removedFrames, "Cut frames"));
-            }
+            if (!removedNotes.isEmpty()) { commands.add(new CoreHistory.RemoveNotes(removedNotes, "Cut sticky notes")); }
+            if (!removedFrames.isEmpty()) { commands.add(new CoreHistory.RemoveFrames(removedFrames, "Cut frames")); }
 
             recordAll(screen, commands, "Cut " + count + " components");
 
@@ -1159,9 +1097,7 @@ public final class ClientGui {
         }
 
         private static void recordAll(ClientGuiScreen screen, List<CoreHistory.Command> commands, String label) {
-            if (commands.size() == 1) {
-                screen.recordCommand(commands.get(0));
-            } else if (!commands.isEmpty()) {
+            if (commands.size() == 1) { screen.recordCommand(commands.get(0)); } else if (!commands.isEmpty()) {
                 screen.recordCommand(new CoreHistory.Compound(commands, label));
             }
         }

@@ -51,22 +51,17 @@ public final class ClientDialogDetails {
 
         Base(ClientGuiScreen screen) { this.screen = screen; }
 
-        @Override
-        public void bind(ClientGuiCard targetWidget) { this.targetWidget = targetWidget; }
+        @Override public void bind(ClientGuiCard targetWidget) { this.targetWidget = targetWidget; }
 
-        @Override
-        public int getContentHeight() { return 240; }
+        @Override public int getContentHeight() { return 240; }
 
-        @Override
-        public Component getPendingTooltip() { return pendingTooltip; }
+        @Override public Component getPendingTooltip() { return pendingTooltip; }
 
-        @Override
-        public void render(GuiGraphics graphics, Font font, int px, int py, int ph, int mouseX, int mouseY) {
+        @Override public void render(GuiGraphics graphics, Font font, int px, int py, int ph, int mouseX, int mouseY) {
             pendingTooltip = draw(kit.begin(graphics, mouseX, mouseY), px, py);
         }
 
-        @Override
-        public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) { return button == 0 && kit.click(mouseX, mouseY); }
+        @Override public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) { return button == 0 && kit.click(mouseX, mouseY); }
 
         /** Draws the inspector and its click actions; returns the tooltip of the hovered part, or null. */
         abstract Component draw(Kit k, int px, int py);
@@ -85,8 +80,7 @@ public final class ClientDialogDetails {
 
         public Junction(ClientGuiScreen screen) { super(screen); }
 
-        @Override
-        Component draw(Kit k, int px, int py) {
+        @Override Component draw(Kit k, int px, int py) {
             CoreModelNode node = node();
             if (node == null) return null;
             var boundStack = node.getRerouteIngredient();
@@ -143,9 +137,7 @@ public final class ClientDialogDetails {
 
         private void drawBatch(Kit k, int x, int y, CoreModelNode node, boolean isFluid) {
             k.text(tr("inspector.target_batch"), x, y, Theme.MUTED);
-            field(k, x, y + 12, CONTENT_W, 24, () -> {
-                if (targetWidget.targetBatchEditor != null) targetWidget.targetBatchEditor.startEditing();
-            });
+            field(k, x, y + 12, CONTENT_W, 24, () -> { if (targetWidget.targetBatchEditor != null) targetWidget.targetBatchEditor.startEditing(); });
             double targetAmount = node.getTargetBatchAmount();
             if (targetAmount <= 0.0) {
                 k.text(tr("inspector.no_target_batch"), x + 6, y + 20, Theme.FAINT);
@@ -173,11 +165,9 @@ public final class ClientDialogDetails {
             this.closeAction = closeAction;
         }
 
-        @Override
-        public int getContentHeight() { return 210; }
+        @Override public int getContentHeight() { return 210; }
 
-        @Override
-        Component draw(Kit k, int px, int py) {
+        @Override Component draw(Kit k, int px, int py) {
             CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
             if (page == null) return null;
             Component tooltip = null;
@@ -186,9 +176,7 @@ public final class ClientDialogDetails {
             if (k.button(tr("page_settings.pop_out"), px + PW - 72, py + 4, 50, 14, () -> {
                 closeAction.run();
                 screen.dialogManager.openPageSettingsDialog(page);
-            })) {
-                tooltip = Component.translatable("gui.gtcalcboard.page_settings.pop_out_tooltip");
-            }
+            })) { tooltip = Component.translatable("gui.gtcalcboard.page_settings.pop_out_tooltip"); }
 
             int x = px + 8;
             int y = py + 28;
@@ -222,9 +210,7 @@ public final class ClientDialogDetails {
             if (k.checkbox(autoHatch, x, y, CONTENT_W, 16, page.autoEquipEnergyHatches, () -> {
                 page.autoEquipEnergyHatches = !page.autoEquipEnergyHatches;
                 CoreStorage.getInstance().saveForCurrentContext();
-            })) {
-                tooltip = Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip");
-            }
+            })) { tooltip = Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip"); }
             y += 22;
 
             int applicableCount = ClientGuiActions.countBatchApplicableNodes(screen.getGraph(), currentTier);
@@ -249,9 +235,7 @@ public final class ClientDialogDetails {
             g.renderOutline(x, y, w, h, cur ? Theme.SELECTED : lit ? Theme.HOVER_LINE : Theme.CARD_LINE);
             if (tier == null) {
                 g.drawCenteredString(font, tr("page_settings.tier_auto"), x + w / 2, y + (h - 8) / 2, cur ? Theme.SELECTED : lit ? Theme.TEXT : Theme.MUTED);
-            } else {
-                ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.width(tier)) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2);
-            }
+            } else { ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.width(tier)) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2); }
             if (locked && !cur) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170));
         }
 
@@ -310,9 +294,7 @@ public final class ClientDialogDetails {
             private static final int[] THROTTLE_PRESETS = {25, 50, 75, 100};
             private static final CoreModelTypes.SteamMode[] STEAM_MODES = {CoreModelTypes.SteamMode.LOW_PRESSURE, CoreModelTypes.SteamMode.HIGH_PRESSURE};
 
-            private interface Draw {
-                Component draw(Kit k, int x, int y, int w);
-            }
+            private interface Draw { Component draw(Kit k, int x, int y, int w); }
 
             private record Part(Predicate<CoreModelNode> applies, ToIntFunction<CoreModelNode> height, Draw draw) {}
 
@@ -333,16 +315,14 @@ public final class ClientDialogDetails {
 
             MachineParts(ClientGuiScreen screen) { super(screen); }
 
-            @Override
-            public int getContentHeight() { return calculateContentHeight(node()); }
+            @Override public int getContentHeight() { return calculateContentHeight(node()); }
 
             public int calculateContentHeight(CoreModelNode node) {
                 if (node == null) return 0;
                 return 28 + parts.stream().filter(p -> p.applies.test(node)).mapToInt(p -> p.height.applyAsInt(node)).sum();
             }
 
-            @Override
-            Component draw(Kit k, int px, int py) {
+            @Override Component draw(Kit k, int px, int py) {
                 node = node();
                 if (node == null) return null;
                 Item item = iconItem();
@@ -358,8 +338,7 @@ public final class ClientDialogDetails {
                 return tooltip;
             }
 
-            @Override
-            public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) {
+            @Override public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) {
                 if (!super.mouseClicked(px, py, mouseX, mouseY, button)) return false;
                 if (node != null && node.isCompoundNode() && screen.getGraph() != null) {
                     screen.getGraph().syncCompoundParameters(node);
@@ -477,20 +456,14 @@ public final class ClientDialogDetails {
             }
 
             static List<CoreModelTypes.Voltage> inspectorTiers(CoreModelNode node) {
-                if (CompatGregtechCombustion.isCombustionFamily(node)) {
-                    return CompatGregtechCombustion.getAvailableCombustionTiers();
-                }
+                if (CompatGregtechCombustion.isCombustionFamily(node)) { return CompatGregtechCombustion.getAvailableCombustionTiers(); }
                 if (node.isTurbine()) {
-                    if (!node.isMultiblock()) {
-                        return List.of(CoreModelTypes.Voltage.LV, CoreModelTypes.Voltage.MV, CoreModelTypes.Voltage.HV);
-                    }
+                    if (!node.isMultiblock()) { return List.of(CoreModelTypes.Voltage.LV, CoreModelTypes.Voltage.MV, CoreModelTypes.Voltage.HV); }
                     CoreModelTypes.Voltage baseTier = CompatGregtechTurbines.getTurbineBaseTier(node);
                     return tierRange(node, (baseTier != null ? baseTier : CoreModelTypes.Voltage.EV).ordinal());
                 }
                 int minIdx = node.getRecipeTier() != null ? node.getRecipeTier().ordinal() : CoreModelTypes.Voltage.LV.ordinal();
-                if (node.isGenerator() && node.isMultiblock()) {
-                    minIdx = CoreModelTypes.Voltage.LV.ordinal();
-                }
+                if (node.isGenerator() && node.isMultiblock()) { minIdx = CoreModelTypes.Voltage.LV.ordinal(); }
                 var adapter = CoreMods.getAdapterForNode(node);
                 if (node.isMultiblock()) {
                     minIdx = Math.max(minIdx, CoreModelTypes.Voltage.LV.ordinal());
@@ -515,9 +488,7 @@ public final class ClientDialogDetails {
                     maxIdx = Math.max(maxIdx, node.getTargetTier().ordinal());
                 }
                 List<CoreModelTypes.Voltage> list = new ArrayList<>();
-                for (int i = minIdx; i <= maxIdx; i++) {
-                    list.add(CoreModelTypes.Voltage.getByIndex(i));
-                }
+                for (int i = minIdx; i <= maxIdx; i++) { list.add(CoreModelTypes.Voltage.getByIndex(i)); }
                 return list;
             }
 
@@ -537,14 +508,10 @@ public final class ClientDialogDetails {
                     oldTier = node.getTargetTier();
                     if (!CompatGregtechCombustion.syncCombustionMachine(node, tier)) return;
                 } else {
-                    if (node.getSteamMode() != null && node.getSteamMode().isSteam()) {
-                        node.setSteamMode(CoreModelTypes.SteamMode.NONE);
-                    }
+                    if (node.getSteamMode() != null && node.getSteamMode().isSteam()) { node.setSteamMode(CoreModelTypes.SteamMode.NONE); }
                     oldTier = node.getTargetTier();
                     node.setTargetTier(tier);
-                    if (node.isLargeTurbine()) {
-                        CompatGregtechTurbines.setRotorHolderTier(node, tier);
-                    }
+                    if (node.isLargeTurbine()) { CompatGregtechTurbines.setRotorHolderTier(node, tier); }
                     if (!node.isMultiblock()) {
                         var ws = CoreModelNodeLogic.Workstations.getWorkstationForTier(node, tier);
                         if (ws != null) node.setMachineIcon(ws);

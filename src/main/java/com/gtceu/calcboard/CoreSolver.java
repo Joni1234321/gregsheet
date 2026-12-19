@@ -68,9 +68,7 @@ public final class CoreSolver {
         }
 
         public boolean isUpstreamThrottled() {
-            return isConnected
-                    && (effectiveRate < requiredOrProducedRate - 0.001)
-                    && (connectedRate > effectiveRate + 0.001);
+            return isConnected && (effectiveRate < requiredOrProducedRate - 0.001) && (connectedRate > effectiveRate + 0.001);
         }
 
         public boolean isInputSurplus() {
@@ -96,9 +94,7 @@ public final class CoreSolver {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (edge.toNodeId().equals(consumer.id) && edge.inputIndex() == inputIndex) {
                 CoreModelNode p = graph.findNodeById(edge.fromNodeId());
-                if (p != null && p.isJunctionBuffer()) {
-                    return p;
-                }
+                if (p != null && p.isJunctionBuffer()) { return p; }
             }
         }
         return null;
@@ -116,12 +112,7 @@ public final class CoreSolver {
 
         private Batch() {}
 
-        public static Result calculate(
-                CoreSolverSummary.Balance summary,
-                CoreModelRecipe.Stack refStack,
-                double amount,
-                boolean isInputRef
-        ) {
+        public static Result calculate(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack refStack, double amount, boolean isInputRef) {
             if (summary == null || refStack == null || amount <= 0.0 || Double.isNaN(amount) || Double.isInfinite(amount)) {
                 return createZeroResult(summary, refStack, amount, isInputRef);
             }
@@ -140,17 +131,13 @@ public final class CoreSolver {
             Map<CoreModelRecipe.Stack, Double> producedOutputs = scaleRates(
                     summary.netOutputs(), durationSeconds, !isInputRef ? refStack : null, amount
             );
-            Map<CoreModelRecipe.Stack, Double> voidedOutputs = scaleRates(
-                    summary.voidedOutputs(), durationSeconds, null, 0.0
-            );
+            Map<CoreModelRecipe.Stack, Double> voidedOutputs = scaleRates(summary.voidedOutputs(), durationSeconds, null, 0.0);
 
             double totalEnergyEU = durationSeconds * TICKS_PER_SECOND * summary.totalEUt();
             double totalEnergyFE = durationSeconds * TICKS_PER_SECOND * summary.totalFE();
             double totalEnergySU = durationSeconds * summary.totalSU();
 
-            CoreModelTypes.Voltage highestTier = summary.highestVoltageTier() != null
-                    ? summary.highestVoltageTier()
-                    : CoreModelTypes.Voltage.ULV;
+            CoreModelTypes.Voltage highestTier = summary.highestVoltageTier() != null ? summary.highestVoltageTier() : CoreModelTypes.Voltage.ULV;
 
             return new Result(
                     refStack,
@@ -170,32 +157,22 @@ public final class CoreSolver {
         }
 
         public static double findReferenceRate(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack refStack, boolean isInputRef) {
-            if (summary == null || refStack == null) {
-                return 0.0;
-            }
+            if (summary == null || refStack == null) { return 0.0; }
             Map<CoreModelRecipe.Stack, Double> pool = isInputRef ? summary.rawInputs() : summary.netOutputs();
-            if (pool == null || pool.isEmpty()) {
-                return 0.0;
-            }
+            if (pool == null || pool.isEmpty()) { return 0.0; }
 
             Double exact = pool.get(refStack);
-            if (exact != null) {
-                return exact;
-            }
+            if (exact != null) { return exact; }
 
             for (Map.Entry<CoreModelRecipe.Stack, Double> entry : pool.entrySet()) {
                 CoreModelRecipe.Stack candidate = entry.getKey();
-                if (candidate != null && matches(candidate, refStack)) {
-                    return entry.getValue();
-                }
+                if (candidate != null && matches(candidate, refStack)) { return entry.getValue(); }
             }
             return 0.0;
         }
 
         private static boolean matches(CoreModelRecipe.Stack a, CoreModelRecipe.Stack b) {
-            if (a == null || b == null) {
-                return false;
-            }
+            if (a == null || b == null) { return false; }
             return a.equals(b) || a.matchesOrAlternative(b) || b.matchesOrAlternative(a);
         }
 
@@ -205,36 +182,24 @@ public final class CoreSolver {
                 CoreModelRecipe.Stack exactRefStack,
                 double exactAmount
         ) {
-            if (source == null || source.isEmpty()) {
-                return Collections.emptyMap();
-            }
+            if (source == null || source.isEmpty()) { return Collections.emptyMap(); }
 
             Map<CoreModelRecipe.Stack, Double> result = new LinkedHashMap<>(source.size());
             boolean replacedExact = false;
             for (Map.Entry<CoreModelRecipe.Stack, Double> entry : source.entrySet()) {
                 CoreModelRecipe.Stack stack = entry.getKey();
-                if (stack == null) {
-                    continue;
-                }
+                if (stack == null) { continue; }
                 if (!replacedExact && exactRefStack != null && matches(stack, exactRefStack)) {
                     result.put(stack, exactAmount);
                     replacedExact = true;
-                } else {
-                    result.put(stack, entry.getValue() * durationSeconds);
-                }
+                } else { result.put(stack, entry.getValue() * durationSeconds); }
             }
             return Collections.unmodifiableMap(result);
         }
 
-        private static Result createZeroResult(
-                CoreSolverSummary.Balance summary,
-                CoreModelRecipe.Stack refStack,
-                double amount,
-                boolean isInputRef
-        ) {
+        private static Result createZeroResult(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack refStack, double amount, boolean isInputRef) {
             CoreModelTypes.Voltage tier = (summary != null && summary.highestVoltageTier() != null)
-                    ? summary.highestVoltageTier()
-                    : CoreModelTypes.Voltage.ULV;
+                    ? summary.highestVoltageTier() : CoreModelTypes.Voltage.ULV;
             int machineCount = summary != null ? summary.totalMachineCount() : 0;
 
             return new Result(
@@ -261,8 +226,7 @@ public final class CoreSolver {
                 boolean isInputRef
         ) {
             CoreModelTypes.Voltage tier = (summary != null && summary.highestVoltageTier() != null)
-                    ? summary.highestVoltageTier()
-                    : CoreModelTypes.Voltage.ULV;
+                    ? summary.highestVoltageTier() : CoreModelTypes.Voltage.ULV;
             int machineCount = summary != null ? summary.totalMachineCount() : 0;
 
             return new Result(

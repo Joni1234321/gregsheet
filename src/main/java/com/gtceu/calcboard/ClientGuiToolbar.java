@@ -173,9 +173,7 @@ public class ClientGuiToolbar {
             for (CoreModelTypes.RateUnit unit : CoreModelTypes.RateUnit.values()) {
                 menuItems.add(new MenuItem(text(unit.translationKey), unit.suffix, null, () -> setTimeUnit(unit), false, unit == active));
             }
-        } else {
-            buildMoreMenu();
-        }
+        } else { buildMoreMenu(); }
         Font font = Minecraft.getInstance().font;
         menuW = rateMenu ? 0 : 160;
         for (MenuItem it : menuItems) {
@@ -276,9 +274,7 @@ public class ClientGuiToolbar {
         int y = top + 2 - menuScroll;
         for (int i = 0; i < menuItems.size(); i++) {
             MenuItem it = menuItems.get(i);
-            if (it.label() == null) {
-                graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE);
-            } else {
+            if (it.label() == null) { graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE); } else {
                 if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H);
                 graphics.drawString(font, it.label(), menuX + 6, y + 3, it.selected() ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
                 if (it.shortcut() != null) {

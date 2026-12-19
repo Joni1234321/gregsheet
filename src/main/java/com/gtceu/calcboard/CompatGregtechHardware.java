@@ -110,9 +110,7 @@ public final class CompatGregtechHardware {
         }
 
         private static Object resolveCoilTypeObject(Object obj) {
-            for (Class<?> iface : obj.getClass().getInterfaces()) {
-                if (iface.getName().endsWith("ICoilType")) return obj;
-            }
+            for (Class<?> iface : obj.getClass().getInterfaces()) { if (iface.getName().endsWith("ICoilType")) return obj; }
             if (Reflect.method(obj.getClass(), "getCoilTemperature") != null) return obj;
             for (String name : new String[] {"getCoilType", "coilType"}) {
                 Object res = Reflect.call(obj, name);
@@ -234,9 +232,7 @@ public final class CompatGregtechHardware {
         }
 
         private static CoreCatalogAddon getInstalledCoil(CoreModelNode node) {
-            for (CoreCatalogAddon a : node.getAddons()) {
-                if (a.category == CoreCatalogAddon.Category.COIL) return a;
-            }
+            for (CoreCatalogAddon a : node.getAddons()) { if (a.category == CoreCatalogAddon.Category.COIL) return a; }
             return null;
         }
 
@@ -265,9 +261,7 @@ public final class CompatGregtechHardware {
         /** The coolest coil that reaches the temperature, else the hottest there is. */
         public static CoreCatalogAddon getCoilForTemperature(int requiredTemp) {
             List<CoreCatalogAddon> coils = getAllCoils();
-            for (CoreCatalogAddon c : coils) {
-                if (coilTemperature(c) >= requiredTemp) return c;
-            }
+            for (CoreCatalogAddon c : coils) { if (coilTemperature(c) >= requiredTemp) return c; }
             return coils.get(coils.size() - 1);
         }
 
@@ -636,9 +630,7 @@ public final class CompatGregtechHardware {
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
         private static List<CoreCatalogAddon> getAllReflectors() {
             List<CoreCatalogAddon> list = new ArrayList<>(CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.REFLECTOR));
-            if (list.isEmpty()) {
-                for (int t = 1; t <= 5; t++) list.add(standardReflector(t, "GTCEu Standard Reflector Specification"));
-            }
+            if (list.isEmpty()) { for (int t = 1; t <= 5; t++) list.add(standardReflector(t, "GTCEu Standard Reflector Specification")); }
 
             Set<Integer> realTiers = new HashSet<>();
             for (CoreCatalogAddon a : list) {
@@ -655,12 +647,8 @@ public final class CompatGregtechHardware {
         public static List<Integer> getAvailableReflectorTiers() {
             TreeSet<Integer> tiers = new TreeSet<>();
             tiers.add(0);
-            for (CoreCatalogAddon a : getAllReflectors()) {
-                if (tierOf(a) > 0) tiers.add(tierOf(a));
-            }
-            if (tiers.size() == 1) {
-                for (int t = 1; t <= 5; t++) tiers.add(t);
-            }
+            for (CoreCatalogAddon a : getAllReflectors()) { if (tierOf(a) > 0) tiers.add(tierOf(a)); }
+            if (tiers.size() == 1) { for (int t = 1; t <= 5; t++) tiers.add(t); }
             return new ArrayList<>(tiers);
         }
 

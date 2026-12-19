@@ -20,8 +20,7 @@ public class CompatThermal implements CoreMods.Adapter {
         CoreCatalogAddon.Factories.register(CoreCatalogAddon.Category.THERMAL_AUGMENT, (id, name, desc, icon, tag) -> new AugmentAddon(id, name, desc, icon));
     }
 
-    @Override
-    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
+    @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return Set.of(
                 CoreMods.HardwareAddons.class,
                 CoreMods.EnergySimulation.class,
@@ -29,30 +28,23 @@ public class CompatThermal implements CoreMods.Adapter {
                 CoreMods.CapabilityMatrixProvider.class);
     }
 
-    @Override
-    public String getModId() { return "thermal"; }
+    @Override public String getModId() { return "thermal"; }
 
-    @Override
-    public int getPriority() { return 101; }
+    @Override public int getPriority() { return 101; }
 
-    @Override
-    public boolean isLoaded() {
+    @Override public boolean isLoaded() {
         try {
             return ModList.get() == null || CoreUtil.ModCompat.isThermalLoaded() || ModList.get().isLoaded("cofh_core");
-        } catch (Throwable ignored) {
-            return true;
-        }
+        } catch (Throwable ignored) { return true; }
     }
 
-    @Override
-    public boolean handlesCategory(ResourceLocation categoryId) {
+    @Override public boolean handlesCategory(ResourceLocation categoryId) {
         if (categoryId == null) return false;
         String ns = categoryId.getNamespace();
         return ns.equals("thermal") || ns.equals("thermal_expansion") || ns.equals("cofh_core");
     }
 
-    @Override
-    public boolean handlesNode(CoreModelNode node) {
+    @Override public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
         if (node.getMachineIcon() != null && "gtceu".equalsIgnoreCase(node.getMachineIcon().getNamespace())
                 && CompatGregtechPower.Boilers.isBoilerRecipe(node)) {
@@ -61,58 +53,47 @@ public class CompatThermal implements CoreMods.Adapter {
         return Augments.isThermalMachine(node);
     }
 
-    @Override
-    public boolean supportsAddons(CoreModelNode node) { return true; }
+    @Override public boolean supportsAddons(CoreModelNode node) { return true; }
 
-    @Override
-    public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
+    @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
         return List.of(CoreCatalogAddon.Category.THERMAL_AUGMENT, CoreCatalogAddon.Category.CUSTOM);
     }
 
     /** Augments made for dynamos don't fit machines and the other way round. */
-    @Override
-    public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return false;
         if (addon.category.equals(CoreCatalogAddon.Category.CUSTOM)) return true;
         if (!addon.category.equals(CoreCatalogAddon.Category.THERMAL_AUGMENT)) return false;
         if (addon instanceof AugmentAddon ta) {
             boolean isDynamo = Augments.isDynamoNode(node);
-            return !(ta.target == AugmentAddon.AugmentTarget.DYNAMO && !isDynamo)
-                    && !(ta.target == AugmentAddon.AugmentTarget.MACHINE && isDynamo);
+            return !(ta.target == AugmentAddon.AugmentTarget.DYNAMO && !isDynamo) && !(ta.target == AugmentAddon.AugmentTarget.MACHINE && isDynamo);
         }
         return true;
     }
 
-    @Override
-    public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         return Augments.canInstallThermalAddon(node, addon, this::isAddonCompatible);
     }
 
-    @Override
-    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { Augments.onThermalAddonInstalled(node, addon); }
+    @Override public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { Augments.onThermalAddonInstalled(node, addon); }
 
-    @Override
-    public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
+    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
         Augments.handleInstallThermalAddon(node, addon, shiftClick);
     }
 
-    @Override
-    public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         Augments.handleUninstallThermalAddon(node, addon, this::onAddonRemoved);
     }
 
-    @Override
-    public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
         Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip);
     }
 
-    @Override
-    public void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) {
         // Thermal needs nothing here; the default would mark the overclock dirty.
     }
 
-    @Override
-    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) { return augmentBadge(addon); }
+    @Override public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) { return augmentBadge(addon); }
 
     /** The badge on an installed augment. Also used by the Systeams adapter. */
     static String augmentBadge(CoreCatalogAddon addon) {
@@ -128,18 +109,15 @@ public class CompatThermal implements CoreMods.Adapter {
         return "";
     }
 
-    @Override
-    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
+    @Override public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
         Crawler.discoverAddons(collector, recipeOutputStacks);
     }
 
-    @Override
-    public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
+    @Override public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
         return Recipes.adaptRecipeDetails(emiRecipeObj, backing, details);
     }
 
-    @Override
-    public boolean isThermalMachine(CoreModelNode node) { return Augments.isThermalMachine(node); }
+    @Override public boolean isThermalMachine(CoreModelNode node) { return Augments.isThermalMachine(node); }
 
     /** The recipe's energy in RF, from getEnergy() or the energy field, or 0. */
     public static long extractEnergyRF(Object backing) {
@@ -151,14 +129,11 @@ public class CompatThermal implements CoreMods.Adapter {
                 Field energyField = backing.getClass().getDeclaredField("energy");
                 energyField.setAccessible(true);
                 return energyField.get(backing) instanceof Number num ? num.longValue() : 0;
-            } catch (Throwable ignored2) {
-                return 0;
-            }
+            } catch (Throwable ignored2) { return 0; }
         }
     }
 
-    @Override
-    public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         double scaleFactor = Math.max(1, node.getCombinedParallelMultiplier());
         double powerMult = Math.max(0.01, node.getCombinedEutMultiplier());
         double rawDuration = isGenerator
@@ -169,17 +144,13 @@ public class CompatThermal implements CoreMods.Adapter {
         return new CoreModelTypes.Overclock.OverclockResult(Math.max(1.0, rawDuration), finalEut, batchesPerTick, 0);
     }
 
-    @Override
-    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) { return ""; }
+    @Override public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) { return ""; }
 
-    @Override
-    public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
+    @Override public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
 
-    @Override
-    public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
+    @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
 
-    @Override
-    public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
+    @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
         if (node.getEnergyType() == CoreModelTypes.Energy.HEAT_OR_SELF) {
             return node.getEfficiency() < 0.999 ? String.format(Locale.ROOT, "§e♨%.0f%%", node.getEfficiency() * 100.0) : "§6♨";
@@ -197,8 +168,7 @@ public class CompatThermal implements CoreMods.Adapter {
         return Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()));
     }
 
-    @Override
-    public List<Component> buildEnergyTooltip(CoreModelNode node) {
+    @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
         List<Component> lines = new ArrayList<>();
         if (node == null) return lines;
         double totPower = node.getEffectiveTotalEUt();
@@ -213,8 +183,7 @@ public class CompatThermal implements CoreMods.Adapter {
         return lines;
     }
 
-    @Override
-    public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.ELECTRIC_FE; }
+    @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.ELECTRIC_FE; }
 
     private static final Set<ResourceLocation> WATER_FLUID_IDS = Set.of(
             ResourceLocation.tryParse("minecraft:water"),
@@ -237,13 +206,11 @@ public class CompatThermal implements CoreMods.Adapter {
         return scaled ? defaultRate * Math.max(0.01, node.getCombinedDurationMultiplier()) : defaultRate;
     }
 
-    @Override
-    public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         return waterSteamRate(node, stack, isInput, defaultRate);
     }
 
-    @Override
-    public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         return waterSteamRate(node, stack, isInput, defaultRate);
     }
 
@@ -255,9 +222,7 @@ public class CompatThermal implements CoreMods.Adapter {
 
         public static void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
             Set<String> seenIds = new HashSet<>();
-            for (CoreCatalogAddon a : collector) {
-                if (a != null && a.id != null) seenIds.add(a.id);
-            }
+            for (CoreCatalogAddon a : collector) { if (a != null && a.id != null) seenIds.add(a.id); }
 
             Map<Item, ItemStack> nbtItemSamples = new HashMap<>();
             Set<Item> activeRecipeItems = new HashSet<>();
@@ -282,11 +247,7 @@ public class CompatThermal implements CoreMods.Adapter {
                     String path = id.getPath();
                     if (!Augments.isThermalNamespace(ns) && !ns.equals("kubejs")
                             && Arrays.stream(CANDIDATE_PATH_PARTS).noneMatch(path::contains)) continue;
-                    try {
-                        if (CoreCatalog.Crawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue;
-                    } catch (Throwable ignored) {
-                        continue;
-                    }
+                    try { if (CoreCatalog.Crawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue; } catch (Throwable ignored) { continue; }
                     addAugment(collector, seenIds, nbtItemSamples.getOrDefault(item, new ItemStack(item)), id);
                 }
             } catch (Throwable ignored) {}
@@ -363,8 +324,7 @@ public class CompatThermal implements CoreMods.Adapter {
             modId = "thermal";
         }
 
-        @Override
-        public CoreCatalogAddon copy() {
+        @Override public CoreCatalogAddon copy() {
             AugmentAddon cp = new AugmentAddon(id, getName(), getDescription(), itemIcon, parallelMultiplier, durationMultiplier, eutMultiplier, isUpgradeKit, target);
             cp.modId = getModId();
             cp.discoverySource = discoverySource;
@@ -372,24 +332,18 @@ public class CompatThermal implements CoreMods.Adapter {
             return cp;
         }
 
-        @Override
-        public CompoundTag serializeNBT() {
+        @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putBoolean("isUpgradeKit", isUpgradeKit);
             tag.putString("augmentTarget", target.name());
             return tag;
         }
 
-        @Override
-        public void deserializeAdditionalNBT(CompoundTag tag) {
+        @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
-            if (tag.contains("isUpgradeKit")) {
-                isUpgradeKit = tag.getBoolean("isUpgradeKit");
-            }
+            if (tag.contains("isUpgradeKit")) { isUpgradeKit = tag.getBoolean("isUpgradeKit"); }
             if (tag.contains("augmentTarget")) {
-                try {
-                    this.target = AugmentTarget.valueOf(tag.getString("augmentTarget"));
-                } catch (Throwable ignored) {}
+                try { this.target = AugmentTarget.valueOf(tag.getString("augmentTarget")); } catch (Throwable ignored) {}
             }
         }
     }
@@ -431,9 +385,7 @@ public class CompatThermal implements CoreMods.Adapter {
                 ResourceLocation.tryParse("systeams:steam_dynamo"));
 
         private static Class<?> optionalClass(String name) {
-            try {
-                return Class.forName(name, false, Augments.class.getClassLoader());
-            } catch (ReflectiveOperationException | LinkageError ignored) {
+            try { return Class.forName(name, false, Augments.class.getClassLoader()); } catch (ReflectiveOperationException | LinkageError ignored) {
                 return null;
             }
         }
@@ -466,9 +418,7 @@ public class CompatThermal implements CoreMods.Adapter {
                     Object res = null;
                     if (m.getParameterCount() == 1 && m.getParameterTypes()[0].isAssignableFrom(ItemStack.class)) {
                         res = m.invoke(item, stack);
-                    } else if (m.getParameterCount() == 0) {
-                        res = m.invoke(item);
-                    }
+                    } else if (m.getParameterCount() == 0) { res = m.invoke(item); }
                     if (res instanceof CompoundTag ct && hasAnyAugmentKey(ct)) return ct;
                 } catch (ReflectiveOperationException ignored) {}
             }
@@ -489,9 +439,7 @@ public class CompatThermal implements CoreMods.Adapter {
 
         private static boolean hasAnyAugmentKey(CompoundTag tag) {
             if (tag == null || tag.isEmpty()) return false;
-            for (String key : AUGMENT_KEYS) {
-                if (tag.contains(key)) return true;
-            }
+            for (String key : AUGMENT_KEYS) { if (tag.contains(key)) return true; }
             return false;
         }
 
@@ -517,9 +465,7 @@ public class CompatThermal implements CoreMods.Adapter {
                 return 1.0 + tagNumber(augTag, 0.0, "DynamoPower", "DynPower");
             } else if (augTag.contains("MachinePower") || augTag.contains("ProcessPower")) {
                 return 1.0 + tagNumber(augTag, 0.0, "MachinePower", "ProcessPower");
-            } else if (augTag.contains("PowerMod") || augTag.contains("EnergyMod")) {
-                return tagNumber(augTag, 1.0, "PowerMod", "EnergyMod");
-            }
+            } else if (augTag.contains("PowerMod") || augTag.contains("EnergyMod")) { return tagNumber(augTag, 1.0, "PowerMod", "EnergyMod"); }
             return 1.0;
         }
 
@@ -577,9 +523,7 @@ public class CompatThermal implements CoreMods.Adapter {
 
         /** The first of these numeric tags, or the default. */
         private static double tagNumber(CompoundTag tag, double def, String... keys) {
-            for (String k : keys) {
-                if (tag.contains(k) && tag.get(k) instanceof NumericTag num) return num.getAsDouble();
-            }
+            for (String k : keys) { if (tag.contains(k) && tag.get(k) instanceof NumericTag num) return num.getAsDouble(); }
             return def;
         }
 
@@ -628,9 +572,7 @@ public class CompatThermal implements CoreMods.Adapter {
             if (item == null) return false;
             for (Class<?> cur = item.getClass(); cur != null && cur != Object.class; cur = cur.getSuperclass()) {
                 if (cur.getSimpleName().contains(searchName)) return true;
-                for (Class<?> iface : cur.getInterfaces()) {
-                    if (iface.getSimpleName().contains(searchName)) return true;
-                }
+                for (Class<?> iface : cur.getInterfaces()) { if (iface.getSimpleName().contains(searchName)) return true; }
             }
             return false;
         }
@@ -641,9 +583,7 @@ public class CompatThermal implements CoreMods.Adapter {
             if (item == null) return false;
             var holder = ForgeRegistries.ITEMS.getHolder(item);
             if (holder.isEmpty()) return false;
-            for (String t : tagIds) {
-                if (holder.get().containsTag(TagKey.create(Registries.ITEM, ResourceLocation.tryParse(t)))) return true;
-            }
+            for (String t : tagIds) { if (holder.get().containsTag(TagKey.create(Registries.ITEM, ResourceLocation.tryParse(t)))) return true; }
             return false;
         }
 
@@ -728,9 +668,7 @@ public class CompatThermal implements CoreMods.Adapter {
                 return;
             }
             long free = MAX_AUGMENTS - augmentCount(node);
-            for (long k = 0; k < (shiftClick ? free : Math.min(1, free)); k++) {
-                onThermalAddonInstalled(node, addon.copy());
-            }
+            for (long k = 0; k < (shiftClick ? free : Math.min(1, free)); k++) { onThermalAddonInstalled(node, addon.copy()); }
         }
 
         public static void handleUninstallThermalAddon(CoreModelNode node, CoreCatalogAddon addon, BiConsumer<CoreModelNode, CoreCatalogAddon> onRemovedCallback) {
@@ -738,9 +676,7 @@ public class CompatThermal implements CoreMods.Adapter {
             if (isThermalUpgradeKit(addon)) {
                 node.getAddons().removeIf(a -> a.id.equals(addon.id) || isThermalUpgradeKit(a));
                 onRemovedCallback.accept(node, addon);
-            } else {
-                node.removeSingleAddon(addon.id);
-            }
+            } else { node.removeSingleAddon(addon.id); }
         }
 
         private static Component line(String prefix, String key, Object... args) {
@@ -761,9 +697,7 @@ public class CompatThermal implements CoreMods.Adapter {
             double durMult = addon.durationMultiplier;
             int parallel = addon.parallelMultiplier;
 
-            if (parallel > 1) {
-                tooltip.add(line("§d⚡ ", "scale_factor", parallel));
-            }
+            if (parallel > 1) { tooltip.add(line("§d⚡ ", "scale_factor", parallel)); }
             if (eutMult != 1.0) {
                 tooltip.add(line("§b⚡ ", isGenerator ? "power_output" : "machine_power",
                         String.format(Locale.ROOT, "%+d%%", (int) Math.round((eutMult - 1.0) * 100)), String.format(Locale.ROOT, "%.2fx", eutMult)));
@@ -791,9 +725,7 @@ public class CompatThermal implements CoreMods.Adapter {
                     if (totalRegAugs < MAX_AUGMENTS) tooltip.add(line("§a", "add_copy"));
                     tooltip.add(line("§c", "remove_copy"));
                 }
-            } else {
-                tooltip.add(totalRegAugs < MAX_AUGMENTS ? line("§a", "install") : line("§e", "slots_full"));
-            }
+            } else { tooltip.add(totalRegAugs < MAX_AUGMENTS ? line("§a", "install") : line("§e", "slots_full")); }
         }
     }
 }

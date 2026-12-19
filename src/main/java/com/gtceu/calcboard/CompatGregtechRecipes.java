@@ -20,12 +20,8 @@ public final class CompatGregtechRecipes {
 
     /** The value of the first of these no-argument methods the object has, else of the first of these fields; null if none. */
     private static Object member(Object target, String[] methods, String... fields) {
-        for (String name : methods) {
-            if (Reflect.method(target.getClass(), name) != null) return Reflect.call(target, name);
-        }
-        for (String name : fields) {
-            if (Reflect.field(target.getClass(), name) != null) return Reflect.get(target, name);
-        }
+        for (String name : methods) { if (Reflect.method(target.getClass(), name) != null) return Reflect.call(target, name); }
+        for (String name : fields) { if (Reflect.field(target.getClass(), name) != null) return Reflect.get(target, name); }
         return null;
     }
 
@@ -44,8 +40,7 @@ public final class CompatGregtechRecipes {
         };
 
         private static final ClassValue<Boolean> GT_SHAPE_CACHE = new ClassValue<>() {
-            @Override
-            protected Boolean computeValue(Class<?> type) { return computeGTRecipeShape(type); }
+            @Override protected Boolean computeValue(Class<?> type) { return computeGTRecipeShape(type); }
         };
 
         public static boolean isGTCategoryNamespace(String namespace) {
@@ -121,9 +116,7 @@ public final class CompatGregtechRecipes {
 
         public static CoreModelRecipe.Stack findMatchingTickIngredient(List<CoreModelRecipe.Stack> tickIngredients, CoreModelRecipe.Stack target) {
             if (target.id == null) return null;
-            for (CoreModelRecipe.Stack tick : tickIngredients) {
-                if (target.id.equals(tick.id) && target.isFluid() == tick.isFluid()) return tick;
-            }
+            for (CoreModelRecipe.Stack tick : tickIngredients) { if (target.id.equals(tick.id) && target.isFluid() == tick.isFluid()) return tick; }
             return null;
         }
 
@@ -183,9 +176,7 @@ public final class CompatGregtechRecipes {
             private static List<dev.emi.emi.api.stack.EmiStack> inputStacks(Object emiRecipeObj) {
                 List<dev.emi.emi.api.stack.EmiStack> stacks = new ArrayList<>();
                 if (emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe emiRecipe && emiRecipe.getInputs() != null) {
-                    for (var in : emiRecipe.getInputs()) {
-                        if (in != null && in.getEmiStacks() != null) stacks.addAll(in.getEmiStacks());
-                    }
+                    for (var in : emiRecipe.getInputs()) { if (in != null && in.getEmiStacks() != null) stacks.addAll(in.getEmiStacks()); }
                 }
                 return stacks;
             }
@@ -329,9 +320,7 @@ public final class CompatGregtechRecipes {
             FluidStack first = fArray[0];
             ResourceLocation id = ForgeRegistries.FLUIDS.getKey(first.getFluid());
             String name = "";
-            try {
-                name = first.getDisplayName().getString();
-            } catch (Throwable ignored) {}
+            try { name = first.getDisplayName().getString(); } catch (Throwable ignored) {}
             if (name.isEmpty() && id != null) name = formatFallbackName(id);
             CoreModelRecipe.Stack is = CoreModelRecipe.Stack.fluid(id, name, first.getAmount(), (float) chance);
             for (int i = 1; i < fArray.length; i++) {
@@ -393,14 +382,10 @@ public final class CompatGregtechRecipes {
                 for (Method m : helperClass != null ? helperClass.getMethods() : new Method[0]) {
                     if (m.getParameterCount() != 1) continue;
                     boolean tagParam = CompoundTag.class.isAssignableFrom(m.getParameterTypes()[0]);
-                    if ("hasLayeredSteps".equals(m.getName()) && !tagParam) {
-                        hasSteps = m;
-                    } else if ("getLayeredSteps".equals(m.getName())) {
+                    if ("hasLayeredSteps".equals(m.getName()) && !tagParam) { hasSteps = m; } else if ("getLayeredSteps".equals(m.getName())) {
                         if (tagParam) getStepsTag = m;
                         else getStepsRecipe = m;
-                    } else if ("calculateRecipeSteps".equals(m.getName())) {
-                        calcSteps = m;
-                    }
+                    } else if ("calculateRecipeSteps".equals(m.getName())) { calcSteps = m; }
                 }
             } catch (Throwable ignored) {}
             HAS_LAYERED_STEPS = hasSteps;
@@ -412,11 +397,7 @@ public final class CompatGregtechRecipes {
         private Layered() {}
 
         private static Object invokeHelper(Method m, Object arg) {
-            try {
-                return m == null ? null : m.invoke(null, arg);
-            } catch (Throwable e) {
-                return null;
-            }
+            try { return m == null ? null : m.invoke(null, arg); } catch (Throwable e) { return null; }
         }
 
         public static boolean isLayeredRecipe(Object backingRecipe, Object recipeObj) {
@@ -516,9 +497,7 @@ public final class CompatGregtechRecipes {
             // Fit the hardware each layer needs: coils for its temperature, a reflector for fusion.
             int reqTemp = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE);
             if (reqTemp <= 0) reqTemp = node.getRecipeTemperature();
-            if (reqTemp > 0) {
-                CompatGregtechHardware.Coils.installCoil(node, CompatGregtechHardware.Coils.getCoilForTemperature(reqTemp));
-            }
+            if (reqTemp > 0) { CompatGregtechHardware.Coils.installCoil(node, CompatGregtechHardware.Coils.getCoilForTemperature(reqTemp)); }
             int reqReflector = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
             if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector);
             CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.getMachineIcon());
@@ -539,9 +518,7 @@ public final class CompatGregtechRecipes {
             if (categoryId != null) {
                 CompatGregtechMachines.Workstations.deductMultiblocksFromGTRegistries(categoryId).forEach(ws -> addUniqueWorkstation(workstations, ws));
             }
-            if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
-                workstations.removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws));
-            }
+            if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) { workstations.removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws)); }
             if (workstations.isEmpty()) addUniqueWorkstation(workstations, initialIcon);
             return workstations;
         }
@@ -624,18 +601,14 @@ public final class CompatGregtechRecipes {
 
         private static Double tagDouble(CompoundTag tag, String... keys) {
             if (tag != null) {
-                for (String key : keys) {
-                    if (tag.contains(key)) return tag.getDouble(key);
-                }
+                for (String key : keys) { if (tag.contains(key)) return tag.getDouble(key); }
             }
             return null;
         }
 
         private static Integer tagInt(CompoundTag tag, String... keys) {
             if (tag != null) {
-                for (String key : keys) {
-                    if (tag.contains(key)) return tag.getInt(key);
-                }
+                for (String key : keys) { if (tag.contains(key)) return tag.getInt(key); }
             }
             return null;
         }

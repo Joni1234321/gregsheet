@@ -138,9 +138,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                     if (c.problem()) {
                         k.box(cx, y, widths[i], h, hov ? Theme.CARD_LINE : Theme.CARD, c.selected() ? Theme.SELECTED : Theme.PROBLEM);
                         k.textCenter(c.label(), cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM);
-                    } else {
-                        k.tab(c.label(), cx, y, widths[i], h, c.selected(), null);
-                    }
+                    } else { k.tab(c.label(), cx, y, widths[i], h, c.selected(), null); }
                     if (hov && c.tooltip() != null) d.deferredTooltip = c.tooltip().get();
                 }
                 cx += widths[i] + 4;
@@ -257,8 +255,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         wasExhaustiveComplete |= exhaustive;
     }
 
-    @Override
-    public void renderModal(ClientDialog.ModalContext context) {
+    @Override public void renderModal(ClientDialog.ModalContext context) {
         if (!visible || node == null) return;
         GuiGraphics g = context.graphics();
         int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
@@ -351,9 +348,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         boolean hasPreset = catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId);
         if (k.tab(text(hasPreset ? "gui.gtcalcboard.config.preset.active" : "gui.gtcalcboard.config.preset.set"), presetX, y + 3, 66, 16, hasPreset, () -> {
             if (catId != null) handlePresetButtonClick(catId);
-        })) {
-            deferredTooltip = presetTooltip(catId, hasPreset);
-        }
+        })) { deferredTooltip = presetTooltip(catId, hasPreset); }
 
         int titleW = presetX - x - 14;
         k.text(ClientDialogAddons.ellipsize(k.font, node.name, titleW), x + 8, y + 7, Theme.TEXT);
@@ -428,9 +423,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     }
 
     private void syncCompoundIfApplicable() {
-        if (node != null && node.isCompoundNode() && parent.getGraph() != null) {
-            parent.getGraph().syncCompoundParameters(node);
-        }
+        if (node != null && node.isCompoundNode() && parent.getGraph() != null) { parent.getGraph().syncCompoundParameters(node); }
     }
 
     /** Call after anything that may have changed the machine; clicks do it by themselves. */
@@ -447,8 +440,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     }
 
     /** Any mouse button reaches the parts drawn; their actions read {@link #button}. */
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
         if (!visible || node == null) return false;
         this.button = button;
         Frame f = frame(mouseX, mouseY, screenWidth, screenHeight);
@@ -477,28 +469,24 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         rebind(node);
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (wheel != null) wheel.accept(delta);
         return true;
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         EditBox box = focusedBox();
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
         else if (box != null) box.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
 
-    @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    @Override public boolean charTyped(char codePoint, int modifiers) {
         EditBox box = focusedBox();
         return box != null && box.charTyped(codePoint, modifiers);
     }
 
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
+    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
         if (pressedRow != null && pressedRow.max > 0) {
             double by = dragX / currentFontScale.scale;
             dragged += Math.abs(by);
@@ -508,8 +496,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         return true;
     }
 
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
         Runnable pick = pressedChip;
         pressedRow = null;
         pressedChip = null;
@@ -594,14 +581,12 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             updateFilteredList("");
         }
 
-        @Override
-        public void close() {
+        @Override public void close() {
             super.close();
             searchBox.setFocused(false);
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
         private void populateEntries() {
             allEntries.clear();
@@ -612,9 +597,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                 if (ws != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(ws))) wsSet.add(ws);
             }
             ResourceLocation currentIcon = node.getMachineIcon();
-            if (currentIcon != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(currentIcon))) {
-                wsSet.add(currentIcon);
-            }
+            if (currentIcon != null && (!multiblockOnly || CoreCatalogMultiblocks.isMultiblock(currentIcon))) { wsSet.add(currentIcon); }
 
             boolean isLiveRegistry = !ForgeRegistries.ITEMS.isEmpty();
             for (ResourceLocation ws : wsSet) {
@@ -700,8 +683,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             tooltip.add(line(Theme.MUTED, meaning));
         }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.machine_selector.title"));
             k.closeBox(x + w - 18, y + 3, this::close);
             k.text(text("gui.gtcalcboard.machine_selector.for_node", node.name), x + 12, y + 28, Theme.MUTED);
@@ -752,9 +734,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             for (int i = badges.size() - 1; i >= 0; i--) {
                 MachineBadge b = badges.get(i);
                 badgeRight -= b.width() + 3;
-                if (b.tier() != null) {
-                    ClientGui.TierLabel.draw(k.g, b.tier(), badgeRight, rowY + 6);
-                } else {
+                if (b.tier() != null) { ClientGui.TierLabel.draw(k.g, b.tier(), badgeRight, rowY + 6); } else {
                     k.box(badgeRight, rowY + 4, b.width(), 14, Theme.CARD, Theme.CARD_LINE);
                     k.text(b.text(), badgeRight + 3, rowY + 7, b.color());
                 }
@@ -767,23 +747,20 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             close();
         }
 
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (!visible) return false;
             boolean inSearch = searchBox.isMouseOver(mouseX, mouseY);
             if (inSearch || button == 0) searchBox.setFocused(inSearch);
             return (inSearch && searchBox.mouseClicked(mouseX, mouseY, button)) || super.mouseClicked(mouseX, mouseY, button);
         }
 
-        @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!visible || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
             scrollY = Math.max(0, Math.min(scrollY - delta * ROW_HEIGHT, maxScrollY));
             return true;
         }
 
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!visible) return false;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
@@ -798,15 +775,12 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             return searchBox.keyPressed(keyCode, scanCode, modifiers);
         }
 
-        @Override
-        public boolean charTyped(char codePoint, int modifiers) {
+        @Override public boolean charTyped(char codePoint, int modifiers) {
             return visible && searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers);
         }
 
-        @Override
-        public GuiEventListener getFocusedWidget() { return searchBox.isFocused() ? searchBox : null; }
+        @Override public GuiEventListener getFocusedWidget() { return searchBox.isFocused() ? searchBox : null; }
 
-        @Override
-        public void tick() { searchBox.tick(); }
+        @Override public void tick() { searchBox.tick(); }
     }
 }

@@ -29,9 +29,7 @@ public final class CompatGui {
         }
         HANDLERS.put("systeams", HANDLERS.get("thermal"));
         Handler gt = new CompatGregtechGui();
-        for (String modId : new String[]{"gtceu", "start_core", "gtceu_start", "start", "star_technology"}) {
-            HANDLERS.put(modId, gt);
-        }
+        for (String modId : new String[]{"gtceu", "start_core", "gtceu_start", "start", "star_technology"}) { HANDLERS.put(modId, gt); }
     }
 
     private CompatGui() {}
@@ -87,11 +85,9 @@ public final class CompatGui {
     @OnlyIn(Dist.CLIENT)
     public static class Generic implements Handler {
 
-        @Override
-        public String getModId() { return "generic"; }
+        @Override public String getModId() { return "generic"; }
 
-        @Override
-        public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
+        @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (!node.isMultiblock() && !CoreMods.getAdapterForNode(node).supportsAddons(node)) {
                 singleblockNote(k, x, y);
                 return;
@@ -105,11 +101,9 @@ public final class CompatGui {
     @OnlyIn(Dist.CLIENT)
     public static class Vanilla implements Handler {
 
-        @Override
-        public String getModId() { return "minecraft"; }
+        @Override public String getModId() { return "minecraft"; }
 
-        @Override
-        public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) { singleblockNote(k, x, y); }
+        @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) { singleblockNote(k, x, y); }
     }
 
     public static class InventoryProfiles {
@@ -117,12 +111,7 @@ public final class CompatGui {
         /** Tells Inventory Profiles Next to leave the board's screens alone. */
         public static final String HINT_JSON = "{\n"
                 + "  \"com.gtceu.calcboard.ClientGuiScreen\": {\n"
-                + "    \"ignore\": true\n"
-                + "  },\n"
-                + "  \"com.gtceu.calcboard.ViewerEmiMenu\": {\n"
-                + "    \"ignore\": true\n"
-                + "  }\n"
-                + "}\n";
+                + "    \"ignore\": true\n" + "  },\n" + "  \"com.gtceu.calcboard.ViewerEmiMenu\": {\n" + "    \"ignore\": true\n" + "  }\n" + "}\n";
 
         public static void ensureIntegrationHintInstalled() {
             try {
@@ -143,11 +132,9 @@ public final class CompatGui {
     @OnlyIn(Dist.CLIENT)
     public static class Thermal implements Handler {
 
-        @Override
-        public String getModId() { return "thermal"; }
+        @Override public String getModId() { return "thermal"; }
 
-        @Override
-        public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
+        @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (node.isMultiblock()) {
                 parallelRow(k, node, x, y, w);
                 return;
@@ -162,19 +149,15 @@ public final class CompatGui {
     @OnlyIn(Dist.CLIENT)
     public static class NewAge implements Handler {
 
-        @Override
-        public String getModId() { return "create_new_age"; }
+        @Override public String getModId() { return "create_new_age"; }
 
-        @Override
-        public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
+        @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (node.isGenerator()) {
                 titleLine(k, text("gui.gtcalcboard.config.magnet_count", node.getAddons().stream().filter(CompatNewAge::isMagnet).count()),
                         text("gui.gtcalcboard.config.magnet_force", CompatNewAge.calculateTotalMagnetStrength(node)), x, y, w);
                 k.button(text("gui.gtcalcboard.config.clear_magnets"), x + w - 100, y + 18, 100, 16, Kit.Style.DANGER,
                         () -> node.getAddons().removeIf(CompatNewAge::isMagnet));
-            } else {
-                titleLine(k, text("gui.gtcalcboard.config.motor_speed"), node.getRpm() + " RPM", x, y, w);
-            }
+            } else { titleLine(k, text("gui.gtcalcboard.config.motor_speed"), node.getRpm() + " RPM", x, y, w); }
             int bx = x;
             for (int rpm : new int[]{16, 32, 64, 128, 256}) bx = option(k, rpm + " RPM", bx, y, 44, node.getRpm() == rpm, () -> node.setRpm(rpm));
         }
@@ -189,8 +172,7 @@ public final class CompatGui {
         private static final int[] BOILER_LEVEL_PRESETS = {0, 1, 4, 9, 18};
         private static final int[] WINDMILL_SAIL_PRESETS = {8, 16, 32, 64, 128};
 
-        @Override
-        public String getModId() { return "create"; }
+        @Override public String getModId() { return "create"; }
 
         private static String boilerLevelName(int level) {
             return level == 0 ? text("gui.gtcalcboard.create.boiler_passive") : text("gui.gtcalcboard.create.boiler_level", level);
@@ -208,8 +190,7 @@ public final class CompatGui {
 
         private static String stress(double su) { return String.format(Locale.ROOT, "+%,.0f SU", su); }
 
-        @Override
-        public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
+        @Override public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
             if (CompatCreate.isFanProcessingRecipe(node)) {
                 k.text(text("gui.gtcalcboard.encased_fan"), x, y + 6, Theme.TEXT);
                 k.text(text("gui.gtcalcboard.tooltip.fan_fixed_duration_hint"), x, y + 22, Theme.MUTED);
@@ -322,9 +303,7 @@ public final class CompatGui {
             private static void drawSummary(Kit k, CoreModelNode node, int size, int heat, int water, int x, int y, int w) {
                 k.panel(x, y, w, 34);
                 int level = Properties.calculateEffectiveLevel(size, heat, water);
-                if (level < 0) {
-                    k.text(text("gui.gtcalcboard.create.boiler_inactive"), x + 6, y + 5, Theme.PROBLEM);
-                } else {
+                if (level < 0) { k.text(text("gui.gtcalcboard.create.boiler_inactive"), x + 6, y + 5, Theme.PROBLEM); } else {
                     k.text(boilerLevelName(level) + " (" + stress(node.getBaseEUt()) + ")", x + 6, y + 5, Theme.TEXT);
                     String problem = bottleneckText(size, heat, water);
                     k.textRight(problem.isEmpty() ? text("gui.gtcalcboard.create.boiler_bn_balanced") : problem, x + w - 6, y + 5, problem.isEmpty() ? Theme.POWER : Theme.PROBLEM);

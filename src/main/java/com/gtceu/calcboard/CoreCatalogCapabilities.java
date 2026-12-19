@@ -71,9 +71,7 @@ public class CoreCatalogCapabilities {
         }));
 
         for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
-            try {
-                adapter.enrichCapabilities(this, emiRecipeManager);
-            } catch (Exception e) {
+            try { adapter.enrichCapabilities(this, emiRecipeManager); } catch (Exception e) {
                 CalcBoard.LOGGER.warn("[GTCalcBoard] [CoreCatalogCapabilities] Adapter '{}' enrichCapabilities failed: {}", adapter.getModId(), e.getMessage());
             }
         }
@@ -225,9 +223,7 @@ public class CoreCatalogCapabilities {
                 workstations.remove(ws);
                 workstations.add(0, ws);
                 defaultWorkstation = ws;
-            } else if (!workstations.contains(ws)) {
-                workstations.add(ws);
-            }
+            } else if (!workstations.contains(ws)) { workstations.add(ws); }
             if (isMb) hasMultiblockOption = true;
             else hasSingleblockOption = true;
             if (defaultWorkstation == null) defaultWorkstation = ws;
@@ -342,9 +338,7 @@ public class CoreCatalogCapabilities {
                 }
                 if (node.hasThreading()) cats.add(CoreCatalogAddon.Category.THREADING);
                 cats.add(CoreCatalogAddon.Category.MULTIBLOCK_TRAIT);
-            } else if (node.hasThreading()) {
-                cats.add(CoreCatalogAddon.Category.THREADING);
-            }
+            } else if (node.hasThreading()) { cats.add(CoreCatalogAddon.Category.THREADING); }
             cats.add(CoreCatalogAddon.Category.CUSTOM);
             return cats;
         }

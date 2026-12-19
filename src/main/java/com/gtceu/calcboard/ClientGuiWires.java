@@ -34,9 +34,7 @@ public final class ClientGuiWires {
         static void handleBundleDrop(double canvasMouseX, double canvasMouseY, ClientGuiCard wireStartNode, ClientGuiScreen screen) {
             Set<ClientGui.PortRef> bundlePorts = new HashSet<>(screen.selectionModel.selectedPorts);
             CoreModelBox targetFrame = findTargetFrame(canvasMouseX, canvasMouseY, screen.getGraph());
-            if (targetFrame != null) {
-                handleBundleConnectToFrame(targetFrame, bundlePorts, screen);
-            } else {
+            if (targetFrame != null) { handleBundleConnectToFrame(targetFrame, bundlePorts, screen); } else {
                 ClientGuiCard targetWidget = null;
                 for (ClientGuiCard w : screen.nodeWidgets) {
                     if (w != wireStartNode && w.isPointInside(canvasMouseX, canvasMouseY)) {
@@ -44,9 +42,7 @@ public final class ClientGuiWires {
                         break;
                     }
                 }
-                if (targetWidget != null) {
-                    handleBundleConnectToNode(targetWidget, bundlePorts, screen);
-                } else {
+                if (targetWidget != null) { handleBundleConnectToNode(targetWidget, bundlePorts, screen); } else {
                     handleBundleCreateJunctions(canvasMouseX, canvasMouseY, bundlePorts, screen);
                 }
             }
@@ -56,8 +52,7 @@ public final class ClientGuiWires {
         private static CoreModelBox findTargetFrame(double canvasMouseX, double canvasMouseY, CoreModelGraph graph) {
             if (graph == null) return null;
             for (CoreModelBox f : graph.getFrames()) {
-                if (canvasMouseX >= f.posX && canvasMouseX <= f.posX + f.width &&
-                        canvasMouseY >= f.posY && canvasMouseY <= f.posY + f.height) {
+                if (canvasMouseX >= f.posX && canvasMouseX <= f.posX + f.width && canvasMouseY >= f.posY && canvasMouseY <= f.posY + f.height) {
                     return f;
                 }
             }
@@ -102,9 +97,7 @@ public final class ClientGuiWires {
 
             if (!createdNodes.isEmpty()) {
                 screen.rebuildWidgets();
-                for (CoreModelNode junction : createdNodes) {
-                    screen.selectNode(junction.id, true);
-                }
+                for (CoreModelNode junction : createdNodes) { screen.selectNode(junction.id, true); }
                 screen.recordCommand(new CoreHistory.AddNodes(createdNodes, createdEdges, "Create " + count + " Junction Hubs"));
                 screen.markSummaryDirty();
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_junctions_created", count));
@@ -176,9 +169,7 @@ public final class ClientGuiWires {
             }
 
             if (!createdNodes.isEmpty()) {
-                if (isEmbeddedPanel(frame)) {
-                    frame.relayoutEmbeddedCards(screen.getGraph());
-                } else {
+                if (isEmbeddedPanel(frame)) { frame.relayoutEmbeddedCards(screen.getGraph()); } else {
                     frame.recomputeBounds(frameNodes, CoreModelBox.DEFAULT_PADDING);
                     if (origFrameX != frame.posX || origFrameY != frame.posY || origFrameW != frame.width || origFrameH != frame.height) {
                         subCmds.add(new CoreHistory.ResizeFrame(
@@ -193,9 +184,7 @@ public final class ClientGuiWires {
             if (!subCmds.isEmpty()) {
                 screen.recordCommand(new CoreHistory.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + frame.title));
                 screen.markSummaryDirty();
-                for (ClientGuiCard nw : screen.nodeWidgets) {
-                    nw.invalidateCache();
-                }
+                for (ClientGuiCard nw : screen.nodeWidgets) { nw.invalidateCache(); }
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_frame_connected", connectedCount, frame.title));
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2F);
             }
@@ -261,19 +250,13 @@ public final class ClientGuiWires {
             newNode.setOverclockMode(templateNode.getOverclockMode());
             newNode.setParallel(templateNode.getParallel());
             newNode.getAddons().clear();
-            for (var addon : templateNode.getAddons()) {
-                if (addon != null) newNode.getAddons().add(addon.copy());
-            }
+            for (var addon : templateNode.getAddons()) { if (addon != null) newNode.getAddons().add(addon.copy()); }
             newNode.properties.copyFrom(templateNode.properties);
             newNode.posX = targetPosX;
             newNode.posY = curMaxY;
 
             graph.addNode(newNode);
-            if (isEmbeddedPanel(frame)) {
-                frame.addRecipeInline(newNode, graph);
-            } else {
-                frame.addNode(newNode.id);
-            }
+            if (isEmbeddedPanel(frame)) { frame.addRecipeInline(newNode, graph); } else { frame.addNode(newNode.id); }
             frameNodes.add(newNode);
             createdNodes.add(newNode);
 
@@ -314,18 +297,14 @@ public final class ClientGuiWires {
                         subCmds.add(new CoreHistory.ConnectWire(edge));
                         connectedCount++;
                     }
-                } else {
-                    connectedCount += linkFirstMatch(graph, screen, srcNode, idx, isInput, tn, targetWidget, shiftDown, subCmds);
-                }
+                } else { connectedCount += linkFirstMatch(graph, screen, srcNode, idx, isInput, tn, targetWidget, shiftDown, subCmds); }
             }
 
             if (!subCmds.isEmpty()) {
                 screen.recordCommand(new CoreHistory.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + tn.name));
                 screen.markSummaryDirty();
                 targetWidget.invalidateCache();
-                for (ClientGuiCard nw : screen.nodeWidgets) {
-                    nw.invalidateCache();
-                }
+                for (ClientGuiCard nw : screen.nodeWidgets) { nw.invalidateCache(); }
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_node_connected", connectedCount, tn.name));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
             }
@@ -401,9 +380,7 @@ public final class ClientGuiWires {
                 targetWidget.invalidateCache();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.shift_connect_matched", adjusted.name, ClientGuiEditors.Count.formatCount(matchedCount)));
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-            } else {
-                CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
-            }
+            } else { CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F)); }
 
             screen.recordCommand(new CoreHistory.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
             screen.markSummaryDirty();
@@ -425,9 +402,7 @@ public final class ClientGuiWires {
 
             // A dynamo that can run as a boiler accepts any boiling fluid.
             boolean boiler = inStack.isFluid() && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode);
-            if (boiler) {
-                inStack.setAlternatives(CompatSteam.Recipes.getAllBoilingFluidInputs());
-            }
+            if (boiler) { inStack.setAlternatives(CompatSteam.Recipes.getAllBoilingFluidInputs()); }
             if (Connection.matchesIngredient(outStack, inStack)) {
                 if (inStack.isFluid() && CompatSteam.Recipes.isDynamoToBoilerConvertible(toNode)) {
                     CompatSteam.Recipes.updateBoilerFluidRecipe(toNode, inStack.id);
@@ -493,9 +468,7 @@ public final class ClientGuiWires {
                 CoreModelNode internalNode = graph.findNodeById(origin.internalNodeId());
                 if (internalNode == null) continue;
                 CoreModelRecipe.Stack internalStack = stackAt(internalNode, foldedPort.isInput(), origin.internalPortIndex());
-                if (otherStack != null && internalStack != null && otherStack.matchesOrAlternative(internalStack)) {
-                    return origin;
-                }
+                if (otherStack != null && internalStack != null && otherStack.matchesOrAlternative(internalStack)) { return origin; }
             }
             return foldedPort.internalOrigins().get(0);
         }
@@ -518,17 +491,13 @@ public final class ClientGuiWires {
             CoreModelBox targetFrame = null;
             for (int i = graph.getFrames().size() - 1; i >= 0 && targetFrame == null; i--) {
                 CoreModelBox f = graph.getFrames().get(i);
-                if (f != null && f.isPointInside(canvasMouseX, canvasMouseY)) {
-                    targetFrame = f;
-                }
+                if (f != null && f.isPointInside(canvasMouseX, canvasMouseY)) { targetFrame = f; }
             }
             if (targetFrame == null) return false;
 
             CoreModelNode srcNode = wireStartNode.node;
             Set<ClientGui.PortRef> singlePortSet = Collections.singleton(new ClientGui.PortRef(srcNode.id, wireStartIsInput, wireStartPortIdx));
-            if (Bundle.handleBundleConnectToFrame(targetFrame, singlePortSet, screen)) {
-                return true;
-            }
+            if (Bundle.handleBundleConnectToFrame(targetFrame, singlePortSet, screen)) { return true; }
             if (targetFrame.isSharedMachineFrame) {
                 screen.dialogManager.openRecipeSearchForSharedFrameWithWireContext(targetFrame, srcNode, wireStartPortIdx, wireStartIsInput,
                         stackAt(srcNode, wireStartIsInput, wireStartPortIdx), CalcBoard.Safety.isShiftDown());
@@ -593,13 +562,9 @@ public final class ClientGuiWires {
 
         public boolean handlePortClick(ClientGuiCard widget, double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen) {
             int outPortIdx = widget.getHoveredOutputPortIndex(canvasMouseX, canvasMouseY);
-            if (outPortIdx >= 0) {
-                return handleSlotClick(widget, outPortIdx, false, button, screen);
-            }
+            if (outPortIdx >= 0) { return handleSlotClick(widget, outPortIdx, false, button, screen); }
             int inPortIdx = widget.getHoveredInputPortIndex(canvasMouseX, canvasMouseY);
-            if (inPortIdx >= 0) {
-                return handleSlotClick(widget, inPortIdx, true, button, screen);
-            }
+            if (inPortIdx >= 0) { return handleSlotClick(widget, inPortIdx, true, button, screen); }
             return false;
         }
 
@@ -628,9 +593,7 @@ public final class ClientGuiWires {
 
             String nodeId = widget.node.id;
             if (CalcBoard.Safety.isControlDown()) {
-                if (isInput) {
-                    screen.selectionModel.togglePort(nodeId, true, idx);
-                } else {
+                if (isInput) { screen.selectionModel.togglePort(nodeId, true, idx); } else {
                     screen.dialogManager.openTargetOutputRateDialog(widget.node, idx);
                 }
                 return true;
@@ -730,9 +693,7 @@ public final class ClientGuiWires {
             boolean isBundle = screen.selectionModel.hasSelectedPorts()
                     && screen.selectionModel.isPortSelected(wireStartNode.node.id, wireStartIsInput, wireStartPortIdx)
                     && screen.selectionModel.selectedPorts.size() > 1;
-            if (isBundle) {
-                Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, wireStartNode, screen);
-            } else {
+            if (isBundle) { Bundle.handleBundleDrop(canvasMouseX, canvasMouseY, wireStartNode, screen); } else {
                 Single.handleSingleWireDrop(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, screen, screen.getGraph(), quickAddMarkerHandler);
             }
             cancelWireDrag();

@@ -34,11 +34,9 @@ public class ViewerJei implements IModPlugin {
 
     public static final ResourceLocation PLUGIN_UID = ResourceLocation.tryParse("gtcalcboard:jei_plugin");
 
-    @Override
-    public ResourceLocation getPluginUid() { return PLUGIN_UID; }
+    @Override public ResourceLocation getPluginUid() { return PLUGIN_UID; }
 
-    @Override
-    public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+    @Override public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         ViewerJeiAdapter.setJeiRuntime(jeiRuntime);
         CoreCatalogCapabilities.INSTANCE.bake(jeiRuntime);
     }
@@ -53,9 +51,7 @@ public class ViewerJei implements IModPlugin {
             try {
                 Class.forName(PKG + "RecipeTreeSession");
                 return true;
-            } catch (Throwable ignored) {
-                return false;
-            }
+            } catch (Throwable ignored) { return false; }
         }
 
         public static boolean registerBoMGoal(IJeiRuntime jeiRuntime, CoreCatalogParts.Summary summary) {
@@ -110,9 +106,7 @@ public class ViewerJei implements IModPlugin {
                 }
                 sessionCls.getMethod("setCraftingMode", boolean.class).invoke(null, true);
 
-                try {
-                    Class.forName(PKG + "RecipeTreeFavorites").getMethod("refreshNow").invoke(null);
-                } catch (Throwable ignored) {}
+                try { Class.forName(PKG + "RecipeTreeFavorites").getMethod("refreshNow").invoke(null); } catch (Throwable ignored) {}
 
                 CalcBoard.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI++ Recipe Tree!", inputList.size());
                 return true;
@@ -132,9 +126,7 @@ public class ViewerJei implements IModPlugin {
                 if (bookmarkList == null) return false;
                 bookmarkList.getClass().getMethod("createGroupForBookmarks", String.class, List.class);
                 return true;
-            } catch (Throwable ignored) {
-                return false;
-            }
+            } catch (Throwable ignored) { return false; }
         }
 
         public static boolean registerBoMGroup(IJeiRuntime jeiRuntime, CoreCatalogParts.Summary summary) {
@@ -211,9 +203,7 @@ public class ViewerJei implements IModPlugin {
                 Field f = c.getDeclaredField("bookmarkList");
                 f.setAccessible(true);
                 return f.get(overlay);
-            } catch (Throwable ignored) {
-                return null;
-            }
+            } catch (Throwable ignored) { return null; }
         }
     }
 
@@ -263,9 +253,7 @@ public class ViewerJei implements IModPlugin {
                 if (title != null) categoryName = title.getString().intern();
             } catch (Throwable ignored) {}
             ResourceLocation recipeId = null;
-            try {
-                recipeId = category.getRegistryName(recipe);
-            } catch (Throwable ignored) {}
+            try { recipeId = category.getRegistryName(recipe); } catch (Throwable ignored) {}
             if (recipeId != null) modId = recipeId.getNamespace().toLowerCase(Locale.ROOT).intern();
 
             Layouts collector = Layouts.of(category, recipe);
@@ -316,9 +304,7 @@ public class ViewerJei implements IModPlugin {
                 StringBuilder sb = new StringBuilder();
                 var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                 if (cap != null) {
-                    for (ResourceLocation wsId : cap.availableWorkstations()) {
-                        if (wsId != null) appendId(sb, wsId);
-                    }
+                    for (ResourceLocation wsId : cap.availableWorkstations()) { if (wsId != null) appendId(sb, wsId); }
                 }
                 if (jeiRuntime != null) {
                     try {
@@ -370,20 +356,15 @@ public class ViewerJei implements IModPlugin {
         public static class EmptyFocusGroup implements IFocusGroup {
             public static final EmptyFocusGroup INSTANCE = new EmptyFocusGroup();
 
-            @Override
-            public boolean isEmpty() { return true; }
+            @Override public boolean isEmpty() { return true; }
 
-            @Override
-            public List<IFocus<?>> getAllFocuses() { return Collections.emptyList(); }
+            @Override public List<IFocus<?>> getAllFocuses() { return Collections.emptyList(); }
 
-            @Override
-            public Stream<IFocus<?>> getFocuses(RecipeIngredientRole role) { return Stream.empty(); }
+            @Override public Stream<IFocus<?>> getFocuses(RecipeIngredientRole role) { return Stream.empty(); }
 
-            @Override
-            public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType) { return Stream.empty(); }
+            @Override public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType) { return Stream.empty(); }
 
-            @Override
-            public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType, RecipeIngredientRole role) { return Stream.empty(); }
+            @Override public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType, RecipeIngredientRole role) { return Stream.empty(); }
         }
 
         public static class CollectedSlot implements IRecipeSlotBuilder {
@@ -395,34 +376,26 @@ public class ViewerJei implements IModPlugin {
 
             /** Takes item and fluid stacks, vanilla ingredients and JEI typed ingredients; skips anything empty. */
             private void add(Object ing) {
-                if (ing instanceof ItemStack is) {
-                    if (!is.isEmpty()) itemStacks.add(is);
-                } else if (ing instanceof FluidStack fs) {
+                if (ing instanceof ItemStack is) { if (!is.isEmpty()) itemStacks.add(is); } else if (ing instanceof FluidStack fs) {
                     if (!fs.isEmpty()) fluidStacks.add(fs);
                 } else if (ing instanceof Ingredient in) {
-                    if (!in.isEmpty() && in.getItems() != null) {
-                        for (ItemStack is : in.getItems()) add(is);
-                    }
+                    if (!in.isEmpty() && in.getItems() != null) { for (ItemStack is : in.getItems()) add(is); }
                 } else if (ing instanceof ITypedIngredient<?> typed) {
                     Object inner = typed.getIngredient();
                     if (inner instanceof ItemStack || inner instanceof FluidStack) add(inner);
                 }
             }
 
-            @Override
-            public IRecipeSlotBuilder addItemStack(ItemStack stack) {
+            @Override public IRecipeSlotBuilder addItemStack(ItemStack stack) {
                 add(stack);
                 return this;
             }
 
-            @Override
-            public IRecipeSlotBuilder addItemStacks(List<ItemStack> stacks) { return addIngredientsUnsafe(stacks); }
+            @Override public IRecipeSlotBuilder addItemStacks(List<ItemStack> stacks) { return addIngredientsUnsafe(stacks); }
 
-            @Override
-            public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount) { return addFluidStack(fluid, amount, null); }
+            @Override public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount) { return addFluidStack(fluid, amount, null); }
 
-            @Override
-            public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount, @Nullable CompoundTag tag) {
+            @Override public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount, @Nullable CompoundTag tag) {
                 if (fluid != null && fluid != Fluids.EMPTY) {
                     FluidStack fs = new FluidStack(fluid, (int) Math.max(1, amount));
                     if (tag != null) fs.setTag(tag);
@@ -431,48 +404,38 @@ public class ViewerJei implements IModPlugin {
                 return this;
             }
 
-            @Override
-            public IRecipeSlotBuilder addIngredients(Ingredient ingredient) {
+            @Override public IRecipeSlotBuilder addIngredients(Ingredient ingredient) {
                 add(ingredient);
                 return this;
             }
 
-            @Override
-            public <I> IRecipeSlotBuilder addIngredients(IIngredientType<I> ingredientType, List<@Nullable I> ingredients) {
+            @Override public <I> IRecipeSlotBuilder addIngredients(IIngredientType<I> ingredientType, List<@Nullable I> ingredients) {
                 return addIngredientsUnsafe(ingredients);
             }
 
-            @Override
-            public <I> IRecipeSlotBuilder addIngredient(IIngredientType<I> ingredientType, I ingredient) {
+            @Override public <I> IRecipeSlotBuilder addIngredient(IIngredientType<I> ingredientType, I ingredient) {
                 add(ingredient);
                 return this;
             }
 
-            @Override
-            public IRecipeSlotBuilder addIngredientsUnsafe(List<?> ingredients) {
+            @Override public IRecipeSlotBuilder addIngredientsUnsafe(List<?> ingredients) {
                 if (ingredients != null) ingredients.forEach(this::add);
                 return this;
             }
 
-            @Override
-            public IRecipeSlotBuilder setBackground(IDrawable background, int xOffset, int yOffset) { return this; }
+            @Override public IRecipeSlotBuilder setBackground(IDrawable background, int xOffset, int yOffset) { return this; }
 
-            @Override
-            public IRecipeSlotBuilder setOverlay(IDrawable overlay, int xOffset, int yOffset) { return this; }
+            @Override public IRecipeSlotBuilder setOverlay(IDrawable overlay, int xOffset, int yOffset) { return this; }
 
-            @Override
-            public IRecipeSlotBuilder setFluidRenderer(long capacity, boolean showCapacity, int width, int height) { return this; }
+            @Override public IRecipeSlotBuilder setFluidRenderer(long capacity, boolean showCapacity, int width, int height) { return this; }
 
-            @Override
-            public <I> IRecipeSlotBuilder setCustomRenderer(IIngredientType<I> ingredientType, IIngredientRenderer<I> ingredientRenderer) {
+            @Override public <I> IRecipeSlotBuilder setCustomRenderer(IIngredientType<I> ingredientType, IIngredientRenderer<I> ingredientRenderer) {
                 return this;
             }
 
-            @Override
-            public IRecipeSlotBuilder addTooltipCallback(IRecipeSlotTooltipCallback tooltipCallback) { return this; }
+            @Override public IRecipeSlotBuilder addTooltipCallback(IRecipeSlotTooltipCallback tooltipCallback) { return this; }
 
-            @Override
-            public IRecipeSlotBuilder setSlotName(String slotName) { return this; }
+            @Override public IRecipeSlotBuilder setSlotName(String slotName) { return this; }
         }
 
         private final List<CollectedSlot> slots = new ArrayList<>();
@@ -480,9 +443,7 @@ public class ViewerJei implements IModPlugin {
         /** Lets the category lay out the recipe into a fresh collector. */
         static <T> Layouts of(IRecipeCategory<T> category, T recipe) {
             Layouts collector = new Layouts();
-            try {
-                category.setRecipe(collector.proxy(), recipe, EmptyFocusGroup.INSTANCE);
-            } catch (Throwable ignored) {}
+            try { category.setRecipe(collector.proxy(), recipe, EmptyFocusGroup.INSTANCE); } catch (Throwable ignored) {}
             return collector;
         }
 
@@ -492,23 +453,17 @@ public class ViewerJei implements IModPlugin {
             return slot;
         }
 
-        @Override
-        public IRecipeSlotBuilder addSlot(RecipeIngredientRole role, int x, int y) { return newSlot(role); }
+        @Override public IRecipeSlotBuilder addSlot(RecipeIngredientRole role, int x, int y) { return newSlot(role); }
 
-        @Override
-        public IIngredientAcceptor<?> addInvisibleIngredients(RecipeIngredientRole role) { return newSlot(role); }
+        @Override public IIngredientAcceptor<?> addInvisibleIngredients(RecipeIngredientRole role) { return newSlot(role); }
 
-        @Override
-        public void moveRecipeTransferButton(int x, int y) {}
+        @Override public void moveRecipeTransferButton(int x, int y) {}
 
-        @Override
-        public void setShapeless() {}
+        @Override public void setShapeless() {}
 
-        @Override
-        public void setShapeless(int x, int y) {}
+        @Override public void setShapeless(int x, int y) {}
 
-        @Override
-        public void createFocusLink(IIngredientAcceptor<?>... acceptors) {}
+        @Override public void createFocusLink(IIngredientAcceptor<?>... acceptors) {}
 
         /** Outputs, or inputs with catalysts: one stack per slot, its first fluid else its first item, the rest as alternatives. */
         List<CoreModelRecipe.Stack> extract(boolean outputs) {
@@ -528,9 +483,7 @@ public class ViewerJei implements IModPlugin {
                             if (altId != null && !stack.alternatives.contains(altId)) stack.alternatives.add(altId);
                         }
                     }
-                } else if (!slot.itemStacks.isEmpty()) {
-                    stack = ViewerJei.Converter.itemStack(slot.itemStacks, slot.itemStacks.get(0).getCount());
-                }
+                } else if (!slot.itemStacks.isEmpty()) { stack = ViewerJei.Converter.itemStack(slot.itemStacks, slot.itemStacks.get(0).getCount()); }
                 if (stack != null) list.add(stack);
             }
             return list;
@@ -558,9 +511,7 @@ public class ViewerJei implements IModPlugin {
                                 return null;
                             }
                         });
-            } catch (Throwable t) {
-                return this;
-            }
+            } catch (Throwable t) { return this; }
         }
 
         private static IRecipeSlotBuilder slotProxy(CollectedSlot slot) {
@@ -581,18 +532,14 @@ public class ViewerJei implements IModPlugin {
                                 return null;
                             }
                         });
-            } catch (Throwable t) {
-                return slot;
-            }
+            } catch (Throwable t) { return slot; }
         }
 
         /** Role of a slot added by an addSlot-like method: a role argument, else output for addOutputSlot, else input. */
         private static RecipeIngredientRole slotRole(String methodName, Object[] args) {
             RecipeIngredientRole role = "addOutputSlot".equals(methodName) ? RecipeIngredientRole.OUTPUT : RecipeIngredientRole.INPUT;
             if (args != null) {
-                for (Object arg : args) {
-                    if (arg instanceof RecipeIngredientRole r) role = r;
-                }
+                for (Object arg : args) { if (arg instanceof RecipeIngredientRole r) role = r; }
             }
             return role;
         }
@@ -833,9 +780,7 @@ public class ViewerJei implements IModPlugin {
                 ItemStack result = recipe.getResultItem(RegistryAccess.EMPTY);
                 if (!result.isEmpty()) return result;
             } catch (Throwable ignored) {}
-            try {
-                return (ItemStack) recipe.getClass().getMethod("getResultItem").invoke(recipe);
-            } catch (Throwable ignored) {
+            try { return (ItemStack) recipe.getClass().getMethod("getResultItem").invoke(recipe); } catch (Throwable ignored) {
                 return ItemStack.EMPTY;
             }
         }

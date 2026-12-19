@@ -27,9 +27,7 @@ public final class CoreModelTypes {
     public enum GuiScale {
         AUTO(0, "gui.gtcalcboard.scale.auto"),
         SCALE_1X(1, "gui.gtcalcboard.scale.1x"),
-        SCALE_2X(2, "gui.gtcalcboard.scale.2x"),
-        SCALE_3X(3, "gui.gtcalcboard.scale.3x"),
-        SCALE_4X(4, "gui.gtcalcboard.scale.4x");
+        SCALE_2X(2, "gui.gtcalcboard.scale.2x"), SCALE_3X(3, "gui.gtcalcboard.scale.3x"), SCALE_4X(4, "gui.gtcalcboard.scale.4x");
 
         private final int scaleFactor;
         private final String translationKey;
@@ -76,8 +74,7 @@ public final class CoreModelTypes {
     /** Fluid amounts in mB, in buckets, or whichever fits. */
     public enum FluidUnit {
         AUTO("Auto", "gui.gtcalcboard.config.fluid_unit.auto"),
-        ALWAYS_MB("mB", "gui.gtcalcboard.config.fluid_unit.always_mb"),
-        ALWAYS_B("B", "gui.gtcalcboard.config.fluid_unit.always_b");
+        ALWAYS_MB("mB", "gui.gtcalcboard.config.fluid_unit.always_mb"), ALWAYS_B("B", "gui.gtcalcboard.config.fluid_unit.always_b");
 
         public final String label;
         public final String translationKey;
@@ -240,18 +237,14 @@ public final class CoreModelTypes {
         }
 
         public static ThreadingHelix fromId(ResourceLocation id) {
-            for (ThreadingHelix h : values()) {
-                if (h.id.equals(id)) return h;
-            }
+            for (ThreadingHelix h : values()) { if (h.id.equals(id)) return h; }
             return null;
         }
 
         /** By item id or by constant name. */
         public static ThreadingHelix fromId(String idStr) {
             if (idStr == null) return null;
-            for (ThreadingHelix h : values()) {
-                if (h.id.toString().equals(idStr) || h.name().equalsIgnoreCase(idStr)) return h;
-            }
+            for (ThreadingHelix h : values()) { if (h.id.toString().equals(idStr) || h.name().equalsIgnoreCase(idStr)) return h; }
             return null;
         }
     }
@@ -270,9 +263,7 @@ public final class CoreModelTypes {
         UHV("UHV", 2097152L, 0xFF00AA00, "§2"),
         UEV("UEV", 8388608L, 0xFF00AAAA, "§3"),
         UIV("UIV", 33554432L, 0xFFAA0000, "§4"),
-        UXV("UXV", 134217728L, 0xFFFFD700, "§e"),
-        OpV("OpV", 536870912L, 0xFF40E0D0, "§3"),
-        MAX("MAX", 2147483647L, 0xFFFF0055, "§c");
+        UXV("UXV", 134217728L, 0xFFFFD700, "§e"), OpV("OpV", 536870912L, 0xFF40E0D0, "§3"), MAX("MAX", 2147483647L, 0xFFFF0055, "§c");
 
         public final String name;
         public final long voltage;
@@ -287,9 +278,7 @@ public final class CoreModelTypes {
         }
 
         public static Voltage getTierForVoltage(long voltage) {
-            for (Voltage t : values()) {
-                if (voltage <= t.voltage) return t;
-            }
+            for (Voltage t : values()) { if (voltage <= t.voltage) return t; }
             return MAX;
         }
 
@@ -308,9 +297,7 @@ public final class CoreModelTypes {
 
         public static Voltage fromName(String name) {
             if (name == null || name.isEmpty()) return null;
-            for (Voltage t : values()) {
-                if (t.name().equalsIgnoreCase(name) || t.name.equalsIgnoreCase(name)) return t;
-            }
+            for (Voltage t : values()) { if (t.name().equalsIgnoreCase(name) || t.name.equalsIgnoreCase(name)) return t; }
             return null;
         }
     }
@@ -318,8 +305,7 @@ public final class CoreModelTypes {
     /** How much EU and speed each tier of overclock gives. */
     public enum Overclock {
         STANDARD("Standard (4x EU / 2x Speed)", 4.0, 2.0),
-        PERFECT("Perfect (4x EU / 4x Speed)", 4.0, 4.0),
-        LOSSLESS("Lossless (2x EU / 2x Speed)", 2.0, 2.0);
+        PERFECT("Perfect (4x EU / 4x Speed)", 4.0, 4.0), LOSSLESS("Lossless (2x EU / 2x Speed)", 2.0, 2.0);
 
         public final String displayName;
         public final double energyFactor;
@@ -354,8 +340,7 @@ public final class CoreModelTypes {
     /** Power shown as EU/t, Amperes or both. */
     public enum PowerDisplay {
         EUT("EU/t", "gui.gtcalcboard.power_mode.eut"),
-        AMPS("Amperes (A)", "gui.gtcalcboard.power_mode.amps"),
-        BOTH("Both (EU/t + A)", "gui.gtcalcboard.power_mode.both");
+        AMPS("Amperes (A)", "gui.gtcalcboard.power_mode.amps"), BOTH("Both (EU/t + A)", "gui.gtcalcboard.power_mode.both");
 
         public final String label;
         private final String translatableKey;
@@ -385,8 +370,7 @@ public final class CoreModelTypes {
             String eut = CoreUtil.Numbers.formatEUt(totalEUt);
             String ampsText = CoreUtil.Numbers.formatAmps(amps, tier);
             String ampsFull = (Math.abs(amps) >= 10_000.0 || (Math.abs(amps) < 0.0001 && amps != 0.0))
-                    ? ampsText
-                    : String.format(java.util.Locale.ROOT, "%.1fA %s", amps, tier.name);
+                    ? ampsText : String.format(java.util.Locale.ROOT, "%.1fA %s", amps, tier.name);
 
             if (node.isModule()) {
                 String tag = Component.translatable(node.isGenerator() ? "gui.gtcalcboard.gen_tag" : "gui.gtcalcboard.drain_tag").getString();
@@ -424,8 +408,7 @@ public final class CoreModelTypes {
         PER_SECOND("/s", 1.0, "gui.gtcalcboard.unit.per_second"),
         PER_MINUTE("/min", 60.0, "gui.gtcalcboard.unit.per_minute"),
         PER_HOUR("/h", 3600.0, "gui.gtcalcboard.unit.per_hour"),
-        PER_DAY("/d", 86400.0, "gui.gtcalcboard.unit.per_day"),
-        PER_RECIPE("1x", 1.0, "gui.gtcalcboard.unit.per_recipe");
+        PER_DAY("/d", 86400.0, "gui.gtcalcboard.unit.per_day"), PER_RECIPE("1x", 1.0, "gui.gtcalcboard.unit.per_recipe");
 
         public final String suffix;
         public final double factor;
@@ -444,9 +427,7 @@ public final class CoreModelTypes {
 
     /** Steam-era GregTech machines: electric, low or high pressure steam. */
     public enum SteamMode {
-        NONE("Electric", "§f", 1.0),
-        LOW_PRESSURE("LP Steam", "§6", 2.0),
-        HIGH_PRESSURE("HP Steam", "§7", 1.0);
+        NONE("Electric", "§f", 1.0), LOW_PRESSURE("LP Steam", "§6", 2.0), HIGH_PRESSURE("HP Steam", "§7", 1.0);
 
         public final String displayName;
         public final String formatCode;
@@ -491,8 +472,7 @@ public final class CoreModelTypes {
     /** How the moving dots on wires behave. */
     public enum WireAnimation {
         RATE_MODULATED("gui.gtcalcboard.wire_anim.rate_modulated"),
-        UNIFORM_LEGACY("gui.gtcalcboard.wire_anim.uniform"),
-        DISABLED("gui.gtcalcboard.wire_anim.disabled");
+        UNIFORM_LEGACY("gui.gtcalcboard.wire_anim.uniform"), DISABLED("gui.gtcalcboard.wire_anim.disabled");
 
         private final String translationKey;
 
@@ -506,8 +486,7 @@ public final class CoreModelTypes {
     /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
     public enum WireStyle {
         CURVED("gui.gtcalcboard.wire_style.curved"),
-        RIGHT_ANGLES("gui.gtcalcboard.wire_style.right_angles"),
-        CIRCUIT("gui.gtcalcboard.wire_style.circuit");
+        RIGHT_ANGLES("gui.gtcalcboard.wire_style.right_angles"), CIRCUIT("gui.gtcalcboard.wire_style.circuit");
 
         private final String translationKey;
 
@@ -544,9 +523,7 @@ public final class CoreModelTypes {
         /** Where a junction exports to on another page, with a priority (0-99) and an optional flow cap. */
         public record CrossPageTarget(String targetPageId, int priority, double fixedLimit) {
             public CrossPageTarget {
-                if (targetPageId == null || targetPageId.isBlank()) {
-                    throw new IllegalArgumentException("targetPageId cannot be blank");
-                }
+                if (targetPageId == null || targetPageId.isBlank()) { throw new IllegalArgumentException("targetPageId cannot be blank"); }
                 priority = Math.max(0, Math.min(99, priority));
                 fixedLimit = Double.isFinite(fixedLimit) ? Math.max(0.0, fixedLimit) : 0.0;
             }
@@ -915,9 +892,7 @@ public final class CoreModelTypes {
                 preset.parallel = Math.max(1, node.getParallel());
                 preset.overclockMode = Objects.requireNonNullElse(node.getOverclockMode(), CoreModelTypes.Overclock.STANDARD);
                 preset.steamMode = Objects.requireNonNullElse(node.getSteamMode(), CoreModelTypes.SteamMode.NONE);
-                for (CoreCatalogAddon addon : node.getAddons()) {
-                    if (addon != null) preset.addons.add(addon.copy());
-                }
+                for (CoreCatalogAddon addon : node.getAddons()) { if (addon != null) preset.addons.add(addon.copy()); }
                 preset.properties.copyFrom(node.properties);
                 return preset;
             }
@@ -992,11 +967,7 @@ public final class CoreModelTypes {
             /** A missing or unknown name keeps {@code current}. */
             private static <E extends Enum<E>> E readEnum(CompoundTag tag, String key, Class<E> type, E current) {
                 if (!tag.contains(key)) return current;
-                try {
-                    return Enum.valueOf(type, tag.getString(key));
-                } catch (IllegalArgumentException ignored) {
-                    return current;
-                }
+                try { return Enum.valueOf(type, tag.getString(key)); } catch (IllegalArgumentException ignored) { return current; }
             }
         }
     }

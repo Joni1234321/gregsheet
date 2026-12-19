@@ -398,18 +398,14 @@ public final class CompatGregtechCombustion {
                 if (slot.oxidizerBoosted) expected.add(slot.moduleType.oxidizerFluid);
             }
             Set<ResourceLocation> actual = new HashSet<>();
-            for (CoreModelRecipe.Stack in : node.inputs) {
-                if (in.isFluid() && in.id != null) actual.add(in.id);
-            }
+            for (CoreModelRecipe.Stack in : node.inputs) { if (in.isFluid() && in.id != null) actual.add(in.id); }
             return !expected.equals(actual);
         }
         return isCoolantBoosted(node) != hasCoolant;
     }
 
     private static boolean hasAuxiliaryFluid(CoreModelNode node, ResourceLocation fluidId) {
-        for (CoreModelRecipe.Stack in : node.inputs) {
-            if (in.isFluid() && fluidId.equals(in.id)) return true;
-        }
+        for (CoreModelRecipe.Stack in : node.inputs) { if (in.isFluid() && fluidId.equals(in.id)) return true; }
         return false;
     }
 
@@ -464,9 +460,7 @@ public final class CompatGregtechCombustion {
                 node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false);
             } else if ("gtceu:liquid_oxygen_boost".equals(id)) {
                 node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
-            } else if (isCoolantAddon(addon)) {
-                setCoolant(node, "none");
-            } else if (isOxidizerAddon(addon)) {
+            } else if (isCoolantAddon(addon)) { setCoolant(node, "none"); } else if (isOxidizerAddon(addon)) {
                 node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none");
             }
             syncCombustionInputs(node);

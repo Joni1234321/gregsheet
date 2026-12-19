@@ -28,14 +28,10 @@ public class CoreCatalogParts {
         for (CoreModelBox frame : frames) {
             if (!frame.isSharedMachineFrame) continue;
             Map<String, List<CoreModelNode>> groups = new LinkedHashMap<>();
-            for (CoreModelNode n : frame.getEnclosedNodes(nodes)) {
-                groups.computeIfAbsent(signature(n), k -> new ArrayList<>()).add(n);
-            }
+            for (CoreModelNode n : frame.getEnclosedNodes(nodes)) { groups.computeIfAbsent(signature(n), k -> new ArrayList<>()).add(n); }
             for (List<CoreModelNode> group : groups.values()) {
                 double totalDuty = 0.0;
-                for (CoreModelNode n : group) {
-                    if (n.role.isOperational(null)) totalDuty += n.getMachineCount();
-                }
+                for (CoreModelNode n : group) { if (n.role.isOperational(null)) totalDuty += n.getMachineCount(); }
                 sharedMasterCounts.put(group.get(0).id, Math.max(1, (int) Math.ceil(totalDuty - 0.00001)));
                 for (int i = 1; i < group.size(); i++) sharedSkipped.add(group.get(i).id);
             }
@@ -56,8 +52,7 @@ public class CoreCatalogParts {
             totalMultiblocks += adapter.getMultiblockCount(node, machineCount);
 
             ResourceLocation machineId = firstMachineId(node);
-            String machineName = node.name != null && !node.name.isBlank() ? node.name
-                    : machineId != null ? Names.resolve(machineId, "") : "Machine";
+            String machineName = node.name != null && !node.name.isBlank() ? node.name : machineId != null ? Names.resolve(machineId, "") : "Machine";
             machineContributions.add(new Summary.MachineBOMContribution(node, machineName, machineCount, resolvedParts));
 
             String machineUsage = String.format(Locale.ROOT, "%s (x%d)", machineName, machineCount);
@@ -103,9 +98,7 @@ public class CoreCatalogParts {
                 CoreModelNode scaled = node.copy();
                 scaled.setMachineCount(node.getMachineCount() * multiplier);
                 flatNodes.add(scaled);
-            } else {
-                flatNodes.add(node);
-            }
+            } else { flatNodes.add(node); }
         }
     }
 
@@ -141,9 +134,7 @@ public class CoreCatalogParts {
 
         ItemTotal add(int amount, List<String> machines) {
             totalAmount += amount;
-            for (String m : machines) {
-                if (!usedByMachines.contains(m)) usedByMachines.add(m);
-            }
+            for (String m : machines) { if (!usedByMachines.contains(m)) usedByMachines.add(m); }
             return this;
         }
 
@@ -213,10 +204,7 @@ public class CoreCatalogParts {
         /** The machine's own tier (default). */
         MATCH_MACHINE,
         /** The lowest tier that has enough slots for the recipe. */
-        AUTO_MINIMUM,
-        FORCE_LV,
-        FORCE_MV,
-        FORCE_HV;
+        AUTO_MINIMUM, FORCE_LV, FORCE_MV, FORCE_HV;
 
         public HatchTierMode next() {
             HatchTierMode[] values = values();
@@ -275,8 +263,7 @@ public class CoreCatalogParts {
             Category category,
             List<String> usedByMachines
         ) {
-            @Override
-            public String displayName() { return Names.resolve(itemId, displayName); }
+            @Override public String displayName() { return Names.resolve(itemId, displayName); }
 
             public String formatStackCount() {
                 if (totalAmount <= 0) return "0";
@@ -327,9 +314,7 @@ public class CoreCatalogParts {
                 initializing = true;
                 try {
                     for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
-                        try {
-                            adapter.scanMultiblockStructures();
-                        } catch (Throwable t) {
+                        try { adapter.scanMultiblockStructures(); } catch (Throwable t) {
                             CalcBoard.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.getModId(), t.getMessage());
                         }
                     }
@@ -493,16 +478,10 @@ public class CoreCatalogParts {
     }
 
     /** One part of a multiblock and how many are needed. */
-    public record StructurePart(
-        ResourceLocation itemId,
-        String displayName,
-        int amount,
-        Category category
-    ) {
+    public record StructurePart(ResourceLocation itemId, String displayName, int amount, Category category) {
         public ItemStack resolveItemStack() { return Names.resolveItemStack(itemId); }
 
-        @Override
-        public String displayName() { return Names.resolve(itemId, displayName); }
+        @Override public String displayName() { return Names.resolve(itemId, displayName); }
     }
 
     public enum Category {

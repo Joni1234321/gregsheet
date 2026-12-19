@@ -89,8 +89,7 @@ public final class ClientGuiWidgets {
             super(font, x, y, width, height, placeholder, narration);
         }
 
-        @Override
-        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+        @Override public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
             if (!this.visible) return;
             this.renderBackground(graphics);
             ClientGui.Scissor.enableScissor(graphics, this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1, this.getY() + this.height - 1);
@@ -125,9 +124,7 @@ public final class ClientGuiWidgets {
             showTimestamp = System.currentTimeMillis();
             // With no screen open, show it above the hotbar instead
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && mc.screen == null) {
-                mc.player.displayClientMessage(message, true);
-            }
+            if (mc.player != null && mc.screen == null) { mc.player.displayClientMessage(message, true); }
         }
 
         public static void render(GuiGraphics graphics, Font font, int screenWidth, int screenHeight) {
@@ -139,9 +136,7 @@ public final class ClientGuiWidgets {
             }
 
             float alpha = 1.0f;
-            if (elapsed < FADE_MS) {
-                alpha = (float) elapsed / FADE_MS;
-            } else if (elapsed > DURATION_MS - FADE_MS) {
+            if (elapsed < FADE_MS) { alpha = (float) elapsed / FADE_MS; } else if (elapsed > DURATION_MS - FADE_MS) {
                 alpha = (float) (DURATION_MS - elapsed) / FADE_MS;
             }
             alpha = Math.max(0.0f, Math.min(1.0f, alpha));
@@ -179,9 +174,7 @@ public final class ClientGuiWidgets {
         public boolean isEmiLoading() { return handler != null && handler.isEmiLoading(); }
 
         public static void clearCache() {
-            if (CoreUtil.ModCompat.isEmiLoaded()) {
-                ViewerEmiFavorites.clearCache();
-            }
+            if (CoreUtil.ModCompat.isEmiLoaded()) { ViewerEmiFavorites.clearCache(); }
         }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -300,9 +293,7 @@ public final class ClientGuiWidgets {
 
         private void unhide(HiddenPortEntry entry) {
             CoreModelNode node = widget.node;
-            if (entry.isInput) {
-                node.portVisibility.unhideInputPort(entry.portIndex);
-            } else {
+            if (entry.isInput) { node.portVisibility.unhideInputPort(entry.portIndex); } else {
                 node.portVisibility.unhideOutputPort(entry.portIndex);
             }
             widget.invalidateCache();
@@ -497,9 +488,7 @@ public final class ClientGuiWidgets {
             if (!visible) return false;
             if (!inside(mouseX, mouseY, (screenWidth - POPUP_WIDTH) / 2, (screenHeight - POPUP_HEIGHT) / 2, POPUP_WIDTH, POPUP_HEIGHT)) {
                 close();
-            } else if (button == 0) {
-                kit.click(mouseX, mouseY);
-            }
+            } else if (button == 0) { kit.click(mouseX, mouseY); }
             return true;
         }
 
@@ -603,9 +592,7 @@ public final class ClientGuiWidgets {
                 if (selNodes.contains(n.id)) grow(b, n.posX, n.posY, nw.node.getCardWidth(), nw.getHeight());
             }
             if (screen.getGraph() != null) {
-                for (CoreModelBox f : screen.getGraph().getFrames()) {
-                    if (selFrames.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height);
-                }
+                for (CoreModelBox f : screen.getGraph().getFrames()) { if (selFrames.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height); }
                 for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) {
                     if (selNotes.contains(note.id)) grow(b, note.posX, note.posY, note.width, note.height);
                 }

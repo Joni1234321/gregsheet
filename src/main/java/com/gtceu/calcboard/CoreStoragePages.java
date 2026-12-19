@@ -92,9 +92,7 @@ public class CoreStoragePages {
         Page removed = pages.remove(index);
         openPageIds.remove(removed.id);
         if (activePageIndex >= pages.size()) activePageIndex = pages.size() - 1;
-        if (removed.isModuleSubPage()) {
-            getPage(removed.parentPageId).ifPresent(parent -> activePageIndex = pages.indexOf(parent));
-        }
+        if (removed.isModuleSubPage()) { getPage(removed.parentPageId).ifPresent(parent -> activePageIndex = pages.indexOf(parent)); }
         if (openPageIds.isEmpty()) openPageIds.add(rootOf(getActivePage()).id);
         notifyRemoved(removed, index);
         cleanupOrphanSubpages();
@@ -109,9 +107,7 @@ public class CoreStoragePages {
     /** Drops module subpages whose parent chain no longer reaches a normal page, then repairs the active page and tabs. */
     public void cleanupOrphanSubpages() {
         Set<String> valid = new HashSet<>();
-        for (Page p : pages) {
-            if (!p.isModuleSubPage()) valid.add(p.id);
-        }
+        for (Page p : pages) { if (!p.isModuleSubPage()) valid.add(p.id); }
         for (boolean grew = true; grew; ) {
             grew = false;
             for (Page p : pages) {
@@ -198,9 +194,7 @@ public class CoreStoragePages {
         getPage(pageId).ifPresent(p -> firePage(l -> l.onTabClosed(p, pageId)));
         if (openPageIds.isEmpty()) {
             if (!pages.isEmpty()) openPage(pages.stream().filter(p -> !p.isModuleSubPage() && !isArchived(p)).findFirst().orElse(pages.get(0)));
-        } else if (getActivePage().id.equals(pageId)) {
-            openPage(openPageIds.get(Math.min(idx, openPageIds.size() - 1)));
-        }
+        } else if (getActivePage().id.equals(pageId)) { openPage(openPageIds.get(Math.min(idx, openPageIds.size() - 1))); }
     }
 
     public List<String> getAllFolders() {
@@ -257,21 +251,13 @@ public class CoreStoragePages {
     private void fireFolder(CoreStorage.FolderListener.FolderAction action, String oldPath, String newPath) {
         var event = new CoreStorage.FolderListener.FolderChangeEvent(action, oldPath, newPath);
         for (CoreStorage.FolderListener listener : folderChangeListeners) {
-            try {
-                listener.onFolderChanged(event);
-            } catch (Throwable t) {
-                t.printStackTrace();
-            }
+            try { listener.onFolderChanged(event); } catch (Throwable t) { t.printStackTrace(); }
         }
     }
 
     private void firePage(Consumer<CoreStorage.PageListener> call) {
         for (CoreStorage.PageListener listener : pageLifecycleListeners) {
-            try {
-                call.accept(listener);
-            } catch (Throwable t) {
-                t.printStackTrace();
-            }
+            try { call.accept(listener); } catch (Throwable t) { t.printStackTrace(); }
         }
     }
 
@@ -435,9 +421,7 @@ public class CoreStoragePages {
             CoreModelGraph graph = tag.contains("graph") ? CoreModelGraph.deserializeNBT(tag.getCompound("graph")) : new CoreModelGraph();
             Page page = new Page(tag.getString("id"), tag.getString("name"), graph);
             if (tag.contains("pageType")) {
-                try {
-                    page.pageType = CoreStorage.PageType.valueOf(tag.getString("pageType"));
-                } catch (Throwable ignored) {}
+                try { page.pageType = CoreStorage.PageType.valueOf(tag.getString("pageType")); } catch (Throwable ignored) {}
             }
             if (tag.contains("parentPageId")) page.parentPageId = tag.getString("parentPageId");
             if (tag.contains("parentModuleNodeId")) page.parentModuleNodeId = tag.getString("parentModuleNodeId");
@@ -445,9 +429,7 @@ public class CoreStoragePages {
             if (tag.contains("isFolderCollapsed")) page.isFolderCollapsed = tag.getBoolean("isFolderCollapsed");
             if (tag.contains("icon", Tag.TAG_COMPOUND)) page.representativeIcon = ItemStack.of(tag.getCompound("icon"));
             if (tag.contains("defaultVoltageTier")) {
-                try {
-                    page.defaultVoltageTier = CoreModelTypes.Voltage.valueOf(tag.getString("defaultVoltageTier"));
-                } catch (Throwable ignored) {}
+                try { page.defaultVoltageTier = CoreModelTypes.Voltage.valueOf(tag.getString("defaultVoltageTier")); } catch (Throwable ignored) {}
             }
             if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = tag.getBoolean("autoEquipEnergyHatches");
             if (tag.contains("panX")) page.panX = tag.getDouble("panX");

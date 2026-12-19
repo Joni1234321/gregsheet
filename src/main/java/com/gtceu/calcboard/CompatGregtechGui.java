@@ -21,11 +21,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 @OnlyIn(Dist.CLIENT)
 public class CompatGregtechGui implements CompatGui.Handler {
 
-    @Override
-    public String getModId() { return "gtceu"; }
+    @Override public String getModId() { return "gtceu"; }
 
-    @Override
-    public void drawHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
+    @Override public void drawHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
         if (CoreCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) turbineHeader(d, k, node, x, y, w);
         else if (CompatGregtechCombustion.isCombustionEngine(node)) combustionHeader(d, k, node, x, y, w);
         else if (node.isLiquidBoilerRecipe() || CoreMods.getAdapterForNode(node).isBoilerRecipe(node)) boilerHeader(d, k, node, x, y, w);
@@ -154,9 +152,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         if (item == null || item == Items.AIR) return id.getPath();
         String name = item.getDescription().getString().replaceAll("\\[.*?\\]", "").trim();
         if (name.contains("Fusion Reactor")) {
-            for (int mk = 6; mk >= 1; mk--) {
-                if (has(name, ROMAN[mk], "Mk " + mk, "Mk." + mk, "MK " + mk)) return "Fusion Mk" + mk;
-            }
+            for (int mk = 6; mk >= 1; mk--) { if (has(name, ROMAN[mk], "Mk " + mk, "Mk." + mk, "MK " + mk)) return "Fusion Mk" + mk; }
             return "Fusion";
         }
         if (has(name, "Auxiliary Booster", "Auxiliary Fusion")) {

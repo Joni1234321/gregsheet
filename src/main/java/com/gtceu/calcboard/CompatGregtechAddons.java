@@ -25,11 +25,7 @@ public final class CompatGregtechAddons {
     }
 
     private static CoreModelTypes.Voltage readTier(CompoundTag tag, CoreModelTypes.Voltage fallback) {
-        try {
-            return CoreModelTypes.Voltage.valueOf(tag.getString("Tier"));
-        } catch (Exception ignored) {
-            return fallback;
-        }
+        try { return CoreModelTypes.Voltage.valueOf(tag.getString("Tier")); } catch (Exception ignored) { return fallback; }
     }
 
     /** GTCEu heating coil. */
@@ -52,8 +48,7 @@ public final class CompatGregtechAddons {
             modId = "gtceu";
         }
 
-        @Override
-        public CoreCatalogAddon copy() {
+        @Override public CoreCatalogAddon copy() {
             Coil cp = copyCommon(this, new Coil(id, getName(), getDescription(), itemIcon), true);
             cp.coilTemperature = coilTemperature;
             cp.pyrolyseSpeedPercent = pyrolyseSpeedPercent;
@@ -102,14 +97,12 @@ public final class CompatGregtechAddons {
 
         public void setTier(CoreModelTypes.Voltage tier) { this.tier = tier != null ? tier : CoreModelTypes.Voltage.LV; }
 
-        @Override
-        public CoreCatalogAddon copy() {
+        @Override public CoreCatalogAddon copy() {
             return copyCommon(this, new EnergyHatch(id, getName(), getDescription(), itemIcon,
                     tier, amperage, isLaser, isSubstation, isDualLowerTier, isDynamo), false);
         }
 
-        @Override
-        public CompoundTag serializeNBT() {
+        @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putString("Tier", tier.name());
             tag.putInt("Amperage", amperage);
@@ -120,8 +113,7 @@ public final class CompatGregtechAddons {
             return tag;
         }
 
-        @Override
-        public void deserializeAdditionalNBT(CompoundTag tag) {
+        @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("Tier")) this.tier = readTier(tag, CoreModelTypes.Voltage.LV);
             if (tag.contains("Amperage")) this.amperage = tag.getInt("Amperage");
@@ -142,8 +134,7 @@ public final class CompatGregtechAddons {
             FLUID_OUTPUT("fluid_output", false, true),
             DUAL_INPUT("dual_input", true, true),
             DUAL_OUTPUT("dual_output", false, true),
-            ME_PATTERN_PROVIDER("me_pattern_provider", true, true),
-            GENERIC_HATCH("generic_hatch", false, false);
+            ME_PATTERN_PROVIDER("me_pattern_provider", true, true), GENERIC_HATCH("generic_hatch", false, false);
 
             public final String id;
             public final boolean isInput;
@@ -156,9 +147,7 @@ public final class CompatGregtechAddons {
             }
 
             public static HatchType fromString(String str) {
-                for (HatchType t : values()) {
-                    if (t.name().equalsIgnoreCase(str) || t.id.equalsIgnoreCase(str)) return t;
-                }
+                for (HatchType t : values()) { if (t.name().equalsIgnoreCase(str) || t.id.equalsIgnoreCase(str)) return t; }
                 return GENERIC_HATCH;
             }
         }
@@ -195,15 +184,13 @@ public final class CompatGregtechAddons {
 
         public void addAbility(String ability) { if (ability != null && !ability.isBlank()) abilities.add(ability.trim().toUpperCase(Locale.ROOT)); }
 
-        @Override
-        public CoreCatalogAddon copy() {
+        @Override public CoreCatalogAddon copy() {
             Hatch cp = copyCommon(this, new Hatch(id, getName(), getDescription(), itemIcon, hatchType, tier, slotCapacity, tankCapacityMB, isME), false);
             cp.setAbilities(abilities);
             return cp;
         }
 
-        @Override
-        public CompoundTag serializeNBT() {
+        @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putString("HatchType", hatchType.name());
             tag.putString("Tier", tier.name());
@@ -214,17 +201,14 @@ public final class CompatGregtechAddons {
             return tag;
         }
 
-        @Override
-        public void deserializeAdditionalNBT(CompoundTag tag) {
+        @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("HatchType")) this.hatchType = HatchType.fromString(tag.getString("HatchType"));
             if (tag.contains("Tier")) this.tier = readTier(tag, this.tier);
             if (tag.contains("SlotCapacity")) this.slotCapacity = Math.max(1, tag.getInt("SlotCapacity"));
             if (tag.contains("TankCapacityMB")) this.tankCapacityMB = Math.max(0L, tag.getLong("TankCapacityMB"));
             if (tag.contains("IsME")) this.isME = tag.getBoolean("IsME");
-            if (tag.contains("Abilities")) {
-                for (String a : tag.getString("Abilities").split(";")) addAbility(a);
-            }
+            if (tag.contains("Abilities")) { for (String a : tag.getString("Abilities").split(";")) addAbility(a); }
         }
     }
 
@@ -245,20 +229,17 @@ public final class CompatGregtechAddons {
             modId = "gtceu";
         }
 
-        @Override
-        public CoreCatalogAddon copy() {
+        @Override public CoreCatalogAddon copy() {
             return copyCommon(this, new ParallelHatch(id, getName(), getDescription(), itemIcon, parallelMultiplier, isAbsolute), true);
         }
 
-        @Override
-        public CompoundTag serializeNBT() {
+        @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putBoolean("isAbsolute", isAbsolute);
             return tag;
         }
 
-        @Override
-        public void deserializeAdditionalNBT(CompoundTag tag) {
+        @Override public void deserializeAdditionalNBT(CompoundTag tag) {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("isAbsolute")) {
                 isAbsolute = tag.getBoolean("isAbsolute");
@@ -281,12 +262,10 @@ public final class CompatGregtechAddons {
             reflectorTier = 1;
         }
 
-        @Override
-        public CoreCatalogAddon copy() { return copyCommon(this, new Reflector(id, getName(), getDescription(), itemIcon, reflectorTier), true); }
+        @Override public CoreCatalogAddon copy() { return copyCommon(this, new Reflector(id, getName(), getDescription(), itemIcon, reflectorTier), true); }
 
         /** Always written, even 0, unlike the base class. */
-        @Override
-        public CompoundTag serializeNBT() {
+        @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putInt("reflectorTier", reflectorTier);
             return tag;
@@ -309,14 +288,12 @@ public final class CompatGregtechAddons {
             modId = "gtceu";
         }
 
-        @Override
-        public CoreCatalogAddon copy() {
+        @Override public CoreCatalogAddon copy() {
             return copyCommon(this, new Rotor(id, getName(), getDescription(), itemIcon, rotorEfficiency, rotorPower, rotorMaxEUt), true);
         }
 
         /** Always written, even 0, unlike the base class. */
-        @Override
-        public CompoundTag serializeNBT() {
+        @Override public CompoundTag serializeNBT() {
             CompoundTag tag = super.serializeNBT();
             tag.putInt("rotorEfficiency", rotorEfficiency);
             tag.putInt("rotorPower", rotorPower);
@@ -325,8 +302,7 @@ public final class CompatGregtechAddons {
         }
 
         /** Builds the GTCEu rotor item with its GT.PartStats material tag when the sample has none. */
-        @Override
-        public ItemStack getItemStackSample() {
+        @Override public ItemStack getItemStackSample() {
             ItemStack sample = super.getItemStackSample();
             if (sample != null && !sample.isEmpty() && sample.hasTag() && sample.getTag().contains("GT.PartStats")) return sample;
             try {
@@ -369,9 +345,7 @@ public final class CompatGregtechAddons {
         }
 
         private static void addKnownIds(List<CoreCatalogAddon> collector, Set<String> seenIds) {
-            for (CoreCatalogAddon a : collector) {
-                if (a != null && a.id != null) seenIds.add(a.id);
-            }
+            for (CoreCatalogAddon a : collector) { if (a != null && a.id != null) seenIds.add(a.id); }
         }
 
         public static void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
@@ -431,9 +405,7 @@ public final class CompatGregtechAddons {
         }
 
         public static boolean containsAddonId(List<CoreCatalogAddon> list, String id) {
-            for (CoreCatalogAddon a : list) {
-                if (a != null && a.id != null && a.id.equals(id)) return true;
-            }
+            for (CoreCatalogAddon a : list) { if (a != null && a.id != null && a.id.equals(id)) return true; }
             return false;
         }
 
@@ -895,9 +867,7 @@ public final class CompatGregtechAddons {
                 if (Compatibility.isBulkProcessingAddon(addon)) addons.removeIf(Compatibility::isBulkProcessingAddon);
                 else addons.removeIf(a -> a.id.equals(addon.id));
                 addons.add(addon);
-            } else if (cat == CoreCatalogAddon.Category.HATCH_BUS) {
-                addons.add(addon);
-            } else {
+            } else if (cat == CoreCatalogAddon.Category.HATCH_BUS) { addons.add(addon); } else {
                 addons.removeIf(a -> a.id.equals(addon.id));
                 addons.add(addon);
             }

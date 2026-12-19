@@ -123,9 +123,7 @@ public final class ClientRender {
             for (int i = 0; i < nodeWidgets.size(); i++) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 String id = widget.node.id;
-                if (graph != null && (graph.isNodeInFoldedFrame(id) || graph.isNodeInEmbeddedPanel(id))) {
-                    continue;
-                }
+                if (graph != null && (graph.isNodeInFoldedFrame(id) || graph.isNodeInEmbeddedPanel(id))) { continue; }
                 if (screen.selectionModel.isSelected(id)) {
                     deferredSelected.add(widget);
                 } else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) {
@@ -222,9 +220,7 @@ public final class ClientRender {
             Connections.bounds(path, Connections.path(x1, y1, x2, y2, fromDirX, toDirX, path), 8.0f, box);
             IndexedWire indexed = new IndexedWire(edge, x1, y1, x2, y2, fromDirX, toDirX);
             for (int cx = cell(box[0]); cx <= cell(box[2]); cx++) {
-                for (int cy = cell(box[1]); cy <= cell(box[3]); cy++) {
-                    grid.computeIfAbsent(key(cx, cy), k -> new ArrayList<>()).add(indexed);
-                }
+                for (int cy = cell(box[1]); cy <= cell(box[3]); cy++) { grid.computeIfAbsent(key(cx, cy), k -> new ArrayList<>()).add(indexed); }
             }
         }
 
@@ -233,9 +229,7 @@ public final class ClientRender {
             for (int cx = cell(mouseX - radius); cx <= cell(mouseX + radius); cx++) {
                 for (int cy = cell(mouseY - radius); cy <= cell(mouseY + radius); cy++) {
                     List<IndexedWire> list = grid.get(key(cx, cy));
-                    if (list != null) {
-                        candidates.addAll(list);
-                    }
+                    if (list != null) { candidates.addAll(list); }
                 }
             }
             return candidates;
@@ -270,15 +264,11 @@ public final class ClientRender {
             return PROGRAMMED_CIRCUIT_STACK_CACHE.computeIfAbsent(circuit, c -> {
                 if (INT_CIRCUIT_STACK_METHOD != null) {
                     try {
-                        if (INT_CIRCUIT_STACK_METHOD.invoke(null, (int) c) instanceof ItemStack is && !is.isEmpty()) {
-                            return is;
-                        }
+                        if (INT_CIRCUIT_STACK_METHOD.invoke(null, (int) c) instanceof ItemStack is && !is.isEmpty()) { return is; }
                     } catch (Throwable ignored) {}
                 }
                 var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("gtceu:programmed_circuit"));
-                if (item == null || item == Items.AIR) {
-                    item = Items.REPEATER;
-                }
+                if (item == null || item == Items.AIR) { item = Items.REPEATER; }
                 ItemStack stack = new ItemStack(item);
                 stack.getOrCreateTag().putInt("Configuration", c);
                 return stack;
@@ -289,14 +279,10 @@ public final class ClientRender {
             if (stack == null) return;
             try {
                 // A fluid is a solid square, so it sits 1px in to leave the slot frame showing, as an item's transparent edge does.
-                if (stack.isFluid() ? renderFluid(graphics, stack.id, x + 1, y + 1, 14) : renderItem(graphics, stack.id, x, y)) {
-                    return;
-                }
+                if (stack.isFluid() ? renderFluid(graphics, stack.id, x + 1, y + 1, 14) : renderItem(graphics, stack.id, x, y)) { return; }
                 if (CoreUtil.ModCompat.isEmiLoaded()) {
                     try {
-                        if (EmiRenderHelper.renderEmi(graphics, stack, x, y)) {
-                            return;
-                        }
+                        if (EmiRenderHelper.renderEmi(graphics, stack, x, y)) { return; }
                     } catch (Throwable ignored) {}
                 }
                 if (stack.isFluid()) graphics.fill(x + 1, y + 1, x + 15, y + 15, Theme.WIRE_FLUID);
@@ -308,9 +294,7 @@ public final class ClientRender {
             if (id == null) return false;
             CachedItem cached = ITEM_RENDER_CACHE.computeIfAbsent(id, Ingredients::computeItem);
             if (cached == null) return false;
-            if (cached.sprite() != null) {
-                graphics.blit(x, y, 0, 16, 16, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a());
-            } else {
+            if (cached.sprite() != null) { graphics.blit(x, y, 0, 16, 16, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a()); } else {
                 graphics.renderItem(cached.itemStack(), x, y);
             }
             return true;
@@ -320,9 +304,7 @@ public final class ClientRender {
             if (stack == null || stack.isEmpty()) return false;
             if (!stack.hasTag()) {
                 ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-                if (id != null) {
-                    return renderItem(graphics, id, x, y);
-                }
+                if (id != null) { return renderItem(graphics, id, x, y); }
             }
             graphics.renderItem(stack, x, y);
             return true;
@@ -334,9 +316,7 @@ public final class ClientRender {
                 var item = ForgeRegistries.ITEMS.getValue(id);
                 if (item == null || item == Items.AIR) {
                     var block = ForgeRegistries.BLOCKS.getValue(id);
-                    if (block != null && block.asItem() != Items.AIR) {
-                        item = block.asItem();
-                    }
+                    if (block != null && block.asItem() != Items.AIR) { item = block.asItem(); }
                 }
                 if (item == null || item == Items.AIR) return null;
                 ItemStack stack = new ItemStack(item);
@@ -348,22 +328,16 @@ public final class ClientRender {
                     return new CachedItem(stack, null, 1.0f, 1.0f, 1.0f, 1.0f);
                 }
                 int tint = mc.getItemColors().getColor(stack, 0);
-                if (tint == -1) {
-                    return new CachedItem(stack, sprite, 1.0f, 1.0f, 1.0f, 1.0f);
-                }
+                if (tint == -1) { return new CachedItem(stack, sprite, 1.0f, 1.0f, 1.0f, 1.0f); }
                 return new CachedItem(stack, sprite, ((tint >> 16) & 0xFF) / 255.0f, ((tint >> 8) & 0xFF) / 255.0f, (tint & 0xFF) / 255.0f,
                         Math.max(0.01f, ((tint >> 24) & 0xFF) / 255.0f));
-            } catch (Throwable ignored) {
-                return null;
-            }
+            } catch (Throwable ignored) { return null; }
         }
 
         private static boolean hasMultipleTintLayers(List<net.minecraft.client.renderer.block.model.BakedQuad> quads) {
             if (quads == null) return false;
             for (var quad : quads) {
-                if (quad.isTinted() && quad.getTintIndex() > 0) {
-                    return true;
-                }
+                if (quad.isTinted() && quad.getTintIndex() > 0) { return true; }
             }
             return false;
         }
@@ -378,14 +352,10 @@ public final class ClientRender {
 
         private static Fluid resolveFluid(ResourceLocation id) {
             var fluid = ForgeRegistries.FLUIDS.getValue(id);
-            if (fluid != null && fluid != Fluids.EMPTY) {
-                return fluid;
-            }
+            if (fluid != null && fluid != Fluids.EMPTY) { return fluid; }
             for (String ns : new String[]{"gtceu", "start_core", "gtceu_start"}) {
                 var alt = ForgeRegistries.FLUIDS.getValue(ResourceLocation.tryParse(ns + ":" + id.getPath()));
-                if (alt != null && alt != Fluids.EMPTY) {
-                    return alt;
-                }
+                if (alt != null && alt != Fluids.EMPTY) { return alt; }
             }
             return null;
         }
@@ -398,23 +368,17 @@ public final class ClientRender {
                 var ext = net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid);
                 var fs = FLUID_STACK_CACHE.computeIfAbsent(fluid, f -> new net.minecraftforge.fluids.FluidStack(f, 1000));
                 ResourceLocation stillTexture = ext.getStillTexture(fs);
-                if (stillTexture == null) {
-                    stillTexture = ext.getStillTexture();
-                }
+                if (stillTexture == null) { stillTexture = ext.getStillTexture(); }
                 if (stillTexture == null) return null;
 
                 var sprite = Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS).apply(stillTexture);
                 if (sprite == null) return null;
 
                 int tint = ext.getTintColor(fs);
-                if ((tint == 0xFFFFFFFF || tint == 0) && ext.getTintColor() != 0) {
-                    tint = ext.getTintColor();
-                }
+                if ((tint == 0xFFFFFFFF || tint == 0) && ext.getTintColor() != 0) { tint = ext.getTintColor(); }
                 return new CachedFluid(sprite, ((tint >> 16) & 0xFF) / 255.0f, ((tint >> 8) & 0xFF) / 255.0f, (tint & 0xFF) / 255.0f,
                         Math.max(0.01f, ((tint >> 24) & 0xFF) / 255.0f));
-            } catch (Throwable ignored) {
-                return null;
-            }
+            } catch (Throwable ignored) { return null; }
         }
 
         private static class EmiRenderHelper {
@@ -444,9 +408,7 @@ public final class ClientRender {
                 if (note == null) continue;
                 double nx = note.posX;
                 double ny = note.posY;
-                if (nx + note.width < screenLeft || nx > screenRight || ny + note.height < screenTop || ny > screenBottom) {
-                    continue;
-                }
+                if (nx + note.width < screenLeft || nx > screenRight || ny + note.height < screenTop || ny > screenBottom) { continue; }
                 renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, selectedNoteIds != null && selectedNoteIds.contains(note.id));
             }
         }
@@ -528,9 +490,7 @@ public final class ClientRender {
             int w = (int) note.width;
             int h = (int) note.height;
 
-            if (mouseX >= x + w - 12 && mouseX <= x + w && mouseY >= y + h - 12 && mouseY <= y + h) {
-                return NoteAction.RESIZE;
-            }
+            if (mouseX >= x + w - 12 && mouseX <= x + w && mouseY >= y + h - 12 && mouseY <= y + h) { return NoteAction.RESIZE; }
             if (onHeader(note, mouseX, mouseY)) {
                 if (overButton(note, 0, mouseX, mouseY)) return NoteAction.DELETE;
                 if (overButton(note, 1, mouseX, mouseY)) return NoteAction.COLOR;
@@ -547,9 +507,7 @@ public final class ClientRender {
             if (baseGridSize <= 0) baseGridSize = 16;
 
             int visualStep = baseGridSize;
-            while (visualStep * zoom < 36.0) {
-                visualStep *= 2;
-            }
+            while (visualStep * zoom < 36.0) { visualStep *= 2; }
 
             long startX = (long) Math.floor((-panX / zoom) / visualStep) * visualStep;
             long endX = (long) Math.ceil(((width - panX) / zoom) / visualStep) * visualStep;
@@ -749,9 +707,7 @@ public final class ClientRender {
 
         private static PortAnchor resolvePortAnchor(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets,
                                                     CoreModelNode node, int portIndex, boolean isInput) {
-            if (node == null) {
-                return new PortAnchor(0, 0, isInput ? -1.0f : 1.0f);
-            }
+            if (node == null) { return new PortAnchor(0, 0, isInput ? -1.0f : 1.0f); }
 
             CoreModelBox folded = graph.getFoldedFrameForNode(node.id);
             if (folded != null) {
@@ -779,9 +735,7 @@ public final class ClientRender {
                         ? new PortAnchor(widget.portX(true, portIndex), widget.portY(true, portIndex), dir)
                         : new PortAnchor(widget.portX(false, portIndex), widget.portY(false, portIndex), dir);
             }
-            if (node.isJunction()) {
-                return new PortAnchor((float) (node.posX + (dir > 0 ? 32 : 0)), (float) (node.posY + 16.0), dir);
-            }
+            if (node.isJunction()) { return new PortAnchor((float) (node.posX + (dir > 0 ? 32 : 0)), (float) (node.posY + 16.0), dir); }
             float x = isInput ? (float) node.posX : (float) (node.posX + node.getCardWidth());
             return new PortAnchor(x, (float) (node.posY + 20.0), dir);
         }
@@ -845,13 +799,9 @@ public final class ClientRender {
 
                 int n = Connections.path(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), path);
                 Connections.bounds(path, n, 16.0f, box);
-                if (box[2] < screenLeft || box[0] > screenRight || box[3] < screenTop || box[1] > screenBottom) {
-                    continue;
-                }
+                if (box[2] < screenLeft || box[0] > screenRight || box[3] < screenTop || box[1] > screenBottom) { continue; }
                 Connections.pointAt(path, n, 0.5f, mid);
-                if (showPriority) {
-                    priorityBadges.add(new WirePriorityBadge(mid[0], mid[1], edge.priority()));
-                }
+                if (showPriority) { priorityBadges.add(new WirePriorityBadge(mid[0], mid[1], edge.priority())); }
 
                 float satRatio = calculateSaturationRatio(graph, toNode, edge.inputIndex());
                 CoreModelRecipe.Stack carried = edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.outputs.size()
@@ -885,9 +835,7 @@ public final class ClientRender {
                 if (fromNode.isJunctionBuffer()) {
                     fromEff = (float) fromNode.getJunctionChargeDuration(graph);
                     badgeCode = -1.0f;
-                } else if (fromNode.isJunction()) {
-                    fromEff = 1.0f;
-                } else {
+                } else if (fromNode.isJunction()) { fromEff = 1.0f; } else {
                     fromEff = (float) fromNode.getEfficiency();
                     int mult = Particles.getBatchMultiplier(fromNode);
                     if (mult > 1) badgeCode = mult;
@@ -896,9 +844,7 @@ public final class ClientRender {
             }
 
             ClientGuiCard wireStart = exporting ? null : screen.canvasHandler.ctx.wires.wireStartNode;
-            if (wireStart != null) {
-                renderActiveWireDragging(screen, graph, wireStart, canvasMouseX, canvasMouseY);
-            }
+            if (wireStart != null) { renderActiveWireDragging(screen, graph, wireStart, canvasMouseX, canvasMouseY); }
             Connections.endBatch();
 
             var animMode = CoreStorage.getInstance().getWireAnimationMode();
@@ -966,9 +912,7 @@ public final class ClientRender {
             PortAnchor anchor = resolvePortAnchor(graph, screen::findWidgetForNode, node, portIdx, isInput);
             float mx = (float) canvasMouseX;
             float my = (float) canvasMouseY;
-            if (isInput) {
-                Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness);
-            } else {
+            if (isInput) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); } else {
                 Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness);
             }
         }
@@ -995,9 +939,7 @@ public final class ClientRender {
 
         /** How far a control point sits from its end: half the span, or a short loop when the wire runs backwards. */
         private static float controlOffset(float proj) {
-            return proj >= 0.0f
-                    ? Math.max(30.0f, proj * 0.5f)
-                    : Math.min(65.0f, Math.max(30.0f, 20.0f + (float) Math.sqrt(-proj) * 2.2f));
+            return proj >= 0.0f ? Math.max(30.0f, proj * 0.5f) : Math.min(65.0f, Math.max(30.0f, 20.0f + (float) Math.sqrt(-proj) * 2.2f));
         }
 
         /**
@@ -1066,9 +1008,7 @@ public final class ClientRender {
             return n + 2;
         }
 
-        private static float pieceLength(float[] p, int i) {
-            return (float) Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]);
-        }
+        private static float pieceLength(float[] p, int i) { return (float) Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]); }
 
         /** The point a fraction f of the way along the path, into out[0] and out[1]. */
         public static void pointAt(float[] p, int n, float f, float[] out) {
@@ -1155,9 +1095,7 @@ public final class ClientRender {
                 float periodMs;
                 if (badgeCode == -1.0f) {
                     periodMs = Particles.computeBufferAnimationPeriodMs(fromEff);
-                } else if (fromEff < 0.999f && fromEff > 0.0f) {
-                    periodMs = Particles.computeDeratedTravelPeriodMs(fromEff);
-                } else {
+                } else if (fromEff < 0.999f && fromEff > 0.0f) { periodMs = Particles.computeDeratedTravelPeriodMs(fromEff); } else {
                     periodMs = (float) Particles.BASE_TRAVEL_PERIOD_MS;
                 }
                 float wirePulseTime = (now % (long) periodMs) / periodMs;

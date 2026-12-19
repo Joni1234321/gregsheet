@@ -33,25 +33,19 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             jeiRuntime = runtime;
             if (runtime == null) return;
             for (Runnable cb : READY_CALLBACKS) {
-                try {
-                    cb.run();
-                } catch (Throwable ignored) {}
+                try { cb.run(); } catch (Throwable ignored) {}
             }
             READY_CALLBACKS.clear();
         }
     }
 
-    @Override
-    public String getViewerId() { return "jei"; }
+    @Override public String getViewerId() { return "jei"; }
 
-    @Override
-    public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
+    @Override public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
 
-    @Override
-    public boolean isRecipeBakingComplete() { return jeiRuntime != null; }
+    @Override public boolean isRecipeBakingComplete() { return jeiRuntime != null; }
 
-    @Override
-    public void runWhenReady(Runnable callback) {
+    @Override public void runWhenReady(Runnable callback) {
         if (callback == null) return;
         synchronized (READY_CALLBACKS) {
             if (jeiRuntime == null) {
@@ -63,8 +57,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     }
 
     /** Recipe count, and a hash of the category ids. */
-    @Override
-    public CoreModelRecipe.Fingerprint computeFingerprint() {
+    @Override public CoreModelRecipe.Fingerprint computeFingerprint() {
         IJeiRuntime runtime = jeiRuntime;
         if (runtime == null) return CoreModelRecipe.Fingerprint.EMPTY;
         try {
@@ -81,13 +74,10 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
                 hash = hash * 31L + cat.getRecipeType().getUid().hashCode();
             }
             return new CoreModelRecipe.Fingerprint(getViewerId(), totalCount, hash);
-        } catch (Throwable t) {
-            return CoreModelRecipe.Fingerprint.EMPTY;
-        }
+        } catch (Throwable t) { return CoreModelRecipe.Fingerprint.EMPTY; }
     }
 
-    @Override
-    public List<CoreModelRecipe.Searchable> collectSearchableRecipes() {
+    @Override public List<CoreModelRecipe.Searchable> collectSearchableRecipes() {
         IJeiRuntime runtime = jeiRuntime;
         if (runtime == null) return Collections.emptyList();
         List<CoreModelRecipe.Searchable> list = new ArrayList<>();
@@ -110,24 +100,19 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
                     CalcBoard.LOGGER.warn("[GTCalcBoard] [JEI] Failed to collect recipes for category '{}': {}", category.getRecipeType().getUid(), t.getMessage());
                 }
             }
-        } catch (Throwable t) {
-            CalcBoard.LOGGER.error("Failed to collect searchable recipes from JEI", t);
-        }
+        } catch (Throwable t) { CalcBoard.LOGGER.error("Failed to collect searchable recipes from JEI", t); }
         return list;
     }
 
-    @Override
-    public CoreModelNode convertToNode(Object viewerRecipe) {
+    @Override public CoreModelNode convertToNode(Object viewerRecipe) {
         if (viewerRecipe instanceof CoreModelNode rn) return rn.copy();
         if (viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper) return ViewerJei.Converter.convert(wrapper);
         return null;
     }
 
-    @Override
-    public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.OUTPUT); }
+    @Override public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.OUTPUT); }
 
-    @Override
-    public boolean displayUses(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.INPUT); }
+    @Override public boolean displayUses(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.INPUT); }
 
     /** Opens JEI on the recipes making (OUTPUT) or using (INPUT) the stack. */
     private static boolean showFocus(CoreModelRecipe.Stack ingredient, RecipeIngredientRole role) {
@@ -147,23 +132,18 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
                 runtime.getRecipesGui().show(List.of(focusFactory.createFocus(role, VanillaTypes.ITEM_STACK, is)));
             }
             return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        } catch (Throwable ignored) { return false; }
     }
 
     /** JEI has no recipe favourites of its own; these live only for the session. */
-    @Override
-    public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.unmodifiableSet(FAVORITE_RECIPES); }
+    @Override public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.unmodifiableSet(FAVORITE_RECIPES); }
 
-    @Override
-    public boolean isFavorite(Object viewerRecipe) {
+    @Override public boolean isFavorite(Object viewerRecipe) {
         ResourceLocation id = recipeId(viewerRecipe);
         return id != null && FAVORITE_RECIPES.contains(id);
     }
 
-    @Override
-    public void toggleFavorite(Object viewerRecipe) {
+    @Override public void toggleFavorite(Object viewerRecipe) {
         ResourceLocation id = recipeId(viewerRecipe);
         if (id != null && !FAVORITE_RECIPES.remove(id)) FAVORITE_RECIPES.add(id);
     }
@@ -174,8 +154,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         return null;
     }
 
-    @Override
-    public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
+    @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
         if (!(hoveredIngredient instanceof CoreModelRecipe.Stack is)) return false;
         return isRecipes ? displayRecipes(is) : displayUses(is);
     }
@@ -187,13 +166,11 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         return rn != null ? Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58;
     }
 
-    @Override
-    public boolean isBoMGoalRegistrationSupported() {
+    @Override public boolean isBoMGoalRegistrationSupported() {
         return ViewerJei.PlusPlus.isJeiPlusPlusLoaded() || ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime);
     }
 
-    @Override
-    public void registerBoMGoal(CoreCatalogParts.Summary summary) {
+    @Override public void registerBoMGoal(CoreCatalogParts.Summary summary) {
         if (summary == null) return;
         boolean success = ViewerJei.PlusPlus.isJeiPlusPlusLoaded() ? ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary)
                 : ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime) && ViewerJei.Unofficial.registerBoMGroup(jeiRuntime, summary);
@@ -204,8 +181,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     }
 
     /** Whether JEI's ingredient search or bookmark panel has the keyboard (methods looked up once, by name). */
-    @Override
-    public boolean isSearchFieldFocused() {
+    @Override public boolean isSearchFieldFocused() {
         IJeiRuntime runtime = jeiRuntime;
         if (runtime == null) return false;
         if (!focusMethodsResolved) {
@@ -226,11 +202,8 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             var overlay = runtime.getIngredientListOverlay();
             var bookmarkOverlay = runtime.getBookmarkOverlay();
             return isTrue(ingredientHasKeyboardFocusMethod, overlay)
-                    || isTrue(ingredientIsFilterFocusedMethod, overlay)
-                    || isTrue(bookmarkHasKeyboardFocusMethod, bookmarkOverlay);
-        } catch (Throwable ignored) {
-            return false;
-        }
+                    || isTrue(ingredientIsFilterFocusedMethod, overlay) || isTrue(bookmarkHasKeyboardFocusMethod, bookmarkOverlay);
+        } catch (Throwable ignored) { return false; }
     }
 
     private static boolean isTrue(Method m, Object target) throws ReflectiveOperationException {
@@ -238,10 +211,6 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     }
 
     private static Method publicMethod(Class<?> clazz, String name) {
-        try {
-            return clazz.getMethod(name);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        try { return clazz.getMethod(name); } catch (Throwable ignored) { return null; }
     }
 }

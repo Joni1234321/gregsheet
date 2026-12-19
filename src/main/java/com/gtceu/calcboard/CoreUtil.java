@@ -122,13 +122,9 @@ public final class CoreUtil {
         public static String formatAmps(double amps, CoreModelTypes.Voltage tier) {
             String tierName = tier != null ? tier.name : "";
             double abs = Math.abs(amps);
-            if (abs >= 10_000.0) {
-                return (formatCompactNumber(amps) + "A " + tierName).trim();
-            } else if (abs < 0.0001 && abs > 0.0) {
+            if (abs >= 10_000.0) { return (formatCompactNumber(amps) + "A " + tierName).trim(); } else if (abs < 0.0001 && abs > 0.0) {
                 return eNotation(String.format(Locale.ROOT, "%.2eA %s", amps, tierName)).replaceAll("\\.?0+A", "A").trim();
-            } else if (abs < 0.01 && abs > 0.0) {
-                return String.format(Locale.ROOT, "%.4fA %s", amps, tierName).replaceAll("\\.?0+A ", "A ").trim();
-            }
+            } else if (abs < 0.01 && abs > 0.0) { return String.format(Locale.ROOT, "%.4fA %s", amps, tierName).replaceAll("\\.?0+A ", "A ").trim(); }
             String pattern = Math.abs(amps - Math.round(amps)) < 0.001 ? "%.0fA %s"
                     : Math.abs(amps * 10 - Math.round(amps * 10)) < 0.01 ? "%.1fA %s" : "%.2fA %s";
             return String.format(Locale.ROOT, pattern, amps, tierName).trim();
@@ -151,11 +147,7 @@ public final class CoreUtil {
         private RecipeConversion() {}
 
         private static Class<?> classOrNull(String name) {
-            try {
-                return Class.forName(name);
-            } catch (Throwable ignored) {
-                return null;
-            }
+            try { return Class.forName(name); } catch (Throwable ignored) { return null; }
         }
 
         public static String formatName(String raw) {
@@ -214,9 +206,7 @@ public final class CoreUtil {
         public static Class<?> cls(String... names) {
             for (String name : names) {
                 Optional<Class<?>> found = CLASSES.computeIfAbsent(name, n -> {
-                    try {
-                        return Optional.of(Class.forName(n, false, Reflect.class.getClassLoader()));
-                    } catch (Throwable e) {
+                    try { return Optional.of(Class.forName(n, false, Reflect.class.getClassLoader())); } catch (Throwable e) {
                         return Optional.empty();
                     }
                 });
@@ -264,11 +254,7 @@ public final class CoreUtil {
         public static Object callStatic(Class<?> type, String name, Object... args) { return invoke(method(type, name, args), null, args); }
 
         private static Object invoke(Method m, Object target, Object[] args) {
-            try {
-                return m == null ? null : m.invoke(target, args);
-            } catch (Throwable e) {
-                return null;
-            }
+            try { return m == null ? null : m.invoke(target, args); } catch (Throwable e) { return null; }
         }
 
         /** A field by name, hidden or not, looked for up the class chain. */
@@ -292,11 +278,7 @@ public final class CoreUtil {
         public static Object getStatic(Class<?> type, String name) { return read(field(type, name), null); }
 
         private static Object read(Field f, Object target) {
-            try {
-                return f == null ? null : f.get(target);
-            } catch (Throwable e) {
-                return null;
-            }
+            try { return f == null ? null : f.get(target); } catch (Throwable e) { return null; }
         }
     }
 }

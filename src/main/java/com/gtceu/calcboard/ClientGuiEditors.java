@@ -54,9 +54,7 @@ public class ClientGuiEditors {
         if (str == null || str.isEmpty()) return;
         deleteSelection();
         for (char c : str.toCharArray()) {
-            if (charFilter.test(c) && text.length() < maxLength) {
-                text.insert(cursorPos++, c);
-            }
+            if (charFilter.test(c) && text.length() < maxLength) { text.insert(cursorPos++, c); }
         }
         highlightPos = cursorPos;
     }
@@ -113,9 +111,7 @@ public class ClientGuiEditors {
             else cursorPos = left ? Math.max(0, cursorPos - 1) : Math.min(len, cursorPos + 1);
             if (!shift) highlightPos = cursorPos;
         } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
-            if (hasSelection()) {
-                deleteSelection();
-            } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && cursorPos > 0) {
+            if (hasSelection()) { deleteSelection(); } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && cursorPos > 0) {
                 int from = ctrl ? previousWordBreak(cursorPos) : cursorPos - 1;
                 text.delete(from, cursorPos);
                 cursorPos = highlightPos = from;
@@ -204,22 +200,13 @@ public class ClientGuiEditors {
 
         public void startEditing() { editor.startEditing(formatCount(widget.node.getMachineCount())); }
 
-        @Override
-        void apply(String text) {
+        @Override void apply(String text) {
             CoreModelNode node = widget.node;
             double oldVal = node.getMachineCount();
             double parsed;
-            try {
-                parsed = Double.parseDouble(text);
-            } catch (NumberFormatException e) {
-                return;
-            }
+            try { parsed = Double.parseDouble(text); } catch (NumberFormatException e) { return; }
             if (parsed <= 0 || Math.abs(parsed - oldVal) <= 0.0001) return;
-            if (node.isModule()) {
-                CoreSolverModules.scaleModuleSubPage(node, parsed);
-            } else {
-                node.setMachineCount(parsed);
-            }
+            if (node.isModule()) { CoreSolverModules.scaleModuleSubPage(node, parsed); } else { node.setMachineCount(parsed); }
             var parent = widget.parent;
             if (parent == null) return;
             parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldVal, parsed));
@@ -230,15 +217,11 @@ public class ClientGuiEditors {
             }
         }
 
-        @Override
-        String idleText() { return formatCount(widget.node.getMachineCount()); }
+        @Override String idleText() { return formatCount(widget.node.getMachineCount()); }
 
-        @Override
-        public boolean charTyped(char codePoint, int modifiers) {
+        @Override public boolean charTyped(char codePoint, int modifiers) {
             if (!editor.isEditing) return false;
-            if (codePoint == '.' && editor.getText().contains(".") && !editor.getSelectedText().contains(".")) {
-                return false;
-            }
+            if (codePoint == '.' && editor.getText().contains(".") && !editor.getSelectedText().contains(".")) { return false; }
             return editor.charTyped(codePoint, modifiers);
         }
 
@@ -264,23 +247,18 @@ public class ClientGuiEditors {
             apply(text);
         }
 
-        @Override
-        public void commit() { commitEdit(); }
+        @Override public void commit() { commitEdit(); }
 
-        @Override
-        void apply(String text) {
+        @Override void apply(String text) {
             String oldName = node.name;
             if (text.isEmpty() || text.equals(oldName)) return;
             node.setName(text);
             node.hasCustomName = true;
-            if (widget.parent != null) {
-                widget.parent.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text));
-            }
+            if (widget.parent != null) { widget.parent.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text)); }
             ClientTutorial.INSTANCE.onNodeRenamed();
         }
 
-        @Override
-        String idleText() { return node.name; }
+        @Override String idleText() { return node.name; }
     }
 
     /** Machine parallel factor. */
@@ -290,14 +268,9 @@ public class ClientGuiEditors {
 
         public void startEditing() { editor.startEditing(String.valueOf(widget.node.getParallel())); }
 
-        @Override
-        void apply(String text) {
+        @Override void apply(String text) {
             int parsed;
-            try {
-                parsed = Integer.parseInt(text);
-            } catch (NumberFormatException e) {
-                return;
-            }
+            try { parsed = Integer.parseInt(text); } catch (NumberFormatException e) { return; }
             CoreModelNode node = widget.node;
             int oldVal = node.getParallel();
             int newVal = Math.min(65536, parsed);
@@ -314,8 +287,7 @@ public class ClientGuiEditors {
             parent.markSummaryDirty();
         }
 
-        @Override
-        String idleText() { return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString(); }
+        @Override String idleText() { return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString(); }
     }
 
     /** Target batch amount on reroute and goal nodes. Escape cancels. */
@@ -327,8 +299,7 @@ public class ClientGuiEditors {
 
         public void startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid())); }
 
-        @Override
-        void apply(String text) {
+        @Override void apply(String text) {
             CoreModelNode node = widget.node;
             double parsed = ClientGuiFormat.parseBatchAmount(text, isFluid());
             if (parsed < 0 || Math.abs(parsed - node.getTargetBatchAmount()) <= 0.0001) return;
@@ -342,8 +313,7 @@ public class ClientGuiEditors {
             return !node.inputs.isEmpty() && node.inputs.get(0).isFluid();
         }
 
-        @Override
-        String idleText() {
+        @Override String idleText() {
             double amount = widget.node.getTargetBatchAmount();
             return amount <= 0 ? "" : ClientGuiFormat.formatBatchAmount(amount, isFluid());
         }

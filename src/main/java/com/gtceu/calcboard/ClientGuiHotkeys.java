@@ -80,9 +80,7 @@ public final class ClientGuiHotkeys {
                 if (isControl || isAlt) break;
                 if (screen.dock.shows(ClientGuiDock.Tab.OVERVIEW) && screen.summaryOverlay.keyPressed(keyCode, scanCode, modifiers)) return true;
                 List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
-                for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
-                    if (handleHoveredRecipeLookup(nodeWidgets.get(i), mx, my, keyCode)) return true;
-                }
+                for (int i = nodeWidgets.size() - 1; i >= 0; i--) { if (handleHoveredRecipeLookup(nodeWidgets.get(i), mx, my, keyCode)) return true; }
             }
             case GLFW.GLFW_KEY_SPACE -> {
                 if (ctrlBit || search == null || search.isVisible()) break;
@@ -166,9 +164,7 @@ public final class ClientGuiHotkeys {
         if (screen.dialogManager.isAnyModalOpen() || screen.getActiveFocusedWidget() != null || screen.pageTabBar.isEditing()) return false;
         if (screen.dialogManager.searchDialog != null && screen.dialogManager.searchDialog.isVisible()) return false;
         if (Viewer.isAnySearchFocused()) return false;
-        for (ClientGuiCard w : screen.nodeWidgets) {
-            if (w.isAnyEditorActive()) return false;
-        }
+        for (ClientGuiCard w : screen.nodeWidgets) { if (w.isAnyEditorActive()) return false; }
         return switch (keyCode) {
             case GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN,
                  GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_RIGHT -> true;
@@ -187,9 +183,7 @@ public final class ClientGuiHotkeys {
                 else screen.actionHandler.undo();
             }
             case GLFW.GLFW_KEY_Y -> screen.actionHandler.redo();
-            case GLFW.GLFW_KEY_W -> {
-                if (!screen.pageTabBar.closeActiveTab()) return false;
-            }
+            case GLFW.GLFW_KEY_W -> { if (!screen.pageTabBar.closeActiveTab()) return false; }
             case GLFW.GLFW_KEY_X -> screen.cutSelection();
             case GLFW.GLFW_KEY_C -> screen.copySelection();
             case GLFW.GLFW_KEY_V -> screen.pasteSelection(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
@@ -211,9 +205,7 @@ public final class ClientGuiHotkeys {
                         enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled"));
                 playClick();
             }
-            default -> {
-                return false;
-            }
+            default -> { return false; }
         }
         return true;
     }
@@ -221,9 +213,7 @@ public final class ClientGuiHotkeys {
     private static boolean handleAltHotkeys(ClientGuiScreen screen, int keyCode, boolean isShift) {
         if (keyCode == GLFW.GLFW_KEY_R) {
             closePopups(screen);
-            if (isShift) {
-                screen.toolbarWidget.actionHandler.performAutoRatio(false, true);
-            } else {
+            if (isShift) { screen.toolbarWidget.actionHandler.performAutoRatio(false, true); } else {
                 screen.toolbarWidget.actionHandler.performDefaultAutoRatio();
             }
             return true;
@@ -238,9 +228,7 @@ public final class ClientGuiHotkeys {
 
     private static void closePopups(ClientGuiScreen screen) {
         screen.toolbarWidget.closeDropdown();
-        if (screen.canvasHandler.ctx.contextMenu.open) {
-            screen.canvasHandler.ctx.contextMenu.close();
-        }
+        if (screen.canvasHandler.ctx.contextMenu.open) { screen.canvasHandler.ctx.contextMenu.close(); }
     }
 
     private static void playClick() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
@@ -284,9 +272,7 @@ public final class ClientGuiHotkeys {
             if (screen.dock.charTyped(codePoint, modifiers)) return true;
             if (tabs.charTyped(codePoint, modifiers)) return true;
             if (Viewer.isAnySearchFocused()) return false;
-            for (ClientGuiCard w : screen.nodeWidgets) {
-                if (w.charTyped(codePoint, modifiers)) return true;
-            }
+            for (ClientGuiCard w : screen.nodeWidgets) { if (w.charTyped(codePoint, modifiers)) return true; }
             return false;
         }
     }

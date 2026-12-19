@@ -32,29 +32,22 @@ public final class CompatGregtechPower {
     public static double computeSingleMachinePower(CoreModelNode node) {
         if (!node.role.isOperational(null)) return 0.0;
         if (node.isModule()) return node.getBaseEUt();
-        if (!node.isGenerator()) {
-            return computeOverclock(node, node.getTargetTier(), false).eut() * computePowerEffectiveParallel(node);
-        }
+        if (!node.isGenerator()) { return computeOverclock(node, node.getTargetTier(), false).eut() * computePowerEffectiveParallel(node); }
         boolean largeTurbine = CompatGregtechTurbines.isLargeTurbine(node);
         if (!largeTurbine && CompatGregtechCombustion.isCombustionEngine(node)) return computeCombustionPower(node);
         double gen = computeOverclock(node, node.getTargetTier(), true).eut() * computeEffectiveParallel(node);
         if (largeTurbine) {
             double boost = node.getAddons().stream()
                     .filter(a -> a.category != CoreCatalogAddon.Category.MULTIBLOCK_TRAIT)
-                    .mapToDouble(a -> a.eutMultiplier)
-                    .reduce(1.0, (a, b) -> a * b) * CompatGregtechTurbines.getTurbineBoostMultiplier(node);
+                    .mapToDouble(a -> a.eutMultiplier).reduce(1.0, (a, b) -> a * b) * CompatGregtechTurbines.getTurbineBoostMultiplier(node);
             return (CompatGregtechTurbines.hasRotorAddon(node) ? Math.min(gen, CompatGregtechTurbines.getGeneratorMaxEUt(node)) : gen) * boost;
         }
-        if (isGTGenerator(node) && !node.isMultiblock()) {
-            return Math.min(gen, (double) node.getTargetTier().voltage * node.getParallel());
-        }
+        if (isGTGenerator(node) && !node.isMultiblock()) { return Math.min(gen, (double) node.getTargetTier().voltage * node.getParallel()); }
         return gen;
     }
 
     public static double computeCombustionPower(CoreModelNode node) {
-        if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
-            return CompatGregtechCombustion.computeMCFTotalPower(node);
-        }
+        if (CompatGregtechCombustion.isModularCombustionFrame(node)) { return CompatGregtechCombustion.computeMCFTotalPower(node); }
         double recipeEUt = Math.abs(node.getBaseEUt());
         if (recipeEUt <= 0.0) return 0.0;
         int baseParallels = getEffectiveCombustionParallel(node);
@@ -66,9 +59,7 @@ public final class CompatGregtechPower {
     }
 
     public static OverclockResult computeOverclock(CoreModelNode node, Voltage targetTier, boolean isGenerator) {
-        if (node.isModule()) {
-            return new OverclockResult(Math.max(1.0, node.getBaseDurationTicks()), node.getBaseEUt(), 1.0, 0);
-        }
+        if (node.isModule()) { return new OverclockResult(Math.max(1.0, node.getBaseDurationTicks()), node.getBaseEUt(), 1.0, 0); }
         if (node.getEnergyType() == Energy.NONE) {
             return new OverclockResult(Math.max(1.0, (int) (node.getBaseDurationTicks() * node.getCombinedDurationMultiplier())), 0.0, 1.0, 0);
         }
@@ -81,14 +72,11 @@ public final class CompatGregtechPower {
         }
 
         OverclockResult baseRes = isGenerator
-                ? new OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0)
-                : calculateElectricOverclock(node);
+                ? new OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0) : calculateElectricOverclock(node);
         boolean turbine = isGenerator && CompatGregtechTurbines.isLargeTurbine(node);
 
         double duration;
-        if (turbine) {
-            duration = calculateLargeTurbineDuration(node, baseRes);
-        } else {
+        if (turbine) { duration = calculateLargeTurbineDuration(node, baseRes); } else {
             duration = calculatePreBatchDuration(node, baseRes);
             if (hasBatchModeAddon(node)) duration *= computeBatchMultiplierFromDuration(duration);
             duration = Math.max(1.0, duration);
@@ -102,9 +90,7 @@ public final class CompatGregtechPower {
 
     private static OverclockResult calculateElectricOverclock(CoreModelNode node) {
         Voltage reqTier = node.getRecipeTier();
-        if (reqTier == null && node.getBaseEUt() > 0) {
-            reqTier = Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt()));
-        }
+        if (reqTier == null && node.getBaseEUt() > 0) { reqTier = Voltage.getTierForVoltage((long) Math.ceil(node.getBaseEUt())); }
         Voltage targetTier = node.getTargetTier();
         if (!node.isGenerator() && node.getEnergyType() == Energy.ELECTRIC_EU && reqTier != null && targetTier != null
                 && targetTier.ordinal() < reqTier.ordinal()) {
@@ -148,9 +134,7 @@ public final class CompatGregtechPower {
                 if (nextParallel > maxParallels) break;
                 subtickParallel = nextParallel;
                 isSubticking = true;
-            } else {
-                runningDuration = nextDuration;
-            }
+            } else { runningDuration = nextDuration; }
 
             currentEUt = nextEUt;
             performedOcs++;
@@ -160,9 +144,7 @@ public final class CompatGregtechPower {
     }
 
     private static int resolveMaxTierDelta(CoreModelNode node) {
-        if (node.isFusion()) {
-            return node.getTierDelta() + CompatGregtechHardware.Fusion.getReflectorOverclockDelta(node);
-        }
+        if (node.isFusion()) { return node.getTierDelta() + CompatGregtechHardware.Fusion.getReflectorOverclockDelta(node); }
         int maxTierDelta = node.getTierDelta();
         long maxVoltage = CompatGregtechHatches.EnergyCalculator.getOverclockVoltage(node);
         if (maxVoltage >= Long.MAX_VALUE || node.getRecipeTier() == null) return maxTierDelta;
@@ -187,15 +169,13 @@ public final class CompatGregtechPower {
     }
 
     private static double durationProduct(CoreModelNode node, Predicate<CoreCatalogAddon> filter) {
-        return node.getAddons().stream().filter(a -> a != null && filter.test(a))
-                .mapToDouble(a -> a.durationMultiplier).reduce(1.0, (a, b) -> a * b);
+        return node.getAddons().stream().filter(a -> a != null && filter.test(a)).mapToDouble(a -> a.durationMultiplier).reduce(1.0, (a, b) -> a * b);
     }
 
     private static double resolvePreOverclockBaseDuration(CoreModelNode node) {
         double maintDurationMult = durationProduct(node, a -> a.category == CoreCatalogAddon.Category.MAINTENANCE);
         double maintDuration = maintDurationMult != 1.0
-                ? Math.max(1.0, Math.round(node.getBaseDurationTicks() * maintDurationMult))
-                : node.getBaseDurationTicks();
+                ? Math.max(1.0, Math.round(node.getBaseDurationTicks() * maintDurationMult)) : node.getBaseDurationTicks();
         double coilDurationMult = durationProduct(node, a -> a.category == CoreCatalogAddon.Category.COIL);
         return Math.max(1.0, Math.floor(maintDuration * coilDurationMult + 1e-9));
     }
@@ -208,18 +188,11 @@ public final class CompatGregtechPower {
         double nonSeqMult = durationProduct(node, a -> a.category != CoreCatalogAddon.Category.COIL
                 && a.category != CoreCatalogAddon.Category.MAINTENANCE && !isSequentialPostOcAddon(a));
         double dur = Math.max(1.0, Math.floor(baseRes.durationTicks() * nonSeqMult + 1e-9));
-        if (hasAddon(node, "gtceu:throughput_boosting"::equals)) {
-            dur = Math.max(1.0, Math.floor(dur * 1.6 + 1e-9));
-        }
+        if (hasAddon(node, "gtceu:throughput_boosting"::equals)) { dur = Math.max(1.0, Math.floor(dur * 1.6 + 1e-9)); }
         double bulkMult = node.getAddons().stream()
-                .filter(a -> a.id != null && a.id.startsWith("gtceu:bulk_processing"))
-                .findFirst().map(a -> a.durationMultiplier).orElse(0.0);
-        if (bulkMult > 0.0) {
-            dur = Math.max(1.0, Math.floor(dur * bulkMult + 1e-9));
-        }
-        if (node.hasThreading()) {
-            dur = Math.max(1.0, dur * CompatStarTech.Threading.getThreadingConfig(node).getFinalDurationMultiplier());
-        }
+                .filter(a -> a.id != null && a.id.startsWith("gtceu:bulk_processing")).findFirst().map(a -> a.durationMultiplier).orElse(0.0);
+        if (bulkMult > 0.0) { dur = Math.max(1.0, Math.floor(dur * bulkMult + 1e-9)); }
+        if (node.hasThreading()) { dur = Math.max(1.0, dur * CompatStarTech.Threading.getThreadingConfig(node).getFinalDurationMultiplier()); }
         return dur;
     }
 
@@ -231,8 +204,7 @@ public final class CompatGregtechPower {
     private static double calculateLargeTurbineDuration(CoreModelNode node, OverclockResult baseRes) {
         int holderBonus = CompatGregtechTurbines.getTurbineHolderEfficiencyBonus(node);
         double rMult = node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.ROTOR)
-                .findFirst().map(a -> a.durationMultiplier)
-                .orElse((node.getRotorEfficiency() > 0 ? node.getRotorEfficiency() : 100) / 100.0);
+                .findFirst().map(a -> a.durationMultiplier).orElse((node.getRotorEfficiency() > 0 ? node.getRotorEfficiency() : 100) / 100.0);
         double rotorEffMult = Math.max(1.0, rMult * (1.0 + (holderBonus / 100.0)));
         double otherMult = durationProduct(node, a -> a.category != CoreCatalogAddon.Category.ROTOR);
         return Math.max(1.0, baseRes.durationTicks() * rotorEffMult * otherMult);
@@ -257,9 +229,7 @@ public final class CompatGregtechPower {
             return getEffectiveCombustionParallel(node)
                     * Math.max(CompatGregtechCombustion.getCombustionParallelMultiplier(node), node.getCombinedParallelMultiplier());
         }
-        if (isGTGenerator(node) && !node.isMultiblock()) {
-            return getEffectiveSingleblockParallel(node) * node.getCombinedParallelMultiplier();
-        }
+        if (isGTGenerator(node) && !node.isMultiblock()) { return getEffectiveSingleblockParallel(node) * node.getCombinedParallelMultiplier(); }
         return computeGeneratorMultiblockParallel(node);
     }
 
@@ -273,18 +243,14 @@ public final class CompatGregtechPower {
             int nonCoilPowerConsumingMult = 1;
             for (CoreCatalogAddon a : node.getAddons()) {
                 coilPar = Math.max(coilPar, extractCoilSmelterParallel(a));
-                if (a.category != CoreCatalogAddon.Category.COIL && !a.powerConstant) {
-                    nonCoilPowerConsumingMult *= a.parallelMultiplier;
-                }
+                if (a.category != CoreCatalogAddon.Category.COIL && !a.powerConstant) { nonCoilPowerConsumingMult *= a.parallelMultiplier; }
             }
             par = Math.max(1, (coilPar > 0 ? coilPar : effectiveBase) * nonCoilPowerConsumingMult);
         } else {
             int powerConsumingMult = CoreModelNodeLogic.Addons.getPowerConsumingParallelMultiplier(node.getAddons());
             par = calculateEnergyParallelCap(node, Math.max(1, effectiveBase * powerConsumingMult));
         }
-        if (node.hasThreading()) {
-            par *= CompatStarTech.Threading.getThreadingConfig(node).getEffectiveParallels();
-        }
+        if (node.hasThreading()) { par *= CompatStarTech.Threading.getThreadingConfig(node).getEffectiveParallels(); }
         return par;
     }
 
@@ -381,8 +347,7 @@ public final class CompatGregtechPower {
     public static int getMaxParallelCapacity(CoreModelNode node) {
         if (node == null || CompatGregtechCombustion.isCombustionEngine(node)) return 1;
         if (node.isGenerator() || CompatGregtechTurbines.isTurbine(node)) {
-            if (node.isMultiblock() && !CompatGregtechTurbines.isTurbine(node)
-                    && CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) {
+            if (node.isMultiblock() && !CompatGregtechTurbines.isTurbine(node) && CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) {
                 double singleRecipeEUt = Math.abs(node.getBaseEUt()) * node.getCombinedEutMultiplier();
                 long dynamoCap = CompatGregtechHatches.EnergyCalculator.getMaxEUtCapacity(node);
                 int dynamoLimit = singleRecipeEUt > 0.0 && dynamoCap < Long.MAX_VALUE ? fit(dynamoCap, singleRecipeEUt) : Integer.MAX_VALUE;
@@ -409,8 +374,7 @@ public final class CompatGregtechPower {
 
     private static int getHatchAndHardwareParallelLimit(CoreModelNode node) {
         int hatchLimit = node.getAddons().stream().filter(a -> a instanceof CompatGregtechAddons.ParallelHatch)
-                .findFirst().map(a -> a.parallelMultiplier)
-                .orElse(node.isMultiblock() ? Integer.MAX_VALUE : 1);
+                .findFirst().map(a -> a.parallelMultiplier).orElse(node.isMultiblock() ? Integer.MAX_VALUE : 1);
         if (node.isMultiblock() && CoreCatalogMultiblocks.isCoilParallelMultiblock(node)) {
             int coilSmelterPar = CompatGregtechHardware.Coils.getInstalledCoilSmelterParallel(node);
             if (coilSmelterPar > 0) return Math.min(hatchLimit, coilSmelterPar);
@@ -441,12 +405,8 @@ public final class CompatGregtechPower {
     public static double computeEffectiveOutputChance(CoreModelNode node, int outputIndex, double defaultChance) {
         if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size()) return defaultChance;
         CoreModelRecipe.Stack out = node.outputs.get(outputIndex);
-        if (outputIndex == 0) {
-            return out.chance >= 1.0 ? 1.0 : out.getEffectiveChance(node.getTierDelta());
-        }
-        if (node.isMultiblock() && CoreCatalogMultiblocks.isSteamOreFactory(node)) {
-            return out.getEffectiveChance(node.getTierDelta());
-        }
+        if (outputIndex == 0) { return out.chance >= 1.0 ? 1.0 : out.getEffectiveChance(node.getTierDelta()); }
+        if (node.isMultiblock() && CoreCatalogMultiblocks.isSteamOreFactory(node)) { return out.getEffectiveChance(node.getTierDelta()); }
         if (isSteam(node)) return 0.0;
 
         // GregTech macerator byproducts need HV; each tier above adds the output's chance boost.
@@ -531,8 +491,7 @@ public final class CompatGregtechPower {
             lines.add(line("§7Total Generation: §a+%,.2f EU/t", totEUt));
             lines.add(line("§7Current: §a+%,.4fA %s", amps, tier.name));
             double dispCps = CompatGregtechCombustion.isCombustionEngine(node)
-                    ? (1.0 / Math.max(0.05, node.role.getEffectiveDurationSeconds())) * node.getMachineCount()
-                    : node.getEffectiveCyclesPerSecond();
+                    ? (1.0 / Math.max(0.05, node.role.getEffectiveDurationSeconds())) * node.getMachineCount() : node.getEffectiveCyclesPerSecond();
             lines.add(durationLine(node, "%.4f", dispCps));
 
             if (CompatGregtechTurbines.isTurbine(node)) {
@@ -544,9 +503,7 @@ public final class CompatGregtechPower {
                     lines.add(Component.literal("§e~ " + tr("gui.gtcalcboard.boost_lubricant_active") + " §a(+25%)"));
                 }
                 if (CompatGregtechTurbines.hasRotorAddon(node)) appendTurbineRotorWearTooltip(node, lines);
-                if (node.getEfficiency() < 0.999) {
-                    lines.add(line("§e⚡ Rotor Efficiency: §f%.1f%%", node.getEfficiency() * 100.0));
-                }
+                if (node.getEfficiency() < 0.999) { lines.add(line("§e⚡ Rotor Efficiency: §f%.1f%%", node.getEfficiency() * 100.0)); }
             } else if (CompatGregtechCombustion.isCombustionEngine(node)) {
                 if (CompatGregtechCombustion.isOxygenBoosted(node)) {
                     lines.add(Component.literal("§b💨 " + tr("gui.gtcalcboard.addon.oxygen_boost") + " §a(+50% EU/t, 2x Fuel)"));
@@ -571,9 +528,7 @@ public final class CompatGregtechPower {
         if (node.isCompoundNode()) {
             double totalCycleSec = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node) / 20.0;
             lines.add(line("§7Duration: §f%.4fs §7/ §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), totalCycleSec, node.getEffectiveCyclesPerSecond()));
-        } else {
-            lines.add(durationLine(node, "%.4f", node.getEffectiveCyclesPerSecond()));
-        }
+        } else { lines.add(durationLine(node, "%.4f", node.getEffectiveCyclesPerSecond())); }
         if (CompatStarTech.HellForge.isHellForge(node)) {
             var fluid = CompatStarTech.HellForge.getSelectedFluid(node);
             lines.add(line("§6🔥 " + tr("gui.gtcalcboard.hellforge.crucible_heat") + ": §f%,d MK §7(%s) §a[%dx]",
@@ -588,9 +543,7 @@ public final class CompatGregtechPower {
         if (Double.isInfinite(lifespanHours) || lifespanHours <= 0) return;
         lines.add(line("§7" + tr("gui.gtcalcboard.tooltip.rotor_lifespan") + ": §e%,.2f h", lifespanHours));
         double replacementRate = CompatGregtechTurbines.calculateRotorReplacementRatePerHour(node);
-        if (replacementRate > 0) {
-            lines.add(line("§7" + tr("gui.gtcalcboard.tooltip.rotor_replacement_rate") + ": §6%,.4f /h", replacementRate));
-        }
+        if (replacementRate > 0) { lines.add(line("§7" + tr("gui.gtcalcboard.tooltip.rotor_replacement_rate") + ": §6%,.4f /h", replacementRate)); }
     }
 
     /** Throttle and steam generation rules for GTCEu boilers. */

@@ -242,9 +242,7 @@ public final class CompatGregtechMachines {
                     ws -> CoreCatalogMultiblocks.isMultiblock(ws) && !isUpgradeVariantPrefix(lowerPath(ws)) && !lowerPath(ws).startsWith("advanced_"),
                     CoreCatalogMultiblocks::isMultiblock);
             for (Predicate<ResourceLocation> preference : preferences) {
-                for (ResourceLocation ws : availableWorkstations) {
-                    if (preference.test(ws)) return ws;
-                }
+                for (ResourceLocation ws : availableWorkstations) { if (preference.test(ws)) return ws; }
             }
             return null;
         }
@@ -254,8 +252,7 @@ public final class CompatGregtechMachines {
         private static boolean isBaseMultiblockWithoutUpgradeTraits(ResourceLocation ws) {
             return CoreCatalogMultiblocks.isMultiblock(ws)
                     && !CoreCatalogMultiblocks.supportsThroughputBoosting(ws)
-                    && !CoreCatalogMultiblocks.supportsBulkProcessing(ws)
-                    && !CoreCatalogMultiblocks.isThreadingMultiblock(ws);
+                    && !CoreCatalogMultiblocks.supportsBulkProcessing(ws) && !CoreCatalogMultiblocks.isThreadingMultiblock(ws);
         }
 
         private static boolean isUpgradeVariantPrefix(String path) {
@@ -450,18 +447,14 @@ public final class CompatGregtechMachines {
             }
 
             if (oldIcon != null && !oldIcon.equals(newIcon)) {
-                if (CompatGregtechCombustion.START_MCF.equals(oldIcon)) {
-                    node.restoreBaseRecipe();
-                }
+                if (CompatGregtechCombustion.START_MCF.equals(oldIcon)) { node.restoreBaseRecipe(); }
                 purgeIncompatibleAddons(node, oldIcon, newIcon);
             }
 
             applyMachinePresets(node, oldIcon, newIcon);
             boolean wasCombustion = CompatGregtechCombustion.isCombustionMachine(oldIcon);
             boolean isCombustion = CompatGregtechCombustion.isCombustionFamily(node);
-            if (wasCombustion && !isCombustion) {
-                CompatGregtechCombustion.removeCombustionAuxiliaryInputs(node);
-            } else if (isCombustion) {
+            if (wasCombustion && !isCombustion) { CompatGregtechCombustion.removeCombustionAuxiliaryInputs(node); } else if (isCombustion) {
                 CompatGregtechCombustion.syncCombustionInputs(node);
             }
         }
@@ -495,9 +488,7 @@ public final class CompatGregtechMachines {
             if (!CoreCatalogMultiblocks.supportsLaserHatch(newIcon, null)) {
                 removeAddons(node, a -> a instanceof CompatGregtechAddons.EnergyHatch eh && eh.isLaser);
             }
-            if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) {
-                CompatStarTech.Threading.setThreadingConfig(node, null);
-            } else {
+            if (CoreCatalogMultiblocks.getMaxHelixCount(newIcon) == 0) { CompatStarTech.Threading.setThreadingConfig(node, null); } else {
                 CompatStarTech.ThreadingConfig cfg = node.properties.get(CompatStarTech.Properties.THREADING_CONFIG);
                 if (cfg != null) cfg.setMaxHelixCapacity(CoreCatalogMultiblocks.getMaxHelixCount(newIcon));
             }
@@ -533,11 +524,7 @@ public final class CompatGregtechMachines {
         private static void applyMachinePresets(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
             boolean isGen = CompatGregtechCombustion.isCombustionMachine(newIcon) || CompatGregtechTurbines.isTurbineMachine(newIcon) || isNodeRecipeGenerator(node);
             boolean wasGen = CompatGregtechCombustion.isCombustionMachine(oldIcon) || CompatGregtechTurbines.isTurbineMachine(oldIcon);
-            if (isGen) {
-                node.setGenerator(true);
-            } else if (wasGen) {
-                node.setGenerator(false);
-            }
+            if (isGen) { node.setGenerator(true); } else if (wasGen) { node.setGenerator(false); }
 
             boolean isPoc = CoreCatalogMultiblocks.isPerfectOverclockMachine(newIcon);
             boolean wasPoc = CoreCatalogMultiblocks.isPerfectOverclockMachine(oldIcon);
@@ -592,14 +579,10 @@ public final class CompatGregtechMachines {
                 CompatGregtechTurbines.setDynamoAmperage(node, CompatGregtechTurbines.getDynamoAmperage(node));
             }
             if (CoreCatalogMultiblocks.isTurbineMachine(oldIcon)) {
-                if (CompatGregtechTurbines.hasRotorAddon(node)) {
-                    CompatGregtechTurbines.autoCalculateTurbineParallel(node);
-                } else {
+                if (CompatGregtechTurbines.hasRotorAddon(node)) { CompatGregtechTurbines.autoCalculateTurbineParallel(node); } else {
                     node.setParallel(Math.max(1, defPar));
                 }
-            } else if (defPar > 1) {
-                node.setParallel(defPar);
-            }
+            } else if (defPar > 1) { node.setParallel(defPar); }
         }
 
         public static void ensureDefaultMachineTraits(CoreModelNode node, ResourceLocation icon) {
@@ -717,17 +700,13 @@ public final class CompatGregtechMachines {
                 String nameLower = tier.name().toLowerCase(Locale.ROOT);
                 if (path.startsWith(nameLower + "_") || path.contains("_" + nameLower + "_") || path.endsWith("_" + nameLower)) return tier;
             }
-            for (Map.Entry<String, Voltage> entry : FUSION_TIER_TOKEN_MAP.entrySet()) {
-                if (path.contains(entry.getKey())) return entry.getValue();
-            }
+            for (Map.Entry<String, Voltage> entry : FUSION_TIER_TOKEN_MAP.entrySet()) { if (path.contains(entry.getKey())) return entry.getValue(); }
             return CompatGregtechCombustion.START_MCF.equals(icon) ? Voltage.LuV : null;
         }
 
         public static List<ResourceLocation> getMultiblockWorkstations(CoreModelNode node) {
             List<ResourceLocation> result = new ArrayList<>();
-            for (ResourceLocation ws : node.getAvailableWorkstations()) {
-                if (CoreCatalogMultiblocks.isMultiblock(ws)) addUnique(result, ws);
-            }
+            for (ResourceLocation ws : node.getAvailableWorkstations()) { if (CoreCatalogMultiblocks.isMultiblock(ws)) addUnique(result, ws); }
 
             ResourceLocation catId = node.getRecipeCategoryId();
             if (catId != null) {
@@ -886,9 +865,7 @@ public final class CompatGregtechMachines {
             if (iterable == null) return;
             for (Object def : iterable) {
                 if (!(Reflect.call(def, "getId") instanceof ResourceLocation mId)) continue;
-                try {
-                    for (Object rt : extractRecipeTypes(def)) registerMachineRecipeType(mId, def, rt, matrix);
-                } catch (Throwable ignored) {}
+                try { for (Object rt : extractRecipeTypes(def)) registerMachineRecipeType(mId, def, rt, matrix); } catch (Throwable ignored) {}
             }
         }
 
@@ -896,9 +873,7 @@ public final class CompatGregtechMachines {
             List<Object> recipeTypesList = new ArrayList<>();
             Object rTypes = Reflect.call(def, "getRecipeTypes");
             Iterable<?> types = rTypes instanceof Object[] arr ? Arrays.asList(arr) : rTypes instanceof Iterable<?> it ? it : List.of();
-            for (Object rt : types) {
-                if (rt != null) recipeTypesList.add(rt);
-            }
+            for (Object rt : types) { if (rt != null) recipeTypesList.add(rt); }
             if (recipeTypesList.isEmpty()) {
                 Object rt = Reflect.call(def, "getRecipeType");
                 if (rt != null) recipeTypesList.add(rt);

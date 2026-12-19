@@ -95,9 +95,7 @@ public final class CoreModelRecipe {
         public void setAlternatives(List<ResourceLocation> alts) {
             alternatives.clear();
             if (alts != null) {
-                for (ResourceLocation r : alts) {
-                    if (r != null && !alternatives.contains(r)) alternatives.add(r);
-                }
+                for (ResourceLocation r : alts) { if (r != null && !alternatives.contains(r)) alternatives.add(r); }
             }
             keepIdFirst();
         }
@@ -164,9 +162,7 @@ public final class CoreModelRecipe {
                     name = item.getDescription().getString();
                 }
                 return name == null || name.isEmpty() || name.equalsIgnoreCase("air") ? null : name;
-            } catch (Throwable ignored) {
-                return null;
-            }
+            } catch (Throwable ignored) { return null; }
         }
 
         public void setChance(double chance) { this.chance = Math.max(0.0, Math.min(1.0, chance)); }
@@ -215,11 +211,9 @@ public final class CoreModelRecipe {
             return stack;
         }
 
-        @Override
-        public boolean equals(Object o) { return o instanceof Stack that && type == that.type && Objects.equals(id, that.id); }
+        @Override public boolean equals(Object o) { return o instanceof Stack that && type == that.type && Objects.equals(id, that.id); }
 
-        @Override
-        public int hashCode() { return Objects.hash(type, id); }
+        @Override public int hashCode() { return Objects.hash(type, id); }
     }
 
     /** Recipe details pulled from a recipe viewer or a mod, before they become a node. */

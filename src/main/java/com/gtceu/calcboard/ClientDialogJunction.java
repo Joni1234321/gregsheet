@@ -123,8 +123,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         shown.add(box);
     }
 
-    @Override
-    protected void draw(ClientDialog.Kit k, int x, int y) {
+    @Override protected void draw(ClientDialog.Kit k, int x, int y) {
         shown.clear();
         k.frame(x, y, w, h, tr("junction.dialog_title"));
         k.closeBox(x + w - 18, y + 3, this::close);
@@ -158,9 +157,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor, () -> isAnchor = !isAnchor)) {
                 tip(k, "junction.anchor_tooltip");
             }
-        } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) {
-            drawLinkedSource(k, x, y + 174);
-        }
+        } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) { drawLinkedSource(k, x, y + 174); }
     }
 
     private void selectMode(CoreModelTypes.Supply mode) {
@@ -259,9 +256,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     /** The linked source page, falling back to the first candidate. */
     private CoreStoragePages.Page sourcePage() {
         List<CoreStoragePages.Page> pages = getCandidatePages();
-        for (CoreStoragePages.Page p : pages) {
-            if (p.id.equals(linkedSourcePageId)) return p;
-        }
+        for (CoreStoragePages.Page p : pages) { if (p.id.equals(linkedSourcePageId)) return p; }
         if (pages.isEmpty()) return null;
         linkedSourcePageId = pages.get(0).id;
         return pages.get(0);
@@ -270,9 +265,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     /** The linked source junction on the page, falling back to the first candidate. */
     private CoreModelNode sourceJunction(CoreStoragePages.Page page) {
         List<CoreModelNode> junctions = getCandidateJunctions(page);
-        for (CoreModelNode n : junctions) {
-            if (n.id.equals(linkedSourceNodeId)) return n;
-        }
+        for (CoreModelNode n : junctions) { if (n.id.equals(linkedSourceNodeId)) return n; }
         if (junctions.isEmpty()) return null;
         linkedSourceNodeId = junctions.get(0).id;
         return junctions.get(0);
@@ -280,9 +273,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     private void syncBoundIngredientFromLinkedSource() {
         CoreModelNode src = sourceJunction(sourcePage());
-        if (src != null && src.getRerouteIngredient() != null) {
-            targetNode.bindRerouteIngredient(src.getRerouteIngredient().copy());
-        }
+        if (src != null && src.getRerouteIngredient() != null) { targetNode.bindRerouteIngredient(src.getRerouteIngredient().copy()); }
     }
 
     private void cycleSourcePage(int dir) {
@@ -401,8 +392,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         }
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (activeTab != 1 || maxScroll() <= 0 || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
         int old = scroll;
         scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(delta)));
@@ -410,8 +400,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     }
 
     /** A click focuses the edit box under it and unfocuses the others; anything else goes to the parts drawn. */
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!visible) return false;
         EditBox hit = null;
         for (EditBox box : shown) {
@@ -456,9 +445,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             for (CoreModelGraph.ConnectionEdge other : graph.getConnections()) {
                 if (!other.fromNodeId().equals(producer.id) || other.outputIndex() != edge.outputIndex() || other.toNodeId().equals(targetNode.id)) continue;
                 CoreModelNode consumer = graph.findNodeById(other.toNodeId());
-                if (consumer != null) {
-                    otherDemand += CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, other.inputIndex());
-                }
+                if (consumer != null) { otherDemand += CoreSolverEdges.getConnectedConsumerDemand(graph, consumer, other.inputIndex()); }
             }
             totalAvailable += Math.max(0.0, prodRate - otherDemand);
         }
@@ -496,11 +483,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         targetNode.setJunctionBuffer(isBuffer);
         targetNode.setJunctionBufferSize(Math.max(0.0, num(bufferSizeEditBox)));
 
-        if (isAnchor && isRateMode(selectedMode)) {
-            graph.setBaseNode(targetNode);
-        } else if (targetNode.isBaseNode) {
-            graph.setBaseNode(null);
-        }
+        if (isAnchor && isRateMode(selectedMode)) { graph.setBaseNode(targetNode); } else if (targetNode.isBaseNode) { graph.setBaseNode(null); }
 
         List<CoreModelTypes.Ports.CrossPageTarget> targets = new ArrayList<>();
         for (Row row : rows) {
@@ -547,15 +530,12 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         try {
             double val = Double.parseDouble(box.getValue().trim());
             return Double.isFinite(val) ? val : 0.0;
-        } catch (NumberFormatException ignored) {
-            return 0.0;
-        }
+        } catch (NumberFormatException ignored) { return 0.0; }
     }
 
     private EditBox focusedBox() { return shown.stream().filter(EditBox::isFocused).findFirst().orElse(null); }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         EditBox focused = focusedBox();
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
         else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) applyChanges();
@@ -563,8 +543,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         return true;
     }
 
-    @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    @Override public boolean charTyped(char codePoint, int modifiers) {
         EditBox focused = focusedBox();
         return focused != null && focused.charTyped(codePoint, modifiers);
     }

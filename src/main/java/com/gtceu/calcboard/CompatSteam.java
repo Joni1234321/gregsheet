@@ -12,29 +12,23 @@ import net.minecraftforge.registries.ForgeRegistries;
 /** Thermal Systeams: boilers that turn dynamo fuel into steam, and the steam dynamo. */
 public class CompatSteam implements CoreMods.Adapter {
 
-    @Override
-    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
+    @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
         return Set.of(CoreMods.EnergySimulation.class, CoreMods.CompoundRecipes.class);
     }
 
-    @Override
-    public String getModId() { return "systeams"; }
+    @Override public String getModId() { return "systeams"; }
 
-    @Override
-    public int getPriority() { return 110; }
+    @Override public int getPriority() { return 110; }
 
-    @Override
-    public boolean isLoaded() { return Compat.anyModLoaded(false, "systeams"); }
+    @Override public boolean isLoaded() { return Compat.anyModLoaded(false, "systeams"); }
 
-    @Override
-    public boolean handlesCategory(ResourceLocation categoryId) {
+    @Override public boolean handlesCategory(ResourceLocation categoryId) {
         if (categoryId == null) return false;
         String ns = categoryId.getNamespace();
         return ns.equals("systeams") || (ns.equals("thermal") && CompatThermal.Augments.isBoilerItem(categoryId));
     }
 
-    @Override
-    public boolean handlesNode(CoreModelNode node) {
+    @Override public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
         ResourceLocation icon = node.getMachineIcon();
         if (icon != null) {
@@ -45,39 +39,31 @@ public class CompatSteam implements CoreMods.Adapter {
         return handlesCategory(node.getRecipeCategoryId());
     }
 
-    @Override
-    public boolean supportsAddons(CoreModelNode node) { return true; }
+    @Override public boolean supportsAddons(CoreModelNode node) { return true; }
 
-    @Override
-    public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
+    @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
         return List.of(CoreCatalogAddon.Category.THERMAL_AUGMENT, CoreCatalogAddon.Category.CUSTOM);
     }
 
-    @Override
-    public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         return CompatThermal.Augments.canInstallThermalAddon(node, addon, this::isAddonCompatible);
     }
 
-    @Override
-    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { CompatThermal.Augments.onThermalAddonInstalled(node, addon); }
+    @Override public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { CompatThermal.Augments.onThermalAddonInstalled(node, addon); }
 
-    @Override
-    public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
+    @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
         CompatThermal.Augments.handleInstallThermalAddon(node, addon, shiftClick);
     }
 
-    @Override
-    public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
+    @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         CompatThermal.Augments.handleUninstallThermalAddon(node, addon, this::onAddonRemoved);
     }
 
-    @Override
-    public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
         CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip);
     }
 
-    @Override
-    public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
+    @Override public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
         ResourceLocation catId = CoreUtil.ModCompat.isEmiLoaded() ? Compat.EmiCategory.of(emiRecipeObj) : null;
         if (catId == null || !handlesCategory(catId)) return false;
         if (CompatThermal.Augments.isDynamoRecipe(backing) || CompatThermal.Augments.isDynamoItem(catId)) {
@@ -87,8 +73,7 @@ public class CompatSteam implements CoreMods.Adapter {
     }
 
     /** Dynamos scale RF/t with augments; boilers make no power. Both run faster with augments and slower with fuel augments. */
-    @Override
-    public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         double scaleFactor = Math.max(1, node.getCombinedParallelMultiplier());
         double powerMult = Math.max(0.01, node.getCombinedEutMultiplier());
         double fuelEnergyMult = Math.max(0.01, node.getCombinedDurationMultiplier());
@@ -98,17 +83,13 @@ public class CompatSteam implements CoreMods.Adapter {
         return new CoreModelTypes.Overclock.OverclockResult(Math.max(1.0, rawDuration), finalEut, batchesPerTick, 0);
     }
 
-    @Override
-    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) { return ""; }
+    @Override public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) { return ""; }
 
-    @Override
-    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) { return CompatThermal.augmentBadge(addon); }
+    @Override public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) { return CompatThermal.augmentBadge(addon); }
 
-    @Override
-    public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
+    @Override public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
 
-    @Override
-    public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
+    @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
 
     private static boolean isDynamoMode(CoreModelNode node) {
         return node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE;
@@ -122,23 +103,18 @@ public class CompatSteam implements CoreMods.Adapter {
         return steamRate;
     }
 
-    @Override
-    public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
+    @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
         if (isDynamoMode(node)) return CompatThermal.rfStats(node);
-        if (node.getEfficiency() < 0.999) {
-            return String.format(Locale.ROOT, "§e♨%.0f%%", node.getEfficiency() * 100.0);
-        }
+        if (node.getEfficiency() < 0.999) { return String.format(Locale.ROOT, "§e♨%.0f%%", node.getEfficiency() * 100.0); }
         double steamRate = steamRate(node);
         if (steamRate <= 0) return "§6♨";
         String rate = steamRate >= 1000.0
-                ? CoreUtil.Numbers.formatCompactNumber(steamRate / 1000.0) + " B/s"
-                : CoreUtil.Numbers.formatCompactNumber(steamRate) + " mB/s";
+                ? CoreUtil.Numbers.formatCompactNumber(steamRate / 1000.0) + " B/s" : CoreUtil.Numbers.formatCompactNumber(steamRate) + " mB/s";
         return "§b♨ +" + rate + " Steam";
     }
 
-    @Override
-    public List<Component> buildEnergyTooltip(CoreModelNode node) {
+    @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
         List<Component> lines = new ArrayList<>();
         if (node == null) return lines;
         if (isDynamoMode(node)) {
@@ -156,13 +132,11 @@ public class CompatSteam implements CoreMods.Adapter {
         return lines;
     }
 
-    @Override
-    public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate);
     }
 
-    @Override
-    public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
         return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate);
     }
 
@@ -354,9 +328,7 @@ public class CompatSteam implements CoreMods.Adapter {
             double energyRF = node.properties.get(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
             if (energyRF > 0) return energyRF;
             double totalSteam = 0.0;
-            for (CoreModelRecipe.Stack out : node.outputs) {
-                if (out.isFluid()) totalSteam += out.amount;
-            }
+            for (CoreModelRecipe.Stack out : node.outputs) { if (out.isFluid()) totalSteam += out.amount; }
             double steamRatio = getSteamRatio(catRef);
             energyRF = steamRatio > 0 ? (totalSteam / steamRatio) : 300000.0;
             node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, energyRF);
@@ -365,9 +337,7 @@ public class CompatSteam implements CoreMods.Adapter {
 
         private static void keepOnlyItemInputs(CoreModelNode node) {
             List<CoreModelRecipe.Stack> fuelInputs = new ArrayList<>();
-            for (CoreModelRecipe.Stack in : node.inputs) {
-                if (!in.isFluid()) fuelInputs.add(in.copy());
-            }
+            for (CoreModelRecipe.Stack in : node.inputs) { if (!in.isFluid()) fuelInputs.add(in.copy()); }
             node.clearInputs();
             fuelInputs.forEach(node::addInput);
         }
@@ -472,8 +442,7 @@ public class CompatSteam implements CoreMods.Adapter {
             if (catId == null) return DEFAULT_SPEED_MULTIPLIER;
             String type = boilerType(catId);
             double fallback = "stirling".equals(type) ? 5.0 : DEFAULT_SPEED_MULTIPLIER;
-            return SPEED_MULTIPLIER_SUPPLIERS.computeIfAbsent(type,
-                    k -> configValue("SPEED_" + k.toUpperCase(Locale.ROOT), fallback)).getAsDouble();
+            return SPEED_MULTIPLIER_SUPPLIERS.computeIfAbsent(type, k -> configValue("SPEED_" + k.toUpperCase(Locale.ROOT), fallback)).getAsDouble();
         }
 
         private static double getWaterToSteamRatio() {

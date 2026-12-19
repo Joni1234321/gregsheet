@@ -41,9 +41,7 @@ public final class CompatGregtechTurbines {
         if (CompatGregtechCombustion.isCombustionFamily(node)) return false;
         if (CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon()) || CoreCatalogMultiblocks.isCoilRecipeCategory(node.getRecipeCategoryId())) return false;
         return CoreCatalogMultiblocks.isTurbineRecipeCategory(node.getRecipeCategoryId())
-                || CoreCatalogMultiblocks.isTurbineMachine(node.getMultiblockWorkstation())
-                || isTurbineMachine(node.getMachineIcon())
-                || hasRotor;
+                || CoreCatalogMultiblocks.isTurbineMachine(node.getMultiblockWorkstation()) || isTurbineMachine(node.getMachineIcon()) || hasRotor;
     }
 
     public static boolean isTurbineMachine(ResourceLocation icon) {
@@ -60,8 +58,7 @@ public final class CompatGregtechTurbines {
         if (!isTurbine(node)) return false;
         ResourceLocation icon = node.getMachineIcon();
         return node.isMultiblock()
-                || (CoreCatalogMultiblocks.isTurbineMachine(icon) && CoreCatalogMultiblocks.isMultiblock(icon))
-                || hasRotorAddon(node);
+                || (CoreCatalogMultiblocks.isTurbineMachine(icon) && CoreCatalogMultiblocks.isMultiblock(icon)) || hasRotorAddon(node);
     }
 
     /** A rotor is fitted, or the node has a non-standard rotor name or power. */
@@ -169,9 +166,7 @@ public final class CompatGregtechTurbines {
         if (r != null) {
             rEff = r.rotorEfficiency > 0 && r.rotorEfficiency != 100 ? r.rotorEfficiency
                     : r.durationMultiplier > 0 ? (int) Math.round(r.durationMultiplier * 100.0) : r.rotorEfficiency;
-        } else {
-            rEff = node.getRotorEfficiency() > 0 ? node.getRotorEfficiency() : 100;
-        }
+        } else { rEff = node.getRotorEfficiency() > 0 ? node.getRotorEfficiency() : 100; }
         return Math.max(100, (int) Math.round((double) (rEff * (100 + getTurbineHolderEfficiencyBonus(node))) / 100.0));
     }
 
@@ -362,9 +357,7 @@ public final class CompatGregtechTurbines {
                     Object param = p[0] == String.class ? matName : ResourceLocation.tryParse(matName.contains(":") ? matName : "gtceu:" + matName);
                     m.setAccessible(true);
                     mat = m.invoke(registry, param);
-                } catch (ReflectiveOperationException | LinkageError ignored) {
-                    continue;
-                }
+                } catch (ReflectiveOperationException | LinkageError ignored) { continue; }
                 RotorStats stats = propertyStats(Reflect.call(mat, "getProperty", rotorKey));
                 if (stats != null) return stats;
             }
@@ -422,9 +415,7 @@ public final class CompatGregtechTurbines {
             Item rotorItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("gtceu:turbine_rotor"));
             Set<Object> materials = new LinkedHashSet<>();
             Iterable<?> all = CoreCatalogMultiblocks.getRegistryIterable(materialRegistry());
-            if (all != null) {
-                for (Object mat : all) if (Reflect.is(MATERIAL_CLS, mat)) materials.add(mat);
-            }
+            if (all != null) { for (Object mat : all) if (Reflect.is(MATERIAL_CLS, mat)) materials.add(mat); }
             String pattern = Component.translatable("item.gtceu.turbine_rotor").getString();
             if (pattern.isEmpty() || pattern.contains("item.")) pattern = "%s Turbine Rotor";
             else if (!pattern.contains("%s")) pattern = "%s " + pattern;

@@ -34,9 +34,7 @@ public class CoreStorage {
             for (String f : collapsed) if (f.equals(old) || f.startsWith(old + "/")) hit.add(f);
             collapsed.removeAll(hit);
             String newPath = event.newPath();
-            if (renamed && newPath != null && !newPath.isEmpty()) {
-                for (String f : hit) collapsed.add(newPath + f.substring(old.length()));
-            }
+            if (renamed && newPath != null && !newPath.isEmpty()) { for (String f : hit) collapsed.add(newPath + f.substring(old.length())); }
         });
     }
 
@@ -185,9 +183,7 @@ public class CoreStorage {
             NbtIo.writeCompressed(rootTag, tempFile);
             try {
                 Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            }
+            } catch (AtomicMoveNotSupportedException e) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
             return true;
         } catch (Exception e) {
             e.printStackTrace();
@@ -202,13 +198,9 @@ public class CoreStorage {
             settings.deserializeNBT(rootTag);
             if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) {
                 CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets"));
-            } else {
-                CoreModelTypes.Presets.INSTANCE.clearAll();
-            }
+            } else { CoreModelTypes.Presets.INSTANCE.clearAll(); }
             for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
-                if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) {
-                    entry.getValue().deserialize(rootTag.getCompound(entry.getKey()));
-                } else {
+                if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) { entry.getValue().deserialize(rootTag.getCompound(entry.getKey())); } else {
                     entry.getValue().onReset();
                 }
             }
@@ -226,11 +218,7 @@ public class CoreStorage {
 
     public File getSaveDirectory() {
         File gameDir;
-        try {
-            gameDir = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile();
-        } catch (Throwable t) {
-            gameDir = new File("build/tmp");
-        }
+        try { gameDir = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile(); } catch (Throwable t) { gameDir = new File("build/tmp"); }
         File dir = new File(gameDir, "gtcalcboard");
         if (!dir.exists()) dir.mkdirs();
         return dir;
@@ -430,11 +418,7 @@ public class CoreStorage {
 
         private static <E extends Enum<E>> E enumOf(CompoundTag t, String key, E current) {
             if (!t.contains(key)) return current;
-            try {
-                return Enum.valueOf(current.getDeclaringClass(), t.getString(key));
-            } catch (Exception e) {
-                return current;
-            }
+            try { return Enum.valueOf(current.getDeclaringClass(), t.getString(key)); } catch (Exception e) { return current; }
         }
     }
 }

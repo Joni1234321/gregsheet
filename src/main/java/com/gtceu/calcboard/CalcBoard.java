@@ -108,9 +108,7 @@ public class CalcBoard {
             ClientWeb.SyncBus.publishCurrentBoard();
             String url = daemon.getUrl();
             mc.tell(() -> {
-                try {
-                    net.minecraft.Util.getPlatform().openUri(java.net.URI.create(url));
-                } catch (Throwable ignored) {}
+                try { net.minecraft.Util.getPlatform().openUri(java.net.URI.create(url)); } catch (Throwable ignored) {}
                 mc.keyboardHandler.setClipboard(url);
                 tell(mc, Component.translatable("gui.gtcalcboard.web.opened", url));
             });
@@ -219,9 +217,7 @@ public class CalcBoard {
         private static void cacheRecipesWhenViewerReady() {
             if (CoreUtil.ModCompat.isEmiLoaded()) {
                 ViewerEmi.Lifecycle.runWhenEmiReady(() -> ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null));
-            } else {
-                ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null);
-            }
+            } else { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null); }
         }
 
         @SubscribeEvent
@@ -293,8 +289,7 @@ public class CalcBoard {
 
             var key = InputConstants.getKey(event.getKeyCode(), event.getScanCode());
             // Shift+A makes or opens the board page of an AE2 pattern.
-            if (Keys.ADD_RECIPE_TO_BOARD.isActiveAndMatches(key)
-                    || (Screen.hasShiftDown() && event.getKeyCode() == GLFW.GLFW_KEY_A)) {
+            if (Keys.ADD_RECIPE_TO_BOARD.isActiveAndMatches(key) || (Screen.hasShiftDown() && event.getKeyCode() == GLFW.GLFW_KEY_A)) {
                 double mouseX = mc.mouseHandler.xpos() * (double) mc.getWindow().getGuiScaledWidth() / (double) Math.max(1, mc.getWindow().getScreenWidth());
                 double mouseY = mc.mouseHandler.ypos() * (double) mc.getWindow().getGuiScaledHeight() / (double) Math.max(1, mc.getWindow().getScreenHeight());
                 if (CompatAe2Gui.PatternTerm.tryHandlePatternShortcut(screen, mouseX, mouseY)) {
@@ -321,29 +316,23 @@ public class CalcBoard {
             Class<?> cls = listener.getClass();
             Optional<Method> canConsume = CAN_CONSUME_INPUT.get(cls);
             if (canConsume.isPresent()) {
-                try {
-                    if (Boolean.TRUE.equals(canConsume.get().invoke(listener))) return true;
-                } catch (Throwable ignored) {}
+                try { if (Boolean.TRUE.equals(canConsume.get().invoke(listener))) return true; } catch (Throwable ignored) {}
             }
             return TYPING_CLASS_NAME.get(cls);
         }
 
         private static final ClassValue<Optional<Method>> CAN_CONSUME_INPUT = new ClassValue<>() {
-            @Override
-            protected Optional<Method> computeValue(Class<?> type) {
+            @Override protected Optional<Method> computeValue(Class<?> type) {
                 try {
                     Method m = type.getMethod("canConsumeInput");
                     m.setAccessible(true);
                     return Optional.of(m);
-                } catch (Throwable ignored) {
-                    return Optional.empty();
-                }
+                } catch (Throwable ignored) { return Optional.empty(); }
             }
         };
 
         private static final ClassValue<Boolean> TYPING_CLASS_NAME = new ClassValue<>() {
-            @Override
-            protected Boolean computeValue(Class<?> type) {
+            @Override protected Boolean computeValue(Class<?> type) {
                 String name = type.getSimpleName().toLowerCase(Locale.ROOT);
                 return name.endsWith("editbox") || name.endsWith("textfield") || name.endsWith("searchbox") || name.endsWith("inputbox")
                         || name.contains("search") || name.contains("filter");
@@ -360,9 +349,7 @@ public class CalcBoard {
                 return;
             }
             if (welcomeMessageDelayTicks > 0 && --welcomeMessageDelayTicks == 0) sendWelcomeChatMessage(mc);
-            while (Keys.OPEN_BOARD.consumeClick()) {
-                if (mc.screen == null) openBoard(null);
-            }
+            while (Keys.OPEN_BOARD.consumeClick()) { if (mc.screen == null) openBoard(null); }
         }
 
         private static void sendWelcomeChatMessage(Minecraft mc) {
@@ -388,13 +375,11 @@ public class CalcBoard {
 
         private LevelRecipes() {}
 
-        @Override
-        public boolean isRecipeBakingComplete() {
+        @Override public boolean isRecipeBakingComplete() {
             return Minecraft.getInstance().level != null && Viewer.getActiveAdapter().isRecipeBakingComplete();
         }
 
-        @Override
-        public void collectClientRecipes(Consumer<ItemStack> collector) {
+        @Override public void collectClientRecipes(Consumer<ItemStack> collector) {
             var level = Minecraft.getInstance().level;
             if (level == null) return;
             RegistryAccess access = level.registryAccess();
@@ -403,32 +388,21 @@ public class CalcBoard {
                     List<ItemStack> outputs = new ArrayList<>();
                     CoreCatalog.Crawler.extractRecipeOutputs(r, outputs);
                     if (outputs.isEmpty()) outputs.add(r.getResultItem(access));
-                    for (ItemStack is : outputs) {
-                        if (is != null && !is.isEmpty()) collector.accept(is);
-                    }
+                    for (ItemStack is : outputs) { if (is != null && !is.isEmpty()) collector.accept(is); }
                 } catch (Throwable ignored) {}
             }
         }
 
-        @Override
-        public ItemStack getRecipeResultItem(Recipe<?> r) {
+        @Override public ItemStack getRecipeResultItem(Recipe<?> r) {
             var level = Minecraft.getInstance().level;
-            try {
-                return r.getResultItem(level != null ? level.registryAccess() : RegistryAccess.EMPTY);
-            } catch (Throwable ignored) {
-                try {
-                    return r.getResultItem(RegistryAccess.EMPTY);
-                } catch (Throwable ignored2) {
-                    return ItemStack.EMPTY;
-                }
+            try { return r.getResultItem(level != null ? level.registryAccess() : RegistryAccess.EMPTY); } catch (Throwable ignored) {
+                try { return r.getResultItem(RegistryAccess.EMPTY); } catch (Throwable ignored2) { return ItemStack.EMPTY; }
             }
         }
 
-        @Override
-        public String getSelectedLanguage() { return Minecraft.getInstance().getLanguageManager().getSelected(); }
+        @Override public String getSelectedLanguage() { return Minecraft.getInstance().getLanguageManager().getSelected(); }
 
-        @Override
-        public RegistryAccess getRegistryAccess() {
+        @Override public RegistryAccess getRegistryAccess() {
             var level = Minecraft.getInstance().level;
             return level != null ? level.registryAccess() : null;
         }
@@ -439,9 +413,7 @@ public class CalcBoard {
             Minecraft mc = Minecraft.getInstance();
             var server = mc.getSingleplayerServer();
             if (server != null) {
-                try {
-                    return boardFile(new File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard"));
-                } catch (Throwable ignored) {}
+                try { return boardFile(new File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard")); } catch (Throwable ignored) {}
             }
             var current = mc.getCurrentServer();
             if (current != null && current.ip != null && !current.ip.isEmpty()) {
@@ -459,27 +431,15 @@ public class CalcBoard {
     /** Key and sound helpers that stay quiet when there is no game window (tests). */
     public static final class Safety {
         public static boolean isShiftDown() {
-            try {
-                return Screen.hasShiftDown();
-            } catch (Throwable ignored) {
-                return false;
-            }
+            try { return Screen.hasShiftDown(); } catch (Throwable ignored) { return false; }
         }
 
         public static boolean isControlDown() {
-            try {
-                return Screen.hasControlDown();
-            } catch (Throwable ignored) {
-                return false;
-            }
+            try { return Screen.hasControlDown(); } catch (Throwable ignored) { return false; }
         }
 
         public static long getWindowHandleSafely() {
-            try {
-                return Minecraft.getInstance().getWindow().getWindow();
-            } catch (Throwable ignored) {
-                return 0L;
-            }
+            try { return Minecraft.getInstance().getWindow().getWindow(); } catch (Throwable ignored) { return 0L; }
         }
 
         public static void playSoundSafely(SoundInstance sound) {

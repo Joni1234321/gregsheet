@@ -76,9 +76,7 @@ public final class CoreSolverLinear {
          * @return Map of NodeId to required machine count, or null if system is inconsistent/singular.
          */
         public static Map<String, Double> solve(CoreModelGraph graph, CoreModelNode anchor, double targetAnchorCount) {
-            if (graph == null || anchor == null || graph.getNodes().isEmpty()) {
-                return null;
-            }
+            if (graph == null || anchor == null || graph.getNodes().isEmpty()) { return null; }
 
             // 1. Collect active non-reroute nodes
             List<CoreModelNode> activeNodes = new ArrayList<>();
@@ -91,9 +89,7 @@ public final class CoreSolverLinear {
             }
 
             int n = activeNodes.size();
-            if (n == 0 || !nodeIndices.containsKey(anchor.id)) {
-                return null;
-            }
+            if (n == 0 || !nodeIndices.containsKey(anchor.id)) { return null; }
 
             int anchorIdx = nodeIndices.get(anchor.id);
 
@@ -169,18 +165,12 @@ public final class CoreSolverLinear {
             // Any unconstrained free variable defaults to at least 1.0 or connected proportion
             for (int j = 0; j < n; j++) {
                 if (!hasRowForVar[j] || Double.isNaN(x[j]) || Double.isInfinite(x[j]) || x[j] < 0.0) {
-                    if (j == anchorIdx) {
-                        x[j] = targetAnchorCount;
-                    } else {
-                        x[j] = Math.max(0.01, activeNodes.get(j).getMachineCount());
-                    }
+                    if (j == anchorIdx) { x[j] = targetAnchorCount; } else { x[j] = Math.max(0.01, activeNodes.get(j).getMachineCount()); }
                 }
             }
 
             Map<String, Double> resultMap = new LinkedHashMap<>();
-            for (int j = 0; j < n; j++) {
-                resultMap.put(activeNodes.get(j).id, x[j]);
-            }
+            for (int j = 0; j < n; j++) { resultMap.put(activeNodes.get(j).id, x[j]); }
 
             return resultMap;
         }
@@ -212,15 +202,11 @@ public final class CoreSolverLinear {
 
                 // Scale pivot row so pivot element is 1.0
                 double pivot = a[r][c];
-                for (int j = c; j <= cols; j++) {
-                    a[r][j] /= pivot;
-                }
+                for (int j = c; j <= cols; j++) { a[r][j] /= pivot; }
 
                 // Eliminate column c in all other rows
                 for (int i = 0; i < rows; i++) {
-                    if (i != r) {
-                        eliminateRow(a, i, r, c, cols);
-                    }
+                    if (i != r) { eliminateRow(a, i, r, c, cols); }
                 }
 
                 r++;
@@ -237,13 +223,9 @@ public final class CoreSolverLinear {
         private static boolean isPortConnected(CoreModelGraph graph, String nodeId, int portIndex, boolean isOutput) {
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 if (isOutput) {
-                    if (edge.fromNodeId().equals(nodeId) && edge.outputIndex() == portIndex) {
-                        return true;
-                    }
+                    if (edge.fromNodeId().equals(nodeId) && edge.outputIndex() == portIndex) { return true; }
                 } else {
-                    if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == portIndex) {
-                        return true;
-                    }
+                    if (edge.toNodeId().equals(nodeId) && edge.inputIndex() == portIndex) { return true; }
                 }
             }
             return false;
@@ -259,18 +241,14 @@ public final class CoreSolverLinear {
 
             List<CoreModelNode> actualProducers = new ArrayList<>();
             List<Integer> actualOutIndices = new ArrayList<>();
-            if (from.isJunction()) {
-                findUpstreamProducers(graph, from.id, actualProducers, actualOutIndices);
-            } else {
+            if (from.isJunction()) { findUpstreamProducers(graph, from.id, actualProducers, actualOutIndices); } else {
                 actualProducers.add(from);
                 actualOutIndices.add(edge.outputIndex());
             }
 
             List<CoreModelNode> actualConsumers = new ArrayList<>();
             List<Integer> actualInIndices = new ArrayList<>();
-            if (to.isJunction()) {
-                findDownstreamConsumers(graph, to.id, actualConsumers, actualInIndices);
-            } else {
+            if (to.isJunction()) { findDownstreamConsumers(graph, to.id, actualConsumers, actualInIndices); } else {
                 actualConsumers.add(to);
                 actualInIndices.add(edge.inputIndex());
             }
@@ -295,9 +273,7 @@ public final class CoreSolverLinear {
                     if (!edge.toNodeId().equals(currId)) continue;
                     CoreModelNode src = graph.findNodeById(edge.fromNodeId());
                     if (src == null) continue;
-                    if (src.isJunction() && visited.add(src.id)) {
-                        queue.add(src.id);
-                    } else if (!src.isJunction()) {
+                    if (src.isJunction() && visited.add(src.id)) { queue.add(src.id); } else if (!src.isJunction()) {
                         producers.add(src);
                         outIndices.add(edge.outputIndex());
                     }
@@ -317,9 +293,7 @@ public final class CoreSolverLinear {
                     if (!edge.fromNodeId().equals(currId)) continue;
                     CoreModelNode dst = graph.findNodeById(edge.toNodeId());
                     if (dst == null) continue;
-                    if (dst.isJunction() && visited.add(dst.id)) {
-                        queue.add(dst.id);
-                    } else if (!dst.isJunction()) {
+                    if (dst.isJunction() && visited.add(dst.id)) { queue.add(dst.id); } else if (!dst.isJunction()) {
                         consumers.add(dst);
                         inIndices.add(edge.inputIndex());
                     }
@@ -351,27 +325,21 @@ public final class CoreSolverLinear {
 
         private static int findLeadingVariableColumn(double[][] matrix, int r, int n) {
             for (int c = 0; c < n; c++) {
-                if (Math.abs(matrix[r][c] - 1.0) < 1e-5 && areAllOtherColumnsZero(matrix, r, n, c)) {
-                    return c;
-                }
+                if (Math.abs(matrix[r][c] - 1.0) < 1e-5 && areAllOtherColumnsZero(matrix, r, n, c)) { return c; }
             }
             return -1;
         }
 
         private static boolean areAllOtherColumnsZero(double[][] matrix, int r, int n, int excludeCol) {
             for (int c2 = 0; c2 < n; c2++) {
-                if (c2 != excludeCol && Math.abs(matrix[r][c2]) > 1e-5) {
-                    return false;
-                }
+                if (c2 != excludeCol && Math.abs(matrix[r][c2]) > 1e-5) { return false; }
             }
             return true;
         }
 
         private static boolean isRowInconsistent(double[][] matrix, int r, int n) {
             for (int c = 0; c < n; c++) {
-                if (Math.abs(matrix[r][c]) > EPSILON) {
-                    return false;
-                }
+                if (Math.abs(matrix[r][c]) > EPSILON) { return false; }
             }
             return Math.abs(matrix[r][n]) > 1e-4;
         }
@@ -379,9 +347,7 @@ public final class CoreSolverLinear {
         private static void eliminateRow(double[][] a, int targetRow, int pivotRow, int col, int cols) {
             double factor = a[targetRow][col];
             if (Math.abs(factor) <= EPSILON) return;
-            for (int j = col; j <= cols; j++) {
-                a[targetRow][j] -= factor * a[pivotRow][j];
-            }
+            for (int j = col; j <= cols; j++) { a[targetRow][j] -= factor * a[pivotRow][j]; }
         }
     }
 
@@ -399,11 +365,7 @@ public final class CoreSolverLinear {
             INFEASIBLE
         }
 
-        public record Solution(
-                ResultStatus status,
-                double[] values,
-                int infeasibleRowIndex
-        ) {
+        public record Solution(ResultStatus status, double[] values, int infeasibleRowIndex) {
             public static Solution solved(double[] values) { return new Solution(ResultStatus.SOLVED, values, -1); }
 
             public static Solution underDetermined(double[] values) { return new Solution(ResultStatus.UNDER_DETERMINED, values, -1); }
@@ -416,9 +378,7 @@ public final class CoreSolverLinear {
         public static Solution solve(double[][] a, double[] b) { return solve(a, b, false); }
 
         public static Solution solve(double[][] a, double[] b, boolean allowSurplus) {
-            if (a == null || b == null || a.length == 0 || b.length == 0 || a.length != b.length) {
-                return Solution.infeasible(-1);
-            }
+            if (a == null || b == null || a.length == 0 || b.length == 0 || a.length != b.length) { return Solution.infeasible(-1); }
 
             int rowCount = a.length;
             int colCount = a[0].length;
@@ -428,15 +388,11 @@ public final class CoreSolverLinear {
             int[] pivotColToRow = new int[colCount];
             Arrays.fill(pivotColToRow, -1);
             int[] rowMapping = new int[rowCount];
-            for (int i = 0; i < rowCount; i++) {
-                rowMapping[i] = i;
-            }
+            for (int i = 0; i < rowCount; i++) { rowMapping[i] = i; }
 
             for (int col = 0; col < colCount && pivotRow < rowCount; col++) {
                 int maxRow = findMaxPivotRow(augmented, pivotRow, rowCount, col);
-                if (Math.abs(augmented[maxRow][col]) < EPSILON) {
-                    continue;
-                }
+                if (Math.abs(augmented[maxRow][col]) < EPSILON) { continue; }
 
                 swapRows(augmented, rowMapping, pivotRow, maxRow);
                 normalizePivotRow(augmented, pivotRow, colCount, col);
@@ -447,20 +403,14 @@ public final class CoreSolverLinear {
             }
 
             int contradictionRow = findFirstContradictoryRow(augmented, rowCount, colCount, allowSurplus);
-            if (contradictionRow >= 0) {
-                return Solution.infeasible(rowMapping[contradictionRow]);
-            }
+            if (contradictionRow >= 0) { return Solution.infeasible(rowMapping[contradictionRow]); }
 
             int negPivotRow = findFirstNegativePivotRow(augmented, pivotColToRow, colCount);
-            if (negPivotRow >= 0) {
-                return Solution.infeasible(rowMapping[negPivotRow]);
-            }
+            if (negPivotRow >= 0) { return Solution.infeasible(rowMapping[negPivotRow]); }
 
             double[] result = extractSolutionValues(augmented, pivotColToRow, colCount);
 
-            if (hasUnboundVariables(pivotColToRow)) {
-                return Solution.underDetermined(result);
-            }
+            if (hasUnboundVariables(pivotColToRow)) { return Solution.underDetermined(result); }
 
             return Solution.solved(result);
         }
@@ -499,9 +449,7 @@ public final class CoreSolverLinear {
 
         private static void normalizePivotRow(double[][] augmented, int pivotRow, int colCount, int col) {
             double pivot = augmented[pivotRow][col];
-            for (int c = col; c <= colCount; c++) {
-                augmented[pivotRow][c] /= pivot;
-            }
+            for (int c = col; c <= colCount; c++) { augmented[pivotRow][c] /= pivot; }
         }
 
         private static void eliminateOtherRows(double[][] augmented, int pivotRow, int rowCount, int colCount, int col) {
@@ -509,26 +457,20 @@ public final class CoreSolverLinear {
                 if (r == pivotRow) continue;
                 double factor = augmented[r][col];
                 if (Math.abs(factor) < EPSILON) continue;
-                for (int c = col; c <= colCount; c++) {
-                    augmented[r][c] -= factor * augmented[pivotRow][c];
-                }
+                for (int c = col; c <= colCount; c++) { augmented[r][c] -= factor * augmented[pivotRow][c]; }
             }
         }
 
         private static int findFirstContradictoryRow(double[][] augmented, int rowCount, int colCount, boolean allowSurplus) {
             for (int r = 0; r < rowCount; r++) {
-                if (isRowZeroCoefficients(augmented[r], colCount) && isContradictoryRhs(augmented[r][colCount], allowSurplus)) {
-                    return r;
-                }
+                if (isRowZeroCoefficients(augmented[r], colCount) && isContradictoryRhs(augmented[r][colCount], allowSurplus)) { return r; }
             }
             return -1;
         }
 
         private static boolean isRowZeroCoefficients(double[] row, int colCount) {
             for (int c = 0; c < colCount; c++) {
-                if (Math.abs(row[c]) > EPSILON) {
-                    return false;
-                }
+                if (Math.abs(row[c]) > EPSILON) { return false; }
             }
             return true;
         }
@@ -541,11 +483,7 @@ public final class CoreSolverLinear {
             double[] result = new double[colCount];
             for (int c = 0; c < colCount; c++) {
                 int r = pivotColToRow[c];
-                if (r >= 0) {
-                    result[c] = Math.max(0.0, augmented[r][colCount]);
-                } else {
-                    result[c] = 0.0;
-                }
+                if (r >= 0) { result[c] = Math.max(0.0, augmented[r][colCount]); } else { result[c] = 0.0; }
             }
             return result;
         }
@@ -553,17 +491,13 @@ public final class CoreSolverLinear {
         private static int findFirstNegativePivotRow(double[][] augmented, int[] pivotColToRow, int colCount) {
             for (int c = 0; c < colCount; c++) {
                 int r = pivotColToRow[c];
-                if (r >= 0 && augmented[r][colCount] < -EPSILON) {
-                    return r;
-                }
+                if (r >= 0 && augmented[r][colCount] < -EPSILON) { return r; }
             }
             return -1;
         }
 
         private static boolean hasUnboundVariables(int[] pivotColToRow) {
-            for (int row : pivotColToRow) {
-                if (row < 0) return true;
-            }
+            for (int row : pivotColToRow) { if (row < 0) return true; }
             return false;
         }
     }
@@ -587,9 +521,7 @@ public final class CoreSolverLinear {
 
             Set<String> orderedNodeIds = new LinkedHashSet<>();
             if (anchor != null) {
-                if (anchor.isMachine() || anchor.isModule()) {
-                    orderedNodeIds.add(anchor.id);
-                }
+                if (anchor.isMachine() || anchor.isModule()) { orderedNodeIds.add(anchor.id); }
                 Set<String> directSuppliers = com.gtceu.calcboard.CoreSolverTopology.getDirectSuppliers(graph, anchor.id);
                 Set<String> down = com.gtceu.calcboard.CoreSolverTopology.findDownstreamNodes(graph, anchor.id, directSuppliers);
                 if (down != null) orderedNodeIds.addAll(down);
@@ -615,33 +547,25 @@ public final class CoreSolverLinear {
 
         private void includeCompoundSiblings(CoreModelGraph graph, Set<String> orderedNodeIds) {
             List<String> snapshot = new ArrayList<>(orderedNodeIds);
-            for (String id : snapshot) {
-                orderedNodeIds.addAll(com.gtceu.calcboard.CoreSolverTopology.collectCompoundGroupIds(graph, id));
-            }
+            for (String id : snapshot) { orderedNodeIds.addAll(com.gtceu.calcboard.CoreSolverTopology.collectCompoundGroupIds(graph, id)); }
         }
 
         private void includeIntersectingSharedPools(CoreModelGraph graph, Set<String> orderedNodeIds) {
             if (graph.getFrames() == null) return;
             for (CoreModelBox frame : graph.getFrames()) {
                 if (!frame.isSharedMachineFrame) continue;
-                if (frameIntersectsNodes(frame, orderedNodeIds)) {
-                    addFrameMachines(graph, frame, orderedNodeIds);
-                }
+                if (frameIntersectsNodes(frame, orderedNodeIds)) { addFrameMachines(graph, frame, orderedNodeIds); }
             }
         }
 
         private boolean frameIntersectsNodes(CoreModelBox frame, Set<String> nodeIds) {
-            for (String id : nodeIds) {
-                if (frame.containsNode(id)) return true;
-            }
+            for (String id : nodeIds) { if (frame.containsNode(id)) return true; }
             return false;
         }
 
         private void addFrameMachines(CoreModelGraph graph, CoreModelBox frame, Set<String> orderedNodeIds) {
             for (CoreModelNode n : graph.getNodes()) {
-                if (frame.containsNode(n.id) && (n.isMachine() || n.isModule())) {
-                    orderedNodeIds.add(n.id);
-                }
+                if (frame.containsNode(n.id) && (n.isMachine() || n.isModule())) { orderedNodeIds.add(n.id); }
             }
         }
 
@@ -657,9 +581,7 @@ public final class CoreSolverLinear {
                 Integer idx = nodeIndexMap.get(entry.getKey());
                 if (idx == null) continue;
                 row[idx] = entry.getValue();
-                if (Math.abs(entry.getValue()) > 1e-9) {
-                    hasNonZero = true;
-                }
+                if (Math.abs(entry.getValue()) > 1e-9) { hasNonZero = true; }
             }
             if (hasNonZero || Math.abs(constant) > 1e-9) {
                 equationsA.add(row);
@@ -712,23 +634,17 @@ public final class CoreSolverLinear {
 
         public double[] buildVectorB() {
             double[] b = new double[equationsB.size()];
-            for (int i = 0; i < equationsB.size(); i++) {
-                b[i] = equationsB.get(i);
-            }
+            for (int i = 0; i < equationsB.size(); i++) { b[i] = equationsB.get(i); }
             return b;
         }
 
         public String getEquationLabel(int index) {
-            if (index >= 0 && index < equationLabels.size()) {
-                return equationLabels.get(index);
-            }
+            if (index >= 0 && index < equationLabels.size()) { return equationLabels.get(index); }
             return "unknown";
         }
 
         public String getNodeId(int index) {
-            if (index >= 0 && index < variableNodeIds.size()) {
-                return variableNodeIds.get(index);
-            }
+            if (index >= 0 && index < variableNodeIds.size()) { return variableNodeIds.get(index); }
             return null;
         }
     }
@@ -740,12 +656,7 @@ public final class CoreSolverLinear {
      */
     public static final class TwoStage {
 
-        public record SolveResult(
-                boolean successful,
-                Map<String, Double> machineCounts,
-                String infeasibleResourceLabel,
-                boolean underDetermined
-        ) {
+        public record SolveResult(boolean successful, Map<String, Double> machineCounts, String infeasibleResourceLabel, boolean underDetermined) {
             public static SolveResult solved(Map<String, Double> counts) { return new SolveResult(true, counts, null, false); }
 
             public static SolveResult underDetermined(Map<String, Double> counts) { return new SolveResult(true, counts, null, true); }
@@ -758,25 +669,17 @@ public final class CoreSolverLinear {
         private TwoStage() {}
 
         public static SolveResult solve(CoreModelGraph graph, CoreModelNode anchor, boolean integerCounts) {
-            if (graph == null || anchor == null || graph.getNodes().isEmpty()) {
-                return SolveResult.infeasible("empty_graph");
-            }
+            if (graph == null || anchor == null || graph.getNodes().isEmpty()) { return SolveResult.infeasible("empty_graph"); }
 
             Equations system = new Equations(graph, anchor);
-            if (system.getVariableCount() == 0) {
-                return SolveResult.infeasible("no_machine_nodes");
-            }
+            if (system.getVariableCount() == 0) { return SolveResult.infeasible("no_machine_nodes"); }
 
             buildConservationEquations(graph, system);
             buildAnchorEquation(graph, anchor, system);
             buildSharedPoolEquations(graph, system);
             buildCompoundGroupEquations(graph, system);
 
-            GaussJordan.Solution solution = GaussJordan.solve(
-                    system.buildMatrixA(),
-                    system.buildVectorB(),
-                    true
-            );
+            GaussJordan.Solution solution = GaussJordan.solve(system.buildMatrixA(), system.buildVectorB(), true);
 
             if (solution.status() == GaussJordan.ResultStatus.INFEASIBLE) {
                 String label = system.getEquationLabel(solution.infeasibleRowIndex());
@@ -786,9 +689,7 @@ public final class CoreSolverLinear {
             Map<String, Double> continuousRates = extractContinuousRates(system, solution.values());
             Map<String, Double> finalCounts = quantizeRates(graph, anchor, continuousRates, integerCounts);
 
-            if (solution.status() == GaussJordan.ResultStatus.UNDER_DETERMINED) {
-                return SolveResult.underDetermined(finalCounts);
-            }
+            if (solution.status() == GaussJordan.ResultStatus.UNDER_DETERMINED) { return SolveResult.underDetermined(finalCounts); }
 
             return SolveResult.solved(finalCounts);
         }
@@ -815,25 +716,17 @@ public final class CoreSolverLinear {
                     coeffs.merge(c.id, -singleRate, Double::sum);
                 }
 
-                for (CoreModelNode reroute : net.reroutes) {
-                    constant += calculateRerouteNetConstant(reroute);
-                }
+                for (CoreModelNode reroute : net.reroutes) { constant += calculateRerouteNetConstant(reroute); }
 
-                if (!coeffs.isEmpty()) {
-                    system.addConservationEquation(net.resourceKey, coeffs, constant);
-                }
+                if (!coeffs.isEmpty()) { system.addConservationEquation(net.resourceKey, coeffs, constant); }
             }
         }
 
         private static double calculateRerouteNetConstant(CoreModelNode reroute) {
             if (reroute == null || !reroute.isJunction()) return 0.0;
             var junction = reroute.asJunction();
-            if (junction.isFixedDrain() && junction.externalDrainRate > 0.0) {
-                return junction.externalDrainRate;
-            }
-            if (junction.isExternalSupply() && junction.getExternalSupplyRate() > 0.0) {
-                return -junction.getExternalSupplyRate();
-            }
+            if (junction.isFixedDrain() && junction.externalDrainRate > 0.0) { return junction.externalDrainRate; }
+            if (junction.isExternalSupply() && junction.getExternalSupplyRate() > 0.0) { return -junction.getExternalSupplyRate(); }
             return 0.0;
         }
 
@@ -850,13 +743,9 @@ public final class CoreSolverLinear {
                 if (!frame.isSharedMachineFrame) continue;
                 List<String> poolNodeIds = new ArrayList<>();
                 for (CoreModelNode n : graph.getNodes()) {
-                    if (frame.containsNode(n.id) && !n.isJunction()) {
-                        poolNodeIds.add(n.id);
-                    }
+                    if (frame.containsNode(n.id) && !n.isJunction()) { poolNodeIds.add(n.id); }
                 }
-                if (!poolNodeIds.isEmpty()) {
-                    system.addSharedPoolCapacityEquation(poolNodeIds, frame.targetPoolCapacity);
-                }
+                if (!poolNodeIds.isEmpty()) { system.addSharedPoolCapacityEquation(poolNodeIds, frame.targetPoolCapacity); }
             }
         }
 
@@ -867,9 +756,7 @@ public final class CoreSolverLinear {
                 if (node == null || !node.isCompoundNode()) continue;
                 String groupId = node.getCompoundGroupId();
                 String repId = groupRepresentativeMap.putIfAbsent(groupId, nodeId);
-                if (repId != null && !repId.equals(nodeId)) {
-                    system.addCompoundSiblingEquation(repId, nodeId);
-                }
+                if (repId != null && !repId.equals(nodeId)) { system.addCompoundSiblingEquation(repId, nodeId); }
             }
         }
 
@@ -878,9 +765,7 @@ public final class CoreSolverLinear {
             if (values == null) return rates;
             for (int i = 0; i < system.getVariableCount(); i++) {
                 String nodeId = system.getNodeId(i);
-                if (nodeId != null && i < values.length) {
-                    rates.put(nodeId, values[i]);
-                }
+                if (nodeId != null && i < values.length) { rates.put(nodeId, values[i]); }
             }
             return rates;
         }
@@ -926,9 +811,7 @@ public final class CoreSolverLinear {
             void union(PortRef p1, PortRef p2) {
                 PortRef r1 = find(p1);
                 PortRef r2 = find(p2);
-                if (!r1.equals(r2)) {
-                    parent.put(r1, r2);
-                }
+                if (!r1.equals(r2)) { parent.put(r1, r2); }
             }
         }
 
@@ -973,13 +856,9 @@ public final class CoreSolverLinear {
         }
 
         private static void registerPortInNet(CoreModelNode node, boolean isOutput, int portIndex, ResourceNet net) {
-            if (node.isJunction()) {
-                net.reroutes.add(node);
-            } else if (isOutput) {
+            if (node.isJunction()) { net.reroutes.add(node); } else if (isOutput) {
                 net.producers.add(new ProducerPort(node.id, portIndex));
-            } else {
-                net.consumers.add(new ConsumerPort(node.id, portIndex));
-            }
+            } else { net.consumers.add(new ConsumerPort(node.id, portIndex)); }
         }
 
         private static String resolveEdgeResourceKey(CoreModelNode src, int outIdx, CoreModelNode dst, int inIdx) {

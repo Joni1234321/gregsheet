@@ -19,9 +19,7 @@ public final class ClientTutorialUi {
     /** Draws text wrapped to a width, at most {@code max} lines. */
     private static void wrapped(Kit k, Component text, int x, int y, int width, int lineH, int max, int color) {
         List<FormattedCharSequence> lines = k.font.split(text, width);
-        for (int i = 0; i < Math.min(max, lines.size()); i++) {
-            k.g.drawString(k.font, lines.get(i), x, y + i * lineH, color, false);
-        }
+        for (int i = 0; i < Math.min(max, lines.size()); i++) { k.g.drawString(k.font, lines.get(i), x, y + i * lineH, color, false); }
     }
 
     /**
@@ -39,8 +37,7 @@ public final class ClientTutorialUi {
             this.maxH = maxH;
         }
 
-        @Override
-        public void renderModal(ClientDialog.ModalContext context) {
+        @Override public void renderModal(ClientDialog.ModalContext context) {
             w = Math.min(maxW, screen.width - 24);
             h = Math.min(maxH, screen.height - 24);
             super.renderModal(context);
@@ -143,14 +140,11 @@ public final class ClientTutorialUi {
 
         public void hide() { visible = false; }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             k.g.fill(0, 0, k.g.guiWidth(), k.g.guiHeight(), 0xAA000000);
             k.box(x, y, w, h, Theme.PANEL, Theme.POWER);
             List<FormattedCharSequence> title = k.font.split(Component.literal("▶ " + text("gui.gtcalcboard.welcome.title")), w - 24);
-            for (int i = 0; i < title.size(); i++) {
-                k.g.drawString(k.font, title.get(i), x + 12, y + 12 + i * 11, Theme.POWER, false);
-            }
+            for (int i = 0; i < title.size(); i++) { k.g.drawString(k.font, title.get(i), x + 12, y + 12 + i * 11, Theme.POWER, false); }
             wrapped(k, Component.literal(text("gui.gtcalcboard.welcome.desc")), x + 12, y + 14 + title.size() * 11, w - 24, 11, 5, Theme.MUTED);
 
             int btnW = (w - 32) / 2, btnY = y + h - 32;
@@ -176,11 +170,9 @@ public final class ClientTutorialUi {
 
         public void openForCreateNewPage() { openForSwitch(-1); }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.exit_dialog.title"));
             wrapped(k, Component.literal(text("gui.gtcalcboard.tutorial.exit_dialog.desc").replace("\\n", "\n")), x + 12, y + 28, w - 24, 11, 4, Theme.MUTED);
             int btnW = (w - 32) / 2, btnY = y + h - 30;
@@ -194,15 +186,12 @@ public final class ClientTutorialUi {
             if (targetPageIndex < 0) {
                 pages.addPage("Page " + (pages.getPages().size() + 1));
                 screen.rebuildWidgets();
-            } else if (targetPageIndex < pages.getOpenPages().size()) {
-                screen.openPage(pages.getOpenPages().get(targetPageIndex).id);
-            }
+            } else if (targetPageIndex < pages.getOpenPages().size()) { screen.openPage(pages.getOpenPages().get(targetPageIndex).id); }
             close();
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_OUT, 1.0F));
         }
 
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
             else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) exitAndSwitch();
             return true;
@@ -215,8 +204,7 @@ public final class ClientTutorialUi {
 
         public void open() { visible = true; }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.launcher.title"));
             k.closeBox(x + w - 18, y + 3, this::close);
 
@@ -290,11 +278,9 @@ public final class ClientTutorialUi {
             scrollOffset = 0;
         }
 
-        @Override
-        public boolean closesOnOutsideClick() { return true; }
+        @Override public boolean closesOnOutsideClick() { return true; }
 
-        @Override
-        protected void draw(Kit k, int x, int y) {
+        @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, "? " + text("gui.gtcalcboard.guide.modal_title"));
             k.closeBox(x + w - 18, y + 3, this::close);
             String tutText = "▶ " + text("gui.gtcalcboard.tutorial_btn");
@@ -330,9 +316,7 @@ public final class ClientTutorialUi {
             // "###" starts a heading, ">" a green tip box, a blank line adds a gap
             for (String rawLine : active.lang("", "_desc").split("\n")) {
                 String line = rawLine.trim();
-                if (line.isEmpty()) {
-                    renderY += 6;
-                } else if (line.startsWith("###")) {
+                if (line.isEmpty()) { renderY += 6; } else if (line.startsWith("###")) {
                     k.text(line.substring(3).trim(), contentX, renderY + 4, Theme.INPUT);
                     renderY += 16;
                 } else if (line.startsWith(">")) {
@@ -354,15 +338,13 @@ public final class ClientTutorialUi {
             k.g.disableScissor();
         }
 
-        @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!ClientDialog.inside(mouseX, mouseY, x() + SIDEBAR_WIDTH + 18, y() + 32, w - SIDEBAR_WIDTH - 28, h - 40)) return false;
             scrollOffset = Math.max(0, Math.min(300, scrollOffset - (int) (delta * 20)));
             return true;
         }
 
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             int count = GuideCategory.values().length;
             switch (keyCode) {
                 case GLFW.GLFW_KEY_ESCAPE -> close();

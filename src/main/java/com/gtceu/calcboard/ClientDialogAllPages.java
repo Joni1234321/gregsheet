@@ -107,9 +107,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         dirty = false;
         included = includedPages();
         List<CoreStoragePages.Page> shown = pages().stream().filter(p -> included.contains(p.id)).toList();
-        if (tab == Tab.TOTALS) {
-            totals = CoreSolverSummary.Global.compute(shown);
-        } else {
+        if (tab == Tab.TOTALS) { totals = CoreSolverSummary.Global.compute(shown); } else {
             parts = CoreCatalogParts.Summary.merge(shown.stream().filter(p -> !p.graph.getNodes().isEmpty())
                     .map(p -> CoreCatalogParts.calculateBOM(p.graph, dualLowerTierEnergyHatches, hatchTierMode)).toList());
         }
@@ -117,8 +115,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     // ---------------------------------------------------------------- drawing
 
-    @Override
-    public void renderModal(ModalContext ctx) {
+    @Override public void renderModal(ModalContext ctx) {
         fitSize(580, 320);
         if (dirty) update();
         boolean covered = contributions.visible;
@@ -126,8 +123,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         if (covered) contributions.render(ctx.graphics(), ctx.screenWidth(), ctx.screenHeight(), ctx.mouseX(), ctx.mouseY());
     }
 
-    @Override
-    protected void draw(Kit k, int x, int y) {
+    @Override protected void draw(Kit k, int x, int y) {
         frame(k, x, y, tr("all_pages.title"));
         k.tab(tr("all_pages.tab_totals"), x + 8, y + 24, 60, 16, tab == Tab.TOTALS, () -> showTab(Tab.TOTALS));
         if (CoreUtil.ModCompat.isBoMSupported()) k.tab(tr("all_pages.tab_parts"), x + 72, y + 24, 60, 16, tab == Tab.PARTS, () -> showTab(Tab.PARTS));
@@ -327,9 +323,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     /** Clicking a row ticks the block off as prepared. */
     private void drawPartsRow(Kit k, BOMItemEntry entry, int x, int y, int w, int amountRight, int stacksX, int usedX) {
         boolean done = prepared.contains(entry.itemId());
-        boolean hov = k.row(x, y, w, ROW_H, false, () -> {
-            if (!prepared.remove(entry.itemId())) prepared.add(entry.itemId());
-        });
+        boolean hov = k.row(x, y, w, ROW_H, false, () -> { if (!prepared.remove(entry.itemId())) prepared.add(entry.itemId()); });
         k.checkbox("", x - 2, y, 16, ROW_H, done, null);
         ItemStack item = entry.resolveItemStack();
         if (!item.isEmpty()) k.g.renderItem(item, x + 17, y + 2);
@@ -399,24 +393,20 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
 
     // ---------------------------------------------------------------- input
 
-    @Override
-    public boolean closesOnOutsideClick() { return true; }
+    @Override public boolean closesOnOutsideClick() { return true; }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         return contributions.visible ? contributions.mouseClicked(mouseX, mouseY, button, parent.width, parent.height) : super.mouseClicked(mouseX, mouseY, button);
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!contributions.visible) return super.mouseScrolled(mouseX, mouseY, delta);
         contributions.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         return true;
     }
 
     /** The key of the open tab closes the pop-up; the other tab's key switches to it. */
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (contributions.visible) return contributions.keyPressed(keyCode, scanCode, modifiers);
         boolean tabKey = (keyCode == GLFW.GLFW_KEY_B || keyCode == GLFW.GLFW_KEY_M) && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0;
         if (!tabKey || kit.focused() != null) return super.keyPressed(keyCode, scanCode, modifiers);

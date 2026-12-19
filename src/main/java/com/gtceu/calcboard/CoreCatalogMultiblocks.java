@@ -58,9 +58,7 @@ public class CoreCatalogMultiblocks {
     private static boolean anyMachine(ResourceLocation icon, List<ResourceLocation> workstations, Predicate<ResourceLocation> test) {
         if (icon != null && test.test(icon)) return true;
         if (workstations == null) return false;
-        for (ResourceLocation ws : workstations) {
-            if (ws != null && test.test(ws)) return true;
-        }
+        for (ResourceLocation ws : workstations) { if (ws != null && test.test(ws)) return true; }
         return false;
     }
 
@@ -185,9 +183,7 @@ public class CoreCatalogMultiblocks {
     /** A multiblock with an energy hatch added runs on EU, not steam. */
     public static boolean isSteamMultiblock(CoreModelNode node) {
         if (!node.isMultiblock()) return false;
-        for (CoreCatalogAddon addon : node.getAddons()) {
-            if (addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) return false;
-        }
+        for (CoreCatalogAddon addon : node.getAddons()) { if (addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) return false; }
         if (node.getMachineIcon() != null) return isSteamMultiblock(node.getMachineIcon());
         return node.getSteamMode().isSteam() || isSteamMultiblock(node.getMultiblockWorkstation());
     }
@@ -216,14 +212,10 @@ public class CoreCatalogMultiblocks {
                 ResourceLocation lcr = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
                 if (CoreMods.getAdapterForMod("gtceu").hasNativePerfectOverclock(lcr)) registerPerfectOverclockMachine(lcr);
                 registerBaselineSteamMultiblocks();
-                try {
-                    CoreCatalogParts.Structures.initialize();
-                } catch (Throwable ignored) {}
+                try { CoreCatalogParts.Structures.initialize(); } catch (Throwable ignored) {}
                 CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockControllers(MULTIBLOCK_RECIPE_CONTROLLERS::add));
                 for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
-                    try {
-                        adapter.scanMultiblocks(rmObj);
-                    } catch (Throwable t) {
+                    try { adapter.scanMultiblocks(rmObj); } catch (Throwable t) {
                         CalcBoard.LOGGER.warn("[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}", adapter.getModId(), t.getMessage());
                     }
                 }
@@ -280,9 +272,7 @@ public class CoreCatalogMultiblocks {
                 && knownOrShapeHas(id, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH", CoreCatalogMultiblocks::registerParallelHatchController);
         if (machineIcon != null) return check.test(machineIcon);
         if (availableWorkstations != null) {
-            for (ResourceLocation ws : availableWorkstations) {
-                if (check.test(ws)) return true;
-            }
+            for (ResourceLocation ws : availableWorkstations) { if (check.test(ws)) return true; }
         }
         return categoryId != null && !isTurbineRecipeCategory(categoryId)
                 && knownOrShapeHas(categoryId, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH", CoreCatalogMultiblocks::registerParallelHatchController);
@@ -499,9 +489,7 @@ public class CoreCatalogMultiblocks {
     private static boolean hasThreadingModifier(Object def) {
         Object modifiers = Reflect.call(def, "getRecipeModifiers");
         if (modifiers instanceof Iterable<?> iterable) {
-            for (Object item : iterable) {
-                if (isThreadingModifier(item)) return true;
-            }
+            for (Object item : iterable) { if (isThreadingModifier(item)) return true; }
             return false;
         }
         if (modifiers instanceof Object[] array) return Arrays.stream(array).anyMatch(CoreCatalogMultiblocks::isThreadingModifier);
@@ -529,9 +517,7 @@ public class CoreCatalogMultiblocks {
         var defStruct = CoreCatalogParts.Structures.getStructure(id);
         if (defStruct == null) return 0;
         int count = 0;
-        for (var part : defStruct.parts()) {
-            if (isHelixPart(part.itemId())) count = Math.max(count, part.amount());
-        }
+        for (var part : defStruct.parts()) { if (isHelixPart(part.itemId())) count = Math.max(count, part.amount()); }
         return count;
     }
 
@@ -546,9 +532,7 @@ public class CoreCatalogMultiblocks {
             if (loc != null && !loc.getPath().equals("air")) return loc;
         }
         if (Reflect.get(rt, "registryName") instanceof ResourceLocation rl) return rl;
-        for (String mName : new String[]{"getRegistryName", "getId"}) {
-            if (Reflect.call(rt, mName) instanceof ResourceLocation rl) return rl;
-        }
+        for (String mName : new String[]{"getRegistryName", "getId"}) { if (Reflect.call(rt, mName) instanceof ResourceLocation rl) return rl; }
         if (Reflect.call(Reflect.getStatic(GT_REGISTRIES_CLS, "RECIPE_TYPES"), "getKey", rt) instanceof ResourceLocation rl) return rl;
         String str = rt.toString();
         return str != null && str.contains(":") ? ResourceLocation.tryParse(str) : null;
@@ -566,9 +550,7 @@ public class CoreCatalogMultiblocks {
         if (obj == target || obj.equals(target)) return true;
         if (obj instanceof Object[] arr) return Arrays.stream(arr).anyMatch(item -> containsModifierObject(item, target));
         if (obj instanceof Iterable<?> it) {
-            for (Object item : it) {
-                if (containsModifierObject(item, target)) return true;
-            }
+            for (Object item : it) { if (containsModifierObject(item, target)) return true; }
             return false;
         }
         for (Class<?> cls = obj.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
