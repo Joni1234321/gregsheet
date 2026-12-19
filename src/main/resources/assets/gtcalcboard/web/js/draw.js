@@ -353,7 +353,8 @@ function wireGeometry(c) {
         toDirX = node.isFlipped ? 1 : -1;
     }
 
-    const dx = Math.max(40, Math.abs(p2.x - p1.x) * 0.5);
+    // Straight Wires (board setting): bend points on the ends make the curve a straight line.
+    const dx = boardData.straightWires ? 0 : Math.max(40, Math.abs(p2.x - p1.x) * 0.5);
     return { p1, cp1: { x: p1.x + fromDirX * dx, y: p1.y }, cp2: { x: p2.x + toDirX * dx, y: p2.y }, p2 };
 }
 

@@ -1017,7 +1017,15 @@ public final class ClientRender {
                     : Math.min(65.0f, Math.max(30.0f, 20.0f + (float) Math.sqrt(-proj) * 2.2f));
         }
 
+        /** With Straight Wires on, the control points sit on the ends, which makes the curve a straight line. */
         public static void computeControlPoints(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float[] out4) {
+            if (CoreStorage.getInstance().isStraightWires()) {
+                out4[0] = x1;
+                out4[1] = y1;
+                out4[2] = x2;
+                out4[3] = y2;
+                return;
+            }
             out4[0] = x1 + controlOffset((x2 - x1) * dir1X) * dir1X;
             out4[1] = y1;
             out4[2] = x2 + controlOffset((x1 - x2) * dir2X) * dir2X;

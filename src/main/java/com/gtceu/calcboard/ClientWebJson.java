@@ -23,6 +23,7 @@ public final class ClientWebJson {
         root.addProperty("pageId", pageId != null ? pageId : "default");
         root.addProperty("pageTitle", pageTitle != null ? pageTitle : "Untitled Page");
         root.addProperty("timestamp", System.currentTimeMillis());
+        root.addProperty("straightWires", CoreStorage.getInstance().isStraightWires());
 
         JsonObject viewport = new JsonObject();
         viewport.addProperty("panX", panX);

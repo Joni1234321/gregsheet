@@ -127,6 +127,9 @@ public class CoreStorage {
         return next;
     }
 
+    public boolean isStraightWires() { return settings.straightWires; }
+    public void setStraightWires(boolean straight) { settings.straightWires = straight; }
+
     public boolean isGridSnapEnabled() { return settings.gridSnapEnabled; }
     public void setGridSnapEnabled(boolean enabled) { settings.gridSnapEnabled = enabled; }
     public int getGridSnapSize() { return settings.gridSnapSize; }
@@ -349,6 +352,7 @@ public class CoreStorage {
         int maxHarmonizeScale = 16;
         double harmonizeSurplusTolerance = 0.02;
         boolean gridSnapEnabled = false;
+        boolean straightWires = false;
         int gridSnapSize = 16;
         boolean showDebugInfo = false;
         boolean autoRatioFractionalDefault = false;
@@ -383,6 +387,7 @@ public class CoreStorage {
             tag.putInt("maxHarmonizeScale", maxHarmonizeScale);
             tag.putDouble("harmonizeSurplusTolerance", harmonizeSurplusTolerance);
             tag.putBoolean("gridSnapEnabled", gridSnapEnabled);
+            tag.putBoolean("straightWires", straightWires);
             tag.putInt("gridSnapSize", gridSnapSize);
             tag.putBoolean("showDebugInfo", showDebugInfo);
             tag.putBoolean("autoRatioFractionalDefault", autoRatioFractionalDefault);
@@ -419,6 +424,7 @@ public class CoreStorage {
             if (t.contains("maxHarmonizeScale")) maxHarmonizeScale = t.getInt("maxHarmonizeScale");
             if (t.contains("harmonizeSurplusTolerance")) harmonizeSurplusTolerance = t.getDouble("harmonizeSurplusTolerance");
             gridSnapEnabled = bool(t, "gridSnapEnabled", gridSnapEnabled);
+            straightWires = bool(t, "straightWires", straightWires);
             if (t.contains("gridSnapSize")) gridSnapSize = t.getInt("gridSnapSize");
             showDebugInfo = bool(t, "showDebugInfo", showDebugInfo);
             autoRatioFractionalDefault = bool(t, "autoRatioFractionalDefault", autoRatioFractionalDefault);
