@@ -38,9 +38,9 @@ public class ToolbarWidget {
         NONE, OPTIMIZE, VIEW, IO, HELP
     }
 
-    public record DropdownItem(String label, String shortcut, Runnable action, boolean keepOpen) {
-        public DropdownItem(String label, String shortcut, Runnable action) {
-            this(label, shortcut, action, false);
+    public record DropdownItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen) {
+        public DropdownItem(String label, String shortcut, String tooltipKey, Runnable action) {
+            this(label, shortcut, tooltipKey, action, false);
         }
     }
 
@@ -50,7 +50,6 @@ public class ToolbarWidget {
     private int dropdownW = 160;
     private final List<DropdownItem> currentDropdownItems = new ArrayList<>();
 
-    private int settingsBtnX, settingsBtnW = 18;
     private int pageBtnX, pageBtnW;
     private int searchBtnX, searchBtnW;
     private int optimizeBtnX, optimizeBtnW;
@@ -105,7 +104,6 @@ public class ToolbarWidget {
     private void renderLeftHeaderGroup(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         int curX = tbX + 2;
 
-        curX = renderSettingsButton(graphics, font, curX, mouseX, mouseY);
         curX = renderPageTitleButton(graphics, font, curX, mouseX, mouseY);
         curX = renderSeparator(graphics, curX);
         curX = renderSearchButton(graphics, font, curX, mouseX, mouseY);
@@ -113,18 +111,6 @@ public class ToolbarWidget {
         curX = renderViewButton(graphics, font, curX, mouseX, mouseY);
         curX = renderIoButton(graphics, font, curX, mouseX, mouseY);
         renderGuideButton(graphics, font, curX, mouseX, mouseY);
-    }
-
-    private int renderSettingsButton(GuiGraphics graphics, Font font, int x, int mouseX, int mouseY) {
-        this.settingsBtnX = x;
-        this.settingsBtnW = 18;
-        boolean hovered = isHovered(mouseX, mouseY, settingsBtnX, settingsBtnW);
-
-        graphics.fill(settingsBtnX, tbY + 1, settingsBtnX + settingsBtnW, tbY + tbH - 1, hovered ? 0xFF334155 : 0xFF1E293B);
-        graphics.renderOutline(settingsBtnX, tbY + 1, settingsBtnW, tbH - 2, hovered ? 0xFFF59E0B : 0xFF334155);
-        graphics.drawCenteredString(font, "⚙", settingsBtnX + settingsBtnW / 2, tbY + 5, 0xFFF59E0B);
-
-        return settingsBtnX + settingsBtnW + 4;
     }
 
     private BoardPage getActivePage() {
@@ -251,7 +237,7 @@ public class ToolbarWidget {
 
         buildCurrentDropdownItems();
         int popupH = currentDropdownItems.size() * 18 + 4;
-        int px = Math.min(dropdownX, screen.getScreenWidth() - dropdownW - 8);
+        int px = getDropdownX();
         int py = tbY + tbH + 2;
 
         graphics.pose().pushPose();
@@ -305,19 +291,19 @@ public class ToolbarWidget {
     }
 
     private void populateOptimizeDropdown() {
-        currentDropdownItems.add(new DropdownItem("↔ " + Component.translatable("gui.gtcalcboard.auto_connect").getString(), "Shift+C", this::performAutoConnect));
-        currentDropdownItems.add(new DropdownItem("⚖ " + Component.translatable("gui.gtcalcboard.auto_ratio").getString(), "Alt+R", () -> performAutoRatio(false, false)));
-        currentDropdownItems.add(new DropdownItem("⚡ " + Component.translatable("gui.gtcalcboard.auto_ratio_fractional").getString(), "Shift+Alt+R", () -> performAutoRatio(false, true)));
-        currentDropdownItems.add(new DropdownItem("▲ " + Component.translatable("gui.gtcalcboard.max_flow").getString(), null, this::performMaxThroughputOptimization));
-        currentDropdownItems.add(new DropdownItem("⏱ " + Component.translatable("gui.gtcalcboard.dialog.batch_run.title").getString(), null, () -> screen.openBatchRunCalculator(null, true)));
+        currentDropdownItems.add(new DropdownItem("↔ " + Component.translatable("gui.gtcalcboard.auto_connect").getString(), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this::performAutoConnect));
+        currentDropdownItems.add(new DropdownItem("⚖ " + Component.translatable("gui.gtcalcboard.auto_ratio").getString(), "Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio", this::performDefaultAutoRatio));
+        currentDropdownItems.add(new DropdownItem("⚡ " + Component.translatable("gui.gtcalcboard.auto_ratio_fractional").getString(), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> performAutoRatio(false, true)));
+        currentDropdownItems.add(new DropdownItem("▲ " + Component.translatable("gui.gtcalcboard.max_flow").getString(), null, "gui.gtcalcboard.tooltip.btn_max_flow", this::performMaxThroughputOptimization));
+        currentDropdownItems.add(new DropdownItem("⏱ " + Component.translatable("gui.gtcalcboard.dialog.batch_run.title").getString(), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.openBatchRunCalculator(null, true)));
     }
 
     private void populateViewDropdown() {
-        currentDropdownItems.add(new DropdownItem("⌖ " + Component.translatable("gui.gtcalcboard.fit_view").getString(), "Home", screen::fitToView));
+        currentDropdownItems.add(new DropdownItem("⌖ " + Component.translatable("gui.gtcalcboard.fit_view").getString(), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen::fitToView));
 
         var timeUnit = FormatUtil.getActiveTimeUnit();
         String timeLabel = "⏱ " + Component.translatable("gui.gtcalcboard.toolbar.time_unit").getString() + ": " + timeUnit.getSuffix();
-        currentDropdownItems.add(new DropdownItem(timeLabel, null, () -> {
+        currentDropdownItems.add(new DropdownItem(timeLabel, null, "gui.gtcalcboard.tooltip.btn_time_unit", () -> {
             var next = timeUnit.next();
             FormatUtil.setActiveTimeUnit(next);
             BoardManager.getInstance().setTimeUnit(next);
@@ -327,7 +313,7 @@ public class ToolbarWidget {
 
         var fluidMode = FormatUtil.getActiveFluidUnitMode();
         String fluidLabel = "~ " + Component.translatable("gui.gtcalcboard.toolbar.fluid_unit").getString() + ": " + fluidMode.getLabel();
-        currentDropdownItems.add(new DropdownItem(fluidLabel, null, () -> {
+        currentDropdownItems.add(new DropdownItem(fluidLabel, null, "gui.gtcalcboard.tooltip.btn_fluid_unit", () -> {
             var next = fluidMode.next();
             FormatUtil.setActiveFluidUnitMode(next);
             BoardManager.getInstance().setFluidUnitMode(next);
@@ -337,14 +323,14 @@ public class ToolbarWidget {
 
         String snapStatus = BoardManager.getInstance().isGridSnapEnabled() ? "ON" : "OFF";
         String snapLabel = "▦ " + Component.translatable("gui.gtcalcboard.toolbar.grid_snap").getString() + ": " + snapStatus;
-        currentDropdownItems.add(new DropdownItem(snapLabel, null, () -> {
+        currentDropdownItems.add(new DropdownItem(snapLabel, null, "gui.gtcalcboard.tooltip.btn_grid_snap", () -> {
             BoardManager.getInstance().setGridSnapEnabled(!BoardManager.getInstance().isGridSnapEnabled());
             BoardManager.getInstance().saveForCurrentContext();
         }, true));
 
         String slimStatus = BoardManager.getInstance().isSlimCardMode() ? "ON" : "OFF";
         String slimLabel = "□ " + Component.translatable("gui.gtcalcboard.toolbar.slim_card_mode").getString() + ": " + slimStatus;
-        currentDropdownItems.add(new DropdownItem(slimLabel, null, () -> {
+        currentDropdownItems.add(new DropdownItem(slimLabel, null, "gui.gtcalcboard.tooltip.btn_slim_cards", () -> {
             BoardManager.getInstance().setSlimCardMode(!BoardManager.getInstance().isSlimCardMode());
             BoardManager.getInstance().saveForCurrentContext();
             screen.rebuildBoardWidgets();
@@ -353,15 +339,15 @@ public class ToolbarWidget {
     }
 
     private void populateIoDropdown() {
-        currentDropdownItems.add(new DropdownItem(Component.translatable("gui.gtcalcboard.png.copy").getString(), null, screen::copyFlowAsPng));
-        currentDropdownItems.add(new DropdownItem("» " + Component.translatable("gui.gtcalcboard.export").getString(), "Ctrl+C", this::copyBlueprintToClipboard));
-        currentDropdownItems.add(new DropdownItem("« " + Component.translatable("gui.gtcalcboard.import").getString(), "Ctrl+V", this::importBlueprintFromClipboard));
-        currentDropdownItems.add(new DropdownItem("🌐 " + Component.translatable("gui.gtcalcboard.web.open").getString(), null, screen::openWebDashboard));
+        currentDropdownItems.add(new DropdownItem(Component.translatable("gui.gtcalcboard.png.copy").getString(), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng));
+        currentDropdownItems.add(new DropdownItem("» " + Component.translatable("gui.gtcalcboard.export").getString(), "Ctrl+C", "gui.gtcalcboard.tooltip.btn_export", this::copyBlueprintToClipboard));
+        currentDropdownItems.add(new DropdownItem("« " + Component.translatable("gui.gtcalcboard.import").getString(), "Ctrl+V", "gui.gtcalcboard.tooltip.btn_import", this::importBlueprintFromClipboard));
+        currentDropdownItems.add(new DropdownItem("🌐 " + Component.translatable("gui.gtcalcboard.web.open").getString(), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard));
 
         if (ModCompatHelper.isAe2Loaded()) {
             BoardPage activePage = getActivePage();
             String ae2Label = "⚡ " + Component.translatable("gui.gtcalcboard.ae2.btn_bind").getString();
-            currentDropdownItems.add(new DropdownItem(ae2Label, null, () -> {
+            currentDropdownItems.add(new DropdownItem(ae2Label, null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> {
                 if (screen.getPatternBindingDialog() != null) {
                     screen.getPatternBindingDialog().open(activePage);
                 }
@@ -371,7 +357,7 @@ public class ToolbarWidget {
         var state = com.gtceu.calcboard.client.team.ClientWorkspaceState.getInstance();
         if (state.isCollaborationEnabled()) {
             String teamLabel = "👥 " + Component.translatable("gui.gtcalcboard.btn_export_to_team").getString();
-            currentDropdownItems.add(new DropdownItem(teamLabel, null, () -> {
+            currentDropdownItems.add(new DropdownItem(teamLabel, null, "gui.gtcalcboard.tooltip.btn_export_to_team", () -> {
                 if (screen.getExportToTeamDialog() != null) {
                     screen.getExportToTeamDialog().open();
                 }
@@ -380,27 +366,62 @@ public class ToolbarWidget {
     }
 
     private void populateHelpDropdown() {
-        currentDropdownItems.add(new DropdownItem("📖 " + Component.translatable("gui.gtcalcboard.guide.modal_title").getString(), null, () -> {
+        currentDropdownItems.add(new DropdownItem("📖 " + Component.translatable("gui.gtcalcboard.guide.modal_title").getString(), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {
             if (screen.getGuideDialog() != null) {
                 screen.getGuideDialog().open();
             }
         }));
-        currentDropdownItems.add(new DropdownItem("▶ " + Component.translatable("gui.gtcalcboard.tutorial_btn").getString(), null, () -> {
+        currentDropdownItems.add(new DropdownItem("▶ " + Component.translatable("gui.gtcalcboard.tutorial_btn").getString(), null, "gui.gtcalcboard.tooltip.btn_tutorial", () -> {
             screen.openTutorialLauncher();
         }));
-        currentDropdownItems.add(new DropdownItem("⌨ " + Component.translatable("gui.gtcalcboard.activity_bar.help").getString(), "H", () -> {
+        currentDropdownItems.add(new DropdownItem("⌨ " + Component.translatable("gui.gtcalcboard.activity_bar.help").getString(), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", () -> {
             if (screen.getHotkeyHudWidget() != null) {
                 screen.getHotkeyHudWidget().toggle();
             }
         }));
-        currentDropdownItems.add(new DropdownItem("🐛 " + Component.translatable("gui.gtcalcboard.community.github_issues").getString(), null, () -> {
+        currentDropdownItems.add(new DropdownItem("🐛 " + Component.translatable("gui.gtcalcboard.community.github_issues").getString(), null, "gui.gtcalcboard.tooltip.btn_report_bug", () -> {
             Screen parentScreen = screen instanceof Screen s ? s : null;
             ConfirmLinkHelper.openExternalLink(parentScreen, GregTechCalcBoard.GITHUB_ISSUES_URL);
         }));
-        currentDropdownItems.add(new DropdownItem("💬 " + Component.translatable("gui.gtcalcboard.community.discord").getString(), null, () -> {
+        currentDropdownItems.add(new DropdownItem("💬 " + Component.translatable("gui.gtcalcboard.community.discord").getString(), null, "gui.gtcalcboard.tooltip.btn_discord", () -> {
             Screen parentScreen = screen instanceof Screen s ? s : null;
             ConfirmLinkHelper.openExternalLink(parentScreen, GregTechCalcBoard.DISCORD_INVITE_URL);
         }));
+    }
+
+    public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+        if (activeDropdown != DropdownMenu.NONE) {
+            renderDropdownTooltip(graphics, font, mouseX, mouseY);
+            return;
+        }
+        String key = getHoveredButtonTooltipKey(mouseX, mouseY);
+        if (key != null) {
+            BoardTooltipRenderer.renderTooltip(graphics, font, Component.translatable(key), mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
+        }
+    }
+
+    private void renderDropdownTooltip(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+        int px = getDropdownX();
+        int rowsY = tbY + tbH + 4;
+        if (mouseX < px || mouseX > px + dropdownW || mouseY < rowsY) return;
+        int idx = (mouseY - rowsY) / 18;
+        if (idx >= currentDropdownItems.size()) return;
+        // Beside the menu rather than at the cursor, so it does not cover the other items.
+        Component tooltip = Component.translatable(currentDropdownItems.get(idx).tooltipKey());
+        BoardTooltipRenderer.renderTooltip(graphics, font, tooltip, px + dropdownW - 6, rowsY + idx * 18 + 17, screen.getScreenWidth(), screen.getScreenHeight());
+    }
+
+    private String getHoveredButtonTooltipKey(int mouseX, int mouseY) {
+        if (isHovered(mouseX, mouseY, pageBtnX, pageBtnW)) return "gui.gtcalcboard.tooltip.btn_switch_page";
+        if (isHovered(mouseX, mouseY, searchBtnX, searchBtnW)) return "gui.gtcalcboard.tooltip.btn_search_recipes";
+        if (isHovered(mouseX, mouseY, undoBtnX, undoBtnW)) return "gui.gtcalcboard.tooltip.btn_undo";
+        if (isHovered(mouseX, mouseY, redoBtnX, redoBtnW)) return "gui.gtcalcboard.tooltip.btn_redo";
+        if (isHovered(mouseX, mouseY, closeBtnX, closeBtnW)) return "gui.gtcalcboard.tooltip.btn_close";
+        return null;
+    }
+
+    private int getDropdownX() {
+        return Math.min(dropdownX, screen.getScreenWidth() - dropdownW - 8);
     }
 
     private boolean isHovered(double mouseX, double mouseY, int x, int width) {
@@ -431,7 +452,7 @@ public class ToolbarWidget {
         }
 
         int popupH = currentDropdownItems.size() * 18 + 4;
-        int px = Math.min(dropdownX, screen.getScreenWidth() - dropdownW - 8);
+        int px = getDropdownX();
         int py = tbY + tbH + 2;
 
         if (mouseX < px || mouseX > px + dropdownW || mouseY < py || mouseY > py + popupH) {
@@ -459,11 +480,6 @@ public class ToolbarWidget {
     }
 
     private boolean handleLeftGroupClick(double mouseX, double mouseY) {
-        if (isHovered(mouseX, mouseY, settingsBtnX, settingsBtnW)) {
-            playClickSound();
-            screen.openSettingsDialog();
-            return true;
-        }
         if (isHovered(mouseX, mouseY, pageBtnX, pageBtnW)) {
             playClickSound();
             screen.openQuickPageSwitcher();
@@ -542,7 +558,7 @@ public class ToolbarWidget {
             int curBtnW = getActiveDropdownButtonW();
             boolean overBtn = mouseX >= curBtnX - 2 && mouseX <= curBtnX + curBtnW + 2 && mouseY >= tbY - 2 && mouseY <= tbY + tbH + 3;
 
-            int px = Math.min(dropdownX, screen.getScreenWidth() - dropdownW - 8);
+            int px = getDropdownX();
             int py = tbY + tbH + 2;
             int popupH = currentDropdownItems.size() * 18 + 4;
             boolean overPopup = mouseX >= px - 4 && mouseX <= px + dropdownW + 4 && mouseY >= py - 4 && mouseY <= py + popupH + 4;
@@ -630,6 +646,10 @@ public class ToolbarWidget {
 
     public static List<FlowGraph.ConnectionEdge> autoConnect(FlowGraph graph, List<com.gtceu.calcboard.api.history.BoardCommand> subCommands, Set<ResourceLocation> allowedItemIds, Set<String> targetNodeIds) {
         return ToolbarActionHandler.autoConnect(graph, subCommands, allowedItemIds, targetNodeIds);
+    }
+
+    public void performDefaultAutoRatio() {
+        actionHandler.performDefaultAutoRatio();
     }
 
     public void performAutoRatio() {

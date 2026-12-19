@@ -105,10 +105,11 @@ public class NodeCardRenderer {
 
         renderMachineIcon(graphics, node, x, y);
         renderCardTitle(widget, graphics, font, x, y, cardW, titleX, headerBtnMargin, textCache);
-        renderHeaderButtons(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
+        boolean showSmallButtons = isCardHovered && !ExportRenderScope.isActive();
+        renderHeaderButtons(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY, showSmallButtons);
 
         int ctrlY = y + NodeWidget.HEADER_HEIGHT + 6;
-        renderCountControls(widget, graphics, font, x, ctrlY, isCardHovered, mouseX, mouseY, activeMouseX, activeMouseY, isOperational);
+        renderCountControls(widget, graphics, font, x, ctrlY, isCardHovered, mouseX, mouseY, activeMouseX, activeMouseY, isOperational, showSmallButtons);
 
         if (node.isModule()) {
             renderModuleBadge(graphics, font, node, x, cardW, ctrlY);
@@ -237,11 +238,19 @@ public class NodeCardRenderer {
         }
     }
 
-    private static void renderHeaderButtons(NodeWidget widget, GuiGraphics graphics, Font font, RecipeNode node, int x, int y, int cardW, int activeMouseX, int activeMouseY) {
-        renderExpandOrSwitchButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
-        renderFlipButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
-        renderTargetButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
-        renderCloseButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
+    /** Buttons appear while the card is hovered. The balance marker and tutorial highlights always show. */
+    private static void renderHeaderButtons(NodeWidget widget, GuiGraphics graphics, Font font, RecipeNode node, int x, int y, int cardW, int activeMouseX, int activeMouseY, boolean showAll) {
+        boolean inTutorial = !ExportRenderScope.isActive() && TutorialManager.getInstance().isActive();
+        if (showAll) {
+            renderExpandOrSwitchButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
+            renderFlipButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
+        }
+        if (showAll || node.isBaseNode() || (inTutorial && TutorialManager.getInstance().isNodeBaseTargetButtonGlowing(node.getId()))) {
+            renderTargetButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
+        }
+        if (showAll || (inTutorial && TutorialManager.getInstance().isNodeCloseButtonGlowing(node.getId()))) {
+            renderCloseButton(widget, graphics, font, node, x, y, cardW, activeMouseX, activeMouseY);
+        }
     }
 
     private static void renderExpandOrSwitchButton(NodeWidget widget, GuiGraphics graphics, Font font, RecipeNode node, int x, int y, int cardW, int activeMouseX, int activeMouseY) {
@@ -303,7 +312,7 @@ public class NodeCardRenderer {
         graphics.drawString(font, "x", closeX + 5, closeY + 3, 0xFFFFFFFF, false);
     }
 
-    private static void renderCountControls(NodeWidget widget, GuiGraphics graphics, Font font, int x, int ctrlY, boolean isCardHovered, int mouseX, int mouseY, int activeMouseX, int activeMouseY, boolean isOperational) {
+    private static void renderCountControls(NodeWidget widget, GuiGraphics graphics, Font font, int x, int ctrlY, boolean isCardHovered, int mouseX, int mouseY, int activeMouseX, int activeMouseY, boolean isOperational, boolean showScaleButtons) {
         NodeCountEditor countEditor = widget.getCountEditor();
         String countText = countEditor.getDisplayText();
 
@@ -320,8 +329,10 @@ public class NodeCardRenderer {
 
         int afterCountX = countBoxX + countBoxW + 2;
         drawBtn(graphics, font, "+", 7, afterCountX, ctrlY, 14, 14, activeMouseX, activeMouseY, countBtnCol, !isOperational, false);
-        drawBtn(graphics, font, "/2", 10, afterCountX + 16, ctrlY, 16, 14, activeMouseX, activeMouseY, countBtnCol, !isOperational, false);
-        drawBtn(graphics, font, "x2", 11, afterCountX + 34, ctrlY, 16, 14, activeMouseX, activeMouseY, countBtnCol, !isOperational, false);
+        if (showScaleButtons) {
+            drawBtn(graphics, font, "/2", 10, afterCountX + 16, ctrlY, 16, 14, activeMouseX, activeMouseY, countBtnCol, !isOperational, false);
+            drawBtn(graphics, font, "x2", 11, afterCountX + 34, ctrlY, 16, 14, activeMouseX, activeMouseY, countBtnCol, !isOperational, false);
+        }
 
         var bounds = widget.getLayoutBounds();
         if (bounds != null && !bounds.getCircuitIconBounds().isEmpty()) {

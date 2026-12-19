@@ -15,7 +15,8 @@ A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credi
 
 ## Good to know
 - Live updates swap code only. Button text (lang files) needs a restart. With the game's normal Java, so do new methods or fields; that limit goes away if CurseForge runs the game with the JDK in `.tools` and `-XX:+AllowEnhancedClassRedefinition`.
-- Live updates have been tested on a stand-in program, not yet on the real game.
+- Live updates work on the real game (checked 2026-12-19 with code changes inside existing methods).
+- The user's Windows writes decimals with a comma. Use `Locale.ROOT` when formatting numbers that get trimmed or read back.
 - Do not use the Gradle daemon in the scripts. It keeps the output open and the script never finishes.
 - `.tools` (JDK) and `libs` (mod jars copied from the Star Technology modpack, needed to compile) are git-ignored. A fresh clone needs both again.
 - `StructuralCoilProtectionTest` fails when the whole suite runs but passes alone. The author's original code does the same.
@@ -26,4 +27,8 @@ A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credi
 - Undoing a shared machine frame restores machine positions (`FrameLayoutSnapshot`, `RestoreLayoutOnUndoCommand`). The panel restacks machines while drawing, so the old layout has to be captured first.
 - Inputs and outputs can be added to a module after grouping (`ModuleBoundaryPins`). Parent wires follow their pin when ports move.
 - Right-clicking a slot opens a menu instead of hiding the slot.
-- Plainer English button names, and no Copy button on the selection bar.
+- Plainer English button names, and no Copy button on the selection bar. Words used on screen: Balance (auto ratio), Box (frame), Slot (port), Details (inspector), All-Page Totals (global balance), parts list (BOM).
+- Alt+R and the Balance menu items follow the Default Ratio Mode setting (`performDefaultAutoRatio`). The no-argument `performAutoRatio` reads held keys, so Alt would force the exact mode.
+- Clicking a machine only selects it. The Details panel opens from the right-click menu, follows the selection while open, and still opens on click with Slim Cards.
+- Small card buttons show only while the card is hovered.
+- Settings, hotkeys, author links and the page list each have one button. Max Flow, Web Dashboard, AE2 Link and the author's links were kept: the user has not decided yet whether to hide them.

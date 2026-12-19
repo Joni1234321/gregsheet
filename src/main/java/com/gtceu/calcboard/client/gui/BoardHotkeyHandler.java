@@ -45,10 +45,6 @@ public final class BoardHotkeyHandler {
                 screen.getToolbarWidget().closeDropdown();
                 return true;
             }
-            if (screen.getLeftActivityBar() != null && screen.getLeftActivityBar().isCommunityPopupOpen()) {
-                screen.getLeftActivityBar().closeCommunityPopup();
-                return true;
-            }
             if (screen.getCanvasHandler() != null && screen.getCanvasHandler().isDraggingWire()) {
                 screen.getCanvasHandler().cancelWireDrag();
                 return true;
@@ -380,7 +376,7 @@ public final class BoardHotkeyHandler {
             if (isShift) {
                 screen.getToolbarWidget().performAutoRatio(false, true);
             } else {
-                screen.getToolbarWidget().performAutoRatio(false, false);
+                screen.getToolbarWidget().performDefaultAutoRatio();
             }
             return true;
         }

@@ -296,11 +296,11 @@ public class CanvasFrameInteractionHandler {
         if (subCmds.isEmpty()) return;
 
         String modeTag = switch (mode) {
-            case FRACTIONAL -> " (Fractional)";
-            case HARMONIZED -> " (Harmonized)";
+            case FRACTIONAL -> " (exact)";
+            case HARMONIZED -> " (no waste)";
             case INTEGER_CEIL -> "";
         };
-        String actionName = "Pool Auto Ratio: " + frame.getTitle() + modeTag;
+        String actionName = "Balance shared machine: " + frame.getTitle() + modeTag;
         screen.recordCommand(new BoardCommand.CompoundCommand(subCmds, actionName));
     }
 
@@ -333,11 +333,11 @@ public class CanvasFrameInteractionHandler {
         if (subCmds.isEmpty()) return;
 
         String modeTag = switch (mode) {
-            case FRACTIONAL -> " (Fractional)";
-            case HARMONIZED -> " (Harmonized)";
+            case FRACTIONAL -> " (exact)";
+            case HARMONIZED -> " (no waste)";
             case INTEGER_CEIL -> "";
         };
-        String actionName = "Group Auto Ratio: " + frame.getTitle() + modeTag;
+        String actionName = "Balance box: " + frame.getTitle() + modeTag;
         screen.recordCommand(new BoardCommand.CompoundCommand(subCmds, actionName));
     }
 

@@ -2,19 +2,15 @@ package com.gtceu.calcboard.client.gui.interaction;
 
 import com.gtceu.calcboard.api.history.BoardCommand;
 import com.gtceu.calcboard.api.model.FlowGraph;
-import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.solver.FlowGraphSolver;
 import com.gtceu.calcboard.api.solver.ModuleBoundaryPins;
 import com.gtceu.calcboard.client.gui.BoardScreen;
-import com.gtceu.calcboard.client.gui.widget.BoardToast;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
-import net.minecraft.client.Minecraft;
+import com.gtceu.calcboard.client.gui.widget.NodeWidgetInteractionHandler;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -74,30 +70,31 @@ public class CanvasContextMenuManager {
                 screen.getSearchDialog().openAt(canvasX, canvasY);
             }
         }));
-        if (screen != null && screen.isModuleSubPage()) {
-            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.add_module_pins", "⇄", null, screen::addMissingModulePins));
-        }
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.add_junction", "J", "J", () -> {
-            if (screen != null) screen.addRerouteNodeAt(canvasX, canvasY);
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.paste", "📋", "Ctrl+V", () -> {
+            if (screen != null) screen.pasteSelection(canvasX, canvasY);
         }));
         this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.add_sticky_note", "📝", "N", () -> {
             if (screen != null) screen.createNoteAt(canvasX, canvasY);
         }));
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.paste", "📋", "Ctrl+V", () -> {
-            if (screen != null) screen.pasteSelection(canvasX, canvasY);
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.add_junction", "J", "J", () -> {
+            if (screen != null) screen.addRerouteNodeAt(canvasX, canvasY);
         }));
+        if (screen != null && screen.isModuleSubPage()) {
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.add_module_pins", "⇄", null, screen::addMissingModulePins));
+        }
         this.items.add(ContextMenuItem.separator());
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.page_settings", "⚙", "Alt+P", () -> {
-            if (screen != null) screen.openPageSettingsDialog();
-        }));
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.fit_view", "⌖", "Home", () -> {
-            if (screen != null) screen.fitToView();
-        }));
         this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.auto_connect", "↔", "Shift+C", () -> {
             if (screen != null && screen.getToolbarWidget() != null) screen.getToolbarWidget().performAutoConnect();
         }));
         this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.auto_ratio", "⚖", "Alt+R", () -> {
-            if (screen != null && screen.getToolbarWidget() != null) screen.getToolbarWidget().performAutoRatio(false, false);
+            if (screen != null && screen.getToolbarWidget() != null) screen.getToolbarWidget().performDefaultAutoRatio();
+        }));
+        this.items.add(ContextMenuItem.separator());
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.fit_view", "⌖", "Home", () -> {
+            if (screen != null) screen.fitToView();
+        }));
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.page_settings", "⚙", "Alt+P", () -> {
+            if (screen != null) screen.openPageSettingsDialog();
         }));
 
         this.menuX = (int) screenX;
@@ -123,36 +120,16 @@ public class CanvasContextMenuManager {
                 }
             }));
         }
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.inspect_node", "⚙", null, () -> {
-            if (screen != null) {
-                screen.selectNode(widget.getNode().getId(), false);
-                screen.openNodeInspector(widget);
-            }
-        }));
         this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.switch_recipe", "⟲", null, () -> {
             if (screen != null) {
                 screen.openRecipeSwitchDialog(widget.getNode());
             }
         }));
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> {
-            boolean oldFlipped = widget.getNode().isFlipped();
-            boolean newFlipped = !oldFlipped;
-            widget.getNode().setFlipped(newFlipped);
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.toggle_base_anchor", "⌖", null, () -> NodeWidgetInteractionHandler.handleTargetBaseToggle(screen, widget.getNode())));
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.inspect_node", "⚙", null, () -> {
             if (screen != null) {
-                screen.recordCommand(new BoardCommand.FlipNodesCommand(widget.getNode(), oldFlipped, newFlipped));
-                if (screen.getGraph() != null) {
-                    screen.getGraph().cleanupInvalidConnections();
-                }
-                screen.markSummaryDirty();
-            }
-            widget.invalidateCache();
-        }));
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.toggle_base_anchor", "⌖", null, () -> {
-            boolean nowBase = !widget.getNode().isBaseNode();
-            if (screen != null) {
-                screen.getGraph().setBaseNode(nowBase ? widget.getNode() : null);
-                screen.rebuildWidgets();
-                screen.markSummaryDirty();
+                screen.selectNode(widget.getNode().getId(), false);
+                screen.openNodeInspector(widget);
             }
         }));
         this.items.add(ContextMenuItem.separator());
@@ -168,6 +145,19 @@ public class CanvasContextMenuManager {
                 screen.duplicateSelection();
             }
         }));
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> {
+            boolean oldFlipped = widget.getNode().isFlipped();
+            boolean newFlipped = !oldFlipped;
+            widget.getNode().setFlipped(newFlipped);
+            if (screen != null) {
+                screen.recordCommand(new BoardCommand.FlipNodesCommand(widget.getNode(), oldFlipped, newFlipped));
+                if (screen.getGraph() != null) {
+                    screen.getGraph().cleanupInvalidConnections();
+                }
+                screen.markSummaryDirty();
+            }
+            widget.invalidateCache();
+        }));
         this.items.add(ContextMenuItem.danger("gui.gtcalcboard.menu.delete_node", "✕", "Del", () -> {
             if (screen != null) {
                 screen.removeNode(widget);
@@ -181,11 +171,6 @@ public class CanvasContextMenuManager {
 
     public void openForJunctionNode(double screenX, double screenY, NodeWidget widget) {
         this.items.clear();
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.rename_junction", "✎", null, () -> {
-            if (screen != null) {
-                screen.openJunctionSupplyDialog(widget.getNode());
-            }
-        }));
         this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.configure_junction", "⚙", null, () -> {
             if (screen != null) {
                 screen.openJunctionSupplyDialog(widget.getNode());
@@ -195,6 +180,26 @@ public class CanvasContextMenuManager {
             if (screen != null) {
                 screen.selectNode(widget.getNode().getId(), false);
                 screen.openNodeInspector(widget);
+            }
+        }));
+        if (widget.getNode().hasTargetBatch()) {
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.reset_target_batch", "↺", null, () -> {
+                widget.getNode().setTargetBatchAmount(0.0);
+                widget.getTargetBatchEditor().updateBuffer();
+                widget.invalidateCache();
+                if (screen != null) {
+                    screen.markSummaryDirty();
+                }
+            }));
+        }
+        if (widget.getNode().isExternalSupply() || widget.getNode().isFixedDrain()) {
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.toggle_base_anchor", "⌖", null, () -> NodeWidgetInteractionHandler.handleTargetBaseToggle(screen, widget.getNode())));
+        }
+        this.items.add(ContextMenuItem.separator());
+        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.duplicate_node", "⎘", "Ctrl+D", () -> {
+            if (screen != null) {
+                screen.selectNode(widget.getNode().getId(), false);
+                screen.duplicateSelection();
             }
         }));
         this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.flip_node", "➔", "F", () -> {
@@ -209,44 +214,6 @@ public class CanvasContextMenuManager {
                 screen.markSummaryDirty();
             }
             widget.invalidateCache();
-        }));
-        if (widget.getNode().hasTargetBatch()) {
-            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.reset_target_batch", "↺", null, () -> {
-                widget.getNode().setTargetBatchAmount(0.0);
-                widget.getTargetBatchEditor().updateBuffer();
-                widget.invalidateCache();
-                if (screen != null) {
-                    screen.markSummaryDirty();
-                }
-            }));
-        }
-        if (widget.getNode().isExternalSupply() || widget.getNode().isFixedDrain()) {
-            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.toggle_base_anchor", "⌖", null, () -> {
-                boolean nowBase = !widget.getNode().isBaseNode();
-                if (screen != null) {
-                    screen.getGraph().setBaseNode(nowBase ? widget.getNode() : null);
-                    screen.rebuildWidgets();
-                    screen.markSummaryDirty();
-                }
-                Minecraft mc = Minecraft.getInstance();
-                if (nowBase) {
-                    IngredientStack rStack = widget.getNode().getRerouteIngredient();
-                    String name = rStack != null ? rStack.getDisplayName() : "Junction";
-                    BoardToast.show(Component.literal("§6⌖ ").append(Component.translatable("message.gtcalcboard.base_set", name)));
-                    if (mc != null && mc.getSoundManager() != null) {
-                        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-                    }
-                } else {
-                    BoardToast.show(Component.literal("§7").append(Component.translatable("message.gtcalcboard.base_cleared")));
-                }
-            }));
-        }
-        this.items.add(ContextMenuItem.separator());
-        this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.duplicate_node", "⎘", "Ctrl+D", () -> {
-            if (screen != null) {
-                screen.selectNode(widget.getNode().getId(), false);
-                screen.duplicateSelection();
-            }
         }));
         this.items.add(ContextMenuItem.danger("gui.gtcalcboard.menu.delete_node", "✕", "Del", () -> {
             if (screen != null) {
@@ -343,9 +310,7 @@ public class CanvasContextMenuManager {
         if (isInput && portIndex >= 0 && portIndex < widget.getNode().getInputs().size()
                 && widget.getNode().getInputs().get(portIndex).hasAlternatives()) {
             this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.cycle_alternative", "🔄", "Wheel", () -> {
-                widget.getNode().getInputs().get(portIndex).cycleAlternative(1);
-                widget.invalidateCache();
-                if (screen != null) screen.markSummaryDirty();
+                NodeWidgetInteractionHandler.handleInputPortScroll(widget, portIndex, -1);
             }));
         }
         if (widget.isPortWired(isInput, portIndex)) {

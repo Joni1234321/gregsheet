@@ -51,7 +51,11 @@ public class BoardWidgetLayerRenderer {
             graphics.flush();
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
             RenderSystem.disableDepthTest();
-            BoardTooltipRenderer.renderTooltips(screen, graphics, screen.getMinecraftFont(), mouseX, mouseY);
+            if (!screen.getToolbarWidget().isOverflowMenuOpen()) {
+                BoardTooltipRenderer.renderTooltips(screen, graphics, screen.getMinecraftFont(), mouseX, mouseY);
+            }
+            screen.getToolbarWidget().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
+            screen.getStatusBar().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getFavoritesDockWidget().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getWorkspaceTabBar().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getPageTabBar().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);

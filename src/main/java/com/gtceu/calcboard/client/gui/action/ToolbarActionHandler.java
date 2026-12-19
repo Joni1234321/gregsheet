@@ -355,6 +355,13 @@ public class ToolbarActionHandler {
         }
     }
 
+    /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
+    public void performDefaultAutoRatio() {
+        // Tutorial steps wait for the whole-number version.
+        boolean fractional = BoardManager.getInstance().isAutoRatioFractionalDefault() && !TutorialManager.getInstance().isActive();
+        performAutoRatio(false, fractional);
+    }
+
     public void performAutoRatio(boolean harmonized) {
         performAutoRatio(harmonized, false);
     }
@@ -421,8 +428,8 @@ public class ToolbarActionHandler {
         if (subCmds.isEmpty()) return;
 
         String baseName = baseNode != null ? baseNode.getName() : "Graph";
-        String actionName = harmonized ? "Harmonized Auto Ratio (" + baseName + ")"
-                : (fractional ? "Fractional Auto Ratio (" + baseName + ")" : "Auto Ratio (" + baseName + ")");
+        String actionName = harmonized ? "Balance, no waste (" + baseName + ")"
+                : (fractional ? "Balance, exact (" + baseName + ")" : "Balance (" + baseName + ")");
         screen.recordCommand(new BoardCommand.CompoundCommand(subCmds, actionName));
     }
 

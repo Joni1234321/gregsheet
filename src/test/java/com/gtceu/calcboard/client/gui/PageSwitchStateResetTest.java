@@ -58,7 +58,7 @@ public class PageSwitchStateResetTest {
         Assertions.assertTrue(screen.getCanvasHandler().getStateMachine().isInState(CanvasWireConnectingState.class));
 
         int tabY = screen.getPageTabY();
-        boolean clicked = screen.getPageTabBar().mouseClicked(220, tabY + 5, 0);
+        boolean clicked = screen.getPageTabBar().mouseClicked(194, tabY + 5, 0);
         Assertions.assertTrue(clicked);
         Assertions.assertTrue(screen.getCanvasHandler().getStateMachine().isInState(CanvasIdleState.class),
                 "State machine must be reset to CanvasIdleState upon tab switch via widget");
@@ -76,7 +76,7 @@ public class PageSwitchStateResetTest {
         Assertions.assertTrue(screen.getCanvasHandler().getStateMachine().isInState(CanvasWireConnectingState.class));
 
         int tabY = screen.getPageTabY();
-        boolean closed = screen.getPageTabBar().mouseClicked(220, tabY + 5, 2);
+        boolean closed = screen.getPageTabBar().mouseClicked(194, tabY + 5, 2);
         Assertions.assertTrue(closed);
         Assertions.assertTrue(screen.getCanvasHandler().getStateMachine().isInState(CanvasIdleState.class),
                 "State machine must be reset to CanvasIdleState upon tab close via widget");
@@ -93,7 +93,7 @@ public class PageSwitchStateResetTest {
         Assertions.assertTrue(screen.getCanvasHandler().getStateMachine().isInState(CanvasWireConnectingState.class));
 
         int tabY = screen.getPageTabY();
-        boolean clicked = screen.getPageTabBar().mouseClicked(80, tabY + 5, 0);
+        boolean clicked = screen.getPageTabBar().mouseClicked(54, tabY + 5, 0);
         Assertions.assertTrue(clicked);
         Assertions.assertTrue(screen.getCanvasHandler().getStateMachine().isInState(CanvasIdleState.class),
                 "State machine must be reset to CanvasIdleState upon clicking active tab");
@@ -125,7 +125,7 @@ public class PageSwitchStateResetTest {
             BoardScreen screen = new BoardScreen();
             int tabY = screen.getPageTabY();
 
-            boolean rightClicked = screen.getPageTabBar().mouseClicked(80, tabY + 5, 1);
+            boolean rightClicked = screen.getPageTabBar().mouseClicked(54, tabY + 5, 1);
             Assertions.assertTrue(rightClicked);
             Assertions.assertTrue(screen.getPageTabBar().isEditing(), "Right clicking team tab must trigger renaming");
 
@@ -215,7 +215,7 @@ public class PageSwitchStateResetTest {
             int tabY = screen.getPageTabY();
 
             // Click second tab via PageTabBarWidget
-            boolean clickedPage2 = screen.getPageTabBar().mouseClicked(220, tabY + 5, 0);
+            boolean clickedPage2 = screen.getPageTabBar().mouseClicked(194, tabY + 5, 0);
             Assertions.assertTrue(clickedPage2);
             Assertions.assertEquals("page_team_2", state.getActiveTeamPageId());
             Assertions.assertEquals(40.0, screen.getPanX(), 1e-6, "Team page 2 should start at default panX");
@@ -228,7 +228,7 @@ public class PageSwitchStateResetTest {
             screen.setZoom(0.75);
 
             // Click first tab via PageTabBarWidget
-            boolean clickedPage1 = screen.getPageTabBar().mouseClicked(80, tabY + 5, 0);
+            boolean clickedPage1 = screen.getPageTabBar().mouseClicked(54, tabY + 5, 0);
             Assertions.assertTrue(clickedPage1);
             Assertions.assertEquals("page_team_1", state.getActiveTeamPageId());
             Assertions.assertEquals(120.0, screen.getPanX(), 1e-6, "Team page 1 panX must be restored");
@@ -236,7 +236,7 @@ public class PageSwitchStateResetTest {
             Assertions.assertEquals(1.5, screen.getZoom(), 1e-6, "Team page 1 zoom must be restored");
 
             // Click second tab again via PageTabBarWidget
-            boolean clickedPage2Again = screen.getPageTabBar().mouseClicked(220, tabY + 5, 0);
+            boolean clickedPage2Again = screen.getPageTabBar().mouseClicked(194, tabY + 5, 0);
             Assertions.assertTrue(clickedPage2Again);
             Assertions.assertEquals("page_team_2", state.getActiveTeamPageId());
             Assertions.assertEquals(-500.0, screen.getPanX(), 1e-6, "Team page 2 panX must be restored");

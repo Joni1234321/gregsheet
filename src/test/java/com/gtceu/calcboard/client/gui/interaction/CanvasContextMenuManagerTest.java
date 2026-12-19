@@ -117,6 +117,43 @@ public class CanvasContextMenuManagerTest {
     }
 
     @Test
+    public void testMenusPutCommonActionsFirst() {
+        CanvasContextMenuManager menuManager = new CanvasContextMenuManager(null);
+
+        menuManager.openForCanvas(100, 100, 0, 0);
+        Assertions.assertEquals(java.util.Arrays.asList(
+                "gui.gtcalcboard.menu.add_recipe",
+                "gui.gtcalcboard.menu.paste",
+                "gui.gtcalcboard.menu.add_sticky_note",
+                "gui.gtcalcboard.menu.add_junction",
+                null,
+                "gui.gtcalcboard.menu.auto_connect",
+                "gui.gtcalcboard.menu.auto_ratio",
+                null,
+                "gui.gtcalcboard.menu.fit_view",
+                "gui.gtcalcboard.menu.page_settings"), labelKeys(menuManager));
+
+        menuManager.openForNode(100, 100, new NodeWidget(createMachineWithPorts()));
+        Assertions.assertEquals(java.util.Arrays.asList(
+                "gui.gtcalcboard.menu.switch_recipe",
+                "gui.gtcalcboard.menu.toggle_base_anchor",
+                "gui.gtcalcboard.menu.inspect_node",
+                null,
+                "gui.gtcalcboard.menu.duplicate_node",
+                "gui.gtcalcboard.menu.flip_node",
+                "gui.gtcalcboard.menu.delete_node"), labelKeys(menuManager));
+
+        menuManager.openForNode(100, 100, new NodeWidget(RecipeNode.createReroute(0, 0)));
+        Assertions.assertEquals(java.util.Arrays.asList(
+                "gui.gtcalcboard.menu.configure_junction",
+                "gui.gtcalcboard.menu.inspect_node",
+                null,
+                "gui.gtcalcboard.menu.duplicate_node",
+                "gui.gtcalcboard.menu.flip_node",
+                "gui.gtcalcboard.menu.delete_node"), labelKeys(menuManager));
+    }
+
+    @Test
     public void testOpeningThePortMenuDoesNotHideThePort() {
         CanvasContextMenuManager menuManager = new CanvasContextMenuManager(null);
         RecipeNode node = createMachineWithPorts();

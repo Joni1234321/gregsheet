@@ -16,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Central Preferences & Customization Modal Dialog for GregTech Calculator Board.
- * Coordinates multi-tab settings for toolbars, HUDs, units, auto-ratio solver, wire colors, and updates.
+ * Coordinates multi-tab settings for HUDs, units, auto-ratio solver, wire colors, and updates.
  */
 public class BoardSettingsDialog implements IBoardModal {
 
@@ -31,7 +31,6 @@ public class BoardSettingsDialog implements IBoardModal {
     private final ISettingsTab[] tabHandlers;
 
     public enum SettingsTab {
-        TOOLBAR("gui.gtcalcboard.settings.tab_toolbar"),
         HUD("gui.gtcalcboard.settings.tab_hud"),
         UNITS("gui.gtcalcboard.settings.tab_units"),
         RATIO("gui.gtcalcboard.settings.tab_ratio"),
@@ -53,7 +52,6 @@ public class BoardSettingsDialog implements IBoardModal {
     public BoardSettingsDialog(BoardScreen parent) {
         this.parent = parent;
         this.tabHandlers = new ISettingsTab[] {
-                new ToolbarSettingsTab(this, parent),
                 new HudSettingsTab(this, parent),
                 new UnitsSettingsTab(this, parent),
                 new RatioSettingsTab(this, parent),

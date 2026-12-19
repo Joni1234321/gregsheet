@@ -2,6 +2,7 @@ package com.gtceu.calcboard.client.gui.widget;
 
 import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
+import com.gtceu.calcboard.client.gui.render.BoardTooltipRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -93,6 +94,12 @@ public class AdaptiveStatusBar {
         graphics.drawCenteredString(font, pauseIcon, chipX + chipW / 2, y + 6, isPaused ? 0xFF38BDF8 : 0xFF94A3B8);
 
         return chipX - 6;
+    }
+
+    public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+        int y = screen.getScreenHeight() - BAR_HEIGHT;
+        if (mouseY < y + 2 || mouseY > y + BAR_HEIGHT - 2 || !isInside(mouseX, pauseChipX, pauseChipW)) return;
+        BoardTooltipRenderer.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.tooltip.btn_pause_toggle"), mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {

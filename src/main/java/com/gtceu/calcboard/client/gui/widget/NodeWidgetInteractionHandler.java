@@ -183,19 +183,32 @@ public final class NodeWidgetInteractionHandler {
     public static boolean handleTargetBaseToggle(IBoardScreenContext parent, RecipeNode node) {
         if (parent == null || parent.getGraph() == null) return true;
         boolean nowBase = !node.isBaseNode();
-        parent.recordCommand(BoardCommand.ModifyPropertyCommand.baseAnchor(node.getId(), !nowBase, nowBase));
+        parent.recordCommand(createBaseToggleCommand(parent.getGraph().findBaseNode(), node, nowBase));
         parent.getGraph().setBaseNode(nowBase ? node : null);
         parent.rebuildBoardWidgets();
         parent.markSummaryDirty();
 
         if (nowBase) {
             TutorialManager.getInstance().onAnchorConfigured();
-            BoardToast.show(Component.literal("§6⌖ ").append(Component.translatable("message.gtcalcboard.base_set", node.getName())));
+            BoardToast.show(Component.literal("§6⌖ ").append(Component.translatable("message.gtcalcboard.base_set", getBaseDisplayName(node))));
             ClientSafetyHelper.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
         } else {
             BoardToast.show(Component.literal("§7").append(Component.translatable("message.gtcalcboard.base_cleared")));
         }
         return true;
+    }
+
+    /** Also records the machine that loses the marker, so that undo gives it back. */
+    private static BoardCommand createBaseToggleCommand(RecipeNode previousBase, RecipeNode node, boolean nowBase) {
+        BoardCommand toggle = BoardCommand.ModifyPropertyCommand.baseAnchor(node.getId(), !nowBase, nowBase);
+        if (!nowBase || previousBase == null) return toggle;
+        BoardCommand clearPrevious = BoardCommand.ModifyPropertyCommand.baseAnchor(previousBase.getId(), true, false);
+        return new BoardCommand.CompoundCommand(List.of(clearPrevious, toggle), "Balance around " + getBaseDisplayName(node));
+    }
+
+    private static String getBaseDisplayName(RecipeNode node) {
+        IngredientStack stack = node.isReroute() ? node.getRerouteIngredient() : null;
+        return stack != null ? stack.getDisplayName() : node.getName();
     }
 
     private static boolean handleCountButtonsAndEditors(NodeWidget widget, IBoardScreenContext parent, RecipeNode node, double mouseX, double mouseY, int button, int x) {

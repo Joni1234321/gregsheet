@@ -56,7 +56,6 @@ public class PageTabBarWidget {
         boolean isTeam = teamState.isTeamMode();
         Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
         if (font == null) return;
-        int browserBtnW = 22;
         int tabY = screen.getPageTabY();
 
         BoardPage activePage = isTeam
@@ -68,14 +67,14 @@ public class PageTabBarWidget {
                 screen.rebuildBoardWidgets();
                 return;
             }
-            renderBreadcrumbBar(graphics, font, activePage, mouseX, mouseY, tabY, browserBtnW);
+            renderBreadcrumbBar(graphics, font, activePage, mouseX, mouseY, tabY);
             return;
         }
 
         List<String> pageTitles = getPageTitles(teamState, isTeam);
         int activeIdx = getActivePageIndex(teamState, isTeam);
 
-        int leftMargin = screen.getDynamicLeftMargin() + browserBtnW + 4;
+        int leftMargin = screen.getDynamicLeftMargin();
         int totalWidth = calculateTotalWidth(pageTitles, font, activeIdx, isTeam);
         int navBtnW = 16;
         int rightPadding = 16;
@@ -88,8 +87,6 @@ public class PageTabBarWidget {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 300.0f);
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-
-        renderBrowserToggleButton(graphics, font, mouseX, mouseY, tabY, browserBtnW);
 
         int scissorLeft = hasLeftBtn ? (leftMargin + navBtnW + 2) : (leftMargin - 2);
         int scissorRight = hasRightBtn ? (screen.getScreenWidth() - navBtnW - 2) : screen.getScreenWidth();
@@ -106,15 +103,6 @@ public class PageTabBarWidget {
 
         renderScrollButtons(graphics, font, hasLeftBtn, hasRightBtn, leftMargin, navBtnW, tabY, mouseX, mouseY);
         graphics.pose().popPose();
-    }
-
-    private void renderBrowserToggleButton(GuiGraphics graphics, Font font, int mouseX, int mouseY, int tabY, int browserBtnW) {
-        int brX = screen.getDynamicLeftMargin();
-        boolean brHover = mouseX >= brX && mouseX <= brX + browserBtnW && mouseY >= tabY && mouseY <= tabY + TAB_HEIGHT;
-        boolean isDrawerOpen = screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen();
-        graphics.fill(brX, tabY, brX + browserBtnW, tabY + TAB_HEIGHT, isDrawerOpen ? 0xFF2A4A38 : (brHover ? 0xFF2A364C : 0xFF1C2230));
-        graphics.renderOutline(brX, tabY, browserBtnW, TAB_HEIGHT, isDrawerOpen ? 0xFF55FF88 : (brHover ? 0xFF5588DD : 0xFF353C4D));
-        graphics.drawCenteredString(font, isDrawerOpen ? "§a≡" : "§f≡", brX + browserBtnW / 2, tabY + 5, 0xFFFFFFFF);
     }
 
     private int renderTabList(GuiGraphics graphics, Font font, List<String> pageTitles, int activeIdx, boolean isTeam, int leftMargin, int tabY, int mouseX, int mouseY, float partialTicks) {
@@ -207,7 +195,6 @@ public class PageTabBarWidget {
 
         ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
         boolean isTeam = teamState.isTeamMode();
-        int browserBtnW = 22;
 
         BoardPage activePage = isTeam
                 ? teamState.getTeamPageAsBoardPage(teamState.getActiveTeamPageId())
@@ -218,21 +205,21 @@ public class PageTabBarWidget {
                 screen.rebuildBoardWidgets();
                 return true;
             }
-            return handleBreadcrumbClick(activePage, mouseX, mouseY, button, tabY, browserBtnW);
+            return handleBreadcrumbClick(activePage, mouseX, mouseY, button, tabY);
         }
 
         Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
         List<String> pageTitles = getPageTitles(teamState, isTeam);
         int activeIdx = getActivePageIndex(teamState, isTeam);
 
-        int leftMargin = screen.getDynamicLeftMargin() + browserBtnW + 4;
+        int leftMargin = screen.getDynamicLeftMargin();
         int totalWidth = calculateTotalWidth(pageTitles, font, activeIdx, isTeam);
         int navBtnW = 16;
         int rightPadding = 16;
         this.maxScrollX = Math.max(0, (totalWidth + rightPadding) - (screen.getScreenWidth() - leftMargin));
         this.scrollX = Math.max(0, Math.min(maxScrollX, scrollX));
 
-        if (handleNavigationButtonClick(mouseX, button, leftMargin, navBtnW, browserBtnW)) {
+        if (handleNavigationButtonClick(mouseX, button, leftMargin, navBtnW)) {
             return true;
         }
 
@@ -313,17 +300,7 @@ public class PageTabBarWidget {
         return 0;
     }
 
-    private boolean handleNavigationButtonClick(double mouseX, int button, int leftMargin, int navBtnW, int browserBtnW) {
-        int brX = screen.getDynamicLeftMargin();
-        if (mouseX >= brX && mouseX <= brX + browserBtnW && button == 0) {
-            commitRename();
-            if (screen.getPageBrowserDrawer() != null) {
-                screen.getPageBrowserDrawer().toggle();
-                playClickSound();
-            }
-            return true;
-        }
-
+    private boolean handleNavigationButtonClick(double mouseX, int button, int leftMargin, int navBtnW) {
         boolean hasLeftBtn = maxScrollX > 0 && scrollX > 1;
         if (hasLeftBtn && mouseX <= leftMargin + navBtnW + 2 && button == 0) {
             commitRename();
@@ -770,14 +747,12 @@ public class PageTabBarWidget {
         );
     }
 
-    private void renderBreadcrumbBar(GuiGraphics graphics, Font font, BoardPage activePage, int mouseX, int mouseY, int tabY, int browserBtnW) {
+    private void renderBreadcrumbBar(GuiGraphics graphics, Font font, BoardPage activePage, int mouseX, int mouseY, int tabY) {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 300.0f);
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
 
-        renderBrowserToggleButton(graphics, font, mouseX, mouseY, tabY, browserBtnW);
-
-        int curX = screen.getDynamicLeftMargin() + browserBtnW + 6;
+        int curX = screen.getDynamicLeftMargin();
         String backLabel = "⮌ " + Component.translatable("gui.gtcalcboard.subpage.back").getString();
         int backW = font.width(backLabel) + 10;
         boolean backHover = mouseX >= curX && mouseX <= curX + backW && mouseY >= tabY && mouseY <= tabY + TAB_HEIGHT;
@@ -822,16 +797,7 @@ public class PageTabBarWidget {
                 && mouseY >= y && mouseY <= y + TAB_HEIGHT;
     }
 
-    private boolean handleBreadcrumbClick(BoardPage activePage, double mouseX, double mouseY, int button, int tabY, int browserBtnW) {
-        int brX = screen.getDynamicLeftMargin();
-        if (mouseX >= brX && mouseX <= brX + browserBtnW && button == 0) {
-            if (screen.getPageBrowserDrawer() != null) {
-                screen.getPageBrowserDrawer().toggle();
-                playClickSound();
-            }
-            return true;
-        }
-
+    private boolean handleBreadcrumbClick(BoardPage activePage, double mouseX, double mouseY, int button, int tabY) {
         if (button == 0 && isAddPinsButtonHovered(mouseX, mouseY, tabY)) {
             screen.addMissingModulePins();
             playClickSound();
@@ -839,7 +805,7 @@ public class PageTabBarWidget {
         }
 
         Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
-        int curX = screen.getDynamicLeftMargin() + browserBtnW + 6;
+        int curX = screen.getDynamicLeftMargin();
         String backLabel = "⮌ " + Component.translatable("gui.gtcalcboard.subpage.back").getString();
         int backW = ClientSafetyHelper.getStringWidth(font, backLabel) + 10;
 
@@ -877,8 +843,7 @@ public class PageTabBarWidget {
         Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
         List<String> pageTitles = getPageTitles(teamState, isTeam);
         int activeIdx = getActivePageIndex(teamState, isTeam);
-        int browserBtnW = 22;
-        int leftMargin = screen.getDynamicLeftMargin() + browserBtnW + 4;
+        int leftMargin = screen.getDynamicLeftMargin();
         double virtualMouseX = mouseX + scrollX;
         int curX = leftMargin;
 

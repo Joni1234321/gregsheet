@@ -572,7 +572,8 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public boolean isFrameSelected(String id) { return selectionModel.isFrameSelected(id); }
     public void selectNode(String id, boolean multi) {
         selectionModel.select(id, multi);
-        if (!multi && id != null) {
+        boolean panelFollowsSelection = nodeInspectorPanel.isVisible() || BoardManager.getInstance().isSlimCardMode();
+        if (!multi && id != null && panelFollowsSelection) {
             nodeInspectorPanel.setTargetWidget(widgetByNodeId.get(id));
         }
     }
