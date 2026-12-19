@@ -198,7 +198,8 @@ public class ClientDialog {
     }
     public void openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, () -> new ClientDialogTools.AutoConnect(screen), ClientDialogTools.AutoConnect::open); }
     public void openRecipeSwitchDialog(CoreModelNode node) { show(searchDialog, d -> d.openForSwitch(node)); }
-    public void openSwapOreDialog(CoreSolverOres.OreSlot slot) { show(swapOreDialog, d -> d.open(slot)); }
+    /** {@code module} is the module card whose page holds the slot, or null for a slot on this page. */
+    public void openSwapOreDialog(CoreSolverOres.OreSlot slot, CoreModelNode module) { show(swapOreDialog, d -> d.open(slot, module)); }
     public void openMachineConfigDialog(CoreModelNode node) { openMachineConfigDialog(node, null, null); }
     public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory) { openMachineConfigDialog(node, initialCategory, null); }
     public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory, Runnable onCloseCallback) {

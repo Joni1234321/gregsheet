@@ -188,6 +188,27 @@ public class ClientGuiActions {
         result.leftBehind().forEach(id -> screen.selectNode(id, true));
         notice("message.gtcalcboard.ore_swapped_partly", oreName, result.changedMachines(), result.leftBehind().size());
     }
+    /** Swap Ore on a module card: every machine on its page follows, or nothing changes. */
+    public void swapModuleOre(CoreModelNode module, CoreSolverOres.OreSlot slot, CoreSolverOres.OreChoice ore, String oreName) {
+        CoreModelGraph page = CoreSolverModules.pageGraph(module);
+        if (page == null) return;
+        CoreSolverOres.ModuleResult result = new CoreSolverOres(page, new ClientSearch.Source()).swapModule(screen.getGraph(), module, slot, ore.material());
+        if (result.blockedBy() != null) {
+            problem("message.gtcalcboard.module_ore_blocked", result.blockedBy(), oreName);
+            return;
+        }
+        screen.recordCommand(result.command());
+        if (isModuleSubPage()) { CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.getGraph())); }
+        screen.rebuildWidgets();
+        screen.markSummaryDirty();
+        if (result.cutOutside().isEmpty()) {
+            notice("message.gtcalcboard.ore_swapped", oreName, result.changedMachines());
+            return;
+        }
+        screen.clearSelection();
+        result.cutOutside().forEach(id -> screen.selectNode(id, true));
+        notice("message.gtcalcboard.module_ore_wires_cut", oreName, result.changedMachines(), result.cutOutside().size());
+    }
     /** A 200x120 frame in the middle of the screen. */
     private CoreModelBox frameAtScreenCenter(String title, int color) {
         double cx = screen.toCanvasX(screen.width / 2.0) - 100;

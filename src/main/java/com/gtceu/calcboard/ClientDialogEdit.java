@@ -198,12 +198,14 @@ public final class ClientDialogEdit {
         private final List<Row> results = new ArrayList<>();
         private boolean loading;
         private OreSlot slot;
+        private CoreModelNode module;
         private EditBox searchBox;
         private int selectedIndex;
         private int scroll;
         public SwapOre(ClientGuiScreen parent) { super(parent, 260, 210); }
-        public void open(OreSlot slot) {
+        public void open(OreSlot slot, CoreModelNode module) {
             this.slot = slot;
+            this.module = module;
             visible = true;
             ores.clear();
             searchBox = input(w - 24, 16, 64, "");
@@ -217,7 +219,8 @@ public final class ClientDialogEdit {
         private void loadWhenReady() {
             if (ClientSearch.Cache.GLOBAL_CACHED) {
                 loading = false;
-                for (OreChoice choice : new CoreSolverOres(parent.getGraph(), new ClientSearch.Source()).listOres(slot)) {
+                CoreModelGraph graph = module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph();
+                for (OreChoice choice : new CoreSolverOres(graph, new ClientSearch.Source()).listOres(slot)) {
                     var item = ForgeRegistries.ITEMS.getValue(choice.itemId());
                     ItemStack icon = item != null && item != Items.AIR ? new ItemStack(item) : ItemStack.EMPTY;
                     String name = icon.isEmpty() ? choice.material().replace('_', ' ') : icon.getHoverName().getString();
@@ -296,7 +299,7 @@ public final class ClientDialogEdit {
             if (selectedIndex >= results.size()) return;
             Row row = results.get(selectedIndex);
             close();
-            parent.actionHandler.swapOre(slot, row.choice(), row.name());
+            if (module != null) { parent.actionHandler.swapModuleOre(module, slot, row.choice(), row.name()); } else { parent.actionHandler.swapOre(slot, row.choice(), row.name()); }
         }
     }
     public static class TargetRate extends ClientDialog.Popup {

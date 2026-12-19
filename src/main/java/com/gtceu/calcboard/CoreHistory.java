@@ -565,6 +565,27 @@ public class CoreHistory {
         @Override public String getDescription() { return "Swap ore"; }
         private static CoreModelRecipe.Stack copyOf(CoreModelRecipe.Stack stack) { return stack != null ? stack.copy() : null; }
     }
+    /** Swap Ore on a module card: the swap on its page, the card's slots and the wires on the page the card sits on, as one undo step. */
+    public record SwapModuleOre(String moduleId, Command onPage, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore,
+                                List<CoreModelRecipe.Stack> inputsAfter, List<CoreModelRecipe.Stack> outputsAfter, List<ConnectionEdge> edgesBefore,
+                                List<ConnectionEdge> edgesAfter) implements TwoWay {
+        @Override public void apply(CoreModelGraph graph, boolean redo) {
+            CoreModelNode module = graph.findNodeById(moduleId);
+            CoreModelGraph page = module != null ? CoreSolverModules.pageGraph(module) : null;
+            if (page == null) return;
+            if (redo) { onPage.redo(page); } else { onPage.undo(page); }
+            // The card's slots first in their old order, so the sync keeps it and the saved wires point at the right slots.
+            module.inputs.clear();
+            module.outputs.clear();
+            for (CoreModelRecipe.Stack s : redo ? inputsAfter : inputsBefore) module.inputs.add(s.copy());
+            for (CoreModelRecipe.Stack s : redo ? outputsAfter : outputsBefore) module.outputs.add(s.copy());
+            CoreSolverModules.syncModulePortsFromSubGraph(module, page);
+            graph.clearConnections();
+            graph.addConnections(redo ? edgesAfter : edgesBefore);
+            graph.invalidatePortStatsCache();
+        }
+        @Override public String getDescription() { return "Swap ore in module"; }
+    }
     /** Switches a node to another recipe in place, keeping the wires whose ingredient still fits. */
     public record SwitchRecipe(String nodeId, RecipeSnapshot oldRecipe, RecipeSnapshot newRecipe, List<ConnectionEdge> oldEdges, List<ConnectionEdge> newEdges)
             implements TwoWay {

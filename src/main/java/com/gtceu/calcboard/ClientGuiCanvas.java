@@ -140,8 +140,9 @@ public final class ClientGuiCanvas {
             if (isInput && portIndex >= 0 && portIndex < node.inputs.size() && node.inputs.get(portIndex).hasAlternatives()) {
                 add("gui.gtcalcboard.menu.cycle_alternative", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1));
             }
-            CoreSolverOres.OreSlot oreSlot = CoreSolverOres.findOreSlot(graph, node, isInput, portIndex);
-            if (oreSlot != null) { add("gui.gtcalcboard.menu.swap_ore", null, () -> screen.dialogManager.openSwapOreDialog(oreSlot)); }
+            CoreModelNode module = node.isModule() ? node : null;
+            CoreSolverOres.OreSlot oreSlot = module != null ? CoreSolverOres.findModuleOreSlot(node, isInput, portIndex) : CoreSolverOres.findOreSlot(graph, node, isInput, portIndex);
+            if (oreSlot != null) { add("gui.gtcalcboard.menu.swap_ore", null, () -> screen.dialogManager.openSwapOreDialog(oreSlot, module)); }
             if (widget.isPortWired(isInput, portIndex)) { add("gui.gtcalcboard.menu.cut_port_wires", null, () -> widget.cutPortWires(isInput, portIndex)); }
             addDanger("gui.gtcalcboard.menu.hide_port", null, () -> widget.hidePortAndDisconnectWires(isInput, portIndex));
             show(screenX, screenY);

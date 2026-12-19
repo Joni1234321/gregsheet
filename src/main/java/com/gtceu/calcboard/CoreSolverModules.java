@@ -280,6 +280,12 @@ public final class CoreSolverModules {
         }
         return origins;
     }
+    /** The module's own page graph, from the card or else from the page list. */
+    public static CoreModelGraph pageGraph(CoreModelNode moduleNode) {
+        if (moduleNode.getSubGraph() != null || moduleNode.getSubPageId().isEmpty()) return moduleNode.getSubGraph();
+        CoreStoragePages.Page page = CoreStorage.PageRegistry.resolvePage(moduleNode.getSubPageId());
+        return page != null ? page.graph : null;
+    }
     public static void scaleModuleSubPage(CoreModelNode moduleNode, double newCount) {
         if (moduleNode == null || !moduleNode.isModule() || newCount <= 0.0) return;
         double oldCount = moduleNode.getMachineCount();

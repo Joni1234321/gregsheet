@@ -27,6 +27,11 @@ public final class CoreSolverOres {
      * @param leftBehind nodes that lost a wire because they could not follow the new ore
      */
     public record Result(CoreHistory.SwapOre command, int changedMachines, Set<String> leftBehind) {}
+    /**
+     * Swap Ore on a module card. Nothing changes when a machine on its page can't follow: {@code blockedBy} names it.
+     * @param cutOutside cards on the outer page that lost a wire because they don't take the new item
+     */
+    public record ModuleResult(CoreHistory.Command command, int changedMachines, String blockedBy, Set<String> cutOutside) {}
     private record Change(CoreModelNode node, int inputIndex, CoreModelRecipe.Stack from, CoreModelRecipe.Stack to) {}
     private record Candidate(CoreModelNode recipe, int inputMismatch, boolean sameCircuit, int keptOutputs, double distance) {}
     /** Where each old slot went; -1 when it is gone. */
@@ -102,6 +107,79 @@ public final class CoreSolverOres {
         Map<String, NodeState> after = new LinkedHashMap<>();
         for (String id : before.keySet()) after.put(id, NodeState.of(graph.findNodeById(id)));
         return new Result(new CoreHistory.SwapOre(before, after, oldEdges, newEdges), machines, leftBehind);
+    }
+    // ---------------------------------------------------------------- modules
+    /** A machine on a module's page that takes the ore stage on a module slot, or null when the slot has nothing to do with ore. */
+    public static OreSlot findModuleOreSlot(CoreModelNode module, boolean isInput, int portIndex) {
+        List<CoreModelRecipe.Stack> ports = isInput ? module.inputs : module.outputs;
+        CoreModelGraph page = module.isModule() ? CoreSolverModules.pageGraph(module) : null;
+        OreItem ore = page != null && portIndex >= 0 && portIndex < ports.size() ? oreOf(ports.get(portIndex)) : null;
+        if (ore == null) return null;
+        for (CoreModelNode node : page.getNodes()) {
+            int input = isPlainMachine(node) ? findOreInput(node, ore.material()) : -1;
+            if (input >= 0) return new OreSlot(node, input);
+        }
+        return null;
+    }
+    /**
+     * Swaps the whole line on the module's page (this solver's graph), all or nothing, then refreshes the card's slots.
+     * Wires on the outer page follow their slot to the new item when the card at the other end takes it, and are cut otherwise.
+     */
+    public ModuleResult swapModule(CoreModelGraph outer, CoreModelNode module, OreSlot clicked, String material) {
+        String old = clicked.ore().material();
+        Result result = swap(clicked, material);
+        String blocker = result == null ? clicked.machine().getMachineDisplayName() : findBlocker(old, result.leftBehind());
+        if (blocker != null) {
+            if (result != null) result.command().undo(graph);
+            return new ModuleResult(null, 0, blocker, Set.of());
+        }
+        List<CoreModelRecipe.Stack> inputsBefore = copyOf(module.inputs), outputsBefore = copyOf(module.outputs);
+        List<ConnectionEdge> edgesBefore = List.copyOf(outer.getConnections());
+        CoreSolverModules.syncModulePortsFromSubGraph(module, graph);
+        MaterialChange change = new MaterialChange(old, material);
+        Set<String> cut = new LinkedHashSet<>();
+        List<ConnectionEdge> edgesAfter = new ArrayList<>();
+        for (ConnectionEdge edge : edgesBefore) {
+            ConnectionEdge moved = moveModuleWire(outer, module, edge, inputsBefore, outputsBefore, change);
+            if (moved != null) edgesAfter.add(moved);
+            else cut.add(edge.fromNodeId().equals(module.id) ? edge.toNodeId() : edge.fromNodeId());
+        }
+        outer.clearConnections();
+        outer.addConnections(edgesAfter);
+        outer.invalidatePortStatsCache();
+        var command = new CoreHistory.SwapModuleOre(module.id, result.command(), inputsBefore, outputsBefore, copyOf(module.inputs), copyOf(module.outputs), edgesBefore, edgesAfter);
+        return new ModuleResult(command, result.changedMachines(), null, cut);
+    }
+    /** The first card on the page that kept the old ore: left without a wire, a machine still taking it, or a module inside with it on a slot. */
+    private String findBlocker(String old, Set<String> leftBehind) {
+        for (String id : leftBehind) {
+            CoreModelNode node = graph.findNodeById(id);
+            if (node != null) return node.getMachineDisplayName();
+        }
+        for (CoreModelNode node : graph.getNodes()) {
+            boolean stuck = isPlainMachine(node) ? findOreInput(node, old) >= 0
+                    : node.isModule() && (node.inputs.stream().anyMatch(s -> isOre(s, old)) || node.outputs.stream().anyMatch(s -> isOre(s, old)));
+            if (stuck) return node.getMachineDisplayName();
+        }
+        return null;
+    }
+    private static ConnectionEdge moveModuleWire(CoreModelGraph outer, CoreModelNode module, ConnectionEdge edge, List<CoreModelRecipe.Stack> inputsBefore,
+                                                 List<CoreModelRecipe.Stack> outputsBefore, MaterialChange change) {
+        boolean into = edge.toNodeId().equals(module.id), outOf = edge.fromNodeId().equals(module.id);
+        if (!into && !outOf) return edge;
+        int input = into ? movedSlot(inputsBefore, edge.inputIndex(), module.inputs, change) : edge.inputIndex();
+        int output = outOf ? movedSlot(outputsBefore, edge.outputIndex(), module.outputs, change) : edge.outputIndex();
+        if (input < 0 || output < 0) return null;
+        boolean renamed = into ? !inputsBefore.get(edge.inputIndex()).matches(module.inputs.get(input)) : !outputsBefore.get(edge.outputIndex()).matches(module.outputs.get(output));
+        if (renamed && !accepts(outer.findNodeById(edge.toNodeId()), input, stackAt(outer.findNodeById(edge.fromNodeId()), false, output))) return null;
+        return new ConnectionEdge(edge.fromNodeId(), output, edge.toNodeId(), input, edge.fixedFlowLimit(), edge.priority(), edge.weight());
+    }
+    /** Where a module slot went: the same item, else its counterpart of the new ore. */
+    private static int movedSlot(List<CoreModelRecipe.Stack> before, int index, List<CoreModelRecipe.Stack> after, MaterialChange change) {
+        if (index < 0 || index >= before.size()) return -1;
+        for (int i = 0; i < after.size(); i++) { if (before.get(index).matches(after.get(i))) return i; }
+        for (int i = 0; i < after.size(); i++) { if (isRenamed(before.get(index), after.get(i), change)) return i; }
+        return -1;
     }
     // ---------------------------------------------------------------- finding the line
     /** Slots where the ore enters the line. A junction or module pin is returned with input index 0. */
