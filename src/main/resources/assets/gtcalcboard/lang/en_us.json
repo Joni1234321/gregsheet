@@ -9,7 +9,7 @@
   "gui.gtcalcboard.png.saved": "Image clipboard unavailable. PNG saved to: %s",
   "key.categories.gtcalcboard": "GregTech Calculator Board",
   "key.gtcalcboard.open_board": "Open Calculator Board",
-  "key.gtcalcboard.add_recipe_to_board": "Add Recipe to Calculator Board",
+  "key.gtcalcboard.ae2_pattern_page": "Board Page From AE2 Pattern",
   "gtcalcboard.chat.welcome.prefix": "[GT CalcBoard]",
   "gtcalcboard.chat.welcome.text": "Process calculator board is ready. Press %s or",
   "gtcalcboard.chat.welcome.open_button": "[▶ Open Board]",

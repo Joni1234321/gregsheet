@@ -2,12 +2,10 @@ package com.gtceu.calcboard;
 
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.forge.ForgeTypes;
-import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
@@ -15,7 +13,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.lang.reflect.*;
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -25,26 +23,10 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     public static volatile IJeiRuntime jeiRuntime = null;
     private static final List<Runnable> READY_CALLBACKS = new ArrayList<>();
     private static final Set<ResourceLocation> FAVORITE_RECIPES = ConcurrentHashMap.newKeySet();
-    private static final Class<?> RECIPES_GUI_CLASS;
-    private static final Field LAYOUTS_FIELD;
-    private static volatile Field recipeLayoutsWithButtonsField = null;
-    private static volatile Method recipeLayoutMethod = null;
     private static volatile Method ingredientHasKeyboardFocusMethod = null;
     private static volatile Method ingredientIsFilterFocusedMethod = null;
     private static volatile Method bookmarkHasKeyboardFocusMethod = null;
     private static volatile boolean focusMethodsResolved = false;
-
-    static {
-        Class<?> clazz = null;
-        Field layoutsF = null;
-        try {
-            clazz = Class.forName("mezz.jei.gui.recipes.RecipesGui");
-            layoutsF = clazz.getDeclaredField("layouts");
-            layoutsF.setAccessible(true);
-        } catch (Throwable ignored) {}
-        RECIPES_GUI_CLASS = clazz;
-        LAYOUTS_FIELD = layoutsF;
-    }
 
     public static void setJeiRuntime(IJeiRuntime runtime) {
         synchronized (READY_CALLBACKS) {
@@ -270,59 +252,6 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     private static Method publicMethod(Class<?> clazz, String name) {
         try {
             return clazz.getMethod(name);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    /** Shift+A on JEI's recipe screen adds the hovered recipe, or the first one shown. */
-    @Override
-    public boolean tryAddHoveredRecipeToBoard(Screen screen, double mouseX, double mouseY) {
-        if (jeiRuntime == null || LAYOUTS_FIELD == null || !RECIPES_GUI_CLASS.isInstance(screen)) return false;
-        try {
-            Object recipeGuiLayouts = LAYOUTS_FIELD.get(screen);
-            if (recipeGuiLayouts == null) return false;
-            if (recipeLayoutsWithButtonsField == null) {
-                var f = recipeGuiLayouts.getClass().getDeclaredField("recipeLayoutsWithButtons");
-                f.setAccessible(true);
-                recipeLayoutsWithButtonsField = f;
-            }
-            if (!(recipeLayoutsWithButtonsField.get(recipeGuiLayouts) instanceof List<?> layoutsWithButtons)) return false;
-
-            IRecipeLayoutDrawable<?> target = null;
-            for (Object lwb : layoutsWithButtons) {
-                IRecipeLayoutDrawable<?> layout = layoutOf(lwb);
-                if (layout == null) continue;
-                if (layout.isMouseOver(mouseX, mouseY)) {
-                    target = layout;
-                    break;
-                }
-                if (target == null) target = layout;
-            }
-            if (target == null) return false;
-
-            var category = target.getRecipeCategory();
-            var recipeObj = target.getRecipe();
-            if (category == null || recipeObj == null) return false;
-            @SuppressWarnings({"rawtypes", "unchecked"})
-            ViewerJei.Wrapper<?> wrapper = new ViewerJei.Wrapper(category, recipeObj);
-            CoreModelNode node = ViewerJeiConverter.convert(wrapper);
-            if (node == null) return false;
-            Viewer.addNodeToActivePage(node, ClientGuiScreen.getNextNodeCenterPosition());
-            String name = node.name;
-            Viewer.announceRecipeAdded(name == null || name.isEmpty() ? category.getTitle().getString() : name, false);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    /** The layout inside one of JEI's internal layout-with-buttons records. */
-    private static IRecipeLayoutDrawable<?> layoutOf(Object lwb) {
-        if (lwb == null) return null;
-        try {
-            if (recipeLayoutMethod == null) recipeLayoutMethod = lwb.getClass().getMethod("recipeLayout");
-            return recipeLayoutMethod.invoke(lwb) instanceof IRecipeLayoutDrawable<?> layout ? layout : null;
         } catch (Throwable ignored) {
             return null;
         }

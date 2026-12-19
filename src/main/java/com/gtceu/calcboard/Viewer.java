@@ -5,7 +5,6 @@ import java.util.function.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -53,17 +52,9 @@ public final class Viewer {
     }
 
     public static boolean isAnySearchFocused() {
-        return anyAdapter(Adapter::isSearchFieldFocused);
-    }
-
-    public static boolean tryAddHoveredRecipeToBoard(Screen screen, double mouseX, double mouseY) {
-        return anyAdapter(a -> a.tryAddHoveredRecipeToBoard(screen, mouseX, mouseY));
-    }
-
-    private static boolean anyAdapter(Predicate<Adapter> test) {
         for (Adapter adapter : adapters()) {
             try {
-                if (adapter.isAvailable() && test.test(adapter)) return true;
+                if (adapter.isAvailable() && adapter.isSearchFieldFocused()) return true;
             } catch (Throwable ignored) {}
         }
         return false;
@@ -77,16 +68,14 @@ public final class Viewer {
         CoreStorage.getInstance().pageManager.getActiveGraph().addNode(node);
     }
 
-    /** "Recipe added" notice and sound; refreshes the board if it is open, else opens it when asked. */
-    static void announceRecipeAdded(String name, boolean openBoard) {
+    /** "Recipe added" notice and sound; refreshes the board if it is open. */
+    static void announceRecipeAdded(String name) {
         Minecraft mc = Minecraft.getInstance();
         ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.recipe_added", name));
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
         if (mc.screen instanceof ClientGuiScreen boardScreen) {
             boardScreen.rebuildWidgets();
             boardScreen.markSummaryDirty();
-        } else if (openBoard) {
-            ClientGuiScreen.openScreen(mc.screen);
         }
     }
 
@@ -196,11 +185,6 @@ public final class Viewer {
         void registerBoMGoal(CoreCatalogParts.Summary summary);
 
         default boolean isSearchFieldFocused() {
-            return false;
-        }
-
-        /** Shift+A over a recipe in the viewer. */
-        default boolean tryAddHoveredRecipeToBoard(Screen screen, double mouseX, double mouseY) {
             return false;
         }
     }

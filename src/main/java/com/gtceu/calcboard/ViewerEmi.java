@@ -65,7 +65,7 @@ public class ViewerEmi implements EmiPlugin {
             Viewer.addNodeToActivePage(ViewerEmiConverter.convert(recipe), pos);
         }
         String name = recipe.getId() != null ? recipe.getId().getPath() : "Recipe";
-        Viewer.announceRecipeAdded(name.substring(name.lastIndexOf('/') + 1), false);
+        Viewer.announceRecipeAdded(name.substring(name.lastIndexOf('/') + 1));
     }
 
     private static void playPickupSound() {

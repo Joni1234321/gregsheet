@@ -76,7 +76,7 @@ public class CalcBoard {
         public static final String CATEGORY = "key.categories.gtcalcboard";
         public static final KeyMapping OPEN_BOARD = new KeyMapping("key.gtcalcboard.open_board",
                 KeyConflictContext.UNIVERSAL, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY);
-        public static final KeyMapping ADD_RECIPE_TO_BOARD = new KeyMapping("key.gtcalcboard.add_recipe_to_board",
+        public static final KeyMapping AE2_PATTERN_PAGE = new KeyMapping("key.gtcalcboard.ae2_pattern_page",
                 KeyConflictContext.GUI, KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_A, CATEGORY);
     }
 
@@ -141,7 +141,7 @@ public class CalcBoard {
         @SubscribeEvent
         public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
             event.register(Keys.OPEN_BOARD);
-            event.register(Keys.ADD_RECIPE_TO_BOARD);
+            event.register(Keys.AE2_PATTERN_PAGE);
         }
 
         @SubscribeEvent
@@ -295,13 +295,12 @@ public class CalcBoard {
             }
 
             var key = InputConstants.getKey(event.getKeyCode(), event.getScanCode());
-            // Shift+A adds the recipe hovered in EMI/JEI, or handles an AE2 pattern terminal shortcut.
-            if (Keys.ADD_RECIPE_TO_BOARD.isActiveAndMatches(key)
+            // Shift+A makes or opens the board page of an AE2 pattern.
+            if (Keys.AE2_PATTERN_PAGE.isActiveAndMatches(key)
                     || (Screen.hasShiftDown() && event.getKeyCode() == GLFW.GLFW_KEY_A)) {
                 double mouseX = mc.mouseHandler.xpos() * (double) mc.getWindow().getGuiScaledWidth() / (double) Math.max(1, mc.getWindow().getScreenWidth());
                 double mouseY = mc.mouseHandler.ypos() * (double) mc.getWindow().getGuiScaledHeight() / (double) Math.max(1, mc.getWindow().getScreenHeight());
-                if (Viewer.tryAddHoveredRecipeToBoard(screen, mouseX, mouseY)
-                        || CompatAe2Gui.PatternTerm.tryHandlePatternShortcut(screen, mouseX, mouseY)) {
+                if (CompatAe2Gui.PatternTerm.tryHandlePatternShortcut(screen, mouseX, mouseY)) {
                     event.setCanceled(true);
                     return;
                 }

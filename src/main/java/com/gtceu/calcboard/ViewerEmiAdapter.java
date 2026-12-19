@@ -10,7 +10,6 @@ import dev.emi.emi.screen.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -21,7 +20,6 @@ import java.util.*;
 /** Created by {@link Viewer} only when EMI is loaded. */
 public class ViewerEmiAdapter implements Viewer.Adapter {
 
-    private static final Field CURRENT_PAGE_FIELD = privateField("dev.emi.emi.screen.RecipeScreen", "currentPage");
     private static final Field SEARCH_IS_FOCUSED_FIELD = privateField("dev.emi.emi.screen.widget.EmiSearchWidget", "isFocused");
     private static final Field SEARCH_HIGHLIGHT_FIELD = privateField("dev.emi.emi.screen.widget.EmiSearchWidget", "highlight");
 
@@ -265,49 +263,5 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
         } catch (Throwable ignored) {
             return false;
         }
-    }
-
-    /** Shift+A: the recipe under the mouse in EMI's panels, else the first recipe for the hovered stack, else the hovered (or first) recipe on EMI's recipe screen. */
-    @Override
-    public boolean tryAddHoveredRecipeToBoard(Screen screen, double mouseX, double mouseY) {
-        int mX = (int) Math.round(mouseX);
-        int mY = (int) Math.round(mouseY);
-        try {
-            var interaction = EmiScreenManager.getHoveredStack(mX, mY, true);
-            if (interaction != null) {
-                EmiRecipe r = interaction.getRecipeContext() != null ? interaction.getRecipeContext() : firstRecipeMaking(interaction.getStack());
-                if (r != null) {
-                    ViewerEmi.addRecipeToBoard(r);
-                    return true;
-                }
-            }
-        } catch (Throwable ignored) {}
-        try {
-            if (screen instanceof RecipeScreen recipeScreen && CURRENT_PAGE_FIELD != null
-                    && CURRENT_PAGE_FIELD.get(recipeScreen) instanceof List<?> page) {
-                EmiRecipe first = null;
-                for (Object o : page) {
-                    if (!(o instanceof WidgetGroup wg) || wg.recipe == null) continue;
-                    if (mX >= wg.x() && mX <= wg.x() + wg.getWidth() && mY >= wg.y() && mY <= wg.y() + wg.getHeight()) {
-                        first = wg.recipe;
-                        break;
-                    }
-                    if (first == null) first = wg.recipe;
-                }
-                if (first != null) {
-                    ViewerEmi.addRecipeToBoard(first);
-                    return true;
-                }
-            }
-        } catch (Throwable ignored) {}
-        return false;
-    }
-
-    private static EmiRecipe firstRecipeMaking(EmiIngredient ing) {
-        if (ing == null || ing.isEmpty() || ing.getEmiStacks().isEmpty()) return null;
-        var rm = EmiApi.getRecipeManager();
-        if (rm == null) return null;
-        List<EmiRecipe> recipes = rm.getRecipesByOutput(ing.getEmiStacks().get(0));
-        return recipes != null && !recipes.isEmpty() ? recipes.get(0) : null;
     }
 }
