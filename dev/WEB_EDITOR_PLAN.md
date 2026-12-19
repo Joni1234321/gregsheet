@@ -87,7 +87,7 @@ Read on 2026-12-19, before the code clean-up. Check that they still hold.
 - Done: `/api/board?pageId=` now builds its answer on the game's main thread, because `ClientWebJson.serializeToJson` moves cards in shared machine panels (`relayoutEmbeddedCards`).
 - `/api/board` without a page id returns a stored snapshot. In-game `undo` and `redo` do not publish a new one, so check that in-game edits reach the browser.
 - `LocalWebServerDaemonTest.testMethodNotAllowedForPost` expects POST to be refused. Keep that true for the read-only addresses.
-- `docs/adr/ADR_059_LOCAL_WEB_BOARD_DASHBOARD.md` (Korean) and `docs/ARCHITECTURE.md` describe the dashboard as view-only on purpose, for security and thread safety. This plan changes that, so update `ARCHITECTURE.md`.
+- The author's design notes (in `author/main`, `docs/`) kept the dashboard view-only on purpose, for security and thread safety. That is why edits need the session key, run on the game thread, and only this PC can connect.
 
 ## Checking it works
 

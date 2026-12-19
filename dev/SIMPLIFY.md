@@ -14,8 +14,8 @@ We are going our own way from the author's version, so later author updates are 
 | Step 3 leftovers | 165 functions and values nothing used, 121 unused button texts in each language, and 15 helper functions that were copied word for word between files |
 | Tests | Two cuts. Left: two or three tests per kind of Balance and overclock math, saving, and the lang check: 71 tests in 19 files, about 3,300 lines (was 195 tests and about 7,500 lines; before that about 51,000 lines) |
 | One folder | About 100 folders and 564 files became one folder of 136 files (`dev/RENAMES.md` has the old names). Also removed: the copy of every undo command inside `BoardCommand`, the `MachineAddon.Category` copy of `AddonCategory`, and the two old `compat/IModAdapter` and `compat/ModAdapterRegistry` aliases |
-
 | English only | The Korean, Russian and Chinese text files, 15 unused English keys, and the test that kept the four files in step |
+| Author's documents | `docs/` (manual, design notes, old changelogs), the changelogs, the Korean README, the CurseForge and Modrinth pages and the GitHub issue templates. The README is now short and keeps the credit; the originals are in `author/main` |
 
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
@@ -51,7 +51,7 @@ Cards no longer have the second row of tier, overclock, badge and config buttons
 Keep the `renderDialogHeader` / `handleDialogHeader*` methods: the machine pop-up uses them.
 
 ### Step 3: what is left
-- Bigger copy-paste that is not word for word: `CompatSteam`/`CompatThermal` water and steam rates, `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `ViewerJeiAdapter`/`Integration.Vanilla`.
+- Bigger copy-paste that is not word for word (the `CompatSteam`/`CompatThermal` water and steam rates are done): `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `ViewerJeiAdapter`/`Integration.Vanilla`.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
 ### Step 4: what is left
@@ -67,4 +67,3 @@ Items 1, 2 and 6 are done. The rest are on hold (see above), because the browser
 - **Keep the booster controls** (`CoreMods.Boosters`). They look like TerraFirmaGreg leftovers, but Star Technology turbines use them.
 - Do not run the tests in parallel groups. Some share leftover state and fail at random. One normal run takes about 20 seconds.
 - Leave the `CoreSolver*` files, the rate calculations, alone.
-- The author's docs in `docs/` and the changelogs still describe the removed features.
