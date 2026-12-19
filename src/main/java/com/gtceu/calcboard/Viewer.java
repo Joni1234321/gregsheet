@@ -145,9 +145,7 @@ public final class Viewer {
 
         void runWhenReady(Runnable callback);
 
-        default CoreModelRecipe.Fingerprint computeFingerprint() {
-            return CoreModelRecipe.Fingerprint.EMPTY;
-        }
+        default CoreModelRecipe.Fingerprint computeFingerprint() { return CoreModelRecipe.Fingerprint.EMPTY; }
 
         List<CoreModelRecipe.Searchable> collectSearchableRecipes();
 
@@ -184,22 +182,16 @@ public final class Viewer {
 
         void registerBoMGoal(CoreCatalogParts.Summary summary);
 
-        default boolean isSearchFieldFocused() {
-            return false;
-        }
+        default boolean isSearchFieldFocused() { return false; }
     }
 
     public static class Vanilla implements Adapter {
 
         @Override
-        public String getViewerId() {
-            return "vanilla";
-        }
+        public String getViewerId() { return "vanilla"; }
 
         @Override
-        public boolean isAvailable() {
-            return true;
-        }
+        public boolean isAvailable() { return true; }
 
         @Override
         public boolean isRecipeBakingComplete() {
@@ -208,9 +200,7 @@ public final class Viewer {
         }
 
         @Override
-        public void runWhenReady(Runnable callback) {
-            if (callback != null) callback.run();
-        }
+        public void runWhenReady(Runnable callback) { if (callback != null) callback.run(); }
 
         @Override
         public CoreModelRecipe.Fingerprint computeFingerprint() {
@@ -229,9 +219,7 @@ public final class Viewer {
         }
 
         @Override
-        public List<CoreModelRecipe.Searchable> collectSearchableRecipes() {
-            return Collections.emptyList();
-        }
+        public List<CoreModelRecipe.Searchable> collectSearchableRecipes() { return Collections.emptyList(); }
 
         @Override
         public CoreModelNode convertToNode(Object viewerRecipe) {
@@ -242,32 +230,22 @@ public final class Viewer {
         }
 
         @Override
-        public boolean displayRecipes(CoreModelRecipe.Stack ingredient) {
-            return false;
-        }
+        public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return false; }
 
         @Override
-        public boolean displayUses(CoreModelRecipe.Stack ingredient) {
-            return false;
-        }
+        public boolean displayUses(CoreModelRecipe.Stack ingredient) { return false; }
 
         @Override
-        public Set<ResourceLocation> getFavoriteRecipeIds() {
-            return Collections.emptySet();
-        }
+        public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.emptySet(); }
 
         @Override
-        public boolean isFavorite(Object viewerRecipe) {
-            return false;
-        }
+        public boolean isFavorite(Object viewerRecipe) { return false; }
 
         @Override
         public void toggleFavorite(Object viewerRecipe) {}
 
         @Override
-        public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
-            return false;
-        }
+        public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) { return false; }
 
         @Override
         public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
@@ -277,9 +255,7 @@ public final class Viewer {
         }
 
         @Override
-        public boolean isBoMGoalRegistrationSupported() {
-            return false;
-        }
+        public boolean isBoMGoalRegistrationSupported() { return false; }
 
         @Override
         public void registerBoMGoal(CoreCatalogParts.Summary summary) {}

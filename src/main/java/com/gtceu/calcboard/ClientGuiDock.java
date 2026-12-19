@@ -21,9 +21,7 @@ public class ClientGuiDock {
 
         final String key;
 
-        Tab(String key) {
-            this.key = key;
-        }
+        Tab(String key) { this.key = key; }
     }
 
     private static final int MAX_W = 240;
@@ -48,18 +46,12 @@ public class ClientGuiDock {
 
     // ---------------------------------------------------------------- state
 
-    public Tab tab() {
-        return tab;
-    }
+    public Tab tab() { return tab; }
 
-    public boolean isFolded() {
-        return folded;
-    }
+    public boolean isFolded() { return folded; }
 
     /** Open on this tab. */
-    public boolean shows(Tab t) {
-        return !folded && tab == t;
-    }
+    public boolean shows(Tab t) { return !folded && tab == t; }
 
     private List<Tab> tabs() {
         List<Tab> list = new ArrayList<>(List.of(Tab.OVERVIEW, Tab.PAGES));
@@ -90,9 +82,7 @@ public class ClientGuiDock {
     }
 
     /** Tab key: the Pages tab, or back to the Overview when it already shows. */
-    public void togglePages() {
-        show(shows(Tab.PAGES) ? Tab.OVERVIEW : Tab.PAGES);
-    }
+    public void togglePages() { show(shows(Tab.PAGES) ? Tab.OVERVIEW : Tab.PAGES); }
 
     /** A click on the open tab folds the dock; a click on another one switches to it. */
     private void clickTab(Tab t) {
@@ -104,9 +94,7 @@ public class ClientGuiDock {
         }
     }
 
-    private void enter(Tab t) {
-        if (t == Tab.PAGES) ClientTutorial.INSTANCE.onPagesTabOpened();
-    }
+    private void enter(Tab t) { if (t == Tab.PAGES) ClientTutorial.INSTANCE.onPagesTabOpened(); }
 
     private void leave(Tab t) {
         if (t == Tab.PAGES) screen.pageBrowserDrawer.onHidden();
@@ -128,28 +116,18 @@ public class ClientGuiDock {
 
     // ---------------------------------------------------------------- geometry
 
-    public int top() {
-        return screen.getHeaderBottomY();
-    }
+    public int top() { return screen.getHeaderBottomY(); }
 
-    public int bottom() {
-        return screen.height - ClientGuiWidgets.StatusBar.BAR_HEIGHT;
-    }
+    public int bottom() { return screen.height - ClientGuiWidgets.StatusBar.BAR_HEIGHT; }
 
     /** Width when open. */
-    public int width() {
-        return Math.min(MAX_W, Math.max(160, screen.width / 3));
-    }
+    public int width() { return Math.min(MAX_W, Math.max(160, screen.width / 3)); }
 
     /** How much of the left edge the dock covers, open or folded. */
-    public int reservedWidth() {
-        return folded ? STRIP_W : width();
-    }
+    public int reservedWidth() { return folded ? STRIP_W : width(); }
 
     /** Where the open tab's content starts, under the tab buttons. */
-    public int contentTop() {
-        return top() + HEADER_H;
-    }
+    public int contentTop() { return top() + HEADER_H; }
 
     public boolean isMouseOver(double mouseX, double mouseY) {
         return mouseX >= 0 && mouseX <= reservedWidth() && mouseY >= top() && mouseY <= bottom();
@@ -264,18 +242,12 @@ public class ClientGuiDock {
                 || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.keyPressed(keyCode, scanCode, modifiers));
     }
 
-    public boolean charTyped(char codePoint, int modifiers) {
-        return shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers);
-    }
+    public boolean charTyped(char codePoint, int modifiers) { return shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers); }
 
     /** The Pages tab's search or name box while it has the keyboard, else null. */
-    public EditBox getFocusedEditBox() {
-        return shows(Tab.PAGES) ? screen.pageBrowserDrawer.getFocusedEditBox() : null;
-    }
+    public EditBox getFocusedEditBox() { return shows(Tab.PAGES) ? screen.pageBrowserDrawer.getFocusedEditBox() : null; }
 
-    public void tick() {
-        if (shows(Tab.PAGES)) screen.pageBrowserDrawer.tick();
-    }
+    public void tick() { if (shows(Tab.PAGES)) screen.pageBrowserDrawer.tick(); }
 
     // ---------------------------------------------------------------- shared parts for the dock's tabs
 

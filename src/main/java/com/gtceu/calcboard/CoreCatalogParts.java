@@ -276,9 +276,7 @@ public class CoreCatalogParts {
             List<String> usedByMachines
         ) {
             @Override
-            public String displayName() {
-                return Names.resolve(itemId, displayName);
-            }
+            public String displayName() { return Names.resolve(itemId, displayName); }
 
             public String formatStackCount() {
                 if (totalAmount <= 0) return "0";
@@ -287,9 +285,7 @@ public class CoreCatalogParts {
                 return String.format(Locale.ROOT, "%d items", totalAmount);
             }
 
-            public ItemStack resolveItemStack() {
-                return Names.resolveItemStack(itemId);
-            }
+            public ItemStack resolveItemStack() { return Names.resolveItemStack(itemId); }
         }
 
         public record MachineBOMContribution(
@@ -449,9 +445,7 @@ public class CoreCatalogParts {
             public int maintenanceSlots = 0;
         }
 
-        public static Category classifyPart(ResourceLocation itemId) {
-            return CoreMods.classifyBOMPart(itemId);
-        }
+        public static Category classifyPart(ResourceLocation itemId) { return CoreMods.classifyBOMPart(itemId); }
 
         /** "large_chemical_reactor" becomes "Large Chemical Reactor". */
         public static String formatMachineName(String raw) {
@@ -495,9 +489,7 @@ public class CoreCatalogParts {
                     || ("STEAM".equals(upper) && allowedAbilities.contains("STEAM_IMPORT_FLUIDS"));
         }
 
-        public boolean isCandidateBlock(ResourceLocation blockId) {
-            return blockId != null && candidateBlocks.contains(blockId);
-        }
+        public boolean isCandidateBlock(ResourceLocation blockId) { return blockId != null && candidateBlocks.contains(blockId); }
     }
 
     /** One part of a multiblock and how many are needed. */
@@ -507,14 +499,10 @@ public class CoreCatalogParts {
         int amount,
         Category category
     ) {
-        public ItemStack resolveItemStack() {
-            return Names.resolveItemStack(itemId);
-        }
+        public ItemStack resolveItemStack() { return Names.resolveItemStack(itemId); }
 
         @Override
-        public String displayName() {
-            return Names.resolve(itemId, displayName);
-        }
+        public String displayName() { return Names.resolve(itemId, displayName); }
     }
 
     public enum Category {

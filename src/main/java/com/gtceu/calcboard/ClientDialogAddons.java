@@ -42,9 +42,7 @@ public final class ClientDialogAddons {
         return tooltip;
     }
 
-    private static void renderItem(Kit k, ItemStack stack, int x, int y) {
-        if (stack != null && !stack.isEmpty()) k.g.renderItem(stack, x, y);
-    }
+    private static void renderItem(Kit k, ItemStack stack, int x, int y) { if (stack != null && !stack.isEmpty()) k.g.renderItem(stack, x, y); }
 
     // ---- Installed add-ons tray ----
 
@@ -53,13 +51,9 @@ public final class ClientDialogAddons {
         private final ClientDialogMachine dialog;
         private int scrollOffset = 0;
 
-        public ActiveAddons(ClientDialogMachine dialog) {
-            this.dialog = dialog;
-        }
+        public ActiveAddons(ClientDialogMachine dialog) { this.dialog = dialog; }
 
-        void resetScroll() {
-            scrollOffset = 0;
-        }
+        void resetScroll() { scrollOffset = 0; }
 
         void draw(Kit k, CoreModelNode node, int x, int y, int w) {
             List<CoreCatalogAddon> active = node.getAddons();

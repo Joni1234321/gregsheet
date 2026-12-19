@@ -70,9 +70,7 @@ public final class CompatGregtechCombustion {
 
     private CompatGregtechCombustion() {}
 
-    public static boolean isStarTRocketMachine(ResourceLocation icon) {
-        return icon != null && START_ROCKET_MODULES.contains(icon);
-    }
+    public static boolean isStarTRocketMachine(ResourceLocation icon) { return icon != null && START_ROCKET_MODULES.contains(icon); }
 
     public static boolean isCombustionFamily(CoreModelNode node) {
         return node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.getMachineIcon())
@@ -83,13 +81,9 @@ public final class CompatGregtechCombustion {
         return icon != null && SINGLEBLOCK_COMBUSTION_GENERATORS.contains(icon);
     }
 
-    public static boolean isCombustionMachine(ResourceLocation icon) {
-        return isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon);
-    }
+    public static boolean isCombustionMachine(ResourceLocation icon) { return isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon); }
 
-    public static boolean isCombustionEngine(ResourceLocation icon) {
-        return icon != null && COMBUSTION_ENGINES.contains(icon);
-    }
+    public static boolean isCombustionEngine(ResourceLocation icon) { return icon != null && COMBUSTION_ENGINES.contains(icon); }
 
     public static boolean isCombustionEngine(CoreModelNode node) {
         if (node == null || isSingleblockCombustionGenerator(node.getMachineIcon())) return false;
@@ -98,13 +92,9 @@ public final class CompatGregtechCombustion {
         return isLargeCombustionEngine(node) || isExtremeCombustionEngine(node) || isStarTModule(node);
     }
 
-    public static boolean isLargeCombustionEngine(CoreModelNode node) {
-        return isGtEngine(node, LARGE_COMBUSTION_ENGINE, EV);
-    }
+    public static boolean isLargeCombustionEngine(CoreModelNode node) { return isGtEngine(node, LARGE_COMBUSTION_ENGINE, EV); }
 
-    public static boolean isExtremeCombustionEngine(CoreModelNode node) {
-        return isGtEngine(node, EXTREME_COMBUSTION_ENGINE, IV);
-    }
+    public static boolean isExtremeCombustionEngine(CoreModelNode node) { return isGtEngine(node, EXTREME_COMBUSTION_ENGINE, IV); }
 
     /** By icon, else by workstation, else a generic multiblock running combustion recipes at the engine's tier. */
     private static boolean isGtEngine(CoreModelNode node, ResourceLocation engine, Voltage tier) {
@@ -117,17 +107,11 @@ public final class CompatGregtechCombustion {
                 || COMBUSTION_CATEGORY_ID.equals(node.getRecipeCategoryId()) && node.getTargetTier() == tier;
     }
 
-    public static boolean isStarTCombustionModule(CoreModelNode node) {
-        return isModuleOf(node, START_COMBUSTION_MODULES);
-    }
+    public static boolean isStarTCombustionModule(CoreModelNode node) { return isModuleOf(node, START_COMBUSTION_MODULES); }
 
-    public static boolean isStarTRocketModule(CoreModelNode node) {
-        return isModuleOf(node, START_ROCKET_MODULES);
-    }
+    public static boolean isStarTRocketModule(CoreModelNode node) { return isModuleOf(node, START_ROCKET_MODULES); }
 
-    public static boolean isStarTModule(CoreModelNode node) {
-        return isModuleOf(node, START_MODULES);
-    }
+    public static boolean isStarTModule(CoreModelNode node) { return isModuleOf(node, START_MODULES); }
 
     private static boolean isModuleOf(CoreModelNode node, Set<ResourceLocation> modules) {
         if (node == null) return false;
@@ -144,17 +128,11 @@ public final class CompatGregtechCombustion {
         return node.isMultiblock() && START_MCF.equals(node.getMultiblockWorkstation());
     }
 
-    public static boolean isModularCombustionFrame(ResourceLocation icon) {
-        return START_MCF.equals(icon);
-    }
+    public static boolean isModularCombustionFrame(ResourceLocation icon) { return START_MCF.equals(icon); }
 
-    public static Voltage getMinCombustionTier() {
-        return LV;
-    }
+    public static Voltage getMinCombustionTier() { return LV; }
 
-    public static Voltage getMaxCombustionTier() {
-        return hasStarTCombustionModules() ? ZPM : IV;
-    }
+    public static Voltage getMaxCombustionTier() { return hasStarTCombustionModules() ? ZPM : IV; }
 
     private static boolean hasStarTCombustionModules() {
         return ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_T1_COMBUSTION);
@@ -321,13 +299,9 @@ public final class CompatGregtechCombustion {
         return node != null && Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST));
     }
 
-    public static boolean isOxidizerBoosted(CoreModelNode node) {
-        return node != null && isStarTModuleBoosted(node);
-    }
+    public static boolean isOxidizerBoosted(CoreModelNode node) { return node != null && isStarTModuleBoosted(node); }
 
-    public static boolean isCoolantBoosted(CoreModelNode node) {
-        return !"none".equalsIgnoreCase(getMCFCoolantType(node));
-    }
+    public static boolean isCoolantBoosted(CoreModelNode node) { return !"none".equalsIgnoreCase(getMCFCoolantType(node)); }
 
     public static String getOxidizerDisplayName(String oxidizer) {
         if (oxidizer == null || "none".equalsIgnoreCase(oxidizer)) return "None";
@@ -387,13 +361,9 @@ public final class CompatGregtechCombustion {
         return type == null ? null : type.oxidizerFluid.getPath();
     }
 
-    private static ModuleType moduleOfIcon(CoreModelNode node) {
-        return node == null ? null : ModuleType.fromMachineId(node.getMachineIcon());
-    }
+    private static ModuleType moduleOfIcon(CoreModelNode node) { return node == null ? null : ModuleType.fromMachineId(node.getMachineIcon()); }
 
-    public static void syncCombustionInputs(CoreModelNode node) {
-        if (isCombustionFamily(node)) node.syncProjectedPorts();
-    }
+    public static void syncCombustionInputs(CoreModelNode node) { if (isCombustionFamily(node)) node.syncProjectedPorts(); }
 
     public static void removeCombustionAuxiliaryInputs(CoreModelNode node) {
         if (node == null) return;

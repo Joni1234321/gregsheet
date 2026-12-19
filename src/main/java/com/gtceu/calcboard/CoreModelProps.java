@@ -52,9 +52,7 @@ public final class CoreModelProps {
         return key;
     }
 
-    public static Key<?> getById(String id) {
-        return REGISTRY.get(id);
-    }
+    public static Key<?> getById(String id) { return REGISTRY.get(id); }
 
     /** A typed property: its id (also the NBT key), default value, and how it is written and read. */
     public static final class Key<T> {
@@ -127,19 +125,13 @@ public final class CoreModelProps {
         }
 
         @Override
-        public boolean equals(Object o) {
-            return o instanceof Key<?> that && id.equals(that.id);
-        }
+        public boolean equals(Object o) { return o instanceof Key<?> that && id.equals(that.id); }
 
         @Override
-        public int hashCode() {
-            return id.hashCode();
-        }
+        public int hashCode() { return id.hashCode(); }
 
         @Override
-        public String toString() {
-            return "Key[" + id + " : " + type.getSimpleName() + "]";
-        }
+        public String toString() { return "Key[" + id + " : " + type.getSimpleName() + "]"; }
     }
 
     /** A node's extra settings (temperatures, RPM, cleanroom...). Only values that differ from the default are kept. */
@@ -148,14 +140,10 @@ public final class CoreModelProps {
         private final Map<Key<?>, Object> values = new LinkedHashMap<>();
         public Runnable changeListener;
 
-        private void notifyChanged() {
-            if (changeListener != null) changeListener.run();
-        }
+        private void notifyChanged() { if (changeListener != null) changeListener.run(); }
 
         @SuppressWarnings("unchecked")
-        public <T> T get(Key<T> key) {
-            return (T) values.getOrDefault(key, key.defaultValue);
-        }
+        public <T> T get(Key<T> key) { return (T) values.getOrDefault(key, key.defaultValue); }
 
         /** Setting null or the default removes the entry. */
         public <T> void set(Key<T> key, T value) {
@@ -164,9 +152,7 @@ public final class CoreModelProps {
             notifyChanged();
         }
 
-        public <T> boolean has(Key<T> key) {
-            return values.containsKey(key);
-        }
+        public <T> boolean has(Key<T> key) { return values.containsKey(key); }
 
         public boolean hasById(String keyId) {
             Key<?> key = CoreModelProps.getById(keyId);
@@ -223,19 +209,13 @@ public final class CoreModelProps {
         }
 
         @Override
-        public boolean equals(Object o) {
-            return o instanceof Store that && getClass() == that.getClass() && values.equals(that.values);
-        }
+        public boolean equals(Object o) { return o instanceof Store that && getClass() == that.getClass() && values.equals(that.values); }
 
         @Override
-        public int hashCode() {
-            return values.hashCode();
-        }
+        public int hashCode() { return values.hashCode(); }
 
         @Override
-        public String toString() {
-            return "Store" + values;
-        }
+        public String toString() { return "Store" + values; }
     }
 
     /** Reads mod-specific recipe data (EBF temperature, fusion start EU, RPM...) into a node's {@link Store}. */
@@ -253,9 +233,7 @@ public final class CoreModelProps {
 
         private Extractors() {}
 
-        public static synchronized void register(Extractor extractor) {
-            if (!EXTRACTORS.contains(extractor)) EXTRACTORS.add(extractor);
-        }
+        public static synchronized void register(Extractor extractor) { if (!EXTRACTORS.contains(extractor)) EXTRACTORS.add(extractor); }
 
         public static void extractAll(Object backingRecipe, CompoundTag recipeDataTag, ResourceLocation categoryId, Store store) {
             for (Extractor extractor : EXTRACTORS) {
@@ -329,13 +307,9 @@ public final class CoreModelProps {
 
         private Badges() {}
 
-        private static String tr(String key, Object... args) {
-            return Component.translatable(KEY + key, args).getString();
-        }
+        private static String tr(String key, Object... args) { return Component.translatable(KEY + key, args).getString(); }
 
-        private static Component line(String prefix, String key, Object... args) {
-            return Component.literal(prefix + tr(key, args));
-        }
+        private static Component line(String prefix, String key, Object... args) { return Component.literal(prefix + tr(key, args)); }
 
         private static boolean hasUnfedDampedLoop(CoreModelGraph graph, CoreModelNode node) {
             if (node.isJunction()) return false;
@@ -402,13 +376,9 @@ public final class CoreModelProps {
             });
         }
 
-        public static synchronized void register(BadgeProvider provider) {
-            if (!PROVIDERS.contains(provider)) PROVIDERS.add(provider);
-        }
+        public static synchronized void register(BadgeProvider provider) { if (!PROVIDERS.contains(provider)) PROVIDERS.add(provider); }
 
-        public static List<Badge> getBadgesForNode(CoreModelNode node) {
-            return getBadgesForNode(node, null);
-        }
+        public static List<Badge> getBadgesForNode(CoreModelNode node) { return getBadgesForNode(node, null); }
 
         /** All badges for the node; a null graph means the node's own page. A failing provider is skipped. */
         public static List<Badge> getBadgesForNode(CoreModelNode node, CoreModelGraph graph) {
@@ -429,9 +399,7 @@ public final class CoreModelProps {
     public interface BadgeProvider {
         List<Badge> createBadges(CoreModelNode node, Store store);
 
-        default List<Badge> createBadges(CoreModelNode node, Store store, CoreModelGraph graph) {
-            return createBadges(node, store);
-        }
+        default List<Badge> createBadges(CoreModelNode node, Store store, CoreModelGraph graph) { return createBadges(node, store); }
     }
 
     /** A {@link BadgeProvider} that also looks at the page's wiring. */

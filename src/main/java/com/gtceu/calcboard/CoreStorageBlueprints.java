@@ -128,13 +128,9 @@ public final class CoreStorageBlueprints {
             return sanitized.isEmpty() ? "blueprint" : sanitized;
         }
 
-        public static File saveBlueprint(String title, Bundle pkg) {
-            return pkg == null ? null : save(title, pkg::serializeNBT);
-        }
+        public static File saveBlueprint(String title, Bundle pkg) { return pkg == null ? null : save(title, pkg::serializeNBT); }
 
-        public static File saveFolderBlueprint(String title, FolderBundle pkg) {
-            return pkg == null ? null : save(title, pkg::serializeNBT);
-        }
+        public static File saveFolderBlueprint(String title, FolderBundle pkg) { return pkg == null ? null : save(title, pkg::serializeNBT); }
 
         /** Writes a temp file first, so a failed save never leaves a broken blueprint. Returns null on failure. */
         private static File save(String title, Supplier<CompoundTag> tag) {
@@ -158,9 +154,7 @@ public final class CoreStorageBlueprints {
             return load(file, FolderBundle::deserializeNBT, FolderCodec::importPackageFromString);
         }
 
-        public static Bundle loadBlueprint(File file) {
-            return load(file, Bundle::deserializeNBT, Codec::importPackageFromString);
-        }
+        public static Bundle loadBlueprint(File file) { return load(file, Bundle::deserializeNBT, Codec::importPackageFromString); }
 
         /** Reads compressed NBT; a file that is not NBT may hold a pasted code as text. */
         private static <T> T load(File file, Function<CompoundTag, T> fromTag, Function<String, T> fromText) {
@@ -211,9 +205,7 @@ public final class CoreStorageBlueprints {
             return entries;
         }
 
-        public static boolean deleteBlueprint(File file) {
-            return file != null && file.exists() && file.delete();
-        }
+        public static boolean deleteBlueprint(File file) { return file != null && file.exists() && file.delete(); }
 
         public static void openBlueprintsFolder() {
             try {

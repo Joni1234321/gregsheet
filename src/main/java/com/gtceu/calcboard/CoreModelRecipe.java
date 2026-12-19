@@ -78,9 +78,7 @@ public final class CoreModelRecipe {
             return new Stack(Type.ITEM, id, displayName, amount, chance);
         }
 
-        public static Stack item(ResourceLocation id, String displayName, double amount) {
-            return item(id, displayName, amount, 1.0);
-        }
+        public static Stack item(ResourceLocation id, String displayName, double amount) { return item(id, displayName, amount, 1.0); }
 
         public static Stack fluid(ResourceLocation id, String displayName, double amountMilliBuckets, double chance) {
             return new Stack(Type.FLUID, id, displayName, amountMilliBuckets, chance);
@@ -90,13 +88,9 @@ public final class CoreModelRecipe {
             return fluid(id, displayName, amountMilliBuckets, 1.0);
         }
 
-        public static Stack stressUnit(double amount) {
-            return item(ResourceLocation.tryParse("create:stress_units"), "Stress Units", amount);
-        }
+        public static Stack stressUnit(double amount) { return item(ResourceLocation.tryParse("create:stress_units"), "Stress Units", amount); }
 
-        public boolean isStressUnit() {
-            return id != null && id.getPath().equals("stress_units");
-        }
+        public boolean isStressUnit() { return id != null && id.getPath().equals("stress_units"); }
 
         public void setAlternatives(List<ResourceLocation> alts) {
             alternatives.clear();
@@ -113,17 +107,11 @@ public final class CoreModelRecipe {
             keepIdFirst();
         }
 
-        private void keepIdFirst() {
-            if (id != null && !alternatives.contains(id)) alternatives.add(0, id);
-        }
+        private void keepIdFirst() { if (id != null && !alternatives.contains(id)) alternatives.add(0, id); }
 
-        public Stack copy() {
-            return copyWith(amount);
-        }
+        public Stack copy() { return copyWith(amount); }
 
-        public Stack withAmount(double newAmount) {
-            return copyWith(Math.max(0.0, newAmount));
-        }
+        public Stack withAmount(double newAmount) { return copyWith(Math.max(0.0, newAmount)); }
 
         private Stack copyWith(double newAmount) {
             Stack c = new Stack(type, id, displayName, newAmount, chance);
@@ -133,9 +121,7 @@ public final class CoreModelRecipe {
             return c;
         }
 
-        public boolean hasAlternatives() {
-            return alternatives.size() > 1;
-        }
+        public boolean hasAlternatives() { return alternatives.size() > 1; }
 
         public boolean selectAlternative(ResourceLocation targetId) {
             int idx = targetId == null ? -1 : alternatives.indexOf(targetId);
@@ -151,9 +137,7 @@ public final class CoreModelRecipe {
             id = alternatives.get(selectedAltIndex);
         }
 
-        public boolean matches(Stack other) {
-            return other != null && type == other.type && Objects.equals(id, other.id);
-        }
+        public boolean matches(Stack other) { return other != null && type == other.type && Objects.equals(id, other.id); }
 
         public boolean matchesOrAlternative(Stack other) {
             return matches(other) || other != null && other.type == type && other.id != null && alternatives.contains(other.id);
@@ -185,9 +169,7 @@ public final class CoreModelRecipe {
             }
         }
 
-        public void setChance(double chance) {
-            this.chance = Math.max(0.0, Math.min(1.0, chance));
-        }
+        public void setChance(double chance) { this.chance = Math.max(0.0, Math.min(1.0, chance)); }
 
         public double getEffectiveChance(int tierDelta) {
             if (chance >= 1.0 && tierChanceBoost >= 0.0) return 1.0;
@@ -234,14 +216,10 @@ public final class CoreModelRecipe {
         }
 
         @Override
-        public boolean equals(Object o) {
-            return o instanceof Stack that && type == that.type && Objects.equals(id, that.id);
-        }
+        public boolean equals(Object o) { return o instanceof Stack that && type == that.type && Objects.equals(id, that.id); }
 
         @Override
-        public int hashCode() {
-            return Objects.hash(type, id);
-        }
+        public int hashCode() { return Objects.hash(type, id); }
     }
 
     /** Recipe details pulled from a recipe viewer or a mod, before they become a node. */
@@ -279,13 +257,9 @@ public final class CoreModelRecipe {
     public record Fingerprint(String viewerId, int recipeCount, long contentHash) {
         public static final Fingerprint EMPTY = new Fingerprint("", 0, 0L);
 
-        public boolean isEmpty() {
-            return recipeCount <= 0 || viewerId == null || viewerId.isEmpty();
-        }
+        public boolean isEmpty() { return recipeCount <= 0 || viewerId == null || viewerId.isEmpty(); }
 
-        public boolean matches(Fingerprint other) {
-            return other != null && !isEmpty() && !other.isEmpty() && equals(other);
-        }
+        public boolean matches(Fingerprint other) { return other != null && !isEmpty() && !other.isEmpty() && equals(other); }
     }
 
     /** The recipe as loaded: inputs, outputs, duration and EU/t, never changed by overclocking or addons. */
@@ -412,8 +386,6 @@ public final class CoreModelRecipe {
             return new CompoundCluster(createdNodes, frame, new ArrayList<>());
         }
 
-        public static String formatRoman(int num) {
-            return num >= 1 && num <= ROMAN.length ? ROMAN[num - 1] : String.valueOf(num);
-        }
+        public static String formatRoman(int num) { return num >= 1 && num <= ROMAN.length ? ROMAN[num - 1] : String.valueOf(num); }
     }
 }

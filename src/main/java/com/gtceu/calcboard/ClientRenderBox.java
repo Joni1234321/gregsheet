@@ -68,9 +68,7 @@ public class ClientRenderBox {
         };
     }
 
-    private static int buttonX(int x, int w, int i) {
-        return x + w - BTN_SIZE - 5 - i * (BTN_SIZE + BTN_SPACING);
-    }
+    private static int buttonX(int x, int w, int i) { return x + w - BTN_SIZE - 5 - i * (BTN_SIZE + BTN_SPACING); }
 
     /** Index of the header button under the mouse, or -1. */
     private static int hoveredButton(CoreModelBox frame, double mx, double my) {
@@ -434,9 +432,7 @@ public class ClientRenderBox {
         }
     }
 
-    static boolean isMouseOver(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
-    }
+    static boolean isMouseOver(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
 
     public static ResizeDirection getResizeDirection(CoreModelBox frame, double mouseX, double mouseY) {
         if (frame == null || frame.isFolded()) return ResizeDirection.NONE;

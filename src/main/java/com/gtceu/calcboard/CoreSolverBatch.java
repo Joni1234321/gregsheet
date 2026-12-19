@@ -217,12 +217,8 @@ public final class CoreSolverBatch {
             );
         }
 
-        public boolean isInfinite() {
-            return Double.isInfinite(durationSeconds) || Double.isNaN(durationSeconds);
-        }
+        public boolean isInfinite() { return Double.isInfinite(durationSeconds) || Double.isNaN(durationSeconds); }
 
-        public boolean hasVoidedOutputs() {
-            return voidedOutputs != null && !voidedOutputs.isEmpty();
-        }
+        public boolean hasVoidedOutputs() { return voidedOutputs != null && !voidedOutputs.isEmpty(); }
     }
 }

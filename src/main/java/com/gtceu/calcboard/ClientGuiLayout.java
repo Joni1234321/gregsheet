@@ -129,13 +129,9 @@ public final class ClientGuiLayout {
         public record RectBounds(int x, int y, int width, int height) {
             public static final RectBounds EMPTY = new RectBounds(0, 0, 0, 0);
 
-            public boolean contains(double px, double py) {
-                return !isEmpty() && px >= x && px <= x + width && py >= y && py <= y + height;
-            }
+            public boolean contains(double px, double py) { return !isEmpty() && px >= x && px <= x + width && py >= y && py <= y + height; }
 
-            public boolean isEmpty() {
-                return width <= 0 || height <= 0;
-            }
+            public boolean isEmpty() { return width <= 0 || height <= 0; }
         }
 
         public record PortBounds(
@@ -232,9 +228,7 @@ public final class ClientGuiLayout {
                 float anchorX,
                 float anchorY
         ) {
-            public boolean isHovered(double x, double y) {
-                return totalHitBox.contains(x, y);
-            }
+            public boolean isHovered(double x, double y) { return totalHitBox.contains(x, y); }
         }
 
         public SubCardPortBounds findHoveredPort(double x, double y) {

@@ -50,22 +50,16 @@ public class CoreMods {
         return ADAPTERS.stream().filter(Adapter::isLoaded).toList();
     }
 
-    public static List<Adapter> getAdapters() {
-        return getAllLoadedAdapters();
-    }
+    public static List<Adapter> getAdapters() { return getAllLoadedAdapters(); }
 
-    public static void setFallbackAdapter(Adapter fallback) {
-        if (fallback != null) fallbackAdapter = fallback;
-    }
+    public static void setFallbackAdapter(Adapter fallback) { if (fallback != null) fallbackAdapter = fallback; }
 
     public static Adapter getAdapterForModId(String modId) {
         init();
         return ADAPTER_MAP.getOrDefault(modId, fallbackAdapter);
     }
 
-    public static Adapter getAdapterForMod(String modId) {
-        return getAdapterForModId(modId);
-    }
+    public static Adapter getAdapterForMod(String modId) { return getAdapterForModId(modId); }
 
     public static boolean isCategorySupported(ResourceLocation categoryId) {
         init();
@@ -76,9 +70,7 @@ public class CoreMods {
         return "minecraft".equals(categoryId.getNamespace());
     }
 
-    public static boolean isRecipeSupported(String modId, ResourceLocation categoryId) {
-        return isCategorySupported(categoryId);
-    }
+    public static boolean isRecipeSupported(String modId, ResourceLocation categoryId) { return isCategorySupported(categoryId); }
 
     public static CoreCatalogParts.Category classifyBOMPart(ResourceLocation itemId) {
         init();
@@ -357,9 +349,7 @@ public class CoreMods {
             node.markOverclockDirty();
         }
 
-        default void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) {
-            if (node != null && addon != null) node.markOverclockDirty();
-        }
+        default void onAddonRemoved(CoreModelNode node, CoreCatalogAddon addon) { if (node != null && addon != null) node.markOverclockDirty(); }
 
         default void onAddonsUpdated(CoreModelNode node) {}
         default List<CoreCatalogAddon> getResetAddonCards(CoreModelNode node) { return List.of(); }
@@ -556,8 +546,6 @@ public class CoreMods {
             return active.isEmpty() ? null : active.get(0);
         }
 
-        public static void invalidateAllTextCaches() {
-            getActiveBridges().forEach(ViewerBridge::invalidateTextCaches);
-        }
+        public static void invalidateAllTextCaches() { getActiveBridges().forEach(ViewerBridge::invalidateTextCaches); }
     }
 }

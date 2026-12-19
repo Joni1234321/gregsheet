@@ -48,9 +48,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         }
     }
 
-    public ClientDialogJunction(ClientGuiScreen parent) {
-        super(parent, 340, 250);
-    }
+    public ClientDialogJunction(ClientGuiScreen parent) { super(parent, 340, 250); }
 
     private static EditBox newBox(int maxLength, String key, String value) {
         EditBox box = new EditBox(Minecraft.getInstance().font, 0, 0, 0, 14, Component.translatable("gui.gtcalcboard.junction." + key));
@@ -59,9 +57,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         return box;
     }
 
-    private static String tr(String key, Object... args) {
-        return ClientDialog.text("gui.gtcalcboard." + key, args);
-    }
+    private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
 
     private static void tip(ClientDialog.Kit k, String key, Object... args) {
         k.g.renderTooltip(k.font, Component.translatable("gui.gtcalcboard." + key, args), k.mouseX, k.mouseY);
@@ -77,9 +73,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         return unit != null && !unit.isRecipeBatchMode() ? unit.factor : 1.0;
     }
 
-    private static String nameOr(String name, String fallback) {
-        return name != null && !name.isBlank() ? name : fallback;
-    }
+    private static String nameOr(String name, String fallback) { return name != null && !name.isBlank() ? name : fallback; }
 
     private double storedRate(CoreModelTypes.Supply mode) {
         return mode == CoreModelTypes.Supply.FIXED_DRAIN ? targetNode.getExternalDrainRate() : targetNode.getExternalSupplyRate();
@@ -192,9 +186,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         }
     }
 
-    private double matchRate() {
-        return selectedMode == CoreModelTypes.Supply.FIXED_RATE ? downstreamDemand() : upstreamInflow();
-    }
+    private double matchRate() { return selectedMode == CoreModelTypes.Supply.FIXED_RATE ? downstreamDemand() : upstreamInflow(); }
 
     private String rateUnitLabel() {
         CoreModelRecipe.Stack stack = targetNode.getRerouteIngredient();
@@ -342,9 +334,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         drawRows(k, x, y + 120);
     }
 
-    private int maxScroll() {
-        return Math.max(0, rows.size() - 3);
-    }
+    private int maxScroll() { return Math.max(0, rows.size() - 3); }
 
     private void drawRows(ClientDialog.Kit k, int x, int headerY) {
         k.text(tr("junction.port_allocation"), x + 14, headerY, Theme.TEXT);
@@ -390,9 +380,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         if (k.hover(cx, rowY, captionW, 14)) tip(k, "junction." + key);
     }
 
-    private boolean pageTaken(String pageId, Row except) {
-        return rows.stream().anyMatch(r -> r != except && pageId.equals(r.pageId));
-    }
+    private boolean pageTaken(String pageId, Row except) { return rows.stream().anyMatch(r -> r != except && pageId.equals(r.pageId)); }
 
     /** Adds an other-page target for the first page that has none yet. */
     private void addExportTarget() {
@@ -564,9 +552,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         }
     }
 
-    private EditBox focusedBox() {
-        return shown.stream().filter(EditBox::isFocused).findFirst().orElse(null);
-    }
+    private EditBox focusedBox() { return shown.stream().filter(EditBox::isFocused).findFirst().orElse(null); }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {

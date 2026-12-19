@@ -73,9 +73,7 @@ public class ClientTutorial {
         return true;
     }
 
-    private boolean inChapter(String chapterId, int index) {
-        return chapterId.equals(activeChapterId) && activeChapterStepIndex == index;
-    }
+    private boolean inChapter(String chapterId, int index) { return chapterId.equals(activeChapterId) && activeChapterStepIndex == index; }
 
     /** Completes a chapter step if it is the current one. */
     private boolean completeChapter(String chapterId, int index) {
@@ -90,9 +88,7 @@ public class ClientTutorial {
         return true;
     }
 
-    public boolean isTutorialPage(String pageId) {
-        return active && tutorialPageId != null && tutorialPageId.equals(pageId);
-    }
+    public boolean isTutorialPage(String pageId) { return active && tutorialPageId != null && tutorialPageId.equals(pageId); }
 
     /** The tutorial's page. If it was deleted, the tutorial stops and this returns null. */
     private CoreStoragePages.Page getTutorialPage() {
@@ -400,115 +396,65 @@ public class ClientTutorial {
         if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING);
     }
 
-    private void onJunctionInserted() {
-        if (!completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION);
-    }
+    private void onJunctionInserted() { if (!completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION); }
 
     public void onAutoRatioTriggered() {
         if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING);
     }
 
-    public void onRateUnitToggled() {
-        completeFastTrack(3);
-    }
+    public void onRateUnitToggled() { completeFastTrack(3); }
 
-    public void onIntegerRatioTriggered() {
-        completeChapter("ch1_solver", 2);
-    }
+    public void onIntegerRatioTriggered() { completeChapter("ch1_solver", 2); }
 
-    public void onFractionalRatioTriggered() {
-        if (!completeChapter("ch1_solver", 2)) completeChapter("ch1_solver", 3);
-    }
+    public void onFractionalRatioTriggered() { if (!completeChapter("ch1_solver", 2)) completeChapter("ch1_solver", 3); }
 
-    public void onAnchorConfigured() {
-        completeChapter("ch1_solver", 0);
-    }
+    public void onAnchorConfigured() { completeChapter("ch1_solver", 0); }
 
-    public void onLoopScaled() {
-        completeChapter("ch1_solver", 3);
-    }
+    public void onLoopScaled() { completeChapter("ch1_solver", 3); }
 
-    public void onWirePriorityChanged(CoreModelGraph.ConnectionEdge edge, int priority) {
-        completeChapter("ch2_wiring", 1);
-    }
+    public void onWirePriorityChanged(CoreModelGraph.ConnectionEdge edge, int priority) { completeChapter("ch2_wiring", 1); }
 
-    public void onPortVoidConfigured() {
-        completeChapter("ch2_wiring", 2);
-    }
+    public void onPortVoidConfigured() { completeChapter("ch2_wiring", 2); }
 
-    public void onPortTagCycled() {
-        completeChapter("ch2_wiring", 3);
-    }
+    public void onPortTagCycled() { completeChapter("ch2_wiring", 3); }
 
-    public void onSubpageExited() {
-        completeChapter("ch3_packaging", 2);
-    }
+    public void onSubpageExited() { completeChapter("ch3_packaging", 2); }
 
-    public void onPageSettingsConfigured() {
-        completeChapter("ch4_workspace", 0);
-    }
+    public void onPageSettingsConfigured() { completeChapter("ch4_workspace", 0); }
 
-    public void onGlobalBalanceOpened() {
-        completeChapter("ch4_workspace", 2);
-    }
+    public void onGlobalBalanceOpened() { completeChapter("ch4_workspace", 2); }
 
-    public void onTargetBatchConfigured(CoreModelNode node, double amount) {
-        complete(Step.STEP_5_JUNCTION_ETA);
-    }
+    public void onTargetBatchConfigured(CoreModelNode node, double amount) { complete(Step.STEP_5_JUNCTION_ETA); }
 
     public void onMachineSwitched(CoreModelNode node, ResourceLocation newWs) {
         if (node != null && (node.isMultiblock() || ELECTRIC_BLAST_FURNACE_ID.equals(newWs))) complete(Step.STEP_6_MACHINE_SELECTOR);
     }
 
-    public void onMachineConfigOpened() {
-        complete(Step.STEP_7_MACHINE_CONFIG);
-    }
+    public void onMachineConfigOpened() { complete(Step.STEP_7_MACHINE_CONFIG); }
 
-    public void onGroupFramed() {
-        complete(Step.STEP_8_GROUP_FRAME);
-    }
+    public void onGroupFramed() { complete(Step.STEP_8_GROUP_FRAME); }
 
-    public void onModuleGrouped() {
-        if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_9_COMPOUND_MODULE);
-    }
+    public void onModuleGrouped() { if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_9_COMPOUND_MODULE); }
 
-    public void onModuleExpanded() {
-        complete(Step.STEP_9_COMPOUND_MODULE);
-    }
+    public void onModuleExpanded() { complete(Step.STEP_9_COMPOUND_MODULE); }
 
-    public void onSharedMachineFramed() {
-        completeChapter("ch3_packaging", 0);
-    }
+    public void onSharedMachineFramed() { completeChapter("ch3_packaging", 0); }
 
-    public void onBOMOpened() {
-        completeChapter("ch3_packaging", 3);
-    }
+    public void onBOMOpened() { completeChapter("ch3_packaging", 3); }
 
-    public void onPagesTabOpened() {
-        if (!completeChapter("ch4_workspace", 1)) complete(Step.STEP_13_FOLDER_BROWSER);
-    }
+    public void onPagesTabOpened() { if (!completeChapter("ch4_workspace", 1)) complete(Step.STEP_13_FOLDER_BROWSER); }
 
-    public boolean isFastTrackActive() {
-        return active && fastTrackActive;
-    }
+    public boolean isFastTrackActive() { return active && fastTrackActive; }
 
-    public boolean isChapterActive() {
-        return active && activeChapterId != null;
-    }
+    public boolean isChapterActive() { return active && activeChapterId != null; }
 
-    public Chapter getActiveChapter() {
-        return activeChapterId != null ? ClientTutorial.Tracks.INSTANCE.chapters.get(activeChapterId) : null;
-    }
+    public Chapter getActiveChapter() { return activeChapterId != null ? ClientTutorial.Tracks.INSTANCE.chapters.get(activeChapterId) : null; }
 
     // --- Highlights ---
 
-    private boolean waiting() {
-        return active && !stepActionCompleted;
-    }
+    private boolean waiting() { return active && !stepActionCompleted; }
 
-    public boolean isNodeCloseButtonGlowing(String nodeId) {
-        return false;
-    }
+    public boolean isNodeCloseButtonGlowing(String nodeId) { return false; }
 
     public boolean isNodeBaseTargetButtonGlowing(String nodeId) {
         if (!waiting() || nodeId == null || !inChapter("ch1_solver", 0)) return false;
@@ -530,13 +476,9 @@ public class ClientTutorial {
     }
 
     /** The junction step of the old advanced tutorial no longer exists, so no junction glows. */
-    public boolean isJunctionGlowing(String nodeId) {
-        return false;
-    }
+    public boolean isJunctionGlowing(String nodeId) { return false; }
 
-    public boolean isFrameCollapseButtonGlowing(String frameId) {
-        return waiting() && currentStep == Step.STEP_9_COMPOUND_MODULE;
-    }
+    public boolean isFrameCollapseButtonGlowing(String frameId) { return waiting() && currentStep == Step.STEP_9_COMPOUND_MODULE; }
 
     public boolean isWireGlowing(String fromNodeId, String toNodeId) {
         if (!waiting()) return false;
@@ -592,18 +534,14 @@ public class ClientTutorial {
         return Theme.alpha((lerp((a >> 16) & 0xFF, (b >> 16) & 0xFF, f) << 16) | (lerp((a >> 8) & 0xFF, (b >> 8) & 0xFF, f) << 8) | lerp(a & 0xFF, b & 0xFF, f), 0xFF);
     }
 
-    public static int getGlowBgColor(int defaultBg) {
-        return Theme.alpha(Theme.POWER, lerp(0x30, 0x60, glowFactor()));
-    }
+    public static int getGlowBgColor(int defaultBg) { return Theme.alpha(Theme.POWER, lerp(0x30, 0x60, glowFactor())); }
 
     private static float glowFactor() {
         float time = (System.currentTimeMillis() % 1200) / 600.0f;
         return (float) (0.5 + 0.5 * Math.sin(time * Math.PI));
     }
 
-    private static int lerp(int a, int b, float f) {
-        return (int) (a * (1 - f) + b * f);
-    }
+    private static int lerp(int a, int b, float f) { return (int) (a * (1 - f) + b * f); }
 
     private void playUiSound(int soundType, float pitch) {
         var sound = switch (soundType) {
@@ -643,18 +581,12 @@ public class ClientTutorial {
             this.key = "gui.gtcalcboard.tutorial." + key;
         }
 
-        public String getTitleKey() {
-            return key + "_title";
-        }
+        public String getTitleKey() { return key + "_title"; }
 
-        public String getDescKey() {
-            return key + "_desc";
-        }
+        public String getDescKey() { return key + "_desc"; }
 
         /** COMPLETED has no result text of its own and uses its description. */
-        public String getResultKey() {
-            return this == COMPLETED ? getDescKey() : key + "_result";
-        }
+        public String getResultKey() { return this == COMPLETED ? getDescKey() : key + "_result"; }
     }
 
     /** One-time tips shown while using the board outside the tutorial. Clicking one opens the matching chapter. */
@@ -783,17 +715,11 @@ public class ClientTutorial {
 
     /** One step of the fast track or a chapter: its lang keys and what to put on the page first. */
     public record StepDef(String titleKey, String descKey, String resultDescKey, Consumer<CoreStoragePages.Page> setupAction) {
-        public Component getTitle() {
-            return Component.translatable(titleKey);
-        }
+        public Component getTitle() { return Component.translatable(titleKey); }
 
-        public Component getDescription() {
-            return Component.translatable(descKey);
-        }
+        public Component getDescription() { return Component.translatable(descKey); }
 
-        public Component getResultDescription() {
-            return Component.translatable(resultDescKey);
-        }
+        public Component getResultDescription() { return Component.translatable(resultDescKey); }
     }
 
     /** The fast track and the academy chapters: their steps and the practice board each step starts with. */
@@ -820,9 +746,7 @@ public class ClientTutorial {
                     this::setupCh4Step1, page -> page.setFolderPath("Factory/Refining"), this::setupCh4Step3);
         }
 
-        public List<ClientTutorial.Chapter> getChapters() {
-            return new ArrayList<>(chapters.values());
-        }
+        public List<ClientTutorial.Chapter> getChapters() { return new ArrayList<>(chapters.values()); }
 
         public List<ClientTutorial.StepDef> getChapterSteps(String chapterId) {
             return chapterStepDefs.getOrDefault(chapterId, Collections.emptyList());
@@ -870,9 +794,7 @@ public class ClientTutorial {
             return graph;
         }
 
-        private static void wire(CoreModelGraph graph, CoreModelNode from, CoreModelNode to) {
-            graph.addConnection(from.id, 0, to.id, 0);
-        }
+        private static void wire(CoreModelGraph graph, CoreModelNode from, CoreModelNode to) { graph.addConnection(from.id, 0, to.id, 0); }
 
         // --- Fast track ---
 

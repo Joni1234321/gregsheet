@@ -22,28 +22,18 @@ public final class ClientGuiCanvas {
         private final List<Item> items = new ArrayList<>();
         private final ClientDialog.Kit kit = new ClientDialog.Kit();
 
-        public ContextMenu(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
+        public ContextMenu(ClientGuiScreen screen) { this.screen = screen; }
 
         /** A menu row. A null labelKey draws a dividing line. */
         private record Item(String labelKey, String shortcut, Runnable action, boolean danger) {
-            int height() {
-                return labelKey == null ? 5 : 18;
-            }
+            int height() { return labelKey == null ? 5 : 18; }
         }
 
-        private void add(String labelKey, String shortcut, Runnable action) {
-            items.add(new Item(labelKey, shortcut, action, false));
-        }
+        private void add(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, false)); }
 
-        private void addDanger(String labelKey, String shortcut, Runnable action) {
-            items.add(new Item(labelKey, shortcut, action, true));
-        }
+        private void addDanger(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, true)); }
 
-        private void addSeparator() {
-            items.add(new Item(null, null, null, false));
-        }
+        private void addSeparator() { items.add(new Item(null, null, null, false)); }
 
         private void show(double screenX, double screenY) {
             menuX = (int) screenX;
@@ -229,13 +219,9 @@ public final class ClientGuiCanvas {
             show(screenX, screenY);
         }
 
-        private int left() {
-            return Math.min(menuX, screen.width - menuW - 8);
-        }
+        private int left() { return Math.min(menuX, screen.width - menuW - 8); }
 
-        private int top(int menuH) {
-            return Math.min(menuY, screen.height - menuH - 8);
-        }
+        private int top(int menuH) { return Math.min(menuY, screen.height - menuH - 8); }
 
         private int menuHeight() {
             int menuH = 6;
@@ -773,9 +759,7 @@ public final class ClientGuiCanvas {
         return gridSize <= 0 ? 16 : gridSize;
     }
 
-    private static double snap(double value, int gridSize) {
-        return Math.round(value / (double) gridSize) * (double) gridSize;
-    }
+    private static double snap(double value, int gridSize) { return Math.round(value / (double) gridSize) * (double) gridSize; }
 
     /**
      * Moves every box, machine and note in {@code starts} with the mouse. With grid snap, the item under the mouse
@@ -1022,9 +1006,7 @@ public final class ClientGuiCanvas {
             panStartY = mouseY;
         }
 
-        public void stopPan() {
-            isPanning = false;
-        }
+        public void stopPan() { isPanning = false; }
 
         public boolean handleMouseDragged(double mouseX, double mouseY, int button, ClientGuiScreen screen) {
             if (!isPanning) return false;
@@ -1090,9 +1072,7 @@ public final class ClientGuiCanvas {
             }
         }
 
-        public boolean hasQuickAddWireContext() {
-            return quickAddWireSourceNode != null;
-        }
+        public boolean hasQuickAddWireContext() { return quickAddWireSourceNode != null; }
 
         public void clearQuickAddMarker() {
             hasQuickAddMarker = false;
@@ -1138,9 +1118,7 @@ public final class ClientGuiCanvas {
             }
         }
 
-        public void stopBoxSelection() {
-            isBoxSelecting = false;
-        }
+        public void stopBoxSelection() { isBoxSelecting = false; }
 
         public void finishBoxSelection(ClientGuiScreen screen, boolean shiftOrCtrlDown) {
             if (!isBoxSelecting) return;

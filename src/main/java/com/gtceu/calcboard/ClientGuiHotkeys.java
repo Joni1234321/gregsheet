@@ -243,9 +243,7 @@ public final class ClientGuiHotkeys {
         }
     }
 
-    private static void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-    }
+    private static void playClick() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
 
     private static boolean handleHoveredRecipeLookup(ClientGuiCard widget, double canvasX, double canvasY, int keyCode) {
         if (!widget.isPointInside(canvasX, canvasY)) return false;

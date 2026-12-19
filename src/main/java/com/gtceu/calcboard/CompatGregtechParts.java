@@ -118,9 +118,7 @@ public final class CompatGregtechParts {
         return CompatGregtechCombustion.isModularCombustionFrame(node) ? appendMCFModuleParts(node, list) : list;
     }
 
-    private static void reduceRequirement(int[] req, int i, int cap, boolean skip) {
-        if (!skip) req[i] = Math.max(1, 1 + Math.max(0, req[i] - cap));
-    }
+    private static void reduceRequirement(int[] req, int i, int cap, boolean skip) { if (!skip) req[i] = Math.max(1, 1 + Math.max(0, req[i] - cap)); }
 
     private static Voltage determineBusTier(Voltage machineTier, int itemCount, HatchTierMode tierMode) {
         if (tierMode == HatchTierMode.AUTO_MINIMUM) return itemCount <= 4 ? Voltage.LV : itemCount <= 9 ? Voltage.MV : Voltage.HV;

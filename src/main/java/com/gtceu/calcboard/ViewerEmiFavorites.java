@@ -108,9 +108,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
     }
 
-    public static void clearCache() {
-        FAVORITE_RECIPES_CACHE.clear();
-    }
+    public static void clearCache() { FAVORITE_RECIPES_CACHE.clear(); }
 
     /** Hidden by the search filter settings. */
     private static boolean isExcluded(EmiRecipeCategory category) {
@@ -119,9 +117,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         return config.isCategoryExcluded(category.getId().toString()) || config.isCategoryExcluded(category.getId().getPath());
     }
 
-    private static boolean isExcluded(EmiRecipe recipe) {
-        return recipe != null && isExcluded(recipe.getCategory());
-    }
+    private static boolean isExcluded(EmiRecipe recipe) { return recipe != null && isExcluded(recipe.getCategory()); }
 
     /** EMI's favourites sidebar (or its favourites list), without recipe favourites from filtered categories. */
     private List<EmiFavorite> getFavorites() {
@@ -203,13 +199,9 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         return hoveredFavorite != null ? hoveredFavorite.getRecipe() : null;
     }
 
-    private int previewRowY() {
-        return activePreviewRecipe != null ? activePreviewRowY : hoveredFavRowY;
-    }
+    private int previewRowY() { return activePreviewRecipe != null ? activePreviewRowY : hoveredFavRowY; }
 
-    private int previewAnchorX() {
-        return activeFlyoutFavorite != null ? subX() + SUB_WIDTH + 6 : dockW() + 6;
-    }
+    private int previewAnchorX() { return activeFlyoutFavorite != null ? subX() + SUB_WIDTH + 6 : dockW() + 6; }
 
     private int[] previewBounds(EmiRecipe recipe) {
         return ClientSearchPreview.calculateEmiPreviewBounds(recipe, previewAnchorX(), previewRowY(), screen.width, screen.height);
@@ -219,9 +211,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         return ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(), previewRowY(), (int) mouseX, (int) mouseY, screen.width, screen.height);
     }
 
-    private static boolean inside(int[] b, double x, double y) {
-        return b != null && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
-    }
+    private static boolean inside(int[] b, double x, double y) { return b != null && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]; }
 
     private void spawnAtCenter(EmiRecipe recipe) {
         double[] pos = screen.getScreenCenterCanvasPosition();
@@ -314,9 +304,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         return true;
     }
 
-    private static int rowTop(int listY, int index, int rowHeight, double scrollY) {
-        return (int) (listY + (index * rowHeight) - scrollY);
-    }
+    private static int rowTop(int listY, int index, int rowHeight, double scrollY) { return (int) (listY + (index * rowHeight) - scrollY); }
 
     /** Index of the visible row under the mouse in a list of the given x and width, or -1. */
     private static int rowAt(double mouseX, double mouseY, int x, int width, int listY, int listH, int rowHeight, double scrollY, int count) {
@@ -679,17 +667,11 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             y = clamp(y);
         }
 
-        double clamp(double value) {
-            return Math.max(0, Math.min(max, value));
-        }
+        double clamp(double value) { return Math.max(0, Math.min(max, value)); }
 
-        private static int thumbHeight(int listH, int totalH) {
-            return Math.max(MIN_SCROLLBAR_HEIGHT, (int) ((float) listH / totalH * listH));
-        }
+        private static int thumbHeight(int listH, int totalH) { return Math.max(MIN_SCROLLBAR_HEIGHT, (int) ((float) listH / totalH * listH)); }
 
-        private int thumbY(int listY, int listH, int thumbH) {
-            return (int) (listY + (y / max) * (listH - thumbH));
-        }
+        private int thumbY(int listY, int listH, int thumbH) { return (int) (listY + (y / max) * (listH - thumbH)); }
 
         /** A press in the bar column left of {@code right}: grab the thumb, or jump so the thumb centres on the mouse. */
         boolean click(double mouseX, double mouseY, int right, int listY, int listH, int totalH) {

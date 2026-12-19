@@ -39,17 +39,11 @@ public final class CoreModelTypes {
             this.translationKey = translationKey;
         }
 
-        public String getDisplayName() {
-            return Component.translatable(translationKey).getString();
-        }
+        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
 
-        public GuiScale next() {
-            return nextOf(this);
-        }
+        public GuiScale next() { return nextOf(this); }
 
-        public int resolveEffectiveScale(int gameGuiScale) {
-            return resolveEffectiveScale(gameGuiScale, 1920, 1080);
-        }
+        public int resolveEffectiveScale(int gameGuiScale) { return resolveEffectiveScale(gameGuiScale, 1920, 1080); }
 
         /** Auto uses the game's own GUI scale, so the board is the same size as the rest of Minecraft. */
         public int resolveEffectiveScale(int gameGuiScale, int windowPhysW, int windowPhysH) {
@@ -68,9 +62,7 @@ public final class CoreModelTypes {
 
         public final String unitLabel;
 
-        Energy(String unitLabel) {
-            this.unitLabel = unitLabel;
-        }
+        Energy(String unitLabel) { this.unitLabel = unitLabel; }
 
     }
 
@@ -95,9 +87,7 @@ public final class CoreModelTypes {
             this.translationKey = translationKey;
         }
 
-        public FluidUnit next() {
-            return nextOf(this);
-        }
+        public FluidUnit next() { return nextOf(this); }
     }
 
     /** GregTech steam boiler types. */
@@ -134,9 +124,7 @@ public final class CoreModelTypes {
             this.isMultiblock = isMultiblock;
         }
 
-        public double getSpeedMultiplier(boolean isLiquid) {
-            return isLiquid ? speedMultiplierLiquid : speedMultiplierSolid;
-        }
+        public double getSpeedMultiplier(boolean isLiquid) { return isLiquid ? speedMultiplierLiquid : speedMultiplierSolid; }
 
         /** For a large boiler recipe the speed is relative to the bronze large boiler. */
         public double getSpeedMultiplier(boolean isLiquid, boolean isLargeBoiler) {
@@ -151,17 +139,11 @@ public final class CoreModelTypes {
             };
         }
 
-        public double getSteamRatePerSec(boolean isLiquid) {
-            return isLiquid ? steamRatePerSecLiquid : steamRatePerSecSolid;
-        }
+        public double getSteamRatePerSec(boolean isLiquid) { return isLiquid ? steamRatePerSecLiquid : steamRatePerSecSolid; }
 
-        public ResourceLocation getDefaultIcon() {
-            return defaultSolidIcon != null ? defaultSolidIcon : defaultLiquidIcon;
-        }
+        public ResourceLocation getDefaultIcon() { return defaultSolidIcon != null ? defaultSolidIcon : defaultLiquidIcon; }
 
-        public ResourceLocation getDefaultIcon(boolean isLiquid) {
-            return isLiquid ? defaultLiquidIcon : defaultSolidIcon;
-        }
+        public ResourceLocation getDefaultIcon(boolean isLiquid) { return isLiquid ? defaultLiquidIcon : defaultSolidIcon; }
 
         private static final java.util.Map<ResourceLocation, BoilerTier> EXACT_MAP = new java.util.HashMap<>();
 
@@ -320,13 +302,9 @@ public final class CoreModelTypes {
             return tier;
         }
 
-        public static Voltage getByIndex(int index) {
-            return index < 0 ? ULV : index >= values().length ? MAX : values()[index];
-        }
+        public static Voltage getByIndex(int index) { return index < 0 ? ULV : index >= values().length ? MAX : values()[index]; }
 
-        public static Voltage fromVoltage(long voltage) {
-            return getTierForVoltage(voltage);
-        }
+        public static Voltage fromVoltage(long voltage) { return getTierForVoltage(voltage); }
 
         public static Voltage fromName(String name) {
             if (name == null || name.isEmpty()) return null;
@@ -369,9 +347,7 @@ public final class CoreModelTypes {
         }
 
         public record OverclockResult(double durationTicks, double eut, double batchesPerTick, int overclocks) {
-            public double getCyclesPerSecond() {
-                return durationTicks <= 0 ? 20.0 * batchesPerTick : (20.0 / durationTicks) * batchesPerTick;
-            }
+            public double getCyclesPerSecond() { return durationTicks <= 0 ? 20.0 * batchesPerTick : (20.0 / durationTicks) * batchesPerTick; }
         }
     }
 
@@ -389,13 +365,9 @@ public final class CoreModelTypes {
             this.translatableKey = translatableKey;
         }
 
-        public String getDisplayName() {
-            return Component.translatable(translatableKey).getString();
-        }
+        public String getDisplayName() { return Component.translatable(translatableKey).getString(); }
 
-        public PowerDisplay next() {
-            return nextOf(this);
-        }
+        public PowerDisplay next() { return nextOf(this); }
 
         /** The power line of a machine card. */
         public String formatNodePower(CoreModelNode node) {
@@ -465,13 +437,9 @@ public final class CoreModelTypes {
             this.translationKey = translationKey;
         }
 
-        public boolean isRecipeBatchMode() {
-            return this == PER_RECIPE;
-        }
+        public boolean isRecipeBatchMode() { return this == PER_RECIPE; }
 
-        public RateUnit next() {
-            return nextOf(this);
-        }
+        public RateUnit next() { return nextOf(this); }
     }
 
     /** Steam-era GregTech machines: electric, low or high pressure steam. */
@@ -490,9 +458,7 @@ public final class CoreModelTypes {
             this.durationMultiplier = durationMultiplier;
         }
 
-        public boolean isSteam() {
-            return this != NONE;
-        }
+        public boolean isSteam() { return this != NONE; }
 
     }
 
@@ -530,17 +496,11 @@ public final class CoreModelTypes {
 
         private final String translationKey;
 
-        WireAnimation(String translationKey) {
-            this.translationKey = translationKey;
-        }
+        WireAnimation(String translationKey) { this.translationKey = translationKey; }
 
-        public String getDisplayName() {
-            return Component.translatable(translationKey).getString();
-        }
+        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
 
-        public WireAnimation next() {
-            return nextOf(this);
-        }
+        public WireAnimation next() { return nextOf(this); }
     }
 
     public static final class Ports {
@@ -561,13 +521,9 @@ public final class CoreModelTypes {
                 return new Projected(stack, Role.AUXILIARY_INPUT, -1, sourceAddonId);
             }
 
-            public boolean isCore() {
-                return role == Role.CORE_RECIPE;
-            }
+            public boolean isCore() { return role == Role.CORE_RECIPE; }
 
-            public boolean isAuxiliary() {
-                return role != Role.CORE_RECIPE;
-            }
+            public boolean isAuxiliary() { return role != Role.CORE_RECIPE; }
         }
 
         /** Where a junction exports to on another page, with a priority (0-99) and an optional flow cap. */
@@ -580,13 +536,9 @@ public final class CoreModelTypes {
                 fixedLimit = Double.isFinite(fixedLimit) ? Math.max(0.0, fixedLimit) : 0.0;
             }
 
-            public boolean hasFixedLimit() {
-                return fixedLimit > 0.0001;
-            }
+            public boolean hasFixedLimit() { return fixedLimit > 0.0001; }
 
-            public boolean hasLimit() {
-                return hasFixedLimit();
-            }
+            public boolean hasLimit() { return hasFixedLimit(); }
         }
 
         /** Base-recipe slots keep stable 0-based indices; auxiliary ones are added by hardware settings. */
@@ -783,9 +735,7 @@ public final class CoreModelTypes {
             /**
              * Registers a custom machine addon.
              */
-            public void register(CoreCatalogAddon addon) {
-                if (addon != null) registeredAddons.add(addon);
-            }
+            public void register(CoreCatalogAddon addon) { if (addon != null) registeredAddons.add(addon); }
 
             /**
              * Gets an unmodifiable list of registered custom addons.
@@ -806,9 +756,7 @@ public final class CoreModelTypes {
             /**
              * Registers a custom mod adapter with its defined priority and category handlers.
              */
-            public void register(CoreMods.Adapter adapter) {
-                if (adapter != null) registeredAdapters.add(adapter);
-            }
+            public void register(CoreMods.Adapter adapter) { if (adapter != null) registeredAdapters.add(adapter); }
 
             /**
              * Gets an unmodifiable list of all registered custom adapters.
@@ -889,29 +837,17 @@ public final class CoreModelTypes {
 
         private Presets() {}
 
-        public synchronized Preset getPreset(ResourceLocation categoryId) {
-            return presets.get(categoryId);
-        }
+        public synchronized Preset getPreset(ResourceLocation categoryId) { return presets.get(categoryId); }
 
-        public synchronized boolean hasPreset(ResourceLocation categoryId) {
-            return presets.containsKey(categoryId);
-        }
+        public synchronized boolean hasPreset(ResourceLocation categoryId) { return presets.containsKey(categoryId); }
 
-        public synchronized void setPreset(Preset preset) {
-            if (preset != null) presets.put(preset.categoryId, preset);
-        }
+        public synchronized void setPreset(Preset preset) { if (preset != null) presets.put(preset.categoryId, preset); }
 
-        public synchronized boolean removePreset(ResourceLocation categoryId) {
-            return presets.remove(categoryId) != null;
-        }
+        public synchronized boolean removePreset(ResourceLocation categoryId) { return presets.remove(categoryId) != null; }
 
-        public synchronized void clearAll() {
-            presets.clear();
-        }
+        public synchronized void clearAll() { presets.clear(); }
 
-        public synchronized Map<ResourceLocation, Preset> getAllPresets() {
-            return Collections.unmodifiableMap(new LinkedHashMap<>(presets));
-        }
+        public synchronized Map<ResourceLocation, Preset> getAllPresets() { return Collections.unmodifiableMap(new LinkedHashMap<>(presets)); }
 
         public synchronized boolean applyPresetIfPresent(CoreModelNode node) {
             Preset preset = presets.get(categoryOf(node));
@@ -952,9 +888,7 @@ public final class CoreModelTypes {
             public final List<CoreCatalogAddon> addons = new ArrayList<>();
             private final CoreModelProps.Store properties = new CoreModelProps.Store();
 
-            public Preset(ResourceLocation categoryId) {
-                this.categoryId = Objects.requireNonNull(categoryId, "categoryId cannot be null");
-            }
+            public Preset(ResourceLocation categoryId) { this.categoryId = Objects.requireNonNull(categoryId, "categoryId cannot be null"); }
 
             public static Preset fromNode(CoreModelNode node) {
                 ResourceLocation catId = categoryOf(node);

@@ -137,17 +137,11 @@ public final class ClientTutorialUi {
 
     /** Shown the first time the board is opened: start the fast track or skip. */
     public static class Welcome extends Fitted {
-        public Welcome() {
-            super(null, 380, 180);
-        }
+        public Welcome() { super(null, 380, 180); }
 
-        public void show() {
-            visible = true;
-        }
+        public void show() { visible = true; }
 
-        public void hide() {
-            visible = false;
-        }
+        public void hide() { visible = false; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -173,23 +167,17 @@ public final class ClientTutorialUi {
         /** The open page to go to, or -1 to make a new page. */
         private int targetPageIndex = -1;
 
-        public ExitConfirm(ClientGuiScreen parent) {
-            super(parent, 340, 115);
-        }
+        public ExitConfirm(ClientGuiScreen parent) { super(parent, 340, 115); }
 
         public void openForSwitch(int targetPageIndex) {
             this.targetPageIndex = targetPageIndex;
             visible = true;
         }
 
-        public void openForCreateNewPage() {
-            openForSwitch(-1);
-        }
+        public void openForCreateNewPage() { openForSwitch(-1); }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -223,13 +211,9 @@ public final class ClientTutorialUi {
 
     /** Picks the fast track or one of the academy chapters. */
     public static class Launcher extends Fitted {
-        public Launcher() {
-            super(null, 500, 320);
-        }
+        public Launcher() { super(null, 500, 320); }
 
-        public void open() {
-            visible = true;
-        }
+        public void open() { visible = true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -289,9 +273,7 @@ public final class ClientTutorialUi {
             }
         }
 
-        public Guide(ClientGuiScreen parent) {
-            super(parent, 500, 280);
-        }
+        public Guide(ClientGuiScreen parent) { super(parent, 500, 280); }
 
         public void open() {
             visible = true;
@@ -309,9 +291,7 @@ public final class ClientTutorialUi {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {

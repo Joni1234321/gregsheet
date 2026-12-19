@@ -12,13 +12,9 @@ import com.gtceu.calcboard.ClientGui.Theme;
 public final class ClientRenderTooltips {
     private ClientRenderTooltips() {}
 
-    private static String tr(String key, Object... args) {
-        return ClientDialog.text(key, args);
-    }
+    private static String tr(String key, Object... args) { return ClientDialog.text(key, args); }
 
-    private static String percent(double value) {
-        return String.format(Locale.ROOT, "%.1f%%", value);
-    }
+    private static String percent(double value) { return String.format(Locale.ROOT, "%.1f%%", value); }
 
     /**
      * The lines of a tooltip. The first is drawn in TEXT and the rest in MUTED,
@@ -26,9 +22,7 @@ public final class ClientRenderTooltips {
      */
     static final class Tip extends ArrayList<Component> {
 
-        static Component colored(int color, String text) {
-            return Component.literal(text).withStyle(s -> s.withColor(color));
-        }
+        static Component colored(int color, String text) { return Component.literal(text).withStyle(s -> s.withColor(color)); }
 
         Tip line(String text) {
             add(Component.literal(text));
@@ -41,27 +35,19 @@ public final class ClientRenderTooltips {
         }
 
         /** "Label: value", with the value brighter than its label. */
-        Tip value(String label, String value) {
-            return value(label, Theme.TEXT, value, "");
-        }
+        Tip value(String label, String value) { return value(label, Theme.TEXT, value, ""); }
 
         Tip value(String label, int color, String value, String after) {
             add(Component.literal(label + (label.endsWith(":") ? " " : ": ")).append(colored(color, value)).append(after));
             return this;
         }
 
-        Tip hint(String text) {
-            return line(Theme.FAINT, text);
-        }
+        Tip hint(String text) { return line(Theme.FAINT, text); }
 
         /** A key or click and what it does. */
-        Tip keys(String keys, String does) {
-            return hint(keys + ": " + does);
-        }
+        Tip keys(String keys, String does) { return hint(keys + ": " + does); }
 
-        Tip debug(String label, Object value) {
-            return hint("[Debug] " + label + ": " + value);
-        }
+        Tip debug(String label, Object value) { return hint("[Debug] " + label + ": " + value); }
 
         /** Why a machine can't run. */
         Tip problems(List<Component> warnings) {
@@ -331,9 +317,7 @@ public final class ClientRenderTooltips {
             /** Some rate was shortened, so holding Shift shows more. */
             boolean shortened;
 
-            Rates(CoreModelRecipe.Stack stack) {
-                this.stack = stack;
-            }
+            Rates(CoreModelRecipe.Stack stack) { this.stack = stack; }
 
             String of(double rate) {
                 String compact = ClientGuiFormat.formatRate(rate, stack);

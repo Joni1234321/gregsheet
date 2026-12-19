@@ -13,13 +13,9 @@ import net.minecraft.resources.ResourceLocation;
 public final class CompatGregtechMachines {
     private CompatGregtechMachines() {}
 
-    private static boolean isSteamMode(CoreModelNode node) {
-        return node.getSteamMode().isSteam();
-    }
+    private static boolean isSteamMode(CoreModelNode node) { return node.getSteamMode().isSteam(); }
 
-    private static void addUnique(List<ResourceLocation> list, ResourceLocation id) {
-        if (id != null && !list.contains(id)) list.add(id);
-    }
+    private static void addUnique(List<ResourceLocation> list, ResourceLocation id) { if (id != null && !list.contains(id)) list.add(id); }
 
     /**
      * Validates GTCEu operational constraints (reflector tiers, turbine fluid deficits, hatch slot capacities, fusion energy tiers).
@@ -182,9 +178,7 @@ public final class CompatGregtechMachines {
             return valid;
         }
 
-        private static void addWarning(List<Component> warnings, Component warning) {
-            if (warnings != null) warnings.add(warning);
-        }
+        private static void addWarning(List<Component> warnings, Component warning) { if (warnings != null) warnings.add(warning); }
 
         private static boolean validateRequiredEnergyOrDynamoHatch(CoreModelNode node, List<Component> warnings) {
             if (!CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node)) {
@@ -255,9 +249,7 @@ public final class CompatGregtechMachines {
             return null;
         }
 
-        private static String lowerPath(ResourceLocation id) {
-            return id.getPath().toLowerCase(Locale.ROOT);
-        }
+        private static String lowerPath(ResourceLocation id) { return id.getPath().toLowerCase(Locale.ROOT); }
 
         private static boolean isBaseMultiblockWithoutUpgradeTraits(ResourceLocation ws) {
             return CoreCatalogMultiblocks.isMultiblock(ws)
@@ -344,17 +336,11 @@ public final class CompatGregtechMachines {
                 int defaultParallel,
                 boolean hasNativePerfectOverclock
         ) {
-            public boolean isTurbine() {
-                return archetype == CompatGregtech.Archetype.TURBINE;
-            }
+            public boolean isTurbine() { return archetype == CompatGregtech.Archetype.TURBINE; }
 
-            public boolean isCoilWorkable() {
-                return archetype == CompatGregtech.Archetype.COIL_HEATED;
-            }
+            public boolean isCoilWorkable() { return archetype == CompatGregtech.Archetype.COIL_HEATED; }
 
-            public boolean isSteam() {
-                return archetype == CompatGregtech.Archetype.STEAM_MACHINE;
-            }
+            public boolean isSteam() { return archetype == CompatGregtech.Archetype.STEAM_MACHINE; }
         }
 
         private Analyzer() {}
@@ -480,9 +466,7 @@ public final class CompatGregtechMachines {
             }
         }
 
-        private static void removeAddons(CoreModelNode node, Predicate<CoreCatalogAddon> filter) {
-            node.getAddons().removeIf(filter);
-        }
+        private static void removeAddons(CoreModelNode node, Predicate<CoreCatalogAddon> filter) { node.getAddons().removeIf(filter); }
 
         private static void purgeIncompatibleAddons(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
             if (CoreCatalogMultiblocks.isMultiblock(oldIcon) && !CoreCatalogMultiblocks.isMultiblock(newIcon)) {
@@ -890,9 +874,7 @@ public final class CompatGregtechMachines {
             return tier;
         }
 
-        private static Voltage atLeast(Voltage tier, Voltage min) {
-            return min != null && tier.ordinal() < min.ordinal() ? min : tier;
-        }
+        private static Voltage atLeast(Voltage tier, Voltage min) { return min != null && tier.ordinal() < min.ordinal() ? min : tier; }
     }
 
     public static class Capabilities {

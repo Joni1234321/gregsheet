@@ -90,9 +90,7 @@ public class ClientGuiSummary {
         }
     }
 
-    public ClientGuiSummary(ClientGuiScreen screen) {
-        this.screen = screen;
-    }
+    public ClientGuiSummary(ClientGuiScreen screen) { this.screen = screen; }
 
     /** Forgets the row under the mouse, for when the tab is not drawn. */
     public void clearHover() {
@@ -397,9 +395,7 @@ public class ClientGuiSummary {
 
     /** What the scrolling part of the panel needs to draw a row. */
     private record Area(GuiGraphics graphics, Font font, int x, int width, int top, int height, int mouseX, int mouseY) {
-        boolean shows(int rowY) {
-            return rowY >= top - 16 && rowY <= top + height;
-        }
+        boolean shows(int rowY) { return rowY >= top - 16 && rowY <= top + height; }
 
         boolean hovers(int rowY, int rowH) {
             return mouseX >= x + 8 && mouseX <= x + width - 8 && mouseY >= rowY - 2 && mouseY <= rowY + rowH

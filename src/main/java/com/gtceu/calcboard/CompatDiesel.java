@@ -14,24 +14,16 @@ public class CompatDiesel extends Compat.KineticAdapter {
     private static final Set<String> PASSIVE_PATHS = Set.of("basin_fermenting", "bulk_fermenting", "casting", "distillation", "hammering", "wire_cutting");
 
     @Override
-    public String getModId() {
-        return MOD_ID;
-    }
+    public String getModId() { return MOD_ID; }
 
     @Override
-    public int getPriority() {
-        return 95;
-    }
+    public int getPriority() { return 95; }
 
     @Override
-    public boolean isLoaded() {
-        return Compat.anyModLoaded(true, MOD_ID);
-    }
+    public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID); }
 
     @Override
-    public boolean handlesCategory(ResourceLocation categoryId) {
-        return categoryId != null && MOD_ID.equals(categoryId.getNamespace());
-    }
+    public boolean handlesCategory(ResourceLocation categoryId) { return categoryId != null && MOD_ID.equals(categoryId.getNamespace()); }
 
     @Override
     public boolean handlesNode(CoreModelNode node) {
@@ -72,9 +64,7 @@ public class CompatDiesel extends Compat.KineticAdapter {
     }
 
     @Override
-    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
-        Recipes.collectNativeCatalogRecipes(collector);
-    }
+    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) { Recipes.collectNativeCatalogRecipes(collector); }
 
     /** Recipe details and engine stats, read from the mod's fuel registry by reflection. */
     public static class Recipes {

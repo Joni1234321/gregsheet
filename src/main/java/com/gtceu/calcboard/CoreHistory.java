@@ -110,9 +110,7 @@ public class CoreHistory {
             return new Result(command, removedNodes);
         }
 
-        private static void addIds(Set<String> ids, List<CoreModelNode> nodes) {
-            for (CoreModelNode n : nodes) ids.add(n.id);
-        }
+        private static void addIds(Set<String> ids, List<CoreModelNode> nodes) { for (CoreModelNode n : nodes) ids.add(n.id); }
 
         private static <T> List<T> keep(Collection<T> all, java.util.function.Predicate<T> test) {
             List<T> out = new ArrayList<>();

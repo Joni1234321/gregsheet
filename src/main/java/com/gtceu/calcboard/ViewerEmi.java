@@ -95,24 +95,16 @@ public class ViewerEmi implements EmiPlugin {
     /** EMI's [+] button on recipes opened from the board adds the recipe to the board. */
     public static class RecipeHandler implements EmiRecipeHandler<ViewerEmiMenu> {
         @Override
-        public EmiPlayerInventory getInventory(AbstractContainerScreen<ViewerEmiMenu> screen) {
-            return new EmiPlayerInventory(List.of());
-        }
+        public EmiPlayerInventory getInventory(AbstractContainerScreen<ViewerEmiMenu> screen) { return new EmiPlayerInventory(List.of()); }
 
         @Override
-        public boolean supportsRecipe(EmiRecipe recipe) {
-            return recipe != null;
-        }
+        public boolean supportsRecipe(EmiRecipe recipe) { return recipe != null; }
 
         @Override
-        public boolean alwaysDisplaySupport(EmiRecipe recipe) {
-            return true;
-        }
+        public boolean alwaysDisplaySupport(EmiRecipe recipe) { return true; }
 
         @Override
-        public boolean canCraft(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) {
-            return true;
-        }
+        public boolean canCraft(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) { return true; }
 
         @Override
         public boolean craft(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) {
@@ -347,14 +339,10 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         @Override
-        public int getWidth() {
-            return width;
-        }
+        public int getWidth() { return width; }
 
         @Override
-        public int getHeight() {
-            return height;
-        }
+        public int getHeight() { return height; }
 
         @Override
         public <T extends Widget> T add(T widget) {
@@ -448,9 +436,7 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         @Override
-        public EmiRecipeCategory getCategory() {
-            return VanillaEmiRecipeCategories.CRAFTING;
-        }
+        public EmiRecipeCategory getCategory() { return VanillaEmiRecipeCategories.CRAFTING; }
 
         @Override
         public @Nullable ResourceLocation getId() {
@@ -458,24 +444,16 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         @Override
-        public List<EmiIngredient> getInputs() {
-            return Collections.unmodifiableList(inputs);
-        }
+        public List<EmiIngredient> getInputs() { return Collections.unmodifiableList(inputs); }
 
         @Override
-        public List<EmiStack> getOutputs() {
-            return outputs;
-        }
+        public List<EmiStack> getOutputs() { return outputs; }
 
         @Override
-        public int getDisplayWidth() {
-            return 160;
-        }
+        public int getDisplayWidth() { return 160; }
 
         @Override
-        public int getDisplayHeight() {
-            return 120;
-        }
+        public int getDisplayHeight() { return 120; }
 
         @Override
         public void addWidgets(WidgetHolder widgets) {
@@ -485,14 +463,10 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         @Override
-        public boolean supportsRecipeTree() {
-            return true;
-        }
+        public boolean supportsRecipeTree() { return true; }
 
         @Override
-        public boolean hideCraftable() {
-            return false;
-        }
+        public boolean hideCraftable() { return false; }
 
         @Override
         public @Nullable Recipe<?> getBackingRecipe() {

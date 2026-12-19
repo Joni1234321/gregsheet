@@ -1142,9 +1142,7 @@ public final class CoreSolverBalance {
     ) {
         public static final Result EMPTY = new Result(0, Collections.emptySet(), false);
 
-        public boolean hasDivergence() {
-            return (divergentNodeIds != null && !divergentNodeIds.isEmpty()) || clampedBySafetyLimit;
-        }
+        public boolean hasDivergence() { return (divergentNodeIds != null && !divergentNodeIds.isEmpty()) || clampedBySafetyLimit; }
     }
 
     public static final class Group {

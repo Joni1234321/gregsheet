@@ -117,9 +117,7 @@ public final class ClientGuiFormat {
         return 4;
     }
 
-    private static boolean isWhole(double value) {
-        return Math.abs(value - Math.round(value)) < 0.0001;
-    }
+    private static boolean isWhole(double value) { return Math.abs(value - Math.round(value)) < 0.0001; }
 
     /** {supplied, required, unit} scaled to the time unit, both in the same fluid unit. */
     private static String[] scaledPair(double a, double b, boolean isFluid) {
@@ -154,9 +152,7 @@ public final class ClientGuiFormat {
         return formatRecipeBatchAmount(rawAmount, stack != null && stack.isFluid());
     }
 
-    private static String zeroAmount(boolean isFluid) {
-        return isFluid ? (getActiveFluidUnitMode() == FluidUnit.ALWAYS_B ? "0 B" : "0 mB") : "0";
-    }
+    private static String zeroAmount(boolean isFluid) { return isFluid ? (getActiveFluidUnitMode() == FluidUnit.ALWAYS_B ? "0 B" : "0 mB") : "0"; }
 
     public static String formatRecipeBatchAmount(double rawAmount, boolean isFluid) {
         if (rawAmount == 0.0) return zeroAmount(isFluid);

@@ -404,24 +404,16 @@ public final class CoreSolverLinear {
                 double[] values,
                 int infeasibleRowIndex
         ) {
-            public static Solution solved(double[] values) {
-                return new Solution(ResultStatus.SOLVED, values, -1);
-            }
+            public static Solution solved(double[] values) { return new Solution(ResultStatus.SOLVED, values, -1); }
 
-            public static Solution underDetermined(double[] values) {
-                return new Solution(ResultStatus.UNDER_DETERMINED, values, -1);
-            }
+            public static Solution underDetermined(double[] values) { return new Solution(ResultStatus.UNDER_DETERMINED, values, -1); }
 
-            public static Solution infeasible(int rowIndex) {
-                return new Solution(ResultStatus.INFEASIBLE, null, rowIndex);
-            }
+            public static Solution infeasible(int rowIndex) { return new Solution(ResultStatus.INFEASIBLE, null, rowIndex); }
         }
 
         private GaussJordan() {}
 
-        public static Solution solve(double[][] a, double[] b) {
-            return solve(a, b, false);
-        }
+        public static Solution solve(double[][] a, double[] b) { return solve(a, b, false); }
 
         public static Solution solve(double[][] a, double[] b, boolean allowSurplus) {
             if (a == null || b == null || a.length == 0 || b.length == 0 || a.length != b.length) {
@@ -588,9 +580,7 @@ public final class CoreSolverLinear {
         private final List<Double> equationsB = new ArrayList<>();
         private final List<String> equationLabels = new ArrayList<>();
 
-        public Equations(CoreModelGraph graph) {
-            this(graph, null);
-        }
+        public Equations(CoreModelGraph graph) { this(graph, null); }
 
         public Equations(CoreModelGraph graph, CoreModelNode anchor) {
             if (graph == null) return;
@@ -655,13 +645,9 @@ public final class CoreSolverLinear {
             }
         }
 
-        public List<String> getVariableNodeIds() {
-            return Collections.unmodifiableList(variableNodeIds);
-        }
+        public List<String> getVariableNodeIds() { return Collections.unmodifiableList(variableNodeIds); }
 
-        public int getVariableCount() {
-            return variableNodeIds.size();
-        }
+        public int getVariableCount() { return variableNodeIds.size(); }
 
         public void addConservationEquation(String resourceLabel, Map<String, Double> coefficients, double constant) {
             if (coefficients == null || coefficients.isEmpty()) return;
@@ -722,9 +708,7 @@ public final class CoreSolverLinear {
             equationLabels.add("compound:" + masterId + "=" + siblingId);
         }
 
-        public double[][] buildMatrixA() {
-            return equationsA.toArray(new double[0][]);
-        }
+        public double[][] buildMatrixA() { return equationsA.toArray(new double[0][]); }
 
         public double[] buildVectorB() {
             double[] b = new double[equationsB.size()];
@@ -762,13 +746,9 @@ public final class CoreSolverLinear {
                 String infeasibleResourceLabel,
                 boolean underDetermined
         ) {
-            public static SolveResult solved(Map<String, Double> counts) {
-                return new SolveResult(true, counts, null, false);
-            }
+            public static SolveResult solved(Map<String, Double> counts) { return new SolveResult(true, counts, null, false); }
 
-            public static SolveResult underDetermined(Map<String, Double> counts) {
-                return new SolveResult(true, counts, null, true);
-            }
+            public static SolveResult underDetermined(Map<String, Double> counts) { return new SolveResult(true, counts, null, true); }
 
             public static SolveResult infeasible(String resourceLabel) {
                 return new SolveResult(false, Collections.emptyMap(), resourceLabel, false);
@@ -929,9 +909,7 @@ public final class CoreSolverLinear {
             final Set<ConsumerPort> consumers = new LinkedHashSet<>();
             final Set<CoreModelNode> reroutes = new LinkedHashSet<>();
 
-            ResourceNet(String resourceKey) {
-                this.resourceKey = resourceKey;
-            }
+            ResourceNet(String resourceKey) { this.resourceKey = resourceKey; }
         }
 
         private static class PortDisjointSet {

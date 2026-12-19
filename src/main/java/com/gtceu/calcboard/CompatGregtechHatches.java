@@ -34,9 +34,7 @@ public final class CompatGregtechHatches {
     private static volatile Object dummyHolder;
 
     /** GTCEu's machine registry; null without GTCEu. */
-    static Object machines() {
-        return Reflect.getStatic(GT_REGISTRIES, "MACHINES");
-    }
+    static Object machines() { return Reflect.getStatic(GT_REGISTRIES, "MACHINES"); }
 
     /** A stand-in machine holder that answers every call with zero, false or null, so machines can be built off-world to read their stats. */
     static Object dummyHolder() {
@@ -332,9 +330,7 @@ public final class CompatGregtechHatches {
             return null;
         }
 
-        private static int extractTierIndex(Object target) {
-            return Reflect.call(target, "getTier") instanceof Number n ? n.intValue() : -1;
-        }
+        private static int extractTierIndex(Object target) { return Reflect.call(target, "getTier") instanceof Number n ? n.intValue() : -1; }
 
         /** From the machine, its fields or energy container, the definition, the known list, else 256A laser / 64A substation / 2A. */
         private static int resolveAmperage(Object def, Object machine, EnergyHatchStats knownSpec, boolean isLaser, boolean isSubstation) {
@@ -558,9 +554,7 @@ public final class CompatGregtechHatches {
             return false;
         }
 
-        private static boolean isPowerOfFour(long l) {
-            return l != 0 && (l & (l - 1)) == 0 && (l & 0x55555555L) != 0;
-        }
+        private static boolean isPowerOfFour(long l) { return l != 0 && (l & (l - 1)) == 0 && (l & 0x55555555L) != 0; }
 
         public static boolean hasEnergyHatch(CoreModelNode node) {
             if (node == null) return false;
@@ -707,9 +701,7 @@ public final class CompatGregtechHatches {
         }
 
         /** GTCEu hatch tank: 8000 mB doubled per tier. */
-        private static long calculateTankCapacityMB(CoreModelTypes.Voltage tier) {
-            return 8000L * (1L << Math.min(15, tier.ordinal()));
-        }
+        private static long calculateTankCapacityMB(CoreModelTypes.Voltage tier) { return 8000L * (1L << Math.min(15, tier.ordinal())); }
 
         private static int extractMultiHatchSlots(String path) {
             if (path.contains("16x") || path.contains("hexadecatuple")) return 16;

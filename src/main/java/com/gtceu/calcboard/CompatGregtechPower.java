@@ -20,18 +20,14 @@ public final class CompatGregtechPower {
         return node.getBaseEUt() <= 0.0 && !node.isGenerator() ? Energy.NONE : Energy.ELECTRIC_EU;
     }
 
-    private static boolean isSteam(CoreModelNode node) {
-        return node.getSteamMode() != null && node.getSteamMode().isSteam();
-    }
+    private static boolean isSteam(CoreModelNode node) { return node.getSteamMode() != null && node.getSteamMode().isSteam(); }
 
     private static double threadingPowerMultiplier(CoreModelNode node) {
         return node.hasThreading() ? CompatStarTech.Threading.getThreadingConfig(node).calculateEnergyMultiplier() : 1.0;
     }
 
     /** How many recipes of {@code perRecipe} EU/t fit into {@code capacity}, at least 1. */
-    private static int fit(double capacity, double perRecipe) {
-        return (int) Math.max(1, Math.floor(capacity / perRecipe));
-    }
+    private static int fit(double capacity, double perRecipe) { return (int) Math.max(1, Math.floor(capacity / perRecipe)); }
 
     public static double computeSingleMachinePower(CoreModelNode node) {
         if (!node.role.isOperational(null)) return 0.0;
@@ -409,9 +405,7 @@ public final class CompatGregtechPower {
         return baseLimit * powerConstantMultiplier(node) * computeBatchMultiplier(node);
     }
 
-    private static int limitOrParallel(CoreModelNode node, int limit) {
-        return Math.max(1, limit == Integer.MAX_VALUE ? node.getParallel() : limit);
-    }
+    private static int limitOrParallel(CoreModelNode node, int limit) { return Math.max(1, limit == Integer.MAX_VALUE ? node.getParallel() : limit); }
 
     private static int getHatchAndHardwareParallelLimit(CoreModelNode node) {
         int hatchLimit = node.getAddons().stream().filter(a -> a instanceof CompatGregtechAddons.ParallelHatch)
@@ -424,9 +418,7 @@ public final class CompatGregtechPower {
         return hatchLimit;
     }
 
-    private static Set<ResourceLocation> ids(String... ids) {
-        return new HashSet<>(Arrays.stream(ids).map(ResourceLocation::tryParse).toList());
-    }
+    private static Set<ResourceLocation> ids(String... ids) { return new HashSet<>(Arrays.stream(ids).map(ResourceLocation::tryParse).toList()); }
 
     private static final Set<ResourceLocation> MACERATOR_CATEGORIES = ids(
             "gtceu:macerator", "gtceu:macerator_recipes", "gtceu:ore_crushing", "gtceu:macerator_recycling");
@@ -469,13 +461,9 @@ public final class CompatGregtechPower {
         return out.chance >= 1.0 ? 1.0 : defaultChance;
     }
 
-    private static Component line(String format, Object... args) {
-        return Component.literal(String.format(Locale.ROOT, format, args));
-    }
+    private static Component line(String format, Object... args) { return Component.literal(String.format(Locale.ROOT, format, args)); }
 
-    private static String tr(String key) {
-        return Component.translatable(key).getString();
-    }
+    private static String tr(String key) { return Component.translatable(key).getString(); }
 
     private static Component durationLine(CoreModelNode node, String secondsFormat, double cyclesPerSecond) {
         return line("§7Duration: §f" + secondsFormat + "s §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), cyclesPerSecond);
@@ -628,13 +616,9 @@ public final class CompatGregtechPower {
             BOILER_MACHINES.addAll(LIQUID_BOILER_MACHINES);
         }
 
-        public static boolean isBoilerCategory(ResourceLocation catId) {
-            return BOILER_CATEGORIES.contains(catId);
-        }
+        public static boolean isBoilerCategory(ResourceLocation catId) { return BOILER_CATEGORIES.contains(catId); }
 
-        public static boolean isLargeBoilerCategory(ResourceLocation catId) {
-            return LARGE_BOILER_CATEGORIES.contains(catId);
-        }
+        public static boolean isLargeBoilerCategory(ResourceLocation catId) { return LARGE_BOILER_CATEGORIES.contains(catId); }
 
         public static boolean isBoilerRecipe(CoreModelNode node) {
             return node != null && (isBoilerCategory(node.getRecipeCategoryId()) || BOILER_MACHINES.contains(node.getMachineIcon()));

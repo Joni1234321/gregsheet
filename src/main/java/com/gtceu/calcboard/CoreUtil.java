@@ -19,25 +19,17 @@ public final class CoreUtil {
                 "vintageimprovements", "vintage_improvements", "vintage", "createbigcannons", "createsifter", "sliceanddice");
         private static final Set<String> NOT_CREATE = Set.of("minecraft", "emi", "gtceu", "start_core", "gtceu_start");
 
-        public static void setTestOverride(String modId, boolean loaded) {
-            TEST_OVERRIDES.put(modId, loaded);
-        }
+        public static void setTestOverride(String modId, boolean loaded) { TEST_OVERRIDES.put(modId, loaded); }
 
-        public static void clearTestOverrides() {
-            TEST_OVERRIDES.clear();
-        }
+        public static void clearTestOverrides() { TEST_OVERRIDES.clear(); }
 
-        public static boolean isGTLoaded() {
-            return isModLoaded("gtceu");
-        }
+        public static boolean isGTLoaded() { return isModLoaded("gtceu"); }
 
         public static boolean isThermalLoaded() {
             return isModLoaded("thermal") || isModLoaded("thermal_expansion") || isModLoaded("thermal_foundation");
         }
 
-        public static boolean isSysteamsLoaded() {
-            return isModLoaded("systeams");
-        }
+        public static boolean isSysteamsLoaded() { return isModLoaded("systeams"); }
 
         public static boolean isStarTLoaded() {
             for (String id : new String[] {"start_core", "start"}) {
@@ -47,21 +39,13 @@ public final class CoreUtil {
             return isModLoaded("start_core") || isModLoaded("gtceu_start") || isModLoaded("start");
         }
 
-        public static boolean isCreateLoaded() {
-            return isModLoaded("create");
-        }
+        public static boolean isCreateLoaded() { return isModLoaded("create"); }
 
-        public static boolean isCreateNewAgeLoaded() {
-            return isModLoaded("create_new_age");
-        }
+        public static boolean isCreateNewAgeLoaded() { return isModLoaded("create_new_age"); }
 
-        public static boolean isCreateAdditionsLoaded() {
-            return isModLoaded("createaddition");
-        }
+        public static boolean isCreateAdditionsLoaded() { return isModLoaded("createaddition"); }
 
-        public static boolean isCreateDieselGeneratorsLoaded() {
-            return isModLoaded("createdieselgenerators");
-        }
+        public static boolean isCreateDieselGeneratorsLoaded() { return isModLoaded("createdieselgenerators"); }
 
         public static boolean isCreateFamilyNamespace(String namespace) {
             if (namespace == null) return false;
@@ -81,21 +65,15 @@ public final class CoreUtil {
             return false;
         }
 
-        public static boolean isEmiLoaded() {
-            return isModLoaded("emi");
-        }
+        public static boolean isEmiLoaded() { return isModLoaded("emi"); }
 
         public static boolean isJeiLoaded() {
             return isModLoaded("jei") || isModLoaded("jei_plus_plus") || isModLoaded("jeiplusplus") || isModLoaded("justenoughcalculation") || isModLoaded("rei");
         }
 
-        public static boolean isBoMSupported() {
-            return isEmiLoaded() || isJeiLoaded();
-        }
+        public static boolean isBoMSupported() { return isEmiLoaded() || isJeiLoaded(); }
 
-        public static boolean isAe2Loaded() {
-            return isModLoaded("ae2") || isModLoaded("appliedenergistics2");
-        }
+        public static boolean isAe2Loaded() { return isModLoaded("ae2") || isModLoaded("appliedenergistics2"); }
 
         public static boolean isModLoaded(String modId) {
             Boolean forced = TEST_OVERRIDES.get(modId);
@@ -117,9 +95,7 @@ public final class CoreUtil {
 
         private Numbers() {}
 
-        private static String eNotation(String formatted) {
-            return formatted.replace("e-0", "E-").replace("e+", "E+").replace("e-", "E-");
-        }
+        private static String eNotation(String formatted) { return formatted.replace("e-0", "E-").replace("e+", "E+").replace("e-", "E-"); }
 
         /** SI prefixes (k..Y), or E-notation below 0.0001 and beyond Yotta. */
         public static String formatCompactNumber(double val) {
@@ -249,9 +225,7 @@ public final class CoreUtil {
             return null;
         }
 
-        public static boolean is(Class<?> type, Object value) {
-            return type != null && type.isInstance(value);
-        }
+        public static boolean is(Class<?> type, Object value) { return type != null && type.isInstance(value); }
 
         /** A method by name that can take these arguments: public ones first, then hidden ones up the class chain. */
         public static Method method(Class<?> type, String name, Object... args) {
@@ -287,9 +261,7 @@ public final class CoreUtil {
             return target == null ? null : invoke(method(target.getClass(), name, args), target, args);
         }
 
-        public static Object callStatic(Class<?> type, String name, Object... args) {
-            return invoke(method(type, name, args), null, args);
-        }
+        public static Object callStatic(Class<?> type, String name, Object... args) { return invoke(method(type, name, args), null, args); }
 
         private static Object invoke(Method m, Object target, Object[] args) {
             try {
@@ -315,13 +287,9 @@ public final class CoreUtil {
         }
 
         /** The value of target.name. Null when the target is null or the field is missing. */
-        public static Object get(Object target, String name) {
-            return target == null ? null : read(field(target.getClass(), name), target);
-        }
+        public static Object get(Object target, String name) { return target == null ? null : read(field(target.getClass(), name), target); }
 
-        public static Object getStatic(Class<?> type, String name) {
-            return read(field(type, name), null);
-        }
+        public static Object getStatic(Class<?> type, String name) { return read(field(type, name), null); }
 
         private static Object read(Field f, Object target) {
             try {

@@ -17,9 +17,7 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientDialogPages {
     private ClientDialogPages() {}
 
-    private static boolean contains(String text, String query) {
-        return text != null && text.toLowerCase(Locale.ROOT).contains(query);
-    }
+    private static boolean contains(String text, String query) { return text != null && text.toLowerCase(Locale.ROOT).contains(query); }
 
     /**
      * A searchable list pop-up: typing filters the list, arrow keys move the selection,
@@ -92,14 +90,10 @@ public final class ClientDialogPages {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
-        protected void enter() {
-            if (!results.isEmpty()) pick(results.get(selectedIndex));
-        }
+        protected void enter() { if (!results.isEmpty()) pick(results.get(selectedIndex)); }
 
         @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -123,9 +117,7 @@ public final class ClientDialogPages {
         public record SourceCandidate(CoreStoragePages.Page page, CoreModelNode junctionNode, CoreModelRecipe.Stack resource,
                                       double surplus, boolean matchesTargetResource) {}
 
-        public SourceSearch(ClientGuiScreen parent) {
-            super(parent, "gui.gtcalcboard.cross_page_search.", 400);
-        }
+        public SourceSearch(ClientGuiScreen parent) { super(parent, "gui.gtcalcboard.cross_page_search.", 400); }
 
         public void open(CoreModelNode consumerNode, String initialPageId, String initialNodeId, BiConsumer<String, String> onSelect) {
             this.target = consumerNode != null ? consumerNode.getRerouteIngredient() : null;
@@ -161,9 +153,7 @@ public final class ClientDialogPages {
         }
 
         @Override
-        protected boolean isCurrent(SourceCandidate c) {
-            return c.page().id.equals(selectedPageId) && c.junctionNode().id.equals(selectedNodeId);
-        }
+        protected boolean isCurrent(SourceCandidate c) { return c.page().id.equals(selectedPageId) && c.junctionNode().id.equals(selectedNodeId); }
 
         @Override
         protected void drawRow(Kit k, SourceCandidate c, int x, int y, int w) {
@@ -179,16 +169,12 @@ public final class ClientDialogPages {
         }
 
         @Override
-        protected void onPick(SourceCandidate c) {
-            if (onSelect != null) onSelect.accept(c.page().id, c.junctionNode().id);
-        }
+        protected void onPick(SourceCandidate c) { if (onSelect != null) onSelect.accept(c.page().id, c.junctionNode().id); }
     }
 
     /** Jumps to a page by typing part of its name or folder. */
     public static class QuickSwitcher extends PickList<CoreStoragePages.Page> {
-        public QuickSwitcher(ClientGuiScreen parent) {
-            super(parent, "gui.gtcalcboard.quick_switcher.", 340);
-        }
+        public QuickSwitcher(ClientGuiScreen parent) { super(parent, "gui.gtcalcboard.quick_switcher.", 340); }
 
         @Override
         protected void fillResults(String query) {
@@ -198,9 +184,7 @@ public final class ClientDialogPages {
         }
 
         @Override
-        protected boolean isCurrent(CoreStoragePages.Page page) {
-            return page == CoreStorage.getInstance().pageManager.getActivePage();
-        }
+        protected boolean isCurrent(CoreStoragePages.Page page) { return page == CoreStorage.getInstance().pageManager.getActivePage(); }
 
         @Override
         protected void drawRow(Kit k, CoreStoragePages.Page page, int x, int y, int w) {
@@ -239,9 +223,7 @@ public final class ClientDialogPages {
 
         private CoreStoragePages.Page targetPage;
 
-        public Settings(ClientGuiScreen parent) {
-            super(parent, 320, 230);
-        }
+        public Settings(ClientGuiScreen parent) { super(parent, 320, 230); }
 
         public void open(CoreStoragePages.Page page) {
             targetPage = page;
@@ -300,9 +282,7 @@ public final class ClientDialogPages {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
     }
 
     /** Shows and removes the link between a page and an AE2 autocrafting pattern. */
@@ -311,9 +291,7 @@ public final class ClientDialogPages {
 
         private CoreStoragePages.Page targetPage;
 
-        public PatternBinding(ClientGuiScreen parent) {
-            super(parent, 280, 130);
-        }
+        public PatternBinding(ClientGuiScreen parent) { super(parent, 280, 130); }
 
         public void open(CoreStoragePages.Page page) {
             targetPage = page;

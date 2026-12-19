@@ -16,13 +16,9 @@ public final class CoreSolverEdges {
             Map<CoreModelGraph.PortKey, List<CoreModelGraph.ConnectionEdge>> inPortEdges,
             Map<CoreModelGraph.PortKey, List<CoreModelGraph.ConnectionEdge>> outPortEdges
     ) {
-        public List<CoreModelGraph.ConnectionEdge> getInEdges(String nodeId) {
-            return inEdges.getOrDefault(nodeId, Collections.emptyList());
-        }
+        public List<CoreModelGraph.ConnectionEdge> getInEdges(String nodeId) { return inEdges.getOrDefault(nodeId, Collections.emptyList()); }
 
-        public List<CoreModelGraph.ConnectionEdge> getOutEdges(String nodeId) {
-            return outEdges.getOrDefault(nodeId, Collections.emptyList());
-        }
+        public List<CoreModelGraph.ConnectionEdge> getOutEdges(String nodeId) { return outEdges.getOrDefault(nodeId, Collections.emptyList()); }
 
         public List<CoreModelGraph.ConnectionEdge> getInPortEdges(String nodeId, int inputIndex) {
             return inPortEdges.getOrDefault(new CoreModelGraph.PortKey(nodeId, true, inputIndex), Collections.emptyList());
@@ -60,9 +56,7 @@ public final class CoreSolverEdges {
             CachedEdgeIndex edgeIndex,
             CachedPortRates portRates
     ) {
-        public static SolverContext create(CoreModelGraph graph) {
-            return new SolverContext(buildEdgeIndex(graph), buildPortRates(graph));
-        }
+        public static SolverContext create(CoreModelGraph graph) { return new SolverContext(buildEdgeIndex(graph), buildPortRates(graph)); }
 
         public List<CoreModelGraph.ConnectionEdge> getInEdges(String nodeId) {
             return edgeIndex != null ? edgeIndex.getInEdges(nodeId) : Collections.emptyList();

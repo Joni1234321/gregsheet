@@ -19,33 +19,21 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
 
     private ViewerEmiBridge() {}
 
-    public static ViewerEmiBridge getInstance() {
-        return INSTANCE;
-    }
+    public static ViewerEmiBridge getInstance() { return INSTANCE; }
 
     @Override
-    public void invalidateTextCaches() {
-        ITEM_NAME_CACHE.clear();
-    }
+    public void invalidateTextCaches() { ITEM_NAME_CACHE.clear(); }
 
     @Override
-    public String getViewerId() {
-        return "emi";
-    }
+    public String getViewerId() { return "emi"; }
 
     @Override
-    public boolean isAvailable() {
-        return CoreUtil.ModCompat.isEmiLoaded();
-    }
+    public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
 
     @Override
-    public boolean isRecipeBakingComplete() {
-        return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete();
-    }
+    public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
 
-    private boolean ready() {
-        return isAvailable() && isRecipeBakingComplete();
-    }
+    private boolean ready() { return isAvailable() && isRecipeBakingComplete(); }
 
     /** Recipes in EMI's multiblock preview categories (GregTech's "multiblock_info" and the like). */
     private static void forEachMultiblockRecipe(BiConsumer<ResourceLocation, EmiRecipe> action) {

@@ -29,9 +29,7 @@ public class ViewerJei implements IModPlugin {
     public static final ResourceLocation PLUGIN_UID = ResourceLocation.tryParse("gtcalcboard:jei_plugin");
 
     @Override
-    public ResourceLocation getPluginUid() {
-        return PLUGIN_UID;
-    }
+    public ResourceLocation getPluginUid() { return PLUGIN_UID; }
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
@@ -367,29 +365,19 @@ public class ViewerJei implements IModPlugin {
             public static final EmptyFocusGroup INSTANCE = new EmptyFocusGroup();
 
             @Override
-            public boolean isEmpty() {
-                return true;
-            }
+            public boolean isEmpty() { return true; }
 
             @Override
-            public List<IFocus<?>> getAllFocuses() {
-                return Collections.emptyList();
-            }
+            public List<IFocus<?>> getAllFocuses() { return Collections.emptyList(); }
 
             @Override
-            public Stream<IFocus<?>> getFocuses(RecipeIngredientRole role) {
-                return Stream.empty();
-            }
+            public Stream<IFocus<?>> getFocuses(RecipeIngredientRole role) { return Stream.empty(); }
 
             @Override
-            public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType) {
-                return Stream.empty();
-            }
+            public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType) { return Stream.empty(); }
 
             @Override
-            public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType, RecipeIngredientRole role) {
-                return Stream.empty();
-            }
+            public <T> Stream<IFocus<T>> getFocuses(IIngredientType<T> ingredientType, RecipeIngredientRole role) { return Stream.empty(); }
         }
 
         public static class CollectedSlot implements IRecipeSlotBuilder {
@@ -397,9 +385,7 @@ public class ViewerJei implements IModPlugin {
             private final List<ItemStack> itemStacks = new ArrayList<>();
             private final List<FluidStack> fluidStacks = new ArrayList<>();
 
-            public CollectedSlot(RecipeIngredientRole role) {
-                this.role = role != null ? role : RecipeIngredientRole.INPUT;
-            }
+            public CollectedSlot(RecipeIngredientRole role) { this.role = role != null ? role : RecipeIngredientRole.INPUT; }
 
             /** Takes item and fluid stacks, vanilla ingredients and JEI typed ingredients; skips anything empty. */
             private void add(Object ing) {
@@ -424,14 +410,10 @@ public class ViewerJei implements IModPlugin {
             }
 
             @Override
-            public IRecipeSlotBuilder addItemStacks(List<ItemStack> stacks) {
-                return addIngredientsUnsafe(stacks);
-            }
+            public IRecipeSlotBuilder addItemStacks(List<ItemStack> stacks) { return addIngredientsUnsafe(stacks); }
 
             @Override
-            public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount) {
-                return addFluidStack(fluid, amount, null);
-            }
+            public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount) { return addFluidStack(fluid, amount, null); }
 
             @Override
             public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount, @Nullable CompoundTag tag) {
@@ -467,19 +449,13 @@ public class ViewerJei implements IModPlugin {
             }
 
             @Override
-            public IRecipeSlotBuilder setBackground(IDrawable background, int xOffset, int yOffset) {
-                return this;
-            }
+            public IRecipeSlotBuilder setBackground(IDrawable background, int xOffset, int yOffset) { return this; }
 
             @Override
-            public IRecipeSlotBuilder setOverlay(IDrawable overlay, int xOffset, int yOffset) {
-                return this;
-            }
+            public IRecipeSlotBuilder setOverlay(IDrawable overlay, int xOffset, int yOffset) { return this; }
 
             @Override
-            public IRecipeSlotBuilder setFluidRenderer(long capacity, boolean showCapacity, int width, int height) {
-                return this;
-            }
+            public IRecipeSlotBuilder setFluidRenderer(long capacity, boolean showCapacity, int width, int height) { return this; }
 
             @Override
             public <I> IRecipeSlotBuilder setCustomRenderer(IIngredientType<I> ingredientType, IIngredientRenderer<I> ingredientRenderer) {
@@ -487,14 +463,10 @@ public class ViewerJei implements IModPlugin {
             }
 
             @Override
-            public IRecipeSlotBuilder addTooltipCallback(IRecipeSlotTooltipCallback tooltipCallback) {
-                return this;
-            }
+            public IRecipeSlotBuilder addTooltipCallback(IRecipeSlotTooltipCallback tooltipCallback) { return this; }
 
             @Override
-            public IRecipeSlotBuilder setSlotName(String slotName) {
-                return this;
-            }
+            public IRecipeSlotBuilder setSlotName(String slotName) { return this; }
         }
 
         private final List<CollectedSlot> slots = new ArrayList<>();
@@ -515,14 +487,10 @@ public class ViewerJei implements IModPlugin {
         }
 
         @Override
-        public IRecipeSlotBuilder addSlot(RecipeIngredientRole role, int x, int y) {
-            return newSlot(role);
-        }
+        public IRecipeSlotBuilder addSlot(RecipeIngredientRole role, int x, int y) { return newSlot(role); }
 
         @Override
-        public IIngredientAcceptor<?> addInvisibleIngredients(RecipeIngredientRole role) {
-            return newSlot(role);
-        }
+        public IIngredientAcceptor<?> addInvisibleIngredients(RecipeIngredientRole role) { return newSlot(role); }
 
         @Override
         public void moveRecipeTransferButton(int x, int y) {}

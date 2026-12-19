@@ -19,9 +19,7 @@ public final class ClientGuiPages {
         return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
     }
 
-    private static void click() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-    }
+    private static void click() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
 
     /** The voltage-tier label on page rows and tabs, in the GTNH wiki style. "Auto" when the page has no tier. */
     private static void drawTierBadge(GuiGraphics graphics, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, boolean hover) {
@@ -65,13 +63,9 @@ public final class ClientGuiPages {
 
         /** A visible row: a folder (page == null) or a page inside {@code node}. */
         private record Row(FolderTreeNode node, CoreStoragePages.Page page) {
-            int depth() {
-                return page == null ? node.depth - 1 : node.depth;
-            }
+            int depth() { return page == null ? node.depth - 1 : node.depth; }
 
-            TreeItemRef ref() {
-                return page == null ? new TreeItemRef(true, node.folderPath) : new TreeItemRef(false, page.id);
-            }
+            TreeItemRef ref() { return page == null ? new TreeItemRef(true, node.folderPath) : new TreeItemRef(false, page.id); }
         }
 
         private static final class FolderTreeNode {
@@ -137,53 +131,35 @@ public final class ClientGuiPages {
             return searchBox.isFocused() ? searchBox : null;
         }
 
-        public void clearSearchFocus() {
-            searchBox.setFocused(false);
-        }
+        public void clearSearchFocus() { searchBox.setFocused(false); }
 
         public void onPagesDeleted(Collection<String> pageIds) {
             selectedPageIds.removeAll(pageIds);
             if (cursor != null && !cursor.isFolder() && pageIds.contains(cursor.idOrPath())) cursor = null;
         }
 
-        private boolean inArea(double mouseX, double mouseY) {
-            return hit(mouseX, mouseY, x, top, w, bottom - top);
-        }
+        private boolean inArea(double mouseX, double mouseY) { return hit(mouseX, mouseY, x, top, w, bottom - top); }
 
-        private int listTop() {
-            return top + 24;
-        }
+        private int listTop() { return top + 24; }
 
-        private boolean inList(double mouseX, double mouseY) {
-            return hit(mouseX, mouseY, x, listTop(), w, bottom - listTop());
-        }
+        private boolean inList(double mouseX, double mouseY) { return hit(mouseX, mouseY, x, listTop(), w, bottom - listTop()); }
 
-        private int searchW() {
-            return w - 12 - 3 * 17;
-        }
+        private int searchW() { return w - 12 - 3 * 17; }
 
-        private String searchQuery() {
-            return searchBox.getValue().trim().toLowerCase(Locale.ROOT);
-        }
+        private String searchQuery() { return searchBox.getValue().trim().toLowerCase(Locale.ROOT); }
 
-        private static CoreStoragePages pages() {
-            return CoreStorage.getInstance().pageManager;
-        }
+        private static CoreStoragePages pages() { return CoreStorage.getInstance().pageManager; }
 
         private static int badgeWidth(Font font, CoreModelTypes.Voltage tier) {
             return tier != null ? ClientGui.TierLabel.width(tier) : font.width("Auto") + 8;
         }
 
-        private int badgeX(Font font, CoreStoragePages.Page page) {
-            return x + w - 8 - badgeWidth(font, page.defaultVoltageTier);
-        }
+        private int badgeX(Font font, CoreStoragePages.Page page) { return x + w - 8 - badgeWidth(font, page.defaultVoltageTier); }
 
         // ---------------------------------------------------------------- tree
 
         /** The made-up folder that lists the pages inside modules. It can't be renamed, deleted or dropped into. */
-        private static String moduleSection() {
-            return text("gui.gtcalcboard.subpage.module_section");
-        }
+        private static String moduleSection() { return text("gui.gtcalcboard.subpage.module_section"); }
 
         private static FolderTreeNode buildFolderTree(String query) {
             FolderTreeNode root = new FolderTreeNode("", "", 0);
@@ -231,17 +207,11 @@ public final class ClientGuiPages {
             return i >= 0 && i < rows.size() ? rows.get(i) : null;
         }
 
-        private boolean isSelected(TreeItemRef ref) {
-            return (ref.isFolder() ? selectedFolderPaths : selectedPageIds).contains(ref.idOrPath());
-        }
+        private boolean isSelected(TreeItemRef ref) { return (ref.isFolder() ? selectedFolderPaths : selectedPageIds).contains(ref.idOrPath()); }
 
-        private int selectedCount() {
-            return selectedFolderPaths.size() + selectedPageIds.size();
-        }
+        private int selectedCount() { return selectedFolderPaths.size() + selectedPageIds.size(); }
 
-        private void addToSelection(TreeItemRef ref) {
-            (ref.isFolder() ? selectedFolderPaths : selectedPageIds).add(ref.idOrPath());
-        }
+        private void addToSelection(TreeItemRef ref) { (ref.isFolder() ? selectedFolderPaths : selectedPageIds).add(ref.idOrPath()); }
 
         private void selectOnly(TreeItemRef ref) {
             selectedFolderPaths.clear();
@@ -262,9 +232,7 @@ public final class ClientGuiPages {
             for (int i = Math.min(a, b); i <= Math.max(a, b); i++) addToSelection(items.get(i));
         }
 
-        private static void flip(Set<String> set, String id) {
-            if (!set.remove(id)) set.add(id);
-        }
+        private static void flip(Set<String> set, String id) { if (!set.remove(id)) set.add(id); }
 
         /** Selects a row and scrolls it into view. */
         private void reveal(TreeItemRef ref) {
@@ -274,9 +242,7 @@ public final class ClientGuiPages {
         }
 
         /** The folder a new or dropped page goes in when it lands on this row. */
-        private static String folderOf(Row row) {
-            return row == null || row.node().folderPath.equals(moduleSection()) ? "" : row.node().folderPath;
-        }
+        private static String folderOf(Row row) { return row == null || row.node().folderPath.equals(moduleSection()) ? "" : row.node().folderPath; }
 
         // ---------------------------------------------------------------- drawing
 
@@ -312,9 +278,7 @@ public final class ClientGuiPages {
             menu.render(graphics, font, mouseX, mouseY);
         }
 
-        private static String text(String key) {
-            return Component.translatable(key).getString();
-        }
+        private static String text(String key) { return Component.translatable(key).getString(); }
 
         /** One 16x16 button beside the search box. Returns the colour for its icon. */
         private int headerButton(int bx, String key, Runnable action) {
@@ -761,9 +725,7 @@ public final class ClientGuiPages {
         /** The full name of the hovered tab when it was cut, else null. */
         private String tip = null;
 
-        public Tabs(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
+        public Tabs(ClientGuiScreen screen) { this.screen = screen; }
 
         private int activeIndex() {
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
@@ -1073,9 +1035,7 @@ public final class ClientGuiPages {
         }
 
         /** A new empty page, opened in a new tab. The view of the page in use is kept. */
-        public void addPage() {
-            addPage("");
-        }
+        public void addPage() { addPage(""); }
 
         public void addPage(String folder) {
             commitRename();
@@ -1122,9 +1082,7 @@ public final class ClientGuiPages {
             return false;
         }
 
-        public boolean isEditing() {
-            return editingPageIndex >= 0 && renameBox != null;
-        }
+        public boolean isEditing() { return editingPageIndex >= 0 && renameBox != null; }
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!isEditing()) return false;
@@ -1139,9 +1097,7 @@ public final class ClientGuiPages {
             return true;
         }
 
-        public boolean charTyped(char codePoint, int modifiers) {
-            return isEditing() && renameBox.charTyped(codePoint, modifiers);
-        }
+        public boolean charTyped(char codePoint, int modifiers) { return isEditing() && renameBox.charTyped(codePoint, modifiers); }
 
         private void startRename(int index, String currentName) {
             screen.pageBrowserDrawer.clearSearchFocus();
@@ -1171,9 +1127,7 @@ public final class ClientGuiPages {
 
         // ---------------------------------------------------------------- module page bar
 
-        private static String backLabel() {
-            return Component.translatable("gui.gtcalcboard.subpage.back").getString();
-        }
+        private static String backLabel() { return Component.translatable("gui.gtcalcboard.subpage.back").getString(); }
 
         private static String parentText(CoreStoragePages.Page activePage) {
             String name = "";

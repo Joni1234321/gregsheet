@@ -21,9 +21,7 @@ public final class CoreCatalog {
 
         String getSelectedLanguage();
 
-        default net.minecraft.core.RegistryAccess getRegistryAccess() {
-            return null;
-        }
+        default net.minecraft.core.RegistryAccess getRegistryAccess() { return null; }
     }
 
     public static final class NativeSearch {
@@ -123,9 +121,7 @@ public final class CoreCatalog {
 
         private Turbines() {}
 
-        public static CoreModelTypes.Voltage classifyTurbineId(ResourceLocation id) {
-            return KNOWN_TIERS.get(id);
-        }
+        public static CoreModelTypes.Voltage classifyTurbineId(ResourceLocation id) { return KNOWN_TIERS.get(id); }
 
         public static void registerTurbineTierAndProduction(ResourceLocation id, CoreModelTypes.Voltage baseTier, double baseProduction) {
             if (baseTier != null) TURBINE_BASE_TIERS.put(id, baseTier);

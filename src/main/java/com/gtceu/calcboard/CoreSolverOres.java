@@ -26,9 +26,7 @@ public final class CoreSolverOres {
 
     /** A slot that takes an ore. */
     public record OreSlot(CoreModelNode machine, int inputIndex) {
-        private OreItem ore() {
-            return Items.parse(machine.inputs.get(inputIndex).id);
-        }
+        private OreItem ore() { return Items.parse(machine.inputs.get(inputIndex).id); }
     }
 
     public record OreChoice(String material, ResourceLocation itemId) {}
@@ -347,9 +345,7 @@ public final class CoreSolverOres {
         }
     }
 
-    private void remember(CoreModelNode node) {
-        before.computeIfAbsent(node.id, id -> NodeState.of(node));
-    }
+    private void remember(CoreModelNode node) { before.computeIfAbsent(node.id, id -> NodeState.of(node)); }
 
     private static void moveVisibility(CoreModelNode node, int[] inputs, int[] outputs) {
         CoreModelNodeLogic.PortVisibility old = new CoreModelNodeLogic.PortVisibility();
@@ -421,9 +417,7 @@ public final class CoreSolverOres {
         return new Candidate(recipe, missing + unmatched.size(), node.getCircuitNumber() == recipe.getCircuitNumber(), kept, distance);
     }
 
-    private static double ratio(double a, double b) {
-        return Math.abs(Math.log((Math.abs(a) + 1.0) / (Math.abs(b) + 1.0)));
-    }
+    private static double ratio(double a, double b) { return Math.abs(Math.log((Math.abs(a) + 1.0) / (Math.abs(b) + 1.0))); }
 
     /**
      * A recipe continues the line when it makes the counterpart of something the machine made before.
@@ -501,9 +495,7 @@ public final class CoreSolverOres {
         return item != null && slot != null && isSameIngredient(slot, item);
     }
 
-    private static int slotAfter(int[] moves, int index) {
-        return index >= 0 && index < moves.length ? moves[index] : -1;
-    }
+    private static int slotAfter(int[] moves, int index) { return index >= 0 && index < moves.length ? moves[index] : -1; }
 
     /**
      * Pairs slots by item first. By-products differ between ores, so what is left is paired in order.
@@ -605,18 +597,12 @@ public final class CoreSolverOres {
         return ore != null && ore.material().equals(material);
     }
 
-    private static OreItem oreOf(CoreModelRecipe.Stack stack) {
-        return stack != null && stack.isItem() ? Items.parse(stack.id) : null;
-    }
+    private static OreItem oreOf(CoreModelRecipe.Stack stack) { return stack != null && stack.isItem() ? Items.parse(stack.id) : null; }
 
     /** Junctions pass an item on without changing it. */
-    private static boolean isRelay(CoreModelNode node) {
-        return node.isJunction();
-    }
+    private static boolean isRelay(CoreModelNode node) { return node.isJunction(); }
 
-    private static boolean isPlainMachine(CoreModelNode node) {
-        return node != null && !isRelay(node) && !node.isModule();
-    }
+    private static boolean isPlainMachine(CoreModelNode node) { return node != null && !isRelay(node) && !node.isModule(); }
 
     /**
      * Reads the material out of ore item names, so a line for one ore can be translated to another.
@@ -674,9 +660,7 @@ public final class CoreSolverOres {
             return of(Form.RAW, name, "");
         }
 
-        private static OreItem of(Form form, String material, String stone) {
-            return material.isEmpty() ? null : new OreItem(form, material, stone);
-        }
+        private static OreItem of(Form form, String material, String stone) { return material.isEmpty() ? null : new OreItem(form, material, stone); }
 
         /**
          * Finds what was replaced between two names, e.g. "nickel" and "gold" for nickel_dust and gold_dust.
@@ -696,9 +680,7 @@ public final class CoreSolverOres {
             return new MaterialChange(join(a, start, a.length - end), join(b, start, b.length - end));
         }
 
-        private static String join(String[] words, int from, int to) {
-            return String.join("_", Arrays.copyOfRange(words, from, to));
-        }
+        private static String join(String[] words, int from, int to) { return String.join("_", Arrays.copyOfRange(words, from, to)); }
 
         public static boolean mentions(ResourceLocation id, String material) {
             return id != null && !material.isEmpty() && ("_" + id.getPath() + "_").contains("_" + material + "_");

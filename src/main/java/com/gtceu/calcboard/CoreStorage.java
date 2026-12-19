@@ -73,9 +73,7 @@ public class CoreStorage {
         ensureLoaded();
     }
 
-    public void saveForCurrentContext() {
-        if (autoLoaded) saveToFile(getDefaultSaveFile());
-    }
+    public void saveForCurrentContext() { if (autoLoaded) saveToFile(getDefaultSaveFile()); }
 
     // Settings
     public CoreModelTypes.PowerDisplay getPowerDisplayMode() { return settings.powerDisplayMode; }
@@ -238,9 +236,7 @@ public class CoreStorage {
         return dir;
     }
 
-    public static void setCustomSaveDirectoryProvider(Function<File, File> provider) {
-        customSaveDirectoryProvider = provider;
-    }
+    public static void setCustomSaveDirectoryProvider(Function<File, File> provider) { customSaveDirectoryProvider = provider; }
 
     public File getDefaultSaveFile() {
         if (customSaveDirectoryProvider != null) {
@@ -295,9 +291,7 @@ public class CoreStorage {
         private PageRegistry() {}
 
         /** @return the page with this ID, or null if there is none */
-        public static CoreStoragePages.Page resolvePage(String pageId) {
-            return CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null);
-        }
+        public static CoreStoragePages.Page resolvePage(String pageId) { return CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null); }
 
         /** @return the page that owns the graph, or the active page if none does */
         public static CoreStoragePages.Page findPageForGraph(CoreModelGraph graph) {
@@ -314,9 +308,7 @@ public class CoreStorage {
             CoreStorage.getInstance().pageManager.addPage(subPage);
         }
 
-        public static void removeModuleSubPage(String subPageId) {
-            CoreStorage.getInstance().pageManager.removePage(subPageId);
-        }
+        public static void removeModuleSubPage(String subPageId) { CoreStorage.getInstance().pageManager.removePage(subPageId); }
 
         /** Puts a removed subpage back, for undo. */
         public static void restoreModuleSubPage(CoreStoragePages.Page page) {
@@ -434,9 +426,7 @@ public class CoreStorage {
             for (int i = 0; i < collapsedList.size(); i++) collapsedFolders.add(collapsedList.getString(i));
         }
 
-        private static boolean bool(CompoundTag t, String key, boolean current) {
-            return t.contains(key) ? t.getBoolean(key) : current;
-        }
+        private static boolean bool(CompoundTag t, String key, boolean current) { return t.contains(key) ? t.getBoolean(key) : current; }
 
         private static <E extends Enum<E>> E enumOf(CompoundTag t, String key, E current) {
             if (!t.contains(key)) return current;

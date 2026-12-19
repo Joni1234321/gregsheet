@@ -31,9 +31,7 @@ public class CoreCatalogCapabilities {
     private boolean baked = false;
     private Map<ResourceLocation, CategoryBuilder> currentBuilders = null;
 
-    private CoreCatalogCapabilities() {
-        initTestDefaults();
-    }
+    private CoreCatalogCapabilities() { initTestDefaults(); }
 
     public Capability getCapability(ResourceLocation categoryId) {
         if (categoryId == null) return Capability.DEFAULT;
@@ -41,9 +39,7 @@ public class CoreCatalogCapabilities {
         return cap != null ? cap : buildFallback(categoryId);
     }
 
-    public boolean isBaked() {
-        return baked || !capabilities.isEmpty();
-    }
+    public boolean isBaked() { return baked || !capabilities.isEmpty(); }
 
     public synchronized void reset() {
         capabilities.clear();
@@ -165,9 +161,7 @@ public class CoreCatalogCapabilities {
         gt("centrifuge", "mv_centrifuge", true, false, false, false, null, 0.0, "mv_centrifuge", "hv_centrifuge");
     }
 
-    private static ResourceLocation gtId(String path) {
-        return path != null ? ResourceLocation.tryParse("gtceu:" + path) : null;
-    }
+    private static ResourceLocation gtId(String path) { return path != null ? ResourceLocation.tryParse("gtceu:" + path) : null; }
 
     private void gt(String cat, String defWs, boolean single, boolean multi, boolean coil, boolean turbine,
                     CoreModelTypes.Voltage tier, double prod, String... ws) {
@@ -355,8 +349,6 @@ public class CoreCatalogCapabilities {
             return cats;
         }
 
-        public boolean supportsSteamMode() {
-            return hasLowPressureSteamOption || hasHighPressureSteamOption;
-        }
+        public boolean supportsSteamMode() { return hasLowPressureSteamOption || hasHighPressureSteamOption; }
     }
 }

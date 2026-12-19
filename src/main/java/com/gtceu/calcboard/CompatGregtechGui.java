@@ -22,9 +22,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class CompatGregtechGui implements CompatGui.Handler {
 
     @Override
-    public String getModId() {
-        return "gtceu";
-    }
+    public String getModId() { return "gtceu"; }
 
     @Override
     public void drawHeader(ClientDialogMachine d, Kit k, CoreModelNode node, int x, int y, int w) {
@@ -41,9 +39,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
     }
 
-    private static boolean has(String s, String... parts) {
-        return Stream.of(parts).anyMatch(s::contains);
-    }
+    private static boolean has(String s, String... parts) { return Stream.of(parts).anyMatch(s::contains); }
 
     private static boolean isCoilMultiblock(CoreModelNode node) {
         ResourceLocation id = node.getMachineIcon() != null ? node.getMachineIcon() : node.getMultiblockWorkstation();
@@ -59,9 +55,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         return req > 0 ? req : node.getRecipeTemperature();
     }
 
-    private static int coilTemp(CoreCatalogAddon coil) {
-        return coil instanceof CompatGregtechAddons.Coil gt ? gt.coilTemperature : 1800;
-    }
+    private static int coilTemp(CoreCatalogAddon coil) { return coil instanceof CompatGregtechAddons.Coil gt ? gt.coilTemperature : 1800; }
 
     private static String parallelSummary(CoreModelNode node) {
         int byDefault = CoreMods.getAdapterForNode(node).getDefaultParallel(node);
@@ -313,9 +307,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         return right - w;
     }
 
-    private static boolean isSet(String s) {
-        return s != null && !s.isEmpty() && !"none".equalsIgnoreCase(s);
-    }
+    private static boolean isSet(String s) { return s != null && !s.isEmpty() && !"none".equalsIgnoreCase(s); }
 
     private static void toggleStarTOxidizer(CoreModelNode node) {
         if (CompatGregtechCombustion.isOxidizerBoosted(node)) {
@@ -489,9 +481,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         return hov;
     }
 
-    private static String compact(double eut) {
-        return CoreUtil.Numbers.formatCompactNumber(eut);
-    }
+    private static String compact(double eut) { return CoreUtil.Numbers.formatCompactNumber(eut); }
 
     private static List<Component> pmaxTooltip(CoreModelNode node, int pmax, boolean bottleneck) {
         Component title = line(Theme.TEXT, text("gui.gtcalcboard.config.pmax_title") + ": " + pmax + "x");

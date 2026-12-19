@@ -32,29 +32,17 @@ public final class CoreSolverWorkspace {
                 List.of(), Set.of(), Set.of(), Set.of(), Set.of(), Map.of(), Map.of()
         );
 
-        public boolean hasCycles() {
-            return !circularPageIds.isEmpty();
-        }
+        public boolean hasCycles() { return !circularPageIds.isEmpty(); }
 
-        public boolean isBroken(String nodeId) {
-            return brokenLinkNodeIds.contains(nodeId);
-        }
+        public boolean isBroken(String nodeId) { return brokenLinkNodeIds.contains(nodeId); }
 
-        public boolean isCircular(String nodeId) {
-            return circularNodeIds.contains(nodeId);
-        }
+        public boolean isCircular(String nodeId) { return circularNodeIds.contains(nodeId); }
 
-        public boolean isStarved(String nodeId) {
-            return starvedNodeIds.contains(nodeId);
-        }
+        public boolean isStarved(String nodeId) { return starvedNodeIds.contains(nodeId); }
 
-        public double getAllocatedRate(String nodeId) {
-            return allocatedRates.getOrDefault(nodeId, 0.0);
-        }
+        public double getAllocatedRate(String nodeId) { return allocatedRates.getOrDefault(nodeId, 0.0); }
 
-        public double getDemandRate(String nodeId) {
-            return demandRates.getOrDefault(nodeId, 0.0);
-        }
+        public double getDemandRate(String nodeId) { return demandRates.getOrDefault(nodeId, 0.0); }
     }
 
     public record SourceJunctionMetrics(
@@ -172,9 +160,7 @@ public final class CoreSolverWorkspace {
         return null;
     }
 
-    public static WorkspaceFlowResult coordinate() {
-        return coordinate(CoreStorage.getInstance().pageManager.getPages());
-    }
+    public static WorkspaceFlowResult coordinate() { return coordinate(CoreStorage.getInstance().pageManager.getPages()); }
 
     public static WorkspaceFlowResult coordinate(List<CoreStoragePages.Page> pages) {
         if (pages == null || pages.isEmpty()) {

@@ -123,13 +123,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         show(prefill);
     }
 
-    public boolean isVisible() {
-        return visible;
-    }
+    public boolean isVisible() { return visible; }
 
-    public void openForSharedFrame(CoreModelBox frame) {
-        openForSharedFrame(frame, null, -1, false, null, false);
-    }
+    public void openForSharedFrame(CoreModelBox frame) { openForSharedFrame(frame, null, -1, false, null, false); }
 
     public void openForSharedFrame(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
         if (frame == null) return;
@@ -175,9 +171,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     @Override
-    public void close() {
-        hide();
-    }
+    public void close() { hide(); }
 
     private void onSearchQueryChanged(String query) {
         scroll.toTop();
@@ -199,9 +193,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     /** The lit row, kept inside the results. Only call with results present. */
-    private int cursorIndex() {
-        return Math.max(0, Math.min(cursor, filteredRecipes.size() - 1));
-    }
+    private int cursorIndex() { return Math.max(0, Math.min(cursor, filteredRecipes.size() - 1)); }
 
     /** Up/Down: moves the lit row, scrolls it into view and shows its preview (its place is taken when drawn). */
     private void moveCursor(int step) {
@@ -386,13 +378,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return kit.release();
-    }
+    public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
 
-    public void destroy() {
-        ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible);
-    }
+    public void destroy() { ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible); }
 
     /** "20 s · 2 EU/t" for a result row; empty when the recipe has neither. */
     private String rowInfo(CoreModelRecipe.Searchable sr) {

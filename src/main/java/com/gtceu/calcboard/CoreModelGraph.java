@@ -38,17 +38,11 @@ public class CoreModelGraph {
         frames.forEach(CoreModelBox::invalidateFoldedPortCache);
     }
 
-    public void markSummaryDirty() {
-        this.cachedSummary = null;
-    }
+    public void markSummaryDirty() { this.cachedSummary = null; }
 
-    public boolean isSummaryDirty() {
-        return cachedSummary == null;
-    }
+    public boolean isSummaryDirty() { return cachedSummary == null; }
 
-    public void setCachedSummary(CoreSolverSummary.Balance cachedSummary) {
-        this.cachedSummary = cachedSummary;
-    }
+    public void setCachedSummary(CoreSolverSummary.Balance cachedSummary) { this.cachedSummary = cachedSummary; }
 
     public record ConnectionEdge(
         String fromNodeId,
@@ -65,9 +59,7 @@ public class CoreModelGraph {
             priority = Math.max(0, Math.min(99, priority));
         }
 
-        public static double sanitizeWeight(double w) {
-            return Double.isFinite(w) && w >= 0.0 ? w : 1.0;
-        }
+        public static double sanitizeWeight(double w) { return Double.isFinite(w) && w >= 0.0 ? w : 1.0; }
 
         public ConnectionEdge(String fromNodeId, int outputIndex, String toNodeId, int inputIndex) {
             this(fromNodeId, outputIndex, toNodeId, inputIndex, 0.0, 0, 1.0);
@@ -77,9 +69,7 @@ public class CoreModelGraph {
             this(fromNodeId, outputIndex, toNodeId, inputIndex, fixedFlowLimit, priority, 1.0);
         }
 
-        public boolean hasFixedLimit() {
-            return fixedFlowLimit > 0.0001;
-        }
+        public boolean hasFixedLimit() { return fixedFlowLimit > 0.0001; }
 
         // The constructor clamps the priority.
         public ConnectionEdge withPriority(int pri) {
@@ -106,29 +96,17 @@ public class CoreModelGraph {
         }
     }
 
-    public List<CoreModelNode> getNodes() {
-        return Collections.unmodifiableList(nodes);
-    }
+    public List<CoreModelNode> getNodes() { return Collections.unmodifiableList(nodes); }
 
-    public List<ConnectionEdge> getConnections() {
-        return Collections.unmodifiableList(connections);
-    }
+    public List<ConnectionEdge> getConnections() { return Collections.unmodifiableList(connections); }
 
-    public List<CoreModelBox> getFrames() {
-        return Collections.unmodifiableList(frames);
-    }
+    public List<CoreModelBox> getFrames() { return Collections.unmodifiableList(frames); }
 
-    public List<CoreModelBox.Note> getStickyNotes() {
-        return Collections.unmodifiableList(stickyNotes);
-    }
+    public List<CoreModelBox.Note> getStickyNotes() { return Collections.unmodifiableList(stickyNotes); }
 
-    public void addStickyNote(CoreModelBox.Note note) {
-        if (!stickyNotes.contains(note)) stickyNotes.add(note);
-    }
+    public void addStickyNote(CoreModelBox.Note note) { if (!stickyNotes.contains(note)) stickyNotes.add(note); }
 
-    public void removeStickyNote(CoreModelBox.Note note) {
-        stickyNotes.remove(note);
-    }
+    public void removeStickyNote(CoreModelBox.Note note) { stickyNotes.remove(note); }
 
     public CoreModelBox.Note findStickyNoteById(String id) {
         for (CoreModelBox.Note n : stickyNotes) {
@@ -137,9 +115,7 @@ public class CoreModelGraph {
         return null;
     }
 
-    public void addFrame(CoreModelBox frame) {
-        if (!frames.contains(frame)) frames.add(frame);
-    }
+    public void addFrame(CoreModelBox frame) { if (!frames.contains(frame)) frames.add(frame); }
 
     public void removeFrame(CoreModelBox frame) {
         if (frame.isCompoundFrame && !frame.compoundGroupId.isEmpty()) {
@@ -172,25 +148,17 @@ public class CoreModelGraph {
         return null;
     }
 
-    public CoreModelBox getFoldedFrameForNode(String nodeId) {
-        return frameHolding(nodeId, CoreModelBox::isFolded);
-    }
+    public CoreModelBox getFoldedFrameForNode(String nodeId) { return frameHolding(nodeId, CoreModelBox::isFolded); }
 
-    public boolean isNodeInFoldedFrame(String nodeId) {
-        return getFoldedFrameForNode(nodeId) != null;
-    }
+    public boolean isNodeInFoldedFrame(String nodeId) { return getFoldedFrameForNode(nodeId) != null; }
 
     public CoreModelBox getEmbeddedFrameForNode(String nodeId) {
         return frameHolding(nodeId, f -> f.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL);
     }
 
-    public boolean isNodeInEmbeddedPanel(String nodeId) {
-        return getEmbeddedFrameForNode(nodeId) != null;
-    }
+    public boolean isNodeInEmbeddedPanel(String nodeId) { return getEmbeddedFrameForNode(nodeId) != null; }
 
-    public boolean isNodeInFoldedOrEmbeddedFrame(String nodeId) {
-        return isNodeInFoldedFrame(nodeId) || isNodeInEmbeddedPanel(nodeId);
-    }
+    public boolean isNodeInFoldedOrEmbeddedFrame(String nodeId) { return isNodeInFoldedFrame(nodeId) || isNodeInEmbeddedPanel(nodeId); }
 
     public boolean isNodeInSharedMachineFrame(CoreModelNode node) {
         CoreModelBox frame = findFrameEnclosingNode(node);
@@ -206,9 +174,7 @@ public class CoreModelGraph {
         invalidatePortStatsCache();
     }
 
-    public void removeNode(String nodeId) {
-        removeNode(findNodeById(nodeId));
-    }
+    public void removeNode(String nodeId) { removeNode(findNodeById(nodeId)); }
 
     public void removeNode(CoreModelNode node) {
         if (node == null) return;
@@ -224,9 +190,7 @@ public class CoreModelGraph {
         invalidatePortStatsCache();
     }
 
-    public void bringNodeToFront(CoreModelNode node) {
-        if (nodes.remove(node)) nodes.add(node);
-    }
+    public void bringNodeToFront(CoreModelNode node) { if (nodes.remove(node)) nodes.add(node); }
 
     public List<CoreModelNode> findCompoundSiblingNodes(String compoundGroupId) {
         if (compoundGroupId.isEmpty()) return Collections.emptyList();
@@ -414,9 +378,7 @@ public class CoreModelGraph {
         addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority(), edge.weight());
     }
 
-    public void addConnections(Collection<ConnectionEdge> edges) {
-        edges.forEach(this::addConnection);
-    }
+    public void addConnections(Collection<ConnectionEdge> edges) { edges.forEach(this::addConnection); }
 
     public boolean removeConnection(ConnectionEdge edge) {
         if (!connections.remove(edge)) return false;
@@ -440,9 +402,7 @@ public class CoreModelGraph {
         invalidatePortStatsCache();
     }
 
-    public void clearFrames() {
-        frames.clear();
-    }
+    public void clearFrames() { frames.clear(); }
 
     public boolean cleanupInvalidConnections() {
         return removeConnectionIf(edge -> {
@@ -486,13 +446,9 @@ public class CoreModelGraph {
     public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor, boolean integerCounts) { return CoreSolverBalance.autoRatioFromAnchor(this, anchor, integerCounts); }
     public Map<String, Double> computeNodeEfficiencies() { return CoreSolverEfficiency.computeNodeEfficiencies(this); }
 
-    public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) {
-        return cachedPortStats(node, true, inputIndex);
-    }
+    public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) { return cachedPortStats(node, true, inputIndex); }
 
-    public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) {
-        return cachedPortStats(node, false, outputIndex);
-    }
+    public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) { return cachedPortStats(node, false, outputIndex); }
 
     private CoreSolver.PortFlowStats cachedPortStats(CoreModelNode node, boolean input, int index) {
         if (node == null) return new CoreSolver.PortFlowStats(0, 0, 0, false);
@@ -529,9 +485,7 @@ public class CoreModelGraph {
 
     // ---------------------------------------------------------------- saving
 
-    public CompoundTag serializeNBT() {
-        return serializeNBT(0, 0, 1.0);
-    }
+    public CompoundTag serializeNBT() { return serializeNBT(0, 0, 1.0); }
 
     public CompoundTag serializeNBT(double panX, double panY, double zoom) {
         return serializeNBT(panX, panY, zoom, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
@@ -572,9 +526,7 @@ public class CoreModelGraph {
         return graph;
     }
 
-    public CoreModelGraph copy() {
-        return copy(Collections.newSetFromMap(new IdentityHashMap<>()), 0);
-    }
+    public CoreModelGraph copy() { return copy(Collections.newSetFromMap(new IdentityHashMap<>()), 0); }
 
     public CoreModelGraph copy(Set<CoreModelGraph> visitedGraphs, int depth) {
         if (depth >= 10 || !visitedGraphs.add(this)) return null;

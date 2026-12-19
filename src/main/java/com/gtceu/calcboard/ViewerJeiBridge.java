@@ -17,24 +17,16 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
 
     private ViewerJeiBridge() {}
 
-    public static ViewerJeiBridge getInstance() {
-        return INSTANCE;
-    }
+    public static ViewerJeiBridge getInstance() { return INSTANCE; }
 
     @Override
-    public String getViewerId() {
-        return "jei";
-    }
+    public String getViewerId() { return "jei"; }
 
     @Override
-    public boolean isAvailable() {
-        return CoreUtil.ModCompat.isJeiLoaded();
-    }
+    public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
 
     @Override
-    public boolean isRecipeBakingComplete() {
-        return ViewerJeiAdapter.jeiRuntime != null;
-    }
+    public boolean isRecipeBakingComplete() { return ViewerJeiAdapter.jeiRuntime != null; }
 
     @Override
     public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
@@ -60,7 +52,5 @@ public final class ViewerJeiBridge implements CoreMods.ViewerBridge {
     }
 
     @Override
-    public void invalidateTextCaches() {
-        ViewerJei.Indexer.clearCaches();
-    }
+    public void invalidateTextCaches() { ViewerJei.Indexer.clearCaches(); }
 }

@@ -13,14 +13,10 @@ public final class CoreHistoryCommands {
         void apply(CoreModelGraph graph, boolean redo);
 
         @Override
-        default void undo(CoreModelGraph graph) {
-            apply(graph, false);
-        }
+        default void undo(CoreModelGraph graph) { apply(graph, false); }
 
         @Override
-        default void redo(CoreModelGraph graph) {
-            apply(graph, true);
-        }
+        default void redo(CoreModelGraph graph) { apply(graph, true); }
     }
 
     /** Puts things on the board, or for the Remove commands takes them off, with the opposite on undo. */
@@ -52,14 +48,10 @@ public final class CoreHistoryCommands {
         }
 
         @Override
-        public String getDescription() {
-            return description;
-        }
+        public String getDescription() { return description; }
     }
 
-    private static void addMissing(CoreModelGraph graph, CoreModelNode node) {
-        if (!graph.getNodes().contains(node)) graph.addNode(node);
-    }
+    private static void addMissing(CoreModelGraph graph, CoreModelNode node) { if (!graph.getNodes().contains(node)) graph.addNode(node); }
 
     private static <T> List<T> copyEach(List<T> list, UnaryOperator<T> copy) {
         List<T> out = new ArrayList<>(list.size());
@@ -78,17 +70,11 @@ public final class CoreHistoryCommands {
     }
 
     public static class AddFrames extends Placement<CoreModelBox> {
-        public AddFrames(List<CoreModelBox> frames, String description) {
-            super(frames, description, true);
-        }
+        public AddFrames(List<CoreModelBox> frames, String description) { super(frames, description, true); }
 
-        public AddFrames(CoreModelBox frame, String description) {
-            this(List.of(frame), description);
-        }
+        public AddFrames(CoreModelBox frame, String description) { this(List.of(frame), description); }
 
-        AddFrames(List<CoreModelBox> frames, String description, boolean adds) {
-            super(frames, description, adds);
-        }
+        AddFrames(List<CoreModelBox> frames, String description, boolean adds) { super(frames, description, adds); }
 
         @Override void put(CoreModelGraph graph) { items.forEach(graph::addFrame); }
 
@@ -96,23 +82,15 @@ public final class CoreHistoryCommands {
     }
 
     public static class RemoveFrames extends AddFrames {
-        public RemoveFrames(List<CoreModelBox> frames, String description) {
-            super(frames, description, false);
-        }
+        public RemoveFrames(List<CoreModelBox> frames, String description) { super(frames, description, false); }
     }
 
     public static class AddNotes extends Placement<CoreModelBox.Note> {
-        public AddNotes(List<CoreModelBox.Note> notes, String description) {
-            super(notes, description, true);
-        }
+        public AddNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, true); }
 
-        public AddNotes(CoreModelBox.Note note, String description) {
-            this(List.of(note), description);
-        }
+        public AddNotes(CoreModelBox.Note note, String description) { this(List.of(note), description); }
 
-        AddNotes(List<CoreModelBox.Note> notes, String description, boolean adds) {
-            super(notes, description, adds);
-        }
+        AddNotes(List<CoreModelBox.Note> notes, String description, boolean adds) { super(notes, description, adds); }
 
         @Override void put(CoreModelGraph graph) { items.forEach(graph::addStickyNote); }
 
@@ -120,22 +98,16 @@ public final class CoreHistoryCommands {
     }
 
     public static class RemoveNotes extends AddNotes {
-        public RemoveNotes(List<CoreModelBox.Note> notes, String description) {
-            super(notes, description, false);
-        }
+        public RemoveNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, false); }
     }
 
     /** Recipe nodes and their wires. */
     public static class AddNodes extends Placement<CoreModelNode> {
         final List<ConnectionEdge> edges;
 
-        public AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description) {
-            this(nodes, edges, description, true);
-        }
+        public AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description) { this(nodes, edges, description, true); }
 
-        public AddNodes(CoreModelNode node, String description) {
-            this(List.of(node), List.of(), description);
-        }
+        public AddNodes(CoreModelNode node, String description) { this(List.of(node), List.of(), description); }
 
         AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description, boolean adds) {
             super(nodes, description, adds);
@@ -277,26 +249,18 @@ public final class CoreHistoryCommands {
         }
 
         @Override
-        public void undo(CoreModelGraph graph) {
-            for (int i = commands.size() - 1; i >= 0; i--) commands.get(i).undo(graph);
-        }
+        public void undo(CoreModelGraph graph) { for (int i = commands.size() - 1; i >= 0; i--) commands.get(i).undo(graph); }
 
         @Override
-        public void redo(CoreModelGraph graph) {
-            for (CoreHistory.Command cmd : commands) cmd.redo(graph);
-        }
+        public void redo(CoreModelGraph graph) { for (CoreHistory.Command cmd : commands) cmd.redo(graph); }
 
         @Override
-        public String getDescription() {
-            return description;
-        }
+        public String getDescription() { return description; }
     }
 
     /** A new wire, optionally with the machine count Shift-drag balanced. */
     public record ConnectWire(ConnectionEdge edge, String scaledNodeId, Double oldMachineCount, Double newMachineCount) implements TwoWay {
-        public ConnectWire(ConnectionEdge edge) {
-            this(edge, null, null, null);
-        }
+        public ConnectWire(ConnectionEdge edge) { this(edge, null, null, null); }
 
         @Override
         public void apply(CoreModelGraph graph, boolean redo) {
@@ -349,13 +313,9 @@ public final class CoreHistoryCommands {
             notes.forEach(graph::addStickyNote);
         }
 
-        String subPageId() {
-            return capturedSubPage != null ? capturedSubPage.id : moduleNode.getSubPageId();
-        }
+        String subPageId() { return capturedSubPage != null ? capturedSubPage.id : moduleNode.getSubPageId(); }
 
-        void restoreSubPage() {
-            if (capturedSubPage != null) CoreStorage.PageRegistry.restoreModuleSubPage(capturedSubPage);
-        }
+        void restoreSubPage() { if (capturedSubPage != null) CoreStorage.PageRegistry.restoreModuleSubPage(capturedSubPage); }
     }
 
     public static class ExpandModule extends ModuleSwap {
@@ -383,9 +343,7 @@ public final class CoreHistoryCommands {
         }
 
         @Override
-        public String getDescription() {
-            return "Expand Module into " + innerNodes.size() + " components";
-        }
+        public String getDescription() { return "Expand Module into " + innerNodes.size() + " components"; }
     }
 
     public static class GroupModule extends ModuleSwap {
@@ -414,9 +372,7 @@ public final class CoreHistoryCommands {
         }
 
         @Override
-        public String getDescription() {
-            return "Group " + innerNodes.size() + " components into Module";
-        }
+        public String getDescription() { return "Group " + innerNodes.size() + " components into Module"; }
     }
 
     /** Flips a box and everything in it left to right. */
@@ -609,9 +565,7 @@ public final class CoreHistoryCommands {
             frameDeltas = frameDeltas != null ? new HashMap<>(frameDeltas) : Map.of();
         }
 
-        public MoveComponents(Map<String, double[]> nodeDeltas) {
-            this(nodeDeltas, Map.of(), Map.of());
-        }
+        public MoveComponents(Map<String, double[]> nodeDeltas) { this(nodeDeltas, Map.of(), Map.of()); }
 
         @Override
         public void apply(CoreModelGraph graph, boolean redo) {
@@ -633,9 +587,7 @@ public final class CoreHistoryCommands {
         }
 
         @Override
-        public String getDescription() {
-            return "Move " + (nodeDeltas.size() + noteDeltas.size() + frameDeltas.size()) + " components";
-        }
+        public String getDescription() { return "Move " + (nodeDeltas.size() + noteDeltas.size() + frameDeltas.size()) + " components"; }
     }
 
     public record ResizeFrame(String frameId, double oldX, double oldY, double oldW, double oldH, double newX, double newY, double newW, double newH,
@@ -739,9 +691,7 @@ public final class CoreHistoryCommands {
         }
 
         @Override
-        public String getDescription() {
-            return "Switch machine icon to " + (after.icon() != null ? after.icon().getPath() : "none");
-        }
+        public String getDescription() { return "Switch machine icon to " + (after.icon() != null ? after.icon().getPath() : "none"); }
     }
 
     /** Changes every machine, junction and module pin of an ore line at once, as a single undo step. */
@@ -804,9 +754,7 @@ public final class CoreHistoryCommands {
 
         @Override public String getDescription() { return "Swap ore"; }
 
-        private static CoreModelRecipe.Stack copyOf(CoreModelRecipe.Stack stack) {
-            return stack != null ? stack.copy() : null;
-        }
+        private static CoreModelRecipe.Stack copyOf(CoreModelRecipe.Stack stack) { return stack != null ? stack.copy() : null; }
     }
 
     /** Switches a node to another recipe in place, keeping the wires whose ingredient still fits. */

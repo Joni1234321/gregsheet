@@ -56,9 +56,7 @@ public final class CompatGregtechHardware {
             public static final CoilStats DEFAULT = new CoilStats(1800, 100, 100, 75, 100, 16);
         }
 
-        public static boolean isHeatingCoil(ResourceLocation id) {
-            return id != null && getCoilStats(id.toString()) != null;
-        }
+        public static boolean isHeatingCoil(ResourceLocation id) { return id != null && getCoilStats(id.toString()) != null; }
 
         private static CoilStats getCoilStats(Block block) {
             CoilStats stats = extractStatsFromBlockObject(block);
@@ -303,9 +301,7 @@ public final class CompatGregtechHardware {
         public record CoilMachineSpec(CoilMachineKind kind, CustomCoilMultiplier customMultiplier) {
             public static final CoilMachineSpec GENERIC = new CoilMachineSpec(CoilMachineKind.GENERIC, CustomCoilMultiplier.DEFAULT);
 
-            static CoilMachineSpec of(CoilMachineKind kind) {
-                return new CoilMachineSpec(kind, CustomCoilMultiplier.DEFAULT);
-            }
+            static CoilMachineSpec of(CoilMachineKind kind) { return new CoilMachineSpec(kind, CustomCoilMultiplier.DEFAULT); }
         }
 
         private static final Class<?> CONFIG_HOLDER_CLS = Reflect.cls("com.gregtechceu.gtceu.config.ConfigHolder");
@@ -338,9 +334,7 @@ public final class CompatGregtechHardware {
             return SPEC_CACHE.computeIfAbsent(machineId, CoilModifiers::inspectMachineDefinition);
         }
 
-        public static void clearCache() {
-            SPEC_CACHE.clear();
-        }
+        public static void clearCache() { SPEC_CACHE.clear(); }
 
         private static CoilMachineSpec inspectMachineDefinition(ResourceLocation machineId) {
             try {
@@ -553,9 +547,7 @@ public final class CompatGregtechHardware {
 
         private static final String SYNTHETIC_PREFIX = "gtceu:reflector_tier_";
 
-        private static Integer positiveInt(Object value) {
-            return value instanceof Number num && num.intValue() > 0 ? num.intValue() : null;
-        }
+        private static Integer positiveInt(Object value) { return value instanceof Number num && num.intValue() > 0 ? num.intValue() : null; }
 
         private static int getReflectorTier(ItemStack stack) {
             CompoundTag tag = stack.getTag();
@@ -639,9 +631,7 @@ public final class CompatGregtechHardware {
             return addon;
         }
 
-        private static int tierOf(CoreCatalogAddon a) {
-            return a instanceof CompatGregtechAddons.Reflector r ? r.reflectorTier : 0;
-        }
+        private static int tierOf(CoreCatalogAddon a) { return a instanceof CompatGregtechAddons.Reflector r ? r.reflectorTier : 0; }
 
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
         private static List<CoreCatalogAddon> getAllReflectors() {
@@ -703,9 +693,7 @@ public final class CompatGregtechHardware {
 
         private static final Class<?> BASE_HATCH_CLS = Reflect.cls("com.gregtechceu.gtceu.common.machine.multiblock.part.ParallelHatchPartMachine");
 
-        public record ParallelStats(int maxParallel, boolean isAbsolute) {
-            public static final ParallelStats DEFAULT = new ParallelStats(4, false);
-        }
+        public record ParallelStats(int maxParallel, boolean isAbsolute) { public static final ParallelStats DEFAULT = new ParallelStats(4, false); }
 
         private static ParallelStats getParallelStats(ItemStack stack) {
             if (stack.isEmpty()) return null;

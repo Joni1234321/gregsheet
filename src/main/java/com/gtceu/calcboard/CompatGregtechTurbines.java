@@ -29,9 +29,7 @@ public final class CompatGregtechTurbines {
         return node.getAddons().stream().filter(a -> a.category == CoreCatalogAddon.Category.ROTOR).findFirst().orElse(null);
     }
 
-    private static boolean isNamedRotor(String rotorName) {
-        return !rotorName.isEmpty() && !rotorName.startsWith("Standard");
-    }
+    private static boolean isNamedRotor(String rotorName) { return !rotorName.isEmpty() && !rotorName.startsWith("Standard"); }
 
     /** A GregTech turbine, single block or multiblock. */
     public static boolean isTurbine(CoreModelNode node) {
@@ -73,14 +71,10 @@ public final class CompatGregtechTurbines {
         return rotor(node) != null || isNamedRotor(node.getRotorName()) || (rPow > 0 && rPow != 100);
     }
 
-    public static CoreModelTypes.Voltage getTurbineBaseTier(CoreModelNode node) {
-        return CoreCatalogMultiblocks.getTurbineBaseTier(node);
-    }
+    public static CoreModelTypes.Voltage getTurbineBaseTier(CoreModelNode node) { return CoreCatalogMultiblocks.getTurbineBaseTier(node); }
 
     /** Rotor holders start at HV, or at the turbine's own tier when that is higher. */
-    private static CoreModelTypes.Voltage holderMin(CoreModelTypes.Voltage baseTier) {
-        return baseTier.ordinal() >= HV.ordinal() ? baseTier : HV;
-    }
+    private static CoreModelTypes.Voltage holderMin(CoreModelTypes.Voltage baseTier) { return baseTier.ordinal() >= HV.ordinal() ? baseTier : HV; }
 
     private static CoreModelTypes.Voltage atLeast(CoreModelTypes.Voltage tier, CoreModelTypes.Voltage min) {
         return tier == null || tier.ordinal() < min.ordinal() ? min : tier;
@@ -205,9 +199,7 @@ public final class CompatGregtechTurbines {
     }
 
     /** Dynamo hatch capacity: voltage times amps. */
-    public static double getDynamoMaxCapacity(CoreModelNode node) {
-        return (double) getDynamoTier(node).voltage * getDynamoAmperage(node);
-    }
+    public static double getDynamoMaxCapacity(CoreModelNode node) { return (double) getDynamoTier(node).voltage * getDynamoAmperage(node); }
 
     /** Generator ceiling: the smaller of rotor holder and dynamo capacity. */
     public static double getGeneratorMaxEUt(CoreModelNode node) {
@@ -495,9 +487,7 @@ public final class CompatGregtechTurbines {
 
         private final Set<ResourceLocation> matchingIcons;
 
-        Plasma(Set<ResourceLocation> matchingIcons) {
-            this.matchingIcons = matchingIcons;
-        }
+        Plasma(Set<ResourceLocation> matchingIcons) { this.matchingIcons = matchingIcons; }
 
         public static Plasma getModel(CoreModelNode node) {
             ResourceLocation icon = node.getMachineIcon();

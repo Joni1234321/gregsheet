@@ -13,14 +13,10 @@ public class ViewerEmiMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        return ItemStack.EMPTY;
-    }
+    public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
 
     @Override
-    public boolean stillValid(Player player) {
-        return true;
-    }
+    public boolean stillValid(Player player) { return true; }
 
     public static final class Types {
         public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, CalcBoard.MOD_ID);

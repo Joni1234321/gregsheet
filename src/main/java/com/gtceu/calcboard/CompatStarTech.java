@@ -43,14 +43,10 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public String getModId() {
-        return "start_core";
-    }
+    public String getModId() { return "start_core"; }
 
     @Override
-    public int getPriority() {
-        return 105;
-    }
+    public int getPriority() { return 105; }
 
     @Override
     public boolean isLoaded() {
@@ -62,9 +58,7 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public boolean handlesCategory(ResourceLocation categoryId) {
-        return Reflection.isStarTRecipeType(categoryId);
-    }
+    public boolean handlesCategory(ResourceLocation categoryId) { return Reflection.isStarTRecipeType(categoryId); }
 
     @Override
     public boolean handlesNode(CoreModelNode node) {
@@ -78,9 +72,7 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
-        Crawler.discoverAddons(collector);
-    }
+    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) { Crawler.discoverAddons(collector); }
 
     @Override
     public boolean isAddonCompatible(CoreModelNode node, CoreCatalogAddon addon) {
@@ -179,9 +171,7 @@ public class CompatStarTech extends CompatGregtech {
     // ---- plasma turbine boosters (Supreme and Nyinsane turbines) ----
 
     @Override
-    public boolean supportsBoosterControl(CoreModelNode node) {
-        return Turbines.supportsBoost(node);
-    }
+    public boolean supportsBoosterControl(CoreModelNode node) { return Turbines.supportsBoost(node); }
 
     @Override
     public Component getBoosterDisplayComponent(CoreModelNode node) {
@@ -195,14 +185,10 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public void cycleBooster(CoreModelNode node, int direction) {
-        Turbines.cycleTurbineBoost(node, direction);
-    }
+    public void cycleBooster(CoreModelNode node, int direction) { Turbines.cycleTurbineBoost(node, direction); }
 
     @Override
-    public void syncBoosterInputs(CoreModelNode node) {
-        Turbines.syncBoosterInputs(node);
-    }
+    public void syncBoosterInputs(CoreModelNode node) { Turbines.syncBoosterInputs(node); }
 
     @Override
     public void buildBoosterTooltip(CoreModelNode node, List<Component> tt) {
@@ -239,19 +225,13 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public boolean isThreadingAvailable(CoreModelNode node) {
-        return Threading.isThreadingAvailable(node);
-    }
+    public boolean isThreadingAvailable(CoreModelNode node) { return Threading.isThreadingAvailable(node); }
 
     @Override
-    public boolean hasThreading(CoreModelNode node) {
-        return Threading.hasThreading(node);
-    }
+    public boolean hasThreading(CoreModelNode node) { return Threading.hasThreading(node); }
 
     @Override
-    public void setThreadingActive(CoreModelNode node, boolean active) {
-        Threading.setThreadingActive(node, active);
-    }
+    public void setThreadingActive(CoreModelNode node, boolean active) { Threading.setThreadingActive(node, active); }
 
     private static boolean isBoosterInput(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput) {
         return isInput && Turbines.isBoosterFluid(stack) && Turbines.supportsBoost(node);
@@ -272,9 +252,7 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public boolean canUseCoils(CoreModelNode node) {
-        return !HellForge.isHellForge(node) && super.canUseCoils(node);
-    }
+    public boolean canUseCoils(CoreModelNode node) { return !HellForge.isHellForge(node) && super.canUseCoils(node); }
 
     @Override
     public boolean isCoilMultiblock(ResourceLocation machineId) {
@@ -366,29 +344,19 @@ public class CompatStarTech extends CompatGregtech {
 
         private Bacteria() {}
 
-        private static int get(CoreModelNode node, CoreModelProps.Key<Integer> key) {
-            return Math.max(1, Math.min(5, node.properties.get(key)));
-        }
+        private static int get(CoreModelNode node, CoreModelProps.Key<Integer> key) { return Math.max(1, Math.min(5, node.properties.get(key))); }
 
         private static void set(CoreModelNode node, CoreModelProps.Key<Integer> key, int value) {
             node.properties.set(key, Math.max(1, Math.min(5, value)));
         }
 
-        public static int getProduction(CoreModelNode node) {
-            return get(node, BACTERIA_PRODUCTION);
-        }
+        public static int getProduction(CoreModelNode node) { return get(node, BACTERIA_PRODUCTION); }
 
-        public static void setProduction(CoreModelNode node, int production) {
-            set(node, BACTERIA_PRODUCTION, production);
-        }
+        public static void setProduction(CoreModelNode node, int production) { set(node, BACTERIA_PRODUCTION, production); }
 
-        public static int getMetabolism(CoreModelNode node) {
-            return get(node, BACTERIA_METABOLISM);
-        }
+        public static int getMetabolism(CoreModelNode node) { return get(node, BACTERIA_METABOLISM); }
 
-        public static void setMetabolism(CoreModelNode node, int metabolism) {
-            set(node, BACTERIA_METABOLISM, metabolism);
-        }
+        public static void setMetabolism(CoreModelNode node, int metabolism) { set(node, BACTERIA_METABOLISM, metabolism); }
     }
 
     /**
@@ -443,9 +411,7 @@ public class CompatStarTech extends CompatGregtech {
 
         private HellForge() {}
 
-        public static boolean isHellForgeMachine(ResourceLocation machineId) {
-            return machineId != null && HELLFORGE_MACHINES.contains(machineId);
-        }
+        public static boolean isHellForgeMachine(ResourceLocation machineId) { return machineId != null && HELLFORGE_MACHINES.contains(machineId); }
 
         public static boolean isHellForge(CoreModelNode node) {
             ResourceLocation category = node.getRecipeCategoryId();
@@ -463,9 +429,7 @@ public class CompatStarTech extends CompatGregtech {
             return ALL_FLUIDS.stream().filter(f -> f.maxTempMK >= requiredTempMK).findFirst().orElse(HeatingFluid.HELLFIRE_ESSENCE);
         }
 
-        public static HeatingFluid getSelectedFluid(CoreModelNode node) {
-            return getFluidForTemperature(getOperatingTemperature(node));
-        }
+        public static HeatingFluid getSelectedFluid(CoreModelNode node) { return getFluidForTemperature(getOperatingTemperature(node)); }
 
         private static int normalizeTemperature(int tempMK) {
             return tempMK <= 0 ? HeatingFluid.FLAMEWAKE_SOLVENT.maxTempMK : getFluidForTemperature(tempMK).maxTempMK;
@@ -607,9 +571,7 @@ public class CompatStarTech extends CompatGregtech {
             return cls == null ? List.of() : Stream.of(cls.getFields()).filter(f -> Modifier.isStatic(f.getModifiers())).map(Field::getName).toList();
         }
 
-        private static boolean isStarTNamespace(String namespace) {
-            return START_NAMESPACES.contains(namespace.toLowerCase(Locale.ROOT));
-        }
+        private static boolean isStarTNamespace(String namespace) { return START_NAMESPACES.contains(namespace.toLowerCase(Locale.ROOT)); }
 
         static boolean isStarTRecipeType(ResourceLocation categoryId) {
             return categoryId != null && (isStarTNamespace(categoryId.getNamespace()) || START_RECIPE_TYPE_IDS.contains(categoryId));
@@ -666,26 +628,18 @@ public class CompatStarTech extends CompatGregtech {
         private static final ResourceLocation BEC_OG = ResourceLocation.tryParse("gtceu:bec_og");
         private static final Set<ResourceLocation> STAR_T_BOOSTER_FLUIDS = Set.of(TUNGSTEN_DISULFIDE, SUPERSTATE_HELIUM_3, BEC_OG);
 
-        private static boolean isSptIcon(ResourceLocation icon) {
-            return icon != null && SPT_ICONS.contains(icon);
-        }
+        private static boolean isSptIcon(ResourceLocation icon) { return icon != null && SPT_ICONS.contains(icon); }
 
-        private static boolean isNptIcon(ResourceLocation icon) {
-            return icon != null && NPT_ICONS.contains(icon);
-        }
+        private static boolean isNptIcon(ResourceLocation icon) { return icon != null && NPT_ICONS.contains(icon); }
 
-        static boolean isPlasmaTurbineIcon(ResourceLocation icon) {
-            return isSptIcon(icon) || isNptIcon(icon);
-        }
+        static boolean isPlasmaTurbineIcon(ResourceLocation icon) { return isSptIcon(icon) || isNptIcon(icon); }
 
         static boolean isStarTTurbine(CoreModelNode node) {
             Plasma model = Plasma.getModel(node);
             return model == Plasma.SPT || model == Plasma.NPT;
         }
 
-        static boolean supportsBoost(CoreModelNode node) {
-            return node.isTurbine() && Plasma.isPlasmaTurbine(node) && isStarTTurbine(node);
-        }
+        static boolean supportsBoost(CoreModelNode node) { return node.isTurbine() && Plasma.isPlasmaTurbine(node) && isStarTTurbine(node); }
 
         static int boostLevel(CoreModelNode node) {
             boolean lub = node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST);
@@ -707,9 +661,7 @@ public class CompatStarTech extends CompatGregtech {
             syncBoosterInputs(node);
         }
 
-        static boolean isBoosterFluid(CoreModelRecipe.Stack in) {
-            return in.isFluid() && in.id != null && STAR_T_BOOSTER_FLUIDS.contains(in.id);
-        }
+        static boolean isBoosterFluid(CoreModelRecipe.Stack in) { return in.isFluid() && in.id != null && STAR_T_BOOSTER_FLUIDS.contains(in.id); }
 
         /** mB per second: tungsten disulfide from level 1, the active fluid only at level 2. */
         static double getBoosterRatePerSec(CoreModelNode node, ResourceLocation fluidId) {
@@ -721,9 +673,7 @@ public class CompatStarTech extends CompatGregtech {
             return 0.0;
         }
 
-        static void removeBoosterInputs(CoreModelNode node) {
-            node.inputs.removeIf(Turbines::isBoosterFluid);
-        }
+        static void removeBoosterInputs(CoreModelNode node) { node.inputs.removeIf(Turbines::isBoosterFluid); }
 
         /** Replaces the booster fluid inputs with the ones the current level uses, per recipe run. */
         static void syncBoosterInputs(CoreModelNode node) {
@@ -742,17 +692,11 @@ public class CompatStarTech extends CompatGregtech {
             }
         }
 
-        private static boolean isSptTraitId(String id) {
-            return id.startsWith("start_core:spt_") || id.startsWith("gtceu:spt_");
-        }
+        private static boolean isSptTraitId(String id) { return id.startsWith("start_core:spt_") || id.startsWith("gtceu:spt_"); }
 
-        private static boolean isNptTraitId(String id) {
-            return id.startsWith("start_core:npt_") || id.startsWith("gtceu:npt_");
-        }
+        private static boolean isNptTraitId(String id) { return id.startsWith("start_core:npt_") || id.startsWith("gtceu:npt_"); }
 
-        public static boolean isStarTTrait(CoreCatalogAddon addon) {
-            return isSptTraitId(addon.id) || isNptTraitId(addon.id);
-        }
+        public static boolean isStarTTrait(CoreCatalogAddon addon) { return isSptTraitId(addon.id) || isNptTraitId(addon.id); }
 
         /** SPT traits fit only Supreme turbines, NPT traits only Nyinsane ones. */
         public static boolean isCompatibleStarTTrait(CoreModelNode node, CoreCatalogAddon addon) {
@@ -778,13 +722,9 @@ public class CompatStarTech extends CompatGregtech {
             return cfg;
         }
 
-        public static void setThreadingConfig(CoreModelNode node, ThreadingConfig cfg) {
-            node.properties.set(Properties.THREADING_CONFIG, cfg);
-        }
+        public static void setThreadingConfig(CoreModelNode node, ThreadingConfig cfg) { node.properties.set(Properties.THREADING_CONFIG, cfg); }
 
-        public static boolean isThreadingAvailable(CoreModelNode node) {
-            return CoreCatalogMultiblocks.getMaxHelixCount(node) > 0;
-        }
+        public static boolean isThreadingAvailable(CoreModelNode node) { return CoreCatalogMultiblocks.getMaxHelixCount(node) > 0; }
 
         public static boolean hasThreading(CoreModelNode node) {
             if (CoreCatalogMultiblocks.isThreadingMultiblock(node.getMachineIcon())) return true;
@@ -823,17 +763,11 @@ public class CompatStarTech extends CompatGregtech {
         public int assignedThreading = 0;
         private boolean active = false;
 
-        public void setMaxHelixCapacity(int maxHelixCapacity) {
-            this.maxHelixCapacity = Math.max(0, maxHelixCapacity);
-        }
+        public void setMaxHelixCapacity(int maxHelixCapacity) { this.maxHelixCapacity = Math.max(0, maxHelixCapacity); }
 
-        public int getTotalHelixCount() {
-            return helixCounts.values().stream().mapToInt(Integer::intValue).sum();
-        }
+        public int getTotalHelixCount() { return helixCounts.values().stream().mapToInt(Integer::intValue).sum(); }
 
-        public int getHelixCount(CoreModelTypes.ThreadingHelix helix) {
-            return helixCounts.getOrDefault(helix, 0);
-        }
+        public int getHelixCount(CoreModelTypes.ThreadingHelix helix) { return helixCounts.getOrDefault(helix, 0); }
 
         public void setHelixCount(CoreModelTypes.ThreadingHelix helix, int count) {
             if (count <= 0) helixCounts.remove(helix);
@@ -876,33 +810,19 @@ public class CompatStarTech extends CompatGregtech {
             return helixCounts.entrySet().stream().mapToInt(e -> stat.applyAsInt(e.getKey()) * e.getValue()).sum();
         }
 
-        public int getBaseGeneral() {
-            return sum(t -> t.general);
-        }
+        public int getBaseGeneral() { return sum(t -> t.general); }
 
-        public int getBaseSpeed() {
-            return sum(t -> t.speed);
-        }
+        public int getBaseSpeed() { return sum(t -> t.speed); }
 
-        public int getBaseEfficiency() {
-            return sum(t -> t.efficiency);
-        }
+        public int getBaseEfficiency() { return sum(t -> t.efficiency); }
 
-        public int getBaseParallels() {
-            return sum(t -> t.parallels);
-        }
+        public int getBaseParallels() { return sum(t -> t.parallels); }
 
-        public int getBaseThreading() {
-            return sum(t -> t.threading);
-        }
+        public int getBaseThreading() { return sum(t -> t.threading); }
 
-        private int getTotalAssignedGeneral() {
-            return assignedSpeed + assignedEfficiency + assignedParallels + assignedThreading;
-        }
+        private int getTotalAssignedGeneral() { return assignedSpeed + assignedEfficiency + assignedParallels + assignedThreading; }
 
-        public int getRemainingGeneral() {
-            return Math.max(0, getBaseGeneral() - getTotalAssignedGeneral());
-        }
+        public int getRemainingGeneral() { return Math.max(0, getBaseGeneral() - getTotalAssignedGeneral()); }
 
         /** Takes back over-assigned general points: threads first, then parallels, efficiency, speed. */
         private void clampAssignments() {
@@ -933,25 +853,15 @@ public class CompatStarTech extends CompatGregtech {
             return totalEfficiency <= 0 ? 1.0 : 30.0 / (30.0 + totalEfficiency);
         }
 
-        public int getEffectiveParallels() {
-            return 1 + (getBaseParallels() + assignedParallels) / 20;
-        }
+        public int getEffectiveParallels() { return 1 + (getBaseParallels() + assignedParallels) / 20; }
 
-        public int getEffectiveThreads() {
-            return 1 + (getBaseThreading() + assignedThreading) / 5;
-        }
+        public int getEffectiveThreads() { return 1 + (getBaseThreading() + assignedThreading) / 5; }
 
-        public double getFinalDurationMultiplier() {
-            return calculateDurationMultiplier() * Math.sqrt(getEffectiveParallels());
-        }
+        public double getFinalDurationMultiplier() { return calculateDurationMultiplier() * Math.sqrt(getEffectiveParallels()); }
 
-        public boolean isActive() {
-            return active || !helixCounts.isEmpty() || getTotalAssignedGeneral() > 0;
-        }
+        public boolean isActive() { return active || !helixCounts.isEmpty() || getTotalAssignedGeneral() > 0; }
 
-        public void setActive(boolean active) {
-            this.active = active;
-        }
+        public void setActive(boolean active) { this.active = active; }
 
         public void reset() {
             helixCounts.clear();

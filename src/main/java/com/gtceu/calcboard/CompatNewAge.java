@@ -33,24 +33,16 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     @Override
-    public String getModId() {
-        return MOD_ID;
-    }
+    public String getModId() { return MOD_ID; }
 
     @Override
-    public int getPriority() {
-        return 105;
-    }
+    public int getPriority() { return 105; }
 
     @Override
-    public boolean isLoaded() {
-        return Compat.anyModLoaded(true, MOD_ID);
-    }
+    public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID); }
 
     @Override
-    public boolean handlesCategory(ResourceLocation categoryId) {
-        return categoryId != null && categoryId.getNamespace().equals(MOD_ID);
-    }
+    public boolean handlesCategory(ResourceLocation categoryId) { return categoryId != null && categoryId.getNamespace().equals(MOD_ID); }
 
     @Override
     public boolean handlesNode(CoreModelNode node) {
@@ -71,18 +63,12 @@ public class CompatNewAge implements CoreMods.Adapter {
         return supportsAddons(node) ? List.of(CoreCatalogAddon.Category.MAGNET, CoreCatalogAddon.Category.CUSTOM) : List.of();
     }
 
-    private static boolean isMagnetCategory(CoreCatalogAddon addon) {
-        return addon.category.equals(CoreCatalogAddon.Category.MAGNET);
-    }
+    private static boolean isMagnetCategory(CoreCatalogAddon addon) { return addon.category.equals(CoreCatalogAddon.Category.MAGNET); }
 
     /** A magnet by category, or any addon that has a magnetic force. */
-    static boolean isMagnet(CoreCatalogAddon addon) {
-        return isMagnetCategory(addon) || addon.magneticForce > 0;
-    }
+    static boolean isMagnet(CoreCatalogAddon addon) { return isMagnetCategory(addon) || addon.magneticForce > 0; }
 
-    private static long magnetCount(CoreModelNode node) {
-        return node.getAddons().stream().filter(CompatNewAge::isMagnetCategory).count();
-    }
+    private static long magnetCount(CoreModelNode node) { return node.getAddons().stream().filter(CompatNewAge::isMagnetCategory).count(); }
 
     private static int countOf(CoreModelNode node, CoreCatalogAddon addon) {
         return (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count();
@@ -95,9 +81,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     @Override
-    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
-        Crawler.discoverMagnets(collector);
-    }
+    public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) { Crawler.discoverMagnets(collector); }
 
     @Override
     public CoreCatalogAddon tailorAddon(CoreCatalogAddon addon, CoreModelNode node) {
@@ -311,9 +295,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     @Override
-    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
-        Recipes.collectNativeCatalogRecipes(collector);
-    }
+    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) { Recipes.collectNativeCatalogRecipes(collector); }
 
     /** Finds New Age magnets by item tag, block tag, or the IMagneticBlock interface, and reads their strength. */
     public static class Crawler {

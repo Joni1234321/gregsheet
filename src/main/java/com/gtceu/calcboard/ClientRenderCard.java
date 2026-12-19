@@ -549,9 +549,7 @@ public class ClientRenderCard {
         private final Map<Integer, PortView> inputs = new java.util.HashMap<>();
         private final Map<Integer, PortView> outputs = new java.util.HashMap<>();
 
-        public void markDirty() {
-            this.dirty = true;
-        }
+        public void markDirty() { this.dirty = true; }
 
         void update(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node) {
             if (!dirty) return;

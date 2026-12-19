@@ -17,14 +17,10 @@ public class ClientSearchPreview {
 
     /** One ingredient slot of the simple card, with the amount text drawn next to it. */
     private record Slot(CoreModelRecipe.Stack stack, int x, int y, String text, int textX, int textW, int color) {
-        boolean hovered(int mouseX, int mouseY) {
-            return mouseX >= x && mouseX <= x + 16 && mouseY >= y && mouseY <= y + 16;
-        }
+        boolean hovered(int mouseX, int mouseY) { return mouseX >= x && mouseX <= x + 16 && mouseY >= y && mouseY <= y + 16; }
     }
 
-    private static boolean isEmi(Object recipe) {
-        return CoreUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(recipe);
-    }
+    private static boolean isEmi(Object recipe) { return CoreUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(recipe); }
 
     /** The recipe as a board machine, for recipes that are not EMI ones. */
     private static CoreModelNode nodeOf(Object recipe) {
@@ -128,9 +124,7 @@ public class ClientSearchPreview {
         return title(catName, name);
     }
 
-    private static String title(String catName, String name) {
-        return (catName.isEmpty() ? "" : "[" + catName + "] ") + name;
-    }
+    private static String title(String catName, String name) { return (catName.isEmpty() ? "" : "[" + catName + "] ") + name; }
 
     /**
      * Pushes the pose, then draws the card background and a title bar with the recipe type muted before the name.
@@ -269,9 +263,7 @@ public class ClientSearchPreview {
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, lines, mouseX, mouseY, screenW, screenH);
     }
 
-    private static Component muted(String text) {
-        return Component.literal(text).withStyle(s -> s.withColor(Theme.MUTED));
-    }
+    private static Component muted(String text) { return Component.literal(text).withStyle(s -> s.withColor(Theme.MUTED)); }
 
     /** Only loaded when EMI is present. */
     private static class EmiPreviewRendererImpl {
@@ -281,14 +273,10 @@ public class ClientSearchPreview {
         private static final Map<Object, ViewerEmi.PreviewWidget> WIDGET_CACHE =
                 new LinkedHashMap<>(MAX_CACHE_SIZE, 0.75f, true) {
                     @Override
-                    protected boolean removeEldestEntry(Map.Entry<Object, ViewerEmi.PreviewWidget> eldest) {
-                        return size() > MAX_CACHE_SIZE;
-                    }
+                    protected boolean removeEldestEntry(Map.Entry<Object, ViewerEmi.PreviewWidget> eldest) { return size() > MAX_CACHE_SIZE; }
                 };
 
-        private static boolean isEmiRecipe(Object recipe) {
-            return recipe instanceof dev.emi.emi.api.recipe.EmiRecipe;
-        }
+        private static boolean isEmiRecipe(Object recipe) { return recipe instanceof dev.emi.emi.api.recipe.EmiRecipe; }
 
         private static int[] getEmiRecipeDimensions(Object recipe) {
             if (!(recipe instanceof dev.emi.emi.api.recipe.EmiRecipe er)) return null;

@@ -45,9 +45,7 @@ public class ClientDialog {
     public ClientDialogTools.BatchRun batchRunDialog;
     private ClientDialogEdit.SwapOre swapOreDialog;
 
-    public ClientDialog(ClientGuiScreen screen) {
-        this.screen = screen;
-    }
+    public ClientDialog(ClientGuiScreen screen) { this.screen = screen; }
 
     public void init() {
         if (quickPageSwitcherDialog == null) quickPageSwitcherDialog = new ClientDialogPages.QuickSwitcher(screen);
@@ -83,9 +81,7 @@ public class ClientDialog {
         }
     }
 
-    private void trackModal(Modal modal) {
-        if (modal != null && !allModals.contains(modal)) allModals.add(modal);
-    }
+    private void trackModal(Modal modal) { if (modal != null && !allModals.contains(modal)) allModals.add(modal); }
 
     /** Opens a dialog created in init(); does nothing if init() has not run yet. */
     private <T extends Modal> void show(T modal, Consumer<T> opener) {
@@ -110,9 +106,7 @@ public class ClientDialog {
         active.push(modal);
     }
 
-    private void prune() {
-        active.removeIf(modal -> !modal.isVisible());
-    }
+    private void prune() { active.removeIf(modal -> !modal.isVisible()); }
 
     /** Adds dialogs that opened themselves, and returns the top one. */
     private Modal syncActiveModals() {
@@ -123,13 +117,9 @@ public class ClientDialog {
         return active.peekFirst();
     }
 
-    public void markDirty() {
-        if (allPagesDialog != null) allPagesDialog.markDirty();
-    }
+    public void markDirty() { if (allPagesDialog != null) allPagesDialog.markDirty(); }
 
-    public boolean isAnyModalOpen() {
-        return syncActiveModals() != null;
-    }
+    public boolean isAnyModalOpen() { return syncActiveModals() != null; }
 
     public GuiEventListener getActiveFocusedWidget() {
         Modal top = syncActiveModals();
@@ -210,25 +200,15 @@ public class ClientDialog {
         if (searchDialog != null) searchDialog.destroy();
     }
 
-    public void openSettingsDialog() {
-        openSettingsDialog(null);
-    }
+    public void openSettingsDialog() { openSettingsDialog(null); }
 
-    public void openSettingsDialog(ClientDialogTools.Settings.SettingsTab tab) {
-        show(settingsDialog, d -> d.openTab(tab));
-    }
+    public void openSettingsDialog(ClientDialogTools.Settings.SettingsTab tab) { show(settingsDialog, d -> d.openTab(tab)); }
 
-    public void openAllPages(ClientDialogAllPages.Tab tab) {
-        show(allPagesDialog, d -> d.open(tab));
-    }
+    public void openAllPages(ClientDialogAllPages.Tab tab) { show(allPagesDialog, d -> d.open(tab)); }
 
-    public void openBlueprints(ClientDialogBlueprints.Tab tab) {
-        show(blueprintsDialog, d -> d.open(tab));
-    }
+    public void openBlueprints(ClientDialogBlueprints.Tab tab) { show(blueprintsDialog, d -> d.open(tab)); }
 
-    public void openExportFolder(String folderPath) {
-        show(blueprintsDialog, d -> d.openExportFolder(folderPath));
-    }
+    public void openExportFolder(String folderPath) { show(blueprintsDialog, d -> d.openExportFolder(folderPath)); }
 
     /** Asks before doing something that can't be undone. */
     public void openConfirm(String title, String message, String button, Runnable action) {
@@ -243,17 +223,11 @@ public class ClientDialog {
                 () -> ClientDialogPages.delete(screen, pageIds));
     }
 
-    public void openJunctionSupplyDialog(CoreModelNode node) {
-        if (node != null) show(junctionSupplyDialog, d -> d.open(node));
-    }
+    public void openJunctionSupplyDialog(CoreModelNode node) { if (node != null) show(junctionSupplyDialog, d -> d.open(node)); }
 
-    public void openTutorialExitDialog(int targetPageIndex) {
-        show(tutorialExitDialog, d -> d.openForSwitch(targetPageIndex));
-    }
+    public void openTutorialExitDialog(int targetPageIndex) { show(tutorialExitDialog, d -> d.openForSwitch(targetPageIndex)); }
 
-    public void openTutorialExitDialogForNewPage() {
-        show(tutorialExitDialog, ClientTutorialUi.ExitConfirm::openForCreateNewPage);
-    }
+    public void openTutorialExitDialogForNewPage() { show(tutorialExitDialog, ClientTutorialUi.ExitConfirm::openForCreateNewPage); }
 
     public void openQuickPageSwitcher() {
         quickPageSwitcherDialog = show(quickPageSwitcherDialog, () -> new ClientDialogPages.QuickSwitcher(screen), ClientDialogPages.QuickSwitcher::open);
@@ -272,25 +246,17 @@ public class ClientDialog {
         autoConnectDialog = show(autoConnectDialog, () -> new ClientDialogTools.AutoConnect(screen), ClientDialogTools.AutoConnect::open);
     }
 
-    public void openRecipeSwitchDialog(CoreModelNode node) {
-        show(searchDialog, d -> d.openForSwitch(node));
-    }
+    public void openRecipeSwitchDialog(CoreModelNode node) { show(searchDialog, d -> d.openForSwitch(node)); }
 
-    public void openSwapOreDialog(CoreSolverOres.OreSlot slot) {
-        show(swapOreDialog, d -> d.open(slot));
-    }
+    public void openSwapOreDialog(CoreSolverOres.OreSlot slot) { show(swapOreDialog, d -> d.open(slot)); }
 
-    public void openRecipeSearchForSharedFrame(CoreModelBox frame) {
-        if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame));
-    }
+    public void openRecipeSearchForSharedFrame(CoreModelBox frame) { if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame)); }
 
     public void openRecipeSearchForSharedFrameWithWireContext(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
         if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame, sourceNode, sourcePortIdx, sourceIsInput, sourceStack, shiftAutoRatio));
     }
 
-    public void openMachineConfigDialog(CoreModelNode node) {
-        openMachineConfigDialog(node, null, null);
-    }
+    public void openMachineConfigDialog(CoreModelNode node) { openMachineConfigDialog(node, null, null); }
 
     public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory) {
         openMachineConfigDialog(node, initialCategory, null);
@@ -342,9 +308,7 @@ public class ClientDialog {
         targetOutputRateDialog = show(targetOutputRateDialog, () -> new ClientDialogEdit.TargetRate(screen), d -> d.open(node, outputIndex));
     }
 
-    public void openTutorialLauncher() {
-        show(tutorialLauncherDialog, ClientTutorialUi.Launcher::open);
-    }
+    public void openTutorialLauncher() { show(tutorialLauncherDialog, ClientTutorialUi.Launcher::open); }
 
     public void openPageSettingsDialog(CoreStoragePages.Page page) {
         if (page == null) return;
@@ -363,28 +327,20 @@ public class ClientDialog {
     private static final int OFF_SCREEN = -10_000;
 
     /** True if the point is inside the box, edges included. */
-    static boolean inside(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
-    }
+    static boolean inside(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
 
     static void clickSound(float pitch) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
     }
 
     /** The translated text of a full lang key. */
-    static String text(String key, Object... args) {
-        return Component.translatable(key, args).getString();
-    }
+    static String text(String key, Object... args) { return Component.translatable(key, args).getString(); }
 
     /** A tooltip line in a Theme colour. */
-    static Component line(String s, int color) {
-        return Component.literal(s).withStyle(style -> style.withColor(color & 0xFFFFFF));
-    }
+    static Component line(String s, int color) { return Component.literal(s).withStyle(style -> style.withColor(color & 0xFFFFFF)); }
 
     /** A tooltip line like "Amount: 12": a grey label and a coloured value. */
-    static Component line(String label, String value, int color) {
-        return line(label + ": ", Theme.MUTED).copy().append(line(value, color));
-    }
+    static Component line(String label, String value, int color) { return line(label + ": ", Theme.MUTED).copy().append(line(value, color)); }
 
     /**
      * Draws pop-up parts in the Theme colours and remembers what each one does when clicked.
@@ -429,14 +385,10 @@ public class ClientDialog {
         }
 
         /** Makes a box clickable without drawing it. A null action is ignored. Returns whether it is hovered. */
-        boolean hit(int x, int y, int w, int h, Runnable action) {
-            return hit(x, y, w, h, GLFW.GLFW_MOUSE_BUTTON_LEFT, action);
-        }
+        boolean hit(int x, int y, int w, int h, Runnable action) { return hit(x, y, w, h, GLFW.GLFW_MOUSE_BUTTON_LEFT, action); }
 
         /** The same for the right mouse button. */
-        boolean rightHit(int x, int y, int w, int h, Runnable action) {
-            return hit(x, y, w, h, GLFW.GLFW_MOUSE_BUTTON_RIGHT, action);
-        }
+        boolean rightHit(int x, int y, int w, int h, Runnable action) { return hit(x, y, w, h, GLFW.GLFW_MOUSE_BUTTON_RIGHT, action); }
 
         private boolean hit(int x, int y, int w, int h, int button, Runnable action) {
             if (action != null) {
@@ -447,9 +399,7 @@ public class ClientDialog {
         }
 
         /** Runs the topmost clickable under the mouse, as drawn last frame. */
-        boolean click(double mx, double my) {
-            return click(mx, my, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        }
+        boolean click(double mx, double my) { return click(mx, my, GLFW.GLFW_MOUSE_BUTTON_LEFT); }
 
         boolean click(double mx, double my, int button) {
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -538,14 +488,10 @@ public class ClientDialog {
         }
 
         /** The text, cut off with ".." when it is wider than that. */
-        String fit(String s, int w) {
-            return font.width(s) <= w ? s : font.plainSubstrByWidth(s, Math.max(0, w - font.width(".."))) + "..";
-        }
+        String fit(String s, int w) { return font.width(s) <= w ? s : font.plainSubstrByWidth(s, Math.max(0, w - font.width(".."))) + ".."; }
 
         /** The faint line at the bottom of a pop-up that says what a click and the keys do. */
-        void hint(String s, int x, int y, int w) {
-            text(fit(s, w), x, y, Theme.FAINT);
-        }
+        void hint(String s, int x, int y, int w) { text(fit(s, w), x, y, Theme.FAINT); }
 
         void box(int x, int y, int w, int h, int fill, int border) {
             g.fill(x, y, x + w, y + h, fill);
@@ -561,13 +507,9 @@ public class ClientDialog {
         }
 
         /** A plain panel, for the pop-up body or an inner section. */
-        void panel(int x, int y, int w, int h) {
-            box(x, y, w, h, Theme.PANEL, Theme.LINE);
-        }
+        void panel(int x, int y, int w, int h) { box(x, y, w, h, Theme.PANEL, Theme.LINE); }
 
-        boolean button(String label, int x, int y, int w, int h, Runnable action) {
-            return button(label, x, y, w, h, Style.NORMAL, action);
-        }
+        boolean button(String label, int x, int y, int w, int h, Runnable action) { return button(label, x, y, w, h, Style.NORMAL, action); }
 
         /** A null action draws the button switched off: faint and without hover. */
         boolean button(String label, int x, int y, int w, int h, Style style, Runnable action) {
@@ -620,13 +562,9 @@ public class ClientDialog {
         }
 
         /** Returns where the text ends, to write on from there. */
-        int text(String s, int x, int y, int color) {
-            return g.drawString(font, s, x, y, color, false);
-        }
+        int text(String s, int x, int y, int color) { return g.drawString(font, s, x, y, color, false); }
 
-        void textCenter(String s, int centerX, int y, int color) {
-            g.drawString(font, s, centerX - font.width(s) / 2, y, color, false);
-        }
+        void textCenter(String s, int centerX, int y, int color) { g.drawString(font, s, centerX - font.width(s) / 2, y, color, false); }
 
         /** Returns where the text starts. */
         int textRight(String s, int right, int y, int color) {
@@ -666,9 +604,7 @@ public class ClientDialog {
         void toTop() { offset = 0; }
 
         /** Scrolls just far enough to show that row. */
-        void show(int row) {
-            moveTo(Math.max((row + 1) * rowH - h, Math.min(offset, row * rowH)));
-        }
+        void show(int row) { moveTo(Math.max((row + 1) * rowH - h, Math.min(offset, row * rowH))); }
     }
 
     /**
@@ -724,9 +660,7 @@ public class ClientDialog {
         }
 
         /** The hint line along the bottom of the frame. Leave 16 free for it. */
-        protected void hint(Kit k, String s) {
-            k.hint(s, x() + 10, y() + h - 12, w - 20);
-        }
+        protected void hint(Kit k, String s) { k.hint(s, x() + 10, y() + h - 12, w - 20); }
 
         /** Opens a right-click menu at the mouse; the filler adds its rows. */
         protected void openMenu(Consumer<Menu> filler) {
@@ -738,9 +672,7 @@ public class ClientDialog {
         protected void enter() {}
 
         @Override
-        public GuiEventListener getFocusedWidget() {
-            return kit.focused();
-        }
+        public GuiEventListener getFocusedWidget() { return kit.focused(); }
 
         /** Clicks go to the menu or the parts drawn; any click inside the pop-up is swallowed. */
         @Override
@@ -760,9 +692,7 @@ public class ClientDialog {
         }
 
         @Override
-        public boolean mouseReleased(double mouseX, double mouseY, int button) {
-            return kit.release();
-        }
+        public boolean mouseReleased(double mouseX, double mouseY, int button) { return kit.release(); }
 
         @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -778,9 +708,7 @@ public class ClientDialog {
         }
 
         @Override
-        public boolean charTyped(char codePoint, int modifiers) {
-            return kit.focused() != null && kit.focused().charTyped(codePoint, modifiers);
-        }
+        public boolean charTyped(char codePoint, int modifiers) { return kit.focused() != null && kit.focused().charTyped(codePoint, modifiers); }
     }
 
     /** Asks before something that can't be undone. Enter does it; Esc or a click outside cancels. */
@@ -788,9 +716,7 @@ public class ClientDialog {
         private String title, message, button;
         private Runnable action;
 
-        Confirm(ClientGuiScreen parent) {
-            super(parent, 320, 115);
-        }
+        Confirm(ClientGuiScreen parent) { super(parent, 320, 115); }
 
         void open(String title, String message, String button, Runnable action) {
             this.title = title;
@@ -808,9 +734,7 @@ public class ClientDialog {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -862,9 +786,7 @@ public class ClientDialog {
             open = !items.isEmpty();
         }
 
-        private int height() {
-            return items.size() * ROW_H + 4;
-        }
+        private int height() { return items.size() * ROW_H + 4; }
 
         private int rowAt(double mouseX, double mouseY) {
             if (mouseX < x || mouseX > x + w || mouseY < y + 2) return -1;

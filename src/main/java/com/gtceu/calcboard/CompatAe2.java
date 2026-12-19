@@ -237,9 +237,7 @@ public final class CompatAe2 {
             return unitTicks > 0.0 ? unitTicks : Math.max(1.0, node.getBaseDurationTicks());
         }
 
-        private static int parallel(CoreModelNode node) {
-            return Math.max(1, (int) Math.round(node.getTotalParallel() * node.getMachineCount()));
-        }
+        private static int parallel(CoreModelNode node) { return Math.max(1, (int) Math.round(node.getTotalParallel() * node.getMachineCount())); }
     }
 
     /** Makes a board page for a pattern, with input and output slots, in the "ae2" folder, and links it. */
@@ -271,9 +269,7 @@ public final class CompatAe2 {
             return buildAndRegisterPage(PatternId.of(stack, level), List.of(), List.of(output));
         }
 
-        private static void addIfPresent(List<CoreModelRecipe.Stack> list, CoreModelRecipe.Stack stack) {
-            if (stack != null) list.add(stack);
-        }
+        private static void addIfPresent(List<CoreModelRecipe.Stack> list, CoreModelRecipe.Stack stack) { if (stack != null) list.add(stack); }
 
         /** What the pattern terminal is encoding right now. */
         record TerminalPattern(PatternId patternId, List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs) {}
@@ -376,9 +372,7 @@ public final class CompatAe2 {
             steps = Collections.unmodifiableList(steps);
         }
 
-        public boolean hasBottleneckPage() {
-            return !bottleneckPageId.isEmpty();
-        }
+        public boolean hasBottleneckPage() { return !bottleneckPageId.isEmpty(); }
     }
 
     /** One step of a crafting estimate: a linked page, or an unlinked pattern. */
@@ -468,9 +462,7 @@ public final class CompatAe2 {
             return new PatternId(computePatternSignature(pattern), name, icon, outputId);
         }
 
-        public static PatternId of(ItemStack patternStack) {
-            return of(patternStack, resolveClientLevel());
-        }
+        public static PatternId of(ItemStack patternStack) { return of(patternStack, resolveClientLevel()); }
 
         public static PatternId of(ItemStack patternStack, Level level) {
             if (patternStack == null || patternStack.isEmpty()) {
@@ -530,9 +522,7 @@ public final class CompatAe2 {
         }
 
         @Override
-        public ItemStack outputIcon() {
-            return outputIcon.copy();
-        }
+        public ItemStack outputIcon() { return outputIcon.copy(); }
 
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
@@ -550,19 +540,13 @@ public final class CompatAe2 {
         }
 
         @Override
-        public boolean equals(Object o) {
-            return this == o || (o instanceof PatternId other && key.equals(other.key));
-        }
+        public boolean equals(Object o) { return this == o || (o instanceof PatternId other && key.equals(other.key)); }
 
         @Override
-        public int hashCode() {
-            return Objects.hash(key);
-        }
+        public int hashCode() { return Objects.hash(key); }
 
         @Override
-        public String toString() {
-            return "PatternId[" + key + " (" + displayName + ")]";
-        }
+        public String toString() { return "PatternId[" + key + " (" + displayName + ")]"; }
     }
 
     /** The pattern-to-page links, one page per pattern, saved with the boards. Also reads what a page makes and uses. */
@@ -575,15 +559,11 @@ public final class CompatAe2 {
         private Patterns() {
             CoreStorage.getInstance().pageManager.addPageLifecycleListener(new CoreStorage.PageListener() {
                 @Override
-                public void onPageRemoved(CoreStoragePages.Page page, int index) {
-                    if (page != null) unbindPage(page.id);
-                }
+                public void onPageRemoved(CoreStoragePages.Page page, int index) { if (page != null) unbindPage(page.id); }
             });
             CoreStorage.getInstance().registerStorageExtension("ae2Bindings", new CoreStorage.Extension() {
                 @Override
-                public void onReset() {
-                    clear();
-                }
+                public void onReset() { clear(); }
 
                 @Override
                 public CompoundTag serialize() {
@@ -608,9 +588,7 @@ public final class CompatAe2 {
             });
         }
 
-        public static Patterns getInstance() {
-            return INSTANCE;
-        }
+        public static Patterns getInstance() { return INSTANCE; }
 
         /** Links the pattern to the page, dropping any older link of either. */
         public void bind(PatternId patternId, CoreStoragePages.Page page) {
@@ -668,9 +646,7 @@ public final class CompatAe2 {
             return patternKey == null ? Optional.empty() : Optional.ofNullable(bindingsByPatternKey.get(patternKey));
         }
 
-        public boolean isPageBound(String pageId) {
-            return pageId != null && !pageId.isEmpty() && pageIdToPatternKey.containsKey(pageId);
-        }
+        public boolean isPageBound(String pageId) { return pageId != null && !pageId.isEmpty() && pageIdToPatternKey.containsKey(pageId); }
 
         public void clear() {
             bindingsByPatternKey.clear();

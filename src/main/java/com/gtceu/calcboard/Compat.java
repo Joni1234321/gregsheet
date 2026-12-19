@@ -83,9 +83,7 @@ public final class Compat {
                     || path.endsWith("_dynamo") || path.equals("dynamo");
         }
 
-        public static boolean isKineticUnitOrGear(ResourceLocation id) {
-            return id != null && KINETIC_SEARCH_IDS.contains(id);
-        }
+        public static boolean isKineticUnitOrGear(ResourceLocation id) { return id != null && KINETIC_SEARCH_IDS.contains(id); }
     }
 
     /** Fallback adapter for vanilla Minecraft and mods without their own adapter. */
@@ -97,9 +95,7 @@ public final class Compat {
         );
 
         @Override
-        public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
-            return Set.of(CoreMods.EnergySimulation.class);
-        }
+        public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
 
         @Override public String getModId() { return "minecraft"; }
         @Override public int getPriority() { return 0; }
@@ -117,9 +113,7 @@ public final class Compat {
         }
 
         @Override
-        public int computeEffectiveParallel(CoreModelNode node) {
-            return node != null ? Math.max(1, node.getParallel()) : 1;
-        }
+        public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
 
         @Override
         public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
@@ -141,9 +135,7 @@ public final class Compat {
         private static final Set<String> FAN_ICON_PATHS = Set.of("encased_fan", "fan");
 
         @Override
-        public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
-            return Set.of(CoreMods.EnergySimulation.class);
-        }
+        public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
 
         public static boolean isFanProcessingRecipe(CoreModelNode node) {
             if (node == null) return false;
@@ -154,19 +146,13 @@ public final class Compat {
         }
 
         @Override
-        public CoreModelTypes.Energy getEnergyType(CoreModelNode node) {
-            return CoreModelTypes.Energy.KINETIC_SU;
-        }
+        public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.KINETIC_SU; }
 
         @Override
-        public double computeSingleMachinePower(CoreModelNode node) {
-            return node == null ? 0.0 : node.getOverclockResult().eut();
-        }
+        public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
 
         @Override
-        public int computeEffectiveParallel(CoreModelNode node) {
-            return node != null ? Math.max(1, node.getParallel()) : 1;
-        }
+        public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
 
         @Override
         public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {

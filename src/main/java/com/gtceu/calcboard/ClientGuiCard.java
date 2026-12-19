@@ -75,13 +75,9 @@ public class ClientGuiCard {
         targetBatchEditor.commit();
     }
 
-    public int calculateAutoHeight() {
-        return getLayoutBounds().autoHeight;
-    }
+    public int calculateAutoHeight() { return getLayoutBounds().autoHeight; }
 
-    public int getHeight() {
-        return getLayoutBounds().cardHeight;
-    }
+    public int getHeight() { return getLayoutBounds().cardHeight; }
 
     public float portX(boolean isInput, int index) {
         var port = getLayoutBounds().findPort(isInput, index);
@@ -192,9 +188,7 @@ public class ClientGuiCard {
         playClickSound(currentlyVoided ? 0.8F : 1.3F);
     }
 
-    public static boolean isVoidToggleModifier() {
-        return Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown();
-    }
+    public static boolean isVoidToggleModifier() { return Screen.hasControlDown() || Screen.hasAltDown() || Screen.hasShiftDown(); }
 
     public CoreModelRecipe.Stack getHoveredIngredient(double canvasMouseX, double canvasMouseY) {
         int inIdx = getHoveredInputPortIndex(canvasMouseX, canvasMouseY);
@@ -208,29 +202,19 @@ public class ClientGuiCard {
         return null;
     }
 
-    public double getInputRate(int index) {
-        return node.getInputSlotRate(index, true);
-    }
+    public double getInputRate(int index) { return node.getInputSlotRate(index, true); }
 
-    public double getOutputRate(int index) {
-        return node.getOutputSlotRate(index, true);
-    }
+    public double getOutputRate(int index) { return node.getOutputSlotRate(index, true); }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         ClientRenderCard.render(this, graphics, mouseX, mouseY, partialTicks);
     }
 
-    public boolean changeTier(int direction) {
-        return TierChange.changeTier(this, node, parent, direction);
-    }
+    public boolean changeTier(int direction) { return TierChange.changeTier(this, node, parent, direction); }
 
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        return Interaction.mouseScrolled(this, mouseX, mouseY, delta);
-    }
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) { return Interaction.mouseScrolled(this, mouseX, mouseY, delta); }
 
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return Interaction.mouseClicked(this, mouseX, mouseY, button);
-    }
+    public boolean mouseClicked(double mouseX, double mouseY, int button) { return Interaction.mouseClicked(this, mouseX, mouseY, button); }
 
     public boolean checkHeaderDoubleClick(double canvasMouseX, double canvasMouseY) {
         if (!getLayoutBounds().isHeaderHovered(canvasMouseX, canvasMouseY)) return false;

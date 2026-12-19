@@ -581,13 +581,9 @@ public final class ClientGuiWires {
         private long lastWireClickTime = 0;
         private CoreModelGraph.ConnectionEdge lastClickedEdge = null;
 
-        public boolean isDraggingWire() {
-            return wireStartNode != null;
-        }
+        public boolean isDraggingWire() { return wireStartNode != null; }
 
-        public void cancelWireDrag() {
-            startWire(null, -1, false);
-        }
+        public void cancelWireDrag() { startWire(null, -1, false); }
 
         public void startWire(ClientGuiCard widget, int portIdx, boolean isInput) {
             this.wireStartNode = widget;

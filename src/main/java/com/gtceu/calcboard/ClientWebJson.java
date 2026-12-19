@@ -335,7 +335,5 @@ public final class ClientWebJson {
         return a;
     }
 
-    private static double round3(double val) {
-        return Math.round(val * 1000.0) / 1000.0;
-    }
+    private static double round3(double val) { return Math.round(val * 1000.0) / 1000.0; }
 }

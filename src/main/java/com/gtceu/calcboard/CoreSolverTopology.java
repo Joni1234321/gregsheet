@@ -387,9 +387,7 @@ public final class CoreSolverTopology {
             return map;
         }
 
-        public int maxPortCount() {
-            return Math.max(inputs.size(), outputs.size());
-        }
+        public int maxPortCount() { return Math.max(inputs.size(), outputs.size()); }
 
         public int findInputIndexForOrigin(String nodeId, int portIndex) {
             if (inputOriginMap != null && nodeId != null) {

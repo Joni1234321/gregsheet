@@ -19,9 +19,7 @@ public class CompatCreateGui implements CompatGui.Handler {
     private static final int[] WINDMILL_SAIL_PRESETS = {8, 16, 32, 64, 128};
 
     @Override
-    public String getModId() {
-        return "create";
-    }
+    public String getModId() { return "create"; }
 
     private static String boilerLevelName(int level) {
         return level == 0 ? text("gui.gtcalcboard.create.boiler_passive") : text("gui.gtcalcboard.create.boiler_level", level);
@@ -37,9 +35,7 @@ public class CompatCreateGui implements CompatGui.Handler {
         };
     }
 
-    private static String stress(double su) {
-        return String.format(Locale.ROOT, "+%,.0f SU", su);
-    }
+    private static String stress(double su) { return String.format(Locale.ROOT, "+%,.0f SU", su); }
 
     @Override
     public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
@@ -145,9 +141,7 @@ public class CompatCreateGui implements CompatGui.Handler {
             return node.getAddons().stream().filter(a -> a instanceof CompatCreate.HeaterAddon h && h.isSuperheated() == superheated).count();
         }
 
-        private static CompatCreate adapter(CoreModelNode node) {
-            return (CompatCreate) CoreMods.getAdapterForNode(node);
-        }
+        private static CompatCreate adapter(CoreModelNode node) { return (CompatCreate) CoreMods.getAdapterForNode(node); }
 
         private static void installHeater(CoreModelNode node, boolean superheated) {
             CoreCatalogAddon heater = CompatCreate.newHeater(superheated);

@@ -34,24 +34,16 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     }
 
     @Override
-    public String getViewerId() {
-        return "emi";
-    }
+    public String getViewerId() { return "emi"; }
 
     @Override
-    public boolean isAvailable() {
-        return CoreUtil.ModCompat.isEmiLoaded();
-    }
+    public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
 
     @Override
-    public boolean isRecipeBakingComplete() {
-        return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete();
-    }
+    public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
 
     @Override
-    public void runWhenReady(Runnable callback) {
-        ViewerEmi.Lifecycle.runWhenEmiReady(callback);
-    }
+    public void runWhenReady(Runnable callback) { ViewerEmi.Lifecycle.runWhenEmiReady(callback); }
 
     private static List<EmiRecipe> bakedRecipes() {
         if (!ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()) return List.of();
@@ -99,14 +91,10 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     }
 
     @Override
-    public boolean displayRecipes(CoreModelRecipe.Stack ingredient) {
-        return display(ingredient, true);
-    }
+    public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return display(ingredient, true); }
 
     @Override
-    public boolean displayUses(CoreModelRecipe.Stack ingredient) {
-        return display(ingredient, false);
-    }
+    public boolean displayUses(CoreModelRecipe.Stack ingredient) { return display(ingredient, false); }
 
     private static boolean display(CoreModelRecipe.Stack ingredient, boolean recipes) {
         if (ingredient == null) return false;
@@ -209,9 +197,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     }
 
     @Override
-    public boolean isBoMGoalRegistrationSupported() {
-        return true;
-    }
+    public boolean isBoMGoalRegistrationSupported() { return true; }
 
     /** Sets the parts list as EMI's craft goal, resolving each part to its first known recipe. */
     @Override

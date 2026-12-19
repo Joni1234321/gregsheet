@@ -18,19 +18,13 @@ public class CompatSteam implements CoreMods.Adapter {
     }
 
     @Override
-    public String getModId() {
-        return "systeams";
-    }
+    public String getModId() { return "systeams"; }
 
     @Override
-    public int getPriority() {
-        return 110;
-    }
+    public int getPriority() { return 110; }
 
     @Override
-    public boolean isLoaded() {
-        return Compat.anyModLoaded(false, "systeams");
-    }
+    public boolean isLoaded() { return Compat.anyModLoaded(false, "systeams"); }
 
     @Override
     public boolean handlesCategory(ResourceLocation categoryId) {
@@ -52,9 +46,7 @@ public class CompatSteam implements CoreMods.Adapter {
     }
 
     @Override
-    public boolean supportsAddons(CoreModelNode node) {
-        return true;
-    }
+    public boolean supportsAddons(CoreModelNode node) { return true; }
 
     @Override
     public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
@@ -67,9 +59,7 @@ public class CompatSteam implements CoreMods.Adapter {
     }
 
     @Override
-    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
-        CompatThermal.Augments.onThermalAddonInstalled(node, addon);
-    }
+    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { CompatThermal.Augments.onThermalAddonInstalled(node, addon); }
 
     @Override
     public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
@@ -109,24 +99,16 @@ public class CompatSteam implements CoreMods.Adapter {
     }
 
     @Override
-    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
-        return "";
-    }
+    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) { return ""; }
 
     @Override
-    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
-        return CompatThermal.augmentBadge(addon);
-    }
+    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) { return CompatThermal.augmentBadge(addon); }
 
     @Override
-    public int computeEffectiveParallel(CoreModelNode node) {
-        return Math.max(1, node.getParallel());
-    }
+    public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
 
     @Override
-    public double computeSingleMachinePower(CoreModelNode node) {
-        return node == null ? 0.0 : node.getOverclockResult().eut();
-    }
+    public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
 
     private static boolean isDynamoMode(CoreModelNode node) {
         return node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE;

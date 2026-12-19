@@ -18,9 +18,7 @@ public class CoreCatalogCrawler {
 
     public static volatile CoreCatalog.LevelRecipes levelRecipeProvider = new CoreCatalog.LevelRecipes() {
         @Override
-        public boolean isRecipeBakingComplete() {
-            return true;
-        }
+        public boolean isRecipeBakingComplete() { return true; }
 
         @Override
         public void collectClientRecipes(Consumer<ItemStack> collector) {
@@ -32,9 +30,7 @@ public class CoreCatalogCrawler {
         }
 
         @Override
-        public String getSelectedLanguage() {
-            return "en_us";
-        }
+        public String getSelectedLanguage() { return "en_us"; }
     };
 
     private static final Set<String> ADDON_NAMESPACES = Set.of("gtceu", "start_core", "gtceu_start", "thermal", "thermal_expansion",
@@ -44,9 +40,7 @@ public class CoreCatalogCrawler {
     private static final Set<String> STACK_METHODS = Set.of("getContent", "getItems", "getMatchingStacks", "getInner", "getItemStack",
             "getOutputs", "getOutputsList", "getResults", "getResultItem", "item");
 
-    public static void setLevelRecipeProvider(CoreCatalog.LevelRecipes provider) {
-        if (provider != null) levelRecipeProvider = provider;
-    }
+    public static void setLevelRecipeProvider(CoreCatalog.LevelRecipes provider) { if (provider != null) levelRecipeProvider = provider; }
 
     public static List<CoreCatalogAddon> getBuiltinTraits() {
         List<CoreCatalogAddon> list = new ArrayList<>();
@@ -61,9 +55,7 @@ public class CoreCatalogCrawler {
         return list;
     }
 
-    public static boolean isRecipeBakingComplete() {
-        return levelRecipeProvider.isRecipeBakingComplete();
-    }
+    public static boolean isRecipeBakingComplete() { return levelRecipeProvider.isRecipeBakingComplete(); }
 
     /** Recipe outputs from the recipe viewers, GregTech and the client recipe book that could be machine addons, without repeats. */
     public static List<ItemStack> collectAllActiveItemStacks() {

@@ -72,9 +72,7 @@ public final class ClientWebIcons {
             return "fluid:" + (fluidId != null ? fluidId : "unknown") + (tint != null ? ":" + tint : "");
         }
 
-        static String fluidFile(String fluidId, Integer tint) {
-            return fileName("fluid", fluidId, tint != null ? Integer.toHexString(tint) : null);
-        }
+        static String fluidFile(String fluidId, Integer tint) { return fileName("fluid", fluidId, tint != null ? Integer.toHexString(tint) : null); }
 
         private static String fileName(String prefix, String id, String extra) {
             String sanitizedId = id != null ? id.replaceAll("[^a-zA-Z0-9._-]", "_") : "unknown";
@@ -182,13 +180,9 @@ public final class ClientWebIcons {
     public static final class Prewarmer {
 
         private record Request(String id, Integer tint, boolean fluid) {
-            String key() {
-                return fluid ? DiskCache.fluidKey(id, tint) : DiskCache.itemKey(id, null);
-            }
+            String key() { return fluid ? DiskCache.fluidKey(id, tint) : DiskCache.itemKey(id, null); }
 
-            String file() {
-                return fluid ? DiskCache.fluidFile(id, tint) : DiskCache.itemFile(id, null);
-            }
+            String file() { return fluid ? DiskCache.fluidFile(id, tint) : DiskCache.itemFile(id, null); }
         }
 
         public static final Prewarmer INSTANCE = new Prewarmer();
@@ -211,9 +205,7 @@ public final class ClientWebIcons {
             for (CoreModelRecipe.Stack stack : node.outputs) enqueue(stack);
         }
 
-        private void enqueue(CoreModelRecipe.Stack stack) {
-            if (stack != null && stack.id != null) enqueue(stack.id.toString(), stack.isFluid());
-        }
+        private void enqueue(CoreModelRecipe.Stack stack) { if (stack != null && stack.id != null) enqueue(stack.id.toString(), stack.isFluid()); }
 
         private void enqueue(String id, boolean fluid) {
             if (id.isBlank()) return;

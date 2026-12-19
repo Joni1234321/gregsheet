@@ -488,9 +488,7 @@ public final class ClientWeb {
 
         /** A request the board cannot carry out. The message is shown in the browser. */
         public static final class EditException extends Exception {
-            public EditException(String message) {
-                super(message);
-            }
+            public EditException(String message) { super(message); }
         }
 
         /** Machine counts above this are almost certainly typos. */

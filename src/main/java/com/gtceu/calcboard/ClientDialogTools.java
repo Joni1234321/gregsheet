@@ -28,9 +28,7 @@ public final class ClientDialogTools {
 
             private final String key;
 
-            SettingsTab(String key) {
-                this.key = key;
-            }
+            SettingsTab(String key) { this.key = key; }
         }
 
         /** One checkbox setting: its label, current value and what a click does. */
@@ -89,13 +87,9 @@ public final class ClientDialogTools {
             maxScaleInput.setFocused(false);
         }
 
-        private static CoreStorage bm() {
-            return CoreStorage.getInstance();
-        }
+        private static CoreStorage bm() { return CoreStorage.getInstance(); }
 
-        private static String tr(String key, Object... args) {
-            return ClientDialog.text("gui.gtcalcboard.settings." + key, args);
-        }
+        private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard.settings." + key, args); }
 
         private static Check check(String key, Predicate<CoreStorage> get, BiConsumer<CoreStorage, Boolean> set) {
             return new Check(() -> tr(key), () -> get.test(bm()), () -> set.accept(bm(), !get.test(bm())));
@@ -252,9 +246,7 @@ public final class ClientDialogTools {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
     }
 
     /**
@@ -302,13 +294,9 @@ public final class ClientDialogTools {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
-        private static String tr(String key) {
-            return ClientDialog.text("gui.gtcalcboard.dialog.batch_run." + key);
-        }
+        private static String tr(String key) { return ClientDialog.text("gui.gtcalcboard.dialog.batch_run." + key); }
 
         private void resetScroll() {
             candidateOffset = 0;
@@ -526,14 +514,10 @@ public final class ClientDialogTools {
             int wires;
             boolean selected = true;
 
-            ResourceEntry(CoreModelRecipe.Stack stack) {
-                this.stack = stack;
-            }
+            ResourceEntry(CoreModelRecipe.Stack stack) { this.stack = stack; }
         }
 
-        public AutoConnect(ClientGuiScreen parent) {
-            super(parent, 360, 280);
-        }
+        public AutoConnect(ClientGuiScreen parent) { super(parent, 360, 280); }
 
         public void open() {
             CoreModelGraph graph = parent.getGraph();
@@ -632,17 +616,11 @@ public final class ClientDialogTools {
             return !inputFed && in.matchesOrAlternative(out) && !isReachable(graph, to.id, from.id);
         }
 
-        private static String tr(String key, Object... args) {
-            return ClientDialog.text("gui.gtcalcboard.dialog.auto_connect." + key, args);
-        }
+        private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard.dialog.auto_connect." + key, args); }
 
-        private int getSelectedWireCount() {
-            return entries.stream().filter(e -> e.selected).mapToInt(e -> e.wires).sum();
-        }
+        private int getSelectedWireCount() { return entries.stream().filter(e -> e.selected).mapToInt(e -> e.wires).sum(); }
 
-        private void selectAll(boolean selected) {
-            for (ResourceEntry e : entries) e.selected = selected;
-        }
+        private void selectAll(boolean selected) { for (ResourceEntry e : entries) e.selected = selected; }
 
         @Override
         public void renderModal(ClientDialog.ModalContext ctx) {
@@ -669,14 +647,10 @@ public final class ClientDialogTools {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
-        protected void enter() {
-            if (getSelectedWireCount() > 0) executeConnect();
-        }
+        protected void enter() { if (getSelectedWireCount() > 0) executeConnect(); }
 
         private void executeConnect() {
             Set<ResourceLocation> allowedIds = new HashSet<>();

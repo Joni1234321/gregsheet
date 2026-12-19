@@ -20,9 +20,7 @@ public class CoreStoragePages {
     private final List<CoreStorage.PageListener> pageLifecycleListeners = new CopyOnWriteArrayList<>();
     public Consumer<Page> pageRemovalListener = null;
 
-    public CoreStoragePages() {
-        resetToDefault();
-    }
+    public CoreStoragePages() { resetToDefault(); }
 
     public void resetToDefault() {
         pages.clear();
@@ -48,13 +46,9 @@ public class CoreStoragePages {
         return pages.get(getActivePageIndex());
     }
 
-    public CoreModelGraph getActiveGraph() {
-        return getActivePage().graph;
-    }
+    public CoreModelGraph getActiveGraph() { return getActivePage().graph; }
 
-    public Page addPage(String name) {
-        return addPage(name, "");
-    }
+    public Page addPage(String name) { return addPage(name, ""); }
 
     public Page addPage(String name, String folderPath) {
         Page newPage = Page.createDefault(name != null && !name.trim().isEmpty() ? name.trim() : "Page " + (pages.size() + 1));
@@ -137,13 +131,9 @@ public class CoreStoragePages {
         if (openPageIds.isEmpty()) openPageIds.add(getActivePage().id);
     }
 
-    public boolean removePage(String pageId) {
-        return getPage(pageId).map(p -> removePage(pages.indexOf(p))).orElse(false);
-    }
+    public boolean removePage(String pageId) { return getPage(pageId).map(p -> removePage(pages.indexOf(p))).orElse(false); }
 
-    public boolean removePage(Page page) {
-        return removePage(pages.indexOf(page));
-    }
+    public boolean removePage(Page page) { return removePage(pages.indexOf(page)); }
 
     public void switchPage(int index) {
         if (index < 0 || index >= pages.size() || index == activePageIndex) return;
@@ -154,13 +144,9 @@ public class CoreStoragePages {
         firePage(l -> l.onPageSwitched(prev, cur, index));
     }
 
-    public void renamePage(int index, String newName) {
-        if (index >= 0 && index < pages.size()) pages.get(index).setName(newName);
-    }
+    public void renamePage(int index, String newName) { if (index >= 0 && index < pages.size()) pages.get(index).setName(newName); }
 
-    public void setFolderPath(int index, String folderPath) {
-        if (index >= 0 && index < pages.size()) pages.get(index).setFolderPath(folderPath);
-    }
+    public void setFolderPath(int index, String folderPath) { if (index >= 0 && index < pages.size()) pages.get(index).setFolderPath(folderPath); }
 
     public Optional<Page> getPage(String pageId) {
         if (pageId == null || pageId.isEmpty()) return Optional.empty();
@@ -187,9 +173,7 @@ public class CoreStoragePages {
         return true;
     }
 
-    public boolean openPage(Page page) {
-        return page != null && openPage(page.id);
-    }
+    public boolean openPage(Page page) { return page != null && openPage(page.id); }
 
     public void closeTab(String pageId) {
         int idx = openPageIds.indexOf(pageId);
@@ -242,13 +226,9 @@ public class CoreStoragePages {
         fireFolder(CoreStorage.FolderListener.FolderAction.DELETED, target, "");
     }
 
-    public void addFolderChangeListener(CoreStorage.FolderListener listener) {
-        if (listener != null) folderChangeListeners.add(listener);
-    }
+    public void addFolderChangeListener(CoreStorage.FolderListener listener) { if (listener != null) folderChangeListeners.add(listener); }
 
-    public void addPageLifecycleListener(CoreStorage.PageListener listener) {
-        if (listener != null) pageLifecycleListeners.add(listener);
-    }
+    public void addPageLifecycleListener(CoreStorage.PageListener listener) { if (listener != null) pageLifecycleListeners.add(listener); }
 
     public void notifyFolderCreated(String folderPath) {
         if (folderPath != null && !folderPath.trim().isEmpty()) {
@@ -369,13 +349,9 @@ public class CoreStoragePages {
             this.graph = graph != null ? graph : new CoreModelGraph();
         }
 
-        public Page(String name) {
-            this(UUID.randomUUID().toString(), name, new CoreModelGraph());
-        }
+        public Page(String name) { this(UUID.randomUUID().toString(), name, new CoreModelGraph()); }
 
-        public static Page createDefault(String name) {
-            return new Page(name);
-        }
+        public static Page createDefault(String name) { return new Page(name); }
 
         public void setName(String name) { this.name = name != null && !name.isEmpty() ? name : "Page"; }
         public void setFolderPath(String folderPath) { this.folderPath = folderPath != null ? folderPath.trim() : ""; }

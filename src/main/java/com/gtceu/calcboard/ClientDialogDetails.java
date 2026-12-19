@@ -49,24 +49,16 @@ public final class ClientDialogDetails {
         protected ClientGuiCard targetWidget;
         private Component pendingTooltip;
 
-        Base(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
+        Base(ClientGuiScreen screen) { this.screen = screen; }
 
         @Override
-        public void bind(ClientGuiCard targetWidget) {
-            this.targetWidget = targetWidget;
-        }
+        public void bind(ClientGuiCard targetWidget) { this.targetWidget = targetWidget; }
 
         @Override
-        public int getContentHeight() {
-            return 240;
-        }
+        public int getContentHeight() { return 240; }
 
         @Override
-        public Component getPendingTooltip() {
-            return pendingTooltip;
-        }
+        public Component getPendingTooltip() { return pendingTooltip; }
 
         @Override
         public void render(GuiGraphics graphics, Font font, int px, int py, int ph, int mouseX, int mouseY) {
@@ -74,32 +66,24 @@ public final class ClientDialogDetails {
         }
 
         @Override
-        public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) {
-            return button == 0 && kit.click(mouseX, mouseY);
-        }
+        public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) { return button == 0 && kit.click(mouseX, mouseY); }
 
         /** Draws the inspector and its click actions; returns the tooltip of the hovered part, or null. */
         abstract Component draw(Kit k, int px, int py);
 
         /** The bound node, or null when nothing is bound. */
-        CoreModelNode node() {
-            return targetWidget != null ? targetWidget.node : null;
-        }
+        CoreModelNode node() { return targetWidget != null ? targetWidget.node : null; }
     }
 
     /** A machine: see ClientDialogDetails.Sections.MachineParts. */
     public static class Machine extends ClientDialogDetails.Sections.MachineParts {
 
-        public Machine(ClientGuiScreen screen) {
-            super(screen);
-        }
+        public Machine(ClientGuiScreen screen) { super(screen); }
     }
 
     public static class Junction extends Base {
 
-        public Junction(ClientGuiScreen screen) {
-            super(screen);
-        }
+        public Junction(ClientGuiScreen screen) { super(screen); }
 
         @Override
         Component draw(Kit k, int px, int py) {
@@ -190,9 +174,7 @@ public final class ClientDialogDetails {
         }
 
         @Override
-        public int getContentHeight() {
-            return 210;
-        }
+        public int getContentHeight() { return 210; }
 
         @Override
         Component draw(Kit k, int px, int py) {
@@ -258,9 +240,7 @@ public final class ClientDialogDetails {
 
         // ---- Drawing helpers shared by the sections and ClientDialogDetails ----
 
-        static String tr(String key, Object... args) {
-            return ClientDialog.text("gui.gtcalcboard." + key, args);
-        }
+        static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
 
         /** A tier choice: the tier label in the middle of a chip. Null is "Auto". Locked choices are dimmed. */
         static void tierChip(GuiGraphics g, Font font, CoreModelTypes.Voltage tier, int x, int y, int w, int h, boolean cur, boolean hov, boolean locked) {
@@ -351,14 +331,10 @@ public final class ClientDialogDetails {
             /** The node being drawn; set at the start of every draw. */
             private CoreModelNode node;
 
-            MachineParts(ClientGuiScreen screen) {
-                super(screen);
-            }
+            MachineParts(ClientGuiScreen screen) { super(screen); }
 
             @Override
-            public int getContentHeight() {
-                return calculateContentHeight(node());
-            }
+            public int getContentHeight() { return calculateContentHeight(node()); }
 
             public int calculateContentHeight(CoreModelNode node) {
                 if (node == null) return 0;
@@ -754,9 +730,7 @@ public final class ClientDialogDetails {
                 return null;
             }
 
-            private static int powerColor(double power) {
-                return power > 0 ? Theme.POWER : (power < 0 ? Theme.OUTPUT : Theme.MUTED);
-            }
+            private static int powerColor(double power) { return power > 0 ? Theme.POWER : (power < 0 ? Theme.OUTPUT : Theme.MUTED); }
 
             private String formatPower(double power) {
                 CoreModelTypes.Energy type = node.getEnergyType();

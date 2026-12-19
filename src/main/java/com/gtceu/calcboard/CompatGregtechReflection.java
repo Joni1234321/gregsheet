@@ -65,13 +65,9 @@ public final class CompatGregtechReflection {
         return Arrays.stream(names).<Class<?>>map(Reflect::cls).filter(Objects::nonNull).toList();
     }
 
-    private static Object registry() {
-        return Reflect.getStatic(GT_REGISTRIES, "MACHINES");
-    }
+    private static Object registry() { return Reflect.getStatic(GT_REGISTRIES, "MACHINES"); }
 
-    public static Iterable<?> getMachinesRegistryIterable() {
-        return Reflect.call(registry(), "values") instanceof Iterable<?> it ? it : null;
-    }
+    public static Iterable<?> getMachinesRegistryIterable() { return Reflect.call(registry(), "values") instanceof Iterable<?> it ? it : null; }
 
     /**
      * The registry's get(ResourceLocation), else get(Object). Looked up by hand because both can take an id,
@@ -97,13 +93,9 @@ public final class CompatGregtechReflection {
         }
     }
 
-    public static ResourceLocation getMachineId(Object def) {
-        return Reflect.call(def, "getId") instanceof ResourceLocation id ? id : null;
-    }
+    public static ResourceLocation getMachineId(Object def) { return Reflect.call(def, "getId") instanceof ResourceLocation id ? id : null; }
 
-    public static Class<?> getMachineClass(Object def) {
-        return Reflect.call(def, "getMachineClass") instanceof Class<?> c ? c : null;
-    }
+    public static Class<?> getMachineClass(Object def) { return Reflect.call(def, "getMachineClass") instanceof Class<?> c ? c : null; }
 
     public static Voltage getMachineTier(Object def) {
         Object val = Reflect.call(def, "getTier");
@@ -187,9 +179,7 @@ public final class CompatGregtechReflection {
         return Reflect.get(def, "generator") instanceof Boolean b && b;
     }
 
-    public static boolean isCombustionMachineClass(Class<?> mCls) {
-        return isSub(LARGE_COMBUSTION_ENGINE_CLASS, mCls);
-    }
+    public static boolean isCombustionMachineClass(Class<?> mCls) { return isSub(LARGE_COMBUSTION_ENGINE_CLASS, mCls); }
 
     public static boolean hasTurbineSignature(Object def) {
         if (!isGenerator(def)) return false;
@@ -273,33 +263,19 @@ public final class CompatGregtechReflection {
         return delegate != null && delegate != modifier ? getRecipeModifierName(delegate) : null;
     }
 
-    public static boolean isMultiblockClass(Class<?> cls) {
-        return MULTIBLOCK_MACHINE_CLASSES.stream().anyMatch(mb -> isSub(mb, cls));
-    }
+    public static boolean isMultiblockClass(Class<?> cls) { return MULTIBLOCK_MACHINE_CLASSES.stream().anyMatch(mb -> isSub(mb, cls)); }
 
-    public static boolean isCoilWorkableClass(Class<?> cls) {
-        return isSub(COIL_WORKABLE_CLASS, cls);
-    }
+    public static boolean isCoilWorkableClass(Class<?> cls) { return isSub(COIL_WORKABLE_CLASS, cls); }
 
-    public static boolean isLargeTurbineClass(Class<?> cls) {
-        return isSub(LARGE_TURBINE_CLASS, cls);
-    }
+    public static boolean isLargeTurbineClass(Class<?> cls) { return isSub(LARGE_TURBINE_CLASS, cls); }
 
-    public static boolean isITurbineClass(Class<?> cls) {
-        return isSub(I_TURBINE_CLASS, cls);
-    }
+    public static boolean isITurbineClass(Class<?> cls) { return isSub(I_TURBINE_CLASS, cls); }
 
-    public static boolean isMufflerMachineClass(Class<?> cls) {
-        return isSub(MUFFLER_PART_CLASS, cls);
-    }
+    public static boolean isMufflerMachineClass(Class<?> cls) { return isSub(MUFFLER_PART_CLASS, cls); }
 
-    public static boolean isMaintenanceMachineClass(Class<?> cls) {
-        return isSub(MAINTENANCE_HATCH_CLASS, cls);
-    }
+    public static boolean isMaintenanceMachineClass(Class<?> cls) { return isSub(MAINTENANCE_HATCH_CLASS, cls); }
 
-    public static boolean isConfigurableMaintenanceMachineClass(Class<?> cls) {
-        return isSub(CONFIGURABLE_MAINT_HATCH_CLASS, cls);
-    }
+    public static boolean isConfigurableMaintenanceMachineClass(Class<?> cls) { return isSub(CONFIGURABLE_MAINT_HATCH_CLASS, cls); }
 
     public static int getDefaultParallel(Object def) {
         for (String mName : new String[]{"getParallelAmount", "getSteamParallel", "getBaseParallel", "getParallels", "getParallelCount", "getDefaultParallel"}) {
@@ -315,15 +291,9 @@ public final class CompatGregtechReflection {
         return 64.0;
     }
 
-    public static Object getBlockMachineDefinition(net.minecraft.world.level.block.Block block) {
-        return Reflect.call(block, "getDefinition");
-    }
+    public static Object getBlockMachineDefinition(net.minecraft.world.level.block.Block block) { return Reflect.call(block, "getDefinition"); }
 
-    private static boolean isSub(Class<?> base, Class<?> cls) {
-        return base != null && cls != null && base.isAssignableFrom(cls);
-    }
+    private static boolean isSub(Class<?> base, Class<?> cls) { return base != null && cls != null && base.isAssignableFrom(cls); }
 
-    public static Field findField(Class<?> targetClass, String fieldName) {
-        return Reflect.field(targetClass, fieldName);
-    }
+    public static Field findField(Class<?> targetClass, String fieldName) { return Reflect.field(targetClass, fieldName); }
 }

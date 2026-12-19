@@ -123,9 +123,7 @@ public final class CoreLayout {
         final List<CoreModelBox> boxes = new ArrayList<>();
         final List<CoreModelNode> nodes = new ArrayList<>();
 
-        RigidBox(CoreModelBox box) {
-            super(box.posX, box.posY, box.width, box.height);
-        }
+        RigidBox(CoreModelBox box) { super(box.posX, box.posY, box.width, box.height); }
 
         @Override void shift(double dx, double dy) {
             for (CoreModelBox b : boxes) b.setPos(b.posX + dx, b.posY + dy);
@@ -211,9 +209,7 @@ public final class CoreLayout {
             return best;
         }
 
-        private static double area(CoreModelBox box) {
-            return box.width * box.height;
-        }
+        private static double area(CoreModelBox box) { return box.width * box.height; }
 
         /** The smallest larger box around each box's centre is its parent. */
         private void findBoxParents() {
@@ -537,12 +533,8 @@ public final class CoreLayout {
             }
         }
 
-        private double snapUp(double v) {
-            return grid > 0 ? Math.ceil(v / grid - 1e-9) * grid : v;
-        }
+        private double snapUp(double v) { return grid > 0 ? Math.ceil(v / grid - 1e-9) * grid : v; }
 
-        private double snapDown(double v) {
-            return grid > 0 ? Math.floor(v / grid + 1e-9) * grid : v;
-        }
+        private double snapDown(double v) { return grid > 0 ? Math.floor(v / grid + 1e-9) * grid : v; }
     }
 }

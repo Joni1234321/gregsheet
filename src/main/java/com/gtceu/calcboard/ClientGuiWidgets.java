@@ -34,9 +34,7 @@ public final class ClientGuiWidgets {
         private final Kit kit = new Kit();
         private boolean pauseHovered = false;
 
-        public StatusBar(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
+        public StatusBar(ClientGuiScreen screen) { this.screen = screen; }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
             int width = screen.width;
@@ -116,14 +114,10 @@ public final class ClientGuiWidgets {
 
         private Notice() {}
 
-        public static void show(Component message) {
-            show(message, Theme.TEXT);
-        }
+        public static void show(Component message) { show(message, Theme.TEXT); }
 
         /** For something that did not work, or worked out badly. */
-        public static void problem(Component message) {
-            show(Component.literal("⚠ ").append(message), Theme.PROBLEM);
-        }
+        public static void problem(Component message) { show(Component.literal("⚠ ").append(message), Theme.PROBLEM); }
 
         private static void show(Component message, int color) {
             currentMessage = message;
@@ -173,26 +167,16 @@ public final class ClientGuiWidgets {
         /** Only set when EMI is loaded. */
         private final FavoritesDockHandler handler;
 
-        public FavoritesDock(ClientGuiScreen screen) {
-            this.handler = CoreUtil.ModCompat.isEmiLoaded() ? createEmiHandler(screen) : null;
-        }
+        public FavoritesDock(ClientGuiScreen screen) { this.handler = CoreUtil.ModCompat.isEmiLoaded() ? createEmiHandler(screen) : null; }
 
-        private static FavoritesDockHandler createEmiHandler(ClientGuiScreen screen) {
-            return new ViewerEmiFavorites(screen);
-        }
+        private static FavoritesDockHandler createEmiHandler(ClientGuiScreen screen) { return new ViewerEmiFavorites(screen); }
 
-        public boolean available() {
-            return handler != null;
-        }
+        public boolean available() { return handler != null; }
 
         /** The dock switched to another tab or folded. */
-        public void onHidden() {
-            if (handler != null) handler.onHidden();
-        }
+        public void onHidden() { if (handler != null) handler.onHidden(); }
 
-        public boolean isEmiLoading() {
-            return handler != null && handler.isEmiLoading();
-        }
+        public boolean isEmiLoading() { return handler != null && handler.isEmiLoading(); }
 
         public static void clearCache() {
             if (CoreUtil.ModCompat.isEmiLoaded()) {
@@ -262,17 +246,11 @@ public final class ClientGuiWidgets {
         private final Kit kit = new Kit();
         public boolean visible = false;
 
-        public HiddenPortsPopup(ClientGuiCard widget) {
-            this.widget = widget;
-        }
+        public HiddenPortsPopup(ClientGuiCard widget) { this.widget = widget; }
 
-        public void toggle() {
-            this.visible = !this.visible;
-        }
+        public void toggle() { this.visible = !this.visible; }
 
-        public void close() {
-            this.visible = false;
-        }
+        public void close() { this.visible = false; }
 
         public boolean isPointInside(double mouseX, double mouseY) {
             return visible && inside(mouseX, mouseY, popupX(), popupY(), WIDTH, popupHeight(hiddenPorts().size()));
@@ -290,17 +268,11 @@ public final class ClientGuiWidgets {
             return list;
         }
 
-        private static int popupHeight(int portCount) {
-            return 22 + Math.max(1, portCount) * 20 + 4;
-        }
+        private static int popupHeight(int portCount) { return 22 + Math.max(1, portCount) * 20 + 4; }
 
-        private int popupX() {
-            return (int) widget.node.posX + widget.node.getCardWidth() - WIDTH - 4;
-        }
+        private int popupX() { return (int) widget.node.posX + widget.node.getCardWidth() - WIDTH - 4; }
 
-        private int popupY() {
-            return (int) widget.node.posY + widget.getHeight() + 2;
-        }
+        private int popupY() { return (int) widget.node.posY + widget.getHeight() + 2; }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY) {
             if (!visible) return;
@@ -386,29 +358,17 @@ public final class ClientGuiWidgets {
         public boolean expanded;
         private double scrollY = 0;
 
-        public HotkeyHud(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
+        public HotkeyHud(ClientGuiScreen screen) { this.screen = screen; }
 
-        public void toggle() {
-            expanded = !expanded;
-        }
+        public void toggle() { expanded = !expanded; }
 
-        private int panelX() {
-            return screen.getCanvasLeft() + 4;
-        }
+        private int panelX() { return screen.getCanvasLeft() + 4; }
 
-        private int panelHeight() {
-            return Math.min(HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6, screen.height - BOTTOM_OFFSET - 16);
-        }
+        private int panelHeight() { return Math.min(HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6, screen.height - BOTTOM_OFFSET - 16); }
 
-        private int panelY() {
-            return screen.height - panelHeight() - BOTTOM_OFFSET;
-        }
+        private int panelY() { return screen.height - panelHeight() - BOTTOM_OFFSET; }
 
-        private int maxScroll() {
-            return HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6 - panelHeight();
-        }
+        private int maxScroll() { return HEADER_HEIGHT + KEYS.length * LINE_HEIGHT + 6 - panelHeight(); }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             if (!expanded) return;
@@ -693,9 +653,7 @@ public final class ClientGuiWidgets {
             return screen.getGraph() == null || screen.getGraph().findNodeById(targetWidget.node.id) != null;
         }
 
-        public boolean isPageSettingsMode() {
-            return pageSettingsMode && visible;
-        }
+        public boolean isPageSettingsMode() { return pageSettingsMode && visible; }
 
         public void openPageSettings() {
             boolean wasVisible = this.visible;
@@ -738,26 +696,18 @@ public final class ClientGuiWidgets {
             pageSettingsInspector.bind(null);
         }
 
-        public int getPanelWidth() {
-            return isVisible() ? PANEL_WIDTH : 0;
-        }
+        public int getPanelWidth() { return isVisible() ? PANEL_WIDTH : 0; }
 
-        private int panelX() {
-            return screen.width - PANEL_WIDTH - 6;
-        }
+        private int panelX() { return screen.width - PANEL_WIDTH - 6; }
 
-        private int panelY() {
-            return screen.getToolbarY() + 22;
-        }
+        private int panelY() { return screen.getToolbarY() + 22; }
 
         private boolean isMouseOver(double mouseX, double mouseY) {
             return isVisible() && inside(mouseX, mouseY, panelX(), panelY(), PANEL_WIDTH, getPanelHeight());
         }
 
         /** Swallows scrolling over the panel. */
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            return isMouseOver(mouseX, mouseY);
-        }
+        public boolean mouseScrolled(double mouseX, double mouseY, double delta) { return isMouseOver(mouseX, mouseY); }
 
         private int getPanelHeight() {
             int minH = Math.max(160, screen.height - panelY() - 32);

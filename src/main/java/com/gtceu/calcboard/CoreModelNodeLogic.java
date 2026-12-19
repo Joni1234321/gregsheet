@@ -15,9 +15,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class CoreModelNodeLogic {
     private CoreModelNodeLogic() {}
 
-    private static boolean isSteam(CoreModelNode node) {
-        return node.getSteamMode().isSteam();
-    }
+    private static boolean isSteam(CoreModelNode node) { return node.getSteamMode().isSteam(); }
 
     private static void syncCompoundGroup(CoreModelNode node) {
         if (node.isCompoundNode() && node.parentGraph != null) {
@@ -91,9 +89,7 @@ public final class CoreModelNodeLogic {
                     .mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b);
         }
 
-        public static boolean hasPowerConstantAddon(List<CoreCatalogAddon> addons) {
-            return addons.stream().anyMatch(a -> a.powerConstant);
-        }
+        public static boolean hasPowerConstantAddon(List<CoreCatalogAddon> addons) { return addons.stream().anyMatch(a -> a.powerConstant); }
     }
 
     /** Typed access to rotor, boiler, fusion and kinetic settings. */
@@ -114,33 +110,25 @@ public final class CoreModelNodeLogic {
             }
         }
 
-        public static int getRotorEfficiency(CoreModelProps.Store properties) {
-            return properties.getById("rotor_efficiency", 100);
-        }
+        public static int getRotorEfficiency(CoreModelProps.Store properties) { return properties.getById("rotor_efficiency", 100); }
 
         public static void setRotorEfficiency(CoreModelProps.Store properties, int rotorEfficiency) {
             properties.setById("rotor_efficiency", Mth.clamp(rotorEfficiency, 1, 100000));
         }
 
-        public static int getRotorPower(CoreModelProps.Store properties) {
-            return properties.getById("rotor_power", 100);
-        }
+        public static int getRotorPower(CoreModelProps.Store properties) { return properties.getById("rotor_power", 100); }
 
         public static void setRotorPower(CoreModelProps.Store properties, int rotorPower) {
             properties.setById("rotor_power", Mth.clamp(rotorPower, 1, 1000000));
         }
 
-        public static String getRotorName(CoreModelProps.Store properties) {
-            return properties.getById("rotor_name", "Standard (100%)");
-        }
+        public static String getRotorName(CoreModelProps.Store properties) { return properties.getById("rotor_name", "Standard (100%)"); }
 
         public static void setRotorName(CoreModelProps.Store properties, String rotorName) {
             properties.setById("rotor_name", rotorName != null ? rotorName : "Standard (100%)");
         }
 
-        public static int getRecipeTemperature(CoreModelProps.Store properties) {
-            return properties.getById("ebf_temperature", 0);
-        }
+        public static int getRecipeTemperature(CoreModelProps.Store properties) { return properties.getById("ebf_temperature", 0); }
 
         public static void setRecipeTemperature(CoreModelProps.Store properties, int recipeTemperature) {
             properties.setById("ebf_temperature", Math.max(0, recipeTemperature));
@@ -154,9 +142,7 @@ public final class CoreModelNodeLogic {
             properties.setById("boiler_throttle", Mth.clamp(throttle, 25, 100));
         }
 
-        public static long getEuToStart(CoreModelProps.Store properties) {
-            return properties.getById("fusion_start_eu", 0L);
-        }
+        public static long getEuToStart(CoreModelProps.Store properties) { return properties.getById("fusion_start_eu", 0L); }
 
         public static void setEuToStart(CoreModelNode node, CoreModelProps.Store properties, long euToStart) {
             properties.setById("fusion_start_eu", Math.max(0L, euToStart));
@@ -472,29 +458,17 @@ public final class CoreModelNodeLogic {
         private final Set<Integer> hiddenOutputIndices = new LinkedHashSet<>();
         private final Set<Integer> voidedOutputIndices = new LinkedHashSet<>();
 
-        public boolean isInputPortHidden(int index) {
-            return hiddenInputIndices.contains(index);
-        }
+        public boolean isInputPortHidden(int index) { return hiddenInputIndices.contains(index); }
 
-        public boolean isOutputPortHidden(int index) {
-            return hiddenOutputIndices.contains(index);
-        }
+        public boolean isOutputPortHidden(int index) { return hiddenOutputIndices.contains(index); }
 
-        public void hideInputPort(int index, int maxInputs) {
-            if (index >= 0 && index < maxInputs) hiddenInputIndices.add(index);
-        }
+        public void hideInputPort(int index, int maxInputs) { if (index >= 0 && index < maxInputs) hiddenInputIndices.add(index); }
 
-        public void unhideInputPort(int index) {
-            hiddenInputIndices.remove(index);
-        }
+        public void unhideInputPort(int index) { hiddenInputIndices.remove(index); }
 
-        public void hideOutputPort(int index, int maxOutputs) {
-            if (index >= 0 && index < maxOutputs) hiddenOutputIndices.add(index);
-        }
+        public void hideOutputPort(int index, int maxOutputs) { if (index >= 0 && index < maxOutputs) hiddenOutputIndices.add(index); }
 
-        public void unhideOutputPort(int index) {
-            hiddenOutputIndices.remove(index);
-        }
+        public void unhideOutputPort(int index) { hiddenOutputIndices.remove(index); }
 
         public void unhideAllPorts() {
             hiddenInputIndices.clear();
@@ -509,9 +483,7 @@ public final class CoreModelNodeLogic {
             voidedOutputIndices.addAll(other.voidedOutputIndices);
         }
 
-        public boolean isOutputPortVoided(int index) {
-            return voidedOutputIndices.contains(index);
-        }
+        public boolean isOutputPortVoided(int index) { return voidedOutputIndices.contains(index); }
 
         public void setOutputPortVoided(int index, boolean voided, int maxOutputs) {
             if (index < 0 || index >= maxOutputs) return;
@@ -519,33 +491,19 @@ public final class CoreModelNodeLogic {
             else voidedOutputIndices.remove(index);
         }
 
-        public void clearVoidedOutputPorts() {
-            voidedOutputIndices.clear();
-        }
+        public void clearVoidedOutputPorts() { voidedOutputIndices.clear(); }
 
-        public Set<Integer> getVoidedOutputIndices() {
-            return Collections.unmodifiableSet(voidedOutputIndices);
-        }
+        public Set<Integer> getVoidedOutputIndices() { return Collections.unmodifiableSet(voidedOutputIndices); }
 
-        public Set<Integer> getHiddenInputIndices() {
-            return Collections.unmodifiableSet(hiddenInputIndices);
-        }
+        public Set<Integer> getHiddenInputIndices() { return Collections.unmodifiableSet(hiddenInputIndices); }
 
-        public Set<Integer> getHiddenOutputIndices() {
-            return Collections.unmodifiableSet(hiddenOutputIndices);
-        }
+        public Set<Integer> getHiddenOutputIndices() { return Collections.unmodifiableSet(hiddenOutputIndices); }
 
-        public int getTotalHiddenCount() {
-            return hiddenInputIndices.size() + hiddenOutputIndices.size();
-        }
+        public int getTotalHiddenCount() { return hiddenInputIndices.size() + hiddenOutputIndices.size(); }
 
-        public List<Integer> getVisibleInputIndices(int totalInputs) {
-            return visible(hiddenInputIndices, totalInputs);
-        }
+        public List<Integer> getVisibleInputIndices(int totalInputs) { return visible(hiddenInputIndices, totalInputs); }
 
-        public List<Integer> getVisibleOutputIndices(int totalOutputs) {
-            return visible(hiddenOutputIndices, totalOutputs);
-        }
+        public List<Integer> getVisibleOutputIndices(int totalOutputs) { return visible(hiddenOutputIndices, totalOutputs); }
 
         private static List<Integer> visible(Set<Integer> hidden, int total) {
             return IntStream.range(0, total).filter(i -> !hidden.contains(i)).boxed().collect(Collectors.toCollection(ArrayList::new));
@@ -557,9 +515,7 @@ public final class CoreModelNodeLogic {
 
         private Rates() {}
 
-        private static List<CoreModelRecipe.Stack> slots(CoreModelNode node, boolean input) {
-            return input ? node.inputs : node.outputs;
-        }
+        private static List<CoreModelRecipe.Stack> slots(CoreModelNode node, boolean input) { return input ? node.inputs : node.outputs; }
 
         private static double chance(CoreModelNode node, int index, boolean input) {
             return input ? getEffectiveInputChance(node, index) : getEffectiveOutputChance(node, index);
@@ -597,13 +553,9 @@ public final class CoreModelNodeLogic {
             return rates;
         }
 
-        public static Map<CoreModelRecipe.Stack, Double> calculateInputRates(CoreModelNode node) {
-            return sumRates(node, true, false, true);
-        }
+        public static Map<CoreModelRecipe.Stack, Double> calculateInputRates(CoreModelNode node) { return sumRates(node, true, false, true); }
 
-        public static Map<CoreModelRecipe.Stack, Double> calculateOutputRates(CoreModelNode node) {
-            return sumRates(node, false, false, true);
-        }
+        public static Map<CoreModelRecipe.Stack, Double> calculateOutputRates(CoreModelNode node) { return sumRates(node, false, false, true); }
 
         public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates(CoreModelNode node, boolean postEvent) {
             return sumRates(node, true, true, postEvent);
@@ -718,9 +670,7 @@ public final class CoreModelNodeLogic {
 
         private Workstations() {}
 
-        private static boolean isSingleblock(ResourceLocation ws) {
-            return ws != null && !CoreCatalogMultiblocks.isMultiblock(ws);
-        }
+        private static boolean isSingleblock(ResourceLocation ws) { return ws != null && !CoreCatalogMultiblocks.isMultiblock(ws); }
 
         public static boolean isMultiblockOnly(CoreModelNode node) {
             if (node.isModule()) return false;
@@ -840,25 +790,17 @@ public final class CoreModelNodeLogic {
 
         private Compound() {}
 
-        public static boolean isCompoundNode(CoreModelProps.Store properties) {
-            return !properties.get(CoreModelProps.COMPOUND_GROUP_ID).isEmpty();
-        }
+        public static boolean isCompoundNode(CoreModelProps.Store properties) { return !properties.get(CoreModelProps.COMPOUND_GROUP_ID).isEmpty(); }
 
         public static boolean isCompoundMaster(CoreModelProps.Store properties) {
             return isCompoundNode(properties) && getCompoundLayerIndex(properties) == 0;
         }
 
-        public static String getCompoundGroupId(CoreModelProps.Store properties) {
-            return properties.get(CoreModelProps.COMPOUND_GROUP_ID);
-        }
+        public static String getCompoundGroupId(CoreModelProps.Store properties) { return properties.get(CoreModelProps.COMPOUND_GROUP_ID); }
 
-        public static int getCompoundLayerIndex(CoreModelProps.Store properties) {
-            return properties.get(CoreModelProps.COMPOUND_LAYER_INDEX);
-        }
+        public static int getCompoundLayerIndex(CoreModelProps.Store properties) { return properties.get(CoreModelProps.COMPOUND_LAYER_INDEX); }
 
-        public static int getCompoundTotalLayers(CoreModelProps.Store properties) {
-            return properties.get(CoreModelProps.COMPOUND_TOTAL_LAYERS);
-        }
+        public static int getCompoundTotalLayers(CoreModelProps.Store properties) { return properties.get(CoreModelProps.COMPOUND_TOTAL_LAYERS); }
 
         public static String getCompoundMasterNodeId(CoreModelProps.Store properties) {
             return properties.get(CoreModelProps.COMPOUND_MASTER_NODE_ID);
@@ -886,9 +828,7 @@ public final class CoreModelNodeLogic {
 
         private Reflector() {}
 
-        public static int getRequiredReflectorTier(CoreModelProps.Store properties) {
-            return properties.getById(REQUIRED_REFLECTOR_TIER_KEY, 0);
-        }
+        public static int getRequiredReflectorTier(CoreModelProps.Store properties) { return properties.getById(REQUIRED_REFLECTOR_TIER_KEY, 0); }
 
         public static void setRequiredReflectorTier(CoreModelProps.Store properties, int tier) {
             properties.setById(REQUIRED_REFLECTOR_TIER_KEY, Math.max(0, tier));

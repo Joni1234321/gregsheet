@@ -187,9 +187,7 @@ public final class ClientRender {
         static final double BASE_TRAVEL_PERIOD_MS = 1600.0;
         private static final Map<String, Integer> BATCH_MULTIPLIER_CACHE = new ConcurrentHashMap<>();
 
-        static void clearCache() {
-            BATCH_MULTIPLIER_CACHE.clear();
-        }
+        static void clearCache() { BATCH_MULTIPLIER_CACHE.clear(); }
 
         static int getBatchMultiplier(CoreModelNode node) {
             return BATCH_MULTIPLIER_CACHE.computeIfAbsent(node.id, id -> {
@@ -219,17 +217,11 @@ public final class ClientRender {
         private final Map<Long, List<IndexedWire>> grid = new HashMap<>();
         private final float[] scratchCp = new float[4];
 
-        private static long key(int cx, int cy) {
-            return (((long) cx) << 32) | (cy & 0xFFFFFFFFL);
-        }
+        private static long key(int cx, int cy) { return (((long) cx) << 32) | (cy & 0xFFFFFFFFL); }
 
-        private static int cell(double v) {
-            return (int) Math.floor(v / CELL_SIZE);
-        }
+        private static int cell(double v) { return (int) Math.floor(v / CELL_SIZE); }
 
-        void clear() {
-            grid.clear();
-        }
+        void clear() { grid.clear(); }
 
         void insert(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX) {
             Connections.computeControlPoints(x1, y1, x2, y2, fromDirX, toDirX, scratchCp);
@@ -468,9 +460,7 @@ public final class ClientRender {
         }
 
         /** Header buttons: 0 = delete, 1 = colour. */
-        private static int buttonX(CoreModelBox.Note note, int i) {
-            return (int) note.posX + (int) note.width - BTN_SIZE - 3 - i * (BTN_SIZE + 2);
-        }
+        private static int buttonX(CoreModelBox.Note note, int i) { return (int) note.posX + (int) note.width - BTN_SIZE - 3 - i * (BTN_SIZE + 2); }
 
         private static boolean overButton(CoreModelBox.Note note, int i, double mx, double my) {
             return ClientRenderBox.isMouseOver(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE);

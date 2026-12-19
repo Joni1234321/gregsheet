@@ -124,9 +124,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {}
 
-    public CoreModelGraph getGraph() {
-        return CoreStorage.getInstance().pageManager.getActiveGraph();
-    }
+    public CoreModelGraph getGraph() { return CoreStorage.getInstance().pageManager.getActiveGraph(); }
 
     /** Sizes the screen to the board's own GUI scale when it differs from the game's. */
     private void applyViewportSize() {
@@ -181,9 +179,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
     }
 
-    public void clearForeignWidgets() {
-        this.clearWidgets();
-    }
+    public void clearForeignWidgets() { this.clearWidgets(); }
 
     public void rebuildWidgets() {
         nodeWidgets.clear();
@@ -507,13 +503,9 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public int getHeaderBottomY() { return 44; }
 
     /** Where the board starts: right of the left dock, open or folded. */
-    public int getCanvasLeft() {
-        return dock.reservedWidth();
-    }
+    public int getCanvasLeft() { return dock.reservedWidth(); }
 
-    public int getSummaryRightOffset() {
-        return nodeInspectorPanel.isVisible() ? nodeInspectorPanel.getPanelWidth() + 6 : 0;
-    }
+    public int getSummaryRightOffset() { return nodeInspectorPanel.isVisible() ? nodeInspectorPanel.getPanelWidth() + 6 : 0; }
 
     public void recordCommand(CoreHistory.Command cmd) {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
@@ -552,13 +544,9 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         }
     }
 
-    public void onNodeInspectorOpened() {
-        dock.onDetailsOpened();
-    }
+    public void onNodeInspectorOpened() { dock.onDetailsOpened(); }
 
-    public void onNodeInspectorClosed() {
-        dock.onDetailsClosed();
-    }
+    public void onNodeInspectorClosed() { dock.onDetailsClosed(); }
     public void clearSelection() {
         selectionModel.clear();
         nodeInspectorPanel.close();
@@ -577,9 +565,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         return true;
     }
 
-    public void copyFlowAsPng() {
-        ClientGui.PngExporter.request(this);
-    }
+    public void copyFlowAsPng() { ClientGui.PngExporter.request(this); }
 
     public void openWebDashboard() {
         if (CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
@@ -861,7 +847,5 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return CoreStorage.getInstance().isPauseGameInSingleplayer();
-    }
+    public boolean isPauseScreen() { return CoreStorage.getInstance().isPauseGameInSingleplayer(); }
 }

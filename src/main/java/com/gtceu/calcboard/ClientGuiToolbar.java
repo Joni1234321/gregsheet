@@ -51,9 +51,7 @@ public class ClientGuiToolbar {
         this.actionHandler = new ClientGuiActions.Toolbar(screen);
     }
 
-    public void closeDropdown() {
-        this.menuOpen = false;
-    }
+    public void closeDropdown() { this.menuOpen = false; }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.pose().pushPose();
@@ -74,9 +72,7 @@ public class ClientGuiToolbar {
         graphics.pose().popPose();
     }
 
-    private static String text(String key) {
-        return Component.translatable(key).getString();
-    }
+    private static String text(String key) { return Component.translatable(key).getString(); }
 
     /** Lays out the bar. On a narrow window Fit View moves into More. */
     private void layoutButtons(Font font) {
@@ -166,9 +162,7 @@ public class ClientGuiToolbar {
         if (menuOpen) buildMenu();
     }
 
-    private int anchorX() {
-        return rateMenu ? rateBtnX : moreBtnX;
-    }
+    private int anchorX() { return rateMenu ? rateBtnX : moreBtnX; }
 
     // ---------------------------------------------------------------- the menus
 
@@ -246,9 +240,7 @@ public class ClientGuiToolbar {
         menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.hotkeys"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, false));
     }
 
-    private int menuTop() {
-        return tbY + tbH + 2;
-    }
+    private int menuTop() { return tbY + tbH + 2; }
 
     private int contentHeight() {
         int h = 4;
@@ -352,17 +344,11 @@ public class ClientGuiToolbar {
         return mouseX >= tbX && mouseX <= tbX + tbW && mouseY >= tbY && mouseY <= tbY + tbH;
     }
 
-    private void playClickSound() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-    }
+    private void playClickSound() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)); }
 
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return false;
-    }
+    public boolean mouseReleased(double mouseX, double mouseY, int button) { return false; }
 
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return false;
-    }
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) { return false; }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!menuOpen || !overMenu(mouseX, mouseY)) return false;

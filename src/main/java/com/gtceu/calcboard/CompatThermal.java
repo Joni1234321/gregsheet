@@ -30,14 +30,10 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     @Override
-    public String getModId() {
-        return "thermal";
-    }
+    public String getModId() { return "thermal"; }
 
     @Override
-    public int getPriority() {
-        return 101;
-    }
+    public int getPriority() { return 101; }
 
     @Override
     public boolean isLoaded() {
@@ -66,9 +62,7 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     @Override
-    public boolean supportsAddons(CoreModelNode node) {
-        return true;
-    }
+    public boolean supportsAddons(CoreModelNode node) { return true; }
 
     @Override
     public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
@@ -95,9 +89,7 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     @Override
-    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
-        Augments.onThermalAddonInstalled(node, addon);
-    }
+    public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { Augments.onThermalAddonInstalled(node, addon); }
 
     @Override
     public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
@@ -120,9 +112,7 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     @Override
-    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) {
-        return augmentBadge(addon);
-    }
+    public String formatAddonBadge(CoreModelNode node, CoreCatalogAddon addon) { return augmentBadge(addon); }
 
     /** The badge on an installed augment. Also used by the Systeams adapter. */
     static String augmentBadge(CoreCatalogAddon addon) {
@@ -149,9 +139,7 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     @Override
-    public boolean isThermalMachine(CoreModelNode node) {
-        return Augments.isThermalMachine(node);
-    }
+    public boolean isThermalMachine(CoreModelNode node) { return Augments.isThermalMachine(node); }
 
     /** The recipe's energy in RF, from getEnergy() or the energy field, or 0. */
     public static long extractEnergyRF(Object backing) {
@@ -182,19 +170,13 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     @Override
-    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) {
-        return "";
-    }
+    public String formatAddonSubtitle(CoreModelNode node, CoreCatalogAddon addon) { return ""; }
 
     @Override
-    public int computeEffectiveParallel(CoreModelNode node) {
-        return Math.max(1, node.getParallel());
-    }
+    public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
 
     @Override
-    public double computeSingleMachinePower(CoreModelNode node) {
-        return node == null ? 0.0 : node.getOverclockResult().eut();
-    }
+    public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
 
     @Override
     public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
@@ -232,9 +214,7 @@ public class CompatThermal implements CoreMods.Adapter {
     }
 
     @Override
-    public CoreModelTypes.Energy getEnergyType(CoreModelNode node) {
-        return CoreModelTypes.Energy.ELECTRIC_FE;
-    }
+    public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.ELECTRIC_FE; }
 
     private static final Set<ResourceLocation> WATER_FLUID_IDS = Set.of(
             ResourceLocation.tryParse("minecraft:water"),
@@ -247,9 +227,7 @@ public class CompatThermal implements CoreMods.Adapter {
             ResourceLocation.tryParse("systeams:steamiester"),
             ResourceLocation.tryParse("systeams:steamiestest"));
 
-    static boolean isSteamFluid(ResourceLocation id) {
-        return id != null && (STEAM_FLUID_IDS.contains(id) || id.getPath().equals("steam"));
-    }
+    static boolean isSteamFluid(ResourceLocation id) { return id != null && (STEAM_FLUID_IDS.contains(id) || id.getPath().equals("steam")); }
 
     /** Water in and steam out follow the fuel augments. Also used by Systeams. */
     static double waterSteamRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
@@ -722,9 +700,7 @@ public class CompatThermal implements CoreMods.Adapter {
             return addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && addon.parallelMultiplier > 1;
         }
 
-        private static long augmentCount(CoreModelNode node) {
-            return node.getAddons().stream().filter(a -> !isThermalUpgradeKit(a)).count();
-        }
+        private static long augmentCount(CoreModelNode node) { return node.getAddons().stream().filter(a -> !isThermalUpgradeKit(a)).count(); }
 
         private static int countOf(CoreModelNode node, CoreCatalogAddon addon) {
             return (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count();

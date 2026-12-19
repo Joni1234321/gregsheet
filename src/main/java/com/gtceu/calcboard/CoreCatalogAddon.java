@@ -65,9 +65,7 @@ public class CoreCatalogAddon {
     }
 
     /** The set mod id, else the namespace of the addon id. */
-    public String getModId() {
-        return !modId.isEmpty() ? modId : (id.contains(":") ? id.substring(0, id.indexOf(":")) : "");
-    }
+    public String getModId() { return !modId.isEmpty() ? modId : (id.contains(":") ? id.substring(0, id.indexOf(":")) : ""); }
 
     public String getName() {
         if (cachedResolvedName == null) cachedResolvedName = resolveName();
@@ -195,22 +193,14 @@ public class CoreCatalogAddon {
     public void setEutMultiplier(double eutMultiplier) { this.eutMultiplier = Math.max(0.0, eutMultiplier); }
     public void setParallelMultiplier(int parallelMultiplier) { this.parallelMultiplier = Math.max(1, parallelMultiplier); }
 
-    public boolean isThermalUpgradeKit() {
-        return upgradeTierKit || (category == Category.THERMAL_AUGMENT && parallelMultiplier > 1);
-    }
+    public boolean isThermalUpgradeKit() { return upgradeTierKit || (category == Category.THERMAL_AUGMENT && parallelMultiplier > 1); }
 
-    public static boolean isTurbineMachine(CoreModelNode node) {
-        return node.isTurbine();
-    }
+    public static boolean isTurbineMachine(CoreModelNode node) { return node.isTurbine(); }
 
-    public static boolean isCombustionMachine(CoreModelNode node) {
-        return CoreMods.getAdapterForNode(node).isCombustionMachine(node);
-    }
+    public static boolean isCombustionMachine(CoreModelNode node) { return CoreMods.getAdapterForNode(node).isCombustionMachine(node); }
 
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
-    public CoreCatalogAddon forMachine(CoreModelNode node) {
-        return CoreMods.getAdapterForNode(node).tailorAddon(this, node);
-    }
+    public CoreCatalogAddon forMachine(CoreModelNode node) { return CoreMods.getAdapterForNode(node).tailorAddon(this, node); }
 
     public boolean isCompatibleWith(CoreModelNode node) {
         return category.equals(Category.CUSTOM) || CoreMods.getAdapterForNode(node).isAddonCompatible(node, this);
@@ -274,9 +264,7 @@ public class CoreCatalogAddon {
         return tag;
     }
 
-    private static void putNonZero(CompoundTag tag, String key, int value) {
-        if (value != 0) tag.putInt(key, value);
-    }
+    private static void putNonZero(CompoundTag tag, String key, int value) { if (value != 0) tag.putInt(key, value); }
 
     public void deserializeAdditionalNBT(CompoundTag tag) {
         if (tag.contains("modId")) modId = tag.getString("modId");
@@ -320,14 +308,10 @@ public class CoreCatalogAddon {
     }
 
     @Override
-    public boolean equals(Object o) {
-        return this == o || (o instanceof CoreCatalogAddon that && Objects.equals(id, that.id));
-    }
+    public boolean equals(Object o) { return this == o || (o instanceof CoreCatalogAddon that && Objects.equals(id, that.id)); }
 
     @Override
-    public int hashCode() {
-        return Objects.hash(id);
-    }
+    public int hashCode() { return Objects.hash(id); }
 
     /** Addon categories. Mod adapters can register their own; values() lists them by priority, highest first. */
     public static final class Category {
@@ -369,9 +353,7 @@ public class CoreCatalogAddon {
             return cat;
         }
 
-        public static Category get(String id) {
-            return REGISTRY.getOrDefault(id.toLowerCase(Locale.ROOT), CUSTOM);
-        }
+        public static Category get(String id) { return REGISTRY.getOrDefault(id.toLowerCase(Locale.ROOT), CUSTOM); }
 
         public static Collection<Category> values() {
             List<Category> list = new ArrayList<>(REGISTRY.values());
@@ -382,19 +364,13 @@ public class CoreCatalogAddon {
         public String name() { return id.toUpperCase(Locale.ROOT); }
 
         @Override
-        public boolean equals(Object o) {
-            return this == o || (o instanceof Category that && Objects.equals(id, that.id));
-        }
+        public boolean equals(Object o) { return this == o || (o instanceof Category that && Objects.equals(id, that.id)); }
 
         @Override
-        public int hashCode() {
-            return Objects.hash(id);
-        }
+        public int hashCode() { return Objects.hash(id); }
 
         @Override
-        public String toString() {
-            return id;
-        }
+        public String toString() { return id; }
     }
 
     /** Per-category factories, so saved addons load back as the mod's own subclass. */
@@ -409,9 +385,7 @@ public class CoreCatalogAddon {
 
         private Factories() {}
 
-        public static void register(Category category, AddonFactory factory) {
-            FACTORIES.put(category, factory);
-        }
+        public static void register(Category category, AddonFactory factory) { FACTORIES.put(category, factory); }
 
         /** @return null when there is no factory or it fails */
         public static CoreCatalogAddon create(Category category, String id, String name, String description, ResourceLocation icon, CompoundTag tag) {
@@ -453,9 +427,7 @@ public class CoreCatalogAddon {
 
         public boolean isLoading() { return !isFastLoaded || isExhaustiveScanRunning; }
 
-        public void markDirty() {
-            isDirty = true;
-        }
+        public void markDirty() { isDirty = true; }
 
         public synchronized void reset() {
             synchronized (allAddons) {

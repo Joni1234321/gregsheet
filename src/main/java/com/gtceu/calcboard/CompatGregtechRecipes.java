@@ -29,13 +29,9 @@ public final class CompatGregtechRecipes {
         return null;
     }
 
-    private static Object callFirst(Object target, String... methods) {
-        return member(target, methods);
-    }
+    private static Object callFirst(Object target, String... methods) { return member(target, methods); }
 
-    private static Object getFirst(Object target, String... fields) {
-        return member(target, new String[0], fields);
-    }
+    private static Object getFirst(Object target, String... fields) { return member(target, new String[0], fields); }
 
     /**
      * Handles GTCEu recipe reflection and detail extraction (EUt, duration, voltage tier, ebf temp, steam boilers).
@@ -49,9 +45,7 @@ public final class CompatGregtechRecipes {
 
         private static final ClassValue<Boolean> GT_SHAPE_CACHE = new ClassValue<>() {
             @Override
-            protected Boolean computeValue(Class<?> type) {
-                return computeGTRecipeShape(type);
-            }
+            protected Boolean computeValue(Class<?> type) { return computeGTRecipeShape(type); }
         };
 
         public static boolean isGTCategoryNamespace(String namespace) {
@@ -59,9 +53,7 @@ public final class CompatGregtechRecipes {
             return ns.equals("gtceu") || ns.equals("start_core") || ns.equals("gtceu_start") || ns.equals("start") || ns.equals("star_technology");
         }
 
-        public static boolean isGTRecipe(Object backing) {
-            return matchesGTRecipeShape(unwrapRecipe(backing));
-        }
+        public static boolean isGTRecipe(Object backing) { return matchesGTRecipeShape(unwrapRecipe(backing)); }
 
         private static ResourceLocation readRecipeTypeId(Object recipe) {
             return CoreCatalogMultiblocks.extractRecipeTypeId(Reflect.get(recipe, "recipeType"));
@@ -157,9 +149,7 @@ public final class CompatGregtechRecipes {
             return backing;
         }
 
-        private static boolean matchesGTRecipeShape(Object candidate) {
-            return candidate != null && GT_SHAPE_CACHE.get(candidate.getClass());
-        }
+        private static boolean matchesGTRecipeShape(Object candidate) { return candidate != null && GT_SHAPE_CACHE.get(candidate.getClass()); }
 
         /** A GTRecipe subclass, or a class with GTRecipe's fields, or one with a duration and an EU/t getter. */
         private static boolean computeGTRecipeShape(Class<?> type) {
@@ -178,9 +168,7 @@ public final class CompatGregtechRecipes {
             return Arrays.stream(names).anyMatch(name -> Reflect.method(type, name) != null);
         }
 
-        private static boolean hasField(Class<?> type, String fieldName) {
-            return Reflect.field(type, fieldName) != null;
-        }
+        private static boolean hasField(Class<?> type, String fieldName) { return Reflect.field(type, fieldName) != null; }
 
         private static class EmiGTCEuHelper {
             private static ResourceLocation getCategoryId(Object emiRecipeObj) {
@@ -461,9 +449,7 @@ public final class CompatGregtechRecipes {
         }
 
         @SuppressWarnings("unchecked")
-        private static List<Object> asList(Object result) {
-            return result instanceof List<?> list ? (List<Object>) list : Collections.emptyList();
-        }
+        private static List<Object> asList(Object result) { return result instanceof List<?> list ? (List<Object>) list : Collections.emptyList(); }
 
         public static CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(
                 Object backingRecipe,

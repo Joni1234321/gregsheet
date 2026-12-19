@@ -43,19 +43,13 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     }
 
     @Override
-    public String getModId() {
-        return MOD_ID;
-    }
+    public String getModId() { return MOD_ID; }
 
     @Override
-    public int getPriority() {
-        return 90;
-    }
+    public int getPriority() { return 90; }
 
     @Override
-    public boolean isLoaded() {
-        return Compat.anyModLoaded(true, MOD_ID, MOD_ID_ADDITION);
-    }
+    public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID, MOD_ID_ADDITION); }
 
     @Override
     public boolean handlesCategory(ResourceLocation categoryId) {
@@ -68,9 +62,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     }
 
     @Override
-    public void initialize() {
-        CoreModelProps.Extractors.register(new RpmExtractor());
-    }
+    public void initialize() { CoreModelProps.Extractors.register(new RpmExtractor()); }
 
     @Override
     public boolean handlesNode(CoreModelNode node) {
@@ -143,9 +135,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     }
 
     @Override
-    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
-        Recipes.collectNativeCatalogRecipes(collector);
-    }
+    public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) { Recipes.collectNativeCatalogRecipes(collector); }
 
     @Override
     public void populateExtraBOMParts(CoreModelNode node, List<CoreCatalogParts.StructurePart> parts) {
@@ -211,13 +201,9 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             return Boolean.TRUE.equals(node.properties.get(IS_CREATE_BOILER)) || Stress.isSteamEngine(Stress.findBlock(node.getMachineIcon()));
         }
 
-        public static int getSizeLevel(int sizeBlocks) {
-            return Math.max(0, Math.min(18, sizeBlocks / 4));
-        }
+        public static int getSizeLevel(int sizeBlocks) { return Math.max(0, Math.min(18, sizeBlocks / 4)); }
 
-        private static int getWaterLevel(int waterMbTick) {
-            return Math.max(0, Math.min(18, waterMbTick / 10));
-        }
+        private static int getWaterLevel(int waterMbTick) { return Math.max(0, Math.min(18, waterMbTick / 10)); }
 
         /** The boiler level: -1 when too small or dry, 0 when unheated (passive). */
         public static int calculateEffectiveLevel(int sizeBlocks, int heatLevel, int waterMbTick) {
@@ -359,9 +345,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             this.heatLevel = heatLevel;
         }
 
-        public boolean isSuperheated() {
-            return heatLevel >= 2;
-        }
+        public boolean isSuperheated() { return heatLevel >= 2; }
 
         @Override
         public CoreCatalogAddon forMachine(CoreModelNode node) {
@@ -394,9 +378,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     public static class RpmExtractor implements CoreModelProps.Extractor {
 
         @Override
-        public String getModId() {
-            return "create";
-        }
+        public String getModId() { return "create"; }
 
         @Override
         public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
@@ -482,13 +464,9 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
         }
 
-        private static double getCapacity(Block block, double fallback) {
-            return invokePositive(GET_CAPACITY_METHOD, block, fallback);
-        }
+        private static double getCapacity(Block block, double fallback) { return invokePositive(GET_CAPACITY_METHOD, block, fallback); }
 
-        public static double getImpact(Block block, double fallback) {
-            return invokePositive(GET_IMPACT_METHOD, block, fallback);
-        }
+        public static double getImpact(Block block, double fallback) { return invokePositive(GET_IMPACT_METHOD, block, fallback); }
 
         private static int getGeneratedRpm(Block block, int fallback) {
             if (block == null || RPM_REGISTRY == null || REGISTRY_GET_METHOD == null || RPM_VALUE_METHOD == null) return fallback;

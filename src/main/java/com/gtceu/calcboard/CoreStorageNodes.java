@@ -8,9 +8,7 @@ public final class CoreStorageNodes {
 
     private CoreStorageNodes() {}
 
-    public static CompoundTag serialize(CoreModelNode node) {
-        return serialize(node, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
-    }
+    public static CompoundTag serialize(CoreModelNode node) { return serialize(node, Collections.newSetFromMap(new IdentityHashMap<>()), 0); }
 
     public static CompoundTag serialize(CoreModelNode node, Set<CoreModelGraph> visitedGraphs, int depth) {
         CompoundTag tag = new CompoundTag();
@@ -217,13 +215,9 @@ public final class CoreStorageNodes {
                 List<CoreModelBox> frames,
                 List<CoreModelGraph.ConnectionEdge> edges
         ) {
-            public boolean isEmpty() {
-                return size() == 0;
-            }
+            public boolean isEmpty() { return size() == 0; }
 
-            public int size() {
-                return nodes.size() + notes.size() + frames.size();
-            }
+            public int size() { return nodes.size() + notes.size() + frames.size(); }
         }
 
         private CompoundTag clipboardData = null;

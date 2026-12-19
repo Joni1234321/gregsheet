@@ -50,17 +50,11 @@ public final class CoreSolver {
             return connectedRate / requiredOrProducedRate;
         }
 
-        public double getPercent() {
-            return getRatio() * 100.0;
-        }
+        public double getPercent() { return getRatio() * 100.0; }
 
-        public double surplusRate() {
-            return Math.max(0.0, requiredOrProducedRate - connectedRate);
-        }
+        public double surplusRate() { return Math.max(0.0, requiredOrProducedRate - connectedRate); }
 
-        public boolean isBalanced() {
-            return isConnected && Math.abs(connectedRate - requiredOrProducedRate) <= 0.001;
-        }
+        public boolean isBalanced() { return isConnected && Math.abs(connectedRate - requiredOrProducedRate) <= 0.001; }
 
         public boolean isInputDeficit() {
             if (!isConnected || isSteadyStateRecirculating) return false;
@@ -85,21 +79,13 @@ public final class CoreSolver {
             return connectedRate > effectiveReq + 0.001;
         }
 
-        public boolean isOutputSurplus() {
-            return isConnected && connectedRate < requiredOrProducedRate - 0.001;
-        }
+        public boolean isOutputSurplus() { return isConnected && connectedRate < requiredOrProducedRate - 0.001; }
 
-        public boolean isOutputDeficit() {
-            return isConnected && connectedRate > requiredOrProducedRate + 0.001;
-        }
+        public boolean isOutputDeficit() { return isConnected && connectedRate > requiredOrProducedRate + 0.001; }
 
-        public boolean isDeficit() {
-            return isInputDeficit();
-        }
+        public boolean isDeficit() { return isInputDeficit(); }
 
-        public boolean isSurplus() {
-            return isInputSurplus();
-        }
+        public boolean isSurplus() { return isInputSurplus(); }
     }
 
     /**

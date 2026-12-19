@@ -14,21 +14,15 @@ import net.minecraft.sounds.*;
 public class ClientGuiActions {
     private final ClientGuiScreen screen;
 
-    public ClientGuiActions(ClientGuiScreen screen) {
-        this.screen = screen;
-    }
+    public ClientGuiActions(ClientGuiScreen screen) { this.screen = screen; }
 
     private static void playSound(SoundEvent sound, float pitch) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
     }
 
-    private static void notice(String key, Object... args) {
-        ClientGuiWidgets.Notice.show(Component.translatable(key, args));
-    }
+    private static void notice(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable(key, args)); }
 
-    private static void problem(String key, Object... args) {
-        ClientGuiWidgets.Notice.problem(Component.translatable(key, args));
-    }
+    private static void problem(String key, Object... args) { ClientGuiWidgets.Notice.problem(Component.translatable(key, args)); }
 
     public void addNode(CoreModelNode node) {
         Provisioning.provision(node, CoreStorage.getInstance().pageManager.getActivePage());
@@ -195,9 +189,7 @@ public class ClientGuiActions {
         return null;
     }
 
-    public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs) {
-        switchMachineWorkstation(node, newWs, null);
-    }
+    public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs) { switchMachineWorkstation(node, newWs, null); }
 
     public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs, String newMachineDisplayName) {
         if (node == null || newWs == null || Objects.equals(node.getMachineIcon(), newWs)) return;
@@ -417,13 +409,9 @@ public class ClientGuiActions {
         }
     }
 
-    public void undo() {
-        undoOrRedo(true);
-    }
+    public void undo() { undoOrRedo(true); }
 
-    public void redo() {
-        undoOrRedo(false);
-    }
+    public void redo() { undoOrRedo(false); }
 
     private void undoOrRedo(boolean undo) {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
@@ -639,9 +627,7 @@ public class ClientGuiActions {
     public static class Toolbar {
         private final ClientGuiScreen screen;
 
-        public Toolbar(ClientGuiScreen screen) {
-            this.screen = screen;
-        }
+        public Toolbar(ClientGuiScreen screen) { this.screen = screen; }
 
         public void performAutoConnect() {
             if (Screen.hasShiftDown()) {
@@ -657,9 +643,7 @@ public class ClientGuiActions {
                     "gui.gtcalcboard.toast.auto_connected", "gui.gtcalcboard.dialog.auto_connect.no_connections");
         }
 
-        public void performAutoConnectForSelection(Set<String> targetNodeIds) {
-            performAutoConnectForSelection(this.screen, targetNodeIds);
-        }
+        public void performAutoConnectForSelection(Set<String> targetNodeIds) { performAutoConnectForSelection(this.screen, targetNodeIds); }
 
         public static void performAutoConnectForSelection(ClientGuiScreen screen, Set<String> targetNodeIds) {
             if (screen == null || targetNodeIds == null || targetNodeIds.size() < 2 || screen.getGraph() == null) return;
@@ -763,17 +747,13 @@ public class ClientGuiActions {
                 inEdges.computeIfAbsent(edge.toNodeId() + ":" + edge.inputIndex(), k -> new ArrayList<>()).add(edge);
             }
 
-            boolean containsEdge(CoreModelGraph.ConnectionEdge edge) {
-                return edgeSet.contains(edge);
-            }
+            boolean containsEdge(CoreModelGraph.ConnectionEdge edge) { return edgeSet.contains(edge); }
 
             List<CoreModelGraph.ConnectionEdge> getOutEdges(String fromNodeId, int outIdx) {
                 return outEdges.getOrDefault(fromNodeId + ":" + outIdx, Collections.emptyList());
             }
 
-            boolean isInputPortFed(String toNodeId, int inIdx) {
-                return inEdges.containsKey(toNodeId + ":" + inIdx);
-            }
+            boolean isInputPortFed(String toNodeId, int inIdx) { return inEdges.containsKey(toNodeId + ":" + inIdx); }
 
             boolean isOutputFeedingReroute(CoreModelGraph graph, String fromNodeId, int outIdx, Set<String> targetNodeIds) {
                 for (CoreModelGraph.ConnectionEdge edge : getOutEdges(fromNodeId, outIdx)) {

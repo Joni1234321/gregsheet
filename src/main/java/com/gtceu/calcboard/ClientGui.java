@@ -63,25 +63,15 @@ public final class ClientGui {
             this.virtualHeight = Math.max(240, (int) Math.floor((double) windowH / boardScale));
         }
 
-        public boolean isScaled() {
-            return Math.abs(scaleRatio - 1.0) > 1e-4;
-        }
+        public boolean isScaled() { return Math.abs(scaleRatio - 1.0) > 1e-4; }
 
-        public double toVirtualX(double rawX) {
-            return rawX / scaleRatio;
-        }
+        public double toVirtualX(double rawX) { return rawX / scaleRatio; }
 
-        public double toVirtualY(double rawY) {
-            return rawY / scaleRatio;
-        }
+        public double toVirtualY(double rawY) { return rawY / scaleRatio; }
 
-        public double toGameX(double virtualX) {
-            return virtualX * scaleRatio;
-        }
+        public double toGameX(double virtualX) { return virtualX * scaleRatio; }
 
-        public double toGameY(double virtualY) {
-            return virtualY * scaleRatio;
-        }
+        public double toGameY(double virtualY) { return virtualY * scaleRatio; }
 
         public void applyPose(PoseStack pose) {
             if (isScaled()) {
@@ -201,9 +191,7 @@ public final class ClientGui {
         }
 
         /** The same colour with a new alpha, 0 to 255. */
-        public static int alpha(int color, int alpha) {
-            return (alpha << 24) | (color & 0x00FFFFFF);
-        }
+        public static int alpha(int color, int alpha) { return (alpha << 24) | (color & 0x00FFFFFF); }
 
         /** Tier colours as on the GTNH wiki's tier labels. */
         public static int tier(CoreModelTypes.Voltage tier) {
@@ -249,9 +237,7 @@ public final class ClientGui {
         private TierLabel() {}
 
         /** Width in board pixels. */
-        public static int width(CoreModelTypes.Voltage tier) {
-            return picture(tier).width();
-        }
+        public static int width(CoreModelTypes.Voltage tier) { return picture(tier).width(); }
 
         /** Draws the label with its top left at x, y. Returns its width. */
         public static int draw(net.minecraft.client.gui.GuiGraphics graphics, CoreModelTypes.Voltage tier, int x, int y) {
@@ -266,9 +252,7 @@ public final class ClientGui {
             return picture.width();
         }
 
-        private static Picture picture(CoreModelTypes.Voltage tier) {
-            return CACHE.computeIfAbsent(tier, TierLabel::make);
-        }
+        private static Picture picture(CoreModelTypes.Voltage tier) { return CACHE.computeIfAbsent(tier, TierLabel::make); }
 
         private static Picture make(CoreModelTypes.Voltage tier) {
             String name = tier.name;
@@ -429,17 +413,11 @@ public final class ClientGui {
             return (alpha << 24) | (r << 16) | (g << 8) | bChannel;
         }
 
-        private static float sRgbToLinear(float c) {
-            return (c <= 0.04045f) ? (c / 12.92f) : (float) Math.pow((c + 0.055f) / 1.055f, 2.4);
-        }
+        private static float sRgbToLinear(float c) { return (c <= 0.04045f) ? (c / 12.92f) : (float) Math.pow((c + 0.055f) / 1.055f, 2.4); }
 
-        private static float linearToSRgb(float c) {
-            return (c <= 0.0031308f) ? (12.92f * c) : (1.055f * (float) Math.pow(c, 1.0f / 2.4f) - 0.055f);
-        }
+        private static float linearToSRgb(float c) { return (c <= 0.0031308f) ? (12.92f * c) : (1.055f * (float) Math.pow(c, 1.0f / 2.4f) - 0.055f); }
 
-        private static int clampChannel(float c) {
-            return Math.min(255, Math.max(0, Math.round(c * 255.0f)));
-        }
+        private static int clampChannel(float c) { return Math.min(255, Math.max(0, Math.round(c * 255.0f))); }
     }
 
     /**
@@ -569,9 +547,7 @@ public final class ClientGui {
             Objects.requireNonNull(nodeId, "nodeId cannot be null");
         }
 
-        public static PortRef of(String nodeId, boolean isInput, int portIndex) {
-            return new PortRef(nodeId, isInput, portIndex);
-        }
+        public static PortRef of(String nodeId, boolean isInput, int portIndex) { return new PortRef(nodeId, isInput, portIndex); }
     }
 
     /** Pure geometry and allocation policy, independent of the window's GUI scale. */
@@ -831,12 +807,8 @@ public final class ClientGui {
             }
         }
 
-        private static void toast(String key, Object... args) {
-            ClientGuiWidgets.Notice.show(Component.translatable(key, args));
-        }
-        private static void notifyResult(String key, Object... args) {
-            Minecraft.getInstance().execute(() -> toast(key, args));
-        }
+        private static void toast(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable(key, args)); }
+        private static void notifyResult(String key, Object... args) { Minecraft.getInstance().execute(() -> toast(key, args)); }
     }
 
     /**
@@ -854,9 +826,7 @@ public final class ClientGui {
 
         private Prefs() {}
 
-        public synchronized void ensureLoaded() {
-            if (!loaded) load();
-        }
+        public synchronized void ensureLoaded() { if (!loaded) load(); }
 
         public synchronized boolean isWelcomeMessageSeen() {
             ensureLoaded();
@@ -946,9 +916,7 @@ public final class ClientGui {
         }
 
         /** getSaveDirectory() creates the folder, so save() needs no mkdirs. */
-        private File preferencesFile() {
-            return new File(CoreStorage.getInstance().getSaveDirectory(), "client_preferences.json");
-        }
+        private File preferencesFile() { return new File(CoreStorage.getInstance().getSaveDirectory(), "client_preferences.json"); }
     }
 
     /**
@@ -966,49 +934,31 @@ public final class ClientGui {
             return id != null && (selectedNodeIds.contains(id) || selectedNoteIds.contains(id) || selectedFrameIds.contains(id));
         }
 
-        public boolean isNodeSelected(String id) {
-            return id != null && selectedNodeIds.contains(id);
-        }
+        public boolean isNodeSelected(String id) { return id != null && selectedNodeIds.contains(id); }
 
-        public boolean isNoteSelected(String id) {
-            return id != null && selectedNoteIds.contains(id);
-        }
+        public boolean isNoteSelected(String id) { return id != null && selectedNoteIds.contains(id); }
 
-        public boolean isFrameSelected(String id) {
-            return id != null && selectedFrameIds.contains(id);
-        }
+        public boolean isFrameSelected(String id) { return id != null && selectedFrameIds.contains(id); }
 
         public boolean isPortSelected(String nodeId, boolean isInput, int portIndex) {
             return nodeId != null && selectedPorts.contains(ClientGui.PortRef.of(nodeId, isInput, portIndex));
         }
 
-        public boolean isPortSelected(ClientGui.PortRef port) {
-            return port != null && selectedPorts.contains(port);
-        }
+        public boolean isPortSelected(ClientGui.PortRef port) { return port != null && selectedPorts.contains(port); }
 
-        public boolean hasSelectedPorts() {
-            return !selectedPorts.isEmpty();
-        }
+        public boolean hasSelectedPorts() { return !selectedPorts.isEmpty(); }
 
         public boolean isEmpty() {
             return selectedNodeIds.isEmpty() && selectedNoteIds.isEmpty() && selectedFrameIds.isEmpty() && selectedPorts.isEmpty();
         }
 
-        public int size() {
-            return selectedNodeIds.size() + selectedNoteIds.size() + selectedFrameIds.size() + selectedPorts.size();
-        }
+        public int size() { return selectedNodeIds.size() + selectedNoteIds.size() + selectedFrameIds.size() + selectedPorts.size(); }
 
-        public void select(String id, boolean multi) {
-            addAfterClear(selectedNodeIds, id, multi);
-        }
+        public void select(String id, boolean multi) { addAfterClear(selectedNodeIds, id, multi); }
 
-        public void selectNote(String id, boolean multi) {
-            addAfterClear(selectedNoteIds, id, multi);
-        }
+        public void selectNote(String id, boolean multi) { addAfterClear(selectedNoteIds, id, multi); }
 
-        public void selectFrame(String id, boolean multi) {
-            addAfterClear(selectedFrameIds, id, multi);
-        }
+        public void selectFrame(String id, boolean multi) { addAfterClear(selectedFrameIds, id, multi); }
 
         private void addAfterClear(Set<String> set, String id, boolean multi) {
             if (!multi) clear();
@@ -1021,21 +971,13 @@ public final class ClientGui {
             selectedPorts.removeIf(p -> p.nodeId().equals(id));
         }
 
-        public void toggle(String id) {
-            flip(selectedNodeIds, id);
-        }
+        public void toggle(String id) { flip(selectedNodeIds, id); }
 
-        public void toggleNote(String id) {
-            flip(selectedNoteIds, id);
-        }
+        public void toggleNote(String id) { flip(selectedNoteIds, id); }
 
-        public void toggleFrame(String id) {
-            flip(selectedFrameIds, id);
-        }
+        public void toggleFrame(String id) { flip(selectedFrameIds, id); }
 
-        private static void flip(Set<String> set, String id) {
-            if (id != null && !set.remove(id)) set.add(id);
-        }
+        private static void flip(Set<String> set, String id) { if (id != null && !set.remove(id)) set.add(id); }
 
         public void selectPort(String nodeId, boolean isInput, int portIndex, boolean multi) {
             if (!multi) clear();

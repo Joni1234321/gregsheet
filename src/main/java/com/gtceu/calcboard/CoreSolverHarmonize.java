@@ -481,9 +481,7 @@ public final class CoreSolverHarmonize {
         return poolFrame.containsNode(node.id) || poolFrame.isPointInside(node.posX, node.posY);
     }
 
-    private static double roundFractional(double value) {
-        return Math.max(0.0001, Math.round(value * 10000.0) / 10000.0);
-    }
+    private static double roundFractional(double value) { return Math.max(0.0001, Math.round(value * 10000.0) / 10000.0); }
 
     private static boolean updateNodeCount(CoreModelNode node, double newCount) {
         double oldCount = node.getMachineCount();

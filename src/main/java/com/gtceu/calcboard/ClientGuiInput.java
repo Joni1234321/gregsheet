@@ -23,9 +23,7 @@ public class ClientGuiInput {
         this.stateMachine = new StateMachine(ctx);
     }
 
-    public boolean isDraggingWire() {
-        return stateMachine.currentState instanceof WireConnecting || ctx.wires.isDraggingWire();
-    }
+    public boolean isDraggingWire() { return stateMachine.currentState instanceof WireConnecting || ctx.wires.isDraggingWire(); }
 
     public void cancelWireDrag() {
         stateMachine.cancelCurrentInteraction();
@@ -55,9 +53,7 @@ public class ClientGuiInput {
         return handled;
     }
 
-    public void renderMarquee(GuiGraphics graphics) {
-        ctx.selection.renderMarquee(graphics, screen);
-    }
+    public void renderMarquee(GuiGraphics graphics) { ctx.selection.renderMarquee(graphics, screen); }
 
     /** True if the board hides this machine inside a folded or embedded box. */
     private static boolean isHidden(ClientGuiScreen screen, ClientGuiCard widget) {
@@ -119,22 +115,14 @@ public class ClientGuiInput {
     public interface State {
         default void onExit(Context ctx) {}
 
-        default boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) {
-            return false;
-        }
+        default boolean onMouseDown(Context ctx, double canvasX, double canvasY, int button) { return false; }
 
-        default boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
-            return false;
-        }
+        default boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) { return false; }
 
-        default boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
-            return false;
-        }
+        default boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) { return false; }
 
         /** Leaving the state runs onExit, which does the cleanup for most states. */
-        default void cancel(Context ctx) {
-            ctx.stateMachine.returnToIdle();
-        }
+        default void cancel(Context ctx) { ctx.stateMachine.returnToIdle(); }
     }
 
     /** Switches between the interaction states. */
@@ -154,9 +142,7 @@ public class ClientGuiInput {
             currentState = newState;
         }
 
-        public void returnToIdle() {
-            transitionTo(idleState);
-        }
+        public void returnToIdle() { transitionTo(idleState); }
 
         void cancelCurrentInteraction() {
             currentState.cancel(context);
@@ -167,9 +153,7 @@ public class ClientGuiInput {
     /** Dragging a marquee selection box across the canvas. */
     public static final class BoxSelecting implements State {
         @Override
-        public void onExit(Context ctx) {
-            ctx.selection.stopBoxSelection();
-        }
+        public void onExit(Context ctx) { ctx.selection.stopBoxSelection(); }
 
         @Override
         public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
@@ -208,14 +192,10 @@ public class ClientGuiInput {
     public static final class ItemInteracting implements State {
         private final boolean note;
 
-        ItemInteracting(boolean note) {
-            this.note = note;
-        }
+        ItemInteracting(boolean note) { this.note = note; }
 
         @Override
-        public void onExit(Context ctx) {
-            ctx.dragStartPositions.clear();
-        }
+        public void onExit(Context ctx) { ctx.dragStartPositions.clear(); }
 
         @Override
         public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
@@ -582,9 +562,7 @@ public class ClientGuiInput {
     /** Dragging one or more machines, boxes and notes across the canvas. */
     public static final class NodeDragging implements State {
         @Override
-        public void onExit(Context ctx) {
-            ctx.draggingNode = null;
-        }
+        public void onExit(Context ctx) { ctx.draggingNode = null; }
 
         @Override
         public void cancel(Context ctx) {
@@ -665,9 +643,7 @@ public class ClientGuiInput {
     /** Dragging a machine card's resize handle. */
     public static final class NodeResizing implements State {
         @Override
-        public void onExit(Context ctx) {
-            ctx.resizingNode = null;
-        }
+        public void onExit(Context ctx) { ctx.resizingNode = null; }
 
         @Override
         public void cancel(Context ctx) {
@@ -789,9 +765,7 @@ public class ClientGuiInput {
     /** Dragging a wire from a slot. */
     public static final class WireConnecting implements State {
         @Override
-        public void onExit(Context ctx) {
-            if (ctx.wires.isDraggingWire()) ctx.wires.cancelWireDrag();
-        }
+        public void onExit(Context ctx) { if (ctx.wires.isDraggingWire()) ctx.wires.cancelWireDrag(); }
 
         @Override
         public void cancel(Context ctx) {

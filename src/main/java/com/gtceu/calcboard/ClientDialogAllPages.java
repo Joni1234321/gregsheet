@@ -23,9 +23,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         TOTALS, PARTS;
 
         /** B is Totals; M and Shift+B are Parts. */
-        static Tab forKey(int keyCode, boolean shift) {
-            return keyCode == GLFW.GLFW_KEY_M || shift ? PARTS : TOTALS;
-        }
+        static Tab forKey(int keyCode, boolean shift) { return keyCode == GLFW.GLFW_KEY_M || shift ? PARTS : TOTALS; }
     }
 
     private enum Status { DEFICIT, SURPLUS, BALANCED }
@@ -84,13 +82,9 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
         else ClientTutorial.INSTANCE.onBOMOpened();
     }
 
-    public void markDirty() {
-        dirty = true;
-    }
+    public void markDirty() { dirty = true; }
 
-    private static String tr(String key, Object... args) {
-        return ClientDialog.text("gui.gtcalcboard." + key, args);
-    }
+    private static String tr(String key, Object... args) { return ClientDialog.text("gui.gtcalcboard." + key, args); }
 
     private static List<CoreStoragePages.Page> pages() {
         return CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> !p.isModuleSubPage()).toList();
@@ -406,9 +400,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
     // ---------------------------------------------------------------- input
 
     @Override
-    public boolean closesOnOutsideClick() {
-        return true;
-    }
+    public boolean closesOnOutsideClick() { return true; }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {

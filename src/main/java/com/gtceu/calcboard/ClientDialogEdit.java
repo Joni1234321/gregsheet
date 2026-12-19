@@ -46,9 +46,7 @@ public final class ClientDialogEdit {
         off.setFocused(false);
     }
 
-    private static boolean isEnter(int keyCode) {
-        return keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
-    }
+    private static boolean isEnter(int keyCode) { return keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER; }
 
     /** Pop-up frame with a strip in the colour being picked under the title. */
     private static void editorFrame(Kit k, int x, int y, int w, int h, int color, String titleKey) {
@@ -83,9 +81,7 @@ public final class ClientDialogEdit {
         private boolean initialSharedMode;
         private double initialTargetCapacity;
 
-        public Box(ClientGuiScreen parent) {
-            super(parent, 300, 158);
-        }
+        public Box(ClientGuiScreen parent) { super(parent, 300, 158); }
 
         public void open(CoreModelBox frame) {
             targetFrame = frame;
@@ -105,9 +101,7 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -234,9 +228,7 @@ public final class ClientDialogEdit {
         private String initialTitle;
         private String initialContent;
 
-        public Note(ClientGuiScreen parent) {
-            super(parent, 320, 240);
-        }
+        public Note(ClientGuiScreen parent) { super(parent, 320, 240); }
 
         public void open(CoreModelBox.Note note) {
             targetNote = note;
@@ -252,9 +244,7 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -277,9 +267,7 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        public boolean mouseReleased(double mouseX, double mouseY, int button) {
-            return contentInput.mouseReleased(mouseX, mouseY, button);
-        }
+        public boolean mouseReleased(double mouseX, double mouseY, int button) { return contentInput.mouseReleased(mouseX, mouseY, button); }
 
         @Override
         public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
@@ -350,9 +338,7 @@ public final class ClientDialogEdit {
         private int selectedIndex;
         private int scroll;
 
-        public SwapOre(ClientGuiScreen parent) {
-            super(parent, 260, 210);
-        }
+        public SwapOre(ClientGuiScreen parent) { super(parent, 260, 210); }
 
         public void open(OreSlot slot) {
             this.slot = slot;
@@ -367,9 +353,7 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        public void tick() {
-            if (loading) loadWhenReady();
-        }
+        public void tick() { if (loading) loadWhenReady(); }
 
         private void loadWhenReady() {
             if (ClientSearch.Cache.GLOBAL_CACHED) {
@@ -396,9 +380,7 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -438,9 +420,7 @@ public final class ClientDialogEdit {
             return true;
         }
 
-        private void scrollTo(int row) {
-            scroll = Math.max(0, Math.min(Math.max(0, results.size() - VISIBLE_ROWS), row));
-        }
+        private void scrollTo(int row) { scroll = Math.max(0, Math.min(Math.max(0, results.size() - VISIBLE_ROWS), row)); }
 
         @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -484,9 +464,7 @@ public final class ClientDialogEdit {
         private int outputIndex = -1;
         private EditBox rateEditBox;
 
-        public TargetRate(ClientGuiScreen parent) {
-            super(parent, 280, 155);
-        }
+        public TargetRate(ClientGuiScreen parent) { super(parent, 280, 155); }
 
         public void open(CoreModelNode node, int outputIndex) {
             if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size()) return;
@@ -560,9 +538,7 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        public boolean charTyped(char codePoint, int modifiers) {
-            return visible && rateEditBox.charTyped(codePoint, modifiers);
-        }
+        public boolean charTyped(char codePoint, int modifiers) { return visible && rateEditBox.charTyped(codePoint, modifiers); }
 
         private void apply() {
             OptionalDouble count = requiredCount(targetNode.outputs.get(outputIndex));

@@ -17,17 +17,11 @@ public class ClientSearchFilter {
 
     /** Where everything in the dialog sits. The three preset buttons are All, None and Defaults. */
     private record Layout(int x, int y, int w, int h, int[] btnX, int[] btnW, int listX, int listY, int listW, int listH) {
-        int unsuppY() {
-            return listY + listH + 4;
-        }
+        int unsuppY() { return listY + listH + 4; }
 
-        int doneX() {
-            return x + (w - 60) / 2;
-        }
+        int doneX() { return x + (w - 60) / 2; }
 
-        int doneY() {
-            return y + h - 20;
-        }
+        int doneY() { return y + h - 20; }
     }
 
     private static final Component[] PRESETS = {Component.translatable("gui.gtcalcboard.filter.all"),
@@ -99,13 +93,9 @@ public class ClientSearchFilter {
         return new Layout(x, y, w, h, btnX, btnW, x + 8, y + 44, w - 16, h - 90);
     }
 
-    private static boolean in(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
-    }
+    private static boolean in(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
 
-    private int visibleRows(Layout l) {
-        return Math.max(1, l.listH() / ROW_HEIGHT);
-    }
+    private int visibleRows(Layout l) { return Math.max(1, l.listH() / ROW_HEIGHT); }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, int screenW, int screenH) {
         if (!visible) return;
@@ -194,9 +184,7 @@ public class ClientSearchFilter {
         changed();
     }
 
-    private void changed() {
-        if (onFilterChanged != null) onFilterChanged.run();
-    }
+    private void changed() { if (onFilterChanged != null) onFilterChanged.run(); }
 
     private boolean close() {
         setVisible(false);
@@ -232,9 +220,7 @@ public class ClientSearchFilter {
         return true;
     }
 
-    public boolean charTyped(char codePoint, int modifiers) {
-        return visible && searchBox.charTyped(codePoint, modifiers);
-    }
+    public boolean charTyped(char codePoint, int modifiers) { return visible && searchBox.charTyped(codePoint, modifiers); }
 
     /** Which recipe categories are hidden, saved to a JSON file in the config folder. */
     public static class Config {
@@ -308,9 +294,7 @@ public class ClientSearchFilter {
             if (lower.contains(":")) excludedCategories.add(lower.substring(lower.indexOf(':') + 1));
         }
 
-        public Set<String> getExcludedCategories() {
-            return Collections.unmodifiableSet(excludedCategories);
-        }
+        public Set<String> getExcludedCategories() { return Collections.unmodifiableSet(excludedCategories); }
 
         void resetDefaults() {
             excludedCategories.clear();

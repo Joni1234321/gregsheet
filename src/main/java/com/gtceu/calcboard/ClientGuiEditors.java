@@ -32,29 +32,17 @@ public class ClientGuiEditors {
         cursorPos = highlightPos = text.length();
     }
 
-    public void stopEditing() {
-        isEditing = false;
-    }
+    public void stopEditing() { isEditing = false; }
 
-    public String getText() {
-        return text.toString();
-    }
+    public String getText() { return text.toString(); }
 
-    public int getSelectionStart() {
-        return Math.min(cursorPos, highlightPos);
-    }
+    public int getSelectionStart() { return Math.min(cursorPos, highlightPos); }
 
-    public int getSelectionEnd() {
-        return Math.max(cursorPos, highlightPos);
-    }
+    public int getSelectionEnd() { return Math.max(cursorPos, highlightPos); }
 
-    public boolean hasSelection() {
-        return cursorPos != highlightPos;
-    }
+    public boolean hasSelection() { return cursorPos != highlightPos; }
 
-    public String getSelectedText() {
-        return text.substring(getSelectionStart(), getSelectionEnd());
-    }
+    public String getSelectedText() { return text.substring(getSelectionStart(), getSelectionEnd()); }
 
     public void deleteSelection() {
         int start = getSelectionStart();
@@ -95,9 +83,7 @@ public class ClientGuiEditors {
         if (!shiftDown) highlightPos = cursorPos;
     }
 
-    public void onDrag(Font font, double relativeX) {
-        cursorPos = charIndexAt(font, relativeX);
-    }
+    public void onDrag(Font font, double relativeX) { cursorPos = charIndexAt(font, relativeX); }
 
     /** Always consumes the key while editing, so it does not reach the canvas shortcuts. */
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -191,9 +177,7 @@ public class ClientGuiEditors {
             return txt;
         }
 
-        public boolean charTyped(char codePoint, int modifiers) {
-            return editor.charTyped(codePoint, modifiers);
-        }
+        public boolean charTyped(char codePoint, int modifiers) { return editor.charTyped(codePoint, modifiers); }
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!editor.isEditing) return false;
@@ -208,25 +192,17 @@ public class ClientGuiEditors {
             return editor.keyPressed(keyCode, scanCode, modifiers);
         }
 
-        public void onClick(Font font, double mouseX, double textStartX, boolean shiftDown) {
-            editor.onClick(font, mouseX - textStartX, shiftDown);
-        }
+        public void onClick(Font font, double mouseX, double textStartX, boolean shiftDown) { editor.onClick(font, mouseX - textStartX, shiftDown); }
 
-        public void onDrag(Font font, double mouseX, double textStartX) {
-            editor.onDrag(font, mouseX - textStartX);
-        }
+        public void onDrag(Font font, double mouseX, double textStartX) { editor.onDrag(font, mouseX - textStartX); }
     }
 
     /** Machine count. */
     public static class Count extends Field {
 
-        public Count(ClientGuiCard widget) {
-            super(widget, new ClientGuiEditors(12, c -> Character.isDigit(c) || c == '.'), true);
-        }
+        public Count(ClientGuiCard widget) { super(widget, new ClientGuiEditors(12, c -> Character.isDigit(c) || c == '.'), true); }
 
-        public void startEditing() {
-            editor.startEditing(formatCount(widget.node.getMachineCount()));
-        }
+        public void startEditing() { editor.startEditing(formatCount(widget.node.getMachineCount())); }
 
         @Override
         void apply(String text) {
@@ -255,9 +231,7 @@ public class ClientGuiEditors {
         }
 
         @Override
-        String idleText() {
-            return formatCount(widget.node.getMachineCount());
-        }
+        String idleText() { return formatCount(widget.node.getMachineCount()); }
 
         @Override
         public boolean charTyped(char codePoint, int modifiers) {
@@ -268,9 +242,7 @@ public class ClientGuiEditors {
             return editor.charTyped(codePoint, modifiers);
         }
 
-        public static String formatCount(double count) {
-            return String.format(java.util.Locale.ROOT, "%.2f", count).replaceAll("\\.?0+$", "");
-        }
+        public static String formatCount(double count) { return String.format(java.util.Locale.ROOT, "%.2f", count).replaceAll("\\.?0+$", ""); }
     }
 
     /** Node, group and module names. Escape cancels. */
@@ -283,9 +255,7 @@ public class ClientGuiEditors {
             this.node = node;
         }
 
-        public void startEditing() {
-            editor.startEditing(node.name);
-        }
+        public void startEditing() { editor.startEditing(node.name); }
 
         public void commitEdit() {
             if (!editor.isEditing) return;
@@ -295,9 +265,7 @@ public class ClientGuiEditors {
         }
 
         @Override
-        public void commit() {
-            commitEdit();
-        }
+        public void commit() { commitEdit(); }
 
         @Override
         void apply(String text) {
@@ -312,21 +280,15 @@ public class ClientGuiEditors {
         }
 
         @Override
-        String idleText() {
-            return node.name;
-        }
+        String idleText() { return node.name; }
     }
 
     /** Machine parallel factor. */
     public static class Parallel extends Field {
 
-        public Parallel(ClientGuiCard widget) {
-            super(widget, new ClientGuiEditors(8, Character::isDigit), true);
-        }
+        public Parallel(ClientGuiCard widget) { super(widget, new ClientGuiEditors(8, Character::isDigit), true); }
 
-        public void startEditing() {
-            editor.startEditing(String.valueOf(widget.node.getParallel()));
-        }
+        public void startEditing() { editor.startEditing(String.valueOf(widget.node.getParallel())); }
 
         @Override
         void apply(String text) {
@@ -353,9 +315,7 @@ public class ClientGuiEditors {
         }
 
         @Override
-        String idleText() {
-            return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString();
-        }
+        String idleText() { return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString(); }
     }
 
     /** Target batch amount on reroute and goal nodes. Escape cancels. */
@@ -365,9 +325,7 @@ public class ClientGuiEditors {
             super(widget, new ClientGuiEditors(24, c -> Character.isDigit(c) || c == '.' || c == ' ' || Character.isLetter(c)), false);
         }
 
-        public void startEditing() {
-            editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid()));
-        }
+        public void startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid())); }
 
         @Override
         void apply(String text) {

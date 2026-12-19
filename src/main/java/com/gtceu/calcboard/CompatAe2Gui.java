@@ -171,9 +171,7 @@ public final class CompatAe2Gui {
             }
         }
 
-        private static boolean isLinked(String pageId) {
-            return !pageId.isEmpty() && CompatAe2.Patterns.getInstance().isPageBound(pageId);
-        }
+        private static boolean isLinked(String pageId) { return !pageId.isEmpty() && CompatAe2.Patterns.getInstance().isPageBound(pageId); }
 
         private static void renderEtaPanel(Kit k, AbstractContainerScreen<?> screen, CompatAe2.PlanResult eta) {
             int top = screen.getGuiTop();

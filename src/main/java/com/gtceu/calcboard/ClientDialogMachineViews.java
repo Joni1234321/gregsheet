@@ -108,9 +108,7 @@ public final class ClientDialogMachineViews {
         private final ClientDialogMachine dialog;
         private double scrollY = 0;
 
-        public Mcf(ClientDialogMachine dialog) {
-            this.dialog = dialog;
-        }
+        public Mcf(ClientDialogMachine dialog) { this.dialog = dialog; }
 
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
             CompatGregtechMultiblocks.Mcf.SlotConfig cfg = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node);
@@ -329,13 +327,9 @@ public final class ClientDialogMachineViews {
             return selectedIngredientIndex >= 0 && selectedIngredientIndex < list.size() ? list.get(selectedIngredientIndex) : null;
         }
 
-        private boolean isAux(boolean isInput, int idx) {
-            return isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx);
-        }
+        private boolean isAux(boolean isInput, int idx) { return isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx); }
 
-        private boolean isSelectedAuxiliary() {
-            return selectedIngredientIndex >= 0 && isAux(isInputSelected, selectedIngredientIndex);
-        }
+        private boolean isSelectedAuxiliary() { return selectedIngredientIndex >= 0 && isAux(isInputSelected, selectedIngredientIndex); }
 
         private void overrideAmount(boolean isInput, int idx, double amount) {
             if (isInput) node.overrideInputAmount(idx, amount);
@@ -498,9 +492,7 @@ public final class ClientDialogMachineViews {
             syncAmountBox();
         }
 
-        private static String formatNumber(double val) {
-            return String.format(Locale.ROOT, val == Math.floor(val) ? "%.0f" : "%.2f", val);
-        }
+        private static String formatNumber(double val) { return String.format(Locale.ROOT, val == Math.floor(val) ? "%.0f" : "%.2f", val); }
     }
 
     /** Star Technology threading helixes: helix counts on the left, stat allocation on the right. */
@@ -550,13 +542,9 @@ public final class ClientDialogMachineViews {
         private final ClientDialogMachine dialog;
         private CoreModelTypes.ThreadingHelix.Category selectedTab = TABS[0];
 
-        public ThreadingHelix(ClientDialogMachine dialog) {
-            this.dialog = dialog;
-        }
+        public ThreadingHelix(ClientDialogMachine dialog) { this.dialog = dialog; }
 
-        private static String number(String format, double value) {
-            return String.format(Locale.ROOT, format, value);
-        }
+        private static String number(String format, double value) { return String.format(Locale.ROOT, format, value); }
 
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
             Font font = k.font;

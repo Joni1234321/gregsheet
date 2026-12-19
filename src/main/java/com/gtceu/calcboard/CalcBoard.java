@@ -117,9 +117,7 @@ public class CalcBoard {
             return 1;
         }
 
-        private static void tell(Minecraft mc, Component msg) {
-            if (mc.player != null) mc.player.sendSystemMessage(msg);
-        }
+        private static void tell(Minecraft mc, Component msg) { if (mc.player != null) mc.player.sendSystemMessage(msg); }
     }
 
     @Mod.EventBusSubscriber(modid = MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -162,9 +160,7 @@ public class CalcBoard {
         private static int welcomeMessageDelayTicks = -1;
 
         @SubscribeEvent
-        public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
-            ChatCommands.register(event.getDispatcher());
-        }
+        public static void onRegisterClientCommands(RegisterClientCommandsEvent event) { ChatCommands.register(event.getDispatcher()); }
 
         /** Opens the board from the welcome message link without sending a command to the server. */
         @SubscribeEvent
@@ -429,9 +425,7 @@ public class CalcBoard {
         }
 
         @Override
-        public String getSelectedLanguage() {
-            return Minecraft.getInstance().getLanguageManager().getSelected();
-        }
+        public String getSelectedLanguage() { return Minecraft.getInstance().getLanguageManager().getSelected(); }
 
         @Override
         public RegistryAccess getRegistryAccess() {

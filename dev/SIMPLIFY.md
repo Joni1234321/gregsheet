@@ -27,6 +27,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Null checks that cannot fire | In the `CoreModel*`, `CoreCatalog*`, `CompatStarTech` and main `CompatGregtech*` files. Not worth doing for the rest: it removed about 400 lines for a lot of work. Code lines after this: 59999 |
 
+| Recipe search on the kit, one-line methods | Recipe search draws and clicks through `ClientDialog.Kit`; the board shortcuts are one `switch`; 1,125 methods whose body is one statement are written on one line (`T name() { return x; }`). Plain data classes were already records. Code lines after this: 56494 |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

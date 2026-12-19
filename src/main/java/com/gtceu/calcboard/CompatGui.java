@@ -85,9 +85,7 @@ public final class CompatGui {
     public static class Generic implements Handler {
 
         @Override
-        public String getModId() {
-            return "generic";
-        }
+        public String getModId() { return "generic"; }
 
         @Override
         public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
@@ -105,14 +103,10 @@ public final class CompatGui {
     public static class Vanilla implements Handler {
 
         @Override
-        public String getModId() {
-            return "minecraft";
-        }
+        public String getModId() { return "minecraft"; }
 
         @Override
-        public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
-            singleblockNote(k, x, y);
-        }
+        public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) { singleblockNote(k, x, y); }
     }
 
     public static class InventoryProfiles {
@@ -147,9 +141,7 @@ public final class CompatGui {
     public static class Thermal implements Handler {
 
         @Override
-        public String getModId() {
-            return "thermal";
-        }
+        public String getModId() { return "thermal"; }
 
         @Override
         public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {
@@ -168,9 +160,7 @@ public final class CompatGui {
     public static class NewAge implements Handler {
 
         @Override
-        public String getModId() {
-            return "create_new_age";
-        }
+        public String getModId() { return "create_new_age"; }
 
         @Override
         public void drawHeader(ClientDialogMachine dialog, Kit k, CoreModelNode node, int x, int y, int w) {

@@ -206,9 +206,7 @@ public final class CoreSolverSummary {
     /**
      * Solves the overall graph and computes total EU/t, raw ingredients, net outputs, and byproducts.
      */
-    public static Balance computeSummary(CoreModelGraph graph) {
-        return computeSummary(graph, true);
-    }
+    public static Balance computeSummary(CoreModelGraph graph) { return computeSummary(graph, true); }
 
     /**
      * Computes the balance summary using existing node efficiencies and port states without re-evaluating efficiencies.
@@ -216,9 +214,7 @@ public final class CoreSolverSummary {
      */
     private static final int MAX_MODULE_DEPTH = 16;
 
-    public static Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) {
-        return computeSummary(graph, false);
-    }
+    public static Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) { return computeSummary(graph, false); }
 
     public static Balance computeSubsetSummary(CoreModelGraph graph, Set<String> nodeIds) {
         if (graph == null || nodeIds == null || nodeIds.isEmpty()) {
@@ -947,17 +943,11 @@ public final class CoreSolverSummary {
             this(totalEUt, 0.0, 0.0, highestVoltageTier, totalMachineCount, machineBreakdown, rawInputs, netOutputs, fullyBalanced, totalProduction, totalConsumption, Map.of(), 0L, Map.of(), Map.of());
         }
 
-        public boolean hasDeficits() {
-            return !rawInputs.isEmpty();
-        }
+        public boolean hasDeficits() { return !rawInputs.isEmpty(); }
 
-        public boolean hasOutputs() {
-            return !netOutputs.isEmpty();
-        }
+        public boolean hasOutputs() { return !netOutputs.isEmpty(); }
 
-        public boolean hasVoidedOutputs() {
-            return voidedOutputs != null && !voidedOutputs.isEmpty();
-        }
+        public boolean hasVoidedOutputs() { return voidedOutputs != null && !voidedOutputs.isEmpty(); }
 
         /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
         public Map<CoreModelRecipe.Stack, Double> usedInside() {
@@ -1178,17 +1168,11 @@ public final class CoreSolverSummary {
             double producedRate,
             double consumedRate
         ) {
-            public double netRate() {
-                return producedRate - consumedRate;
-            }
+            public double netRate() { return producedRate - consumedRate; }
 
-            public boolean hasProduction() {
-                return producedRate > 0.0001;
-            }
+            public boolean hasProduction() { return producedRate > 0.0001; }
 
-            public boolean hasConsumption() {
-                return consumedRate > 0.0001;
-            }
+            public boolean hasConsumption() { return consumedRate > 0.0001; }
         }
 
         public static GlobalSummary empty() {
@@ -1209,25 +1193,15 @@ public final class CoreSolverSummary {
             );
         }
 
-        public boolean hasDeficits() {
-            return !rawInputs.isEmpty();
-        }
+        public boolean hasDeficits() { return !rawInputs.isEmpty(); }
 
-        public boolean hasOutputs() {
-            return !netOutputs.isEmpty();
-        }
+        public boolean hasOutputs() { return !netOutputs.isEmpty(); }
 
-        public boolean isPowerSurplus() {
-            return totalGeneratedEUt >= totalConsumedEUt;
-        }
+        public boolean isPowerSurplus() { return totalGeneratedEUt >= totalConsumedEUt; }
 
-        public boolean isPowerDeficit() {
-            return totalConsumedEUt > totalGeneratedEUt;
-        }
+        public boolean isPowerDeficit() { return totalConsumedEUt > totalGeneratedEUt; }
 
-        public double getNetPower() {
-            return totalGeneratedEUt - totalConsumedEUt;
-        }
+        public double getNetPower() { return totalGeneratedEUt - totalConsumedEUt; }
 
         public List<PageContribution> getContributionsFor(CoreModelRecipe.Stack stack) {
             if (stack == null) return Collections.emptyList();

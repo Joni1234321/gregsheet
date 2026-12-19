@@ -469,9 +469,7 @@ public class ClientSearch {
         }
 
         @Override
-        public CoreModelNode build(CoreModelRecipe.Searchable recipe) {
-            return ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe());
-        }
+        public CoreModelNode build(CoreModelRecipe.Searchable recipe) { return ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe()); }
     }
 
     /** The global recipe cache, its background indexing, and recipe favorites. */
@@ -502,13 +500,9 @@ public class ClientSearch {
             return new RecipeLoadingProgress(phase, 4, "gui.gtcalcboard.loading_recipe_phase." + Math.min(phase, 3), detail);
         }
 
-        public static void registerFavoritesListener(Runnable listener) {
-            if (listener != null) FAVORITES_LISTENERS.add(listener);
-        }
+        public static void registerFavoritesListener(Runnable listener) { if (listener != null) FAVORITES_LISTENERS.add(listener); }
 
-        public static void unregisterFavoritesListener(Runnable listener) {
-            FAVORITES_LISTENERS.remove(listener);
-        }
+        public static void unregisterFavoritesListener(Runnable listener) { FAVORITES_LISTENERS.remove(listener); }
 
         public static void notifyFavoritesChanged() {
             ClientGuiWidgets.FavoritesDock.clearCache();
@@ -553,9 +547,7 @@ public class ClientSearch {
             GLOBAL_VERSION++;
         }
 
-        public static int getCachedRecipeCount() {
-            return GLOBAL_RECIPES.size();
-        }
+        public static int getCachedRecipeCount() { return GLOBAL_RECIPES.size(); }
 
         public static List<CoreModelRecipe.Searchable> getGlobalRecipes() {
             synchronized (GLOBAL_RECIPES) {

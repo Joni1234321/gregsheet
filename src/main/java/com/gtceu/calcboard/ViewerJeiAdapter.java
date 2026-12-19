@@ -42,19 +42,13 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     }
 
     @Override
-    public String getViewerId() {
-        return "jei";
-    }
+    public String getViewerId() { return "jei"; }
 
     @Override
-    public boolean isAvailable() {
-        return CoreUtil.ModCompat.isJeiLoaded();
-    }
+    public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
 
     @Override
-    public boolean isRecipeBakingComplete() {
-        return jeiRuntime != null;
-    }
+    public boolean isRecipeBakingComplete() { return jeiRuntime != null; }
 
     @Override
     public void runWhenReady(Runnable callback) {
@@ -130,14 +124,10 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     }
 
     @Override
-    public boolean displayRecipes(CoreModelRecipe.Stack ingredient) {
-        return showFocus(ingredient, RecipeIngredientRole.OUTPUT);
-    }
+    public boolean displayRecipes(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.OUTPUT); }
 
     @Override
-    public boolean displayUses(CoreModelRecipe.Stack ingredient) {
-        return showFocus(ingredient, RecipeIngredientRole.INPUT);
-    }
+    public boolean displayUses(CoreModelRecipe.Stack ingredient) { return showFocus(ingredient, RecipeIngredientRole.INPUT); }
 
     /** Opens JEI on the recipes making (OUTPUT) or using (INPUT) the stack. */
     private static boolean showFocus(CoreModelRecipe.Stack ingredient, RecipeIngredientRole role) {
@@ -164,9 +154,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
 
     /** JEI has no recipe favourites of its own; these live only for the session. */
     @Override
-    public Set<ResourceLocation> getFavoriteRecipeIds() {
-        return Collections.unmodifiableSet(FAVORITE_RECIPES);
-    }
+    public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.unmodifiableSet(FAVORITE_RECIPES); }
 
     @Override
     public boolean isFavorite(Object viewerRecipe) {

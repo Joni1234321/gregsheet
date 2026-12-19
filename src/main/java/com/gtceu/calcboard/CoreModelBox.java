@@ -179,34 +179,22 @@ public class CoreModelBox {
         posY += dy;
     }
 
-    public boolean isPointInside(double canvasX, double canvasY) {
-        return inside(canvasX, canvasY, posX, posY, width, height);
-    }
+    public boolean isPointInside(double canvasX, double canvasY) { return inside(canvasX, canvasY, posX, posY, width, height); }
 
-    public boolean isPointInHeader(double canvasX, double canvasY) {
-        return inside(canvasX, canvasY, posX, posY, width, HEADER_HEIGHT);
-    }
+    public boolean isPointInHeader(double canvasX, double canvasY) { return inside(canvasX, canvasY, posX, posY, width, HEADER_HEIGHT); }
 
-    public boolean containsNode(String nodeId) {
-        return containedNodeIds.contains(nodeId);
-    }
+    public boolean containsNode(String nodeId) { return containedNodeIds.contains(nodeId); }
 
     public void addNode(String nodeId) {
         containedNodeIds.add(nodeId);
         invalidateFoldedPortCache();
     }
 
-    public void removeNode(String nodeId) {
-        if (containedNodeIds.remove(nodeId)) invalidateFoldedPortCache();
-    }
+    public void removeNode(String nodeId) { if (containedNodeIds.remove(nodeId)) invalidateFoldedPortCache(); }
 
-    public void invalidateFoldedPortCache() {
-        cachedFoldedPortSummary = null;
-    }
+    public void invalidateFoldedPortCache() { cachedFoldedPortSummary = null; }
 
-    public void cycleColor() {
-        color = nextColor(PALETTE, color);
-    }
+    public void cycleColor() { color = nextColor(PALETTE, color); }
 
     // ---------------------------------------------------------------- saving
 
@@ -287,9 +275,7 @@ public class CoreModelBox {
         return frame;
     }
 
-    public CoreModelBox copy() {
-        return deserializeNBT(serializeNBT());
-    }
+    public CoreModelBox copy() { return deserializeNBT(serializeNBT()); }
 
     // ---------------------------------------------------------------- getters and setters
 
@@ -311,9 +297,7 @@ public class CoreModelBox {
         if (poolViewMode == CoreModelTypes.PoolView.EXPANDED_FRAME) poolViewMode = CoreModelTypes.PoolView.EMBEDDED_PANEL;
     }
 
-    public void setTargetPoolCapacity(double targetPoolCapacity) {
-        this.targetPoolCapacity = Math.max(0.01, targetPoolCapacity);
-    }
+    public void setTargetPoolCapacity(double targetPoolCapacity) { this.targetPoolCapacity = Math.max(0.01, targetPoolCapacity); }
 
     // ---------------------------------------------------------------- shared machine pool
 
@@ -337,18 +321,14 @@ public class CoreModelBox {
     }
 
     /** Total machine load of the working recipes in this shared machine frame. */
-    public double computeTotalMachineDuty(CoreModelGraph graph) {
-        return computeTotalMachineDuty(getEnclosedNodes(graph), graph);
-    }
+    public double computeTotalMachineDuty(CoreModelGraph graph) { return computeTotalMachineDuty(getEnclosedNodes(graph), graph); }
 
     public double computeTotalMachineDuty(Collection<CoreModelNode> nodes, CoreModelGraph graph) {
         return sumWorking(nodes, graph, CoreModelNode::getMachineCount);
     }
 
     /** Whole machines needed to carry that load. */
-    public int computeRequiredMachines(CoreModelGraph graph) {
-        return Math.max(1, (int) Math.ceil(computeTotalMachineDuty(graph) - 0.00001));
-    }
+    public int computeRequiredMachines(CoreModelGraph graph) { return Math.max(1, (int) Math.ceil(computeTotalMachineDuty(graph) - 0.00001)); }
 
     /** Whether every recipe in this frame uses the same machine and the same voltage tier. */
     public boolean isMachineCompatible(CoreModelGraph graph) {
@@ -414,9 +394,7 @@ public class CoreModelBox {
         return sharedMachineId != null ? sharedMachineId : firstOf(nodes, CoreModelBox::iconOrWorkstation, null);
     }
 
-    public String getSharedMachineName(CoreModelGraph graph) {
-        return getSharedMachineName(getEnclosedNodes(graph));
-    }
+    public String getSharedMachineName(CoreModelGraph graph) { return getSharedMachineName(getEnclosedNodes(graph)); }
 
     public String getSharedMachineName(Collection<CoreModelNode> nodes) {
         for (CoreModelNode node : nodes) {
@@ -425,9 +403,7 @@ public class CoreModelBox {
         return "";
     }
 
-    public void setViewMode(CoreModelTypes.PoolView mode) {
-        setViewMode(mode, null);
-    }
+    public void setViewMode(CoreModelTypes.PoolView mode) { setViewMode(mode, null); }
 
     public void setViewMode(CoreModelTypes.PoolView mode, CoreModelGraph graph) {
         CoreModelTypes.PoolView oldMode = poolViewMode;
@@ -537,9 +513,7 @@ public class CoreModelBox {
         relayoutEmbeddedCards(graph);
     }
 
-    public boolean isFolded() {
-        return poolViewMode == CoreModelTypes.PoolView.FOLDED_CARD;
-    }
+    public boolean isFolded() { return poolViewMode == CoreModelTypes.PoolView.FOLDED_CARD; }
 
     public void scaleEnclosedNodes(CoreModelGraph graph, double factor) {
         if (factor <= 0.0) return;
@@ -561,9 +535,7 @@ public class CoreModelBox {
         return firstOf(nodes, CoreModelNode::getOverclockMode, CoreModelTypes.Overclock.STANDARD);
     }
 
-    public double computeSharedTotalEUt(CoreModelGraph graph) {
-        return computeSharedTotalEUt(getEnclosedNodes(graph), graph);
-    }
+    public double computeSharedTotalEUt(CoreModelGraph graph) { return computeSharedTotalEUt(getEnclosedNodes(graph), graph); }
 
     public double computeSharedTotalEUt(Collection<CoreModelNode> nodes, CoreModelGraph graph) {
         return sumWorking(nodes, graph, n -> n.getBaseEUt() * n.getMachineCount());
@@ -635,17 +607,11 @@ public class CoreModelBox {
             posY += dy;
         }
 
-        public boolean isPointInside(double canvasX, double canvasY) {
-            return inside(canvasX, canvasY, posX, posY, width, height);
-        }
+        public boolean isPointInside(double canvasX, double canvasY) { return inside(canvasX, canvasY, posX, posY, width, height); }
 
-        public boolean isPointInHeader(double canvasX, double canvasY) {
-            return inside(canvasX, canvasY, posX, posY, width, HEADER_HEIGHT);
-        }
+        public boolean isPointInHeader(double canvasX, double canvasY) { return inside(canvasX, canvasY, posX, posY, width, HEADER_HEIGHT); }
 
-        public void cycleColor() {
-            color = nextColor(PALETTE, color);
-        }
+        public void cycleColor() { color = nextColor(PALETTE, color); }
 
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
@@ -665,9 +631,7 @@ public class CoreModelBox {
                     tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"));
         }
 
-        public Note copy() {
-            return deserializeNBT(serializeNBT());
-        }
+        public Note copy() { return deserializeNBT(serializeNBT()); }
 
         public void setTitle(String title) { this.title = title; }
         public void setContent(String content) { this.content = content; }

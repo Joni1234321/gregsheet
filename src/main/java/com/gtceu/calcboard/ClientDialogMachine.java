@@ -72,17 +72,11 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         private final float scale;
 
-        FontScale(float scale) {
-            this.scale = scale;
-        }
+        FontScale(float scale) { this.scale = scale; }
 
-        String label() {
-            return String.format(Locale.ROOT, "%.2fx", scale);
-        }
+        String label() { return String.format(Locale.ROOT, "%.2fx", scale); }
 
-        String key() {
-            return "gui.gtcalcboard.font_scale." + name().toLowerCase(Locale.ROOT);
-        }
+        String key() { return "gui.gtcalcboard.font_scale." + name().toLowerCase(Locale.ROOT); }
 
         FontScale step(int by) {
             FontScale[] vals = values();
@@ -111,9 +105,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         /** Scroll to the selected chip at the next draw. */
         private boolean reveal;
 
-        void scrollBy(double by) {
-            scroll = Math.max(0, Math.min(max, scroll + by));
-        }
+        void scrollBy(double by) { scroll = Math.max(0, Math.min(max, scroll + by)); }
 
         void draw(ClientDialogMachine d, Kit k, List<Chip> chips, int x, int y, int w, int h, int minW) {
             int[] widths = chips.stream().mapToInt(c -> Math.max(minW, k.font.width(c.label()) + 12)).toArray();
@@ -157,14 +149,10 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
     }
 
-    public ClientDialogMachine(ClientGuiScreen parent) {
-        this.parent = parent;
-    }
+    public ClientDialogMachine(ClientGuiScreen parent) { this.parent = parent; }
 
     /** One tooltip or message line in a Theme colour. */
-    static MutableComponent line(int color, String text) {
-        return Component.literal(text).withStyle(s -> s.withColor(color));
-    }
+    static MutableComponent line(int color, String text) { return Component.literal(text).withStyle(s -> s.withColor(color)); }
 
     public void setSelectedCategory(CoreCatalogAddon.Category category) {
         this.selectedCategory = category;
@@ -236,9 +224,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         parent.rebuildWidgets();
     }
 
-    public boolean isVisible() {
-        return visible;
-    }
+    public boolean isVisible() { return visible; }
 
     private static Frame frame(double mouseX, double mouseY, int screenWidth, int screenHeight) {
         float scale = currentFontScale.scale;
@@ -411,9 +397,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         boxes.add(box);
     }
 
-    private EditBox focusedBox() {
-        return boxes.stream().filter(EditBox::isFocused).findFirst().orElse(null);
-    }
+    private EditBox focusedBox() { return boxes.stream().filter(EditBox::isFocused).findFirst().orElse(null); }
 
     /** What an add-on does, in a few letters. The mods' own badges come with colour codes, which are dropped. */
     static String addonBadge(CoreModelNode node, CoreCatalogAddon addon) {
@@ -571,13 +555,9 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
         private record MachineBadge(String text, int color, CoreModelTypes.Voltage tier) {
-            MachineBadge(String text, int color) {
-                this(text, color, null);
-            }
+            MachineBadge(String text, int color) { this(text, color, null); }
 
-            int width() {
-                return tier != null ? ClientGui.TierLabel.width(tier) : Minecraft.getInstance().font.width(text) + 6;
-            }
+            int width() { return tier != null ? ClientGui.TierLabel.width(tier) : Minecraft.getInstance().font.width(text) + 6; }
         }
 
         private static final int ROW_HEIGHT = 24;
@@ -621,9 +601,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         private void populateEntries() {
             allEntries.clear();
@@ -826,13 +804,9 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
 
         @Override
-        public GuiEventListener getFocusedWidget() {
-            return searchBox.isFocused() ? searchBox : null;
-        }
+        public GuiEventListener getFocusedWidget() { return searchBox.isFocused() ? searchBox : null; }
 
         @Override
-        public void tick() {
-            searchBox.tick();
-        }
+        public void tick() { searchBox.tick(); }
     }
 }

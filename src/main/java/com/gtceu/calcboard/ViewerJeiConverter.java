@@ -38,9 +38,7 @@ public class ViewerJeiConverter {
         return CompatGregtechRecipes.Handler.isGTRecipe(recipe) || (catId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(catId.getNamespace()));
     }
 
-    private static void addAll(List<CoreModelRecipe.Stack> target, List<CoreModelRecipe.Stack> source) {
-        if (source != null) target.addAll(source);
-    }
+    private static void addAll(List<CoreModelRecipe.Stack> target, List<CoreModelRecipe.Stack> source) { if (source != null) target.addAll(source); }
 
     public static <T> CoreModelNode convert(ViewerJei.Wrapper<T> wrapper) {
         if (wrapper == null || wrapper.recipe() == null) return null;
@@ -217,9 +215,7 @@ public class ViewerJeiConverter {
         if (preferredWs != null) node.setMachineIcon(preferredWs);
     }
 
-    private static void addIfMissing(List<ResourceLocation> list, ResourceLocation id) {
-        if (id != null && !list.contains(id)) list.add(id);
-    }
+    private static void addIfMissing(List<ResourceLocation> list, ResourceLocation id) { if (id != null && !list.contains(id)) list.add(id); }
 
     /** Fills whichever of the lists is empty from a plain Minecraft recipe (smelting, crafting, stonecutting...). */
     public static void extractVanillaRecipeContents(Object recipe, List<CoreModelRecipe.Stack> inputs, List<CoreModelRecipe.Stack> outputs) {

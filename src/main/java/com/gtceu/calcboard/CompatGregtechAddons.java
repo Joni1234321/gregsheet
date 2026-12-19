@@ -193,9 +193,7 @@ public final class CompatGregtechAddons {
             if (newAbilities != null) newAbilities.forEach(this::addAbility);
         }
 
-        public void addAbility(String ability) {
-            if (ability != null && !ability.isBlank()) abilities.add(ability.trim().toUpperCase(Locale.ROOT));
-        }
+        public void addAbility(String ability) { if (ability != null && !ability.isBlank()) abilities.add(ability.trim().toUpperCase(Locale.ROOT)); }
 
         @Override
         public CoreCatalogAddon copy() {
@@ -284,9 +282,7 @@ public final class CompatGregtechAddons {
         }
 
         @Override
-        public CoreCatalogAddon copy() {
-            return copyCommon(this, new Reflector(id, getName(), getDescription(), itemIcon, reflectorTier), true);
-        }
+        public CoreCatalogAddon copy() { return copyCommon(this, new Reflector(id, getName(), getDescription(), itemIcon, reflectorTier), true); }
 
         /** Always written, even 0, unlike the base class. */
         @Override
@@ -553,9 +549,7 @@ public final class CompatGregtechAddons {
             return addon.id.equals("gtceu:bulk_processing") || addon.id.startsWith("gtceu:bulk_processing_");
         }
 
-        public static boolean isDistillationTower(ResourceLocation id) {
-            return DISTILLATION_TOWER_ID.equals(id);
-        }
+        public static boolean isDistillationTower(ResourceLocation id) { return DISTILLATION_TOWER_ID.equals(id); }
 
         public static boolean isDistillationTower(CoreModelNode node) {
             return node != null && (isDistillationTower(node.getMachineIcon()) || isDistillationTower(node.getMultiblockWorkstation())
@@ -568,9 +562,7 @@ public final class CompatGregtechAddons {
             return node.isMultiblock() || node.hasMultiblockOption() || node.canUseCoils() || node.isFusion() || node.getRequiredReflectorTier() > 0;
         }
 
-        private static List<CoreCatalogAddon.Category> mutable(CoreCatalogAddon.Category... cats) {
-            return new ArrayList<>(List.of(cats));
-        }
+        private static List<CoreCatalogAddon.Category> mutable(CoreCatalogAddon.Category... cats) { return new ArrayList<>(List.of(cats)); }
 
         public static List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
             if (node == null) return List.of();

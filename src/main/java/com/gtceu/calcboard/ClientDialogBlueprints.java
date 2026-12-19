@@ -40,9 +40,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
 
     /** One page or one folder: the other is null. */
     private record Subject(Bundle page, FolderBundle folder) {
-        private static Subject of(Bundle page, FolderBundle folder) {
-            return page == null && folder == null ? null : new Subject(page, folder);
-        }
+        private static Subject of(Bundle page, FolderBundle folder) { return page == null && folder == null ? null : new Subject(page, folder); }
 
         static Subject fromFile(File file) {
             FolderBundle folder = Disk.loadFolderBlueprint(file);
@@ -74,9 +72,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                     : Codec.exportToString(page.graph, title(), description(), author(), page.panX, page.panY, page.zoom);
         }
 
-        File save() {
-            return folder != null ? Disk.saveFolderBlueprint(title(), folder) : Disk.saveBlueprint(title(), page);
-        }
+        File save() { return folder != null ? Disk.saveFolderBlueprint(title(), folder) : Disk.saveBlueprint(title(), page); }
     }
 
     // ---------------------------------------------------------------- opening
@@ -114,13 +110,9 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         }
     }
 
-    private static String author() {
-        return Minecraft.getInstance().player.getScoreboardName();
-    }
+    private static String author() { return Minecraft.getInstance().player.getScoreboardName(); }
 
-    private static String dlg(String key, Object... args) {
-        return text("gui.gtcalcboard.dialog." + key, args);
-    }
+    private static String dlg(String key, Object... args) { return text("gui.gtcalcboard.dialog." + key, args); }
 
     private static void notice(String key, Object... args) {
         ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard." + key, args));
@@ -153,9 +145,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     }
 
     /** Where the row of main buttons starts, above the hint line. */
-    private int buttonY() {
-        return y() + h - 40;
-    }
+    private int buttonY() { return y() + h - 40; }
 
     private void drawFiles(Kit k, int x, int y, int w) {
         String query = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
@@ -178,9 +168,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         k.button(dlg("btn_refresh"), x + w - 76, by, 76, 20, () -> showTab(Tab.FILES));
     }
 
-    private static String titleOf(SavedBlueprintEntry file) {
-        return file.metadata().title;
-    }
+    private static String titleOf(SavedBlueprintEntry file) { return file.metadata().title; }
 
     private void openFileMenu(SavedBlueprintEntry file) {
         openMenu(menu -> menu
@@ -266,14 +254,10 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         drawIcons(k, dlg("bp_outputs"), meta.getPrimaryOutputs(), x + 8, y + 58);
     }
 
-    private static String count(int n, String what) {
-        return n + " " + dlg("bp_" + what + (n == 1 ? "" : "s"));
-    }
+    private static String count(int n, String what) { return n + " " + dlg("bp_" + what + (n == 1 ? "" : "s")); }
 
     /** "6 cards, 23 machines": a card can stand for several machines. */
-    private static String counts(Metadata meta) {
-        return count(meta.nodeCount, "card") + ", " + count(meta.getMachineCount(), "machine");
-    }
+    private static String counts(Metadata meta) { return count(meta.nodeCount, "card") + ", " + count(meta.getMachineCount(), "machine"); }
 
     /** Net power: EU first, then FE, then SU. A positive EU value is a drain. */
     private static void drawPower(Kit k, int x, int y, Metadata meta) {
@@ -427,9 +411,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                     .forEach(searchResults::add);
         }
 
-        private boolean canCreate() {
-            return selectedRecipe != null && !pageNameBox.getValue().trim().isEmpty();
-        }
+        private boolean canCreate() { return selectedRecipe != null && !pageNameBox.getValue().trim().isEmpty(); }
 
         private void select(CoreModelRecipe.Searchable recipe) {
             selectedRecipe = recipe;
@@ -437,9 +419,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         }
 
         @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
+        public boolean closesOnOutsideClick() { return true; }
 
         @Override
         protected void draw(Kit k, int x, int y) {
@@ -468,9 +448,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         }
 
         @Override
-        protected void enter() {
-            if (canCreate()) performCreatePage();
-        }
+        protected void enter() { if (canCreate()) performCreatePage(); }
 
         private void performCreatePage() {
             String pageName = pageNameBox.getValue().trim();

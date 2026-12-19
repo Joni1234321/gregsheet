@@ -434,9 +434,7 @@ public final class CoreSolverStability {
         }
     }
 
-    public static boolean hasUnmetIncomingDemand(CoreModelGraph graph, CoreModelNode node) {
-        return hasUnmetIncomingDemand(graph, node, 1.0 - 1e-4);
-    }
+    public static boolean hasUnmetIncomingDemand(CoreModelGraph graph, CoreModelNode node) { return hasUnmetIncomingDemand(graph, node, 1.0 - 1e-4); }
 
     public static boolean hasUnmetIncomingDemand(CoreModelGraph graph, CoreModelNode node, double satisfactionThreshold) {
         if (node.isJunction()) {

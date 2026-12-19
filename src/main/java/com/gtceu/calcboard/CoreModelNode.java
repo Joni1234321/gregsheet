@@ -42,9 +42,7 @@ public class CoreModelNode {
             return tag;
         }
 
-        public static PortOrigin deserializeNBT(CompoundTag tag) {
-            return new PortOrigin(tag.getString("nodeId"), tag.getInt("portIdx"));
-        }
+        public static PortOrigin deserializeNBT(CompoundTag tag) { return new PortOrigin(tag.getString("nodeId"), tag.getInt("portIdx")); }
     }
 
     public CoreModelNode(String id, String name, double baseDurationTicks, double baseEUt, CoreModelTypes.Voltage recipeTier) {
@@ -108,13 +106,9 @@ public class CoreModelNode {
         for (CoreModelRecipe.Stack s : from) into.add(s.copy());
     }
 
-    public CoreModelNode copy() {
-        return copy(UUID.randomUUID().toString());
-    }
+    public CoreModelNode copy() { return copy(UUID.randomUUID().toString()); }
 
-    public CoreModelNode copy(String newId) {
-        return copy(newId, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
-    }
+    public CoreModelNode copy(String newId) { return copy(newId, Collections.newSetFromMap(new IdentityHashMap<>()), 0); }
 
     public CoreModelNode copy(String newId, Set<CoreModelGraph> visitedGraphs, int depth) {
         return new CoreModelNode(this, newId, visitedGraphs, depth);
@@ -154,9 +148,7 @@ public class CoreModelNode {
         return name != null && !name.isEmpty() ? name : "Unknown Machine";
     }
 
-    public ResourceLocation getMachineIcon() {
-        return role instanceof Machine m ? m.machineIcon : null;
-    }
+    public ResourceLocation getMachineIcon() { return role instanceof Machine m ? m.machineIcon : null; }
 
     public void setMachineIcon(ResourceLocation machineIcon) {
         if (role instanceof Machine m) {
@@ -177,9 +169,7 @@ public class CoreModelNode {
         }
     }
 
-    public double getBaseEUt() {
-        return role instanceof Machine m ? m.baseEUt : role instanceof SubPage s ? s.baseEUt : 0.0;
-    }
+    public double getBaseEUt() { return role instanceof Machine m ? m.baseEUt : role instanceof SubPage s ? s.baseEUt : 0.0; }
 
     public void setBaseEUt(double baseEUt) {
         if (role instanceof Machine m) m.setBaseEUt(baseEUt);
@@ -189,13 +179,9 @@ public class CoreModelNode {
         }
     }
 
-    public CoreModelTypes.Voltage getRecipeTier() {
-        return role instanceof Machine m ? m.recipeTier : CoreModelTypes.Voltage.ULV;
-    }
+    public CoreModelTypes.Voltage getRecipeTier() { return role instanceof Machine m ? m.recipeTier : CoreModelTypes.Voltage.ULV; }
 
-    public void setRecipeTier(CoreModelTypes.Voltage recipeTier) {
-        if (role instanceof Machine m) m.setRecipeTier(recipeTier);
-    }
+    public void setRecipeTier(CoreModelTypes.Voltage recipeTier) { if (role instanceof Machine m) m.setRecipeTier(recipeTier); }
 
     public CoreModelTypes.Voltage getTargetTier() {
         return role instanceof Machine m ? m.targetTier : role instanceof SubPage s ? s.targetTier : CoreModelTypes.Voltage.ULV;
@@ -215,55 +201,37 @@ public class CoreModelNode {
     }
 
     /** A module's count is its scale multiplier. */
-    public double getMachineCount() {
-        return role instanceof Machine m ? m.machineCount : role instanceof SubPage s ? s.scaleMultiplier : 1.0;
-    }
+    public double getMachineCount() { return role instanceof Machine m ? m.machineCount : role instanceof SubPage s ? s.scaleMultiplier : 1.0; }
 
     public void setMachineCount(double machineCount) {
         if (role instanceof Machine m) m.setMachineCount(machineCount);
         else if (role instanceof SubPage s) s.setScaleMultiplier(machineCount);
     }
 
-    public int getParallel() {
-        return role instanceof Machine m ? m.parallel : 1;
-    }
+    public int getParallel() { return role instanceof Machine m ? m.parallel : 1; }
 
-    public void setParallel(int parallel) {
-        if (role instanceof Machine m) m.setParallel(parallel);
-    }
+    public void setParallel(int parallel) { if (role instanceof Machine m) m.setParallel(parallel); }
 
-    public CoreModelTypes.Overclock getOverclockMode() {
-        return role instanceof Machine m ? m.overclockMode : CoreModelTypes.Overclock.STANDARD;
-    }
+    public CoreModelTypes.Overclock getOverclockMode() { return role instanceof Machine m ? m.overclockMode : CoreModelTypes.Overclock.STANDARD; }
 
-    public void setOverclockMode(CoreModelTypes.Overclock overclockMode) {
-        if (role instanceof Machine m) m.setOverclockMode(overclockMode);
-    }
+    public void setOverclockMode(CoreModelTypes.Overclock overclockMode) { if (role instanceof Machine m) m.setOverclockMode(overclockMode); }
 
-    public boolean isGenerator() {
-        return role instanceof Machine m ? m.isGenerator() : role instanceof SubPage s && s.isGenerator;
-    }
+    public boolean isGenerator() { return role instanceof Machine m ? m.isGenerator() : role instanceof SubPage s && s.isGenerator; }
 
     public void setGenerator(boolean generator) {
         if (role instanceof Machine m) m.setGenerator(generator);
         else if (role instanceof SubPage s) s.isGenerator = generator;
     }
 
-    public int getCircuitNumber() {
-        return properties.get(CoreModelProps.CIRCUIT_NUMBER);
-    }
+    public int getCircuitNumber() { return properties.get(CoreModelProps.CIRCUIT_NUMBER); }
 
-    public void setCircuitNumber(int circuitNumber) {
-        properties.set(CoreModelProps.CIRCUIT_NUMBER, circuitNumber);
-    }
+    public void setCircuitNumber(int circuitNumber) { properties.set(CoreModelProps.CIRCUIT_NUMBER, circuitNumber); }
 
     public CoreModelTypes.Energy getEnergyType() {
         return role instanceof Machine m ? m.getEnergyType() : role instanceof SubPage s ? s.energyType : CoreModelTypes.Energy.NONE;
     }
 
-    public CoreModelTypes.Energy getEnergyTypeOverride() {
-        return role instanceof Machine m ? m.energyType : null;
-    }
+    public CoreModelTypes.Energy getEnergyTypeOverride() { return role instanceof Machine m ? m.energyType : null; }
 
     public void setEnergyType(CoreModelTypes.Energy energyType) {
         if (role instanceof Machine m) m.setEnergyType(energyType);
@@ -272,9 +240,7 @@ public class CoreModelNode {
 
     public void setPos(double posX, double posY) { this.posX = posX; this.posY = posY; }
 
-    public int getCardWidth() {
-        return role.isFixedSize() ? role.getDefaultCardWidth() : Math.max(DEFAULT_CARD_WIDTH, Math.min(500, cardWidth));
-    }
+    public int getCardWidth() { return role.isFixedSize() ? role.getDefaultCardWidth() : Math.max(DEFAULT_CARD_WIDTH, Math.min(500, cardWidth)); }
 
     public void setCardWidth(int cardWidth) {
         this.cardWidth = role.isFixedSize() ? role.getDefaultCardWidth() : Math.max(DEFAULT_CARD_WIDTH, Math.min(500, cardWidth));
@@ -288,21 +254,15 @@ public class CoreModelNode {
     }
 
     /** How tall the card is drawn: its own height, or taller if it was stretched. */
-    public int getDisplayHeight() {
-        return Math.max(getAutoCardHeight(), getCardHeight());
-    }
+    public int getDisplayHeight() { return Math.max(getAutoCardHeight(), getCardHeight()); }
 
-    public int getCardHeight() {
-        return role.isFixedSize() ? role.getDefaultCardHeight() : Math.max(0, Math.min(600, cardHeight));
-    }
+    public int getCardHeight() { return role.isFixedSize() ? role.getDefaultCardHeight() : Math.max(0, Math.min(600, cardHeight)); }
 
     public void setCardHeight(int cardHeight) {
         this.cardHeight = role.isFixedSize() ? role.getDefaultCardHeight() : Math.max(0, Math.min(600, cardHeight));
     }
 
-    public double getEfficiency() {
-        return role instanceof Machine m ? m.efficiency : role instanceof SubPage s ? s.efficiency : 1.0;
-    }
+    public double getEfficiency() { return role instanceof Machine m ? m.efficiency : role instanceof SubPage s ? s.efficiency : 1.0; }
 
     public void setEfficiency(double efficiency) {
         if (role instanceof Machine m) m.setEfficiency(efficiency);
@@ -315,109 +275,59 @@ public class CoreModelNode {
         else if (!reroute && isJunction()) setRole(new Machine());
     }
 
-    public CoreModelTypes.Supply getSupplyMode() {
-        return role instanceof Junction j ? j.supplyMode : CoreModelTypes.Supply.NONE;
-    }
+    public CoreModelTypes.Supply getSupplyMode() { return role instanceof Junction j ? j.supplyMode : CoreModelTypes.Supply.NONE; }
 
-    public void setSupplyMode(CoreModelTypes.Supply supplyMode) {
-        if (role instanceof Junction j) j.setSupplyMode(supplyMode);
-    }
+    public void setSupplyMode(CoreModelTypes.Supply supplyMode) { if (role instanceof Junction j) j.setSupplyMode(supplyMode); }
 
-    public boolean isExternalSupply() {
-        return role instanceof Junction j && j.isExternalSupply();
-    }
+    public boolean isExternalSupply() { return role instanceof Junction j && j.isExternalSupply(); }
 
-    public boolean isInfiniteSupply() {
-        return role instanceof Junction j && j.isInfiniteSupply();
-    }
+    public boolean isInfiniteSupply() { return role instanceof Junction j && j.isInfiniteSupply(); }
 
-    public boolean isVoidSink() {
-        return role instanceof Junction j && j.isVoidSink();
-    }
+    public boolean isVoidSink() { return role instanceof Junction j && j.isVoidSink(); }
 
-    public boolean isFixedDrain() {
-        return role instanceof Junction j && j.isFixedDrain();
-    }
+    public boolean isFixedDrain() { return role instanceof Junction j && j.isFixedDrain(); }
 
-    public double getExternalSupplyRate() {
-        return role instanceof Junction j ? j.getExternalSupplyRate() : 0.0;
-    }
+    public double getExternalSupplyRate() { return role instanceof Junction j ? j.getExternalSupplyRate() : 0.0; }
 
-    public void setExternalSupplyRate(double rate) {
-        if (role instanceof Junction j) j.setExternalSupplyRate(rate);
-    }
+    public void setExternalSupplyRate(double rate) { if (role instanceof Junction j) j.setExternalSupplyRate(rate); }
 
-    public double getExternalDrainRate() {
-        return role instanceof Junction j ? j.externalDrainRate : 0.0;
-    }
+    public double getExternalDrainRate() { return role instanceof Junction j ? j.externalDrainRate : 0.0; }
 
-    public void setExternalDrainRate(double rate) {
-        if (role instanceof Junction j) j.setExternalDrainRate(rate);
-    }
+    public void setExternalDrainRate(double rate) { if (role instanceof Junction j) j.setExternalDrainRate(rate); }
 
-    public boolean isLinkedJunction() {
-        return role instanceof Junction j && j.isLinkedJunction();
-    }
+    public boolean isLinkedJunction() { return role instanceof Junction j && j.isLinkedJunction(); }
 
-    public double getAllocatedInputRate() {
-        return role instanceof Junction j ? j.allocatedInputRate : 0.0;
-    }
+    public double getAllocatedInputRate() { return role instanceof Junction j ? j.allocatedInputRate : 0.0; }
 
-    public void setAllocatedInputRate(double rate) {
-        if (role instanceof Junction j) j.setAllocatedInputRate(rate);
-    }
+    public void setAllocatedInputRate(double rate) { if (role instanceof Junction j) j.setAllocatedInputRate(rate); }
 
-    public double getAllocatedExportRate() {
-        return role instanceof Junction j ? j.allocatedExportRate : 0.0;
-    }
+    public double getAllocatedExportRate() { return role instanceof Junction j ? j.allocatedExportRate : 0.0; }
 
-    public void setAllocatedExportRate(double rate) {
-        if (role instanceof Junction j) j.setAllocatedExportRate(rate);
-    }
+    public void setAllocatedExportRate(double rate) { if (role instanceof Junction j) j.setAllocatedExportRate(rate); }
 
-    public String getLinkedSourcePageId() {
-        return role instanceof Junction j ? j.linkedSourcePageId : "";
-    }
+    public String getLinkedSourcePageId() { return role instanceof Junction j ? j.linkedSourcePageId : ""; }
 
-    public void setLinkedSourcePageId(String pageId) {
-        if (role instanceof Junction j) j.setLinkedSourcePageId(pageId);
-    }
+    public void setLinkedSourcePageId(String pageId) { if (role instanceof Junction j) j.setLinkedSourcePageId(pageId); }
 
-    public String getLinkedSourceNodeId() {
-        return role instanceof Junction j ? j.linkedSourceNodeId : "";
-    }
+    public String getLinkedSourceNodeId() { return role instanceof Junction j ? j.linkedSourceNodeId : ""; }
 
-    public void setLinkedSourceNodeId(String nodeId) {
-        if (role instanceof Junction j) j.setLinkedSourceNodeId(nodeId);
-    }
+    public void setLinkedSourceNodeId(String nodeId) { if (role instanceof Junction j) j.setLinkedSourceNodeId(nodeId); }
 
-    public void setLinkedSource(String pageId, String nodeId) {
-        if (role instanceof Junction j) j.setLinkedSource(pageId, nodeId);
-    }
+    public void setLinkedSource(String pageId, String nodeId) { if (role instanceof Junction j) j.setLinkedSource(pageId, nodeId); }
 
     public List<CoreModelTypes.Ports.CrossPageTarget> getExportTargets() {
         return role instanceof Junction j ? j.getExportTargets() : Collections.emptyList();
     }
 
-    public void addExportTarget(CoreModelTypes.Ports.CrossPageTarget target) {
-        if (role instanceof Junction j) j.addExportTarget(target);
-    }
+    public void addExportTarget(CoreModelTypes.Ports.CrossPageTarget target) { if (role instanceof Junction j) j.addExportTarget(target); }
 
-    public int getCustomParallel() {
-        return role instanceof Machine m ? m.customParallel : 0;
-    }
+    public int getCustomParallel() { return role instanceof Machine m ? m.customParallel : 0; }
 
-    public void setCustomParallel(int customParallel) {
-        if (role instanceof Machine m) m.setCustomParallel(customParallel);
-    }
+    public void setCustomParallel(int customParallel) { if (role instanceof Machine m) m.setCustomParallel(customParallel); }
 
-    public void bindRerouteIngredient(CoreModelRecipe.Stack stack) {
-        if (role instanceof Junction j) j.bindIngredient(stack);
-    }
+    public void bindRerouteIngredient(CoreModelRecipe.Stack stack) { if (role instanceof Junction j) j.bindIngredient(stack); }
 
-    public void unbindRerouteIngredient() {
-        if (role instanceof Junction j) j.unbindIngredient();
-    }
+    public void unbindRerouteIngredient() { if (role instanceof Junction j) j.unbindIngredient(); }
 
     public CoreModelRecipe.Stack getRerouteIngredient() {
         if (role instanceof Junction j && j.boundIngredient != null) return j.boundIngredient;
@@ -429,9 +339,7 @@ public class CoreModelNode {
     public boolean hasTargetBatch() { return getTargetBatchAmount() > 0.0001; }
 
     // Junction settings live in the role; any other node keeps them in its properties.
-    public boolean isJunctionBuffer() {
-        return role instanceof Junction j ? j.isBuffer() : properties.get(CoreModelProps.JUNCTION_IS_BUFFER);
-    }
+    public boolean isJunctionBuffer() { return role instanceof Junction j ? j.isBuffer() : properties.get(CoreModelProps.JUNCTION_IS_BUFFER); }
 
     public void setJunctionBuffer(boolean isBuffer) {
         if (role instanceof Junction j) j.setBuffer(isBuffer);
@@ -460,9 +368,7 @@ public class CoreModelNode {
         else properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, mode);
     }
 
-    public void setOutputPort(boolean isOutput) {
-        properties.set(CoreModelProps.IS_OUTPUT_PORT, isOutput);
-    }
+    public void setOutputPort(boolean isOutput) { properties.set(CoreModelProps.IS_OUTPUT_PORT, isOutput); }
 
     /** Turns a machine into a module or back, carrying over duration, EU/t, tier and the generator flag. */
     public void setModule(boolean module) {
@@ -483,29 +389,17 @@ public class CoreModelNode {
         }
     }
 
-    public CoreModelGraph getSubGraph() {
-        return role instanceof SubPage s ? s.subGraph : null;
-    }
+    public CoreModelGraph getSubGraph() { return role instanceof SubPage s ? s.subGraph : null; }
 
-    public void setSubGraph(CoreModelGraph subGraph) {
-        if (role instanceof SubPage s) s.subGraph = subGraph;
-    }
+    public void setSubGraph(CoreModelGraph subGraph) { if (role instanceof SubPage s) s.subGraph = subGraph; }
 
-    public int getContainedMachineCount() {
-        return role instanceof SubPage s ? s.containedMachineCount : 0;
-    }
+    public int getContainedMachineCount() { return role instanceof SubPage s ? s.containedMachineCount : 0; }
 
-    public void setContainedMachineCount(int count) {
-        if (role instanceof SubPage s) s.setContainedMachineCount(count);
-    }
+    public void setContainedMachineCount(int count) { if (role instanceof SubPage s) s.setContainedMachineCount(count); }
 
-    public String getSubPageId() {
-        return role instanceof SubPage s ? s.subPageId : "";
-    }
+    public String getSubPageId() { return role instanceof SubPage s ? s.subPageId : ""; }
 
-    public void setSubPageId(String subPageId) {
-        if (role instanceof SubPage s) s.setSubPageId(subPageId);
-    }
+    public void setSubPageId(String subPageId) { if (role instanceof SubPage s) s.setSubPageId(subPageId); }
 
     public CoreStoragePages.Page getDedicatedSubPage() {
         String pageId = getSubPageId();
@@ -513,25 +407,17 @@ public class CoreModelNode {
     }
 
     // Anything but a module gets a throwaway list.
-    public List<List<PortOrigin>> getModuleInputOrigins() {
-        return portOrigins().inputOrigins;
-    }
+    public List<List<PortOrigin>> getModuleInputOrigins() { return portOrigins().inputOrigins; }
 
-    public List<List<PortOrigin>> getModuleOutputOrigins() {
-        return portOrigins().outputOrigins;
-    }
+    public List<List<PortOrigin>> getModuleOutputOrigins() { return portOrigins().outputOrigins; }
 
     private CoreModelNodeLogic.PortOrigins portOrigins() {
         return role instanceof SubPage s ? s.portOriginManager : new CoreModelNodeLogic.PortOrigins();
     }
 
-    public void addInput(CoreModelRecipe.Stack stack) {
-        addStack(stack, true);
-    }
+    public void addInput(CoreModelRecipe.Stack stack) { addStack(stack, true); }
 
-    public void addOutput(CoreModelRecipe.Stack stack) {
-        addStack(stack, false);
-    }
+    public void addOutput(CoreModelRecipe.Stack stack) { addStack(stack, false); }
 
     /** With hardware slots on the card the stack goes into the base recipe and the slots are rebuilt from it. */
     private void addStack(CoreModelRecipe.Stack stack, boolean input) {
@@ -610,17 +496,11 @@ public class CoreModelNode {
         markPortsDirty();
     }
 
-    public boolean isManualOverride() {
-        return properties.get(CoreModelProps.IS_MANUAL_OVERRIDE);
-    }
+    public boolean isManualOverride() { return properties.get(CoreModelProps.IS_MANUAL_OVERRIDE); }
 
-    public void setManualOverride(boolean manual) {
-        properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, manual);
-    }
+    public void setManualOverride(boolean manual) { properties.set(CoreModelProps.IS_MANUAL_OVERRIDE, manual); }
 
-    private boolean hasOriginalRecipeSpec() {
-        return !properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC).isEmpty();
-    }
+    private boolean hasOriginalRecipeSpec() { return !properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC).isEmpty(); }
 
     /** Saves the recipe as it was before the first manual override, so it can be reset later. */
     public void captureOriginalRecipeSpec() {
@@ -656,13 +536,9 @@ public class CoreModelNode {
         markOverclockDirty();
     }
 
-    public void overrideInputAmount(int portIndex, double amount) {
-        overrideAmount(portIndex, amount, true);
-    }
+    public void overrideInputAmount(int portIndex, double amount) { overrideAmount(portIndex, amount, true); }
 
-    public void overrideOutputAmount(int portIndex, double amount) {
-        overrideAmount(portIndex, amount, false);
-    }
+    public void overrideOutputAmount(int portIndex, double amount) { overrideAmount(portIndex, amount, false); }
 
     /** Sets a base-recipe amount (at least 0.0001) by slot index; hardware slots can't be overridden. */
     private void overrideAmount(int portIndex, double amount, boolean input) {
@@ -735,13 +611,9 @@ public class CoreModelNode {
         return projectedOutputs;
     }
 
-    public CoreModelTypes.Ports.Projected getProjectedInput(int index) {
-        return at(getProjectedInputs(), index);
-    }
+    public CoreModelTypes.Ports.Projected getProjectedInput(int index) { return at(getProjectedInputs(), index); }
 
-    public CoreModelTypes.Ports.Projected getProjectedOutput(int index) {
-        return at(getProjectedOutputs(), index);
-    }
+    public CoreModelTypes.Ports.Projected getProjectedOutput(int index) { return at(getProjectedOutputs(), index); }
 
     private static CoreModelTypes.Ports.Projected at(List<CoreModelTypes.Ports.Projected> list, int index) {
         return index >= 0 && index < list.size() ? list.get(index) : null;
@@ -782,9 +654,7 @@ public class CoreModelNode {
         if (role instanceof Machine m) m.setAvailableWorkstations(availableWorkstations);
     }
 
-    public ResourceLocation getRecipeCategoryId() {
-        return role instanceof Machine m ? m.recipeCategoryId : null;
-    }
+    public ResourceLocation getRecipeCategoryId() { return role instanceof Machine m ? m.recipeCategoryId : null; }
 
     public void setRecipeCategoryId(ResourceLocation recipeCategoryId) {
         if (role instanceof Machine m) m.setRecipeCategoryId(recipeCategoryId);
@@ -793,13 +663,9 @@ public class CoreModelNode {
         }
     }
 
-    public static boolean isMultiblockWorkstation(ResourceLocation ws) {
-        return CoreCatalogMultiblocks.isMultiblock(ws);
-    }
+    public static boolean isMultiblockWorkstation(ResourceLocation ws) { return CoreCatalogMultiblocks.isMultiblock(ws); }
 
-    public List<CoreCatalogAddon> getAddons() {
-        return role instanceof Machine m ? m.addons : Collections.emptyList();
-    }
+    public List<CoreCatalogAddon> getAddons() { return role instanceof Machine m ? m.addons : Collections.emptyList(); }
 
     public void addAddon(CoreCatalogAddon addon) {
         if (role instanceof Machine m) {
@@ -837,21 +703,13 @@ public class CoreModelNode {
         }
     }
 
-    public double getCombinedDurationMultiplier() {
-        return role instanceof Machine m ? m.getCombinedDurationMultiplier() : 1.0;
-    }
+    public double getCombinedDurationMultiplier() { return role instanceof Machine m ? m.getCombinedDurationMultiplier() : 1.0; }
 
-    public double getCombinedEutMultiplier() {
-        return role instanceof Machine m ? m.getCombinedEutMultiplier() : 1.0;
-    }
+    public double getCombinedEutMultiplier() { return role instanceof Machine m ? m.getCombinedEutMultiplier() : 1.0; }
 
-    public int getCombinedParallelMultiplier() {
-        return role instanceof Machine m ? m.getCombinedParallelMultiplier() : 1;
-    }
+    public int getCombinedParallelMultiplier() { return role instanceof Machine m ? m.getCombinedParallelMultiplier() : 1; }
 
-    public boolean hasPowerConstantAddon() {
-        return role instanceof Machine m && m.hasPowerConstantAddon();
-    }
+    public boolean hasPowerConstantAddon() { return role instanceof Machine m && m.hasPowerConstantAddon(); }
 
     public CoreModelTypes.SteamMode getSteamMode() { return properties.get(CoreModelProps.STEAM_MODE); }
     public void setSteamMode(CoreModelTypes.SteamMode steamMode) { CoreModelNodeLogic.Steam.setSteamMode(this, steamMode); }
@@ -881,17 +739,11 @@ public class CoreModelNode {
         markOverclockDirty();
     }
 
-    public List<Component> getOperationalWarnings(CoreModelGraph graph) {
-        return CoreModelNodeLogic.Multiblock.getOperationalWarnings(this, graph);
-    }
+    public List<Component> getOperationalWarnings(CoreModelGraph graph) { return CoreModelNodeLogic.Multiblock.getOperationalWarnings(this, graph); }
 
-    public boolean isMultiblock() {
-        return role instanceof Machine m && m.isMultiblock;
-    }
+    public boolean isMultiblock() { return role instanceof Machine m && m.isMultiblock; }
 
-    public void setMultiblock(boolean multiblock) {
-        if (role instanceof Machine m) m.setMultiblock(multiblock);
-    }
+    public void setMultiblock(boolean multiblock) { if (role instanceof Machine m) m.setMultiblock(multiblock); }
 
     public boolean hasMultiblockOption() { return CoreModelNodeLogic.Workstations.hasMultiblockOption(this); }
     public List<ResourceLocation> getMultiblockWorkstations() { return CoreModelNodeLogic.Workstations.getMultiblockWorkstations(this); }
@@ -924,13 +776,9 @@ public class CoreModelNode {
         if (parentGraph != null && isCompoundNode()) parentGraph.markCompoundGroupRolesDirty(getCompoundGroupId());
     }
 
-    public CoreMods.Adapter getCachedModAdapter() {
-        return role instanceof Machine m ? m.cachedModAdapter : null;
-    }
+    public CoreMods.Adapter getCachedModAdapter() { return role instanceof Machine m ? m.cachedModAdapter : null; }
 
-    public void setCachedModAdapter(CoreMods.Adapter adapter) {
-        if (role instanceof Machine m) m.cachedModAdapter = adapter;
-    }
+    public void setCachedModAdapter(CoreMods.Adapter adapter) { if (role instanceof Machine m) m.cachedModAdapter = adapter; }
 
     public CoreModelTypes.Overclock.OverclockResult getOverclockResult() {
         if (role instanceof Machine m) return m.getOverclockResult();

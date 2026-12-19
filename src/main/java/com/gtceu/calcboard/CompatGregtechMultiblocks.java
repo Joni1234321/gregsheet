@@ -459,9 +459,7 @@ public final class CompatGregtechMultiblocks {
             if (parallel) ctx.maxParallelHatches = tighter(ctx.maxParallelHatches, maxCount);
         }
 
-        private static int tighter(int current, int maxCount) {
-            return current == 0 ? maxCount : Math.min(current, maxCount);
-        }
+        private static int tighter(int current, int maxCount) { return current == 0 ? maxCount : Math.min(current, maxCount); }
 
         private static boolean isFunctionalCoilMultiblock(MultiblockMachineDefinition multiDef) {
             if (CompatGregtechReflection.isGenerator(multiDef)) return false;
@@ -745,9 +743,7 @@ public final class CompatGregtechMultiblocks {
             public static final int MAX_SLOTS = 8;
             private final Slot[] slots = new Slot[MAX_SLOTS];
 
-            public SlotConfig() {
-                for (int i = 0; i < MAX_SLOTS; i++) slots[i] = new Slot(i, false, ModuleType.UCM, Fuel.CETANE_DIESEL, true);
-            }
+            public SlotConfig() { for (int i = 0; i < MAX_SLOTS; i++) slots[i] = new Slot(i, false, ModuleType.UCM, Fuel.CETANE_DIESEL, true); }
 
             public Slot getSlot(int index) { return slots[index]; }
 
@@ -768,9 +764,7 @@ public final class CompatGregtechMultiblocks {
                 }
             }
 
-            public void clearAll() {
-                for (Slot slot : slots) slot.enabled = false;
-            }
+            public void clearAll() { for (Slot slot : slots) slot.enabled = false; }
 
             public static SlotConfig readFromNode(CoreModelNode node) {
                 try {

@@ -180,18 +180,14 @@ public final class CoreModelRoles {
 
         public void setExternalDrainRate(double rate) { externalDrainRate = Math.max(0.0, rate); }
 
-        public boolean isBuffer() {
-            return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_IS_BUFFER) : isBuffer;
-        }
+        public boolean isBuffer() { return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_IS_BUFFER) : isBuffer; }
 
         public void setBuffer(boolean buffer) {
             isBuffer = buffer;
             if (owner != null) owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffer);
         }
 
-        public double getBufferSize() {
-            return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE) : bufferSize;
-        }
+        public double getBufferSize() { return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE) : bufferSize; }
 
         public void setBufferSize(double size) {
             bufferSize = Math.max(0.0, size);
@@ -319,9 +315,7 @@ public final class CoreModelRoles {
         private transient Boolean cachedOperational = null;
         private transient CoreModelGraph cachedOperationalGraph = null;
 
-        public Machine() {
-            this(20.0, 0.0, CoreModelTypes.Voltage.ULV);
-        }
+        public Machine() { this(20.0, 0.0, CoreModelTypes.Voltage.ULV); }
 
         public Machine(double baseDurationTicks, double baseEUt, CoreModelTypes.Voltage recipeTier) {
             this.baseDurationTicks = Math.max(0.0, baseDurationTicks);
@@ -518,9 +512,7 @@ public final class CoreModelRoles {
         }
 
         @Override
-        public double getTotalPower() {
-            return owner == null ? 0.0 : CoreModelNodeLogic.Performance.computeTotalEUt(owner);
-        }
+        public double getTotalPower() { return owner == null ? 0.0 : CoreModelNodeLogic.Performance.computeTotalEUt(owner); }
 
         public CoreModelTypes.Overclock.OverclockResult getOverclockResult() {
             if (cachedOverclockResult == null) {
