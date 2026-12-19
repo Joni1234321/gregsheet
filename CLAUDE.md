@@ -3,6 +3,13 @@
 A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credit) used in the Monifactory modpack.
 The author's untouched 2.4.4 is `author/main`.
 
+## What this project is
+A sandbox. The user forked the mod to rewrite it quickly for fun, not to ship it.
+- Move fast. Make big changes in one go, and don't stop to ask after every small step.
+- Don't ask the user to test each change in the game. They play and say what breaks; fixing it afterwards is fine.
+- Keep tests few: only for numbers that are hard to check by eye (Balance math, GregTech overclock math, saving and loading). Don't add tests that just repeat the code.
+- Less code is better. Remove checks for things that can't happen, layers with only one user, and copy-paste.
+
 ## Branches
 Like GitHub's "squash and merge, then delete branch", done locally because there is no GitHub repo of our own. Only `dev` and `stable` are permanent.
 1. Never commit directly on `dev`. Start each change with `git switch -c <short-name> dev`, and commit there as often as you like.
