@@ -26,7 +26,7 @@ public final class ApiStorageNodes {
         }
         tag.putDouble("posX", node.getPosX());
         tag.putDouble("posY", node.getPosY());
-        if (node.getCardWidth() != 245) {
+        if (node.getCardWidth() != ApiModelNode.DEFAULT_CARD_WIDTH) {
             tag.putInt("cardWidth", node.getCardWidth());
         }
         if (node.getCardHeight() > 0) {

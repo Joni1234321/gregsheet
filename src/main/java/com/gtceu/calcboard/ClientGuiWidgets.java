@@ -54,8 +54,8 @@ public final class ClientGuiWidgets {
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 320.0f);
-            graphics.fill(0, y, width, y + BAR_HEIGHT, 0xF50B1120);
-            graphics.fill(0, y, width, y + 1, 0xFF1E293B);
+            graphics.fill(0, y, width, y + BAR_HEIGHT, ClientGui.Theme.BAR);
+            graphics.fill(0, y, width, y + 1, ClientGui.Theme.LINE);
 
             Font font = Minecraft.getInstance().font;
             int selectedCount = screen.getSelectedNodeIds().size();
@@ -421,7 +421,9 @@ public final class ClientGuiWidgets {
     public static class HotkeyHud {
         private static final int EXPANDED_WIDTH = 195;
         private static final int EXPANDED_HEIGHT = 244;
-        private static final int PANEL_X = ActivityBar.BAR_WIDTH + 4;
+        private int panelX() {
+            return screen.getCanvasLeft() + 4;
+        }
         private static final int BOTTOM_OFFSET = StatusBar.BAR_HEIGHT + 6;
         private static final int LINE_HEIGHT = 12;
 
@@ -490,12 +492,12 @@ public final class ClientGuiWidgets {
             int panelH = panelHeight();
             int panelY = panelY();
 
-            graphics.fill(PANEL_X, panelY, PANEL_X + EXPANDED_WIDTH, panelY + panelH, 0xEE0B1120);
-            graphics.renderOutline(PANEL_X, panelY, EXPANDED_WIDTH, panelH, 0xFF1E293B);
-            graphics.fill(PANEL_X, panelY, PANEL_X + EXPANDED_WIDTH, panelY + 16, 0xFF1E293B);
-            graphics.drawString(font, Component.translatable("gui.gtcalcboard.hotkey_hud.title").getString(), PANEL_X + 6, panelY + 4, 0xFF38BDF8, false);
+            graphics.fill(panelX(), panelY, panelX() + EXPANDED_WIDTH, panelY + panelH, 0xEE0B1120);
+            graphics.renderOutline(panelX(), panelY, EXPANDED_WIDTH, panelH, 0xFF1E293B);
+            graphics.fill(panelX(), panelY, panelX() + EXPANDED_WIDTH, panelY + 16, 0xFF1E293B);
+            graphics.drawString(font, Component.translatable("gui.gtcalcboard.hotkey_hud.title").getString(), panelX() + 6, panelY + 4, 0xFF38BDF8, false);
 
-            int minBtnX = PANEL_X + EXPANDED_WIDTH - 14;
+            int minBtnX = panelX() + EXPANDED_WIDTH - 14;
             int tutBtnX = minBtnX - 14;
             boolean minHovered = hit(mouseX, mouseY, minBtnX, panelY + 2, 12, 12);
             boolean tutHovered = hit(mouseX, mouseY, tutBtnX, panelY + 2, 12, 12);
@@ -503,12 +505,12 @@ public final class ClientGuiWidgets {
             graphics.drawString(font, "▶", tutBtnX + 2, panelY + 4, tutHovered ? 0xFF00FF88 : 0xFF10B981, false);
 
             scrollY = Math.max(0, Math.min(maxScroll(), scrollY));
-            ClientGui.Scissor.enableScissor(graphics, PANEL_X + 1, panelY + 18, PANEL_X + EXPANDED_WIDTH - 1, panelY + panelH - 2);
+            ClientGui.Scissor.enableScissor(graphics, panelX() + 1, panelY + 18, panelX() + EXPANDED_WIDTH - 1, panelY + panelH - 2);
             int curY = panelY + 20 - (int) scrollY;
             for (String[] line : KEYS) {
-                graphics.drawString(font, line[0], PANEL_X + 6, curY, 0xFFE2E8F0, false);
+                graphics.drawString(font, line[0], panelX() + 6, curY, 0xFFE2E8F0, false);
                 String desc = Component.translatable(line[1]).getString();
-                graphics.drawString(font, desc, PANEL_X + 6 + EXPANDED_WIDTH - 12 - font.width(desc), curY, 0xFF94A3B8, false);
+                graphics.drawString(font, desc, panelX() + 6 + EXPANDED_WIDTH - 12 - font.width(desc), curY, 0xFF94A3B8, false);
                 curY += LINE_HEIGHT;
             }
             ClientGui.Scissor.disableScissor(graphics);
@@ -521,7 +523,7 @@ public final class ClientGuiWidgets {
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!expanded) return false;
             int maxScrollY = maxScroll();
-            if (maxScrollY > 0 && hit(mouseX, mouseY, PANEL_X, panelY(), EXPANDED_WIDTH, panelHeight())) {
+            if (maxScrollY > 0 && hit(mouseX, mouseY, panelX(), panelY(), EXPANDED_WIDTH, panelHeight())) {
                 scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * LINE_HEIGHT));
                 return true;
             }
@@ -530,8 +532,8 @@ public final class ClientGuiWidgets {
 
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             int panelY = panelY();
-            if (!expanded || !hit(mouseX, mouseY, PANEL_X, panelY, EXPANDED_WIDTH, panelHeight())) return false;
-            int minBtnX = PANEL_X + EXPANDED_WIDTH - 14;
+            if (!expanded || !hit(mouseX, mouseY, panelX(), panelY, EXPANDED_WIDTH, panelHeight())) return false;
+            int minBtnX = panelX() + EXPANDED_WIDTH - 14;
             if (hit(mouseX, mouseY, minBtnX, panelY + 2, 12, 12)) {
                 setExpanded(false);
             } else if (hit(mouseX, mouseY, minBtnX - 14, panelY + 2, 12, 12)) {
@@ -721,8 +723,8 @@ public final class ClientGuiWidgets {
 
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 340.0f);
-            graphics.fill(0, topY, BAR_WIDTH, bottomY, 0xF50A0F1D);
-            graphics.fill(BAR_WIDTH - 1, topY, BAR_WIDTH, bottomY, 0xFF1E293B);
+            graphics.fill(0, topY, BAR_WIDTH, bottomY, ClientGui.Theme.BAR);
+            graphics.fill(BAR_WIDTH - 1, topY, BAR_WIDTH, bottomY, ClientGui.Theme.LINE);
 
             // Stacked from the top; the parts list only with a recipe viewer; settings at the bottom
             int curY = topY + 4;
@@ -887,7 +889,7 @@ public final class ClientGuiWidgets {
             if (targetY < minAllowedY) targetY = (int) Math.round(screen.toScreenY(b[3]) + 8);
             barY = Math.max(minAllowedY, Math.min(maxAllowedY, targetY));
             int maxAllowedX = screen.getScreenWidth() - barWidth - screen.getSummaryRightOffset() - 6;
-            barX = Math.max(ActivityBar.BAR_WIDTH + 6, Math.min(maxAllowedX, targetX));
+            barX = Math.max(screen.getCanvasLeft() + 6, Math.min(maxAllowedX, targetX));
 
             buttonSlots.clear();
             int x = barX + badgeWidth + 7;

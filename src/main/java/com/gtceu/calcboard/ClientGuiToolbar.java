@@ -1,5 +1,7 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.ClientGui.Theme;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -65,8 +67,8 @@ public class ClientGuiToolbar {
         this.tbY = screen.getToolbarY();
         this.tbW = Math.max(200, screen.getScreenWidth() - tbX - 8);
 
-        graphics.fill(tbX, tbY, tbX + tbW, tbY + tbH, 0xF50F172A);
-        graphics.renderOutline(tbX, tbY, tbW, tbH, 0xFF1E293B);
+        graphics.fill(tbX, tbY, tbX + tbW, tbY + tbH, Theme.BAR);
+        graphics.renderOutline(tbX, tbY, tbW, tbH, Theme.LINE);
         layoutButtons(font);
         for (Button b : buttons) drawButton(graphics, font, b, mouseX, mouseY);
         if (menuOpen) renderMenu(graphics, font, mouseX, mouseY);
@@ -90,22 +92,22 @@ public class ClientGuiToolbar {
             rateInMenu = hide >= 1;
             fitInMenu = hide >= 2;
             int x = tbX + 2;
-            x = add(font, x, font.plainSubstrByWidth(title, 120) + " ▼", "gui.gtcalcboard.tooltip.btn_switch_page", 0xFFE2E8F0, screen::openQuickPageSwitcher) + 2;
-            x = add(font, x, "🔍 " + text("gui.gtcalcboard.search"), "gui.gtcalcboard.tooltip.btn_search_recipes", 0xFF38BDF8, this::openSearch);
-            x = add(font, x, "▤ " + text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", 0xFFCBD5E1, screen::arrangeBoard);
-            x = add(font, x, "⚖ " + text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", 0xFFCBD5E1, this::performDefaultAutoRatio);
-            if (!fitInMenu) x = add(font, x, "⌖ " + text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", 0xFFCBD5E1, screen::fitToView);
+            x = add(font, x, font.plainSubstrByWidth(title, 120) + " ▼", "gui.gtcalcboard.tooltip.btn_switch_page", Theme.TEXT, screen::openQuickPageSwitcher) + 2;
+            x = add(font, x, text("gui.gtcalcboard.search"), "gui.gtcalcboard.tooltip.btn_search_recipes", Theme.TEXT, this::openSearch);
+            x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen::arrangeBoard);
+            x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, this::performDefaultAutoRatio);
+            if (!fitInMenu) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen::fitToView);
             if (!rateInMenu) x = addRateTabs(font, x);
             moreBtnX = x;
-            x = add(font, x, more, "gui.gtcalcboard.toolbar.more_tooltip", menuOpen ? 0xFFFFFFFF : 0xFFCBD5E1, this::toggleMenu);
+            x = add(font, x, more, "gui.gtcalcboard.toolbar.more_tooltip", menuOpen ? Theme.SELECTED : Theme.TEXT, this::toggleMenu);
             moreBtnW = x - GAP - moreBtnX;
             if (x <= rightStart) break;
         }
 
         int x = rightStart + 6;
-        x = add(font, x, "↶", "gui.gtcalcboard.tooltip.btn_undo", 0xFF94A3B8, screen::undo) - GAP + 2;
-        x = add(font, x, "↷", "gui.gtcalcboard.tooltip.btn_redo", 0xFF94A3B8, screen::redo) - GAP + 6;
-        add(font, x, "✕", "gui.gtcalcboard.tooltip.btn_close", 0xFF94A3B8, screen::closeScreen);
+        x = add(font, x, "↶", "gui.gtcalcboard.tooltip.btn_undo", Theme.MUTED, screen::undo) - GAP + 2;
+        x = add(font, x, "↷", "gui.gtcalcboard.tooltip.btn_redo", Theme.MUTED, screen::redo) - GAP + 6;
+        add(font, x, "✕", "gui.gtcalcboard.tooltip.btn_close", Theme.MUTED, screen::closeScreen);
     }
 
     private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action) {
@@ -119,7 +121,7 @@ public class ClientGuiToolbar {
         ApiModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
         for (ApiModelTypes.RateUnit unit : ApiModelTypes.RateUnit.values()) {
             int w = font.width(unit.getSuffix()) + 8;
-            buttons.add(new Button(unit.getSuffix(), unit.getTranslationKey(), 0xFF94A3B8, () -> setTimeUnit(unit), x, w, unit == active));
+            buttons.add(new Button(unit.getSuffix(), unit.getTranslationKey(), Theme.MUTED, () -> setTimeUnit(unit), x, w, unit == active));
             x += w;
         }
         return x + GAP;
@@ -128,11 +130,11 @@ public class ClientGuiToolbar {
     private void drawButton(GuiGraphics graphics, Font font, Button b, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY, b.x(), b.w()) || (b.x() == moreBtnX && menuOpen);
         boolean close = "✕".equals(b.label());
-        int fill = b.selected() ? 0xFF0C4A6E : hovered ? (close ? 0xFF7F1D1D : 0xFF1E293B) : 0xFF0F172A;
-        int outline = b.selected() || hovered ? (close ? 0xFFEF4444 : 0xFF38BDF8) : 0xFF1E293B;
+        int fill = b.selected() ? 0xFF303036 : hovered ? (close ? 0xFF4A2224 : 0xFF29292D) : Theme.PANEL;
+        int outline = hovered ? (close ? Theme.PROBLEM : Theme.HOVER_LINE) : Theme.LINE;
         graphics.fill(b.x(), tbY + 1, b.x() + b.w(), tbY + tbH - 1, fill);
         graphics.renderOutline(b.x(), tbY + 1, b.w(), tbH - 2, outline);
-        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, hovered || b.selected() ? 0xFFFFFFFF : b.color());
+        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, b.selected() ? Theme.TEXT : hovered ? Theme.TEXT : b.color());
     }
 
     private void openSearch() {
@@ -170,7 +172,7 @@ public class ClientGuiToolbar {
         menuItems.add(new MenuItem("⏱ " + text("gui.gtcalcboard.dialog.batch_run.title"), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.openBatchRunCalculator(null, true), false));
         menuItems.add(MenuItem.divider());
         if (fitInMenu) {
-            menuItems.add(new MenuItem("⌖ " + text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen::fitToView, false));
+            menuItems.add(new MenuItem(text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen::fitToView, false));
         }
         if (rateInMenu) {
             menuItems.add(new MenuItem("⏱ " + text("gui.gtcalcboard.toolbar.time_unit") + ": " + ClientGuiFormat.getActiveTimeUnit().getSuffix(), "T", "gui.gtcalcboard.tooltip.btn_time_unit", this::cycleTimeUnit, true));
@@ -186,12 +188,6 @@ public class ClientGuiToolbar {
         menuItems.add(new MenuItem("▦ " + text("gui.gtcalcboard.toolbar.grid_snap") + ": " + (storage.isGridSnapEnabled() ? "ON" : "OFF"), "G", "gui.gtcalcboard.tooltip.btn_grid_snap", () -> {
             storage.setGridSnapEnabled(!storage.isGridSnapEnabled());
             storage.saveForCurrentContext();
-        }, true));
-        menuItems.add(new MenuItem("□ " + text("gui.gtcalcboard.toolbar.slim_card_mode") + ": " + (storage.isSlimCardMode() ? "ON" : "OFF"), null, "gui.gtcalcboard.tooltip.btn_slim_cards", () -> {
-            storage.setSlimCardMode(!storage.isSlimCardMode());
-            storage.saveForCurrentContext();
-            screen.rebuildBoardWidgets();
-            screen.markSummaryDirty();
         }, true));
         menuItems.add(MenuItem.divider());
         menuItems.add(new MenuItem("🖼 " + text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, false));
@@ -262,8 +258,8 @@ public class ClientGuiToolbar {
         int top = menuTop();
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 420.0f);
-        graphics.fill(menuX, top, menuX + menuW, top + menuH, 0xF80F172A);
-        graphics.renderOutline(menuX, top, menuW, menuH, 0xFF334155);
+        graphics.fill(menuX, top, menuX + menuW, top + menuH, Theme.PANEL);
+        graphics.renderOutline(menuX, top, menuW, menuH, Theme.CARD_LINE);
         ClientGui.Scissor.enableScissor(graphics, menuX + 1, top + 1, menuX + menuW - 1, top + menuH - 1);
 
         int hoveredRow = rowAt(mouseX, mouseY);
@@ -271,12 +267,12 @@ public class ClientGuiToolbar {
         for (int i = 0; i < menuItems.size(); i++) {
             MenuItem it = menuItems.get(i);
             if (it.label() == null) {
-                graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, 0xFF1F2937);
+                graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE);
             } else {
-                if (i == hoveredRow) graphics.fill(menuX + 2, y, menuX + menuW - 2, y + ROW_H, 0xFF1E293B);
-                graphics.drawString(font, it.label(), menuX + 6, y + 3, i == hoveredRow ? 0xFFFFFFFF : 0xFFCBD5E1, false);
+                if (i == hoveredRow) graphics.fill(menuX + 2, y, menuX + menuW - 2, y + ROW_H, Theme.ROW_HOVER);
+                graphics.drawString(font, it.label(), menuX + 6, y + 3, i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
                 if (it.shortcut() != null) {
-                    graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, 0xFF64748B, false);
+                    graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, Theme.FAINT, false);
                 }
             }
             y += it.height();
@@ -287,7 +283,7 @@ public class ClientGuiToolbar {
         if (contentH > menuH) {
             int barH = Math.max(12, menuH * menuH / contentH);
             int barY = top + (menuH - barH) * menuScroll / Math.max(1, contentH - menuH);
-            graphics.fill(menuX + menuW - 3, barY, menuX + menuW - 1, barY + barH, 0xFF64748B);
+            graphics.fill(menuX + menuW - 3, barY, menuX + menuW - 1, barY + barH, Theme.HOVER_LINE);
         }
         graphics.pose().popPose();
     }

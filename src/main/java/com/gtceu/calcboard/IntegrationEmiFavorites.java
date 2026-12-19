@@ -90,7 +90,7 @@ public class IntegrationEmiFavorites implements ClientGuiWidgets.FavoritesDockHa
 
     ClientGuiWidgets.FavoritesDock getParent() { return parent; }
     public ClientGui.ScreenContext getScreen() { return screen; }
-    int getDockX() { return ClientGuiWidgets.ActivityBar.BAR_WIDTH; }
+    int getDockX() { return screen.getCanvasLeft(); }
     int getDockY() { return screen.getFavoritesDockY(); }
 
     double getScrollY() { return scrollY; }

@@ -26,8 +26,9 @@ public final class ClientGuiPages {
 
     /** The small voltage-tier badge drawn on page rows and tabs. */
     private static void drawTierBadge(GuiGraphics graphics, Font font, ApiModelTypes.Voltage tier, int x, int y, int w, boolean hover) {
-        graphics.fill(x, y, x + w, y + 12, hover ? 0xCC2A364C : 0x8811151C);
-        graphics.renderOutline(x, y, w, 12, tier != null ? (tier.getColor() | 0xFF000000) : (hover ? 0xFF66AACC : 0xFF446688));
+        int chip = tier != null ? ClientGui.Theme.tier(tier) : ClientGui.Theme.FAINT;
+        graphics.fill(x, y, x + w, y + 12, hover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
+        graphics.renderOutline(x, y, w, 12, chip);
         String text = tier != null ? tier.getFormatCode() + "⚡" + tier.getName() : (hover ? "§b⚡Auto" : "§7⚡§fAuto");
         graphics.drawString(font, text, x + 2, y + 2, 0xFFFFFFFF, false);
     }
@@ -1031,14 +1032,13 @@ public final class ClientGuiPages {
 
             int addX = endX(tabs);
             boolean addHover = virtualMouseX >= addX && virtualMouseX <= addX + 18;
-            graphics.fill(addX, tabY, addX + 18, tabY + TAB_HEIGHT, addHover ? 0xFF2A623A : 0xFF222630);
-            graphics.renderOutline(addX, tabY, 18, TAB_HEIGHT, addHover ? 0xFF55FF88 : 0xFF3D4455);
-            graphics.drawCenteredString(font, "§a+", addX + 9, tabY + 5, 0xFFFFFFFF);
+            graphics.fill(addX, tabY, addX + 18, tabY + TAB_HEIGHT, addHover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
+            graphics.drawCenteredString(font, "+", addX + 9, tabY + 5, addHover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
             graphics.pose().popPose();
             ClientGui.Scissor.disableScissor(graphics);
 
-            if (hasLeftBtn) renderNavButton(graphics, font, leftMargin, tabY, mouseX, mouseY, "§a«");
-            if (hasRightBtn) renderNavButton(graphics, font, screen.getScreenWidth() - NAV_W - 2, tabY, mouseX, mouseY, "§a»");
+            if (hasLeftBtn) renderNavButton(graphics, font, leftMargin, tabY, mouseX, mouseY, "«");
+            if (hasRightBtn) renderNavButton(graphics, font, screen.getScreenWidth() - NAV_W - 2, tabY, mouseX, mouseY, "»");
             graphics.pose().popPose();
         }
 
@@ -1046,8 +1046,15 @@ public final class ClientGuiPages {
             int x = tab.x();
             int w = tab.w();
             boolean hover = hit(virtualMouseX, mouseY, x, tabY, w, TAB_HEIGHT);
-            graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, tab.active() ? 0xFF2A623A : (hover ? 0xFF353C4D : 0xFF222630));
-            graphics.renderOutline(x, tabY, w, TAB_HEIGHT, tab.active() ? 0xFF55FF88 : (hover ? 0xFF5577AA : 0xFF3D4455));
+            // Active tab: a raised panel joined to the bar below. Others are flat text.
+            if (tab.active()) {
+                graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT + 2, ClientGui.Theme.PANEL);
+                graphics.fill(x, tabY, x + w, tabY + 1, ClientGui.Theme.LINE);
+                graphics.fill(x, tabY, x + 1, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
+                graphics.fill(x + w - 1, tabY, x + w, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
+            } else if (hover) {
+                graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, ClientGui.Theme.ROW_HOVER);
+            }
 
             if (editingPageIndex == tab.index()) {
                 if (renameBox != null) {
@@ -1055,24 +1062,24 @@ public final class ClientGuiPages {
                     renameBox.setY(tabY + 1);
                     renameBox.render(graphics, (int) virtualMouseX, mouseY, partialTicks);
                 } else {
-                    graphics.drawString(font, tab.prefix() + tab.name(), x + 4, tabY + 5, tab.active() ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+                    graphics.drawString(font, tab.prefix() + tab.name(), x + 4, tabY + 5, tab.active() ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
                 }
                 return;
             }
-            graphics.drawString(font, tab.prefix() + tab.name(), x + 4, tabY + 5, tab.active() ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+            graphics.drawString(font, tab.prefix() + tab.name(), x + 4, tabY + 5, tab.active() ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
 
             int bx = badgeX(font, tab, count);
             drawTierBadge(graphics, font, tab.tier(), bx, tabY + 3, badgeWidth(font, tab.tier()), overBadge(font, tab, count, virtualMouseX, mouseY, tabY));
             if (count > 1) {
                 int closeX = x + w - 12;
                 boolean closeHover = hit(virtualMouseX, mouseY, closeX, tabY + 4, 10, 10);
-                graphics.drawString(font, "x", closeX + 1, tabY + 4, closeHover ? 0xFFFF4444 : 0x88888888, false);
+                graphics.drawString(font, "x", closeX + 1, tabY + 4, closeHover ? ClientGui.Theme.PROBLEM : ClientGui.Theme.FAINT, false);
             }
         }
 
         private void renderNavButton(GuiGraphics graphics, Font font, int x, int tabY, int mouseX, int mouseY, String label) {
             boolean hover = hit(mouseX, mouseY, x, tabY, NAV_W, TAB_HEIGHT);
-            graphics.fill(x, tabY, x + NAV_W, tabY + TAB_HEIGHT, hover ? 0xFF2A364C : 0xEE11151C);
+            graphics.fill(x, tabY, x + NAV_W, tabY + TAB_HEIGHT, hover ? ClientGui.Theme.ROW_HOVER : ClientGui.Theme.BAR);
             graphics.renderOutline(x, tabY, NAV_W, TAB_HEIGHT, hover ? 0xFF55FF88 : 0xFF353C4D);
             graphics.drawCenteredString(font, label, x + NAV_W / 2, tabY + 5, hover ? 0xFF55FF88 : 0xFF88AA99);
         }

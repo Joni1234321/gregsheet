@@ -87,8 +87,8 @@ public class ApiModelBox {
                 frame.initSharedMetadataFromNode(n);
                 minX = Math.min(minX, n.getPosX());
                 minY = Math.min(minY, n.getPosY());
-                int nw = n.getCardWidth() > 0 ? n.getCardWidth() : (n.isReroute() ? 32 : 180);
-                int nh = n.getCardHeight() > 0 ? n.getCardHeight() : (n.isReroute() ? 32 : 160);
+                int nw = n.getCardWidth();
+                int nh = n.getDisplayHeight();
                 maxX = Math.max(maxX, n.getPosX() + nw);
                 maxY = Math.max(maxY, n.getPosY() + nh);
                 count++;
@@ -132,8 +132,8 @@ public class ApiModelBox {
         if (nodes == null) return result;
         for (ApiModelNode n : nodes) {
             if (n == null) continue;
-            double nw = n.getCardWidth() > 0 ? n.getCardWidth() : (n.isReroute() ? 32 : 180);
-            double nh = n.getCardHeight() > 0 ? n.getCardHeight() : (n.isReroute() ? 32 : 160);
+            double nw = n.getCardWidth();
+            double nh = n.getDisplayHeight();
             double cx = n.getPosX() + nw / 2.0;
             double cy = n.getPosY() + nh / 2.0;
             if (isPointInside(cx, cy)) {
@@ -185,8 +185,8 @@ public class ApiModelBox {
             if (n == null) continue;
             minX = Math.min(minX, n.getPosX());
             minY = Math.min(minY, n.getPosY());
-            int w = n.getCardWidth() > 0 ? n.getCardWidth() : (n.isReroute() ? 32 : 180);
-            int h = n.getCardHeight() > 0 ? n.getCardHeight() : (n.isReroute() ? 32 : 160);
+            int w = n.getCardWidth();
+            int h = n.getDisplayHeight();
             maxX = Math.max(maxX, n.getPosX() + w);
             maxY = Math.max(maxY, n.getPosY() + h);
             count++;
@@ -216,8 +216,8 @@ public class ApiModelBox {
         }
         for (ApiModelNode n : graph.getNodes()) {
             if (!targets.contains(n)) {
-                int w = n.getCardWidth() > 0 ? n.getCardWidth() : (n.isReroute() ? 32 : 180);
-                int h = n.getCardHeight() > 0 ? n.getCardHeight() : (n.isReroute() ? 32 : 160);
+                int w = n.getCardWidth();
+                int h = n.getDisplayHeight();
                 double cx = n.getPosX() + w / 2.0;
                 double cy = n.getPosY() + h / 2.0;
                 if (isPointInside(cx, cy) || (n.getPosX() < posX + width && n.getPosX() + w > posX && n.getPosY() < posY + height && n.getPosY() + h > posY)) {

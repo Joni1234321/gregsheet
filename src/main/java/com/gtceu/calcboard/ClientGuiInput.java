@@ -754,7 +754,7 @@ public class ClientGuiInput {
                 newWidth = Math.round((origX + ctx.origNodeWidth + rawDeltaX) / (double) gridSize) * (double) gridSize - origX;
                 newHeight = Math.round((origY + ctx.origNodeHeight + rawDeltaY) / (double) gridSize) * (double) gridSize - origY;
             }
-            resizingNode.getNode().setCardWidth((int) Math.max(190, Math.min(500, newWidth)));
+            resizingNode.getNode().setCardWidth((int) Math.min(500, newWidth));
             resizingNode.getNode().setCardHeight((int) Math.max(resizingNode.calculateAutoHeight(), Math.min(600, newHeight)));
             return true;
         }

@@ -42,6 +42,12 @@ A browser board (`dev/WEB_EDITOR_PLAN.md`) may replace these screens, so leave t
 - step 4 items 3, 4, 5 and 7 below
 - the `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work
 
+### Next: the old second card row (dead since the compact cards)
+Cards no longer have the second row of tier, overclock, badge and config buttons; those settings are in the Details panel. The code that drew and clicked that row is still there but never runs:
+- in `CompatGui.Handler` and every `Compat*Gui`: `populateRow2Buttons`, `renderCardControls`, `handleControlClick`, `handleControlScroll`, `isTierOrSpeedControlHovered`, `isSecondaryControlHovered`, `isMachineConfigHovered`, and what only they use
+- the `Row2Button` stub and `getRow2Buttons` in `ClientRenderCard.TextCache`, and `ClientGuiNode.HEADER_HEIGHT`
+Keep the `renderDialogHeader` / `handleDialogHeader*` methods: the machine pop-up uses them.
+
 ### Step 3: what is left
 - Bigger copy-paste that is not word for word: `CompatSteam`/`CompatThermal` water and steam rates, `ApiModelRoles.BoundaryPin`/`ApiModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `IntegrationJeiAdapter`/`Integration.Vanilla`.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.

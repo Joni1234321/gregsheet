@@ -152,13 +152,9 @@ public final class ClientRenderTooltips {
                     || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredInputPortIndex(cx, cy), true, mouseX, mouseY)
                     || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredOutputPortIndex(cx, cy), false, mouseX, mouseY)
                     || BoundaryPin.renderBoundaryPinTooltip(graphics, font, screen, widget, graph, mouseX, mouseY)
-                    || NodeControls.renderNodeInfoTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
                     || renderMachineIconTooltip(screen, graphics, font, widget, cx, cy, mouseX, mouseY)
-                    || NodeControls.renderTierButtonTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
-                    || NodeControls.renderNodeBadgeTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
                     || NodeControls.renderCountBoxTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
                     || NodeControls.renderCircuitBadgeTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
-                    || NodeControls.renderMachineConfigTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY)
                     || renderInactiveHeaderTooltip(screen, graphics, font, widget, graph, cx, cy, mouseX, mouseY);
         }
 
@@ -192,15 +188,24 @@ public final class ClientRenderTooltips {
             return true;
         }
 
+        /** The machine in the middle of the card: its name, power, notes, and how to switch it. */
         private static boolean renderMachineIconTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiNode widget, double cx, double cy, int mouseX, int mouseY) {
             if (!widget.isMachineIconHovered(cx, cy)) {
                 return false;
             }
             ApiModelNode n = widget.getNode();
+            ApiMods.Adapter adapter = ApiMods.getAdapterForNode(n);
             List<Component> lines = new ArrayList<>();
             lines.add(line((n.isMultiblock() ? "§e▦ " : "§b⚡ ") + n.getMachineDisplayName()));
             addInactiveLines(lines, n, screen.getGraph());
-            lines.add(line("§7[Click]: §f" + tr("gui.gtcalcboard.tooltip.switch_machine_hint")));
+            lines.addAll(adapter.buildEnergyTooltip(n));
+            for (ApiModelProps.Badge badge : ApiModelProps.Badges.getBadgesForNode(n, screen.getGraph())) {
+                lines.add(line("§7• §f" + badge.text()));
+            }
+            lines.add(line("§7[Double-click]: §f" + tr("gui.gtcalcboard.tooltip.switch_machine_hint")));
+            if (ApiStorage.getInstance().isShowDebugInfo()) {
+                NodeControls.addDebugLines(lines, n, adapter, true);
+            }
             show(graphics, font, screen, lines, mouseX, mouseY);
             return true;
         }
@@ -393,84 +398,6 @@ public final class ClientRenderTooltips {
 
         private NodeControls() {}
 
-        private static String cycleHint(String key) {
-            return "§7[Click / Scroll]: §f" + tr(key);
-        }
-
-        static boolean renderTierButtonTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiNode widget, double cx, double cy, int mouseX, int mouseY) {
-            if (!widget.isTierButtonHovered(cx, cy)) {
-                return false;
-            }
-
-            ApiModelNode n = widget.getNode();
-            List<Component> lines = new ArrayList<>();
-            String tierName = n.getTargetTier() != null ? n.getTargetTier().getName() : "LV";
-            String voltageLine = "§e⚡ " + tr("gui.gtcalcboard.config.voltage_tier") + " §7(" + tierName + ")";
-            boolean steamMultiblock = n.isMultiblock() && ApiCatalogMultiblocks.isSteamMultiblock(n);
-            if (CompatSteam.Recipes.isDynamoToBoilerConvertible(n)) {
-                // Systeams machines switch between dynamo and boiler.
-                if (n.isGenerator() || n.getEnergyType() == ApiModelTypes.Energy.ELECTRIC_FE) {
-                    lines.add(line("§a⚡ " + tr("gui.gtcalcboard.dynamo_badge")));
-                    lines.add(line("§e" + tr("gui.gtcalcboard.tooltip.systeams_toggle_to_boiler")));
-                } else {
-                    lines.add(line("§6♨ " + tr("gui.gtcalcboard.boiler_badge")));
-                    lines.add(line("§e" + tr("gui.gtcalcboard.tooltip.systeams_toggle_to_dynamo")));
-                }
-            } else if (steamMultiblock || (!n.isMultiblock() && n.supportsSteamMode() && n.getSteamMode() != ApiModelTypes.SteamMode.NONE)) {
-                ApiModelTypes.SteamMode mode = (n.getSteamMode() != null && n.getSteamMode().isSteam()) ? n.getSteamMode() : ApiModelTypes.SteamMode.HIGH_PRESSURE;
-                lines.add(line("§6♨ " + tr("gui.gtcalcboard.config.steam_tier") + " §7(" + mode.name() + ")"));
-                lines.add(line(cycleHint("gui.gtcalcboard.tooltip.cycle_steam_tier")));
-            } else if (n.isMultiblock() && !n.isTurbine() && !n.isGenerator()) {
-                // A multiblock's voltage comes from its energy hatch.
-                lines.add(line("§e⚡ " + tr("gui.gtcalcboard.addon_cat.energy_hatch") + " §7(" + tierName + ")"));
-                ApiModelTypes.Voltage reqTier = CompatGregtechMachines.Validator.getRequiredRecipeTier(n);
-                ApiModelTypes.Voltage hatchTier = CompatGregtechAddons.Compatibility.getPrimaryEnergyHatchTier(n);
-                if (reqTier != null && (hatchTier == null || hatchTier.ordinal() < reqTier.ordinal())) {
-                    String curTierName = hatchTier != null ? hatchTier.getName() : tr("gui.gtcalcboard.none_plain");
-                    lines.add(line("§c❌ " + tr("gui.gtcalcboard.node_warning.energy_hatch_tier_deficit", curTierName, reqTier.getName())));
-                }
-                lines.add(line("§7" + tr("gui.gtcalcboard.tooltip.multiblock_energy_hatch_hint")));
-            } else {
-                lines.add(line(voltageLine));
-                if (!n.isMultiblock() && !n.isGenerator()) {
-                    ApiModelTypes.Voltage reqTier = CompatGregtechMachines.Validator.getRequiredRecipeTier(n);
-                    if (reqTier != null && n.getTargetTier() != null && n.getTargetTier().ordinal() < reqTier.ordinal()) {
-                        lines.add(line("§c❌ " + tr("gui.gtcalcboard.node_warning.voltage_tier_deficit", n.getTargetTier().getName(), reqTier.getName())));
-                    }
-                }
-                lines.add(line(cycleHint("gui.gtcalcboard.tooltip.cycle_tier")));
-            }
-            show(graphics, font, screen, lines, mouseX, mouseY);
-            return true;
-        }
-
-        /** Badges sit on the second row after the tier button, as far as they fit. */
-        static boolean renderNodeBadgeTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiNode widget, double cx, double cy, int mouseX, int mouseY) {
-            ApiModelNode node = widget.getNode();
-            if (node.isReroute()) return false;
-            List<ApiModelProps.Badge> badges = ApiModelProps.Badges.getBadgesForNode(node, screen.getGraph());
-            if (badges.isEmpty()) return false;
-
-            int x = (int) node.getPosX();
-            int row2Y = (int) node.getPosY() + 20 + 6 + 18;
-            if (cy < row2Y || cy > row2Y + 14) {
-                return false;
-            }
-
-            int nextCtrlX = computeRow2ControlsStartX(node, font);
-            int cardW = node.getCardWidth();
-            for (ApiModelProps.Badge badge : badges) {
-                int badgeW = font.width(badge.text()) + 8;
-                if (nextCtrlX + badgeW > x + cardW - 46) break;
-                if (cx >= nextCtrlX && cx <= nextCtrlX + badgeW && badge.tooltipLines() != null && !badge.tooltipLines().isEmpty()) {
-                    show(graphics, font, screen, badge.tooltipLines(), mouseX, mouseY);
-                    return true;
-                }
-                nextCtrlX += badgeW + 3;
-            }
-            return false;
-        }
-
         static boolean renderCircuitBadgeTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiNode widget, double cx, double cy, int mouseX, int mouseY) {
             var circuitBounds = widget.getLayoutBounds().getCircuitIconBounds();
             if (circuitBounds.isEmpty() || !circuitBounds.contains(cx, cy)) return false;
@@ -482,7 +409,7 @@ public final class ClientRenderTooltips {
             return true;
         }
 
-        private static void addDebugLines(List<Component> lines, ApiModelNode n, ApiMods.Adapter adapter, boolean withCategory) {
+        static void addDebugLines(List<Component> lines, ApiModelNode n, ApiMods.Adapter adapter, boolean withCategory) {
             lines.add(line(RULE));
             lines.add(line("§7[Debug] §8Node ID: §7" + n.getId()));
             if (withCategory && n.getRecipeCategoryId() != null) {
@@ -494,29 +421,8 @@ public final class ClientRenderTooltips {
             }
         }
 
-        /** The power / duration line under the controls. */
-        static boolean renderNodeInfoTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiNode widget, double cx, double cy, int mouseX, int mouseY) {
-            ApiModelNode n = widget.getNode();
-            int nodeX = (int) n.getPosX();
-            int infoY = (int) n.getPosY() + ClientGuiNode.HEADER_HEIGHT + 6 + (n.isModule() ? 0 : 18) + 18;
-            if (cy < infoY - 2 || cy > infoY + 14 || cx < nodeX || cx > nodeX + widget.getWidth()) {
-                return false;
-            }
-
-            ApiMods.Adapter adapter = ApiMods.getAdapterForNode(n);
-            List<Component> lines = new ArrayList<>(adapter.buildEnergyTooltip(n));
-            if (ApiStorage.getInstance().isShowDebugInfo()) {
-                addDebugLines(lines, n, adapter, true);
-            }
-            show(graphics, font, screen, lines, mouseX, mouseY);
-            return true;
-        }
-
         static boolean renderCountBoxTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiNode widget, double cx, double cy, int mouseX, int mouseY) {
-            int ctrlY = (int) widget.getNode().getPosY() + ClientGuiNode.HEADER_HEIGHT + 6;
-            int countBoxX = (int) widget.getNode().getPosX() + 52;
-            int countBoxW = Math.max(28, font.width(widget.getCountEditor().getDisplayText()) + 6);
-            if (cx < countBoxX || cx > countBoxX + countBoxW || cy < ctrlY || cy > ctrlY + 14) {
+            if (!widget.getLayoutBounds().getCountBoxBounds().contains(cx, cy)) {
                 return false;
             }
             show(graphics, font, screen, List.of(
@@ -525,96 +431,6 @@ public final class ClientRenderTooltips {
             return true;
         }
 
-        static boolean renderMachineConfigTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiNode widget, double cx, double cy, int mouseX, int mouseY) {
-            if (!widget.isMachineConfigButtonHovered(cx, cy) && !widget.isAddonTrayHovered(cx, cy)) {
-                return false;
-            }
-
-            ApiModelNode n = widget.getNode();
-            List<Component> lines = new ArrayList<>();
-            addInactiveLines(lines, n, screen.getGraph());
-            lines.add(line("§b⚙ " + tr("gui.gtcalcboard.config_dialog_title", n.getName())));
-            lines.add(line(n.isMultiblock() ? "§a" + tr("gui.gtcalcboard.config.multiblock_mode") : "§7" + tr("gui.gtcalcboard.config.singleblock_mode")));
-
-            if (n.isTurbine()) {
-                appendTurbineAddonDetails(lines, n);
-            } else if (ApiUtil.ModCompat.isCreateMachine(n)) {
-                lines.add(line("§6⚙ " + n.getRpm() + " RPM"));
-            } else {
-                lines.add(line("§b" + tr("gui.gtcalcboard.config.base_parallel", String.valueOf(n.getParallel()))
-                        + " §7(" + tr("gui.gtcalcboard.config.total_effective", String.valueOf(n.getTotalParallel())) + "§7)"));
-            }
-
-            List<ApiCatalogAddon> addons = n.getAddons();
-            if (addons.isEmpty()) {
-                lines.add(line("§8" + tr("gui.gtcalcboard.config.no_addons_installed")));
-            } else {
-                lines.add(line("§6" + tr("gui.gtcalcboard.config.active_addons", String.valueOf(addons.size())) + ":"));
-                for (var a : addons) {
-                    String badge = ClientDialogMachine.formatAddonBadge(a, n);
-                    lines.add(line(" §7• §f" + a.getName() + (!badge.isEmpty() ? " " + badge : "")));
-                    if (ApiStorage.getInstance().isShowDebugInfo() && a.getDiscoverySource() != null && !a.getDiscoverySource().isEmpty()) {
-                        lines.add(line("   §8↳ §b" + a.getDiscoverySource()));
-                    }
-                }
-            }
-            if (ApiStorage.getInstance().isShowDebugInfo()) {
-                addDebugLines(lines, n, ApiMods.getAdapterForNode(n), false);
-            }
-
-            lines.add(line("§e[ " + tr("gui.gtcalcboard.config.install") + " / " + tr("gui.gtcalcboard.config.remove") + " ]"));
-            show(graphics, font, screen, lines, mouseX, mouseY);
-            return true;
-        }
-
-        /** Left edge of the badges: after the tier, boiler or steam button. */
-        private static int computeRow2ControlsStartX(ApiModelNode node, Font font) {
-            int x = (int) node.getPosX();
-            if (node.getEnergyType() == ApiModelTypes.Energy.NONE) {
-                return x + 42;
-            }
-            var adapter = ApiMods.getAdapterForNode(node);
-            int tierBtnW;
-            if (node.isLiquidBoilerRecipe() || (adapter != null && adapter.isBoilerRecipe(node))) {
-                var bTier = ApiModelTypes.BoilerTier.getBoilerTier(node);
-                String boilerText = bTier.getDisplayName();
-                if (bTier.isMultiblock() && node.getBoilerThrottle() < 100) {
-                    boilerText += " (" + node.getBoilerThrottle() + "%)";
-                }
-                tierBtnW = Math.max(54, font.width(boilerText) + 8);
-            } else if (!node.isMultiblock() && node.getSteamMode() != null && node.getSteamMode().isSteam()) {
-                tierBtnW = Math.max(48, font.width(node.getSteamMode().getDisplayName()) + 8);
-            } else {
-                ApiModelTypes.Voltage tier = node.getTargetTier();
-                String tierName = tier != null ? tier.getName() : "LV";
-                if (node.isMultiblock()) tierName = "▦ " + tierName;
-                tierBtnW = Math.max(32, font.width(tierName) + 8);
-            }
-            return x + 6 + tierBtnW + 4;
-        }
-
-        private static void appendTurbineAddonDetails(List<Component> lines, ApiModelNode n) {
-            String rName = n.getRotorName();
-            if (rName == null || rName.isEmpty() || rName.startsWith("Standard")) {
-                rName = tr("gui.gtcalcboard.rotor.standard");
-            }
-            lines.add(line("§6~ " + tr("gui.gtcalcboard.addon_cat.rotor") + ": §f" + rName));
-            int holderBonus = CompatGregtechTurbines.getTurbineHolderEfficiencyBonus(n);
-            String effStr = "§b⏱ " + tr("gui.gtcalcboard.rotor.eff") + ": §f" + n.getRotorEfficiency() + "%";
-            if (holderBonus > 0) {
-                effStr += " §a(+" + holderBonus + "% Holder -> " + CompatGregtechTurbines.getTotalTurbineEfficiency(n) + "%)";
-            }
-            lines.add(line(effStr));
-            lines.add(line("§e⚡ " + tr("gui.gtcalcboard.rotor.power") + ": §f" + n.getRotorPower() + "%"));
-            if (CompatGregtechTurbines.isDynamoBottleneck(n)) {
-                int pmax = CompatGregtechPower.getMaxParallelCapacity(n);
-                int holderPmax = CompatGregtechTurbines.getRotorHolderMaxParallel(n);
-                lines.add(line(String.format(Locale.ROOT, "§c" + tr("gui.gtcalcboard.tooltip.pmax_dyn_bottleneck_detail"), pmax, holderPmax)));
-            }
-            if (n.getTotalParallel() > 1) {
-                lines.add(line("§b⚙ " + tr("gui.gtcalcboard.config.total_effective", String.valueOf(n.getTotalParallel()))));
-            }
-        }
     }
 
     public static final class NodePort {

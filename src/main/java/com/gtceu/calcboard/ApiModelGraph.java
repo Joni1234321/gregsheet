@@ -222,8 +222,8 @@ public class ApiModelGraph {
 
     public ApiModelBox findFrameEnclosingNode(ApiModelNode node) {
         if (node == null || frames.isEmpty()) return null;
-        double nw = node.getCardWidth() > 0 ? node.getCardWidth() : (node.isReroute() ? 32 : 180);
-        double nh = node.getCardHeight() > 0 ? node.getCardHeight() : (node.isReroute() ? 32 : 160);
+        double nw = node.getCardWidth();
+        double nh = node.getDisplayHeight();
         double cx = node.getPosX() + nw / 2.0;
         double cy = node.getPosY() + nh / 2.0;
 

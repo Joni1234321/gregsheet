@@ -26,11 +26,12 @@ public class ClientGuiNode {
     private final ClientGuiWidgets.HiddenPortsPopup hiddenPortsPopup;
     private final ClientRenderCard.TextCache textCache = new ClientRenderCard.TextCache();
     private long lastHeaderClickTime = 0;
+    private long lastIconClickTime = 0;
 
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
     private record LayoutKey(double x, double y, int cardW, int cardH, boolean flipped, int inCount, int outCount,
                              int visIn, int visOut, int hidden, int addons, ApiModelTypes.Energy energy,
-                             boolean targetBatch, boolean module, int circuit, boolean slim,
+                             boolean targetBatch, boolean module, int circuit,
                              boolean targetBatchEditing, String countText) {}
 
     private ClientGuiLayout.Bounds layoutBounds;
@@ -52,16 +53,15 @@ public class ClientGuiNode {
     }
 
     public ClientGuiLayout.Bounds getLayoutBounds() {
-        boolean slim = ApiStorage.getInstance().isSlimCardMode();
         boolean targetBatchEditing = targetBatchEditor.isEditing();
         String countText = countEditor.getDisplayText();
         LayoutKey key = new LayoutKey(node.getPosX(), node.getPosY(), node.getCardWidth(), node.getCardHeight(),
                 node.isFlipped(), node.getInputs().size(), node.getOutputs().size(),
                 node.getVisibleInputIndices().size(), node.getVisibleOutputIndices().size(),
                 node.getTotalHiddenCount(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch(),
-                node.isModule(), node.getCircuitNumber(), slim, targetBatchEditing, countText);
+                node.isModule(), node.getCircuitNumber(), targetBatchEditing, countText);
         if (layoutBounds == null || !key.equals(layoutKey)) {
-            layoutBounds = ClientGuiLayout.compute(node, slim, Minecraft.getInstance().font.width(countText), targetBatchEditing);
+            layoutBounds = ClientGuiLayout.compute(node, Minecraft.getInstance().font.width(countText), targetBatchEditing);
             layoutKey = key;
         }
         return layoutBounds;
@@ -155,7 +155,6 @@ public class ClientGuiNode {
     public boolean isCloseButtonHovered(double x, double y) { return getLayoutBounds().isCloseButtonHovered(x, y); }
     public boolean isResizeHandleHovered(double x, double y) { return getLayoutBounds().isResizeHandleHovered(x, y); }
     public boolean isHiddenPortsBadgeHovered(double x, double y) { return getLayoutBounds().isHiddenPortsBadgeHovered(x, y); }
-    public boolean isAddonTrayHovered(double x, double y) { return getLayoutBounds().isAddonTrayHovered(x, y); }
 
     /** Cards folded or embedded in a frame are drawn by the frame, so they take no mouse input themselves. */
     private boolean isInsideFrame() {
@@ -292,17 +291,6 @@ public class ClientGuiNode {
         ClientRenderCard.render(this, graphics, mouseX, mouseY, partialTicks);
     }
 
-    public boolean isTierButtonHovered(double mouseX, double mouseY) {
-        return getLayoutBounds().hasRow2Controls()
-                && CompatGui.getHandlerForNode(node).isTierOrSpeedControlHovered(this, node, mouseX, mouseY);
-    }
-
-    public boolean isMachineConfigButtonHovered(double mouseX, double mouseY) {
-        if (!getLayoutBounds().hasRow2Controls()) return false;
-        return isAddonTrayHovered(mouseX, mouseY)
-                || CompatGui.getHandlerForNode(node).isMachineConfigHovered(this, node, mouseX, mouseY);
-    }
-
     public boolean changeTier(int direction) {
         return TierChange.changeTier(this, node, parent, direction);
     }
@@ -402,10 +390,16 @@ public class ClientGuiNode {
             if (node.isReroute()) {
                 return handleRerouteClick(widget, mouseX, mouseY, button);
             }
+            // The machine fills the middle of the card, so a single click there still selects and drags.
             if (button == 0 && parent != null && widget.isMachineIconHovered(mouseX, mouseY)) {
-                parent.openMachineSelectorDialog(node);
-                playClickSound(1.1F);
-                return true;
+                long now = System.currentTimeMillis();
+                boolean doubleClick = now - widget.lastIconClickTime < 400;
+                widget.lastIconClickTime = now;
+                if (doubleClick) {
+                    parent.openMachineSelectorDialog(node);
+                    playClickSound(1.1F);
+                    return true;
+                }
             }
             if (widget.isSwitchButtonHovered(mouseX, mouseY)) {
                 if (parent != null) {
@@ -435,11 +429,6 @@ public class ClientGuiNode {
                 return handleTargetBaseToggle(parent, node);
             }
             if (handleCountButtonsAndEditors(widget, parent, node, mouseX, mouseY, button)) {
-                return true;
-            }
-            if (widget.getLayoutBounds().hasRow2Controls()
-                    && CompatGui.getHandlerForNode(node).handleControlClick(widget, node, mouseX, mouseY, button)) {
-                syncCompound(parent, node);
                 return true;
             }
             return false;
@@ -554,7 +543,7 @@ public class ClientGuiNode {
                 if (node.isBoundaryPin()) {
                     if (widget.isInPinNameBox(font, mouseX, mouseY)) textX = widget.pinNameBox(font)[0] + 4;
                 } else if (widget.isHeaderHovered(mouseX, mouseY)) {
-                    textX = (int) node.getPosX() + (node.getMachineIcon() != null ? 22 : 6) + 2;
+                    textX = (int) node.getPosX() + 5;
                 }
                 if (textX != null) {
                     widget.getNameEditor().onClick(font, mouseX, textX, Screen.hasShiftDown());
@@ -571,12 +560,6 @@ public class ClientGuiNode {
             }
             if (bounds.getCountPlusBtnBounds().contains(mouseX, mouseY)) {
                 return adjustMachineCount(widget, parent, node, 1, CalcBoardClient.Safety.isShiftDown());
-            }
-            if (bounds.getCountHalfBtnBounds().contains(mouseX, mouseY)) {
-                return scaleMachineCount(widget, parent, node, 0.5);
-            }
-            if (bounds.getCountDoubleBtnBounds().contains(mouseX, mouseY)) {
-                return scaleMachineCount(widget, parent, node, 2.0);
             }
             if (bounds.getCircuitIconBounds().contains(mouseX, mouseY)) {
                 playClickSound(1.1F);
@@ -620,14 +603,6 @@ public class ClientGuiNode {
             widget.invalidateCache();
         }
 
-        private static void syncCompound(ClientGui.ScreenContext parent, ApiModelNode node) {
-            if (node.isCompoundNode() && parent != null && parent.getGraph() != null) {
-                parent.getGraph().syncCompoundParameters(node);
-                parent.rebuildBoardWidgets();
-                parent.markSummaryDirty();
-            }
-        }
-
         private static boolean handleRerouteClick(ClientGuiNode widget, double mouseX, double mouseY, int button) {
             ApiModelNode node = widget.getNode();
             ClientGui.ScreenContext parent = widget.getParent();
@@ -663,9 +638,8 @@ public class ClientGuiNode {
             if (inIdx >= 0 && inIdx < node.getInputs().size()) {
                 return handleInputPortScroll(widget, inIdx, delta);
             }
-            if (bounds.hasRow2Controls() && CompatGui.getHandlerForNode(node).handleControlScroll(widget, node, mouseX, mouseY, delta)) {
-                syncCompound(widget.getParent(), node);
-                return true;
+            if (bounds.getCountBoxBounds().contains(mouseX, mouseY) && (node.isMachine() || node.isModule())) {
+                return adjustMachineCount(widget, widget.getParent(), node, delta > 0 ? 1 : -1, CalcBoardClient.Safety.isShiftDown());
             }
             return false;
         }

@@ -24,8 +24,7 @@ public final class ApiLayout {
 
     /** A card's saved size, for when the screen has not measured it. */
     public static double[] savedSize(ApiModelNode node) {
-        double h = node.getCardHeight();
-        return new double[]{node.getCardWidth(), h > 0 ? h : (node.isReroute() ? 32 : 160)};
+        return new double[]{node.getCardWidth(), node.getDisplayHeight()};
     }
 
     /**

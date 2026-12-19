@@ -15,13 +15,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import com.gtceu.calcboard.ClientGui.Theme;
 
-/** Side panel with the page's power, stress, raw inputs, net outputs and machine counts. */
+/**
+ * The Overview: a panel docked on the left, under the top bar, with the page's power, inputs, outputs,
+ * what is used inside, what is voided, and its machines. Folds to a thin strip.
+ */
 public class ClientGuiSummary {
     private static final int WIDTH = 240;
-    private static final int TOP = 66;
-    private static final int TAB_W = 24;
-    private static final int TAB_H = 50;
+    private static final int TOP = 44;
+    private static final int TAB_W = 14;
 
     private final ClientGui.ScreenContext screen;
     private boolean collapsed = false;
@@ -41,14 +44,8 @@ public class ClientGuiSummary {
     private boolean hoveredStackIsVoid = false;
     private ApiSolverSummary.Balance lastSummary = null;
 
-    private int rightOffset = 0;
-
     public ClientGuiSummary(ClientGui.ScreenContext screen) {
         this.screen = screen;
-    }
-
-    public void setRightOffset(int rightOffset) {
-        this.rightOffset = Math.max(0, rightOffset);
     }
 
     public boolean isCollapsed() {
@@ -67,18 +64,21 @@ public class ClientGuiSummary {
         screen.onSummaryOverlayToggled();
     }
 
-    private int panelWidth(int screenWidth) {
-        int avail = screenWidth - rightOffset - 40;
-        return avail < WIDTH ? Math.max(160, avail) : WIDTH;
+    private static int panelWidth(int screenWidth) {
+        return Math.min(WIDTH, Math.max(160, screenWidth / 3));
     }
 
-    private int panelX(int screenWidth) {
-        int right = rightOffset > 0 ? screenWidth - rightOffset - 4 : screenWidth - 10;
-        return Math.max(36, right - panelWidth(screenWidth));
+    private static int panelX() {
+        return ClientGuiWidgets.ActivityBar.BAR_WIDTH;
     }
 
-    private int tabX(int screenWidth) {
-        return screenWidth - rightOffset - TAB_W - 4;
+    private static int panelBottom(int screenHeight) {
+        return screenHeight - ClientGuiWidgets.StatusBar.BAR_HEIGHT;
+    }
+
+    /** How much of the left edge the panel covers, open or folded. The canvas and left-side widgets start after it. */
+    public int reservedWidth(int screenWidth) {
+        return collapsed ? TAB_W : panelWidth(screenWidth);
     }
 
     private static void click(float pitch) {
@@ -93,17 +93,16 @@ public class ClientGuiSummary {
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
 
         int w = panelWidth(screenWidth);
-        int x = panelX(screenWidth);
+        int x = panelX();
         int y = TOP;
-        int height = screenHeight - 74;
+        int height = panelBottom(screenHeight) - TOP;
         hoveredStack = null;
 
         if (collapsed) {
-            int tabX = tabX(screenWidth);
-            graphics.fill(tabX, y, tabX + TAB_W, y + TAB_H, 0xEE1E2430);
-            graphics.renderOutline(tabX, y, TAB_W, TAB_H, 0xFF3D4B66);
-            graphics.drawCenteredString(font, "⚡", tabX + TAB_W / 2, y + 8, 0xFFFFAA00);
-            graphics.drawCenteredString(font, "«", tabX + TAB_W / 2, y + 24, 0xFFAAAAAA);
+            boolean hover = mouseX >= x && mouseX <= x + TAB_W && mouseY >= y && mouseY <= y + height;
+            graphics.fill(x, y, x + TAB_W, y + height, hover ? Theme.ROW_HOVER : Theme.PANEL);
+            graphics.fill(x + TAB_W - 1, y, x + TAB_W, y + height, Theme.LINE);
+            graphics.drawString(font, "»", x + 4, y + 8, hover ? Theme.TEXT : Theme.MUTED, false);
             graphics.pose().popPose();
             return;
         }
@@ -114,17 +113,20 @@ public class ClientGuiSummary {
         hoveredActionIsRestore = false;
         hoveredSection = null;
 
-        graphics.fill(x, y, x + w, y + height, 0xEE1A1E26);
-        graphics.renderOutline(x, y, w, height, 0xFF3D4455);
+        graphics.fill(x, y, x + w, y + height, Theme.PANEL);
+        graphics.fill(x + w - 1, y, x + w, y + height, Theme.LINE);
 
         // Fixed header: title, then power, stress and fusion lines
-        graphics.fill(x, y, x + w, y + 22, 0xFF242934);
         int selCount = screen.getSelectedNodeIds().size();
-        String title = "§6⚡ " + Component.translatable("gui.gtcalcboard.summary").getString() + (selCount > 0 ? " §b(" + selCount + ")" : "");
-        graphics.drawString(font, title, x + 8, y + 7, 0xFFFFFFFF, false);
-        graphics.drawString(font, "»", x + w - 16, y + 7, 0xFFAAAAAA, false);
+        String title = Component.translatable("gui.gtcalcboard.summary").getString().toUpperCase(Locale.ROOT);
+        graphics.drawString(font, title, x + 8, y + 8, Theme.MUTED, false);
+        if (selCount > 0) {
+            graphics.drawString(font, "(" + selCount + ")", x + 12 + font.width(title), y + 8, Theme.SELECTED, false);
+        }
+        boolean foldHover = mouseX >= x + w - 18 && mouseX <= x + w - 4 && mouseY >= y + 4 && mouseY <= y + 18;
+        graphics.drawString(font, "«", x + w - 14, y + 8, foldHover ? Theme.TEXT : Theme.MUTED, false);
 
-        int curY = y + 26;
+        int curY = y + 24;
         boolean showEU = Math.abs(summary.totalEUt()) > 0.001 || Math.abs(summary.peakEUt()) > 0.001 || (summary.totalSU() == 0 && summary.totalFE() == 0);
         int powerY = curY;
         if (showEU) {
@@ -153,7 +155,7 @@ public class ClientGuiSummary {
         hoveredFusion = showFusion && inX && mouseY >= fusionY - 2 && mouseY <= fusionY + 12;
 
         int headerBottom = curY + 1;
-        graphics.fill(x + 8, headerBottom, x + w - 8, headerBottom + 1, 0xFF353C4D);
+        graphics.fill(x + 8, headerBottom, x + w - 8, headerBottom + 1, Theme.LINE);
 
         // Scrolling sections. Their height is measured while drawing, so scrolling uses last frame's height.
         Area area = new Area(graphics, font, x, w, headerBottom + 4, (y + height) - headerBottom - 8, mouseX, mouseY);
@@ -161,16 +163,16 @@ public class ClientGuiSummary {
         ClientGui.Scissor.enableScissor(graphics, x + 1, area.top, x + w - 1, area.top + area.height);
 
         curY = area.top - (int) scrollY;
-        curY = renderStackSection(area, curY, "inputs", "§c«", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs",
-                summary.rawInputs(), -1, 0xFFFF5555, false, false, true);
-        curY = renderStackSection(area, curY, "outputs", "§a»", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs",
-                summary.netOutputs(), 1, 0xFF55FF55, false, true, false);
+        curY = renderStackSection(area, curY, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs",
+                summary.rawInputs(), -1, Theme.INPUT, false, false, true);
+        curY = renderStackSection(area, curY, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs",
+                summary.netOutputs(), 1, Theme.OUTPUT, false, true, false);
         // Rows here can't open the batch calculator: nothing enters or leaves the page.
-        curY = renderStackSection(area, curY, "inside", "§b⟳", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside",
-                summary.usedInside(), 1, 0xFF7DD3FC, true, false, false);
+        curY = renderStackSection(area, curY, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside",
+                summary.usedInside(), 1, Theme.MUTED, true, false, false);
         if (summary.hasVoidedOutputs()) {
-            curY = renderStackSection(area, curY, "voided", "§d\uD83D\uDDD1", "gui.gtcalcboard.voided_outputs", null,
-                    summary.voidedOutputs(), 1, 0xFFC084FC, true, true, false);
+            curY = renderStackSection(area, curY, "voided", "gui.gtcalcboard.voided_outputs", null,
+                    summary.voidedOutputs(), 1, Theme.VOIDED, true, true, false);
         }
         curY = renderMachinesSection(area, curY, summary);
 
@@ -180,10 +182,10 @@ public class ClientGuiSummary {
         maxScrollY = Math.max(0, totalContentH - area.height);
         if (maxScrollY > 0) {
             int sbX = x + w - 5;
-            graphics.fill(sbX, area.top, sbX + 3, area.top + area.height, 0x55000000);
+            graphics.fill(sbX, area.top, sbX + 3, area.top + area.height, Theme.BAR);
             int thumbH = Math.max(16, (int) ((double) area.height / totalContentH * area.height));
             int thumbY = area.top + (int) ((Math.min(scrollY, maxScrollY) / maxScrollY) * (area.height - thumbH));
-            graphics.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, 0xFFAAAAAA);
+            graphics.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, Theme.HOVER_LINE);
         }
 
         graphics.pose().popPose();
@@ -192,16 +194,17 @@ public class ClientGuiSummary {
     /** Average or peak power. The value goes on its own line when the panel is too narrow. */
     private int renderPowerLine(GuiGraphics graphics, Font font, int x, int curY, int w, double eut, boolean peak, ApiSolverSummary.Balance summary) {
         boolean gen = eut < -0.001;
-        String label = (gen ? "§a" : "§e") + powerLabel(eut, peak);
+        String label = powerLabel(eut, peak);
         String value = ApiStorage.getInstance().getPowerDisplayMode().formatSummaryPower(eut, summary.highestVoltageTier());
         int labelW = font.width(label) + 6;
         int valW = font.width(value);
-        graphics.drawString(font, label, x + 8, curY, 0xFFFFFFFF, false);
+        graphics.drawString(font, label, x + 8, curY, Theme.MUTED, false);
+        int valueColor = gen ? Theme.POWER : Theme.TEXT;
         if (labelW + valW <= w - 16) {
-            graphics.drawString(font, value, x + w - 8 - valW, curY, 0xFFFFFFFF, false);
+            graphics.drawString(font, value, x + w - 8 - valW, curY, valueColor, false);
             return curY + 13;
         }
-        graphics.drawString(font, "  " + value, x + 8, curY + 11, 0xFFFFFFFF, false);
+        graphics.drawString(font, "  " + value, x + 8, curY + 11, valueColor, false);
         return curY + 24;
     }
 
@@ -223,26 +226,29 @@ public class ClientGuiSummary {
         Font font = area.font();
         int x = area.x(), panelW = area.width(), mouseX = area.mouseX(), mouseY = area.mouseY();
         boolean inContent = mouseY >= area.top() && mouseY <= area.top() + area.height();
-        ClientRender.Ingredients.render(graphics, stack, x + 8, y - 2);
+        if (inContent && mouseX >= x + 1 && mouseX <= x + panelW - 2 && mouseY >= y - 1 && mouseY <= y + 16) {
+            graphics.fill(x + 1, y - 1, x + panelW - 2, y + 17, Theme.ROW_HOVER);
+        }
+        ClientRender.Ingredients.render(graphics, stack, x + 18, y);
 
-        String rateStr = (rate > 0 ? "+" : "") + (stack.isStressUnit() ? ClientGuiFormat.formatRate(rate, stack) : ClientRenderCard.formatRate(rate, stack.isFluid()));
+        String rateStr = (rate > 0 ? "+" : "") + withoutTimeUnit(ClientGuiFormat.formatRate(rate, stack));
         int rateW = font.width(rateStr);
         int padRight = hasActionButton ? 18 : 0;
-        graphics.drawString(font, rateStr, x + panelW - 10 - rateW - padRight, y + 2, rateColor, false);
-        String name = font.plainSubstrByWidth(stack.getDisplayName(), Math.max(20, panelW - rateW - 46 - padRight));
-        graphics.drawString(font, "§f" + name, x + 26, y + 2, 0xFFFFFFFF, false);
+        graphics.drawString(font, rateStr, x + panelW - 10 - rateW - padRight, y + 4, rateColor, false);
+        String name = font.plainSubstrByWidth(stack.getDisplayName(), Math.max(20, panelW - rateW - 56 - padRight));
+        graphics.drawString(font, name, x + 38, y + 4, Theme.TEXT, false);
 
         if (hasActionButton) {
             int btnX = x + panelW - 22;
-            if (inContent && mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= y && mouseY <= y + 13) {
-                graphics.fill(btnX - 1, y - 1, btnX + 14, y + 13, 0x44FFFFFF);
+            if (inContent && mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= y && mouseY <= y + 15) {
+                graphics.fill(btnX - 1, y + 1, btnX + 14, y + 15, 0x22FFFFFF);
                 hoveredActionStack = stack;
                 hoveredActionIsRestore = isVoidSection;
             }
-            graphics.drawString(font, isVoidSection ? "§a↩" : "§d✖", btnX + 2, y + 2, 0xFFFFFFFF, false);
+            graphics.drawString(font, isVoidSection ? "↩" : "✖", btnX + 2, y + 4, isVoidSection ? Theme.POWER : Theme.VOIDED, false);
         }
 
-        if (inContent && mouseX >= x + 8 && mouseX <= x + panelW - 8 && mouseY >= y && mouseY <= y + 14) {
+        if (inContent && mouseX >= x + 1 && mouseX <= x + panelW - 2 && mouseY >= y - 1 && mouseY <= y + 16) {
             hoveredStack = stack;
             hoveredRate = rate;
             hoveredStackIsInput = isInput;
@@ -305,17 +311,17 @@ public class ClientGuiSummary {
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenWidth, int screenHeight) {
-        if (collapsed || maxScrollY <= 0) return false;
-        int x = panelX(screenWidth);
-        if (mouseX < x || mouseX > x + panelWidth(screenWidth) || mouseY < TOP || mouseY > TOP + screenHeight - 74) return false;
+        if (collapsed) return false;
+        int x = panelX();
+        if (mouseX < x || mouseX > x + panelWidth(screenWidth) || mouseY < TOP || mouseY > panelBottom(screenHeight)) return false;
         scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 18.0));
         return true;
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
         if (collapsed) {
-            int tabX = tabX(screenWidth);
-            if (mouseX >= tabX && mouseX <= tabX + TAB_W && mouseY >= TOP && mouseY <= TOP + TAB_H) {
+            int x = panelX();
+            if (mouseX >= x && mouseX <= x + TAB_W && mouseY >= TOP && mouseY <= panelBottom(screenHeight)) {
                 toggle();
                 return true;
             }
@@ -337,9 +343,9 @@ public class ClientGuiSummary {
             return true;
         }
 
-        // Header click collapses the panel
-        int x = panelX(screenWidth);
-        if (mouseX >= x && mouseX <= x + panelWidth(screenWidth) && mouseY >= TOP && mouseY <= TOP + 22) {
+        // Header click folds the panel. The rest of the panel swallows clicks, so they don't reach the board.
+        int x = panelX();
+        if (mouseX >= x && mouseX <= x + panelWidth(screenWidth) && mouseY >= TOP && mouseY <= TOP + 20) {
             toggle();
             return true;
         }
@@ -358,7 +364,7 @@ public class ClientGuiSummary {
             click(1.0F);
             return true;
         }
-        return false;
+        return mouseX >= x && mouseX <= x + panelWidth(screenWidth) && mouseY >= TOP && mouseY <= panelBottom(screenHeight);
     }
 
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -401,46 +407,61 @@ public class ClientGuiSummary {
         }
     }
 
-    /** Draws a heading with its count and fold arrow. Returns where the rows start. */
-    private int renderSectionHeader(Area area, int curY, String key, String icon, String labelKey, int count) {
-        String text = icon + " §f" + Component.translatable(labelKey).getString() + " §7(" + count + ") " + (foldedSections.contains(key) ? "▶" : "▼");
-        area.graphics().drawString(area.font(), text, area.x() + 8, curY, 0xFFFFFFFF, false);
-        if (area.hovers(curY, 12)) hoveredSection = key;
+    /** A rate with the time unit taken off, since each section heading shows it. */
+    private static String withoutTimeUnit(String rate) {
+        String suffix = ClientGuiFormat.getActiveTimeUnit().getSuffix();
+        return rate.endsWith(suffix) ? rate.substring(0, rate.length() - suffix.length()) : rate;
+    }
+
+    /** "▼ INPUTS 2 ... /s": fold arrow, coloured name, count, and the unit on the right. Returns where the rows start. */
+    private int renderSectionHeader(Area area, int curY, String key, int color, String labelKey, int count, String right) {
+        Font font = area.font();
+        GuiGraphics g = area.graphics();
+        int x = area.x() + 6;
+        curY += 4;
+        boolean hover = area.hovers(curY, 12);
+        if (hover) hoveredSection = key;
+        g.drawString(font, foldedSections.contains(key) ? "▶" : "▼", x, curY, Theme.FAINT, false);
+        String name = Component.translatable(labelKey).getString().toUpperCase(Locale.ROOT);
+        g.drawString(font, name, x + 10, curY, hover ? Theme.TEXT : color, false);
+        g.drawString(font, String.valueOf(count), x + 14 + font.width(name), curY, Theme.FAINT, false);
+        g.drawString(font, right, area.x() + area.width() - 10 - font.width(right), curY, Theme.FAINT, false);
         return curY + 14;
     }
 
-    private int renderStackSection(Area area, int curY, String key, String icon, String labelKey, String emptyKey,
+    private int renderStackSection(Area area, int curY, String key, String labelKey, String emptyKey,
                                    Map<ApiModelRecipe.Stack, Double> stacks, double sign, int rateColor,
                                    boolean noBatchRun, boolean hasActionButton, boolean isInput) {
-        curY = renderSectionHeader(area, curY, key, icon, labelKey, stacks.size());
-        if (foldedSections.contains(key)) return curY + 4;
+        curY = renderSectionHeader(area, curY, key, rateColor, labelKey, stacks.size(), ClientGuiFormat.getActiveTimeUnit().getSuffix());
+        if (foldedSections.contains(key)) return curY;
         if (stacks.isEmpty() && emptyKey != null) {
-            area.graphics().drawString(area.font(), "  §7" + Component.translatable(emptyKey).getString(), area.x() + 8, curY, 0xFF888888, false);
+            area.graphics().drawString(area.font(), Component.translatable(emptyKey).getString(), area.x() + 18, curY + 2, Theme.FAINT, false);
             curY += 14;
         }
         for (Map.Entry<ApiModelRecipe.Stack, Double> entry : stacks.entrySet()) {
             if (area.shows(curY)) {
                 renderSummaryRow(area, curY, entry.getKey(), sign * entry.getValue(), rateColor, noBatchRun, hasActionButton, isInput);
             }
-            curY += 16;
+            curY += 18;
         }
-        return curY + 6;
+        return curY + 2;
     }
 
     private int renderMachinesSection(Area area, int curY, ApiSolverSummary.Balance summary) {
-        curY = renderSectionHeader(area, curY, "machines", "§6▦", "gui.gtcalcboard.summary.machines", summary.totalMachineCount());
-        if (foldedSections.contains("machines")) return curY + 4;
+        String power = ClientGuiFormat.formatCompactNumber(Math.abs(summary.totalEUt())) + " EU/t";
+        curY = renderSectionHeader(area, curY, "machines", Theme.TEXT, "gui.gtcalcboard.summary.machines", summary.totalMachineCount(), power);
+        if (foldedSections.contains("machines")) return curY;
         Font font = area.font();
         for (Map.Entry<String, Integer> entry : summary.machineBreakdown().entrySet()) {
             if (area.shows(curY)) {
-                String count = "§f×" + entry.getValue();
+                String count = "×" + entry.getValue();
                 int countW = font.width(count);
-                String name = font.plainSubstrByWidth(entry.getKey(), area.width() - countW - 28);
-                area.graphics().drawString(font, "§7" + name, area.x() + 12, curY, 0xFFFFFFFF, false);
-                area.graphics().drawString(font, count, area.x() + area.width() - 10 - countW, curY, 0xFFFFFFFF, false);
+                String name = font.plainSubstrByWidth(entry.getKey(), area.width() - countW - 32);
+                area.graphics().drawString(font, name, area.x() + 18, curY + 2, Theme.TEXT, false);
+                area.graphics().drawString(font, count, area.x() + area.width() - 10 - countW, curY + 2, Theme.MUTED, false);
             }
-            curY += 12;
+            curY += 14;
         }
-        return curY + 6;
+        return curY + 2;
     }
 }

@@ -126,8 +126,9 @@ public class ClientRenderBox {
     static void renderPoolHeader(GuiGraphics graphics, Font font, ApiModelBox frame, ResourceLocation icon, String displayTitle, int x, int y, int w, int color, boolean isSelected, boolean hasWarning, double mouseX, double mouseY) {
         int headerCol = hasWarning
                 ? (isSelected ? 0xEE4D161A : 0xDD3D1419)
-                : ((color & 0x00FFFFFF) | (isSelected ? 0xDD000000 : 0x99000000));
+                : ClientGui.Theme.CARD;
         graphics.fill(x, y, x + w, y + (int) ApiModelBox.HEADER_HEIGHT, headerCol);
+        graphics.fill(x, y, x + 2, y + (int) ApiModelBox.HEADER_HEIGHT, color | 0xFF000000);
 
         int iconX = x + 4;
         int iconY = y + 4;
@@ -144,17 +145,17 @@ public class ClientRenderBox {
 
         int btnCount = headerButtons(frame).length;
         int rightBoundary = x + w - (BTN_SIZE * btnCount + BTN_SPACING * (btnCount - 1) + 6);
-        graphics.drawString(font, clip(font, displayTitle, rightBoundary - (iconX + 22)), iconX + 20, y + 6, hasWarning ? 0xFFFFB3B3 : 0xFFFFFFFF, true);
+        graphics.drawString(font, clip(font, displayTitle, rightBoundary - (iconX + 22)), iconX + 20, y + 6, hasWarning ? 0xFFFFB3B3 : ClientGui.Theme.TEXT, false);
         drawHeaderButtons(graphics, font, frame, x, y, w, color, hasWarning, mouseX, mouseY);
     }
 
     /** Pool frame background, border, and the corner and resize grips drawn after the content. */
     static int renderPoolBody(GuiGraphics graphics, ApiModelBox frame, int x, int y, int w, int h, boolean isSelected, boolean hasWarning) {
-        graphics.fill(x, y, x + w, y + h, hasWarning ? 0xEE1E1418 : 0xEE14171E);
-        int borderCol = isSelected ? 0xFF00FFFF : (hasWarning ? 0xFFE53935 : ((frame.getColor() & 0x00FFFFFF) | 0xAA000000));
+        graphics.fill(x, y, x + w, y + h, hasWarning ? 0xFF2E2426 : ClientGui.Theme.PANEL);
+        int borderCol = isSelected ? ClientGui.Theme.SELECTED : (hasWarning ? ClientGui.Theme.PROBLEM : ((frame.getColor() & 0x00FFFFFF) | 0x88000000));
         graphics.renderOutline(x, y, w, h, borderCol);
         if (isSelected) {
-            graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, 0xFF00FFFF);
+            graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, ClientGui.Theme.alpha(ClientGui.Theme.SELECTED, 0x88));
         }
         return borderCol;
     }
@@ -177,13 +178,14 @@ public class ClientRenderBox {
         int color = frame.getColor();
         int rgb = color & 0x00FFFFFF;
 
-        graphics.fill(x, y, x + w, y + h, rgb | (isSelected ? 0x44000000 : 0x22000000));
-        int borderCol = rgb | (isSelected ? 0xFF000000 : 0xAA000000);
+        // A faint tint of the box colour, a thin edge, and a slightly stronger header strip.
+        graphics.fill(x, y, x + w, y + h, rgb | (isSelected ? 0x1E000000 : 0x10000000));
+        int borderCol = isSelected ? ClientGui.Theme.SELECTED : rgb | 0x77000000;
         graphics.renderOutline(x, y, w, h, borderCol);
         if (isSelected) {
-            graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, 0xFF00FFFF);
+            graphics.renderOutline(x - 1, y - 1, w + 2, h + 2, ClientGui.Theme.alpha(ClientGui.Theme.SELECTED, 0x88));
         }
-        graphics.fill(x, y, x + w, y + (int) ApiModelBox.HEADER_HEIGHT, rgb | (isSelected ? 0xDD000000 : 0x99000000));
+        graphics.fill(x + 1, y + 1, x + w - 1, y + (int) ApiModelBox.HEADER_HEIGHT, rgb | 0x26000000);
 
         String title = frame.getTitle();
         if (title == null || title.isBlank()) {
@@ -209,7 +211,7 @@ public class ClientRenderBox {
                 maxTitleW = Math.max(0, badgeStartX - (x + 6) - 4);
             }
             if (maxTitleW > 0) {
-                graphics.drawString(font, clip(font, displayTitle, maxTitleW), x + 6, y + 5, 0xFFFFFFFF, true);
+                graphics.drawString(font, clip(font, displayTitle, maxTitleW), x + 6, y + 5, ClientGui.Theme.TEXT, false);
             }
 
             if (badgeStartX + badgeW <= x + w - 4) {
@@ -222,7 +224,7 @@ public class ClientRenderBox {
                 }
             }
         } else {
-            graphics.drawString(font, clip(font, displayTitle, rightButtonsBoundary - (x + 6) - 4), x + 6, y + 5, 0xFFFFFFFF, true);
+            graphics.drawString(font, clip(font, displayTitle, rightButtonsBoundary - (x + 6) - 4), x + 6, y + 5, ClientGui.Theme.TEXT, false);
         }
 
         drawHeaderButtons(graphics, font, frame, x, y, w, color, false, mouseX, mouseY);

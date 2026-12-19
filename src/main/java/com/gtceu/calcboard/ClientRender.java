@@ -601,7 +601,7 @@ public final class ClientRender {
                     if (sy < -2 || sy > height + 2) continue;
                     boolean majorDot = cx % major == 0 && cy % major == 0;
                     float size = majorDot ? 1.5f : 1.0f;
-                    quad(buffer, pose, sx, sy, sx + size, sy + size, 0.85f, 0.90f, 1.0f, (majorDot ? 0x55 : 0x2E) / 255.0f);
+                    quad(buffer, pose, sx, sy, sx + size, sy + size, 0.85f, 0.85f, 0.92f, (majorDot ? 0x22 : 0x14) / 255.0f);
                 }
             }
             endQuads();
@@ -743,6 +743,8 @@ public final class ClientRender {
     /** Draws the wires with their priority badges and pulse dots, and keeps the hover index. */
     public static class Wires {
 
+        private record WireLabel(float x, float y, String text, boolean hovered) {}
+
         private record WirePriorityBadge(float x, float y, int priority) {}
 
         private final WireIndex wireSpatialIndex = new WireIndex();
@@ -857,8 +859,8 @@ public final class ClientRender {
             boolean exporting = ExportScope.isActive();
             if (!exporting) updateSpatialIndex(screen, graph);
             ApiModelGraph.ConnectionEdge hoveredEdge = exporting ? null : findHoveredWire(canvasMouseX, canvasMouseY, 6.0);
-            int defWireColor = ApiStorage.getInstance().getWireColor();
-            int matchedWireColor = ApiStorage.getInstance().getMatchedWireColor();
+            boolean showRates = !exporting && zoom >= 0.6;
+            List<WireLabel> labels = new ArrayList<>();
 
             Connections.beginBatch(graphics);
             visibleWiresBuffer.clear();
@@ -891,17 +893,29 @@ public final class ClientRender {
                 }
 
                 float satRatio = calculateSaturationRatio(graph, toNode, edge.inputIndex());
+                ApiModelRecipe.Stack carried = edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.getOutputs().size()
+                        ? fromNode.getOutputs().get(edge.outputIndex()) : null;
+                int base = carried != null && carried.isFluid() ? ClientGui.Theme.WIRE_FLUID : ClientGui.Theme.WIRE_ITEM;
+                boolean hovered = edge.equals(hoveredEdge);
                 int color;
-                float thickness = 2.0f;
-                if (edge.equals(hoveredEdge)) {
-                    color = 0xFFFF3366;
+                float thickness = 1.5f;
+                if (hovered) {
+                    color = ClientGui.Theme.TEXT;
+                    thickness = 2.0f;
                 } else if (!exporting && ClientTutorial.getInstance().isWireGlowing(fromNode.getId(), toNode.getId())) {
-                    color = ClientTutorial.getGlowBorderColor(0xFF55FF88);
-                    thickness = 3.5f;
+                    color = ClientTutorial.getGlowBorderColor(ClientGui.Theme.POWER);
+                    thickness = 3.0f;
                 } else {
-                    color = ClientGui.Colors.getInterpolatedWireColor(defWireColor, matchedWireColor, satRatio);
+                    // Under-supplied wires shade towards red.
+                    color = ClientGui.Colors.getInterpolatedWireColor(ClientGui.Theme.PROBLEM, base, satRatio);
                 }
                 Connections.addBezierToBatch(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), color, thickness);
+                if ((showRates || hovered) && carried != null) {
+                    float mx = (x1 + 3 * scratchCp[0] + 3 * scratchCp[2] + x2) * 0.125f;
+                    float my = (y1 + 3 * scratchCp[1] + 3 * scratchCp[3] + y2) * 0.125f;
+                    String rate = ClientGuiFormat.formatRate(ClientWebJson.flowRate(graph, edge, fromNode), carried);
+                    labels.add(new WireLabel(mx, my + (edge.priority() > 0 ? 9 : 0), rate, hovered));
+                }
 
                 // Pulse data per wire: ends, directions, saturation, source speed, badge code (-1 buffer, n>1 batch).
                 float fromEff;
@@ -930,6 +944,17 @@ public final class ClientRender {
                 Connections.renderPulseDotsBatch(graphics, visibleWiresBuffer, animMode);
             }
 
+            if (!labels.isEmpty()) {
+                Font font = Minecraft.getInstance().font;
+                for (WireLabel label : labels) {
+                    int tw = font.width(label.text());
+                    int lx = Math.round(label.x() - tw / 2.0f);
+                    int ly = Math.round(label.y() - 4);
+                    graphics.fill(lx - 3, ly - 2, lx + tw + 3, ly + 10, ClientGui.Theme.CANVAS);
+                    graphics.drawString(font, label.text(), lx, ly, label.hovered() ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED, false);
+                }
+            }
+
             if (!priorityBadges.isEmpty() && zoom >= 0.28) {
                 Font font = Minecraft.getInstance().font;
                 for (WirePriorityBadge b : priorityBadges) {
@@ -939,9 +964,9 @@ public final class ClientRender {
                     String text = "P" + b.priority();
                     int tw = font.width(text);
                     int halfW = tw / 2;
-                    graphics.fill(-halfW - 3, -6, halfW + 3, 6, 0xEE181A22);
-                    graphics.renderOutline(-halfW - 3, -6, tw + 6, 12, 0xFFEAB308);
-                    graphics.drawString(font, text, -halfW, -4, 0xFFFACC15, false);
+                    graphics.fill(-halfW - 3, -6, halfW + 3, 6, ClientGui.Theme.CANVAS);
+                    graphics.renderOutline(-halfW - 3, -6, tw + 6, 12, ClientGui.Theme.SELECTED);
+                    graphics.drawString(font, text, -halfW, -4, ClientGui.Theme.SELECTED, false);
                     graphics.pose().popPose();
                 }
             }
@@ -970,7 +995,7 @@ public final class ClientRender {
                 }
                 return;
             }
-            int color = Screen.hasShiftDown() ? 0xFFFFD700 : ApiStorage.getInstance().getMatchedWireColor();
+            int color = Screen.hasShiftDown() ? 0xFFFFD700 : ClientGui.Theme.SELECTED;
             addDragWire(screen, graph, wireStart.getNode(), portIdx, isInput, canvasMouseX, canvasMouseY, color, 3.0f);
         }
 

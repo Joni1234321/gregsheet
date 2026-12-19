@@ -32,8 +32,6 @@ public class ApiStorageSettings {
     private boolean showMultiblockBomButton = true;
     private boolean showHotkeyHud = true;
     private ApiModelTypes.WireAnimation wireAnimationMode = ApiModelTypes.WireAnimation.RATE_MODULATED;
-    private ApiModelTypes.WireColors wireColorPreset = ApiModelTypes.WireColors.CYAN;
-    private ApiModelTypes.WireColors matchedWireColorPreset = ApiModelTypes.WireColors.GREEN;
     private int maxHarmonizeScale = 16;
     private double harmonizeSurplusTolerance = 0.02;
     private boolean gridSnapEnabled = false;
@@ -41,7 +39,6 @@ public class ApiStorageSettings {
     private boolean showDebugInfo = false;
     private boolean autoRatioFractionalDefault = false;
     private boolean preserveFractionalAnchor = true;
-    private boolean slimCardMode = false;
     private final Set<String> collapsedFolders = new LinkedHashSet<>();
 
     public void resetToDefault() {
@@ -63,8 +60,6 @@ public class ApiStorageSettings {
         this.showMultiblockBomButton = true;
         this.showHotkeyHud = true;
         this.wireAnimationMode = ApiModelTypes.WireAnimation.RATE_MODULATED;
-        this.wireColorPreset = ApiModelTypes.WireColors.CYAN;
-        this.matchedWireColorPreset = ApiModelTypes.WireColors.GREEN;
         this.maxHarmonizeScale = 16;
         this.harmonizeSurplusTolerance = 0.02;
         this.gridSnapEnabled = false;
@@ -72,7 +67,6 @@ public class ApiStorageSettings {
         this.showDebugInfo = false;
         this.autoRatioFractionalDefault = false;
         this.preserveFractionalAnchor = true;
-        this.slimCardMode = false;
         this.collapsedFolders.clear();
     }
 
@@ -96,8 +90,6 @@ public class ApiStorageSettings {
         tag.putBoolean("showMultiblockBomButton", showMultiblockBomButton);
         tag.putBoolean("showHotkeyHud", showHotkeyHud);
         tag.putString("wireAnimationMode", getWireAnimationMode().name());
-        tag.putString("wireColorPreset", getWireColorPreset().name());
-        tag.putString("matchedWireColorPreset", getMatchedWireColorPreset().name());
         tag.putInt("maxHarmonizeScale", maxHarmonizeScale);
         tag.putDouble("harmonizeSurplusTolerance", harmonizeSurplusTolerance);
         tag.putBoolean("gridSnapEnabled", gridSnapEnabled);
@@ -105,7 +97,6 @@ public class ApiStorageSettings {
         tag.putBoolean("showDebugInfo", showDebugInfo);
         tag.putBoolean("autoRatioFractionalDefault", autoRatioFractionalDefault);
         tag.putBoolean("preserveFractionalAnchor", preserveFractionalAnchor);
-        tag.putBoolean("slimCardMode", slimCardMode);
         if (!collapsedFolders.isEmpty()) {
             ListTag collapsedList = new ListTag();
             for (String folder : collapsedFolders) {
@@ -185,16 +176,6 @@ public class ApiStorageSettings {
         } else if (rootTag.contains("showWirePulseAnimation")) {
             this.wireAnimationMode = rootTag.getBoolean("showWirePulseAnimation") ? ApiModelTypes.WireAnimation.RATE_MODULATED : ApiModelTypes.WireAnimation.DISABLED;
         }
-        if (rootTag.contains("wireColorPreset")) {
-            try {
-                this.wireColorPreset = ApiModelTypes.WireColors.valueOf(rootTag.getString("wireColorPreset"));
-            } catch (Exception ignored) {}
-        }
-        if (rootTag.contains("matchedWireColorPreset")) {
-            try {
-                this.matchedWireColorPreset = ApiModelTypes.WireColors.valueOf(rootTag.getString("matchedWireColorPreset"));
-            } catch (Exception ignored) {}
-        }
         if (rootTag.contains("maxHarmonizeScale")) {
             this.maxHarmonizeScale = rootTag.getInt("maxHarmonizeScale");
         }
@@ -215,9 +196,6 @@ public class ApiStorageSettings {
         }
         if (rootTag.contains("preserveFractionalAnchor")) {
             this.preserveFractionalAnchor = rootTag.getBoolean("preserveFractionalAnchor");
-        }
-        if (rootTag.contains("slimCardMode")) {
-            this.slimCardMode = rootTag.getBoolean("slimCardMode");
         }
         this.collapsedFolders.clear();
         if (rootTag.contains("collapsedFolders", Tag.TAG_LIST)) {
@@ -417,22 +395,6 @@ public class ApiStorageSettings {
         this.wireAnimationMode = showWirePulseAnimation ? ApiModelTypes.WireAnimation.RATE_MODULATED : ApiModelTypes.WireAnimation.DISABLED;
     }
 
-    public ApiModelTypes.WireColors getWireColorPreset() {
-        return wireColorPreset != null ? wireColorPreset : ApiModelTypes.WireColors.CYAN;
-    }
-
-    public void setWireColorPreset(ApiModelTypes.WireColors wireColorPreset) {
-        this.wireColorPreset = wireColorPreset != null ? wireColorPreset : ApiModelTypes.WireColors.CYAN;
-    }
-
-    public ApiModelTypes.WireColors getMatchedWireColorPreset() {
-        return matchedWireColorPreset != null ? matchedWireColorPreset : ApiModelTypes.WireColors.GREEN;
-    }
-
-    public void setMatchedWireColorPreset(ApiModelTypes.WireColors matchedWireColorPreset) {
-        this.matchedWireColorPreset = matchedWireColorPreset != null ? matchedWireColorPreset : ApiModelTypes.WireColors.GREEN;
-    }
-
     public int getMaxHarmonizeScale() {
         return maxHarmonizeScale;
     }
@@ -487,14 +449,6 @@ public class ApiStorageSettings {
 
     public void setPreserveFractionalAnchor(boolean preserveFractionalAnchor) {
         this.preserveFractionalAnchor = preserveFractionalAnchor;
-    }
-
-    public boolean isSlimCardMode() {
-        return slimCardMode;
-    }
-
-    public void setSlimCardMode(boolean slimCardMode) {
-        this.slimCardMode = slimCardMode;
     }
 
     public int cycleMaxHarmonizeScale() {

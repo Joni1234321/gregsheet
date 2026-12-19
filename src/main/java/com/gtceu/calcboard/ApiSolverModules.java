@@ -157,7 +157,6 @@ public final class ApiSolverModules {
         moduleNode.setContainedMachineCount(summary.totalMachineCount());
         moduleNode.setGenerator(isGen);
         moduleNode.setPos(centerX, centerY);
-        moduleNode.setCardWidth(230);
         return moduleNode;
     }
 
@@ -261,7 +260,7 @@ public final class ApiSolverModules {
             selMinX = Math.min(selMinX, n.getPosX());
             selMinY = Math.min(selMinY, n.getPosY());
             selMaxX = Math.max(selMaxX, n.getPosX() + n.getCardWidth());
-            selMaxY = Math.max(selMaxY, n.getPosY() + (n.getCardHeight() > 0 ? n.getCardHeight() : 160));
+            selMaxY = Math.max(selMaxY, n.getPosY() + n.getDisplayHeight());
         }
         for (ApiModelBox.Note note : graph.getStickyNotes()) {
             if (note.getPosX() >= selMinX - 10 && note.getPosY() >= selMinY - 10
@@ -287,8 +286,8 @@ public final class ApiSolverModules {
         for (ApiModelNode n : selectedNodes) {
             minX = Math.min(minX, n.getPosX());
             minY = Math.min(minY, n.getPosY());
-            maxX = Math.max(maxX, n.getPosX() + (n.getCardWidth() > 0 ? n.getCardWidth() : 180));
-            maxY = Math.max(maxY, n.getPosY() + (n.getCardHeight() > 0 ? n.getCardHeight() : 160));
+            maxX = Math.max(maxX, n.getPosX() + n.getCardWidth());
+            maxY = Math.max(maxY, n.getPosY() + n.getDisplayHeight());
         }
         if (minX == Double.MAX_VALUE) {
             minX = 0; minY = 0; maxX = 200; maxY = 200;
@@ -906,7 +905,6 @@ public final class ApiSolverModules {
         private static final double INPUT_PIN_OFFSET = 80.0;
         private static final double OUTPUT_PIN_OFFSET = 48.0;
         private static final double PIN_SPACING = 48.0;
-        private static final double DEFAULT_CARD_WIDTH = 180.0;
 
         private BoundaryPins() {}
 
@@ -1029,9 +1027,8 @@ public final class ApiSolverModules {
             for (ApiModelNode node : subGraph.getNodes()) {
                 if (isPinOnSide(node, isInput)) lowestPinY = Math.max(lowestPinY, node.getPosY());
                 if (node.isBoundaryPin()) continue;
-                double width = node.getCardWidth() > 0 ? node.getCardWidth() : DEFAULT_CARD_WIDTH;
                 minX = Math.min(minX, node.getPosX());
-                maxX = Math.max(maxX, node.getPosX() + width);
+                maxX = Math.max(maxX, node.getPosX() + node.getCardWidth());
                 nextY = Math.min(nextY, node.getPosY());
             }
             if (lowestPinY > -Double.MAX_VALUE) nextY = lowestPinY + PIN_SPACING;

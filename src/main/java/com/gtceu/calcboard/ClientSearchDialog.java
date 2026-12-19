@@ -431,7 +431,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         ContextualWireTarget target = contextualWireTarget;
         double spawnX, spawnY;
         if (target != null) {
-            spawnX = target.sourceIsInput ? target.canvasX - 245 : target.canvasX;
+            spawnX = target.sourceIsInput ? target.canvasX - ApiModelNode.DEFAULT_CARD_WIDTH : target.canvasX;
             spawnY = target.canvasY - 30;
         } else if (hasTargetSpawnPos) {
             spawnX = targetSpawnCanvasX - 80;

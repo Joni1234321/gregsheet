@@ -263,7 +263,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         viewportTransform.applyPose(graphics.pose());
 
         if (showDebug) profiler.startSection("Background");
-        renderBackground(graphics);
+        graphics.fill(0, 0, width, height, ClientGui.Theme.CANVAS);
         ClientRender.Hud.renderGridBackground(graphics, width, height, panX, panY, zoom);
         ClientRender.Hud.renderEmptyCanvasWatermark(graphics, font, width, height, getGraph().getNodes().size());
 
@@ -296,7 +296,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         pageBrowserDrawer.render(graphics, mouseX, mouseY, partialTicks);
 
         updateGraphSummaryIfDirty();
-        summaryOverlay.setRightOffset(getSummaryRightOffset());
         summaryOverlay.render(graphics, width, height, getActiveSummary(), mouseX, mouseY);
 
         nodeInspectorPanel.render(graphics, mouseX, mouseY, partialTicks);
@@ -400,7 +399,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
                 || (ApiStorage.getInstance().isShowHotkeyHud() && hotkeyHudWidget.mouseClicked(vx, vy, button))) {
             return true;
         }
-        summaryOverlay.setRightOffset(getSummaryRightOffset());
         if (nodeInspectorPanel.mouseClicked(vx, vy, button)
                 || summaryOverlay.mouseClicked(vx, vy, button, width, height)
                 || statusBar.mouseClicked(vx, vy, button)
@@ -457,7 +455,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
                 || pageTabBar.mouseScrolled(vx, vy, delta)) {
             return true;
         }
-        summaryOverlay.setRightOffset(getSummaryRightOffset());
         if (nodeInspectorPanel.mouseScrolled(vx, vy, delta)
                 || toolbarWidget.mouseScrolled(vx, vy, delta)
                 || summaryOverlay.mouseScrolled(vx, vy, delta, width, height)
@@ -548,6 +545,10 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
         return maxBottom;
     }
 
+    public int getCanvasLeft() {
+        return ClientGuiWidgets.ActivityBar.BAR_WIDTH + summaryOverlay.reservedWidth(width);
+    }
+
     public int getSummaryRightOffset() {
         return nodeInspectorPanel.isVisible() ? nodeInspectorPanel.getPanelWidth() + 6 : 0;
     }
@@ -595,8 +596,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<IntegrationEmiMenu>
     public boolean isFrameSelected(String id) { return selectionModel.isFrameSelected(id); }
     public void selectNode(String id, boolean multi) {
         selectionModel.select(id, multi);
-        boolean panelFollowsSelection = nodeInspectorPanel.isVisible() || ApiStorage.getInstance().isSlimCardMode();
-        if (!multi && id != null && panelFollowsSelection) {
+        // Cards are small, so the Details panel is where a machine's settings live: it opens on click.
+        if (!multi && id != null) {
             nodeInspectorPanel.setTargetWidget(widgetByNodeId.get(id));
         }
     }

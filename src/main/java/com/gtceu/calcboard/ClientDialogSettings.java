@@ -40,7 +40,6 @@ public class ClientDialogSettings implements ClientDialog.Modal {
         HUD("gui.gtcalcboard.settings.tab_hud"),
         UNITS("gui.gtcalcboard.settings.tab_units"),
         RATIO("gui.gtcalcboard.settings.tab_ratio"),
-        WIRES("gui.gtcalcboard.settings.tab_wires"),
         PRESETS("gui.gtcalcboard.settings.tab_presets"),
         WEB("gui.gtcalcboard.settings.tab_web");
 
@@ -57,7 +56,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
 
     public ClientDialogSettings(ClientGuiScreen parent) {
         this.parent = parent;
-        this.tabHandlers = new Tab[] {new Hud(), new Units(), new Ratio(), new Wires(), new Presets(), new Web()};
+        this.tabHandlers = new Tab[] {new Hud(), new Units(), new Ratio(), new Presets(), new Web()};
     }
 
     @Override
@@ -279,8 +278,7 @@ public class ClientDialogSettings implements ClientDialog.Modal {
                         () -> bm().isShowWirePulseAnimation(), () -> bm().cycleWireAnimationMode()),
                 check("gui.gtcalcboard.settings.collapse_summary", ApiStorage::isSummaryOverlayCollapsed, ApiStorage::setSummaryOverlayCollapsed),
                 check("gui.gtcalcboard.settings.grid_snap", ApiStorage::isGridSnapEnabled, ApiStorage::setGridSnapEnabled),
-                check("gui.gtcalcboard.settings.show_debug_info", ApiStorage::isShowDebugInfo, ApiStorage::setShowDebugInfo),
-                check("gui.gtcalcboard.settings.slim_card_mode", ApiStorage::isSlimCardMode, ApiStorage::setSlimCardMode));
+                check("gui.gtcalcboard.settings.show_debug_info", ApiStorage::isShowDebugInfo, ApiStorage::setShowDebugInfo));
 
         @Override
         void render(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
@@ -606,77 +604,6 @@ public class ClientDialogSettings implements ClientDialog.Modal {
                 ClientWeb.SyncBus.publishCurrentBoard();
             }
             return true;
-        }
-    }
-
-    /** Default and matched wire color palettes with a live preview. */
-    private class Wires extends Tab {
-        @Override
-        void render(GuiGraphics g, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-            ApiStorage bm = bm();
-            g.drawString(font, "§a" + tr("gui.gtcalcboard.settings.wires_desc"), x, y, 0xFFFFFFFF, false);
-            ApiModelTypes.WireColors curDef = bm.getWireColorPreset();
-            ApiModelTypes.WireColors curMatched = bm.getMatchedWireColorPreset();
-            drawPalette(g, font, tr("gui.gtcalcboard.settings.default_wire_color"), curDef, x, y + 18, mouseX, mouseY);
-            drawPalette(g, font, tr("gui.gtcalcboard.settings.matched_wire_color"), curMatched, x, y + 62, mouseX, mouseY);
-            renderLiveWirePreview(g, font, x, y + 108, w, curDef.getArgb(), curMatched.getArgb());
-        }
-
-        private void drawPalette(GuiGraphics g, Font font, String label, ApiModelTypes.WireColors cur, int x, int y, int mouseX, int mouseY) {
-            g.drawString(font, label, x, y, 0xFFCCCCCC, false);
-            y += 12;
-            for (ApiModelTypes.WireColors p : ApiModelTypes.WireColors.values()) {
-                boolean isSel = p == cur;
-                boolean hover = in(mouseX, mouseY, x, y, 18, 18);
-                g.fill(x, y, x + 18, y + 18, p.getArgb());
-                g.renderOutline(x, y, 18, 18, isSel ? 0xFFFFFFFF : (hover ? 0xFFAAAAAA : 0xFF3D4B66));
-                if (isSel) g.drawCenteredString(font, "✔", x + 9, y + 5, 0xFF000000);
-                if (hover) ClientRenderTooltips.Board.renderTooltip(g, font, p.getDisplayName(), mouseX, mouseY, parent.width, parent.height);
-                x += 24;
-            }
-        }
-
-        private void renderLiveWirePreview(GuiGraphics g, Font font, int x, int rowY, int w, int defColor, int matchedColor) {
-            int previewW = w - 4;
-            g.fill(x, rowY, x + previewW, rowY + 54, 0xEE10131A);
-            g.renderOutline(x, rowY, previewW, 54, 0xFF2C394F);
-            g.drawString(font, tr("gui.gtcalcboard.settings.preview_label"), x + 6, rowY + 4, 0xFF8899AA, false);
-
-            float sectionW = (previewW - 20) / 3.0f;
-            drawWire(g, font, x + 10, x + 10 + sectionW - 8, rowY, defColor, 2.0f, "0%");
-            drawWire(g, font, x + 10 + sectionW + 4, x + 10 + 2 * sectionW - 4, rowY,
-                    ClientGui.Colors.interpolateOklab(defColor, matchedColor, 0.5f), 2.5f, "50%");
-            drawWire(g, font, x + 10 + 2 * sectionW + 8, x + previewW - 10, rowY, matchedColor, 2.5f, "100%");
-
-            int barW = previewW - 20;
-            int barY = rowY + 48;
-            int[] lut = ClientGui.Colors.getWireColorLut(defColor, matchedColor);
-            for (int i = 0; i < barW; i++) {
-                g.fill(x + 10 + i, barY, x + 11 + i, barY + 2, lut[(i * (lut.length - 1)) / (barW - 1)]);
-            }
-        }
-
-        private void drawWire(GuiGraphics g, Font font, float x1, float x2, int rowY, int color, float width, String label) {
-            ClientRender.Connections.renderBezier(g, x1, rowY + 34, x2, rowY + 20, color, width);
-            g.drawCenteredString(font, label, (int) (x1 + x2) / 2, rowY + 12, color);
-        }
-
-        @Override
-        boolean mouseClicked(double mouseX, double mouseY, int x, int y, int w, int h) {
-            ApiModelTypes.WireColors[] all = ApiModelTypes.WireColors.values();
-            for (int i = 0; i < all.length; i++) {
-                if (in(mouseX, mouseY, x + i * 24, y + 30, 18, 18)) {
-                    bm().setWireColorPreset(all[i]);
-                    onSettingsChanged();
-                    return true;
-                }
-                if (in(mouseX, mouseY, x + i * 24, y + 74, 18, 18)) {
-                    bm().setMatchedWireColorPreset(all[i]);
-                    onSettingsChanged();
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

@@ -92,9 +92,6 @@ public final class ClientWebJson {
         return list;
     }
 
-    /** Card width of the compact machine card, shared by the web board and Arrange. */
-    public static final double CARD_WIDTH = 120;
-
     /** A card's {width, height} on the board. */
     public static double[] cardSize(ApiModelNode node, ApiModelGraph graph) {
         if (node.isReroute() || node.isBoundaryPin()) return new double[]{32, 32};
@@ -103,7 +100,7 @@ public final class ClientWebJson {
             double width = node.getCardWidth() > 0 ? node.getCardWidth() : 245.0;
             return new double[]{width, Math.max(40.0, 16.0 + (rows > 0 ? rows * 16.0 + 4.0 : 16.0) + 4.0)};
         }
-        return new double[]{CARD_WIDTH, Math.max(64, 18 + rows * 18 + 6)};
+        return new double[]{node.getCardWidth(), node.getDisplayHeight()};
     }
 
     private static JsonObject node(ApiModelNode node, ApiModelGraph graph, Set<String> wired) {
@@ -272,7 +269,8 @@ public final class ClientWebJson {
         return o;
     }
 
-    private static double flowRate(ApiModelGraph graph, ApiModelGraph.ConnectionEdge edge, ApiModelNode from) {
+    /** How much goes along one wire, per second: the output's rate, split between its wires by weight, and capped by the wire's limit. */
+    static double flowRate(ApiModelGraph graph, ApiModelGraph.ConnectionEdge edge, ApiModelNode from) {
         double rate;
         if (!from.isReroute()) {
             rate = ApiModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);

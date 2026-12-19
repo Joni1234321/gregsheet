@@ -413,6 +413,9 @@ public final class ClientGui {
 
         int getSummaryRightOffset();
 
+        /** Where the board starts on the left: after the activity bar and the Overview panel. */
+        int getCanvasLeft();
+
         ViewportTransform getViewportTransform();
     }
 
@@ -560,6 +563,78 @@ public final class ClientGui {
                 case "t", "tick" -> 0.05;
                 default -> 1.0;
             };
+        }
+    }
+
+    /** The board's colours, matching the web board's (web/style.css and C in web/js/draw.js). */
+    public static final class Theme {
+        public static final int CANVAS = 0xFF1C1C1E;
+        public static final int DOT = 0xFF2C2C31;
+        public static final int PANEL = 0xFF202023;
+        public static final int BAR = 0xFF18181A;
+        public static final int LINE = 0xFF2E2E33;
+        public static final int ROW_HOVER = 0xFF2A2A2E;
+        public static final int CARD = 0xFF26272B;
+        public static final int CARD_LINE = 0xFF3A3B41;
+        public static final int HOVER_LINE = 0xFF5A5C64;
+        public static final int SELECTED = 0xFFE0A84A;
+        public static final int SLOT = 0xFF1D1D20;
+        public static final int SLOT_LINE = 0xFF34353A;
+        public static final int TEXT = 0xFFE6E6E9;
+        public static final int MUTED = 0xFF9B9BA3;
+        public static final int FAINT = 0xFF6C6C74;
+        public static final int INPUT = 0xFF7AA7FF;
+        public static final int OUTPUT = 0xFFF2A65A;
+        public static final int POWER = 0xFF7FCF6A;
+        public static final int PROBLEM = 0xFFE5534B;
+        public static final int MODULE = 0xFFA58BD8;
+        public static final int VOIDED = 0xFFC084FC;
+        public static final int WIRE_ITEM = 0xFF8A8F99;
+        public static final int WIRE_FLUID = 0xFF5FA8C8;
+
+        private Theme() {}
+
+        /** The same colour with a new alpha, 0 to 255. */
+        public static int alpha(int color, int alpha) {
+            return (alpha << 24) | (color & 0x00FFFFFF);
+        }
+
+        /** Dark text on light colours, white on dark ones. */
+        public static int textOn(int color) {
+            int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+            return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? 0xFF141414 : 0xFFFFFFFF;
+        }
+
+        /** GregTech's tier colours, brightened a little for a dark background. */
+        public static int tier(ApiModelTypes.Voltage tier) {
+            return switch (tier == null ? "" : tier.name()) {
+                case "ULV" -> 0xFF8A8A8A;
+                case "LV" -> 0xFFD6D6D6;
+                case "MV" -> 0xFF5FD8E0;
+                case "HV" -> 0xFFF0B040;
+                case "EV" -> 0xFFB77CE6;
+                case "IV" -> 0xFF5A78FF;
+                case "LuV", "LUV" -> 0xFFF07CC8;
+                case "ZPM" -> 0xFFF06060;
+                case "UV" -> 0xFF3CB4B4;
+                case "UHV" -> 0xFFC83C3C;
+                case "UEV" -> 0xFF6EE06E;
+                case "UIV" -> 0xFF3CA03C;
+                case "UXV" -> 0xFFF0E060;
+                case "OpV", "OPV" -> 0xFF7890FF;
+                case "MAX" -> 0xFFFF6A6A;
+                default -> MUTED;
+            };
+        }
+
+        /** A small coloured tier label like LV. Returns its width. */
+        public static int drawTierChip(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.gui.Font font, ApiModelTypes.Voltage tier, int x, int y) {
+            String name = tier.getName();
+            int w = font.width(name) + 4;
+            int color = tier(tier);
+            graphics.fill(x, y, x + w, y + 10, color);
+            graphics.drawString(font, name, x + 2, y + 1, textOn(color), false);
+            return w;
         }
     }
 

@@ -495,7 +495,7 @@ public class ClientGuiActions {
 
         double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
         for (ApiModelNode n : nodes) {
-            if (!hasSelection || selNodes.contains(n.getId())) grow(b, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getCardHeight());
+            if (!hasSelection || selNodes.contains(n.getId())) grow(b, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getDisplayHeight());
         }
         for (ApiModelBox f : frames) {
             if (!hasSelection || selFrames.contains(f.getId())) grow(b, f.getPosX(), f.getPosY(), f.getWidth(), f.getHeight());
@@ -504,17 +504,22 @@ public class ClientGuiActions {
             if (!hasSelection || selNotes.contains(note.getId())) grow(b, note.getPosX(), note.getPosY(), note.getWidth(), note.getHeight());
         }
         if (b[0] == Double.MAX_VALUE) {
-            for (ApiModelNode n : nodes) grow(b, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getCardHeight());
+            for (ApiModelNode n : nodes) grow(b, n.getPosX(), n.getPosY(), n.getCardWidth(), n.getDisplayHeight());
         }
         if (b[0] == Double.MAX_VALUE) return;
 
         double contentW = Math.max(60.0, b[2] - b[0]);
         double contentH = Math.max(60.0, b[3] - b[1]);
-        double padding = 80.0;
-        double availableW = Math.max(150.0, screen.width - padding * 2);
-        double availableH = Math.max(150.0, screen.height - padding * 2);
-        double zoom = Math.max(0.25, Math.min(1.0, Math.min(availableW / contentW, availableH / contentH)));
-        setView(screen.width / 2.0 - (b[0] + contentW / 2.0) * zoom, screen.height / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom);
+        // Fit into the board area: right of the Overview, left of the Details panel, between the top and bottom bars.
+        double left = screen.getCanvasLeft();
+        double right = screen.width - screen.getSummaryRightOffset();
+        double top = screen.getHeaderBottomY();
+        double bottom = screen.height - ClientGuiWidgets.StatusBar.BAR_HEIGHT;
+        double padding = 60.0;
+        double availableW = Math.max(150.0, right - left - padding * 2);
+        double availableH = Math.max(150.0, bottom - top - padding * 2);
+        double zoom = Math.max(0.25, Math.min(1.5, Math.min(availableW / contentW, availableH / contentH)));
+        setView((left + right) / 2.0 - (b[0] + contentW / 2.0) * zoom, (top + bottom) / 2.0 - (b[1] + contentH / 2.0) * zoom, zoom);
         notice("§b⌖ ", "gui.gtcalcboard.toast.fit_view");
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
     }

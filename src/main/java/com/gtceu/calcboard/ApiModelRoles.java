@@ -751,7 +751,7 @@ public final class ApiModelRoles {
 
         @Override
         public int getDefaultCardWidth() {
-            return 245;
+            return ApiModelNode.DEFAULT_CARD_WIDTH;
         }
 
         @Override
@@ -1417,7 +1417,7 @@ public final class ApiModelRoles {
 
         @Override
         public int getDefaultCardWidth() {
-            return 245;
+            return ApiModelNode.DEFAULT_CARD_WIDTH;
         }
 
         @Override

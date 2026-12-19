@@ -13,7 +13,9 @@ public class ApiModelNode {
     private boolean hasCustomName = false;
     private double posX;
     private double posY;
-    private int cardWidth = 245;
+    /** Width of the compact machine card, shared with the web board. */
+    public static final int DEFAULT_CARD_WIDTH = 120;
+    private int cardWidth = DEFAULT_CARD_WIDTH;
     private int cardHeight = 0;
     private boolean isFlipped = false;
     private boolean isBaseNode = false;
@@ -413,7 +415,7 @@ public class ApiModelNode {
         if (role != null && role.isFixedSize()) {
             return role.getDefaultCardWidth();
         }
-        return Math.max(245, Math.min(500, cardWidth));
+        return Math.max(DEFAULT_CARD_WIDTH, Math.min(500, cardWidth));
     }
 
     public void setCardWidth(int cardWidth) {
@@ -421,7 +423,19 @@ public class ApiModelNode {
             this.cardWidth = role.getDefaultCardWidth();
             return;
         }
-        this.cardWidth = Math.max(245, Math.min(500, cardWidth));
+        this.cardWidth = Math.max(DEFAULT_CARD_WIDTH, Math.min(500, cardWidth));
+    }
+
+    /** The compact card's own height: a name strip, one 18px row per shown slot, and room for the machine and count. */
+    public int getAutoCardHeight() {
+        if (isReroute() || isBoundaryPin()) return 32;
+        int rows = Math.max(getVisibleInputIndices().size(), getVisibleOutputIndices().size());
+        return Math.max(64, 18 + rows * 18 + 6 + (getTotalHiddenCount() > 0 ? 12 : 0));
+    }
+
+    /** How tall the card is drawn: its own height, or taller if it was stretched. */
+    public int getDisplayHeight() {
+        return Math.max(getAutoCardHeight(), getCardHeight());
     }
 
     public int getCardHeight() {
@@ -470,7 +484,7 @@ public class ApiModelNode {
             }
         } else if (isJunction()) {
             setRole(new ApiModelRoles.Machine());
-            setCardWidth(245);
+            setCardWidth(DEFAULT_CARD_WIDTH);
             setCardHeight(0);
         }
     }

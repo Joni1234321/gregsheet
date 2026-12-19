@@ -54,7 +54,7 @@ input[type="text"]:focus {
 }
 
 input::placeholder {
-    color: var(--faint);
+    color: var(--muted);
 }
 
 /* ---- Top strip ---- */

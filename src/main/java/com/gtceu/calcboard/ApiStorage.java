@@ -183,14 +183,8 @@ public class ApiStorage {
     public boolean isShowWirePulseAnimation() { return settings.isShowWirePulseAnimation(); }
     public void setShowWirePulseAnimation(boolean show) { settings.setShowWirePulseAnimation(show); }
 
-    public ApiModelTypes.WireColors getWireColorPreset() { return settings.getWireColorPreset(); }
-    public void setWireColorPreset(ApiModelTypes.WireColors preset) { settings.setWireColorPreset(preset); }
 
-    public ApiModelTypes.WireColors getMatchedWireColorPreset() { return settings.getMatchedWireColorPreset(); }
-    public void setMatchedWireColorPreset(ApiModelTypes.WireColors preset) { settings.setMatchedWireColorPreset(preset); }
 
-    public int getWireColor() { return getWireColorPreset().getArgb(); }
-    public int getMatchedWireColor() { return getMatchedWireColorPreset().getArgb(); }
 
     public int getMaxHarmonizeScale() { return settings.getMaxHarmonizeScale(); }
     public void setMaxHarmonizeScale(int scale) { settings.setMaxHarmonizeScale(scale); }
@@ -216,8 +210,6 @@ public class ApiStorage {
     public boolean isPreserveFractionalAnchor() { return settings.isPreserveFractionalAnchor(); }
     public void setPreserveFractionalAnchor(boolean preserve) { settings.setPreserveFractionalAnchor(preserve); }
 
-    public boolean isSlimCardMode() { return settings.isSlimCardMode(); }
-    public void setSlimCardMode(boolean slim) { settings.setSlimCardMode(slim); }
 
     public ApiModelTypes.GuiScale getBoardGuiScale() { return settings.getBoardGuiScale(); }
     public void setBoardGuiScale(ApiModelTypes.GuiScale scale) { settings.setBoardGuiScale(scale); }
