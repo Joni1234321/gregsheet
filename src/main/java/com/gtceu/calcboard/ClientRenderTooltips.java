@@ -127,9 +127,12 @@ public final class ClientRenderTooltips {
             CoreModelGraph graph = screen.getGraph();
             List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
 
+            ClientRenderCard.hoveredSharedGroup = "";
+            for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
+                if (renderSharedTagTooltip(screen, graphics, font, nodeWidgets.get(i), graph, canvasMouseX, canvasMouseY, mouseX, mouseY)) return;
+            }
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
-                if (graph != null && graph.isNodeInFoldedOrEmbeddedFrame(widget.node.id)) continue;
                 if (widget.isPointInside(canvasMouseX, canvasMouseY)
                         && renderWidgetHoverAction(screen, graphics, font, widget, graph, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
                     return;
@@ -138,6 +141,23 @@ public final class ClientRenderTooltips {
             if (!renderCanvasHandlerTooltips(screen, graphics, font, canvasMouseX, canvasMouseY, mouseX, mouseY)) {
                 renderWireTooltip(screen, graphics, font, canvasMouseX, canvasMouseY, mouseX, mouseY);
             }
+        }
+
+        /** The tag under a shared card: every recipe's share of the machine, how busy it is and how many to build. */
+        private static boolean renderSharedTagTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph,
+                                                      double cx, double cy, int mouseX, int mouseY) {
+            int[] b = ClientRenderCard.sharedTagBounds(widget, font);
+            if (b == null || cx < b[0] || cx > b[0] + b[2] || cy < b[1] || cy > b[1] + b[3]) return false;
+            ClientRenderCard.hoveredSharedGroup = widget.node.properties.get(CoreModelProps.SHARED_GROUP);
+            List<CoreModelNode> group = graph.sharedGroup(widget.node);
+            double busy = graph.sharedBusy(group);
+            Tip tip = new Tip().line(tr("gui.gtcalcboard.shared.title", widget.node.getMachineDisplayName()));
+            for (CoreModelNode n : group) {
+                tip.value(n.name != null && !n.name.isBlank() ? n.name : n.getMachineDisplayName(), String.format(Locale.ROOT, "%.0f%%", n.getMachineCount() * 100.0));
+            }
+            tip.line(tr("gui.gtcalcboard.shared.busy", String.format(Locale.ROOT, "%.0f%%", busy * 100.0), CoreModelGraph.machinesToBuild(busy)));
+            tip.hint(tr("gui.gtcalcboard.shared.hint"));
+            return show(graphics, font, screen, tip, mouseX, mouseY);
         }
 
         private static boolean renderWidgetHoverAction(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) {
@@ -192,8 +212,7 @@ public final class ClientRenderTooltips {
             if (canvasHandler == null) return false;
 
             if (canvasHandler.ctx.wires.wireStartNode != null) {
-                return renderSharedFrameWireDragTooltip(screen, graphics, font, cx, cy, mouseX, mouseY)
-                        || show(graphics, font, screen, tr(Screen.hasShiftDown() ? "gui.gtcalcboard.tooltip.wire_mode_shift" : "gui.gtcalcboard.tooltip.wire_mode_normal"), mouseX, mouseY);
+                return show(graphics, font, screen, tr(Screen.hasShiftDown() ? "gui.gtcalcboard.tooltip.wire_mode_shift" : "gui.gtcalcboard.tooltip.wire_mode_normal"), mouseX, mouseY);
             }
 
             if (mouseY >= screen.getHeaderBottomY()) {
@@ -203,24 +222,6 @@ public final class ClientRenderTooltips {
                 }
                 ClientRenderBox.renderFrameTooltips(graphics, font, screen.getGraph(), cx, cy, mouseX, mouseY);
                 ClientRender.Notes.renderNoteTooltips(graphics, font, screen.getGraph(), cx, cy, mouseX, mouseY);
-            }
-            return false;
-        }
-
-        /** While dragging a wire over a shared machine box (but not over a panel slot): dropping adds a recipe. */
-        private static boolean renderSharedFrameWireDragTooltip(ClientGuiScreen screen, GuiGraphics graphics, Font font, double cx, double cy, int mouseX, int mouseY) {
-            CoreModelGraph graph = screen.getGraph();
-            if (graph == null) return false;
-
-            for (int i = graph.getFrames().size() - 1; i >= 0; i--) {
-                CoreModelBox f = graph.getFrames().get(i);
-                if (f == null || !f.isSharedMachineFrame || !f.isPointInside(cx, cy)) continue;
-                if (f.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL && ClientRenderBox.Panel.findHoveredEmbeddedPort(graph, cx, cy) != null) {
-                    return false;
-                }
-                Tip tip = new Tip().line(tr("gui.gtcalcboard.frame.tooltip_add_recipe"));
-                if (Screen.hasShiftDown()) tip.line(tr("gui.gtcalcboard.tooltip.wire_mode_shift"));
-                return show(graphics, font, screen, tip, mouseX, mouseY);
             }
             return false;
         }

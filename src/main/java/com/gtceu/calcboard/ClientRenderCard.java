@@ -78,6 +78,7 @@ public class ClientRenderCard {
         renderSlots(widget, graphics, font, node, bounds, textCache, activeMouseX, activeMouseY);
 
         if (node.portVisibility.getTotalHiddenCount() > 0) { renderHiddenPortsBadge(widget, graphics, font, node, activeMouseX, activeMouseY); }
+        renderSharedTag(widget, graphics, font, mouseX, mouseY);
         widget.hiddenPortsPopup.render(graphics, mouseX, mouseY);
         if (isCardHovered) {
             boolean handleHover = widget.getLayoutBounds().resizeHandleBounds.contains(mouseX, mouseY);
@@ -85,6 +86,36 @@ public class ClientRenderCard {
             graphics.fill(x + cardW - 5, y + height - 2, x + cardW - 2, y + height - 1, c);
             graphics.fill(x + cardW - 2, y + height - 5, x + cardW - 1, y + height - 1, c);
         }
+    }
+
+    /** The shared machine group whose tag is under the mouse, so its cards light up. Set by the tooltip pass. */
+    static String hoveredSharedGroup = "";
+
+    /** Where the shared machine tag hangs under a card, {x, y, w, h}, or null when the card has a machine of its own. */
+    static int[] sharedTagBounds(ClientGuiCard widget, Font font) {
+        CoreModelGraph graph = graphOf(widget);
+        if (graph == null || !graph.isShared(widget.node)) return null;
+        return new int[]{(int) widget.node.posX + 4, (int) widget.node.posY + widget.getHeight(), font.width(sharedTagText(graph, widget.node)) + 6, 11};
+    }
+
+    /** "Shared 1/3 · 45%": its place in the group and how busy the one machine is. */
+    static String sharedTagText(CoreModelGraph graph, CoreModelNode node) {
+        List<CoreModelNode> group = graph.sharedGroup(node);
+        return Component.translatable("gui.gtcalcboard.shared.tag", group.indexOf(node) + 1, group.size(),
+                String.valueOf(Math.round(graph.sharedBusy(group) * 100.0))).getString();
+    }
+
+    private static void renderSharedTag(ClientGuiCard widget, GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+        int[] b = sharedTagBounds(widget, font);
+        if (b == null) return;
+        boolean hover = !ClientRender.ExportScope.isActive() && mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3];
+        if (hover) {
+            Theme.hoverBox(graphics, b[0], b[1], b[2], b[3]);
+        } else {
+            graphics.fill(b[0], b[1], b[0] + b[2], b[1] + b[3], Theme.BAR);
+            graphics.renderOutline(b[0], b[1], b[2], b[3], Theme.CARD_LINE);
+        }
+        graphics.drawString(font, sharedTagText(graphOf(widget), widget.node), b[0] + 3, b[1] + 2, hover ? Theme.TEXT : Theme.MUTED, false);
     }
 
     /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. Short supply shows on the slot dots, not the edge. */
@@ -99,8 +130,9 @@ public class ClientRenderCard {
         if (isNodeSelected(node)) {
             outline = Theme.SELECTED;
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.SELECTED, 0x88));
-        } else if (Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.summaryOverlay.highlightIds.contains(node.id)) {
-            // Lit up by the Overview row under the mouse.
+        } else if (Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.summaryOverlay.highlightIds.contains(node.id)
+                || !hoveredSharedGroup.isEmpty() && hoveredSharedGroup.equals(node.properties.get(CoreModelProps.SHARED_GROUP))) {
+            // Lit up by the Overview row or the shared machine tag under the mouse.
             outline = Theme.TEXT;
             graphics.renderOutline(x - 1, y - 1, cardW + 2, height + 2, Theme.alpha(Theme.TEXT, 0x88));
         } else if (!isOperational) { outline = Theme.PROBLEM; } else { outline = hovered ? Theme.HOVER_LINE : Theme.CARD_LINE; }

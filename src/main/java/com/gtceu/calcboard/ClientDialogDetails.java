@@ -309,6 +309,7 @@ public final class ClientDialogDetails {
                     new Part(CompatStarTech.HellForge::isHellForge, n -> 54, this::hellForge),
                     new Part(CoreModelNode::isModule, n -> 86, this::subPage),
                     new Part(n -> !n.isModule(), n -> 44, this::machineConfig),
+                    new Part(n -> screen.getGraph() != null && screen.getGraph().isShared(n), n -> 46, this::shared),
                     new Part(n -> true, n -> 56, this::stats));
             /** The node being drawn; set at the start of every draw. */
             private CoreModelNode node;
@@ -372,13 +373,12 @@ public final class ClientDialogDetails {
                 };
             }
 
-            /** Also copies the change to the other machines of a shared machine box. */
-            private void syncSharedFrame() {
+            /** Also copies the change to the other recipes sharing this machine. */
+            private void syncShared() {
                 if (screen.getGraph() == null) return;
                 syncCompound();
-                var frame = screen.getGraph().findFrameEnclosingNode(node);
-                if (frame != null && frame.isSharedMachineFrame) {
-                    frame.syncHardwareConfig(node, screen.getGraph());
+                if (screen.getGraph().isShared(node)) {
+                    screen.getGraph().syncSharedHardware(node);
                     screen.rebuildWidgets();
                 }
             }
@@ -519,7 +519,7 @@ public final class ClientDialogDetails {
                     CompatGregtechTurbines.syncTurbineMachineIcon(node);
                 }
                 screen.recordCommand(CoreHistory.ModifyProperty.targetTier(node.id, oldTier, tier));
-                syncSharedFrame();
+                syncShared();
                 targetWidget.invalidateCache();
                 screen.markSummaryDirty();
             }
@@ -543,7 +543,7 @@ public final class ClientDialogDetails {
                     if (t != current && CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, t)) {
                         targetWidget.invalidateCache();
                         screen.markSummaryDirty();
-                        syncSharedFrame();
+                        syncShared();
                     }
                 });
                 if (i < 0) return null;
@@ -569,7 +569,7 @@ public final class ClientDialogDetails {
                     var nextMode = vals[(curMode.ordinal() + 1) % vals.length];
                     node.setOverclockMode(nextMode);
                     targetWidget.invalidateCache();
-                    syncSharedFrame();
+                    syncShared();
                     screen.recordCommand(CoreHistory.ModifyProperty.overclockMode(node.id, curMode, nextMode));
                     screen.markSummaryDirty();
                 });
@@ -684,6 +684,17 @@ public final class ClientDialogDetails {
                     targetWidget.commitCountEdit();
                     screen.dialogManager.openMachineConfigDialog(node);
                 });
+                return null;
+            }
+
+            /** The recipes this one takes turns with in one machine, how busy that machine is, and Unshare. */
+            private Component shared(Kit k, int x, int y, int w) {
+                CoreModelGraph graph = screen.getGraph();
+                List<CoreModelNode> group = graph.sharedGroup(node);
+                double busy = graph.sharedBusy(group);
+                k.text(tr("inspector.shared", group.size()), x, y, Theme.TEXT);
+                k.text(tr("inspector.shared_busy", String.format(Locale.ROOT, "%.0f%%", busy * 100.0), CoreModelGraph.machinesToBuild(busy)), x, y + 11, Theme.MUTED);
+                k.button(tr("menu.unshare"), x, y + 24, w, 16, () -> screen.actionHandler.unshare(List.of(node)));
                 return null;
             }
 

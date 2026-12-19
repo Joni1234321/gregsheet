@@ -37,16 +37,16 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `api/history/HistoryManager` | `CoreHistory` |
 | `api/history/command/AddFramesCommand` | `CoreHistory.AddFrames` |
 | `api/history/command/AddNodesCommand` | `CoreHistory.AddNodes` |
-| `api/history/command/AddRecipeToSharedFrameCommand` | `CoreHistory.AddRecipeToSharedFrame` |
+| `api/history/command/AddRecipeToSharedFrameCommand` | removed: shared machines are a tag now (`CoreHistory.SetSharedGroup`) |
 | `api/history/command/AddStickyNotesCommand` | `CoreHistory.AddNotes` |
 | `api/history/command/BatchChangeTierCommand` | `CoreHistory.ChangeTiers` |
 | `api/history/command/CompoundCommand` | `CoreHistory.Compound` |
 | `api/history/command/ConnectWireCommand` | `CoreHistory.ConnectWire` |
 | `api/history/command/DisconnectWireCommand` | `CoreHistory.DisconnectWire` |
 | `api/history/command/ExpandModuleCommand` | `CoreHistory.ExpandModule` |
-| `api/history/command/FlipFrameCommand` | `CoreHistory.FlipFrame` |
+| `api/history/command/FlipFrameCommand` | removed: shared machines are a tag now (`CoreHistory.SetSharedGroup`) |
 | `api/history/command/FlipNodesCommand` | `CoreHistory.FlipNodes` |
-| `api/history/command/FrameLayoutSnapshot` | `CoreHistory.LayoutSnapshot` |
+| `api/history/command/FrameLayoutSnapshot` | removed: shared machines are a tag now (`CoreHistory.SetSharedGroup`) |
 | `api/history/command/GroupModuleCommand` | `CoreHistory.GroupModule` |
 | `api/history/command/ModifyFramePropertiesCommand` | `CoreHistory.ModifyFrame` |
 | `api/history/command/ModifyNotePropertiesCommand` | `CoreHistory.ModifyNote` |
@@ -55,17 +55,17 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `api/history/command/MoveNodesCommand` | `CoreHistory.MoveNodes` |
 | `api/history/command/RemoveFramesCommand` | `CoreHistory.RemoveFrames` |
 | `api/history/command/RemoveNodesCommand` | `CoreHistory.RemoveNodes` |
-| `api/history/command/RemoveRecipeFromSharedFrameCommand` | `CoreHistory.RemoveRecipeFromSharedFrame` |
+| `api/history/command/RemoveRecipeFromSharedFrameCommand` | removed: shared machines are a tag now (`CoreHistory.SetSharedGroup`) |
 | `api/history/command/RemoveStickyNotesCommand` | `CoreHistory.RemoveNotes` |
 | `api/history/command/ResizeFrameCommand` | `CoreHistory.ResizeFrame` |
 | `api/history/command/ResizeStickyNoteCommand` | `CoreHistory.ResizeNote` |
-| `api/history/command/RestoreLayoutOnUndoCommand` | `CoreHistory.RestoreLayoutOnUndo` |
+| `api/history/command/RestoreLayoutOnUndoCommand` | removed: shared machines are a tag now (`CoreHistory.SetSharedGroup`) |
 | `api/history/command/SelectAlternativeCommand` | `CoreHistory.SelectAlternative` |
-| `api/history/command/SetFrameViewModeCommand` | `CoreHistory.SetFrameViewMode` |
+| `api/history/command/SetFrameViewModeCommand` | removed: shared machines are a tag now (`CoreHistory.SetSharedGroup`) |
 | `api/history/command/SetMachineIconCommand` | `CoreHistory.SetMachineIcon` |
 | `api/history/command/SwapOreCommand` | `CoreHistory.SwapOre` |
 | `api/history/command/SwitchRecipeCommand` | `CoreHistory.SwitchRecipe` |
-| `api/history/command/ToggleFrameFoldCommand` | `CoreHistory.ToggleFrameFold` |
+| `api/history/command/ToggleFrameFoldCommand` | removed: shared machines are a tag now (`CoreHistory.SetSharedGroup`) |
 | `api/model/BoundaryPinNode` | `CoreModelPorts.BoundaryPin` |
 | `api/model/CanvasGroupFrame` | `CoreModelBox` |
 | `api/model/CanvasStickyNote` | `CoreModelBox.Note` |

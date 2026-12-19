@@ -1,7 +1,6 @@
 package com.gtceu.calcboard;
 
 import com.gtceu.calcboard.ClientGuiLayout.Bounds.*;
-import com.gtceu.calcboard.ClientGuiLayout.SubCardBounds.SubCardPortBounds;
 import java.util.*;
 
 public final class ClientGuiLayout {
@@ -182,111 +181,6 @@ public final class ClientGuiLayout {
                     && hovered(inputPorts, mouseX, mouseY) == null
                     && hovered(outputPorts, mouseX, mouseY) == null
                     && !closeBtnBounds.contains(mouseX, mouseY) && headerBounds.contains(mouseX, mouseY);
-        }
-    }
-
-    /** Bounds of a machine card shown inside a shared machine frame. */
-    public record SubCardBounds(
-            RectBounds cardBounds,
-            RectBounds headerBounds,
-            RectBounds nameBounds,
-            RectBounds deleteBtnBounds,
-            RectBounds plusBtnBounds,
-            RectBounds dutyTextBounds,
-            RectBounds minusBtnBounds,
-            List<SubCardPortBounds> inputPorts,
-            List<SubCardPortBounds> outputPorts,
-            RectBounds centerArrowBounds
-    ) {
-
-        public record SubCardPortBounds(
-                int portIndex,
-                boolean isInput,
-                RectBounds pinHitBox,
-                RectBounds slotHitBox,
-                RectBounds totalHitBox,
-                float anchorX,
-                float anchorY
-        ) {
-            public boolean isHovered(double x, double y) { return totalHitBox.contains(x, y); }
-        }
-
-        public SubCardPortBounds findHoveredPort(double x, double y) {
-            for (SubCardPortBounds port : inputPorts) { if (port.isHovered(x, y)) return port; }
-            for (SubCardPortBounds port : outputPorts) { if (port.isHovered(x, y)) return port; }
-            return null;
-        }
-
-        public SubCardPortBounds findPort(boolean isInput, int index) {
-            for (SubCardPortBounds p : isInput ? inputPorts : outputPorts) { if (p.portIndex() == index) return p; }
-            return null;
-        }
-    }
-
-    public static final class SubCard {
-
-        private static final int HEADER_HEIGHT = 18;
-        private static final int PORT_ROW_HEIGHT = 16;
-        private static final int BTN_SIZE = 12;
-
-        private SubCard() {}
-
-        public static SubCardBounds compute(CoreModelBox frame, CoreModelNode subNode) {
-            int cardX = (int) subNode.posX;
-            int cardY = (int) subNode.posY;
-            int cardW = subNode.getCardWidth() > 0 ? subNode.getCardWidth() : (int) Math.max(200.0, (frame != null ? frame.width - 12.0 : 200.0));
-            int cardH = subNode.getCardHeight() > 0 ? subNode.getCardHeight() : 56;
-
-            int curX = cardX + cardW - 16;
-            RectBounds deleteBtnBounds = new RectBounds(curX, cardY + 2, BTN_SIZE, BTN_SIZE);
-            curX -= 14;
-            RectBounds plusBtnBounds = new RectBounds(curX, cardY + 2, BTN_SIZE, BTN_SIZE);
-            int dutyW = 42;
-            curX -= dutyW + 4;
-            RectBounds dutyTextBounds = new RectBounds(curX + 2, cardY + 4, dutyW, 10);
-            curX -= 14;
-            RectBounds minusBtnBounds = new RectBounds(curX, cardY + 2, BTN_SIZE, BTN_SIZE);
-            RectBounds nameBounds = new RectBounds(cardX + 6, cardY + 4, Math.max(20, curX - cardX - 10), 10);
-
-            boolean flipped = frame != null && frame.isFlipped;
-            int inCount = subNode.inputs.size();
-            int outCount = subNode.outputs.size();
-            int maxPorts = Math.max(inCount, outCount);
-            int midY = cardY + HEADER_HEIGHT + (maxPorts > 0 ? (maxPorts * PORT_ROW_HEIGHT) / 2 - 4 : 0);
-
-            return new SubCardBounds(
-                    new RectBounds(cardX, cardY, cardW, cardH),
-                    new RectBounds(cardX, cardY, cardW, HEADER_HEIGHT),
-                    nameBounds,
-                    deleteBtnBounds,
-                    plusBtnBounds,
-                    dutyTextBounds,
-                    minusBtnBounds,
-                    subPorts(inCount, true, cardX, cardY, cardW, flipped),
-                    subPorts(outCount, false, cardX, cardY, cardW, !flipped),
-                    new RectBounds(cardX + cardW / 2 - 6, midY, 12, 10)
-            );
-        }
-
-        private static List<SubCardPortBounds> subPorts(int count, boolean isInput, int cardX, int cardY, int cardW, boolean onRight) {
-            List<SubCardPortBounds> ports = new ArrayList<>(count);
-            for (int i = 0; i < count; i++) {
-                int portY = cardY + HEADER_HEIGHT + i * PORT_ROW_HEIGHT;
-                if (onRight) {
-                    ports.add(new SubCardPortBounds(i, isInput,
-                            new RectBounds(cardX + cardW - 10, portY + 4, 8, 8),
-                            new RectBounds(cardX + cardW - 24, portY, 16, 16),
-                            new RectBounds(cardX + cardW - 28, portY, 26, 16),
-                            cardX + cardW - 6, portY + 8));
-                } else {
-                    ports.add(new SubCardPortBounds(i, isInput,
-                            new RectBounds(cardX + 2, portY + 4, 8, 8),
-                            new RectBounds(cardX + 12, portY, 16, 16),
-                            new RectBounds(cardX + 2, portY, 28, 16),
-                            cardX + 6, portY + 8));
-                }
-            }
-            return ports;
         }
     }
 }

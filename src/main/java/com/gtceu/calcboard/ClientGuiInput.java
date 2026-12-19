@@ -55,12 +55,6 @@ public class ClientGuiInput {
 
     public void renderMarquee(GuiGraphics graphics) { ctx.selection.renderMarquee(graphics, screen); }
 
-    /** True if the board hides this machine inside a folded or embedded box. */
-    private static boolean isHidden(ClientGuiScreen screen, ClientGuiCard widget) {
-        CoreModelGraph graph = screen.getGraph();
-        return graph != null && graph.isNodeInFoldedOrEmbeddedFrame(widget.node.id);
-    }
-
     /** The node, box or note with this id, or null. */
     private static Object findMovable(CoreModelGraph graph, String id) {
         Object found = graph.findNodeById(id);
@@ -234,9 +228,7 @@ public class ClientGuiInput {
             }
 
             if (handleHiddenPortsPopupClick(ctx, canvasX, canvasY, button)
-                    || handleNodeWidgetsClick(ctx, canvasX, canvasY, button)
-                    || handleFoldedFramePortClick(ctx, canvasX, canvasY, button)
-                    || handleEmbeddedFramePortClick(ctx, canvasX, canvasY, button)) {
+                    || handleNodeWidgetsClick(ctx, canvasX, canvasY, button)) {
                 return true;
             }
 
@@ -277,72 +269,8 @@ public class ClientGuiInput {
             return false;
         }
 
-        private boolean handleFoldedFramePortClick(Context ctx, double canvasX, double canvasY, int button) {
-            CoreModelGraph graph = ctx.screen.getGraph();
-            if (graph == null) return false;
-            var hit = ClientRenderBox.findHoveredFoldedPort(graph, canvasX, canvasY);
-            if (hit == null || hit.port().internalOrigins().isEmpty()) return false;
-
-            if (button == 0) {
-                var origin = hit.port().internalOrigins().get(0);
-                CoreModelNode originNode = graph.findNodeById(origin.internalNodeId());
-                ClientGuiCard originWidget = originNode != null ? ctx.screen.findWidgetForNode(originNode) : null;
-                if (originWidget == null) return false;
-                ctx.wires.startWire(originWidget, origin.internalPortIndex(), hit.isInput());
-                ctx.stateMachine.transitionTo(new WireConnecting());
-                return true;
-            }
-            if (button != 1) return false;
-            Set<CoreModelGraph.ConnectionEdge> edges = new HashSet<>();
-            for (var origin : hit.port().internalOrigins()) {
-                collectPortEdges(graph, origin.internalNodeId(), origin.internalPortIndex(), hit.isInput(), edges);
-            }
-            return disconnect(ctx.screen, graph, edges);
-        }
-
-        private boolean handleEmbeddedFramePortClick(Context ctx, double canvasX, double canvasY, int button) {
-            CoreModelGraph graph = ctx.screen.getGraph();
-            if (graph == null) return false;
-            var hit = ClientRenderBox.Panel.findHoveredEmbeddedPort(graph, canvasX, canvasY);
-            if (hit == null || hit.subNode() == null) return false;
-
-            if (button == 0) {
-                ClientGuiCard originWidget = ctx.screen.findWidgetForNode(hit.subNode());
-                if (originWidget == null) return false;
-                ctx.wires.startWire(originWidget, hit.portIndex(), hit.isInput());
-                ctx.stateMachine.transitionTo(new WireConnecting());
-                return true;
-            }
-            if (button != 1) return false;
-            Set<CoreModelGraph.ConnectionEdge> edges = new HashSet<>();
-            collectPortEdges(graph, hit.subNode().id, hit.portIndex(), hit.isInput(), edges);
-            return disconnect(ctx.screen, graph, edges);
-        }
-
-        private static void collectPortEdges(CoreModelGraph graph, String nodeId, int portIdx, boolean isInput, Set<CoreModelGraph.ConnectionEdge> out) {
-            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                boolean matches = isInput
-                        ? edge.toNodeId().equals(nodeId) && edge.inputIndex() == portIdx
-                        : edge.fromNodeId().equals(nodeId) && edge.outputIndex() == portIdx;
-                if (matches) out.add(edge);
-            }
-        }
-
-        private static boolean disconnect(ClientGuiScreen screen, CoreModelGraph graph, Set<CoreModelGraph.ConnectionEdge> edges) {
-            if (edges.isEmpty()) return false;
-            for (CoreModelGraph.ConnectionEdge edge : edges) {
-                graph.removeConnection(edge);
-                screen.recordCommand(new CoreHistory.DisconnectWire(edge));
-            }
-            screen.markSummaryDirty();
-            screen.wireRenderer.markDirty();
-            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.disconnect_wire"));
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.2F));
-            return true;
-        }
-
         private boolean isPointInsideAnyNode(ClientGuiScreen screen, double canvasX, double canvasY) {
-            for (ClientGuiCard nw : screen.nodeWidgets) { if (!isHidden(screen, nw) && nw.isPointInside(canvasX, canvasY)) return true; }
+            for (ClientGuiCard nw : screen.nodeWidgets) { if (nw.isPointInside(canvasX, canvasY)) return true; }
             return false;
         }
 
@@ -350,7 +278,6 @@ public class ClientGuiInput {
             List<ClientGuiCard> nodeWidgets = ctx.screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
-                if (isHidden(ctx.screen, widget)) continue;
                 var popup = widget.hiddenPortsPopup;
                 if (popup == null || !popup.visible) continue;
                 if (popup.isPointInside(canvasX, canvasY)) return popup.mouseClicked(canvasX, canvasY, button);
@@ -364,7 +291,7 @@ public class ClientGuiInput {
             List<ClientGuiCard> nodeWidgets = screen.nodeWidgets;
             for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
                 ClientGuiCard widget = nodeWidgets.get(i);
-                if (isHidden(screen, widget) || !widget.isPointInside(canvasX, canvasY)) continue;
+                if (!widget.isPointInside(canvasX, canvasY)) continue;
 
                 if (button == 0) screen.actionHandler.bringNodeToFront(widget.node);
 

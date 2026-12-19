@@ -66,13 +66,13 @@ Select, drag, wire, unwire, delete, change machine count, undo and redo. In `web
 - Drag from a slot to another machine's slot to wire. Click a wire, then Delete, to unwire.
 - Double-click a machine to type its count. Ctrl+Z and Ctrl+Y undo and redo, shared with the game.
 - The **Editing** button switches to view only, for a second screen.
-- Not yet movable: boxes, notes, and machines inside a shared machine panel.
+- Not yet movable: boxes and notes.
 
 ### 4. Add recipes (done)
 - `GET /api/recipes?q=` runs the in-game search (`ClientSearch.Query.computeSearchResults`) and returns the first 50. With `page`, `node`, `port` and `side` it ranks the recipes that make or use that slot's item first, like **Find What Makes This**.
 - The `add` edit in `ClientWeb.Edits` builds the machine as in-game search does (`ClientSearchDialog.Spawner.convertRecipeToNode`, then `ClientGuiActions.Provisioning.provision`) and can wire it to the slot. One `AddNodes` undo step removes both.
 - In the browser (`web/js/search.js`): **Add Recipe**, A, a double-click on empty board, or dropping a wire on empty board.
-- Not done: compound recipes (EMI's step detector), adding into a shared machine panel, and favourites.
+- Not done: compound recipes (EMI's step detector), sharing a machine, and favourites.
 
 ### 5. Stop and let the user try it
 They plan one real production line in the browser. Then ask which features come next (tier and machine settings, modules, shared machines, Swap Ore, Balance), and whether the in-game pop-ups are still worth tidying.

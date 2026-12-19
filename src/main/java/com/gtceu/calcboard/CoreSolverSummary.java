@@ -204,10 +204,6 @@ public final class CoreSolverSummary {
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (nodeIds.contains(edge.fromNodeId()) && nodeIds.contains(edge.toNodeId())) { subGraph.addConnection(edge); }
         }
-        for (CoreModelBox frame : graph.getFrames()) {
-            if (frame != null && frame.isSharedMachineFrame) { subGraph.addFrame(frame); }
-        }
-
         return computeSummaryPreservingEfficiencies(subGraph);
     }
 
@@ -240,7 +236,7 @@ public final class CoreSolverSummary {
         Map<String, Integer> machineBreakdown = new LinkedHashMap<>();
 
         Set<String> sharedMachineNodeIds = new HashSet<>();
-        aggregateSharedMachineFrames(graph, sharedMachineNodeIds, machineBreakdown, totalMachineCountHolder);
+        aggregateSharedMachines(graph, sharedMachineNodeIds, machineBreakdown, totalMachineCountHolder);
 
         Map<CoreModelRecipe.Stack, Double> totalProduction = new HashMap<>();
         Map<CoreModelRecipe.Stack, Double> totalConsumption = new HashMap<>();
@@ -329,25 +325,14 @@ public final class CoreSolverSummary {
         return stack != null ? map.getOrDefault(stack, 0.0) : 0.0;
     }
 
-    private static void aggregateSharedMachineFrames(CoreModelGraph graph, Set<String> sharedMachineNodeIds, Map<String, Integer> machineBreakdown, int[] totalMachineCountHolder) {
-        for (CoreModelBox frame : graph.getFrames()) {
-            aggregateSingleSharedMachineFrame(frame, graph, sharedMachineNodeIds, machineBreakdown, totalMachineCountHolder);
+    /** Recipes that share a machine count it once, rounded up from how busy it is. */
+    private static void aggregateSharedMachines(CoreModelGraph graph, Set<String> sharedMachineNodeIds, Map<String, Integer> machineBreakdown, int[] totalMachineCountHolder) {
+        for (List<CoreModelNode> group : graph.sharedGroups().values()) {
+            for (CoreModelNode n : group) sharedMachineNodeIds.add(n.id);
+            int sharedCount = CoreModelGraph.machinesToBuild(graph.sharedBusy(group));
+            totalMachineCountHolder[0] += sharedCount;
+            machineBreakdown.merge(group.get(0).getMachineDisplayName(), sharedCount, Integer::sum);
         }
-    }
-
-    private static void aggregateSingleSharedMachineFrame(CoreModelBox frame, CoreModelGraph graph, Set<String> sharedMachineNodeIds, Map<String, Integer> machineBreakdown, int[] totalMachineCountHolder) {
-        if (frame == null || !frame.isSharedMachineFrame) return;
-        List<CoreModelNode> enclosed = frame.getEnclosedNodes(graph);
-        if (enclosed.isEmpty()) return;
-
-        for (CoreModelNode n : enclosed) {
-            if (n != null && !n.isJunction()) { sharedMachineNodeIds.add(n.id); }
-        }
-        int sharedCount = frame.computeRequiredMachines(graph);
-        totalMachineCountHolder[0] += sharedCount;
-        String machineKey = frame.getSharedMachineName(graph);
-        if (machineKey == null || machineKey.isBlank()) { machineKey = frame.title; }
-        machineBreakdown.put(machineKey, machineBreakdown.getOrDefault(machineKey, 0) + sharedCount);
     }
 
     private static void aggregateMachineBreakdown(

@@ -39,7 +39,6 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private double targetSpawnCanvasY = 0;
     private ContextualWireTarget contextualWireTarget = null;
     private CoreModelNode switchTargetNode = null;
-    private CoreModelBox targetSharedFrame = null;
     private CoreModelRecipe.Searchable stickyHoverRecipe = null;
     private int stickyHoverRowY = 0;
     /** The lit row, by index into the results: what Enter picks. Up/Down move it, and so does the mouse once it moves. */
@@ -121,25 +120,6 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     public boolean isVisible() { return visible; }
 
-    public void openForSharedFrame(CoreModelBox frame) { openForSharedFrame(frame, null, -1, false, null, false); }
-
-    public void openForSharedFrame(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
-        if (frame == null) return;
-        this.targetSharedFrame = frame;
-        this.contextualWireTarget = sourceNode != null && sourcePortIdx >= 0
-                ? new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, 0, 0, shiftAutoRatio) : null;
-        this.switchTargetNode = null;
-        this.hasTargetSpawnPos = false;
-
-        String prefill = "";
-        CoreModelGraph graph = parent.getGraph();
-        ResourceLocation icon = frame.getSharedMachineIcon(graph);
-        ResourceLocation catId = icon == null ? frame.getSharedRecipeCategoryId(graph) : null;
-        if (icon != null) { prefill = "m:" + icon.getPath() + " "; } else if (catId != null) {
-            prefill = "[" + catId.getPath() + "] ";
-        } else if (frame.title != null && !frame.title.isEmpty()) { prefill = "[" + frame.title + "] "; }
-        show(prefill);
-    }
     private void show(String prefill) {
         this.visible = true;
         this.selectedTab = null;
@@ -157,7 +137,6 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         this.visible = false;
         this.contextualWireTarget = null;
         this.switchTargetNode = null;
-        this.targetSharedFrame = null;
         this.stickyHoverRecipe = null;
         kit.release();
     }
@@ -240,26 +219,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             CoreModelNode template = Viewer.getActiveAdapter().convertToNode(sr.recipe());
             if (template != null) parent.actionHandler.switchNodeRecipe(switchTargetNode, template);
             hide();
-        } else if (targetSharedFrame != null) { addRecipeToSharedFrame(sr); } else { addRecipeAt(sr, parent.width, parent.height); }
-    }
-
-    private void addRecipeToSharedFrame(CoreModelRecipe.Searchable sr) {
-        CoreModelNode template = Viewer.getActiveAdapter().convertToNode(sr.recipe());
-        CoreModelGraph graph = parent.getGraph();
-        if (template != null && graph != null) {
-            graph.addNode(template);
-            targetSharedFrame.addRecipeInline(template, graph);
-            parent.recordCommand(new CoreHistory.AddRecipeToSharedFrame(targetSharedFrame.id, template, template.getMachineCount(), "Add Recipe to Shared Frame"));
-            if (contextualWireTarget != null) {
-                Spawner.linkContextualWire(parent, contextualWireTarget, template);
-                contextualWireTarget = null;
-            }
-            parent.rebuildWidgets();
-            parent.markSummaryDirty();
-            if (parent.wireRenderer != null) parent.wireRenderer.markDirty();
-
-        }
-        hide();
+        } else { addRecipeAt(sr, parent.width, parent.height); }
     }
 
     private void addRecipeAt(CoreModelRecipe.Searchable sr, int screenWidth, int screenHeight) {

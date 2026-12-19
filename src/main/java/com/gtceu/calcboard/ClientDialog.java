@@ -253,12 +253,6 @@ public class ClientDialog {
 
     public void openSwapOreDialog(CoreSolverOres.OreSlot slot) { show(swapOreDialog, d -> d.open(slot)); }
 
-    public void openRecipeSearchForSharedFrame(CoreModelBox frame) { if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame)); }
-
-    public void openRecipeSearchForSharedFrameWithWireContext(CoreModelBox frame, CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
-        if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame, sourceNode, sourcePortIdx, sourceIsInput, sourceStack, shiftAutoRatio));
-    }
-
     public void openMachineConfigDialog(CoreModelNode node) { openMachineConfigDialog(node, null, null); }
 
     public void openMachineConfigDialog(CoreModelNode node, CoreCatalogAddon.Category initialCategory) {
@@ -273,27 +267,13 @@ public class ClientDialog {
         }
         ClientTutorial.INSTANCE.onMachineConfigOpened();
         CoreModelGraph graph = screen.getGraph();
-        CoreModelBox frame = graph != null ? graph.findFrameEnclosingNode(node) : null;
         machineConfigDialog.open(node, initialCategory, () -> {
-            if (frame != null && frame.isSharedMachineFrame) frame.syncHardwareConfig(node, graph);
+            if (graph != null && graph.isShared(node)) graph.syncSharedHardware(node);
             screen.markSummaryDirty();
             screen.rebuildWidgets();
             if (onCloseCallback != null) onCloseCallback.run();
         });
         push(machineConfigDialog);
-    }
-
-    public void openSharedFrameConfigDialog(CoreModelBox frame) {
-        if (frame == null) return;
-        CoreModelGraph graph = screen.getGraph();
-        CoreModelNode master = frame.getFirstOperationalNode(graph);
-        if (master != null) {
-            openMachineConfigDialog(master, null, () -> {
-                frame.syncHardwareConfig(master, graph);
-                screen.markSummaryDirty();
-                screen.rebuildWidgets();
-            });
-        }
     }
 
     public void openFrameEditDialog(CoreModelBox frame) {

@@ -22,7 +22,7 @@ public final class CoreSolverBalance {
             CoreSolverLinear.Matrix.CountRoundingMode mode,
             boolean integerCounts
     ) {
-        if (graph != null && graph.isNodeInSharedMachineFrame(node)) { return Math.max(0.0001, Math.round(rawCount * 10000.0) / 10000.0); }
+        if (graph != null && graph.isShared(node)) { return Math.max(0.0001, Math.round(rawCount * 10000.0) / 10000.0); }
         if (!integerCounts) { return Math.max(0.0001, Math.round(rawCount * 10000.0) / 10000.0); }
         return switch (mode) {
             case FLOOR -> Math.max(1.0, Math.floor(rawCount + 1e-6));

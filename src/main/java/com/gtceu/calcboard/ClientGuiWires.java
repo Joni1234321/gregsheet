@@ -22,10 +22,6 @@ public final class ClientGuiWires {
         return idx >= 0 && idx < stacks.size() ? stacks.get(idx) : null;
     }
 
-    private static boolean isEmbeddedPanel(CoreModelBox frame) {
-        return frame.isSharedMachineFrame && frame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL;
-    }
-
     /** Dropping a wire dragged from several selected slots at once. */
     public static final class Bundle {
 
@@ -120,15 +116,8 @@ public final class ClientGuiWires {
                     if (n != null && !n.isJunction()) frameNodes.add(n);
                 }
             }
-            if (frameNodes.isEmpty() && !frame.isSharedMachineFrame) return false;
-
-            CoreModelNode templateNode = frame.getFirstOperationalNode(graph);
-            if (templateNode == null && !frameNodes.isEmpty()) templateNode = frameNodes.get(0);
-            if (templateNode == null && frame.isSharedMachineFrame && frame.sharedMachineId != null) {
-                templateNode = CoreModelNode.create("Template", 1, 1, frame.sharedTier != null ? frame.sharedTier : CoreModelTypes.Voltage.LV);
-                templateNode.setMachineIcon(frame.sharedMachineId);
-            }
-            if (templateNode == null && frameNodes.isEmpty()) return false;
+            if (frameNodes.isEmpty()) return false;
+            CoreModelNode templateNode = frameNodes.stream().filter(n -> !n.isJunction()).findFirst().orElse(frameNodes.get(0));
 
             double origFrameX = frame.posX;
             double origFrameY = frame.posY;
@@ -162,20 +151,18 @@ public final class ClientGuiWires {
                     linked = linkFirstMatch(graph, screen, srcNode, pref.portIndex(), pref.isInput(), tn, null, shiftDown, subCmds);
                     if (linked > 0) break;
                 }
-                if (linked == 0 && !pref.isInput() && templateNode != null) {
+                if (linked == 0 && !pref.isInput()) {
                     linked = spawnAndConnectRecipe(srcNode, pref.portIndex(), srcStacks.get(pref.portIndex()), templateNode, targetPosX, curMaxY, frame, frameNodes, graph, shiftDown, subCmds, createdNodes, createdEdges);
                 }
                 connectedCount += linked;
             }
 
             if (!createdNodes.isEmpty()) {
-                if (isEmbeddedPanel(frame)) { frame.relayoutEmbeddedCards(screen.getGraph()); } else {
-                    frame.recomputeBounds(frameNodes, CoreModelBox.DEFAULT_PADDING);
-                    if (origFrameX != frame.posX || origFrameY != frame.posY || origFrameW != frame.width || origFrameH != frame.height) {
-                        subCmds.add(new CoreHistory.ResizeFrame(
-                                frame.id, origFrameX, origFrameY, origFrameW, origFrameH, frame.posX, frame.posY, frame.width, frame.height, "Auto-fit Frame"
-                        ));
-                    }
+                frame.recomputeBounds(frameNodes, CoreModelBox.DEFAULT_PADDING);
+                if (origFrameX != frame.posX || origFrameY != frame.posY || origFrameW != frame.width || origFrameH != frame.height) {
+                    subCmds.add(new CoreHistory.ResizeFrame(
+                            frame.id, origFrameX, origFrameY, origFrameW, origFrameH, frame.posX, frame.posY, frame.width, frame.height, "Auto-fit Frame"
+                    ));
                 }
                 screen.rebuildWidgets();
                 subCmds.add(0, new CoreHistory.AddNodes(createdNodes, createdEdges, "Spawn " + createdNodes.size() + " Missing Recipes"));
@@ -252,11 +239,12 @@ public final class ClientGuiWires {
             newNode.getAddons().clear();
             for (var addon : templateNode.getAddons()) { if (addon != null) newNode.getAddons().add(addon.copy()); }
             newNode.properties.copyFrom(templateNode.properties);
+            newNode.properties.set(CoreModelProps.SHARED_GROUP, "");
             newNode.posX = targetPosX;
             newNode.posY = curMaxY;
 
             graph.addNode(newNode);
-            if (isEmbeddedPanel(frame)) { frame.addRecipeInline(newNode, graph); } else { frame.addNode(newNode.id); }
+            frame.addNode(newNode.id);
             frameNodes.add(newNode);
             createdNodes.add(newNode);
 
@@ -322,7 +310,6 @@ public final class ClientGuiWires {
             boolean connected = false;
             for (ClientGuiCard targetWidget : screen.nodeWidgets) {
                 if (targetWidget == wireStartNode || !targetWidget.isPointInside(canvasMouseX, canvasMouseY)) continue;
-                if (graph != null && graph.isNodeInFoldedOrEmbeddedFrame(targetWidget.node.id)) continue;
                 if (wireStartPortIdx >= 0) {
                     int idx = wireStartIsInput
                             ? targetWidget.getHoveredOutputPortIndex(canvasMouseX, canvasMouseY)
@@ -336,9 +323,7 @@ public final class ClientGuiWires {
             }
 
             if (!connected && graph != null) {
-                connected = tryConnectToFoldedPort(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, graph, screen)
-                        || tryConnectToEmbeddedPort(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, graph, screen)
-                        || tryDropWireOnSharedFrame(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, graph, screen);
+                connected = tryDropWireOnBox(wireStartNode, wireStartPortIdx, wireStartIsInput, canvasMouseX, canvasMouseY, graph, screen);
             }
 
             if (!connected && screen.dialogManager.searchDialog != null) {
@@ -417,14 +402,7 @@ public final class ClientGuiWires {
                                                      double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, ClientGuiCanvas.QuickAdd quickAddMarkerHandler) {
             CoreModelNode srcNode = wireStartNode.node;
             CoreModelGraph graph = srcNode != null ? srcNode.parentGraph : null;
-            double[] startPort;
-            if (graph != null && graph.isNodeInEmbeddedPanel(srcNode.id)) {
-                startPort = ClientRenderBox.Panel.getEmbeddedPortAnchor(graph.getEmbeddedFrameForNode(srcNode.id), srcNode, wireStartPortIdx, wireStartIsInput);
-            } else {
-                startPort = wireStartIsInput
-                        ? new double[]{wireStartNode.portX(true, wireStartPortIdx), wireStartNode.portY(true, wireStartPortIdx)}
-                        : new double[]{wireStartNode.portX(false, wireStartPortIdx), wireStartNode.portY(false, wireStartPortIdx)};
-            }
+            double[] startPort = {wireStartNode.portX(wireStartIsInput, wireStartPortIdx), wireStartNode.portY(wireStartIsInput, wireStartPortIdx)};
             if (Math.hypot(canvasMouseX - startPort[0], canvasMouseY - startPort[1]) < 15.0) return;
 
             boolean shiftDown = CalcBoard.Safety.isShiftDown();
@@ -436,55 +414,8 @@ public final class ClientGuiWires {
             }
         }
 
-        /** Dropped on a slot of a folded card: wires to the best matching recipe inside it. */
-        private static boolean tryConnectToFoldedPort(ClientGuiCard wireStartNode, int wireStartPortIdx, boolean wireStartIsInput,
-                                                      double canvasMouseX, double canvasMouseY, CoreModelGraph graph, ClientGuiScreen screen) {
-            var hit = ClientRenderBox.findHoveredFoldedPort(graph, canvasMouseX, canvasMouseY);
-            if (hit == null || hit.port().internalOrigins().isEmpty() || hit.isInput() == wireStartIsInput) return false;
-
-            CoreModelNode startNode = wireStartNode.node;
-            CoreModelNode.PortOrigin origin = findBestMatchingOrigin(graph, startNode, wireStartPortIdx, wireStartIsInput, hit.port());
-            CoreModelNode internal = graph.findNodeById(origin.internalNodeId());
-            if (internal == null) return false;
-
-            CoreModelNode from = wireStartIsInput ? internal : startNode;
-            CoreModelNode to = wireStartIsInput ? startNode : internal;
-            int outIdx = wireStartIsInput ? origin.internalPortIndex() : wireStartPortIdx;
-            int inIdx = wireStartIsInput ? wireStartPortIdx : origin.internalPortIndex();
-            bindRerouteStacks(from, to, outIdx, inIdx);
-            graph.addConnection(from.id, outIdx, to.id, inIdx);
-            screen.recordCommand(new CoreHistory.ConnectWire(new CoreModelGraph.ConnectionEdge(from.id, outIdx, to.id, inIdx)));
-            screen.markSummaryDirty();
-            screen.wireRenderer.markDirty();
-            playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
-            return true;
-        }
-
-        /** The recipe slot inside the folded port whose ingredient matches, else the first one. */
-        private static CoreModelNode.PortOrigin findBestMatchingOrigin(CoreModelGraph graph, CoreModelNode otherNode, int otherPortIdx, boolean otherIsInput,
-                                                                     CoreSolverTopology.AggregatedFoldedPort foldedPort) {
-            CoreModelRecipe.Stack otherStack = stackAt(otherNode, otherIsInput, otherPortIdx);
-            for (CoreModelNode.PortOrigin origin : foldedPort.internalOrigins()) {
-                CoreModelNode internalNode = graph.findNodeById(origin.internalNodeId());
-                if (internalNode == null) continue;
-                CoreModelRecipe.Stack internalStack = stackAt(internalNode, foldedPort.isInput(), origin.internalPortIndex());
-                if (otherStack != null && internalStack != null && otherStack.matchesOrAlternative(internalStack)) { return origin; }
-            }
-            return foldedPort.internalOrigins().get(0);
-        }
-
-        private static boolean tryConnectToEmbeddedPort(ClientGuiCard wireStartNode, int wireStartPortIdx, boolean wireStartIsInput,
-                                                        double canvasMouseX, double canvasMouseY, CoreModelGraph graph, ClientGuiScreen screen) {
-            var hit = ClientRenderBox.Panel.findHoveredEmbeddedPort(graph, canvasMouseX, canvasMouseY);
-            if (hit == null || hit.isInput() == wireStartIsInput) return false;
-            ClientGuiCard targetWidget = screen.findWidgetForNode(hit.subNode());
-            if (targetWidget == null) return false;
-            connectWire(wireStartNode, wireStartPortIdx, wireStartIsInput, targetWidget, hit.portIndex(), graph, screen);
-            return true;
-        }
-
-        /** Dropped inside a box: wires into it like a bundle; a shared machine box otherwise opens recipe search. */
-        private static boolean tryDropWireOnSharedFrame(ClientGuiCard wireStartNode, int wireStartPortIdx, boolean wireStartIsInput,
+        /** Dropped inside a box: wires into it like a bundle. */
+        private static boolean tryDropWireOnBox(ClientGuiCard wireStartNode, int wireStartPortIdx, boolean wireStartIsInput,
                                                         double canvasMouseX, double canvasMouseY, CoreModelGraph graph, ClientGuiScreen screen) {
             if (wireStartPortIdx < 0) return false;
 
@@ -497,13 +428,7 @@ public final class ClientGuiWires {
 
             CoreModelNode srcNode = wireStartNode.node;
             Set<ClientGui.PortRef> singlePortSet = Collections.singleton(new ClientGui.PortRef(srcNode.id, wireStartIsInput, wireStartPortIdx));
-            if (Bundle.handleBundleConnectToFrame(targetFrame, singlePortSet, screen)) { return true; }
-            if (targetFrame.isSharedMachineFrame) {
-                screen.dialogManager.openRecipeSearchForSharedFrameWithWireContext(targetFrame, srcNode, wireStartPortIdx, wireStartIsInput,
-                        stackAt(srcNode, wireStartIsInput, wireStartPortIdx), CalcBoard.Safety.isShiftDown());
-                return true;
-            }
-            return false;
+            return Bundle.handleBundleConnectToFrame(targetFrame, singlePortSet, screen);
         }
     }
 

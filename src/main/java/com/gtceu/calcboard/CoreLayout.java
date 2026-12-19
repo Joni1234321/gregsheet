@@ -6,7 +6,7 @@ import java.util.function.Function;
 /**
  * Arrange: lays a page out left to right along its wires.
  * <p>
- * Machines in a normal box are arranged inside it and the box is resized around them. Shared, folded and compound
+ * Machines in a normal box are arranged inside it and the box is resized around them. Compound
  * boxes move as one piece. A note follows the machine beside it. Separate production lines are stacked, and
  * unwired things go in rows at the bottom. Nothing may overlap afterwards, because box membership is worked out
  * from position.
@@ -118,7 +118,7 @@ public final class CoreLayout {
         @Override void shift(double dx, double dy) { note.setPos(note.posX + dx, note.posY + dy); }
     }
 
-    /** A box that moves with everything in it: shared, folded and compound boxes, and empty ones. */
+    /** A box that moves with everything in it: compound boxes, and empty ones. */
     private static final class RigidBox extends Item {
         final List<CoreModelBox> boxes = new ArrayList<>();
         final List<CoreModelNode> nodes = new ArrayList<>();
@@ -196,7 +196,7 @@ public final class CoreLayout {
         // ------------------------------------------------ who belongs where
 
         private static boolean isRigid(CoreModelBox box) {
-            return box.isSharedMachineFrame || box.isFolded() || box.isCompoundFrame || box.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL;
+            return box.isCompoundFrame;
         }
 
         /** The smallest box around a point, or null. */

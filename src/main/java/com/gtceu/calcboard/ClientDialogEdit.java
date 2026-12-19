@@ -69,35 +69,23 @@ public final class ClientDialogEdit {
         k.button(text("gui.gtcalcboard.cancel"), right - 82, y, 70, 18, cancel);
     }
 
-    /** Pop-up for a Box's title, colour and shared machine pool. */
+    /** Pop-up for a Box's title and colour. */
     public static class Box extends ClientDialog.Popup {
         private CoreModelBox targetFrame;
         private EditBox titleInput;
-        private EditBox capacityInput;
         private int selectedColor;
-        private boolean sharedMachineMode;
         private String initialTitle;
         private int initialColor;
-        private boolean initialSharedMode;
-        private double initialTargetCapacity;
 
-        public Box(ClientGuiScreen parent) { super(parent, 300, 158); }
+        public Box(ClientGuiScreen parent) { super(parent, 300, 132); }
 
         public void open(CoreModelBox frame) {
             targetFrame = frame;
             selectedColor = initialColor = frame.color;
-            setShared(initialSharedMode = frame.isSharedMachineFrame);
             initialTitle = frame.title != null ? frame.title : "";
-            initialTargetCapacity = frame.targetPoolCapacity;
             visible = true;
             titleInput = input(w - 32, 18, 64, initialTitle);
-            capacityInput = input(45, 16, 8, String.format(Locale.ROOT, "%.1f", initialTargetCapacity));
-            focus(titleInput, capacityInput);
-        }
-
-        private void setShared(boolean shared) {
-            sharedMachineMode = shared;
-            h = shared ? 186 : 158;
+            titleInput.setFocused(true);
         }
 
         @Override public boolean closesOnOutsideClick() { return true; }
@@ -107,23 +95,12 @@ public final class ClientDialogEdit {
             k.text(text("gui.gtcalcboard.frame_label_title"), x + 16, y + 31, Theme.MUTED);
             k.text(text("gui.gtcalcboard.frame_label_color"), x + 16, y + 68, Theme.MUTED);
             swatches(k, CoreModelBox.PALETTE, x + 16, y + 80, selectedColor, c -> selectedColor = c);
-            k.checkbox(text("gui.gtcalcboard.frame_label_shared_machine"), x + 12, y + 102, w - 28, 16, sharedMachineMode, () -> setShared(!sharedMachineMode));
-            if (sharedMachineMode) {
-                String label = text("gui.gtcalcboard.frame.target_capacity");
-                k.text(label, x + 16, y + 128, Theme.MUTED);
-                // The capacity box starts after its label, or at x + 120 when the label is short.
-                int inputX = Math.max(x + 22 + k.font.width(label), x + 120);
-                field(capacityInput, k, inputX, y + 125, 45);
-                int buttonX = inputX + 48;
-                k.button(text("gui.gtcalcboard.frame.btn_auto_ratio"), buttonX, y + 124, x + w - 16 - buttonX, 16, this::saveAndBalance);
-            }
             field(titleInput, k, x + 16, y + 42, w - 32);
             saveCancel(k, x + w, y + h - 26, this::commitSave, this::close);
         }
 
         @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (titleInput.mouseClicked(mouseX, mouseY, button)) focus(titleInput, capacityInput);
-            else if (sharedMachineMode && capacityInput.mouseClicked(mouseX, mouseY, button)) focus(capacityInput, titleInput);
+            if (titleInput.mouseClicked(mouseX, mouseY, button)) titleInput.setFocused(true);
             else return super.mouseClicked(mouseX, mouseY, button);
             return true;
         }
@@ -131,79 +108,25 @@ public final class ClientDialogEdit {
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
             else if (isEnter(keyCode)) commitSave();
-            else if (keyCode == GLFW.GLFW_KEY_TAB && sharedMachineMode) {
-                if (titleInput.isFocused()) focus(capacityInput, titleInput);
-                else focus(titleInput, capacityInput);
-            } else if (titleInput.isFocused()) titleInput.keyPressed(keyCode, scanCode, modifiers);
-            else if (capacityInput.isFocused()) capacityInput.keyPressed(keyCode, scanCode, modifiers);
+            else if (titleInput.isFocused()) titleInput.keyPressed(keyCode, scanCode, modifiers);
             return true;
         }
 
         @Override public boolean charTyped(char codePoint, int modifiers) {
             if (titleInput.isFocused()) titleInput.charTyped(codePoint, modifiers);
-            else if (capacityInput.isFocused()) capacityInput.charTyped(codePoint, modifiers);
             return true;
         }
 
         private void commitSave() {
             String newTitle = titleInput.getValue().trim();
             if (newTitle.isEmpty()) newTitle = initialTitle;
-            double newCapacity = parseTargetCapacity();
-            if (!initialTitle.equals(newTitle) || initialColor != selectedColor || initialSharedMode != sharedMachineMode
-                    || Math.abs(initialTargetCapacity - newCapacity) > 0.0001) {
-                CoreHistory.LayoutSnapshot layoutBefore = CoreHistory.LayoutSnapshot.capture(parent.getGraph(), targetFrame);
+            if (!initialTitle.equals(newTitle) || initialColor != selectedColor) {
                 targetFrame.setTitle(newTitle);
                 targetFrame.color = selectedColor;
-                targetFrame.setSharedMachineFrame(sharedMachineMode);
-                targetFrame.setTargetPoolCapacity(newCapacity);
-                CoreHistory.Command command = new CoreHistory.ModifyFrame(targetFrame.id,
-                        initialTitle, newTitle, initialColor, selectedColor,
-                        initialSharedMode, sharedMachineMode, initialTargetCapacity, newCapacity);
-                // Turning the shared machine layout on or off restacks the machines, so undo must restore their positions.
-                parent.recordCommand(initialSharedMode != sharedMachineMode ? new CoreHistory.RestoreLayoutOnUndo(command, layoutBefore) : command);
+                parent.recordCommand(new CoreHistory.ModifyFrame(targetFrame.id, initialTitle, newTitle, initialColor, selectedColor));
                 parent.markSummaryDirty();
             }
             close();
-        }
-
-        private double parseTargetCapacity() {
-            try { return Math.max(0.01, Double.parseDouble(capacityInput.getValue().trim())); } catch (NumberFormatException ignored) {
-                return initialTargetCapacity;
-            }
-        }
-
-        /** Saves, then sets the machine counts in the Box so the pool runs at the typed capacity. */
-        private void saveAndBalance() {
-            double targetCapacity = parseTargetCapacity();
-            commitSave();
-            CoreModelGraph graph = parent.getGraph();
-            if (graph == null) return;
-
-            Map<String, Double> oldCounts = new HashMap<>();
-            for (CoreModelNode n : graph.getNodes()) oldCounts.put(n.id, n.getMachineCount());
-
-            CoreSolverBalance.Mode mode = Screen.hasAltDown() ? CoreSolverBalance.Mode.FRACTIONAL
-                    : (Screen.hasShiftDown() ? CoreSolverBalance.Mode.HARMONIZED
-                    : (CoreStorage.getInstance().isAutoRatioFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL));
-
-            int changed = CoreSolverHarmonize.autoRatioFromSharedPool(graph, targetFrame, targetCapacity, mode);
-            if (changed <= 0) {
-                ClientGuiWidgets.Notice.show(line(Theme.PROBLEM, text("message.gtcalcboard.pool_auto_ratio_empty")));
-                return;
-            }
-
-            List<CoreHistory.Command> subCmds = new ArrayList<>();
-            for (CoreModelNode n : graph.getNodes()) {
-                double oldC = oldCounts.getOrDefault(n.id, 1.0);
-                double newC = n.getMachineCount();
-                if (Math.abs(oldC - newC) > 0.0001) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, newC));
-            }
-            if (!subCmds.isEmpty()) { parent.recordCommand(new CoreHistory.Compound(subCmds, "Pool Auto Ratio: " + targetFrame.title)); }
-
-            String capStr = String.format(Locale.ROOT, "%.1f", targetCapacity);
-            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("message.gtcalcboard.pool_auto_ratio_success", changed, targetFrame.title, capStr)));
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
-            parent.rebuildWidgets();
         }
     }
 

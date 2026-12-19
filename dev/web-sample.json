@@ -20,8 +20,6 @@
       "width": 120,
       "height": 74,
       "isFlipped": false,
-      "isEmbedded": false,
-      "isFoldedInFrame": false,
       "metrics": {
         "eut": -2,
         "durationSec": 20,
@@ -74,8 +72,6 @@
       "width": 120,
       "height": 74,
       "isFlipped": false,
-      "isEmbedded": false,
-      "isFoldedInFrame": false,
       "metrics": {
         "eut": -16,
         "durationSec": 20,
@@ -137,8 +133,6 @@
       "width": 120,
       "height": 74,
       "isFlipped": false,
-      "isEmbedded": false,
-      "isFoldedInFrame": false,
       "metrics": {
         "eut": -48,
         "durationSec": 25,
@@ -191,8 +185,6 @@
       "width": 120,
       "height": 74,
       "isFlipped": false,
-      "isEmbedded": false,
-      "isFoldedInFrame": false,
       "metrics": {
         "eut": 0,
         "durationSec": 1,

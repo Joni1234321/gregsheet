@@ -230,7 +230,7 @@ public final class ClientWeb {
                 : "true".equals(params.get("live")) ? bm.pageManager.getActivePage() : null;
         String json;
         try {
-            // Drawing a board moves cards in shared machine panels, so it must not race the game.
+            // Reading a board works out its totals, so it must not race the game.
             json = found != null ? GameThread.call(() -> ClientWebJson.serialize(found)) : SyncBus.getCurrentSnapshotJson();
         } catch (Exception e) {
             sendError(exchange, 503, "The game is busy. Try again.");
@@ -543,7 +543,7 @@ public final class ClientWeb {
             if (graph.getNodes().isEmpty()) throw new EditException("Nothing to arrange.");
             CoreStorage storage = CoreStorage.getInstance();
             int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
-            return CoreLayout.arrange(graph, node -> ClientWebJson.cardSize(node, graph), grid);
+            return CoreLayout.arrange(graph, node -> ClientWebJson.cardSize(node), grid);
         }
 
         /**

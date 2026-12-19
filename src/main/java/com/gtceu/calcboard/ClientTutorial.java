@@ -427,7 +427,7 @@ public class ClientTutorial {
 
     public void onModuleExpanded() { complete(Step.STEP_9_COMPOUND_MODULE); }
 
-    public void onSharedMachineFramed() { completeChapter("ch3_packaging", 0); }
+    public void onShared() { completeChapter("ch3_packaging", 0); }
 
     public void onBOMOpened() { completeChapter("ch3_packaging", 3); }
 

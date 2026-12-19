@@ -35,7 +35,6 @@ public class CoreModelGraph {
         portStatsCache.clear();
         markSummaryDirty();
         nodes.forEach(n -> n.role.markDirty());
-        frames.forEach(CoreModelBox::invalidateFoldedPortCache);
     }
 
     public void markSummaryDirty() { this.cachedSummary = null; }
@@ -131,26 +130,71 @@ public class CoreModelGraph {
         return null;
     }
 
-    private CoreModelBox frameHolding(String nodeId, Predicate<CoreModelBox> kind) {
-        for (CoreModelBox frame : frames) { if (kind.test(frame) && frame.containsNode(nodeId)) return frame; }
-        return null;
+    // ---------------------------------------------------------------- shared machines
+
+    /** The recipes taking turns in this node's machine, itself included, in board order; just itself when it is not shared. */
+    public List<CoreModelNode> sharedGroup(CoreModelNode node) {
+        String group = node.properties.get(CoreModelProps.SHARED_GROUP);
+        if (group.isEmpty() || node.isJunction()) return List.of(node);
+        List<CoreModelNode> result = new ArrayList<>();
+        for (CoreModelNode n : nodes) {
+            if (!n.isJunction() && group.equals(n.properties.get(CoreModelProps.SHARED_GROUP))) result.add(n);
+        }
+        return result;
     }
 
-    public CoreModelBox getFoldedFrameForNode(String nodeId) { return frameHolding(nodeId, CoreModelBox::isFolded); }
-
-    public boolean isNodeInFoldedFrame(String nodeId) { return getFoldedFrameForNode(nodeId) != null; }
-
-    public CoreModelBox getEmbeddedFrameForNode(String nodeId) {
-        return frameHolding(nodeId, f -> f.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL);
+    /** Whether the node takes turns in one machine with at least one other recipe on this page. */
+    public boolean isShared(CoreModelNode node) {
+        return sharedGroup(node).size() > 1;
     }
 
-    public boolean isNodeInEmbeddedPanel(String nodeId) { return getEmbeddedFrameForNode(nodeId) != null; }
+    /** Every group of two or more recipes sharing a machine, by group id. */
+    public Map<String, List<CoreModelNode>> sharedGroups() {
+        return sharedGroups(nodes);
+    }
 
-    public boolean isNodeInFoldedOrEmbeddedFrame(String nodeId) { return isNodeInFoldedFrame(nodeId) || isNodeInEmbeddedPanel(nodeId); }
+    public static Map<String, List<CoreModelNode>> sharedGroups(Collection<CoreModelNode> from) {
+        Map<String, List<CoreModelNode>> groups = new LinkedHashMap<>();
+        for (CoreModelNode n : from) {
+            String group = n.properties.get(CoreModelProps.SHARED_GROUP);
+            if (!group.isEmpty() && !n.isJunction()) groups.computeIfAbsent(group, k -> new ArrayList<>()).add(n);
+        }
+        groups.values().removeIf(g -> g.size() < 2);
+        return groups;
+    }
 
-    public boolean isNodeInSharedMachineFrame(CoreModelNode node) {
-        CoreModelBox frame = findFrameEnclosingNode(node);
-        return frame != null && frame.isSharedMachineFrame;
+    /** How busy the one shared machine is: the machine counts of the working recipes added up. */
+    public double sharedBusy(List<CoreModelNode> group) {
+        double total = 0.0;
+        for (CoreModelNode n : group) {
+            if (n.role.isOperational(this)) total += n.getMachineCount();
+        }
+        return total;
+    }
+
+    /** Whole machines needed for that much work. */
+    public static int machinesToBuild(double busy) {
+        return Math.max(1, (int) Math.ceil(busy - 0.00001));
+    }
+
+    /** Gives the other recipes in the source's group its machine, tier and machine settings (recipe values such as the circuit stay). */
+    public void syncSharedHardware(CoreModelNode source) {
+        for (CoreModelNode target : sharedGroup(source)) {
+            if (target == source) continue;
+            if (source.getMachineIcon() != null) target.setMachineIcon(source.getMachineIcon());
+            target.setMultiblock(source.isMultiblock());
+            target.getAddons().clear();
+            for (CoreCatalogAddon addon : source.getAddons()) target.getAddons().add(addon.copy());
+            target.setTargetTier(source.getTargetTier());
+            target.setSteamMode(source.getSteamMode());
+            target.setOverclockMode(source.getOverclockMode());
+            target.setParallel(source.getParallel());
+            target.setRotorName(source.getRotorName());
+            target.setRotorEfficiency(source.getRotorEfficiency());
+            target.setRotorPower(source.getRotorPower());
+            target.setBoilerThrottle(source.getBoilerThrottle());
+            target.markOverclockDirty();
+        }
     }
 
     public void addNode(CoreModelNode node) {
@@ -488,9 +532,29 @@ public class CoreModelGraph {
         readList(tag, "nodes", t -> graph.addNode(CoreModelNode.deserializeNBT(t)));
         readList(tag, "connections", t -> graph.connections.add(ConnectionEdge.deserializeNBT(t)));
         graph.connections.removeIf(e -> !graph.nodeMap.containsKey(e.fromNodeId()) || !graph.nodeMap.containsKey(e.toNodeId()));
-        readList(tag, "frames", t -> graph.frames.add(CoreModelBox.deserializeNBT(t)));
+        readList(tag, "frames", t -> graph.readBox(CoreModelBox.deserializeNBT(t)));
         readList(tag, "stickyNotes", t -> graph.stickyNotes.add(CoreModelBox.Note.deserializeNBT(t)));
         return graph;
+    }
+
+    /** An old shared machine box becomes a shared group of its recipes, with normal cards and no box. */
+    private void readBox(CoreModelBox box) {
+        if (!box.legacySharedMachine) {
+            frames.add(box);
+            return;
+        }
+        List<CoreModelNode> members = new ArrayList<>();
+        for (String id : box.containedNodeIds) {
+            CoreModelNode n = findNodeById(id);
+            if (n != null) members.add(n);
+        }
+        if (members.isEmpty()) members = box.getEnclosedNodes(nodes);
+        for (CoreModelNode n : members) {
+            if (n.isJunction()) continue;
+            n.properties.set(CoreModelProps.SHARED_GROUP, box.id);
+            n.setCardWidth(CoreModelNode.DEFAULT_CARD_WIDTH);
+            n.setCardHeight(0);
+        }
     }
 
     public CoreModelGraph copy() { return copy(Collections.newSetFromMap(new IdentityHashMap<>()), 0); }

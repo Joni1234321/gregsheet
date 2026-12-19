@@ -195,7 +195,7 @@ public final class ClientGuiHotkeys {
             }
             case GLFW.GLFW_KEY_S -> {
                 if (!shift) return false;
-                screen.actionHandler.createSharedMachineFrameFromSelection();
+                screen.actionHandler.shareSelection();
             }
             case GLFW.GLFW_KEY_F3 -> {
                 CoreStorage.getInstance().toggleDebugInfo();

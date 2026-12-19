@@ -17,12 +17,6 @@ public final class CoreModelTypes {
     }
 
     /** How a shared machine pool frame is drawn. */
-    public enum PoolView {
-        EXPANDED_FRAME,
-        EMBEDDED_PANEL,
-        FOLDED_CARD
-    }
-
     /** The board's own GUI scale, apart from the game's. */
     public enum GuiScale {
         AUTO(0, "gui.gtcalcboard.scale.auto"),

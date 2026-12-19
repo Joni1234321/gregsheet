@@ -276,6 +276,8 @@ public final class CoreStorageNodes {
             // Pasted compound machines get a new group, keeping their master layer.
             Map<String, String> compoundGroupRemap = new HashMap<>();
             Map<String, String> compoundMasterRemap = new HashMap<>();
+            // Pasted shared machines share a new machine of their own.
+            Map<String, String> sharedGroupRemap = new HashMap<>();
 
             for (int i = 0; i < nodeList.size(); i++) {
                 CoreModelNode origNode = CoreModelNode.deserializeNBT(nodeList.getCompound(i));
@@ -286,6 +288,10 @@ public final class CoreStorageNodes {
                 if (origNode.isCompoundNode()) {
                     String newGroupId = compoundGroupRemap.computeIfAbsent(origNode.getCompoundGroupId(), k -> UUID.randomUUID().toString());
                     if (origNode.isCompoundMaster()) compoundMasterRemap.put(newGroupId, newId);
+                }
+                String shared = origNode.properties.get(CoreModelProps.SHARED_GROUP);
+                if (!shared.isEmpty()) {
+                    newNode.properties.set(CoreModelProps.SHARED_GROUP, sharedGroupRemap.computeIfAbsent(shared, k -> UUID.randomUUID().toString()));
                 }
                 idMap.put(origNode.id, newNode);
                 newNodes.add(newNode);
@@ -315,10 +321,6 @@ public final class CoreStorageNodes {
                 if (orig.isCompoundFrame) {
                     newFrame.isCompoundFrame = true;
                     newFrame.setCompoundGroupId(compoundGroupRemap.getOrDefault(orig.compoundGroupId, orig.compoundGroupId));
-                }
-                if (orig.isSharedMachineFrame) {
-                    newFrame.setSharedMachineFrame(true);
-                    newFrame.setTargetPoolCapacity(orig.targetPoolCapacity);
                 }
                 for (String oldNid : orig.containedNodeIds) {
                     CoreModelNode mapped = idMap.get(oldNid);

@@ -18,23 +18,19 @@ public class CoreCatalogParts {
 
     public static Summary calculateBOM(CoreModelGraph graph, boolean dualLowerTierEnergyHatches, HatchTierMode hatchTierMode) {
         List<CoreModelNode> nodes = new ArrayList<>();
-        List<CoreModelBox> frames = new ArrayList<>();
-        flatten(graph.getNodes(), graph.getFrames(), 1.0, nodes, frames, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
+        flatten(graph.getNodes(), 1.0, "", nodes, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
         if (nodes.isEmpty()) return EMPTY;
 
-        // A shared machine Box counts its machines once: the first of each kind carries the total, the rest are skipped.
+        // Recipes sharing a machine count it once: the first carries the total, the rest are skipped.
         Map<String, Integer> sharedMasterCounts = new HashMap<>();
         Set<String> sharedSkipped = new HashSet<>();
-        for (CoreModelBox frame : frames) {
-            if (!frame.isSharedMachineFrame) continue;
-            Map<String, List<CoreModelNode>> groups = new LinkedHashMap<>();
-            for (CoreModelNode n : frame.getEnclosedNodes(nodes)) { groups.computeIfAbsent(signature(n), k -> new ArrayList<>()).add(n); }
-            for (List<CoreModelNode> group : groups.values()) {
-                double totalDuty = 0.0;
-                for (CoreModelNode n : group) { if (n.role.isOperational(null)) totalDuty += n.getMachineCount(); }
-                sharedMasterCounts.put(group.get(0).id, Math.max(1, (int) Math.ceil(totalDuty - 0.00001)));
-                for (int i = 1; i < group.size(); i++) sharedSkipped.add(group.get(i).id);
+        for (List<CoreModelNode> group : CoreModelGraph.sharedGroups(nodes).values()) {
+            double totalDuty = 0.0;
+            for (CoreModelNode n : group) {
+                if (n.role.isOperational(null)) totalDuty += n.getMachineCount();
             }
+            sharedMasterCounts.put(group.get(0).id, CoreModelGraph.machinesToBuild(totalDuty));
+            for (int i = 1; i < group.size(); i++) sharedSkipped.add(group.get(i).id);
         }
 
         Map<ResourceLocation, ItemTotal> itemMap = new LinkedHashMap<>();
@@ -76,27 +72,26 @@ public class CoreCatalogParts {
         return id == null && !node.getAvailableWorkstations().isEmpty() ? node.getAvailableWorkstations().get(0) : id;
     }
 
-    private static String signature(CoreModelNode n) {
-        ResourceLocation icon = firstMachineId(n);
-        return (icon != null ? icon.toString() : "unknown") + "@" + (n.getTargetTier() != null ? n.getTargetTier().name() : "default");
-    }
-
-    /** Machines inside modules count times the module's machine count. */
-    private static void flatten(List<CoreModelNode> sourceNodes, List<CoreModelBox> sourceFrames, double multiplier,
-                                List<CoreModelNode> flatNodes, List<CoreModelBox> flatFrames, int depth, Set<CoreModelGraph> visitedGraphs) {
+    /** Machines inside modules count times the module's machine count; each module keeps its shared machines to itself. */
+    private static void flatten(List<CoreModelNode> sourceNodes, double multiplier, String scope,
+                                List<CoreModelNode> flatNodes, int depth, Set<CoreModelGraph> visitedGraphs) {
         if (depth > MAX_MODULE_DEPTH) return;
-        flatFrames.addAll(sourceFrames);
         for (CoreModelNode node : sourceNodes) {
             if (node.isJunction()) continue;
             if (node.isModule()) {
                 CoreModelGraph subGraph = node.getSubGraph();
                 if (subGraph != null && visitedGraphs.add(subGraph)) {
-                    flatten(subGraph.getNodes(), subGraph.getFrames(), multiplier * Math.max(1.0, node.getMachineCount()),
-                            flatNodes, flatFrames, depth + 1, visitedGraphs);
+                    flatten(subGraph.getNodes(), multiplier * Math.max(1.0, node.getMachineCount()), scope + node.id + "/",
+                            flatNodes, depth + 1, visitedGraphs);
                 }
-            } else if (Math.abs(multiplier - 1.0) > 0.0001) {
+                continue;
+            }
+            String shared = node.properties.get(CoreModelProps.SHARED_GROUP);
+            boolean renameShared = !scope.isEmpty() && !shared.isEmpty();
+            if (Math.abs(multiplier - 1.0) > 0.0001 || renameShared) {
                 CoreModelNode scaled = node.copy();
                 scaled.setMachineCount(node.getMachineCount() * multiplier);
+                if (renameShared) scaled.properties.set(CoreModelProps.SHARED_GROUP, scope + shared);
                 flatNodes.add(scaled);
             } else { flatNodes.add(node); }
         }

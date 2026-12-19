@@ -632,23 +632,18 @@ public final class ClientGui {
             try {
                 RenderSystem.assertOnRenderThread();
                 var graph = screen.getGraph();
-                List<ClientGuiCard> nodes = graph.getNodes().stream()
-                        .filter(n -> !graph.isNodeInFoldedOrEmbeddedFrame(n.id)).map(n -> new ClientGuiCard(n, screen)).toList();
+                List<ClientGuiCard> nodes = graph.getNodes().stream().map(n -> new ClientGuiCard(n, screen)).toList();
                 var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.node.id, n -> n));
                 ImageBounds bounds = new ImageBounds();
                 for (ClientGuiCard node : nodes) { bounds.include(node.node.posX, node.node.posY, node.node.getCardWidth(), node.getHeight()); }
                 for (var frame : graph.getFrames()) {
-                    double height = frame.height;
-                    if (frame.isSharedMachineFrame && frame.isFolded()) {
-                        height = 70 + Math.max(1, CoreSolverTopology.aggregateFoldedPorts(graph, frame).maxPortCount()) * 18;
-                    }
-                    bounds.include(frame.posX, frame.posY, frame.width, height);
+                    bounds.include(frame.posX, frame.posY, frame.width, frame.height);
                 }
                 for (var note : graph.getStickyNotes()) { bounds.include(note.posX, note.posY, note.width, note.height); }
                 float[] path = new float[ClientRender.Connections.PATH_SIZE];
                 for (var edge : graph.getConnections()) {
                     var p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, n -> widgets.get(n.id), edge);
-                    if (p == null || p.isInternalCull()) continue;
+                    if (p == null) continue;
                     int points = ClientRender.Connections.path(p.x1(), p.y1(), p.x2(), p.y2(), p.fromDirX(), p.toDirX(), path);
                     for (int i = 0; i < points; i++) bounds.include(path[2 * i], path[2 * i + 1], 0, 0);
                 }
@@ -979,7 +974,7 @@ public final class ClientGui {
             clear();
             CoreModelGraph graph = screen.getGraph();
             if (graph != null) {
-                for (CoreModelNode n : graph.getNodes()) { if (!graph.isNodeInFoldedOrEmbeddedFrame(n.id)) selectedNodeIds.add(n.id); }
+                for (CoreModelNode n : graph.getNodes()) selectedNodeIds.add(n.id);
                 graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.id));
                 graph.getFrames().forEach(frame -> selectedFrameIds.add(frame.id));
             }

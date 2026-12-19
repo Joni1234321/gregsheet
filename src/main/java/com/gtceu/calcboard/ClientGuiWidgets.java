@@ -528,7 +528,7 @@ public final class ClientGuiWidgets {
                     action("auto_connect", Kit.Style.NORMAL, screen::performAutoConnectForSelection, () -> screen.getEffectiveSelectedNodeIds().size() >= 2),
                     action("frame", Kit.Style.NORMAL, () -> screen.actionHandler.createFrameFromSelection(), () -> true),
                     action("module", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performGroupIntoModule(), () -> true),
-                    action("shared_frame", Kit.Style.NORMAL, () -> screen.actionHandler.createSharedMachineFrameFromSelection(), () -> true),
+                    action("shared_frame", Kit.Style.NORMAL, () -> screen.actionHandler.shareSelection(), () -> true),
                     action("auto_ratio", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performAutoRatio(), () -> true),
                     action("delete", Kit.Style.DANGER, screen::deleteSelection, () -> true));
         }

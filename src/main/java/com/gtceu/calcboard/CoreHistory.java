@@ -252,48 +252,6 @@ public class CoreHistory {
         }
     }
 
-    private static void putIntoSharedFrame(CoreModelGraph graph, String frameId, CoreModelNode node, double count, List<ConnectionEdge> edges) {
-        addMissing(graph, node);
-        CoreModelBox frame = graph.findFrameById(frameId);
-        if (frame != null) {
-            frame.addRecipeInline(node, graph);
-            node.setMachineCount(count);
-        }
-        edges.forEach(graph::addConnection);
-        if (frame != null && frame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL) frame.relayoutEmbeddedCards(graph);
-    }
-
-    private static void takeOutOfSharedFrame(CoreModelGraph graph, String frameId, CoreModelNode node) {
-        CoreModelBox frame = graph.findFrameById(frameId);
-        if (frame != null) frame.removeRecipe(node.id, graph);
-        else graph.removeNode(node);
-    }
-
-    public record AddRecipeToSharedFrame(String frameId, CoreModelNode node, double assignedMachineCount, String description)
-            implements CoreHistory.Command {
-        @Override public void undo(CoreModelGraph graph) { takeOutOfSharedFrame(graph, frameId, node); }
-
-        @Override public void redo(CoreModelGraph graph) { putIntoSharedFrame(graph, frameId, node, assignedMachineCount, List.of()); }
-
-        @Override public String getDescription() { return description; }
-    }
-
-    public record RemoveRecipeFromSharedFrame(String frameId, CoreModelNode node, List<ConnectionEdge> edges, String description,
-                                              double savedMachineCount) implements CoreHistory.Command {
-        public RemoveRecipeFromSharedFrame(String frameId, CoreModelNode node, List<ConnectionEdge> edges, String description) {
-            this(frameId, node, new ArrayList<>(edges), description, node.getMachineCount());
-        }
-
-        @Override public void undo(CoreModelGraph graph) { putIntoSharedFrame(graph, frameId, node, savedMachineCount, edges); }
-
-        @Override public void redo(CoreModelGraph graph) {
-            edges.forEach(graph::removeConnection);
-            takeOutOfSharedFrame(graph, frameId, node);
-        }
-
-        @Override public String getDescription() { return description; }
-    }
-
     public record ChangeTiers(List<NodeTierSnapshot> previousSnapshots, List<NodeTierSnapshot> newSnapshots, CoreModelTypes.Voltage targetTier)
             implements TwoWay {
 
@@ -459,19 +417,6 @@ public class CoreHistory {
         @Override public String getDescription() { return "Group " + innerNodes.size() + " components into Module"; }
     }
 
-    /** Flips a box and everything in it left to right. */
-    public record FlipFrame(String frameId, boolean previousFlipped, boolean newFlipped) implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            CoreModelBox frame = graph.findFrameById(frameId);
-            if (frame == null) return;
-            boolean flipped = redo ? newFlipped : previousFlipped;
-            frame.isFlipped = flipped;
-            for (CoreModelNode sub : frame.getEnclosedNodes(graph)) sub.isFlipped = flipped;
-        }
-
-        @Override public String getDescription() { return "Flip Frame " + (newFlipped ? "RTL" : "LTR"); }
-    }
-
     public record FlipNodes(Map<String, Boolean> previousStates, Map<String, Boolean> newStates) implements TwoWay {
         public FlipNodes {
             previousStates = new HashMap<>(previousStates);
@@ -492,81 +437,63 @@ public class CoreHistory {
         @Override public String getDescription() { return "Flip " + newStates.size() + " nodes horizontally"; }
     }
 
-    /**
-     * Remembers where a frame and its machines sat on the canvas.
-     * <p>
-     * A shared machine panel restacks its machines every time it is drawn, which is never recorded in the undo history.
-     * Capturing the layout before the panel exists is the only way to put the machines back.
-     */
-    public static final class LayoutSnapshot {
-
-        private record NodeBox(double x, double y, int width, int height) {}
-
-        private final String frameId;
-        private final CoreModelTypes.PoolView viewMode;
-        private final double frameX, frameY, frameWidth, frameHeight, savedUnfoldedWidth, savedUnfoldedHeight;
-        private final Map<String, NodeBox> nodeBoxes = new LinkedHashMap<>();
-
-        private LayoutSnapshot(CoreModelBox frame) {
-            frameId = frame.id;
-            viewMode = frame.poolViewMode;
-            frameX = frame.posX;
-            frameY = frame.posY;
-            frameWidth = frame.width;
-            frameHeight = frame.height;
-            savedUnfoldedWidth = frame.savedUnfoldedWidth;
-            savedUnfoldedHeight = frame.savedUnfoldedHeight;
-        }
-
-        /** The frame plus every machine it owns, either by membership or by sitting inside its bounds. */
-        public static LayoutSnapshot capture(CoreModelGraph graph, CoreModelBox frame) {
-            LayoutSnapshot snapshot = new LayoutSnapshot(frame);
-            for (String nodeId : frame.containedNodeIds) snapshot.remember(graph.findNodeById(nodeId));
-            for (CoreModelNode node : frame.getEnclosedNodes(graph.getNodes())) snapshot.remember(node);
-            return snapshot;
-        }
-
-        private void remember(CoreModelNode node) {
-            if (node != null) nodeBoxes.put(node.id, new NodeBox(node.posX, node.posY, node.getCardWidth(), node.getCardHeight()));
-        }
-
-        public void restore(CoreModelGraph graph) {
-            nodeBoxes.forEach((id, box) -> {
-                CoreModelNode node = graph.findNodeById(id);
-                if (node == null) return;
-                node.posX = box.x();
-                node.posY = box.y();
-                node.setCardWidth(box.width());
-                node.setCardHeight(box.height());
-            });
-            CoreModelBox frame = graph.findFrameById(frameId);
-            if (frame == null) return;
-            frame.setViewMode(viewMode);
-            frame.setPos(frameX, frameY);
-            frame.setWidth(frameWidth);
-            frame.setHeight(frameHeight);
-            frame.savedUnfoldedWidth = savedUnfoldedWidth;
-            frame.savedUnfoldedHeight = savedUnfoldedHeight;
-        }
-    }
-
-    /** Title, colour, shared machine mode and pool size of a box. */
-    public record ModifyFrame(String frameId, String oldTitle, String newTitle, int oldColor, int newColor, boolean oldShared, boolean newShared,
-                              double oldTargetCapacity, double newTargetCapacity) implements TwoWay {
-        public ModifyFrame(String frameId, String oldTitle, String newTitle, int oldColor, int newColor, boolean oldShared, boolean newShared) {
-            this(frameId, oldTitle, newTitle, oldColor, newColor, oldShared, newShared, 1.0, 1.0);
-        }
-
+    /** Title and colour of a box. */
+    public record ModifyFrame(String frameId, String oldTitle, String newTitle, int oldColor, int newColor) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelBox frame = graph.findFrameById(frameId);
             if (frame == null) return;
             frame.setTitle(redo ? newTitle : oldTitle);
             frame.color = redo ? newColor : oldColor;
-            frame.setSharedMachineFrame(redo ? newShared : oldShared);
-            frame.setTargetPoolCapacity(redo ? newTargetCapacity : oldTargetCapacity);
         }
 
         @Override public String getDescription() { return "Modify Frame Properties"; }
+    }
+
+    /** Shares or unshares machines: their group, and the machine settings that sharing copies between them. */
+    public record SetSharedGroup(Map<String, SharedState> before, Map<String, SharedState> after, String description) implements TwoWay {
+
+        public record SharedState(String group, ResourceLocation icon, boolean multiblock, List<CoreCatalogAddon> addons,
+                                  CoreModelTypes.Voltage tier, CoreModelTypes.SteamMode steam, CoreModelTypes.Overclock overclock, int parallel,
+                                  String rotorName, int rotorEfficiency, int rotorPower, int boilerThrottle) {
+            static SharedState of(CoreModelNode n) {
+                return new SharedState(n.properties.get(CoreModelProps.SHARED_GROUP), n.getMachineIcon(), n.isMultiblock(),
+                        copyEach(n.getAddons(), CoreCatalogAddon::copy), n.getTargetTier(), n.getSteamMode(), n.getOverclockMode(),
+                        n.getParallel(), n.getRotorName(), n.getRotorEfficiency(), n.getRotorPower(), n.getBoilerThrottle());
+            }
+
+            void restore(CoreModelNode n) {
+                n.properties.set(CoreModelProps.SHARED_GROUP, group);
+                n.setMachineIcon(icon);
+                n.setMultiblock(multiblock);
+                n.getAddons().clear();
+                for (CoreCatalogAddon addon : addons) n.getAddons().add(addon.copy());
+                n.setTargetTier(tier);
+                n.setSteamMode(steam);
+                n.setOverclockMode(overclock);
+                n.setParallel(parallel);
+                n.setRotorName(rotorName);
+                n.setRotorEfficiency(rotorEfficiency);
+                n.setRotorPower(rotorPower);
+                n.setBoilerThrottle(boilerThrottle);
+                n.markOverclockDirty();
+            }
+        }
+
+        public static Map<String, SharedState> capture(Collection<CoreModelNode> nodes) {
+            Map<String, SharedState> map = new LinkedHashMap<>();
+            for (CoreModelNode n : nodes) map.put(n.id, SharedState.of(n));
+            return map;
+        }
+
+        @Override public void apply(CoreModelGraph graph, boolean redo) {
+            (redo ? after : before).forEach((id, state) -> {
+                CoreModelNode node = graph.findNodeById(id);
+                if (node != null) state.restore(node);
+            });
+            graph.invalidatePortStatsCache();
+        }
+
+        @Override public String getDescription() { return description; }
     }
 
     public record ModifyNote(String noteId, String oldTitle, String newTitle, String oldContent, String newContent, int oldColor, int newColor)
@@ -690,18 +617,6 @@ public class CoreHistory {
         @Override public String getDescription() { return description; }
     }
 
-    /** Wraps a command that makes a frame rearrange its machines, so undoing it also puts every machine back where it was. */
-    public record RestoreLayoutOnUndo(CoreHistory.Command delegate, LayoutSnapshot layoutBefore) implements CoreHistory.Command {
-        @Override public void undo(CoreModelGraph graph) {
-            delegate.undo(graph);
-            layoutBefore.restore(graph);
-        }
-
-        @Override public void redo(CoreModelGraph graph) { delegate.redo(graph); }
-
-        @Override public String getDescription() { return delegate.getDescription(); }
-    }
-
     /** Picks an alternative ingredient on a slot. */
     public record SelectAlternative(String nodeId, int slotIndex, boolean isInput, ResourceLocation oldAlternativeId, ResourceLocation newAlternativeId)
             implements TwoWay {
@@ -713,15 +628,6 @@ public class CoreHistory {
         }
 
         @Override public String getDescription() { return "Select alternative ingredient"; }
-    }
-
-    public record SetFrameViewMode(String frameId, CoreModelTypes.PoolView previousMode, CoreModelTypes.PoolView newMode) implements TwoWay {
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            CoreModelBox frame = graph.findFrameById(frameId);
-            if (frame != null) frame.setViewMode(redo ? newMode : previousMode, graph);
-        }
-
-        @Override public String getDescription() { return "Change Pool View Mode to " + newMode; }
     }
 
     /** Switches a node's machine and the settings that come with it. */

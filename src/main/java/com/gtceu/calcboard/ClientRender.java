@@ -123,7 +123,6 @@ public final class ClientRender {
             for (int i = 0; i < nodeWidgets.size(); i++) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 String id = widget.node.id;
-                if (graph != null && (graph.isNodeInFoldedFrame(id) || graph.isNodeInEmbeddedPanel(id))) { continue; }
                 if (screen.selectionModel.isSelected(id)) {
                     deferredSelected.add(widget);
                 } else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) {
@@ -699,8 +698,7 @@ public final class ClientRender {
 
         public record ResolvedWireEndpoints(
                 float x1, float y1, float x2, float y2,
-                float fromDirX, float toDirX,
-                boolean isInternalCull
+                float fromDirX, float toDirX
         ) {}
 
         private record PortAnchor(float x, float y, float dirX) {}
@@ -708,24 +706,6 @@ public final class ClientRender {
         private static PortAnchor resolvePortAnchor(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets,
                                                     CoreModelNode node, int portIndex, boolean isInput) {
             if (node == null) { return new PortAnchor(0, 0, isInput ? -1.0f : 1.0f); }
-
-            CoreModelBox folded = graph.getFoldedFrameForNode(node.id);
-            if (folded != null) {
-                CoreSolverTopology.FoldedPortSummary summary = CoreSolverTopology.aggregateFoldedPorts(graph, folded);
-                int idx = Math.max(0, isInput
-                        ? summary.findInputIndexForOrigin(node.id, portIndex)
-                        : summary.findOutputIndexForOrigin(node.id, portIndex));
-                boolean left = isInput != folded.isFlipped;
-                float x = (float) (left ? folded.posX + 5.0 : folded.posX + folded.width - 5.0);
-                float y = (float) (folded.posY + 64.0 + idx * 18.0 + 8.0);
-                return new PortAnchor(x, y, left ? -1.0f : 1.0f);
-            }
-
-            CoreModelBox emb = graph.getEmbeddedFrameForNode(node.id);
-            if (emb != null) {
-                double[] pt = ClientRenderBox.Panel.getEmbeddedPortAnchor(emb, node, portIndex, isInput);
-                return new PortAnchor((float) pt[0], (float) pt[1], isInput == emb.isFlipped ? 1.0f : -1.0f);
-            }
 
             // Inputs point left and outputs right, mirrored when the card is flipped.
             float dir = isInput == node.isFlipped ? 1.0f : -1.0f;
@@ -746,14 +726,9 @@ public final class ClientRender {
             CoreModelNode toNode = graph.findNodeById(edge.toNodeId());
             if (fromNode == null || toNode == null) return null;
 
-            CoreModelBox fromFolded = graph.getFoldedFrameForNode(fromNode.id);
-            if (fromFolded != null && fromFolded.equals(graph.getFoldedFrameForNode(toNode.id))) {
-                return new ResolvedWireEndpoints(0, 0, 0, 0, 0, 0, true);
-            }
-
             PortAnchor from = resolvePortAnchor(graph, widgets, fromNode, edge.outputIndex(), false);
             PortAnchor to = resolvePortAnchor(graph, widgets, toNode, edge.inputIndex(), true);
-            return new ResolvedWireEndpoints(from.x(), from.y(), to.x(), to.y(), from.dirX(), to.dirX(), false);
+            return new ResolvedWireEndpoints(from.x(), from.y(), to.x(), to.y(), from.dirX(), to.dirX());
         }
 
         private void updateSpatialIndex(ClientGuiScreen screen, CoreModelGraph graph) {
@@ -761,7 +736,7 @@ public final class ClientRender {
             wireSpatialIndex.clear();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, screen::findWidgetForNode, edge);
-                if (pts == null || pts.isInternalCull()) continue;
+                if (pts == null) continue;
                 wireSpatialIndex.insert(edge, pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX());
             }
             spatialDirty = false;
@@ -788,7 +763,7 @@ public final class ClientRender {
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 boolean showPriority = edge.priority() > 0 && wiresPerOutput.get(edge.fromNodeId() + "#" + edge.outputIndex()) > 1;
                 ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, widgets, edge);
-                if (pts == null || pts.isInternalCull()) continue;
+                if (pts == null) continue;
 
                 float x1 = pts.x1();
                 float y1 = pts.y1();

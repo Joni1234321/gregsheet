@@ -33,11 +33,6 @@ public final class ClientWebJson {
 
         JsonArray nodes = new JsonArray(), connections = new JsonArray(), frames = new JsonArray(), notes = new JsonArray();
         if (graph != null) {
-            for (CoreModelBox frame : graph.getFrames()) {
-                if (frame != null && frame.isSharedMachineFrame && frame.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL) {
-                    frame.relayoutEmbeddedCards(graph);
-                }
-            }
             Set<String> wired = new HashSet<>();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 wired.add(edge.fromNodeId() + "|out|" + edge.outputIndex());
@@ -45,7 +40,7 @@ public final class ClientWebJson {
             }
             for (CoreModelNode node : graph.getNodes()) nodes.add(node(node, graph, wired));
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) connections.add(connection(edge, graph));
-            for (CoreModelBox frame : graph.getFrames()) frames.add(frame(frame, graph));
+            for (CoreModelBox frame : graph.getFrames()) frames.add(frame(frame));
             for (CoreModelBox.Note note : graph.getStickyNotes()) {
                 JsonObject o = new JsonObject();
                 o.addProperty("id", note.id);
@@ -88,13 +83,8 @@ public final class ClientWebJson {
     }
 
     /** A card's {width, height} on the board. */
-    public static double[] cardSize(CoreModelNode node, CoreModelGraph graph) {
+    public static double[] cardSize(CoreModelNode node) {
         if (node.isJunction()) return new double[]{32, 32};
-        int rows = Math.max(node.inputs.size(), node.outputs.size());
-        if (graph.isNodeInEmbeddedPanel(node.id)) {
-            double width = node.getCardWidth() > 0 ? node.getCardWidth() : 245.0;
-            return new double[]{width, Math.max(40.0, 16.0 + (rows > 0 ? rows * 16.0 + 4.0 : 16.0) + 4.0)};
-        }
         return new double[]{node.getCardWidth(), node.getDisplayHeight()};
     }
 
@@ -109,17 +99,20 @@ public final class ClientWebJson {
         o.addProperty("posX", node.posX);
         o.addProperty("posY", node.posY);
 
-        double[] size = cardSize(node, graph);
+        double[] size = cardSize(node);
         o.addProperty("width", size[0]);
         o.addProperty("height", size[1]);
         o.addProperty("isFlipped", node.isFlipped);
 
-        CoreModelBox emb = graph.getEmbeddedFrameForNode(node.id);
-        o.addProperty("isEmbedded", emb != null);
-        if (emb != null) o.addProperty("embeddedFrameId", emb.id);
-        CoreModelBox folded = graph.getFoldedFrameForNode(node.id);
-        o.addProperty("isFoldedInFrame", folded != null);
-        if (folded != null) o.addProperty("foldedFrameId", folded.id);
+        List<CoreModelNode> group = graph.sharedGroup(node);
+        if (group.size() > 1) {
+            JsonObject shared = new JsonObject();
+            shared.addProperty("index", group.indexOf(node) + 1);
+            shared.addProperty("size", group.size());
+            shared.addProperty("busy", round3(graph.sharedBusy(group)));
+            shared.addProperty("group", node.properties.get(CoreModelProps.SHARED_GROUP));
+            o.add("shared", shared);
+        }
 
         JsonObject metrics = new JsonObject();
         metrics.addProperty("eut", round3(node.isGenerator() ? node.role.getTotalPower() : -node.role.getTotalPower()));
@@ -233,20 +226,6 @@ public final class ClientWebJson {
         o.addProperty("toNode", edge.toNodeId());
         o.addProperty("toPort", "in_" + edge.inputIndex());
 
-        CoreModelBox fromFolded = graph.getFoldedFrameForNode(edge.fromNodeId());
-        CoreModelBox toFolded = graph.getFoldedFrameForNode(edge.toNodeId());
-        if (fromFolded != null && toFolded != null && fromFolded.id.equals(toFolded.id)) { o.addProperty("isInternalFolded", true); }
-        if (fromFolded != null) {
-            int idx = CoreSolverTopology.aggregateFoldedPorts(graph, fromFolded).findOutputIndexForOrigin(edge.fromNodeId(), edge.outputIndex());
-            o.addProperty("fromFoldedFrame", fromFolded.id);
-            o.addProperty("fromFoldedPortIndex", Math.max(idx, 0));
-        }
-        if (toFolded != null) {
-            int idx = CoreSolverTopology.aggregateFoldedPorts(graph, toFolded).findInputIndexForOrigin(edge.toNodeId(), edge.inputIndex());
-            o.addProperty("toFoldedFrame", toFolded.id);
-            o.addProperty("toFoldedPortIndex", Math.max(idx, 0));
-        }
-
         CoreModelNode from = graph.findNodeById(edge.fromNodeId());
         boolean validOut = from != null && edge.outputIndex() >= 0 && edge.outputIndex() < from.outputs.size();
         String unit = "items/s";
@@ -282,7 +261,7 @@ public final class ClientWebJson {
         return edge.fixedFlowLimit() > 0 ? Math.min(rate, edge.fixedFlowLimit()) : rate;
     }
 
-    private static JsonObject frame(CoreModelBox frame, CoreModelGraph graph) {
+    private static JsonObject frame(CoreModelBox frame) {
         JsonObject o = new JsonObject();
         o.addProperty("id", frame.id);
         o.addProperty("title", frame.title);
@@ -291,41 +270,7 @@ public final class ClientWebJson {
         o.addProperty("posY", frame.posY);
         o.addProperty("width", frame.width);
         o.addProperty("height", frame.height);
-        o.addProperty("isFolded", frame.isFolded());
-        o.addProperty("isSharedMachine", frame.isSharedMachineFrame);
-        o.addProperty("viewMode", frame.poolViewMode.name());
-
-        if (frame.isSharedMachineFrame) {
-            net.minecraft.resources.ResourceLocation icon = frame.getSharedMachineIcon(graph);
-            o.addProperty("sharedMachineId", icon != null ? icon.toString() : "");
-            o.addProperty("sharedMachineName", frame.getSharedMachineName(graph));
-            var tier = frame.getSharedVoltageTier(graph);
-            o.addProperty("sharedTier", tier != null ? tier.name() : "");
-            o.addProperty("targetCapacity", frame.targetPoolCapacity);
-            o.addProperty("totalDuty", round3(frame.computeTotalMachineDuty(graph)));
-            o.addProperty("requiredMachines", frame.computeRequiredMachines(graph));
-            o.addProperty("totalEUt", round3(frame.computeSharedTotalEUt(graph)));
-            o.addProperty("isCompatible", frame.isMachineCompatible(graph));
-
-            JsonArray nodeIds = new JsonArray();
-            frame.containedNodeIds.forEach(nodeIds::add);
-            o.add("containedNodeIds", nodeIds);
-
-            if (frame.poolViewMode == CoreModelTypes.PoolView.FOLDED_CARD) {
-                var summary = CoreSolverTopology.aggregateFoldedPorts(graph, frame);
-                JsonObject ports = new JsonObject();
-                ports.add("inputs", foldedPorts(summary.inputs()));
-                ports.add("outputs", foldedPorts(summary.outputs()));
-                o.add("foldedPorts", ports);
-            }
-        }
         return o;
-    }
-
-    private static JsonArray foldedPorts(List<CoreSolverTopology.AggregatedFoldedPort> ports) {
-        JsonArray a = new JsonArray();
-        for (var port : ports) a.add(stack(port.ingredient(), port.actualRate()));
-        return a;
     }
 
     private static double round3(double val) { return Math.round(val * 1000.0) / 1000.0; }

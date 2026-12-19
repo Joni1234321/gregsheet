@@ -118,15 +118,10 @@ function clearSelectionOnEmptyClick(pt) {
 
 // ---- Finding what is under the mouse (board positions) ----
 
-function canDrawOn(n) {
-    return !n.isFoldedInFrame;
-}
-
 function nodeAt(pt) {
     const nodes = boardData.nodes || [];
     for (let i = nodes.length - 1; i >= 0; i--) {
         const n = nodes[i];
-        if (!canDrawOn(n)) continue;
         const dims = resolveNodeDimensions(n);
         if (pt.x >= n.posX && pt.x <= n.posX + dims.w && pt.y >= n.posY && pt.y <= n.posY + dims.h) return n;
     }
@@ -139,7 +134,6 @@ function portAt(pt) {
     const radius = PORT_HIT_RADIUS / Math.min(1, zoom);
     for (let i = nodes.length - 1; i >= 0; i--) {
         const n = nodes[i];
-        if (!canDrawOn(n)) continue;
         for (let j = 0; j < (n.outputs || []).length; j++) {
             const p = getNodeOutputPortPos(n, j);
             if (Math.hypot(pt.x - p.x, pt.y - p.y) <= radius) return { node: n, index: j, isInput: false };
@@ -162,7 +156,6 @@ function distanceToSegment(pt, a, b) {
 function wireAt(pt) {
     const limit = WIRE_HIT_DISTANCE / Math.min(1, zoom);
     for (const c of boardData.connections || []) {
-        if (c.isInternalFolded || c.fromFoldedFrame || c.toFoldedFrame) continue;
         const pts = wirePath(c);
         if (!pts) continue;
         for (let i = 1; i < pts.length; i++) {
@@ -176,7 +169,7 @@ function editCursor(pt) {
     if (!editingOn) return null;
     if (portAt(pt)) return "crosshair";
     const n = nodeAt(pt);
-    if (n) return n.isEmbedded ? "pointer" : "grab";
+    if (n) return "grab";
     if (wireAt(pt)) return "pointer";
     return null;
 }
@@ -210,11 +203,10 @@ function beginEditDrag(e) {
             selectedNodeIds.clear();
             selectedNodeIds.add(n.id);
         }
-        // Machines in a shared machine panel are placed by the panel, so they do not move alone.
         const origin = new Map();
         for (const id of selectedNodeIds) {
             const sel = findNode(id);
-            if (sel && !sel.isEmbedded && !sel.isFoldedInFrame) origin.set(id, [sel.posX, sel.posY]);
+            if (sel) origin.set(id, [sel.posX, sel.posY]);
         }
         editDrag = origin.size > 0
             ? { kind: "move", startX: pt.x, startY: pt.y, origin, moved: false }

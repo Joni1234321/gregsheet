@@ -30,6 +30,9 @@ public final class CoreModelProps {
     public static final Key<Integer> COMPOUND_TOTAL_LAYERS = register(Key.ofInt("compound_total_layers", 1));
     public static final Key<String> COMPOUND_MASTER_NODE_ID = register(Key.ofString("compound_master_node_id", ""));
 
+    // Recipes that take turns in one machine share this id
+    public static final Key<String> SHARED_GROUP = register(Key.ofString("shared_group", ""));
+
     // Junction split and buffer
     public static final Key<Boolean> JUNCTION_IS_BUFFER = register(Key.ofBoolean("junction_is_buffer", false));
     public static final Key<Double> JUNCTION_BUFFER_SIZE = register(Key.ofDouble("junction_buffer_size", 0.0));

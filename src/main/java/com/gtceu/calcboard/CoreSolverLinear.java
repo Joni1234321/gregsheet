@@ -14,7 +14,7 @@ public final class CoreSolverLinear {
      *     <li>{@link CoreSolverStability}: Cycle gain analysis, divergence detection, contextual guidance</li>
      *     <li>{@link CoreSolverEdges}: Outgoing edge allocation, effective port flow rates, graph indexing</li>
      *     <li>{@link CoreSolverEfficiency}: Iterative efficiency convergence and loop self-sufficiency</li>
-     *     <li>{@link CoreSolverHarmonize}: Harmonized integer scaling and shared machine pool ratios</li>
+     *     <li>{@link CoreSolverHarmonize}: Harmonized integer scaling</li>
      * </ul>
      */
     public static final class Matrix {
@@ -504,7 +504,7 @@ public final class CoreSolverLinear {
 
     /**
      * Builds linear equation systems (A * x = b) representing material balance conservation,
-     * anchor constraints, and shared machine pool capacity bounds across a flow graph.
+     * and anchor constraints across a flow graph.
      */
     public static final class Equations {
 
@@ -528,7 +528,6 @@ public final class CoreSolverLinear {
                 Set<String> up = com.gtceu.calcboard.CoreSolverTopology.findUpstreamNodes(graph, anchor.id, down);
                 if (up != null) orderedNodeIds.addAll(up);
                 includeCompoundSiblings(graph, orderedNodeIds);
-                includeIntersectingSharedPools(graph, orderedNodeIds);
             } else {
                 for (CoreModelNode node : graph.getNodes()) {
                     if (node == null || (!node.isMachine() && !node.isModule())) continue;
@@ -548,25 +547,6 @@ public final class CoreSolverLinear {
         private void includeCompoundSiblings(CoreModelGraph graph, Set<String> orderedNodeIds) {
             List<String> snapshot = new ArrayList<>(orderedNodeIds);
             for (String id : snapshot) { orderedNodeIds.addAll(com.gtceu.calcboard.CoreSolverTopology.collectCompoundGroupIds(graph, id)); }
-        }
-
-        private void includeIntersectingSharedPools(CoreModelGraph graph, Set<String> orderedNodeIds) {
-            if (graph.getFrames() == null) return;
-            for (CoreModelBox frame : graph.getFrames()) {
-                if (!frame.isSharedMachineFrame) continue;
-                if (frameIntersectsNodes(frame, orderedNodeIds)) { addFrameMachines(graph, frame, orderedNodeIds); }
-            }
-        }
-
-        private boolean frameIntersectsNodes(CoreModelBox frame, Set<String> nodeIds) {
-            for (String id : nodeIds) { if (frame.containsNode(id)) return true; }
-            return false;
-        }
-
-        private void addFrameMachines(CoreModelGraph graph, CoreModelBox frame, Set<String> orderedNodeIds) {
-            for (CoreModelNode n : graph.getNodes()) {
-                if (frame.containsNode(n.id) && (n.isMachine() || n.isModule())) { orderedNodeIds.add(n.id); }
-            }
         }
 
         public List<String> getVariableNodeIds() { return Collections.unmodifiableList(variableNodeIds); }
@@ -598,24 +578,6 @@ public final class CoreSolverLinear {
             equationsA.add(row);
             equationsB.add(fixedCount);
             equationLabels.add("anchor:" + nodeId);
-        }
-
-        public void addSharedPoolCapacityEquation(Collection<String> poolNodeIds, double totalCapacity) {
-            if (poolNodeIds == null || poolNodeIds.isEmpty()) return;
-            double[] row = new double[variableNodeIds.size()];
-            boolean found = false;
-            for (String id : poolNodeIds) {
-                Integer idx = nodeIndexMap.get(id);
-                if (idx != null) {
-                    row[idx] = 1.0;
-                    found = true;
-                }
-            }
-            if (found) {
-                equationsA.add(row);
-                equationsB.add(totalCapacity);
-                equationLabels.add("shared_pool");
-            }
         }
 
         public void addCompoundSiblingEquation(String masterId, String siblingId) {
@@ -676,7 +638,6 @@ public final class CoreSolverLinear {
 
             buildConservationEquations(graph, system);
             buildAnchorEquation(graph, anchor, system);
-            buildSharedPoolEquations(graph, system);
             buildCompoundGroupEquations(graph, system);
 
             GaussJordan.Solution solution = GaussJordan.solve(system.buildMatrixA(), system.buildVectorB(), true);
@@ -734,18 +695,6 @@ public final class CoreSolverLinear {
             if (anchor.isMachine() || anchor.isModule()) {
                 double target = anchor.getMachineCount() > 0.0001 ? anchor.getMachineCount() : 1.0;
                 system.addFixedAnchorEquation(anchor.id, target);
-            }
-        }
-
-        private static void buildSharedPoolEquations(CoreModelGraph graph, Equations system) {
-            if (graph.getFrames() == null) return;
-            for (CoreModelBox frame : graph.getFrames()) {
-                if (!frame.isSharedMachineFrame) continue;
-                List<String> poolNodeIds = new ArrayList<>();
-                for (CoreModelNode n : graph.getNodes()) {
-                    if (frame.containsNode(n.id) && !n.isJunction()) { poolNodeIds.add(n.id); }
-                }
-                if (!poolNodeIds.isEmpty()) { system.addSharedPoolCapacityEquation(poolNodeIds, frame.targetPoolCapacity); }
             }
         }
 

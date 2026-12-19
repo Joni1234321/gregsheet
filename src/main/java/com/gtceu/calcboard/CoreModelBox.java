@@ -1,12 +1,9 @@
 package com.gtceu.calcboard;
 
 import java.util.*;
-import java.util.function.*;
 import net.minecraft.nbt.*;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
-/** A box on the board around machines: a plain group, a shared machine pool, a folded card or a compound frame. */
+/** A box on the board around machines: a plain group or a compound frame. */
 public class CoreModelBox {
 
     public static final int COLOR_BLUE = 0xFF3B82F6;
@@ -18,7 +15,6 @@ public class CoreModelBox {
 
     public static final double HEADER_HEIGHT = 24.0;
     public static final double MIN_WIDTH = 120.0;
-    public static final double MIN_SHARED_FRAME_WIDTH = 280.0;
     public static final double MIN_HEIGHT = 80.0;
     public static final double DEFAULT_PADDING = 24.0;
 
@@ -33,16 +29,8 @@ public class CoreModelBox {
     public final Set<String> containedNodeIds = new LinkedHashSet<>();
     public boolean isCompoundFrame = false;
     public String compoundGroupId = "";
-    public boolean isSharedMachineFrame = false;
-    public double targetPoolCapacity = 1.0;
-    public boolean isFlipped = false;
-    public CoreModelTypes.PoolView poolViewMode = CoreModelTypes.PoolView.EXPANDED_FRAME;
-    public ResourceLocation sharedMachineId = null;
-    public ResourceLocation sharedRecipeCategoryId = null;
-    public CoreModelTypes.Voltage sharedTier = null;
-    public double savedUnfoldedWidth = 0.0;
-    public double savedUnfoldedHeight = 0.0;
-    public transient CoreSolverTopology.FoldedPortSummary cachedFoldedPortSummary = null;
+    /** Read from old saves only: the page turns such a box into a shared group (see CoreModelGraph.deserializeNBT). */
+    transient boolean legacySharedMachine = false;
 
     public CoreModelBox(String id, String title, int color, double posX, double posY, double width, double height) {
         this.id = id;
@@ -72,7 +60,6 @@ public class CoreModelBox {
         double[] bounds = emptyBounds();
         for (CoreModelNode n : nodes) {
             frame.addNode(n.id);
-            frame.initSharedMetadataFromNode(n);
             grow(bounds, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
         }
         for (Note note : notes) grow(bounds, note.posX, note.posY, note.width, note.height);
@@ -96,15 +83,8 @@ public class CoreModelBox {
         if (b[0] == Double.MAX_VALUE) return;
         posX = b[0] - padding;
         posY = b[1] - padding - HEADER_HEIGHT;
-        width = Math.max(isSharedMachineFrame ? MIN_SHARED_FRAME_WIDTH : MIN_WIDTH, (b[2] - b[0]) + padding * 2);
+        width = Math.max(MIN_WIDTH, (b[2] - b[0]) + padding * 2);
         height = Math.max(MIN_HEIGHT, (b[3] - b[1]) + padding * 2 + HEADER_HEIGHT);
-    }
-
-    private void initSharedMetadataFromNode(CoreModelNode node) {
-        if (node.isJunction()) return;
-        if (sharedRecipeCategoryId == null) sharedRecipeCategoryId = node.getRecipeCategoryId();
-        if (sharedMachineId == null) sharedMachineId = node.getMachineIcon();
-        if (sharedTier == null) sharedTier = node.getTargetTier();
     }
 
     public List<CoreModelNode> getEnclosedNodes(Collection<CoreModelNode> nodes) {
@@ -113,18 +93,9 @@ public class CoreModelBox {
         return result;
     }
 
-    /** Folded and panel boxes own their members; other boxes hold whatever sits inside them. */
+    /** Whatever sits inside the box. */
     public List<CoreModelNode> getEnclosedNodes(CoreModelGraph graph) {
-        if (graph == null) return Collections.emptyList();
-        if ((isFolded() || poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL) && !containedNodeIds.isEmpty()) {
-            List<CoreModelNode> result = new ArrayList<>();
-            for (String nodeId : containedNodeIds) {
-                CoreModelNode n = graph.findNodeById(nodeId);
-                if (n != null) result.add(n);
-            }
-            return result;
-        }
-        return getEnclosedNodes(graph.getNodes());
+        return graph == null ? Collections.emptyList() : getEnclosedNodes(graph.getNodes());
     }
 
     public List<Note> getEnclosedNotes(CoreModelGraph graph) {
@@ -134,19 +105,12 @@ public class CoreModelBox {
     }
 
     public void recomputeBounds(Collection<CoreModelNode> nodes, double padding) {
-        invalidateFoldedPortCache();
         double[] bounds = emptyBounds();
         for (CoreModelNode n : nodes) grow(bounds, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
         fitAround(bounds, padding);
     }
 
     public boolean autoFit(CoreModelGraph graph, double padding) {
-        if (poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL) {
-            height = computeMinEmbeddedHeight(graph);
-            width = Math.max(MIN_SHARED_FRAME_WIDTH, width);
-            relayoutEmbeddedCards(graph);
-            return true;
-        }
         List<CoreModelNode> targets = new ArrayList<>();
         for (String nid : containedNodeIds) {
             CoreModelNode n = graph.findNodeById(nid);
@@ -181,12 +145,9 @@ public class CoreModelBox {
 
     public void addNode(String nodeId) {
         containedNodeIds.add(nodeId);
-        invalidateFoldedPortCache();
     }
 
-    public void removeNode(String nodeId) { if (containedNodeIds.remove(nodeId)) invalidateFoldedPortCache(); }
-
-    public void invalidateFoldedPortCache() { cachedFoldedPortSummary = null; }
+    public void removeNode(String nodeId) { containedNodeIds.remove(nodeId); }
 
     public void cycleColor() { color = nextColor(PALETTE, color); }
 
@@ -206,28 +167,12 @@ public class CoreModelBox {
             tag.putBoolean("isCompoundFrame", true);
             if (!compoundGroupId.isEmpty()) tag.putString("compoundGroupId", compoundGroupId);
         }
-        if (isSharedMachineFrame) {
-            tag.putBoolean("isSharedMachineFrame", true);
-            tag.putDouble("targetPoolCapacity", targetPoolCapacity);
-        }
-        if (isFolded()) {
-            tag.putBoolean("isFolded", true);
-            tag.putDouble("savedUnfoldedWidth", savedUnfoldedWidth);
-            tag.putDouble("savedUnfoldedHeight", savedUnfoldedHeight);
-        }
-        if (isFlipped) tag.putBoolean("isFlipped", true);
-        tag.putString("poolViewMode", poolViewMode.name());
-        if (sharedMachineId != null) tag.putString("sharedMachineId", sharedMachineId.toString());
-        if (sharedRecipeCategoryId != null) tag.putString("sharedRecipeCategoryId", sharedRecipeCategoryId.toString());
-        if (sharedTier != null) tag.putString("sharedTier", sharedTier.name());
-
         ListTag nodesTag = new ListTag();
         for (String nid : containedNodeIds) nodesTag.add(StringTag.valueOf(nid));
         tag.put("nodes", nodesTag);
         return tag;
     }
 
-    /** The view-mode calls resize the box, so their order matters for how an old save comes back. */
     public static CoreModelBox deserializeNBT(CompoundTag tag) {
         CoreModelBox frame = new CoreModelBox(tag.getString("id"), tag.getString("title"), tag.getInt("color"),
                 tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"));
@@ -236,26 +181,7 @@ public class CoreModelBox {
             frame.isCompoundFrame = true;
             frame.setCompoundGroupId(tag.getString("compoundGroupId"));
         }
-        if (tag.getBoolean("isSharedMachineFrame")) {
-            frame.setSharedMachineFrame(true);
-            if (tag.contains("targetPoolCapacity")) frame.setTargetPoolCapacity(tag.getDouble("targetPoolCapacity"));
-        }
-        if (tag.getBoolean("isFlipped")) frame.isFlipped = true;
-        if (tag.getBoolean("isFolded")) {
-            frame.setViewMode(CoreModelTypes.PoolView.FOLDED_CARD);
-            if (tag.contains("savedUnfoldedWidth")) frame.savedUnfoldedWidth = tag.getDouble("savedUnfoldedWidth");
-            if (tag.contains("savedUnfoldedHeight")) frame.savedUnfoldedHeight = tag.getDouble("savedUnfoldedHeight");
-        }
-        if (tag.contains("poolViewMode")) {
-            try { frame.setViewMode(CoreModelTypes.PoolView.valueOf(tag.getString("poolViewMode"))); } catch (Exception ignored) {
-                frame.setViewMode(CoreModelTypes.PoolView.EXPANDED_FRAME);
-            }
-        } else { frame.setViewMode(tag.getBoolean("isFolded") ? CoreModelTypes.PoolView.FOLDED_CARD : CoreModelTypes.PoolView.EXPANDED_FRAME); }
-        if (tag.contains("sharedMachineId")) frame.sharedMachineId = ResourceLocation.tryParse(tag.getString("sharedMachineId"));
-        if (tag.contains("sharedRecipeCategoryId")) frame.sharedRecipeCategoryId = ResourceLocation.tryParse(tag.getString("sharedRecipeCategoryId"));
-        if (tag.contains("sharedTier")) {
-            try { frame.sharedTier = CoreModelTypes.Voltage.valueOf(tag.getString("sharedTier")); } catch (Exception ignored) {}
-        }
+        frame.legacySharedMachine = tag.getBoolean("isSharedMachineFrame");
         if (tag.contains("nodes", Tag.TAG_LIST)) {
             ListTag list = tag.getList("nodes", Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) frame.addNode(list.getString(i));
@@ -273,272 +199,10 @@ public class CoreModelBox {
         this.posY = posY;
     }
 
-    public void setWidth(double width) { this.width = Math.max(isSharedMachineFrame ? MIN_SHARED_FRAME_WIDTH : MIN_WIDTH, width); }
+    public void setWidth(double width) { this.width = Math.max(MIN_WIDTH, width); }
     public void setHeight(double height) { this.height = Math.max(MIN_HEIGHT, height); }
     public void setNote(String note) { this.note = note; }
     public void setCompoundGroupId(String compoundGroupId) { this.compoundGroupId = compoundGroupId; }
-
-    public void setSharedMachineFrame(boolean sharedMachineFrame) {
-        isSharedMachineFrame = sharedMachineFrame;
-        if (!sharedMachineFrame) return;
-        width = Math.max(width, MIN_SHARED_FRAME_WIDTH);
-        if (poolViewMode == CoreModelTypes.PoolView.EXPANDED_FRAME) poolViewMode = CoreModelTypes.PoolView.EMBEDDED_PANEL;
-    }
-
-    public void setTargetPoolCapacity(double targetPoolCapacity) { this.targetPoolCapacity = Math.max(0.01, targetPoolCapacity); }
-
-    // ---------------------------------------------------------------- shared machine pool
-
-    /** Sums a value over the working recipe nodes. */
-    private static double sumWorking(Collection<CoreModelNode> nodes, CoreModelGraph graph, ToDoubleFunction<CoreModelNode> value) {
-        double total = 0.0;
-        for (CoreModelNode node : nodes) { if (!node.isJunction() && node.role.isOperational(graph)) total += value.applyAsDouble(node); }
-        return total;
-    }
-
-    /** The first non-null value among the recipe nodes. */
-    private static <T> T firstOf(Collection<CoreModelNode> nodes, Function<CoreModelNode, T> value, T fallback) {
-        for (CoreModelNode node : nodes) {
-            if (node.isJunction()) continue;
-            T v = value.apply(node);
-            if (v != null) return v;
-        }
-        return fallback;
-    }
-
-    /** Total machine load of the working recipes in this shared machine frame. */
-    public double computeTotalMachineDuty(CoreModelGraph graph) { return computeTotalMachineDuty(getEnclosedNodes(graph), graph); }
-
-    public double computeTotalMachineDuty(Collection<CoreModelNode> nodes, CoreModelGraph graph) {
-        return sumWorking(nodes, graph, CoreModelNode::getMachineCount);
-    }
-
-    /** Whole machines needed to carry that load. */
-    public int computeRequiredMachines(CoreModelGraph graph) { return Math.max(1, (int) Math.ceil(computeTotalMachineDuty(graph) - 0.00001)); }
-
-    /** Whether every recipe in this frame uses the same machine and the same voltage tier. */
-    public boolean isMachineCompatible(CoreModelGraph graph) {
-        List<CoreModelNode> nodes = getEnclosedNodes(graph);
-        if (nodes.size() <= 1) return true;
-
-        ResourceLocation firstIcon = null;
-        CoreModelTypes.Voltage firstTier = null;
-        for (CoreModelNode node : nodes) {
-            if (node.isJunction()) continue;
-            ResourceLocation icon = iconOrWorkstation(node);
-            CoreModelTypes.Voltage tier = node.getTargetTier();
-            if (firstIcon == null) {
-                firstIcon = icon;
-                firstTier = tier;
-            } else if ((icon != null && !firstIcon.equals(icon)) || (firstTier != null && tier != null && !firstTier.equals(tier))) { return false; }
-        }
-        return true;
-    }
-
-    private static ResourceLocation iconOrWorkstation(CoreModelNode node) {
-        if (node.getMachineIcon() != null) return node.getMachineIcon();
-        return node.getAvailableWorkstations().isEmpty() ? null : node.getAvailableWorkstations().get(0);
-    }
-
-    public CoreModelNode getFirstOperationalNode(CoreModelGraph graph) {
-        for (CoreModelNode node : getEnclosedNodes(graph)) { if (!node.isJunction()) return node; }
-        return null;
-    }
-
-    public void syncHardwareConfig(CoreModelNode sourceNode, CoreModelGraph graph) {
-        if (sourceNode.getRecipeCategoryId() != null) sharedRecipeCategoryId = sourceNode.getRecipeCategoryId();
-        if (sourceNode.getMachineIcon() != null) sharedMachineId = sourceNode.getMachineIcon();
-        if (sourceNode.getTargetTier() != null) sharedTier = sourceNode.getTargetTier();
-        for (CoreModelNode target : getEnclosedNodes(graph)) {
-            if (target.isJunction() || target == sourceNode) continue;
-            if (sourceNode.getMachineIcon() != null) target.setMachineIcon(sourceNode.getMachineIcon());
-            target.setMultiblock(sourceNode.isMultiblock());
-            target.getAddons().clear();
-            for (CoreCatalogAddon addon : sourceNode.getAddons()) target.getAddons().add(addon.copy());
-            target.properties.copyFrom(sourceNode.properties);
-            target.setTargetTier(sourceNode.getTargetTier());
-            target.setSteamMode(sourceNode.getSteamMode());
-            target.setOverclockMode(sourceNode.getOverclockMode());
-            target.setParallel(sourceNode.getParallel());
-            target.setRotorName(sourceNode.getRotorName());
-            target.setRotorEfficiency(sourceNode.getRotorEfficiency());
-            target.setRotorPower(sourceNode.getRotorPower());
-            target.setBoilerThrottle(sourceNode.getBoilerThrottle());
-            target.markOverclockDirty();
-        }
-    }
-
-    public ResourceLocation getSharedMachineIcon(CoreModelGraph graph) {
-        return sharedMachineId != null ? sharedMachineId : getSharedMachineIcon(getEnclosedNodes(graph));
-    }
-
-    public ResourceLocation getSharedMachineIcon(Collection<CoreModelNode> nodes) {
-        return sharedMachineId != null ? sharedMachineId : firstOf(nodes, CoreModelBox::iconOrWorkstation, null);
-    }
-
-    public String getSharedMachineName(CoreModelGraph graph) { return getSharedMachineName(getEnclosedNodes(graph)); }
-
-    public String getSharedMachineName(Collection<CoreModelNode> nodes) {
-        for (CoreModelNode node : nodes) { if (!node.isJunction()) return node.getMachineDisplayName(); }
-        return "";
-    }
-
-    public void setViewMode(CoreModelTypes.PoolView mode) { setViewMode(mode, null); }
-
-    public void setViewMode(CoreModelTypes.PoolView mode, CoreModelGraph graph) {
-        CoreModelTypes.PoolView oldMode = poolViewMode;
-        poolViewMode = mode;
-        invalidateFoldedPortCache();
-
-        if (mode == CoreModelTypes.PoolView.FOLDED_CARD) {
-            if (oldMode != CoreModelTypes.PoolView.FOLDED_CARD) {
-                savedUnfoldedWidth = width;
-                savedUnfoldedHeight = height;
-            }
-            adoptEnclosed(graph);
-            width = MIN_SHARED_FRAME_WIDTH;
-            int portRows = graph != null ? Math.max(CoreSolverTopology.aggregateFoldedPorts(graph, this).maxPortCount(), 1) : 1;
-            height = 64.0 + portRows * 18.0 + 6.0;
-        } else if (mode == CoreModelTypes.PoolView.EMBEDDED_PANEL) {
-            width = Math.max(MIN_SHARED_FRAME_WIDTH, savedUnfoldedWidth > 0 ? savedUnfoldedWidth : 320.0);
-            if (savedUnfoldedHeight > 0) height = Math.max(MIN_HEIGHT, savedUnfoldedHeight);
-            adoptEnclosed(graph);
-            relayoutEmbeddedCards(graph);
-        } else {
-            if (savedUnfoldedWidth > 0) width = Math.max(MIN_SHARED_FRAME_WIDTH, savedUnfoldedWidth);
-            if (savedUnfoldedHeight > 0) height = Math.max(MIN_HEIGHT, savedUnfoldedHeight);
-            if (graph != null && !containedNodeIds.isEmpty()) recomputeBounds(getEnclosedNodes(graph), DEFAULT_PADDING);
-        }
-    }
-
-    /** Makes everything sitting inside the box a member, before it stops being placed by position. */
-    private void adoptEnclosed(CoreModelGraph graph) {
-        if (graph == null) return;
-        for (CoreModelNode n : getEnclosedNodes(graph.getNodes())) containedNodeIds.add(n.id);
-    }
-
-    /** The stored category, else the first recipe's, else the one its machine runs; whatever is found is remembered. */
-    public ResourceLocation getSharedRecipeCategoryId(CoreModelGraph graph) {
-        if (sharedRecipeCategoryId != null) return sharedRecipeCategoryId;
-        for (CoreModelNode node : getEnclosedNodes(graph)) {
-            if (!node.isJunction() && node.getRecipeCategoryId() != null) return sharedRecipeCategoryId = node.getRecipeCategoryId();
-        }
-        return sharedRecipeCategoryId = CoreMods.getRecipeCategoryIdForMachine(sharedMachineId);
-    }
-
-    private static double embeddedCardHeight(CoreModelNode node) {
-        int portRows = Math.max(node.inputs.size(), node.outputs.size());
-        double portRowsH = portRows > 0 ? portRows * 16.0 + 4.0 : 16.0;
-        return Math.max(40.0, 16.0 + portRowsH + 4.0);
-    }
-
-    public double computeMinEmbeddedHeight(CoreModelGraph graph) {
-        double currentY = posY + HEADER_HEIGHT + 20.0 + 6.0;
-        for (CoreModelNode node : getEnclosedNodes(graph)) { if (!node.isJunction()) currentY += embeddedCardHeight(node) + 6.0; }
-        double addButtonHeight = 22.0;
-        return Math.max(MIN_HEIGHT, (currentY + addButtonHeight + 6.0) - posY);
-    }
-
-    /** Stacks the recipe cards of a shared machine panel under its header. */
-    public void relayoutEmbeddedCards(CoreModelGraph graph) {
-        if (poolViewMode != CoreModelTypes.PoolView.EMBEDDED_PANEL) return;
-        width = Math.max(width, MIN_SHARED_FRAME_WIDTH);
-        List<CoreModelNode> nodes = getEnclosedNodes(graph);
-        if (nodes.isEmpty()) {
-            if (savedUnfoldedHeight > 0) height = Math.max(MIN_HEIGHT, savedUnfoldedHeight);
-            return;
-        }
-        double cardW = Math.max(200.0, width - 12.0);
-        double currentY = posY + HEADER_HEIGHT + 20.0 + 6.0;
-        for (CoreModelNode node : nodes) {
-            if (node.isJunction()) continue;
-            double cardH = embeddedCardHeight(node);
-            node.posX = posX + 6.0;
-            node.posY = currentY;
-            node.setCardWidth((int) cardW);
-            node.setCardHeight((int) cardH);
-            currentY += cardH + 6.0;
-        }
-        height = Math.max(computeMinEmbeddedHeight(graph), height);
-    }
-
-    /** Adds a recipe to the pool, gives it what is left of the pool's capacity and the pool's machine. */
-    public void addRecipeInline(CoreModelNode node, CoreModelGraph graph) {
-        double currentDuty = computeTotalMachineDuty(graph);
-        containedNodeIds.add(node.id);
-        node.setMachineCount(currentDuty < targetPoolCapacity
-                ? Math.max(0.1, Math.min(1.0, Math.round((targetPoolCapacity - currentDuty) * 100.0) / 100.0))
-                : 0.1);
-
-        if (node.getRecipeCategoryId() != null) {
-            if (sharedRecipeCategoryId == null) sharedRecipeCategoryId = node.getRecipeCategoryId();
-        } else if (sharedRecipeCategoryId != null) { node.setRecipeCategoryId(sharedRecipeCategoryId); }
-        if (sharedMachineId != null) node.setMachineIcon(sharedMachineId);
-        else if (node.getMachineIcon() != null) sharedMachineId = node.getMachineIcon();
-        if (sharedTier != null) node.setTargetTier(sharedTier);
-        else if (node.getTargetTier() != null) sharedTier = node.getTargetTier();
-
-        CoreModelNode master = getFirstOperationalNode(graph);
-        if (master != null && master != node) syncHardwareConfig(master, graph);
-        relayoutEmbeddedCards(graph);
-    }
-
-    public void removeRecipe(String nodeId, CoreModelGraph graph) {
-        containedNodeIds.remove(nodeId);
-        graph.removeNode(nodeId);
-        relayoutEmbeddedCards(graph);
-    }
-
-    public boolean isFolded() { return poolViewMode == CoreModelTypes.PoolView.FOLDED_CARD; }
-
-    public void scaleEnclosedNodes(CoreModelGraph graph, double factor) {
-        if (factor <= 0.0) return;
-        for (CoreModelNode node : getEnclosedNodes(graph)) {
-            if (node.isJunction() || !node.role.isOperational(graph)) continue;
-            node.setMachineCount(Math.max(0.0001, Math.round(node.getMachineCount() * factor * 10000.0) / 10000.0));
-        }
-    }
-
-    public CoreModelTypes.Voltage getSharedVoltageTier(CoreModelGraph graph) {
-        return sharedTier != null ? sharedTier : getSharedVoltageTier(getEnclosedNodes(graph));
-    }
-
-    public CoreModelTypes.Voltage getSharedVoltageTier(Collection<CoreModelNode> nodes) {
-        return sharedTier != null ? sharedTier : firstOf(nodes, CoreModelNode::getTargetTier, CoreModelTypes.Voltage.LV);
-    }
-
-    public CoreModelTypes.Overclock getSharedOverclockMode(Collection<CoreModelNode> nodes) {
-        return firstOf(nodes, CoreModelNode::getOverclockMode, CoreModelTypes.Overclock.STANDARD);
-    }
-
-    public double computeSharedTotalEUt(CoreModelGraph graph) { return computeSharedTotalEUt(getEnclosedNodes(graph), graph); }
-
-    public double computeSharedTotalEUt(Collection<CoreModelNode> nodes, CoreModelGraph graph) {
-        return sumWorking(nodes, graph, n -> n.getBaseEUt() * n.getMachineCount());
-    }
-
-    public boolean hasOperationalWarnings(CoreModelGraph graph) {
-        for (CoreModelNode n : getEnclosedNodes(graph)) {
-            if (!n.isJunction() && (!n.role.isOperational(graph) || !n.getOperationalWarnings(graph).isEmpty())) return true;
-        }
-        return false;
-    }
-
-    /** Each different warning of the recipes once. */
-    public List<Component> getOperationalWarnings(CoreModelGraph graph) {
-        List<Component> allWarnings = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (CoreModelNode n : getEnclosedNodes(graph)) {
-            if (n.isJunction()) continue;
-            for (Component w : n.getOperationalWarnings(graph)) { if (seen.add(w.getString())) allWarnings.add(w); }
-        }
-        return allWarnings;
-    }
-
-    public List<CoreModelProps.Badge> getSharedBadges(CoreModelGraph graph) {
-        CoreModelNode master = getFirstOperationalNode(graph);
-        return master == null ? Collections.emptyList() : CoreModelProps.Badges.getBadgesForNode(master, graph);
-    }
 
     /** A sticky note on the board. */
     public static class Note {

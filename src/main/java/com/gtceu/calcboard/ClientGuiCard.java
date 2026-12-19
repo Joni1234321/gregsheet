@@ -93,23 +93,16 @@ public class ClientGuiCard {
         return bounds.contentStartY + index * 18 + 8;
     }
 
-    /** Cards folded or embedded in a frame are drawn by the frame, so they take no mouse input themselves. */
-    private boolean isInsideFrame() {
-        CoreModelGraph graph = parent != null && parent.getGraph() != null ? parent.getGraph() : node.parentGraph;
-        return graph != null && graph.isNodeInFoldedOrEmbeddedFrame(node.id);
-    }
-
     public boolean isPointInside(double canvasMouseX, double canvasMouseY) {
-        if (isInsideFrame()) return false;
         return getLayoutBounds().isPointInside(canvasMouseX, canvasMouseY);
     }
 
     public int getHoveredInputPortIndex(double canvasMouseX, double canvasMouseY) {
-        return isInsideFrame() ? -1 : getLayoutBounds().getHoveredInputPortIndex(canvasMouseX, canvasMouseY);
+        return getLayoutBounds().getHoveredInputPortIndex(canvasMouseX, canvasMouseY);
     }
 
     public int getHoveredOutputPortIndex(double canvasMouseX, double canvasMouseY) {
-        return isInsideFrame() ? -1 : getLayoutBounds().getHoveredOutputPortIndex(canvasMouseX, canvasMouseY);
+        return getLayoutBounds().getHoveredOutputPortIndex(canvasMouseX, canvasMouseY);
     }
 
     public boolean isPortOverlapping(boolean isInput, int index, double minX, double minY, double maxX, double maxY) {
@@ -566,7 +559,7 @@ public class ClientGuiCard {
 
         /** Shared ending of every tier change that worked. */
         private static boolean applied(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent) {
-            syncSharedFrameHardware(parent, node);
+            syncSharedHardware(parent, node);
             if (parent != null) parent.markSummaryDirty();
             widget.invalidateCache();
             return true;
@@ -574,7 +567,7 @@ public class ClientGuiCard {
 
         private static boolean appliedTier(ClientGuiCard widget, CoreModelNode node, ClientGuiScreen parent,
                                            CoreModelTypes.Voltage oldTier, CoreModelTypes.Voltage newTier) {
-            syncSharedFrameHardware(parent, node);
+            syncSharedHardware(parent, node);
             if (parent != null) {
                 parent.recordCommand(CoreHistory.ModifyProperty.targetTier(node.id, oldTier, newTier));
                 parent.markSummaryDirty();
@@ -675,15 +668,15 @@ public class ClientGuiCard {
             return appliedTier(widget, node, parent, oldTier, newTier);
         }
 
-        public static void syncSharedFrameHardware(ClientGuiScreen parent, CoreModelNode node) {
+        /** Copies a tier change to the other layers of a compound machine and to the recipes sharing its machine. */
+        public static void syncSharedHardware(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return;
             if (node != null && node.isCompoundNode()) {
                 parent.getGraph().syncCompoundParameters(node);
                 parent.rebuildWidgets();
             }
-            var frame = parent.getGraph().findFrameEnclosingNode(node);
-            if (frame != null && frame.isSharedMachineFrame) {
-                frame.syncHardwareConfig(node, parent.getGraph());
+            if (parent.getGraph().isShared(node)) {
+                parent.getGraph().syncSharedHardware(node);
                 parent.rebuildWidgets();
             }
         }

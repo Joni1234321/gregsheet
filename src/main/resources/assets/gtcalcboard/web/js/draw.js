@@ -229,78 +229,15 @@ function drawFrames() {
     for (const f of boardData.frames || []) {
         const color = colorOf(f.color, "#6c8ebf");
         ctx.save();
-        if (f.isSharedMachine && f.viewMode === "EMBEDDED_PANEL") {
-            drawSharedPanel(f, color);
-        } else if (f.isSharedMachine && f.viewMode === "FOLDED_CARD") {
-            drawSharedFoldedCard(f, color);
-        } else {
-            ctx.fillStyle = rgba(color, 0.06);
-            ctx.strokeStyle = rgba(color, 0.45);
-            ctx.lineWidth = 1;
-            roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 3);
-            ctx.fill();
-            ctx.stroke();
-            drawText(truncateText(ctx, f.title || "Box", f.width - 16), f.posX + 8, f.posY + 12, rgba(color, 0.95), 11, 600);
-        }
+        ctx.fillStyle = rgba(color, 0.06);
+        ctx.strokeStyle = rgba(color, 0.45);
+        ctx.lineWidth = 1;
+        roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 3);
+        ctx.fill();
+        ctx.stroke();
+        drawText(truncateText(ctx, f.title || "Box", f.width - 16), f.posX + 8, f.posY + 12, rgba(color, 0.95), 11, 600);
         ctx.restore();
     }
-}
-
-/** The header of a shared machine: icon, name, tier, count, how busy it is, and power. */
-function drawSharedHeader(f, color, h) {
-    ctx.fillStyle = C.card;
-    roundRect(ctx, f.posX, f.posY, f.width, h, 2);
-    ctx.fill();
-    ctx.fillStyle = color;
-    ctx.fillRect(f.posX, f.posY, 2, h);
-
-    drawIcon("item", f.sharedMachineId, f.posX + 8, f.posY + 6, 16);
-    let x = f.posX + 30;
-    if (f.sharedTier) x += drawTierChip(f.sharedTier, x, f.posY + 14) + 6;
-    ctx.font = font(11, 600);
-    drawText(truncateText(ctx, f.sharedMachineName || f.title || "Shared machine", f.posX + f.width - x - 8), x, f.posY + 14, C.text, 11, 600);
-
-    const duty = f.totalDuty || 0;
-    const cap = f.targetCapacity || 1.0;
-    const busy = (duty * 100).toFixed(0) + "% busy";
-    drawText(formatCount(f.requiredMachines || 1), f.posX + 8, f.posY + 33, C.text, 12, 700);
-    drawText(busy, f.posX + 44, f.posY + 33, duty > cap + 0.001 ? C.problem : C.muted, 10.5);
-    drawText(formatPower(-(f.totalEUt || 0)), f.posX + f.width - 8, f.posY + 33, C.muted, 10.5, 400, "right");
-}
-
-function drawSharedPanel(f, color) {
-    ctx.fillStyle = rgba(color, 0.05);
-    ctx.strokeStyle = rgba(color, 0.5);
-    ctx.lineWidth = 1;
-    roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 3);
-    ctx.fill();
-    ctx.stroke();
-    drawSharedHeader(f, color, 44);
-}
-
-function drawSharedFoldedCard(f, color) {
-    ctx.fillStyle = C.card;
-    roundRect(ctx, f.posX, f.posY, f.width, f.height, 2);
-    ctx.fill();
-    ctx.strokeStyle = rgba(color, 0.7);
-    ctx.lineWidth = 1;
-    roundRect(ctx, f.posX + 0.5, f.posY + 0.5, f.width - 1, f.height - 1, 2);
-    ctx.stroke();
-    drawSharedHeader(f, color, 44);
-
-    const ports = f.foldedPorts || {};
-    (ports.inputs || []).forEach((port, i) => {
-        const py = f.posY + 44 + i * 18 + 8;
-        drawSlot(port, f.posX + 8, py - 8);
-        drawText(formatRate(port.ratePerSec, port.type), f.posX + 28, py, C.muted, 10);
-        drawPortPin(f.posX + 5, py, portColor(port));
-    });
-    (ports.outputs || []).forEach((port, i) => {
-        const py = f.posY + 44 + i * 18 + 8;
-        drawSlot(port, f.posX + f.width - 24, py - 8);
-        drawText(formatRate(port.ratePerSec, port.type), f.posX + f.width - 28, py, C.muted, 10, 400, "right");
-        drawPortPin(f.posX + f.width - 5, py, portColor(port));
-    });
 }
 
 function drawStickyNotes() {
@@ -327,31 +264,13 @@ function drawStickyNotes() {
 
 /** The wire as a list of points, in the board's Wire Style. Null if either end is missing. */
 function wirePath(c) {
-    let p1, fromDirX;
-    if (c.fromFoldedFrame) {
-        const frame = findFrame(c.fromFoldedFrame);
-        if (!frame) return null;
-        p1 = { x: frame.posX + frame.width - 5, y: frame.posY + 44 + (c.fromFoldedPortIndex || 0) * 18 + 8 };
-        fromDirX = 1;
-    } else {
-        const node = findNode(c.fromNode);
-        if (!node) return null;
-        p1 = getNodeOutputPortPos(node, parsePortIndex(c.fromPort));
-        fromDirX = node.isFlipped ? -1 : 1;
-    }
-
-    let p2, toDirX;
-    if (c.toFoldedFrame) {
-        const frame = findFrame(c.toFoldedFrame);
-        if (!frame) return null;
-        p2 = { x: frame.posX + 5, y: frame.posY + 44 + (c.toFoldedPortIndex || 0) * 18 + 8 };
-        toDirX = -1;
-    } else {
-        const node = findNode(c.toNode);
-        if (!node) return null;
-        p2 = getNodeInputPortPos(node, parsePortIndex(c.toPort));
-        toDirX = node.isFlipped ? 1 : -1;
-    }
+    const from = findNode(c.fromNode);
+    const to = findNode(c.toNode);
+    if (!from || !to) return null;
+    const p1 = getNodeOutputPortPos(from, parsePortIndex(c.fromPort));
+    const fromDirX = from.isFlipped ? -1 : 1;
+    const p2 = getNodeInputPortPos(to, parsePortIndex(c.toPort));
+    const toDirX = to.isFlipped ? 1 : -1;
 
     return wirePoints(p1, p2, fromDirX, toDirX);
 }
@@ -414,7 +333,6 @@ function wireType(c) {
 
 function drawConnections() {
     for (const c of boardData.connections || []) {
-        if (c.isInternalFolded) continue;
         const pts = wirePath(c);
         if (!pts) continue;
         const selected = isWireSelected(c);
@@ -448,10 +366,8 @@ function drawWireLabel(x, y, text, selected) {
 
 function drawNodes() {
     for (const n of boardData.nodes || []) {
-        if (n.isFoldedInFrame) continue;
         ctx.save();
-        if (n.isEmbedded) drawEmbeddedSubCard(n);
-        else if (n.type === "JUNCTION") drawJunctionNode(n);
+        if (n.type === "JUNCTION") drawJunctionNode(n);
         else drawNodeCard(n);
         ctx.restore();
     }
@@ -502,34 +418,20 @@ function drawNodeCard(n) {
             if (!port.wired) drawSlotTag(port, isInput, pin.x, pin.y, onLeft ? -1 : 1);
         });
     }
+    if (n.shared) drawSharedTag(n, x, y + h);
 }
 
-/** A recipe inside a shared machine panel: a slim row with its slots and rates. */
-function drawEmbeddedSubCard(n) {
-    const { w, h } = resolveNodeDimensions(n);
-    const x = n.posX, y = n.posY;
-    ctx.fillStyle = C.card;
-    roundRect(ctx, x, y, w, h, 2);
-    ctx.fill();
-    cardOutline(n, x, y, w, h);
-
-    ctx.font = font(10);
-    drawText(truncateText(ctx, stripFormatting(n.recipeName || n.title || "Recipe"), w - 60), x + 6, y + 8, C.muted, 10);
-    const count = n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
-    drawText(formatCount(count), x + w - 6, y + 8, C.text, 10, 700, "right");
-
-    (n.inputs || []).forEach((port, i) => {
-        const pin = getNodeInputPortPos(n, i);
-        drawIcon(port.type === "FLUID" ? "fluid" : "item", port.id, x + 8, pin.y - 7, 14);
-        drawText(formatRate(port.ratePerSec, port.type), x + 25, pin.y, C.muted, 9.5);
-        drawPortPin(pin.x, pin.y, portColor(port));
-    });
-    (n.outputs || []).forEach((port, i) => {
-        const pin = getNodeOutputPortPos(n, i);
-        drawIcon(port.type === "FLUID" ? "fluid" : "item", port.id, x + w - 22, pin.y - 7, 14);
-        drawText(formatRate(port.ratePerSec, port.type), x + w - 25, pin.y, C.muted, 9.5, 400, "right");
-        drawPortPin(pin.x, pin.y, portColor(port));
-    });
+/** "Shared 1/3 · 45%" under a card whose recipe takes turns in one machine with others. */
+function drawSharedTag(n, x, y) {
+    const text = `Shared ${n.shared.index}/${n.shared.size} · ${Math.round(n.shared.busy * 100)}%`;
+    ctx.font = font(9.5);
+    const w = ctx.measureText(text).width + 8;
+    ctx.fillStyle = C.slot;
+    ctx.fillRect(x + 4, y, w, 12);
+    ctx.strokeStyle = C.cardLine;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 4.5, y + 0.5, w - 1, 11);
+    drawText(text, x + 8, y + 6.5, C.muted, 9.5);
 }
 
 function drawJunctionNode(n) {

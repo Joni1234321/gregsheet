@@ -133,17 +133,13 @@ public class ClientGuiActions {
         double canvasY = screen.toCanvasY(lastMouseY);
         List<String> nodeIds = new ArrayList<>(screen.selectionModel.selectedNodeIds);
         if (nodeIds.isEmpty()) {
-            // Nothing selected: flip the hovered machine, or else the hovered shared machine frame
+            // Nothing selected: flip the hovered machine
             List<ClientGuiCard> widgets = screen.nodeWidgets;
             for (int i = widgets.size() - 1; i >= 0 && nodeIds.isEmpty(); i--) {
                 if (widgets.get(i).isPointInside(canvasX, canvasY)) nodeIds.add(widgets.get(i).node.id);
             }
         }
-        if (nodeIds.isEmpty()) {
-            CoreModelBox hoveredFrame = findHoveredSharedFrame(canvasX, canvasY);
-            if (hoveredFrame != null && screen.canvasHandler.ctx.frames != null) { screen.canvasHandler.ctx.frames.flipFrame(hoveredFrame, screen); }
-            return;
-        }
+        if (nodeIds.isEmpty()) return;
 
         Map<String, Boolean> prevStates = new HashMap<>();
         Map<String, Boolean> newStates = new HashMap<>();
@@ -162,16 +158,6 @@ public class ClientGuiActions {
         for (ClientGuiCard widget : screen.nodeWidgets) { if (newStates.containsKey(widget.node.id)) widget.invalidateCache(); }
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
         notice("message.gtcalcboard.flipped_nodes", newStates.size());
-    }
-
-    private CoreModelBox findHoveredSharedFrame(double canvasX, double canvasY) {
-        if (screen.getGraph() == null) return null;
-        List<CoreModelBox> frames = screen.getGraph().getFrames();
-        for (int i = frames.size() - 1; i >= 0; i--) {
-            CoreModelBox frame = frames.get(i);
-            if (frame != null && frame.isSharedMachineFrame && frame.isPointInside(canvasX, canvasY)) return frame;
-        }
-        return null;
     }
 
     public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs) { switchMachineWorkstation(node, newWs, null); }
@@ -297,24 +283,58 @@ public class ClientGuiActions {
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
     }
 
-    public void createSharedMachineFrameFromSelection() {
+    /**
+     * The selected recipes take turns in one machine. They must run in the same machine; they get the tier and
+     * settings of the first one, and a selected card that is already shared brings its whole group along.
+     */
+    public void shareSelection() {
         CoreModelGraph graph = screen.getGraph();
-        List<CoreModelNode> selectedNodes = getSelectedNodesList();
-        String defaultTitle = Component.translatable("gui.gtcalcboard.default_shared_frame_name").getString();
-        CoreModelBox frame = selectedNodes.isEmpty()
-                ? frameAtScreenCenter(defaultTitle, CoreModelBox.COLOR_EMERALD)
-                : CoreModelBox.createFromNodes(defaultTitle, selectedNodes, CoreModelBox.COLOR_EMERALD);
-        // The panel restacks machines while drawing, so the old layout is captured before the frame exists.
-        CoreHistory.LayoutSnapshot layoutBefore = CoreHistory.LayoutSnapshot.capture(graph, frame);
-        frame.setSharedMachineFrame(true);
-        graph.addFrame(frame);
-        screen.recordCommand(new CoreHistory.RestoreLayoutOnUndo(new CoreHistory.AddFrames(frame, "Create Shared Machine Frame"), layoutBefore));
-        screen.clearSelection();
+        List<CoreModelNode> picked = getSelectedNodesList().stream().filter(n -> !n.isJunction() && !n.isModule()).toList();
+        if (graph == null) return;
+        Set<CoreModelNode> members = new LinkedHashSet<>();
+        for (CoreModelNode n : picked) members.addAll(graph.sharedGroup(n));
+        if (members.size() < 2) {
+            ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.share_pick_two"));
+            return;
+        }
+        String group = picked.stream().filter(graph::isShared).findFirst()
+                .map(n -> n.properties.get(CoreModelProps.SHARED_GROUP)).orElse(UUID.randomUUID().toString());
+        CoreModelNode first = members.iterator().next();
+        ResourceLocation machine = machineOf(first);
+        if (members.stream().anyMatch(n -> !Objects.equals(machineOf(n), machine))) {
+            ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.share_same_machine"));
+            return;
+        }
+        var before = CoreHistory.SetSharedGroup.capture(members);
+        for (CoreModelNode n : members) n.properties.set(CoreModelProps.SHARED_GROUP, group);
+        graph.syncSharedHardware(first);
+        screen.recordCommand(new CoreHistory.SetSharedGroup(before, CoreHistory.SetSharedGroup.capture(members), "Share one machine"));
+        graph.invalidatePortStatsCache();
         screen.rebuildWidgets();
         screen.markSummaryDirty();
-        ClientTutorial.INSTANCE.onSharedMachineFramed();
-        notice("message.gtcalcboard.shared_frame_created");
+        ClientTutorial.INSTANCE.onShared();
+        notice("message.gtcalcboard.shared", members.size());
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
+    }
+
+    /** The machine a recipe runs in, for telling whether two recipes can share one. */
+    private static ResourceLocation machineOf(CoreModelNode n) {
+        if (n.getMachineIcon() != null) return n.getMachineIcon();
+        return n.getAvailableWorkstations().isEmpty() ? null : n.getAvailableWorkstations().get(0);
+    }
+
+    /** The recipes get a machine of their own again. */
+    public void unshare(Collection<CoreModelNode> nodes) {
+        CoreModelGraph graph = screen.getGraph();
+        List<CoreModelNode> shared = nodes.stream().filter(n -> !n.properties.get(CoreModelProps.SHARED_GROUP).isEmpty()).toList();
+        if (graph == null || shared.isEmpty()) return;
+        var before = CoreHistory.SetSharedGroup.capture(shared);
+        for (CoreModelNode n : shared) n.properties.set(CoreModelProps.SHARED_GROUP, "");
+        screen.recordCommand(new CoreHistory.SetSharedGroup(before, CoreHistory.SetSharedGroup.capture(shared), "Unshare"));
+        graph.invalidatePortStatsCache();
+        screen.rebuildWidgets();
+        screen.markSummaryDirty();
+        playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
     }
 
     public void createNoteAt(double canvasX, double canvasY) {

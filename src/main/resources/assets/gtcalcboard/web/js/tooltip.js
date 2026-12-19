@@ -18,19 +18,9 @@ function checkHover(sx, sy) {
         }
         if (!found) {
             for (const n of boardData.nodes) {
-                if (n.isFoldedInFrame) continue;
                 const dims = resolveNodeDimensions(n);
                 if (pt.x >= n.posX && pt.x <= n.posX + dims.w && pt.y >= n.posY && pt.y <= n.posY + dims.h) {
                     found = { type: "node", node: n };
-                    break;
-                }
-            }
-        }
-        if (!found && boardData.frames) {
-            for (const f of boardData.frames) {
-                if (f.isSharedMachine && pt.x >= f.posX && pt.x <= f.posX + f.width && pt.y >= f.posY && pt.y <= f.posY + f.height) {
-                    if (f.viewMode === "EMBEDDED_PANEL" && pt.y > f.posY + 44) continue;
-                    found = { type: "frame", frame: f };
                     break;
                 }
             }
@@ -54,33 +44,6 @@ function checkHover(sx, sy) {
 function updateTooltip(sx, sy) {
     if (!hoveredObject) {
         hideTooltip();
-        return;
-    }
-
-    if (hoveredObject.type === "frame") {
-        const f = hoveredObject.frame;
-        const duty = f.totalDuty || 0;
-        const cap = f.targetCapacity || 1.0;
-        const isDeficit = duty > cap + 0.001;
-        const dutyColor = isDeficit ? "var(--problem)" : "var(--power)";
-        const tierStr = f.sharedTier ? ` [${f.sharedTier}]` : "";
-
-        let html = `
-            <div class="tooltip-header">
-                <span class="tooltip-title">${escapeHtml((f.sharedMachineName || f.title || "Shared Machine") + tierStr)}</span>
-                <span class="tooltip-tier" style="color:var(--input); border-color:var(--input)">SHARED</span>
-            </div>
-            <div class="tooltip-section">
-                <div class="tooltip-row"><span class="tooltip-label">Target Capacity:</span><span class="tooltip-val" style="">${cap.toFixed(2)}x</span></div>
-                <div class="tooltip-row"><span class="tooltip-label">Total Duty:</span><span class="tooltip-val" style="color:${dutyColor};">${(duty * 100).toFixed(1)}% (${f.requiredMachines || 1}x)</span></div>
-                <div class="tooltip-row"><span class="tooltip-label">Power Consumption:</span><span class="tooltip-val" style="color:var(--output);">${(f.totalEUt || 0).toFixed(1)} EU/t</span></div>
-                <div class="tooltip-row"><span class="tooltip-label">Sub-recipes:</span><span class="tooltip-val">${f.containedNodeIds ? f.containedNodeIds.length : 0} nodes</span></div>
-                <div class="tooltip-row"><span class="tooltip-label">View Mode:</span><span class="tooltip-val">${f.viewMode || "NORMAL"}</span></div>
-            </div>
-        `;
-        tooltip.innerHTML = html;
-        tooltip.classList.remove("hidden");
-        positionTooltip(sx, sy);
         return;
     }
 
@@ -227,6 +190,7 @@ function updateTooltip(sx, sy) {
             <div class="tooltip-row"><span class="tooltip-label">Machines</span><span class="tooltip-val">${formatCount(m.machineCount ?? 1).slice(1)}</span></div>
             <div class="tooltip-row"><span class="tooltip-label">Power</span><span class="tooltip-val">${formatPower(m.eut || 0)}</span></div>
             <div class="tooltip-row"><span class="tooltip-label">Time</span><span class="tooltip-val">${trimZeros(String(m.durationSec || 0))} s${m.parallel > 1 ? " · " + m.parallel + " parallel" : ""}</span></div>
+            ${n.shared ? `<div class="tooltip-row"><span class="tooltip-label">Shared machine</span><span class="tooltip-val">${n.shared.size} recipes · ${Math.round(n.shared.busy * 100)}% busy · build ${Math.max(1, Math.ceil(n.shared.busy - 0.00001))}</span></div>` : ""}
             ${m.overclockMode && m.overclockMode !== "STANDARD" ? `<div class="tooltip-row"><span class="tooltip-label">Overclock</span><span class="tooltip-val">${escapeHtml(m.overclockMode.replace(/_/g, " ").toLowerCase())}</span></div>` : ""}
         </div>
     `;

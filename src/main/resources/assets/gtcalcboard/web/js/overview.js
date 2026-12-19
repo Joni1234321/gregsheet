@@ -106,7 +106,6 @@ function machineSection(ov, matches) {
 
 /** Selects these machines and centres the view on them, keeping the zoom. */
 function focusNodes(nodes) {
-    nodes = nodes.filter(n => !n.isFoldedInFrame);
     if (nodes.length === 0) return;
     selectedNodeIds.clear();
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
