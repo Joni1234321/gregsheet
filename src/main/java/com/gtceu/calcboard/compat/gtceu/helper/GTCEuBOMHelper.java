@@ -234,134 +234,208 @@ public final class GTCEuBOMHelper {
     }
 
     private static List<MultiblockStructurePart> resolveMachineParts(RecipeNode node, MultiblockStructureDef def, boolean dualLowerTierEnergyHatches, BOMHatchTierMode tierMode) {
-        List<MultiblockStructurePart> list = new ArrayList<>();
         GTVoltageTier tier = node.getTargetTier() != null ? node.getTargetTier() : GTVoltageTier.LV;
         boolean isSteam = isSteamMachine(node, def);
-
-        int fluidInCount = (int) node.getInputs().stream().filter(IngredientStack::isFluid).count();
-        int fluidOutCount = (int) node.getOutputs().stream().filter(IngredientStack::isFluid).count();
-        int itemInCount = (int) node.getInputs().stream().filter(IngredientStack::isItem).count();
-        int itemOutCount = (int) node.getOutputs().stream().filter(IngredientStack::isItem).count();
-
         if (def == null) {
-            ResourceLocation machineId = node.getMachineIcon();
-            IModAdapter adapter = ModAdapterRegistry.getAdapterForNode(node);
-            if (adapter != null) {
-                ResourceLocation tieredWs = adapter.getWorkstationForTier(node, tier);
-                if (tieredWs != null) {
-                    machineId = tieredWs;
-                }
+            return resolvePartsWithoutStructure(node, tier, isSteam, dualLowerTierEnergyHatches);
+        }
+
+        PartsBuild build = new PartsBuild(node, def, tier, isSteam, dualLowerTierEnergyHatches, tierMode);
+        for (MultiblockStructurePart part : def.parts()) {
+            if (part != null) {
+                build.placeStructurePart(part);
             }
-            boolean isMachine = adapter != null && adapter.isLikelyMachineOrStructure(node, machineId);
-            if (!isMachine) {
-                return list;
+        }
+        build.addCustomHatches();
+        build.addLeftoverHelixesAndParallel();
+        int baseHatchCount = countHatches(def.parts());
+        build.addMissingParts(baseHatchCount);
+        adjustPrimaryCasing(build.list, def, baseHatchCount);
+        return build.list;
+    }
+
+    /** Parts for a machine with no known structure: the controller, its power input and its addons. */
+    private static List<MultiblockStructurePart> resolvePartsWithoutStructure(RecipeNode node, GTVoltageTier tier, boolean isSteam, boolean dualLowerTierEnergyHatches) {
+        List<MultiblockStructurePart> list = new ArrayList<>();
+        ResourceLocation machineId = node.getMachineIcon();
+        IModAdapter adapter = ModAdapterRegistry.getAdapterForNode(node);
+        if (adapter != null) {
+            ResourceLocation tieredWs = adapter.getWorkstationForTier(node, tier);
+            if (tieredWs != null) {
+                machineId = tieredWs;
             }
-            if (machineId != null) {
-                String controllerName = resolveDisplayName(machineId, com.gtceu.calcboard.api.bom.MultiblockStructureCatalog.formatMachineName(machineId.getPath()));
-                list.add(new MultiblockStructurePart(machineId, controllerName, 1, PartCategory.CONTROLLER));
-            }
-            if (isSteam) {
-                list.add(new MultiblockStructurePart(
-                    STEAM_INPUT_HATCH_ID,
-                    resolveDisplayName(STEAM_INPUT_HATCH_ID, "Steam Input Hatch"),
-                    1,
-                    PartCategory.HATCH_BUS
-                ));
-            } else if (node.getEnergyType() == EnergyType.ELECTRIC_EU) {
-                ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
-                if (ehId != null) {
-                    list.add(new MultiblockStructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), dualLowerTierEnergyHatches ? 2 : 1, PartCategory.HATCH_BUS));
-                }
-            }
-            for (MachineAddon addon : node.getAddons()) {
-                if (addon != null && addon.getItemIcon() != null) {
-                    list.add(new MultiblockStructurePart(addon.getItemIcon(), addon.getName(), 1, PartCategory.HATCH_BUS));
-                }
-            }
+        }
+        boolean isMachine = adapter != null && adapter.isLikelyMachineOrStructure(node, machineId);
+        if (!isMachine) {
             return list;
         }
-
-        MachineAddon equippedCoil = null;
+        if (machineId != null) {
+            String controllerName = resolveDisplayName(machineId, com.gtceu.calcboard.api.bom.MultiblockStructureCatalog.formatMachineName(machineId.getPath()));
+            list.add(new MultiblockStructurePart(machineId, controllerName, 1, PartCategory.CONTROLLER));
+        }
+        if (isSteam) {
+            list.add(new MultiblockStructurePart(
+                STEAM_INPUT_HATCH_ID,
+                resolveDisplayName(STEAM_INPUT_HATCH_ID, "Steam Input Hatch"),
+                1,
+                PartCategory.HATCH_BUS
+            ));
+        } else if (node.getEnergyType() == EnergyType.ELECTRIC_EU) {
+            ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
+            if (ehId != null) {
+                list.add(new MultiblockStructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), dualLowerTierEnergyHatches ? 2 : 1, PartCategory.HATCH_BUS));
+            }
+        }
         for (MachineAddon addon : node.getAddons()) {
-            if (addon != null && addon.getCategory() == MachineAddon.Category.COIL) {
-                equippedCoil = addon;
-                break;
+            if (addon != null && addon.getItemIcon() != null) {
+                list.add(new MultiblockStructurePart(addon.getItemIcon(), addon.getName(), 1, PartCategory.HATCH_BUS));
+            }
+        }
+        return list;
+    }
+
+    private static int countHatches(List<MultiblockStructurePart> parts) {
+        int count = 0;
+        for (MultiblockStructurePart p : parts) {
+            if (p != null && p.category() == PartCategory.HATCH_BUS) {
+                count += p.amount();
+            }
+        }
+        return count;
+    }
+
+    /** Takes casings away for each hatch added beyond the structure's own, or adds them back for each one fewer. */
+    private static void adjustPrimaryCasing(List<MultiblockStructurePart> list, MultiblockStructureDef def, int baseHatchCount) {
+        int extraHatches = countHatches(list) - baseHatchCount;
+        if (extraHatches == 0) return;
+        int maxCasingIdx = findPrimaryCasingIndex(list, def);
+        if (maxCasingIdx < 0) return;
+        MultiblockStructurePart primaryCasing = list.get(maxCasingIdx);
+        int adjustedAmount = Math.max(0, primaryCasing.amount() - extraHatches);
+        if (adjustedAmount > 0) {
+            list.set(maxCasingIdx, new MultiblockStructurePart(
+                primaryCasing.itemId(),
+                primaryCasing.displayName(),
+                adjustedAmount,
+                PartCategory.CASING
+            ));
+        } else {
+            list.remove(maxCasingIdx);
+        }
+    }
+
+    /** The parts list for one machine with a known structure, built in steps. */
+    private static final class PartsBuild {
+        final List<MultiblockStructurePart> list = new ArrayList<>();
+        private final RecipeNode node;
+        private final MultiblockStructureDef def;
+        private final GTVoltageTier tier;
+        private final boolean isSteam;
+        private final boolean dualLowerTierEnergyHatches;
+        private final BOMHatchTierMode tierMode;
+
+        private final int fluidInCount;
+        private final int fluidOutCount;
+        private final int itemInCount;
+        private final int itemOutCount;
+
+        private MachineAddon equippedCoil;
+        private MachineAddon equippedMaint;
+        private MachineAddon equippedMuffler;
+        private MachineAddon equippedParallel;
+        private final List<MachineAddon> equippedEnergyHatches = new ArrayList<>();
+        private Map<com.gtceu.calcboard.api.type.GTThreadingHelix, Integer> equippedHelixes;
+
+        private boolean hasCustomItemIn;
+        private boolean hasCustomItemOut;
+        private boolean hasCustomFluidIn;
+        private boolean hasCustomFluidOut;
+        private int neededItemIn;
+        private int neededItemOut;
+        private int neededFluidIn;
+        private int neededFluidOut;
+        private final Map<ResourceLocation, Integer> customHatchCounts = new LinkedHashMap<>();
+        private final Map<ResourceLocation, String> customHatchNames = new LinkedHashMap<>();
+
+        private boolean handledEnergyHatch;
+        private boolean handledItemIn;
+        private boolean handledItemOut;
+        private boolean handledFluidIn;
+        private boolean handledFluidOut;
+        private boolean handledMaint;
+        private boolean handledParallel;
+        private boolean handledHelixes;
+
+        PartsBuild(RecipeNode node, MultiblockStructureDef def, GTVoltageTier tier, boolean isSteam, boolean dualLowerTierEnergyHatches, BOMHatchTierMode tierMode) {
+            this.node = node;
+            this.def = def;
+            this.tier = tier;
+            this.isSteam = isSteam;
+            this.dualLowerTierEnergyHatches = dualLowerTierEnergyHatches;
+            this.tierMode = tierMode;
+            this.fluidInCount = (int) node.getInputs().stream().filter(IngredientStack::isFluid).count();
+            this.fluidOutCount = (int) node.getOutputs().stream().filter(IngredientStack::isFluid).count();
+            this.itemInCount = (int) node.getInputs().stream().filter(IngredientStack::isItem).count();
+            this.itemOutCount = (int) node.getOutputs().stream().filter(IngredientStack::isItem).count();
+            this.neededItemIn = itemInCount;
+            this.neededItemOut = itemOutCount;
+            this.neededFluidIn = fluidInCount;
+            this.neededFluidOut = fluidOutCount;
+            findEquippedAddons();
+            for (GTHatchAddon h : collectCustomHatches()) {
+                applyCustomHatch(h);
             }
         }
 
-        MachineAddon equippedMaint = null;
-        MachineAddon equippedMuffler = null;
-        for (MachineAddon addon : node.getAddons()) {
-            if (addon != null && addon.getCategory() == MachineAddon.Category.MAINTENANCE) {
-                if (addon.getId() != null && addon.getId().toLowerCase(Locale.ROOT).contains("muffler")) {
-                    equippedMuffler = addon;
-                } else if (equippedMaint == null) {
-                    equippedMaint = addon;
+        private void findEquippedAddons() {
+            for (MachineAddon addon : node.getAddons()) {
+                if (addon == null) continue;
+                if (addon.getCategory() == MachineAddon.Category.COIL && equippedCoil == null) {
+                    equippedCoil = addon;
+                }
+                if (addon.getCategory() == MachineAddon.Category.MAINTENANCE) {
+                    if (addon.getId() != null && addon.getId().toLowerCase(Locale.ROOT).contains("muffler")) {
+                        equippedMuffler = addon;
+                    } else if (equippedMaint == null) {
+                        equippedMaint = addon;
+                    }
+                }
+                if (addon.getCategory() == MachineAddon.Category.ENERGY_HATCH) {
+                    equippedEnergyHatches.add(addon);
+                }
+                if (addon.getCategory() == MachineAddon.Category.PARALLEL && equippedParallel == null) {
+                    equippedParallel = addon;
                 }
             }
-        }
-
-        boolean handledEnergyHatch = false;
-        boolean handledItemIn = false;
-        boolean handledItemOut = false;
-        boolean handledFluidIn = false;
-        boolean handledFluidOut = false;
-        boolean handledMaint = false;
-
-        List<MachineAddon> equippedEnergyHatches = new ArrayList<>();
-        for (MachineAddon addon : node.getAddons()) {
-            if (addon != null && addon.getCategory() == MachineAddon.Category.ENERGY_HATCH) {
-                equippedEnergyHatches.add(addon);
+            if (node.hasThreading() && RecipeNodeThreadingHelper.getThreadingConfig(node).getTotalHelixCount() > 0) {
+                equippedHelixes = RecipeNodeThreadingHelper.getThreadingConfig(node).getHelixCounts();
             }
         }
 
-        boolean handledParallel = false;
-        MachineAddon equippedParallel = null;
-        for (MachineAddon addon : node.getAddons()) {
-            if (addon != null && addon.getCategory() == MachineAddon.Category.PARALLEL) {
-                equippedParallel = addon;
-                break;
-            }
-        }
-
-        boolean handledHelixes = false;
-        Map<com.gtceu.calcboard.api.type.GTThreadingHelix, Integer> equippedHelixes = null;
-        if (node.hasThreading() && RecipeNodeThreadingHelper.getThreadingConfig(node).getTotalHelixCount() > 0) {
-            equippedHelixes = RecipeNodeThreadingHelper.getThreadingConfig(node).getHelixCounts();
-        }
-
-        List<GTHatchAddon> equippedCustomHatches = new ArrayList<>();
-        for (MachineAddon addon : node.getAddons()) {
-            if (addon instanceof GTHatchAddon gh) {
-                equippedCustomHatches.add(gh);
-            } else if (addon != null && addon.getCategory() == AddonCategory.HATCH_BUS) {
-                var stats = GTHatchHelper.extractStatsFromMachineDef(null, addon.getItemIcon());
-                if (stats != null) {
-                    equippedCustomHatches.add(new GTHatchAddon(
-                        addon.getId(), addon.getName(), addon.getDescription(), addon.getItemIcon(),
-                        stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME()
-                    ));
-                } else {
-                    equippedCustomHatches.add(new GTHatchAddon(
-                        addon.getId(), addon.getName(), addon.getDescription(), addon.getItemIcon()
-                    ));
+        private List<GTHatchAddon> collectCustomHatches() {
+            List<GTHatchAddon> hatches = new ArrayList<>();
+            for (MachineAddon addon : node.getAddons()) {
+                if (addon instanceof GTHatchAddon gh) {
+                    hatches.add(gh);
+                } else if (addon != null && addon.getCategory() == AddonCategory.HATCH_BUS) {
+                    var stats = GTHatchHelper.extractStatsFromMachineDef(null, addon.getItemIcon());
+                    if (stats != null) {
+                        hatches.add(new GTHatchAddon(
+                            addon.getId(), addon.getName(), addon.getDescription(), addon.getItemIcon(),
+                            stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME()
+                        ));
+                    } else {
+                        hatches.add(new GTHatchAddon(
+                            addon.getId(), addon.getName(), addon.getDescription(), addon.getItemIcon()
+                        ));
+                    }
                 }
             }
+            return hatches;
         }
 
-        boolean hasCustomItemIn = false;
-        boolean hasCustomItemOut = false;
-        boolean hasCustomFluidIn = false;
-        boolean hasCustomFluidOut = false;
-        int neededItemIn = itemInCount;
-        int neededItemOut = itemOutCount;
-        int neededFluidIn = fluidInCount;
-        int neededFluidOut = fluidOutCount;
-
-        Map<ResourceLocation, Integer> customHatchCounts = new LinkedHashMap<>();
-        Map<ResourceLocation, String> customHatchNames = new LinkedHashMap<>();
-
-        for (GTHatchAddon h : equippedCustomHatches) {
+        /** Counts a hatch the player added, and lowers how many standard hatches are still needed. */
+        private void applyCustomHatch(GTHatchAddon h) {
             if (h.getItemIcon() != null) {
                 customHatchCounts.put(h.getItemIcon(), customHatchCounts.getOrDefault(h.getItemIcon(), 0) + 1);
                 customHatchNames.put(h.getItemIcon(), h.getName());
@@ -407,19 +481,14 @@ public final class GTCEuBOMHelper {
             }
         }
 
-        for (MultiblockStructurePart part : def.parts()) {
-            if (part == null) continue;
+        /** Adds one slot of the structure, swapped for what the player equipped where that applies. */
+        void placeStructurePart(MultiblockStructurePart part) {
             String path = part.itemId() != null ? part.itemId().getPath().toLowerCase(Locale.ROOT) : "";
 
             if (path.contains("parallel")) {
                 if (equippedParallel != null && equippedParallel.getItemIcon() != null) {
                     handledParallel = true;
-                    list.add(new MultiblockStructurePart(
-                        equippedParallel.getItemIcon(),
-                        equippedParallel.getName(),
-                        part.amount(),
-                        PartCategory.HATCH_BUS
-                    ));
+                    list.add(new MultiblockStructurePart(equippedParallel.getItemIcon(), equippedParallel.getName(), part.amount(), PartCategory.HATCH_BUS));
                 }
             } else if (path.contains("data_access") || path.contains("computing_data") || path.contains("optical_data") || path.contains("object_holder")) {
                 if (isDataAccessPartEquipped(node, part.itemId())) {
@@ -432,35 +501,13 @@ public final class GTCEuBOMHelper {
                 }
             } else if (part.category() == PartCategory.COIL || CoilHelper.isHeatingCoil(part.itemId())) {
                 if (equippedCoil != null && equippedCoil.getItemIcon() != null && def.coilSlotCount() > 0) {
-                    list.add(new MultiblockStructurePart(
-                        equippedCoil.getItemIcon(),
-                        equippedCoil.getName(),
-                        part.amount(),
-                        PartCategory.COIL
-                    ));
+                    list.add(new MultiblockStructurePart(equippedCoil.getItemIcon(), equippedCoil.getName(), part.amount(), PartCategory.COIL));
                 } else {
                     list.add(part);
                 }
             } else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || path.contains("laser_target") || path.contains("laser_source")) {
                 handledEnergyHatch = true;
-                if (isSteam) {
-                    ensureSteamInputHatch(list);
-                } else if (!equippedEnergyHatches.isEmpty()) {
-                    appendEquippedEnergyHatches(list, equippedEnergyHatches);
-                } else {
-                    ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
-                    int count = dualLowerTierEnergyHatches ? Math.max(2, part.amount() * 2) : part.amount();
-                    if (ehId != null) {
-                        list.add(new MultiblockStructurePart(
-                            ehId,
-                            resolveDisplayName(ehId, formatDisplayName(ehId)),
-                            count,
-                            PartCategory.HATCH_BUS
-                        ));
-                    } else {
-                        list.add(part);
-                    }
-                }
+                placeEnergyHatch(part);
             } else if (path.contains("input_bus") || path.contains("import_bus") || path.contains("item_import")) {
                 handledItemIn = true;
                 appendInputBusPart(list, part, def, tier, isSteam, hasCustomItemIn, neededItemIn, itemInCount, tierMode);
@@ -479,183 +526,125 @@ public final class GTCEuBOMHelper {
                     appendMaintenancePart(list, equippedMaint, part);
                 }
             } else if (path.contains("muffler")) {
-                if (equippedMuffler != null && equippedMuffler.getItemIcon() != null) {
-                    list.add(new MultiblockStructurePart(
-                        equippedMuffler.getItemIcon(),
-                        equippedMuffler.getName(),
-                        part.amount(),
-                        PartCategory.HATCH_BUS
-                    ));
-                } else {
-                    ResourceLocation mId = resolveMufflerHatchId(tier);
-                    if (mId != null) {
-                        list.add(new MultiblockStructurePart(
-                            mId,
-                            resolveDisplayName(mId, formatDisplayName(mId)),
-                            part.amount(),
-                            PartCategory.HATCH_BUS
-                        ));
-                    } else {
-                        list.add(part);
-                    }
-                }
+                placeMuffler(part);
             } else {
                 list.add(part);
             }
         }
 
-        for (var entry : customHatchCounts.entrySet()) {
-            list.add(new MultiblockStructurePart(
-                entry.getKey(),
-                customHatchNames.get(entry.getKey()),
-                entry.getValue(),
-                PartCategory.HATCH_BUS
-            ));
-        }
-
-        if (!handledHelixes && equippedHelixes != null && !equippedHelixes.isEmpty()) {
-            for (var entry : equippedHelixes.entrySet()) {
-                if (entry.getValue() > 0) {
-                    list.add(new MultiblockStructurePart(
-                        entry.getKey().getId(),
-                        entry.getKey().getEnglishName(),
-                        entry.getValue(),
-                        PartCategory.COIL
-                    ));
-                }
-            }
-        }
-
-        if (!handledParallel && equippedParallel != null && equippedParallel.getItemIcon() != null) {
-            list.add(new MultiblockStructurePart(
-                equippedParallel.getItemIcon(),
-                equippedParallel.getName(),
-                1,
-                PartCategory.HATCH_BUS
-            ));
-        }
-
-        int baseHatchCount = 0;
-        for (MultiblockStructurePart p : def.parts()) {
-            if (p != null && p.category() == PartCategory.HATCH_BUS) {
-                baseHatchCount += p.amount();
-            }
-        }
-
-        // Automatic fallback: Add Energy Hatches if not already handled in def.parts
-        if (!handledEnergyHatch) {
+        private void placeEnergyHatch(MultiblockStructurePart part) {
             if (isSteam) {
                 ensureSteamInputHatch(list);
             } else if (!equippedEnergyHatches.isEmpty()) {
                 appendEquippedEnergyHatches(list, equippedEnergyHatches);
-            } else if (baseHatchCount == 0 && !node.isGenerator() && node.getEnergyType() != com.gtceu.calcboard.api.type.EnergyType.NONE && node.getEnergyType() != com.gtceu.calcboard.api.type.EnergyType.KINETIC_SU) {
+            } else {
                 ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
-                int count = dualLowerTierEnergyHatches ? 2 : 1;
+                int count = dualLowerTierEnergyHatches ? Math.max(2, part.amount() * 2) : part.amount();
                 if (ehId != null) {
-                    list.add(new MultiblockStructurePart(
-                        ehId,
-                        resolveDisplayName(ehId, formatDisplayName(ehId)),
-                        count,
-                        PartCategory.HATCH_BUS
-                    ));
+                    list.add(new MultiblockStructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), count, PartCategory.HATCH_BUS));
+                } else {
+                    list.add(part);
                 }
             }
         }
 
-        // Automatic fallback: Add missing required Input Bus if not already handled
-        if (!handledItemIn && neededItemIn > 0 && !hasCustomItemIn) {
-            boolean isSteamBus = isSteam || def.supportsAbility("STEAM_IMPORT_ITEMS");
-            GTVoltageTier busTier = isSteamBus ? null : determineBusTier(tier, neededItemIn, tierMode);
+        private void placeMuffler(MultiblockStructurePart part) {
+            if (equippedMuffler != null && equippedMuffler.getItemIcon() != null) {
+                list.add(new MultiblockStructurePart(equippedMuffler.getItemIcon(), equippedMuffler.getName(), part.amount(), PartCategory.HATCH_BUS));
+                return;
+            }
+            ResourceLocation mId = resolveMufflerHatchId(tier);
+            if (mId != null) {
+                list.add(new MultiblockStructurePart(mId, resolveDisplayName(mId, formatDisplayName(mId)), part.amount(), PartCategory.HATCH_BUS));
+            } else {
+                list.add(part);
+            }
+        }
+
+        void addCustomHatches() {
+            for (var entry : customHatchCounts.entrySet()) {
+                list.add(new MultiblockStructurePart(entry.getKey(), customHatchNames.get(entry.getKey()), entry.getValue(), PartCategory.HATCH_BUS));
+            }
+        }
+
+        /** Helixes and parallel hatches the player equipped that the structure has no slot for. */
+        void addLeftoverHelixesAndParallel() {
+            if (!handledHelixes && equippedHelixes != null && !equippedHelixes.isEmpty()) {
+                for (var entry : equippedHelixes.entrySet()) {
+                    if (entry.getValue() > 0) {
+                        list.add(new MultiblockStructurePart(entry.getKey().getId(), entry.getKey().getEnglishName(), entry.getValue(), PartCategory.COIL));
+                    }
+                }
+            }
+            if (!handledParallel && equippedParallel != null && equippedParallel.getItemIcon() != null) {
+                list.add(new MultiblockStructurePart(equippedParallel.getItemIcon(), equippedParallel.getName(), 1, PartCategory.HATCH_BUS));
+            }
+        }
+
+        /** Adds the hatches and buses the recipe needs that the structure did not list. */
+        void addMissingParts(int baseHatchCount) {
+            if (!handledEnergyHatch) {
+                addMissingEnergyHatch(baseHatchCount);
+            }
+            if (!handledItemIn && neededItemIn > 0 && !hasCustomItemIn) {
+                addMissingBus(neededItemIn, isSteam || def.supportsAbility("STEAM_IMPORT_ITEMS"), STEAM_INPUT_BUS_ID, true);
+            }
+            if (!handledItemOut && neededItemOut > 0 && !hasCustomItemOut) {
+                addMissingBus(neededItemOut, isSteam || def.supportsAbility("STEAM_EXPORT_ITEMS"), STEAM_OUTPUT_BUS_ID, false);
+            }
+            if (!handledFluidIn && neededFluidIn > 0 && !hasCustomFluidIn) {
+                boolean isSteamHatch = isSteam || def.supportsAbility("STEAM_IMPORT_FLUIDS") || def.supportsAbility("STEAM");
+                addMissingFluidHatch(neededFluidIn, isSteamHatch, true);
+            }
+            if (!handledFluidOut && neededFluidOut > 0 && !hasCustomFluidOut) {
+                addMissingFluidHatch(neededFluidOut, isSteam || def.supportsAbility("STEAM_EXPORT_FLUIDS"), false);
+            }
+            if (!handledMaint && !isSteam) {
+                addMissingMaintenance(baseHatchCount);
+            }
+        }
+
+        private void addMissingEnergyHatch(int baseHatchCount) {
+            if (isSteam) {
+                ensureSteamInputHatch(list);
+            } else if (!equippedEnergyHatches.isEmpty()) {
+                appendEquippedEnergyHatches(list, equippedEnergyHatches);
+            } else if (baseHatchCount == 0 && !node.isGenerator() && node.getEnergyType() != EnergyType.NONE && node.getEnergyType() != EnergyType.KINETIC_SU) {
+                ResourceLocation ehId = resolveEnergyHatchId(tier, dualLowerTierEnergyHatches);
+                if (ehId != null) {
+                    list.add(new MultiblockStructurePart(ehId, resolveDisplayName(ehId, formatDisplayName(ehId)), dualLowerTierEnergyHatches ? 2 : 1, PartCategory.HATCH_BUS));
+                }
+            }
+        }
+
+        private void addMissingBus(int needed, boolean isSteamBus, ResourceLocation steamBusId, boolean input) {
+            GTVoltageTier busTier = isSteamBus ? null : determineBusTier(tier, needed, tierMode);
             int slotsPerBus = isSteamBus ? 4 : GTHatchHelper.getBusSlotCount(busTier);
-            int neededBuses = (int) Math.ceil((double) neededItemIn / (double) Math.max(1, slotsPerBus));
-            ResourceLocation busId = isSteamBus ? STEAM_INPUT_BUS_ID : resolveInputBusId(busTier);
+            int neededBuses = (int) Math.ceil((double) needed / (double) Math.max(1, slotsPerBus));
+            ResourceLocation busId = isSteamBus ? steamBusId : (input ? resolveInputBusId(busTier) : resolveOutputBusId(busTier));
             if (busId != null && neededBuses > 0) {
                 list.add(new MultiblockStructurePart(busId, resolveDisplayName(busId, formatDisplayName(busId)), neededBuses, PartCategory.HATCH_BUS));
             }
         }
 
-        // Automatic fallback: Add missing required Output Bus if not already handled
-        if (!handledItemOut && neededItemOut > 0 && !hasCustomItemOut) {
-            boolean isSteamBus = isSteam || def.supportsAbility("STEAM_EXPORT_ITEMS");
-            GTVoltageTier busTier = isSteamBus ? null : determineBusTier(tier, neededItemOut, tierMode);
-            int slotsPerBus = isSteamBus ? 4 : GTHatchHelper.getBusSlotCount(busTier);
-            int neededBuses = (int) Math.ceil((double) neededItemOut / (double) Math.max(1, slotsPerBus));
-            ResourceLocation busId = isSteamBus ? STEAM_OUTPUT_BUS_ID : resolveOutputBusId(busTier);
-            if (busId != null && neededBuses > 0) {
-                list.add(new MultiblockStructurePart(busId, resolveDisplayName(busId, formatDisplayName(busId)), neededBuses, PartCategory.HATCH_BUS));
-            }
-        }
-
-        // Automatic fallback: Add missing required Input Hatch if not already handled
-        if (!handledFluidIn && neededFluidIn > 0 && !hasCustomFluidIn) {
-            boolean isSteamHatch = isSteam || def.supportsAbility("STEAM_IMPORT_FLUIDS") || def.supportsAbility("STEAM");
+        private void addMissingFluidHatch(int needed, boolean isSteamHatch, boolean input) {
             GTVoltageTier hatchTier = isSteamHatch ? null : determineHatchTier(tier, tierMode);
-            ResourceLocation hatchId = isSteamHatch ? STEAM_INPUT_HATCH_ID : resolveInputHatchId(hatchTier);
+            ResourceLocation hatchId = isSteamHatch ? STEAM_INPUT_HATCH_ID : (input ? resolveInputHatchId(hatchTier) : resolveOutputHatchId(hatchTier));
             if (hatchId != null) {
-                list.add(new MultiblockStructurePart(hatchId, resolveDisplayName(hatchId, formatDisplayName(hatchId)), neededFluidIn, PartCategory.HATCH_BUS));
+                list.add(new MultiblockStructurePart(hatchId, resolveDisplayName(hatchId, formatDisplayName(hatchId)), needed, PartCategory.HATCH_BUS));
             }
         }
 
-        // Automatic fallback: Add missing required Output Hatch if not already handled
-        if (!handledFluidOut && neededFluidOut > 0 && !hasCustomFluidOut) {
-            boolean isSteamHatch = isSteam || def.supportsAbility("STEAM_EXPORT_FLUIDS");
-            GTVoltageTier hatchTier = isSteamHatch ? null : determineHatchTier(tier, tierMode);
-            ResourceLocation hatchId = isSteamHatch ? STEAM_INPUT_HATCH_ID : resolveOutputHatchId(hatchTier);
-            if (hatchId != null) {
-                list.add(new MultiblockStructurePart(hatchId, resolveDisplayName(hatchId, formatDisplayName(hatchId)), neededFluidOut, PartCategory.HATCH_BUS));
-            }
-        }
-
-        // Automatic fallback: Add Maintenance Hatch if not already handled
-        if (!handledMaint && !isSteam) {
+        private void addMissingMaintenance(int baseHatchCount) {
             if (equippedMaint != null && equippedMaint.getItemIcon() != null) {
-                list.add(new MultiblockStructurePart(
-                    equippedMaint.getItemIcon(),
-                    equippedMaint.getName(),
-                    1,
-                    PartCategory.HATCH_BUS
-                ));
-            } else if (baseHatchCount == 0 && node.getEnergyType() != com.gtceu.calcboard.api.type.EnergyType.NONE) {
+                list.add(new MultiblockStructurePart(equippedMaint.getItemIcon(), equippedMaint.getName(), 1, PartCategory.HATCH_BUS));
+            } else if (baseHatchCount == 0 && node.getEnergyType() != EnergyType.NONE) {
                 ResourceLocation defMaint = ResourceLocation.tryParse("gtceu:maintenance_hatch");
                 if (defMaint != null) {
-                    list.add(new MultiblockStructurePart(
-                        defMaint,
-                        resolveDisplayName(defMaint, "Maintenance Hatch"),
-                        1,
-                        PartCategory.HATCH_BUS
-                    ));
+                    list.add(new MultiblockStructurePart(defMaint, resolveDisplayName(defMaint, "Maintenance Hatch"), 1, PartCategory.HATCH_BUS));
                 }
             }
         }
-
-        // Adjust primary structural casing count based on hatch count difference
-        int resolvedHatchCount = 0;
-        for (MultiblockStructurePart p : list) {
-            if (p != null && p.category() == PartCategory.HATCH_BUS) {
-                resolvedHatchCount += p.amount();
-            }
-        }
-
-        int extraHatches = resolvedHatchCount - baseHatchCount;
-        if (extraHatches != 0) {
-            int maxCasingIdx = findPrimaryCasingIndex(list, def);
-            if (maxCasingIdx >= 0) {
-                MultiblockStructurePart primaryCasing = list.get(maxCasingIdx);
-                int adjustedAmount = Math.max(0, primaryCasing.amount() - extraHatches);
-                if (adjustedAmount > 0) {
-                    list.set(maxCasingIdx, new MultiblockStructurePart(
-                        primaryCasing.itemId(),
-                        primaryCasing.displayName(),
-                        adjustedAmount,
-                        PartCategory.CASING
-                    ));
-                } else {
-                    list.remove(maxCasingIdx);
-                }
-            }
-        }
-
-        return list;
     }
 
     private static boolean isDataAccessPartEquipped(RecipeNode node, ResourceLocation itemId) {

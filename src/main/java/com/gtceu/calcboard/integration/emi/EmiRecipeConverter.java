@@ -34,6 +34,23 @@ public class EmiRecipeConverter {
     }
 
     public static RecipeNode convert(EmiRecipe recipe, ResourceLocation preferredWorkstation) {
+        String name = buildRecipeName(recipe, preferredWorkstation);
+        RecipeDetails details = extractRecipeDetails(recipe, preferredWorkstation);
+        ResourceLocation catId = recipe.getCategory() != null ? recipe.getCategory().getId() : null;
+
+        RecipeNode node = createNode(name, details, catId);
+        assignWorkstationsAndIcon(node, recipe, preferredWorkstation, details);
+        Object backing = unwrapBackingRecipe(recipe);
+        applyRecipeProperties(node, recipe, details, backing, catId);
+        addIngredients(node, recipe, details, backing);
+        chooseMachineKind(node, recipe, catId);
+        applyDefaultEquipment(node, preferredWorkstation);
+        finishTierAndSpec(node);
+        return node;
+    }
+
+    /** "Machine (First Input)", falling back to the category, the recipe ID or the first input. */
+    private static String buildRecipeName(EmiRecipe recipe, ResourceLocation preferredWorkstation) {
         String catName = null;
         if (recipe.getCategory() != null && recipe.getCategory().getId() != null) {
             String catPath = recipe.getCategory().getId().getPath();
@@ -75,15 +92,15 @@ public class EmiRecipeConverter {
         } else {
             name = "Recipe";
         }
+        return name;
+    }
 
-        RecipeDetails details = extractRecipeDetails(recipe, preferredWorkstation);
-
+    private static RecipeNode createNode(String name, RecipeDetails details, ResourceLocation catId) {
         RecipeNode node = RecipeNode.create(name, details.durationTicks, details.eut, details.tier);
         node.setGenerator(details.isGenerator);
         if (details.energyType != null && details.energyType != EnergyType.ELECTRIC_EU) {
             node.setEnergyType(details.energyType);
         }
-        ResourceLocation catId = recipe.getCategory() != null ? recipe.getCategory().getId() : null;
         if (catId != null) {
             node.setRecipeCategoryId(catId);
             var cap = com.gtceu.calcboard.api.catalog.CategoryCapabilityMatrix.getInstance().getCapability(catId);
@@ -91,7 +108,11 @@ public class EmiRecipeConverter {
                 node.setMultiblock(true);
             }
         }
+        return node;
+    }
 
+    /** Lists the machines that can run the recipe and picks the one shown on the card. */
+    private static void assignWorkstationsAndIcon(RecipeNode node, EmiRecipe recipe, ResourceLocation preferredWorkstation, RecipeDetails details) {
         List<ResourceLocation> allWs = findAllWorkstations(recipe);
         node.getAvailableWorkstations().clear();
         for (ResourceLocation ws : allWs) {
@@ -121,9 +142,10 @@ public class EmiRecipeConverter {
         } else if (!node.getAvailableWorkstations().isEmpty()) {
             node.setMachineIcon(node.getAvailableWorkstations().get(0));
         }
+    }
 
-        // Run Extensible Recipe Property Extractor Pipeline (RFC-002)
-        Object backing = unwrapBackingRecipe(recipe);
+    /** Recipe properties: mod-specific values, temperature, RF energy and circuit number. */
+    private static void applyRecipeProperties(RecipeNode node, EmiRecipe recipe, RecipeDetails details, Object backing, ResourceLocation catId) {
         CompoundTag recipeDataTag = com.gtceu.calcboard.compat.gtceu.GTCEuRecipeHandler.extractRecipeDataTag(backing);
         com.gtceu.calcboard.api.property.RecipePropertyExtractorPipeline.extractAll(backing, recipeDataTag, catId, node.getProperties());
 
@@ -152,7 +174,10 @@ public class EmiRecipeConverter {
         if (details.circuitNumber >= 0) {
             node.setCircuitNumber(details.circuitNumber);
         }
+    }
 
+    /** Inputs and outputs, including per-tick GregTech ingredients and extras added by mod adapters. */
+    private static void addIngredients(RecipeNode node, EmiRecipe recipe, RecipeDetails details, Object backing) {
         List<IngredientStack> gtTickInputs = null;
         List<IngredientStack> gtTickOutputs = null;
         if (backing != null && com.gtceu.calcboard.compat.gtceu.GTCEuRecipeHandler.isGTRecipe(backing)) {
@@ -212,7 +237,10 @@ public class EmiRecipeConverter {
         for (IngredientStack eout : details.extraOutputs) {
             node.addOutput(eout.copy());
         }
+    }
 
+    /** Decides between single-block and multiblock machines, and handles fusion reactors. */
+    private static void chooseMachineKind(RecipeNode node, EmiRecipe recipe, ResourceLocation catId) {
         if (catId != null) {
             node.setRecipeCategoryId(catId);
             com.gtceu.calcboard.api.catalog.CategoryCapability cap = com.gtceu.calcboard.api.catalog.CategoryCapabilityMatrix.getInstance().getCapability(catId);
@@ -261,7 +289,10 @@ public class EmiRecipeConverter {
                 }
             }
         }
+    }
 
+    /** Installs the coil, reflector, turbine parallel and default traits the recipe needs. */
+    private static void applyDefaultEquipment(RecipeNode node, ResourceLocation preferredWorkstation) {
         // Auto-provision Heating Coil if temperature is required
         int reqTemp = node.getProperties().get(com.gtceu.calcboard.compat.gtceu.GTCEuProperties.EBF_TEMPERATURE);
         if (reqTemp <= 0) reqTemp = node.getRecipeTemperature();
@@ -283,6 +314,9 @@ public class EmiRecipeConverter {
         if (preferredWorkstation == null) {
             com.gtceu.calcboard.api.preset.CategoryMachinePresetManager.getInstance().applyPresetIfPresent(node);
         }
+    }
+
+    private static void finishTierAndSpec(RecipeNode node) {
         var adapter = ModAdapterRegistry.getAdapterForNode(node);
         GTVoltageTier effectiveTier = node.getTargetTier() != null ? node.getTargetTier() : (node.getRecipeTier() != null ? node.getRecipeTier() : GTVoltageTier.LV);
         if (adapter != null) {
@@ -303,7 +337,6 @@ public class EmiRecipeConverter {
                 node.getOutputs()
         ));
         com.gtceu.calcboard.compat.gtceu.helper.GTCombustionHelper.ensureCombustionInputs(node);
-        return node;
     }
 
     public static List<ResourceLocation> findAllWorkstations(EmiRecipe recipe) {

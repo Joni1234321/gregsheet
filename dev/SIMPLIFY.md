@@ -10,6 +10,7 @@ We are going our own way from the author's version, so later author updates are 
 |---|---|
 | Update checker, Greate, TerraFirmaGreg | `client/update`, `compat/greate`, `compat/tfg`, `compat/extension` |
 | Team sharing | `client/team`, `server`, `network`, `api/team`, the team dialogs, and the team half of every screen |
+| Step 4: long functions | The parts list builder (`GTCEuBOMHelper.resolveMachineParts`), the EMI recipe converter and the badge setup (`GTBadgeProvider.registerAll`) are now short named steps. `EmiRecipeConverterSnapshotTest` records the converter's output |
 | Step 3 leftovers | 165 functions and values nothing used, 121 unused button texts in each language, and 15 helper functions that were copied word for word between files |
 
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
@@ -43,17 +44,12 @@ A browser board (`dev/WEB_EDITOR_PLAN.md`) may replace these screens, so leave t
 - Bigger copy-paste that is not word for word: `SysteamsModAdapter`/`ThermalModAdapter` water and steam rates, `BoundaryPinNodeRole`/`JunctionNodeRole`, `CrossPageSourceSearchDialog`/`QuickPageSwitcherDialog`, `JeiRecipeViewerAdapter`/`VanillaRecipeViewerAdapter`.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
-### Step 4: split the longest functions
-Move code into smaller named functions, one change per function, with no change in behaviour:
-1. `GTCEuBOMHelper.resolveMachineParts` (424 lines)
-2. `EmiRecipeConverter.convert` (about 270)
-3. `MultiblockBOMDialog.mouseClicked` (about 230) and `render`
-4. `BoardHotkeyHandler.handleKeyPressed` (about 230)
-5. `MachineSelectorDialog.render` (about 225)
-6. `GTBadgeProvider.registerAll` (about 225)
-7. `MachineConfigDialog.render` (about 215) and `mouseClickedInternal`
-
-For 1 and 2, first add tests that record today's results where the existing ones do not. Stop after this list: splitting every long function adds risk for little gain.
+### Step 4: what is left
+Items 1, 2 and 6 are done. The rest are on hold (see above), because the browser board may replace those screens:
+- `MultiblockBOMDialog.mouseClicked` (about 230 lines) and `render`
+- `BoardHotkeyHandler.handleKeyPressed` (about 230)
+- `MachineSelectorDialog.render` (about 225)
+- `MachineConfigDialog.render` (about 215) and `mouseClickedInternal`
 
 ## Traps
 
