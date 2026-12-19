@@ -576,7 +576,7 @@ public final class CoreSolverHarmonize {
 
     private static void postSolveEvent(CoreModelGraph graph) {
         try {
-            MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.PostSolve(graph));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.PostSolve(graph));
         } catch (Throwable ignored) {}
     }
 }

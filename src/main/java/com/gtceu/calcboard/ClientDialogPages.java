@@ -4,10 +4,7 @@ import static com.gtceu.calcboard.ClientDialog.text;
 
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import java.util.function.BiConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -423,7 +420,7 @@ public final class ClientDialogPages {
                     parent.rebuildWidgets();
                     changed();
                 });
-                ClientDialogDetailsSections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier, hov, false);
+                ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier, hov, false);
                 if (hov) {
                     tip = tier == null
                             ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto")

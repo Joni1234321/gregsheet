@@ -1,23 +1,17 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import java.util.function.IntPredicate;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
+import java.util.stream.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.*;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
@@ -50,7 +44,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         } else if (isFusion(node)) {
             renderFusionHeader(dialog, g, font, node, x, y, dialogW, mouseX, mouseY);
         } else if (CompatStarTech.HellForge.isHellForge(node)) {
-            CompatStarTechGui.renderHellForgeHeader(dialog, g, font, node, x, y, dialogW, mouseX, mouseY, state);
+            CompatGui.StarTech.renderHellForgeHeader(dialog, g, font, node, x, y, dialogW, mouseX, mouseY, state);
         } else if (isCoilMultiblock(node)) {
             renderCoilHeader(dialog, g, font, node, x, y, dialogW, mouseX, mouseY);
         } else {
@@ -97,7 +91,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         }
     }
 
-    // ---- shared helpers (also used by CompatGregtechGuiHeader and CompatStarTechGui) ----
+    // ---- shared helpers (also used by CompatGregtechGuiHeader and CompatGui.StarTech) ----
 
     static final int[] GREEN = {0xFF1C3A2A, 0xFF45B074, 0xFF55FF88};
 

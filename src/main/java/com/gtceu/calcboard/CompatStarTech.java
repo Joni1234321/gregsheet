@@ -1,31 +1,14 @@
 package com.gtceu.calcboard;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
 import com.gtceu.calcboard.CompatGregtechTurbines.Plasma;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.ToIntFunction;
-import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
+import java.lang.reflect.*;
+import java.util.*;
+import java.util.function.*;
+import java.util.stream.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.*;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fml.ModList;
@@ -49,12 +32,12 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public List<CoreModelPorts.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+    public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
         return Ports.INSTANCE.projectInputPorts(node, baseSpec);
     }
 
     @Override
-    public List<CoreModelPorts.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+    public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
         return Ports.INSTANCE.projectOutputPorts(node, baseSpec);
     }
 
@@ -1134,7 +1117,7 @@ public class CompatStarTech extends CompatGregtech {
         private Ports() {}
 
         @Override
-        public List<CoreModelPorts.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             if (!Reflection.isBacterialHarvester(node)) return CompatGregtech.Ports.INSTANCE.projectInputPorts(node, baseSpec);
             int metabolism = Bacteria.getMetabolism(node);
             return project(baseSpec != null ? baseSpec.baseInputs() : null, node.inputs, s -> s == null ? null
@@ -1144,17 +1127,17 @@ public class CompatStarTech extends CompatGregtech {
         }
 
         @Override
-        public List<CoreModelPorts.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             if (!Reflection.isBacterialHarvester(node)) return CompatGregtech.Ports.INSTANCE.projectOutputPorts(node, baseSpec);
             int production = Bacteria.getProduction(node);
             return project(baseSpec != null ? baseSpec.baseOutputs() : null, node.outputs, s -> s == null ? null : s.withAmount(s.amount / 5.0 * production));
         }
 
-        private static List<CoreModelPorts.Projected> project(List<CoreModelRecipe.Stack> fromSpec, List<CoreModelRecipe.Stack> fromNode, UnaryOperator<CoreModelRecipe.Stack> scale) {
+        private static List<CoreModelTypes.Ports.Projected> project(List<CoreModelRecipe.Stack> fromSpec, List<CoreModelRecipe.Stack> fromNode, UnaryOperator<CoreModelRecipe.Stack> scale) {
             List<CoreModelRecipe.Stack> source = fromSpec != null && !fromSpec.isEmpty() ? fromSpec : fromNode;
             if (source.isEmpty()) return Collections.emptyList();
             return Collections.unmodifiableList(IntStream.range(0, source.size())
-                    .mapToObj(i -> CoreModelPorts.Projected.ofCore(scale.apply(source.get(i)), i)).collect(Collectors.toList()));
+                    .mapToObj(i -> CoreModelTypes.Ports.Projected.ofCore(scale.apply(source.get(i)), i)).collect(Collectors.toList()));
         }
 
         private static boolean is(CoreModelRecipe.Stack stack, CoreModelRecipe.Stack.Type type, ResourceLocation id) {

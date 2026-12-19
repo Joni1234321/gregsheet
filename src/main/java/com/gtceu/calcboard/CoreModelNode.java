@@ -1,8 +1,6 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.CoreModelRoles.Junction;
-import com.gtceu.calcboard.CoreModelRoles.Machine;
-import com.gtceu.calcboard.CoreModelRoles.SubPage;
+import com.gtceu.calcboard.CoreModelRoles.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -34,8 +32,8 @@ public class CoreModelNode {
 
     private CoreModelRecipe.Spec baseSpec;
     private transient boolean portsDirty = true;
-    private transient List<CoreModelPorts.Projected> projectedInputs = Collections.emptyList();
-    private transient List<CoreModelPorts.Projected> projectedOutputs = Collections.emptyList();
+    private transient List<CoreModelTypes.Ports.Projected> projectedInputs = Collections.emptyList();
+    private transient List<CoreModelTypes.Ports.Projected> projectedOutputs = Collections.emptyList();
 
     public record PortOrigin(String internalNodeId, int internalPortIndex) {
         public CompoundTag serializeNBT() {
@@ -65,7 +63,7 @@ public class CoreModelNode {
             node.getAvailableWorkstations().add(machineId);
         }
         try {
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Node.Created(node));
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.Created(node));
         } catch (Throwable ignored) {}
         return node;
     }
@@ -120,10 +118,10 @@ public class CoreModelNode {
     }
 
     public CoreModelNode copy(String newId, Set<CoreModelGraph> visitedGraphs, int depth) {
-        if (this instanceof CoreModelPorts.BoundaryPin pin) {
-            CoreModelPorts.BoundaryPin cp = pin.getDirection() == CoreModelPorts.BoundaryPin.PinDirection.OUTPUT
-                    ? new CoreModelPorts.ModuleOutput(newId, pin.getPinLabel(), pin.getBoundIngredient())
-                    : new CoreModelPorts.ModuleInput(newId, pin.getPinLabel(), pin.getBoundIngredient());
+        if (this instanceof CoreModelTypes.Ports.BoundaryPin pin) {
+            CoreModelTypes.Ports.BoundaryPin cp = pin.getDirection() == CoreModelTypes.Ports.BoundaryPin.PinDirection.OUTPUT
+                    ? new CoreModelTypes.Ports.ModuleOutput(newId, pin.getPinLabel(), pin.getBoundIngredient())
+                    : new CoreModelTypes.Ports.ModuleInput(newId, pin.getPinLabel(), pin.getBoundIngredient());
             cp.copyFieldsFrom(this, visitedGraphs, depth);
             return cp;
         }
@@ -408,11 +406,11 @@ public class CoreModelNode {
         if (role instanceof Junction j) j.setLinkedSource(pageId, nodeId);
     }
 
-    public List<CoreModelPorts.CrossPageTarget> getExportTargets() {
+    public List<CoreModelTypes.Ports.CrossPageTarget> getExportTargets() {
         return role instanceof Junction j ? j.getExportTargets() : Collections.emptyList();
     }
 
-    public void addExportTarget(CoreModelPorts.CrossPageTarget target) {
+    public void addExportTarget(CoreModelTypes.Ports.CrossPageTarget target) {
         if (role instanceof Junction j) j.addExportTarget(target);
     }
 
@@ -594,8 +592,8 @@ public class CoreModelNode {
         markPortsDirty();
     }
 
-    private static boolean hasAuxiliaryPorts(List<CoreModelPorts.Projected> ports) {
-        return ports.stream().anyMatch(CoreModelPorts.Projected::isAuxiliary);
+    private static boolean hasAuxiliaryPorts(List<CoreModelTypes.Ports.Projected> ports) {
+        return ports.stream().anyMatch(CoreModelTypes.Ports.Projected::isAuxiliary);
     }
 
     public CoreModelRecipe.Spec getBaseSpec() {
@@ -608,10 +606,10 @@ public class CoreModelNode {
     /** The base-recipe stacks: from the spec, else the core projected slots, else the plain slot list. */
     private List<CoreModelRecipe.Stack> extractCore(boolean input) {
         if (baseSpec != null) return new ArrayList<>(input ? baseSpec.baseInputs() : baseSpec.baseOutputs());
-        List<CoreModelPorts.Projected> projected = input ? projectedInputs : projectedOutputs;
+        List<CoreModelTypes.Ports.Projected> projected = input ? projectedInputs : projectedOutputs;
         if (projected.isEmpty()) return new ArrayList<>(input ? inputs : outputs);
         List<CoreModelRecipe.Stack> list = new ArrayList<>();
-        for (CoreModelPorts.Projected p : projected) if (p.isCore()) list.add(p.stack());
+        for (CoreModelTypes.Ports.Projected p : projected) if (p.isCore()) list.add(p.stack());
         return list;
     }
 
@@ -693,10 +691,10 @@ public class CoreModelNode {
     /** Sets a base-recipe amount (at least 0.0001) by slot index; hardware slots can't be overridden. */
     private void overrideAmount(int portIndex, double amount, boolean input) {
         if (portIndex < 0) return;
-        List<CoreModelPorts.Projected> projected = input ? getProjectedInputs() : getProjectedOutputs();
+        List<CoreModelTypes.Ports.Projected> projected = input ? getProjectedInputs() : getProjectedOutputs();
         int target = portIndex;
         if (portIndex < projected.size()) {
-            CoreModelPorts.Projected port = projected.get(portIndex);
+            CoreModelTypes.Ports.Projected port = projected.get(portIndex);
             if (port.isAuxiliary()) return;
             if (port.coreIndex() >= 0) target = port.coreIndex();
         }
@@ -747,47 +745,47 @@ public class CoreModelNode {
         CoreModelRecipe.Spec spec = getBaseSpec();
         CoreMods.PortProjection provider = CoreMods.findExtension(this, CoreMods.PortProjection.class)
                 .orElseGet(() -> CoreMods.getAdapterForNode(this));
-        List<CoreModelPorts.Projected> in = provider.projectInputPorts(this, spec);
+        List<CoreModelTypes.Ports.Projected> in = provider.projectInputPorts(this, spec);
         projectedInputs = in != null ? in : coreProjection(spec.baseInputs(), inputs);
-        List<CoreModelPorts.Projected> out = provider.projectOutputPorts(this, spec);
+        List<CoreModelTypes.Ports.Projected> out = provider.projectOutputPorts(this, spec);
         projectedOutputs = out != null ? out : coreProjection(spec.baseOutputs(), outputs);
         portsDirty = false;
     }
 
-    private static List<CoreModelPorts.Projected> coreProjection(List<CoreModelRecipe.Stack> specStacks, List<CoreModelRecipe.Stack> fallback) {
+    private static List<CoreModelTypes.Ports.Projected> coreProjection(List<CoreModelRecipe.Stack> specStacks, List<CoreModelRecipe.Stack> fallback) {
         List<CoreModelRecipe.Stack> source = !specStacks.isEmpty() ? specStacks : fallback;
-        return IntStream.range(0, source.size()).mapToObj(i -> CoreModelPorts.Projected.ofCore(source.get(i), i)).toList();
+        return IntStream.range(0, source.size()).mapToObj(i -> CoreModelTypes.Ports.Projected.ofCore(source.get(i), i)).toList();
     }
 
-    public List<CoreModelPorts.Projected> getProjectedInputs() {
+    public List<CoreModelTypes.Ports.Projected> getProjectedInputs() {
         ensurePortsProjected();
         return projectedInputs;
     }
 
-    public List<CoreModelPorts.Projected> getProjectedOutputs() {
+    public List<CoreModelTypes.Ports.Projected> getProjectedOutputs() {
         ensurePortsProjected();
         return projectedOutputs;
     }
 
-    public CoreModelPorts.Projected getProjectedInput(int index) {
+    public CoreModelTypes.Ports.Projected getProjectedInput(int index) {
         return at(getProjectedInputs(), index);
     }
 
-    public CoreModelPorts.Projected getProjectedOutput(int index) {
+    public CoreModelTypes.Ports.Projected getProjectedOutput(int index) {
         return at(getProjectedOutputs(), index);
     }
 
-    private static CoreModelPorts.Projected at(List<CoreModelPorts.Projected> list, int index) {
+    private static CoreModelTypes.Ports.Projected at(List<CoreModelTypes.Ports.Projected> list, int index) {
         return index >= 0 && index < list.size() ? list.get(index) : null;
     }
 
     public boolean isAuxiliaryInputPort(int index) {
-        CoreModelPorts.Projected p = getProjectedInput(index);
+        CoreModelTypes.Ports.Projected p = getProjectedInput(index);
         return p != null && p.isAuxiliary();
     }
 
     public boolean isAuxiliaryOutputPort(int index) {
-        CoreModelPorts.Projected p = getProjectedOutput(index);
+        CoreModelTypes.Ports.Projected p = getProjectedOutput(index);
         return p != null && p.isAuxiliary();
     }
 
@@ -796,9 +794,9 @@ public class CoreModelNode {
         markPortsDirty();
         ensurePortsProjected();
         inputs.clear();
-        for (CoreModelPorts.Projected p : projectedInputs) inputs.add(p.stack().copy());
+        for (CoreModelTypes.Ports.Projected p : projectedInputs) inputs.add(p.stack().copy());
         outputs.clear();
-        for (CoreModelPorts.Projected p : projectedOutputs) outputs.add(p.stack().copy());
+        for (CoreModelTypes.Ports.Projected p : projectedOutputs) outputs.add(p.stack().copy());
         markOverclockDirty();
     }
 

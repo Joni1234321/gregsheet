@@ -6,10 +6,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.OptionalDouble;
+import java.util.*;
 import java.util.function.IntConsumer;
 
 /**
@@ -111,7 +108,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         for (CoreModelGraph.ConnectionEdge edge : parent.getGraph().getConnections()) {
             if (edge.fromNodeId().equals(node.id)) rows.add(new Row(edge, null, edge.priority(), edge.weight(), edge.fixedFlowLimit()));
         }
-        for (CoreModelPorts.CrossPageTarget t : node.getExportTargets()) {
+        for (CoreModelTypes.Ports.CrossPageTarget t : node.getExportTargets()) {
             rows.add(new Row(null, t.targetPageId(), t.priority(), 1, t.fixedLimit()));
         }
         linkedSourcePageId = node.getLinkedSourcePageId();
@@ -541,20 +538,20 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             graph.setBaseNode(null);
         }
 
-        List<CoreModelPorts.CrossPageTarget> targets = new ArrayList<>();
+        List<CoreModelTypes.Ports.CrossPageTarget> targets = new ArrayList<>();
         for (Row row : rows) {
             int priority = Math.max(0, Math.min(99, (int) num(row.priority)));
             double cap = Math.max(0.0, num(row.limit));
             CoreModelGraph.ConnectionEdge e = row.edge;
             if (e == null) {
-                targets.add(new CoreModelPorts.CrossPageTarget(row.pageId, priority, cap));
+                targets.add(new CoreModelTypes.Ports.CrossPageTarget(row.pageId, priority, cap));
                 continue;
             }
             double weight = row.weight.getValue().isBlank() ? e.weight() : Math.max(0.0, num(row.weight));
             graph.setConnectionProperties(e.fromNodeId(), e.outputIndex(), e.toNodeId(), e.inputIndex(), cap, priority, weight);
         }
         targetNode.asJunction().setExportTargets(targets);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.JunctionConfigured(graph, targetNode, selectedMode));
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionConfigured(graph, targetNode, selectedMode));
 
         CoreSolverWorkspace.coordinate(CoreStorage.getInstance().pageManager.getPages());
         parent.markSummaryDirty();

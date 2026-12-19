@@ -1,17 +1,13 @@
 package com.gtceu.calcboard;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
 import java.util.stream.Collectors;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
@@ -545,7 +541,7 @@ public class CoreCatalogAddon {
                 catalogVersion++;
                 CalcBoard.LOGGER.info("[GTCalcBoard] [Catalog] 2-Track indexing complete. Total Addons: {}", allAddons.size());
                 try {
-                    net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.CatalogLifecycle.AddonsReady(allAddons.size()));
+                    net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.AddonsReady(allAddons.size()));
                 } catch (Throwable ignored) {}
             }).exceptionally(ex -> {
                 isExhaustiveScanRunning = false;

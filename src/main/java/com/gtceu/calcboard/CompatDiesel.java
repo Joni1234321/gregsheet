@@ -1,15 +1,10 @@
 package com.gtceu.calcboard;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import net.minecraft.core.Registry;
-import net.minecraft.core.RegistryAccess;
+import java.util.*;
+import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.*;
 
 /** Create: Diesel Generators: diesel engines, distillation and basin fermenting. */
 public class CompatDiesel extends Compat.KineticAdapter {

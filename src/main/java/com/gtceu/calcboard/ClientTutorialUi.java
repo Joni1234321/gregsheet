@@ -6,8 +6,7 @@ import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -107,11 +106,11 @@ public final class ClientTutorialUi {
             int index = 0;
             String label = null;
             if (mgr.isFastTrackActive()) {
-                defs = ClientTutorialTracks.INSTANCE.fastTrackSteps;
+                defs = ClientTutorial.Tracks.INSTANCE.fastTrackSteps;
                 index = mgr.fastTrackStepIndex;
                 label = text("gui.gtcalcboard.tutorial.fast_track.tag") + " ";
             } else if (mgr.isChapterActive()) {
-                defs = ClientTutorialTracks.INSTANCE.getChapterSteps(mgr.activeChapterId);
+                defs = ClientTutorial.Tracks.INSTANCE.getChapterSteps(mgr.activeChapterId);
                 index = mgr.activeChapterStepIndex;
                 var ch = mgr.getActiveChapter();
                 label = (ch != null ? ch.title().getString() : "Academy") + " - ";
@@ -251,7 +250,7 @@ public final class ClientTutorialUi {
             // Chapter cards, two to a row; a click anywhere on one starts it
             int gridY = y + 104, cardW = (cw - 8) / 2;
             k.g.drawCenteredString(k.font, "── " + text("gui.gtcalcboard.tutorial.launcher.academy_header") + " ──", cx + cw / 2, gridY, Theme.FAINT);
-            List<ClientTutorial.Chapter> chapters = ClientTutorialTracks.INSTANCE.getChapters();
+            List<ClientTutorial.Chapter> chapters = ClientTutorial.Tracks.INSTANCE.getChapters();
             for (int i = 0; i < Math.min(4, chapters.size()); i++) {
                 ClientTutorial.Chapter ch = chapters.get(i);
                 int px = cx + (i % 2) * (cardW + 8), py = gridY + 14 + (i / 2) * 74;

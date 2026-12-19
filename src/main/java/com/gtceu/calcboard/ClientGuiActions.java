@@ -6,8 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.*;
 
 /**
  * Board edits: adding and removing elements, frames, modules, tiers, undo/redo and the view.
@@ -636,8 +635,8 @@ public class ClientGuiActions {
             if (page != null && !page.autoEquipEnergyHatches) return;
             if (node.getAddons().stream().anyMatch(a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH)) return;
             ResourceLocation catId = node.getRecipeCategoryId();
-            if (catId != null && CoreModelPresets.INSTANCE.hasPreset(catId)) {
-                CoreModelPresets.Preset preset = CoreModelPresets.INSTANCE.getPreset(catId);
+            if (catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId)) {
+                CoreModelTypes.Presets.Preset preset = CoreModelTypes.Presets.INSTANCE.getPreset(catId);
                 if (preset != null && preset.addons.stream().anyMatch(a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH)) return;
             }
             CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier);

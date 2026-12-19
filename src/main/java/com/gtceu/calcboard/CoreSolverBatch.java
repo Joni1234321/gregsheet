@@ -1,8 +1,6 @@
 package com.gtceu.calcboard;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Pure headless calculation engine for computing finite batch run projections.

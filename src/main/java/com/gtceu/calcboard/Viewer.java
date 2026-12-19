@@ -1,14 +1,9 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Set;
-import java.util.function.ObjIntConsumer;
-import java.util.function.Predicate;
+import java.util.*;
+import java.util.function.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -258,7 +253,7 @@ public final class Viewer {
         public CoreModelNode convertToNode(Object viewerRecipe) {
             if (!(viewerRecipe instanceof CoreModelNode rn)) return null;
             CoreModelNode copy = rn.copy();
-            CoreModelPresets.INSTANCE.applyPresetIfPresent(copy);
+            CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(copy);
             return copy;
         }
 

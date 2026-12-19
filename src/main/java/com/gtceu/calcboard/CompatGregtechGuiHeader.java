@@ -6,8 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.*;
 
 import java.util.List;
 
@@ -280,7 +279,7 @@ public class CompatGregtechGuiHeader {
         } else if (!in(mouseX, mouseY, x + 10, y + 51, dialogW - 20, 15)) {
             return false;
         } else if (CompatStarTech.HellForge.isHellForge(node)) {
-            return CompatStarTechGui.selectHellForgeFluid(node, x, vMouseX, parent);
+            return CompatGui.StarTech.selectHellForgeFluid(node, x, vMouseX, parent);
         } else {
             List<CoreCatalogAddon> coils = CompatGregtechHardware.Coils.getAllCoils();
             if ((i = chipAt(widths(font, coilLabels(coils), 54, 12), x, vMouseX)) < 0) return false;

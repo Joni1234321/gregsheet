@@ -1,8 +1,6 @@
 package com.gtceu.calcboard;
 
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModList;

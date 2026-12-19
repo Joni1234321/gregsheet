@@ -1,15 +1,6 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Queue;
-import java.util.Set;
+import java.util.*;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
@@ -409,13 +400,13 @@ public final class CoreSolverBalance {
 
     private static void postPreSolveEvent(CoreModelGraph graph) {
         try {
-            MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.PreSolve(graph));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.PreSolve(graph));
         } catch (Throwable ignored) {}
     }
 
     private static void postSolveEvent(CoreModelGraph graph) {
         try {
-            MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.PostSolve(graph));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.PostSolve(graph));
         } catch (Throwable ignored) {}
     }
 

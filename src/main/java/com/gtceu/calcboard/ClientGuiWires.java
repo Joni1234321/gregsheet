@@ -1,18 +1,12 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.*;
 import net.minecraftforge.common.MinecraftForge;
 
 public final class ClientGuiWires {
@@ -416,7 +410,7 @@ public final class ClientGuiWires {
 
             screen.recordCommand(new CoreHistoryCommands.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
             screen.markSummaryDirty();
-            MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.WireConnected(graph, newEdge, shiftDown));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireConnected(graph, newEdge, shiftDown));
         }
 
         public static void bindRerouteStacks(CoreModelNode fromNode, CoreModelNode toNode, int outIdx, int inIdx) {
@@ -453,7 +447,7 @@ public final class ClientGuiWires {
             CoreModelGraph graph = srcNode != null ? srcNode.parentGraph : null;
             double[] startPort;
             if (graph != null && graph.isNodeInEmbeddedPanel(srcNode.id)) {
-                startPort = ClientRenderPanel.getEmbeddedPortAnchor(graph.getEmbeddedFrameForNode(srcNode.id), srcNode, wireStartPortIdx, wireStartIsInput);
+                startPort = ClientRenderBox.Panel.getEmbeddedPortAnchor(graph.getEmbeddedFrameForNode(srcNode.id), srcNode, wireStartPortIdx, wireStartIsInput);
             } else {
                 startPort = wireStartIsInput
                         ? new double[]{wireStartNode.portX(true, wireStartPortIdx), wireStartNode.portY(true, wireStartPortIdx)}
@@ -511,7 +505,7 @@ public final class ClientGuiWires {
 
         private static boolean tryConnectToEmbeddedPort(ClientGuiCard wireStartNode, int wireStartPortIdx, boolean wireStartIsInput,
                                                         double canvasMouseX, double canvasMouseY, CoreModelGraph graph, ClientGuiScreen screen) {
-            var hit = ClientRenderPanel.findHoveredEmbeddedPort(graph, canvasMouseX, canvasMouseY);
+            var hit = ClientRenderBox.Panel.findHoveredEmbeddedPort(graph, canvasMouseX, canvasMouseY);
             if (hit == null || hit.isInput() == wireStartIsInput) return false;
             ClientGuiCard targetWidget = screen.findWidgetForNode(hit.subNode());
             if (targetWidget == null) return false;
@@ -690,7 +684,7 @@ public final class ClientGuiWires {
                 screen.markSummaryDirty();
                 ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable("message.gtcalcboard.disconnect_wire")));
                 playSound(SoundEvents.ITEM_BREAK, 1.2F);
-                MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.WireDisconnected(graph, edge));
+                MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireDisconnected(graph, edge));
                 return true;
             }
             return false;
@@ -710,7 +704,7 @@ public final class ClientGuiWires {
 
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-            MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.JunctionInserted(graph, clickedEdge, reroute));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, clickedEdge, reroute));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         }
 

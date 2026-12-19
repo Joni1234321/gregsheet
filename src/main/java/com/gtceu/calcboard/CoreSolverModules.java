@@ -376,7 +376,7 @@ public final class CoreSolverModules {
         )));
         inPortMap.put(key, modulePortIdx);
 
-        CoreModelPorts.ModuleInput inPin = new CoreModelPorts.ModuleInput(UUID.randomUUID().toString(), orig.getDisplayName(), portStack.copy());
+        CoreModelTypes.Ports.ModuleInput inPin = new CoreModelTypes.Ports.ModuleInput(UUID.randomUUID().toString(), orig.getDisplayName(), portStack.copy());
         inPin.setPos(minX - 80, minY + modulePortIdx * 48);
         subGraph.addNode(inPin);
         subGraph.addConnection(new CoreModelGraph.ConnectionEdge(inPin.id, 0, edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority()));
@@ -462,7 +462,7 @@ public final class CoreSolverModules {
         )));
         outPortMap.put(key, modulePortIdx);
 
-        CoreModelPorts.ModuleOutput outPin = new CoreModelPorts.ModuleOutput(UUID.randomUUID().toString(), orig.getDisplayName(), portStack.copy());
+        CoreModelTypes.Ports.ModuleOutput outPin = new CoreModelTypes.Ports.ModuleOutput(UUID.randomUUID().toString(), orig.getDisplayName(), portStack.copy());
         outPin.setPos(maxX + 48, minY + modulePortIdx * 48);
         subGraph.addNode(outPin);
         subGraph.addConnection(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), outPin.id, 0, edge.fixedFlowLimit(), edge.priority()));
@@ -524,7 +524,7 @@ public final class CoreSolverModules {
             moduleNode.addInput(netIn);
             moduleNode.getModuleInputOrigins().add(origins);
 
-            CoreModelPorts.ModuleInput inPin = new CoreModelPorts.ModuleInput(UUID.randomUUID().toString(), original.getDisplayName(), netIn.copy());
+            CoreModelTypes.Ports.ModuleInput inPin = new CoreModelTypes.Ports.ModuleInput(UUID.randomUUID().toString(), original.getDisplayName(), netIn.copy());
             inPin.setPos(minX - 80, minY + modulePortIdx * 48);
             subGraph.addNode(inPin);
             for (CoreModelNode.PortOrigin orig : origins) {
@@ -576,7 +576,7 @@ public final class CoreSolverModules {
             moduleNode.addOutput(netOut);
             moduleNode.getModuleOutputOrigins().add(origins);
 
-            CoreModelPorts.ModuleOutput outPin = new CoreModelPorts.ModuleOutput(UUID.randomUUID().toString(), original.getDisplayName(), netOut.copy());
+            CoreModelTypes.Ports.ModuleOutput outPin = new CoreModelTypes.Ports.ModuleOutput(UUID.randomUUID().toString(), original.getDisplayName(), netOut.copy());
             outPin.setPos(maxX + 48, minY + modulePortIdx * 48);
             subGraph.addNode(outPin);
             for (CoreModelNode.PortOrigin orig : origins) {
@@ -654,7 +654,7 @@ public final class CoreSolverModules {
         List<CoreModelNode> outputPins = new ArrayList<>();
         for (CoreModelNode n : subGraph.getNodes()) {
             if (n != null && n.isBoundaryPin()) {
-                if (n.asBoundaryPin().direction == CoreModelPorts.BoundaryPin.PinDirection.INPUT) {
+                if (n.asBoundaryPin().direction == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT) {
                     inputPins.add(n);
                 } else {
                     outputPins.add(n);
@@ -794,7 +794,7 @@ public final class CoreSolverModules {
     private static void scaleGraphInternalNodes(CoreModelGraph graph, double factor) {
         if (graph == null || factor <= 0.0) return;
         for (CoreModelNode node : graph.getNodes()) {
-            if (node == null || node instanceof CoreModelPorts.BoundaryPin || node.isJunction()) continue;
+            if (node == null || node instanceof CoreModelTypes.Ports.BoundaryPin || node.isJunction()) continue;
             double updated = Math.round(node.getMachineCount() * factor * 10000.0) / 10000.0;
             node.setMachineCount(Math.max(0.0001, updated));
         }
@@ -819,7 +819,7 @@ public final class CoreSolverModules {
         double sumX = 0, sumY = 0;
         int nonPinCount = 0;
         for (CoreModelNode n : subGraph.getNodes()) {
-            if (n instanceof CoreModelPorts.BoundaryPin) continue;
+            if (n instanceof CoreModelTypes.Ports.BoundaryPin) continue;
             sumX += n.posX;
             sumY += n.posY;
             nonPinCount++;
@@ -847,7 +847,7 @@ public final class CoreSolverModules {
         graph.removeNode(moduleNode);
 
         for (CoreModelNode n : subGraph.getNodes()) {
-            if (n instanceof CoreModelPorts.BoundaryPin) continue;
+            if (n instanceof CoreModelTypes.Ports.BoundaryPin) continue;
             n.setPos(n.posX + offsetX, n.posY + offsetY);
             if (moduleScale > 0.0 && Math.abs(moduleScale - 1.0) > 1e-6) {
                 n.setMachineCount(n.getMachineCount() * moduleScale);
@@ -858,7 +858,7 @@ public final class CoreSolverModules {
         for (CoreModelGraph.ConnectionEdge edge : subGraph.getConnections()) {
             CoreModelNode from = subGraph.findNodeById(edge.fromNodeId());
             CoreModelNode to = subGraph.findNodeById(edge.toNodeId());
-            if (from instanceof CoreModelPorts.BoundaryPin || to instanceof CoreModelPorts.BoundaryPin) continue;
+            if (from instanceof CoreModelTypes.Ports.BoundaryPin || to instanceof CoreModelTypes.Ports.BoundaryPin) continue;
             rewiredEdges.add(edge);
         }
 
@@ -1003,14 +1003,14 @@ public final class CoreSolverModules {
 
         private static boolean isPinOnSide(CoreModelNode node, boolean isInput) {
             return node != null && node.isBoundaryPin()
-                    && (node.asBoundaryPin().direction == CoreModelPorts.BoundaryPin.PinDirection.INPUT) == isInput;
+                    && (node.asBoundaryPin().direction == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT) == isInput;
         }
 
         private static CoreModelNode createPin(CoreModelGraph subGraph, CoreModelRecipe.Stack stack, boolean isInput) {
             String id = UUID.randomUUID().toString();
             CoreModelNode pin = isInput
-                    ? new CoreModelPorts.ModuleInput(id, stack.getDisplayName(), stack)
-                    : new CoreModelPorts.ModuleOutput(id, stack.getDisplayName(), stack);
+                    ? new CoreModelTypes.Ports.ModuleInput(id, stack.getDisplayName(), stack)
+                    : new CoreModelTypes.Ports.ModuleOutput(id, stack.getDisplayName(), stack);
             placePin(subGraph, pin, isInput);
             subGraph.addNode(pin);
             return pin;

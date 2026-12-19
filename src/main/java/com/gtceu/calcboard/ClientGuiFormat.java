@@ -1,11 +1,9 @@
 package com.gtceu.calcboard;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.regex.*;
 
-import com.gtceu.calcboard.CoreModelTypes.FluidUnit;
-import com.gtceu.calcboard.CoreModelTypes.RateUnit;
+import com.gtceu.calcboard.CoreModelTypes.*;
 
 /**
  * Formats numbers, rates and amounts with SI prefixes, the active time unit (/t, /s, /min, /h, /d or per recipe)
@@ -37,7 +35,7 @@ public final class ClientGuiFormat {
             CoreStorage.getInstance().setTimeUnit(unit);
         } catch (Throwable ignored) {}
         try {
-            ClientPrefs.INSTANCE.onTimeUnitChanged(unit);
+            ClientGui.Prefs.INSTANCE.onTimeUnitChanged(unit);
         } catch (Throwable ignored) {}
     }
 
@@ -56,7 +54,7 @@ public final class ClientGuiFormat {
             CoreStorage.getInstance().setFluidUnitMode(mode);
         } catch (Throwable ignored) {}
         try {
-            ClientPrefs.INSTANCE.onFluidUnitModeChanged(mode);
+            ClientGui.Prefs.INSTANCE.onFluidUnitModeChanged(mode);
         } catch (Throwable ignored) {}
     }
 

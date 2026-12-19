@@ -1,8 +1,7 @@
 package com.gtceu.calcboard;
 
 import dev.emi.emi.api.recipe.EmiRecipe;
-import dev.emi.emi.api.stack.EmiIngredient;
-import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.stack.*;
 import com.gtceu.calcboard.CompatGregtechRecipes.Handler;
 import com.gtceu.calcboard.CoreUtil.RecipeConversion;
 import com.gtceu.calcboard.ViewerEmi.Chances;
@@ -12,13 +11,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.material.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Consumer;
 
 /** Turns an EMI recipe into a board node. */
@@ -264,7 +260,7 @@ public class ViewerEmiConverter {
 
         node.autoCalculateTurbineParallel();
         CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.getMachineIcon());
-        CoreModelPresets.INSTANCE.applyPresetIfPresent(node);
+        CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(node);
     }
 
     private static void finishTierAndSpec(CoreModelNode node) {

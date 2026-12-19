@@ -227,28 +227,28 @@ public final class CoreSolverEdges {
         return allocations;
     }
 
-    public static Map<CoreModelPorts.CrossPageTarget, Double> calculateCrossPageAllocations(
+    public static Map<CoreModelTypes.Ports.CrossPageTarget, Double> calculateCrossPageAllocations(
             CoreModelGraph producerGraph,
             CoreModelNode producerNode,
             double totalProducerRate,
-            Map<CoreModelPorts.CrossPageTarget, Double> targetDemands
+            Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands
     ) {
         if (producerNode == null || totalProducerRate <= 0.00001 || targetDemands == null || targetDemands.isEmpty()) {
-            Map<CoreModelPorts.CrossPageTarget, Double> zero = new LinkedHashMap<>();
+            Map<CoreModelTypes.Ports.CrossPageTarget, Double> zero = new LinkedHashMap<>();
             if (targetDemands != null) {
-                for (CoreModelPorts.CrossPageTarget t : targetDemands.keySet()) {
+                for (CoreModelTypes.Ports.CrossPageTarget t : targetDemands.keySet()) {
                     zero.put(t, 0.0);
                 }
             }
             return zero;
         }
 
-        Map<CoreModelGraph.ConnectionEdge, CoreModelPorts.CrossPageTarget> edgeToTarget = new LinkedHashMap<>();
+        Map<CoreModelGraph.ConnectionEdge, CoreModelTypes.Ports.CrossPageTarget> edgeToTarget = new LinkedHashMap<>();
         List<CoreModelGraph.ConnectionEdge> extraEdges = new ArrayList<>(targetDemands.size());
         Map<CoreModelGraph.ConnectionEdge, Double> extraDemands = new LinkedHashMap<>();
 
-        for (Map.Entry<CoreModelPorts.CrossPageTarget, Double> entry : targetDemands.entrySet()) {
-            CoreModelPorts.CrossPageTarget target = entry.getKey();
+        for (Map.Entry<CoreModelTypes.Ports.CrossPageTarget, Double> entry : targetDemands.entrySet()) {
+            CoreModelTypes.Ports.CrossPageTarget target = entry.getKey();
             double demand = Math.max(0.0, entry.getValue());
             double limit = target.hasFixedLimit() ? Math.min(demand, target.fixedLimit()) : 0.0;
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(
@@ -269,8 +269,8 @@ public final class CoreSolverEdges {
                 producerGraph, producerNode, 0, totalProducerRate, null, null, extraEdges, extraDemands
         );
 
-        Map<CoreModelPorts.CrossPageTarget, Double> result = new LinkedHashMap<>();
-        for (Map.Entry<CoreModelGraph.ConnectionEdge, CoreModelPorts.CrossPageTarget> entry : edgeToTarget.entrySet()) {
+        Map<CoreModelTypes.Ports.CrossPageTarget, Double> result = new LinkedHashMap<>();
+        for (Map.Entry<CoreModelGraph.ConnectionEdge, CoreModelTypes.Ports.CrossPageTarget> entry : edgeToTarget.entrySet()) {
             result.put(entry.getValue(), allAllocations.getOrDefault(entry.getKey(), 0.0));
         }
         return result;
@@ -988,7 +988,7 @@ public final class CoreSolverEdges {
         String srcPageId = CoreSolverWorkspace.findPageIdForGraph(graph);
         Set<String> processedPages = new HashSet<>();
 
-        for (CoreModelPorts.CrossPageTarget target : producer.getExportTargets()) {
+        for (CoreModelTypes.Ports.CrossPageTarget target : producer.getExportTargets()) {
             processedPages.add(target.targetPageId());
             int pri = target.priority();
             CoreStoragePages.Page dstPage = CoreSolverWorkspace.getPage(target.targetPageId());
@@ -1052,7 +1052,7 @@ public final class CoreSolverEdges {
             CoreSolverWorkspace.WorkspaceFlowResult flowResult,
             String srcPageId,
             String producerId,
-            CoreModelPorts.CrossPageTarget target
+            CoreModelTypes.Ports.CrossPageTarget target
     ) {
         CoreStoragePages.Page dstPage = CoreSolverWorkspace.getPage(target.targetPageId());
         if (dstPage == null) return target.hasFixedLimit() ? target.fixedLimit() : 0.0;

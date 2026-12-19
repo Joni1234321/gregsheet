@@ -19,6 +19,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Pop-up kit | Hand-drawn buttons, tabs, rows and the second copy of every click position in all `ClientDialog*` files and `ClientTutorialUi` (recipe search is still to do) |
 
+| Fewer files, star imports | 18 small files folded into their neighbours (133 files to 116, new names in `dev/RENAMES.md`), and `import pkg.*;` wherever a file took two or more classes from one package. Code lines after this: 63890 |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

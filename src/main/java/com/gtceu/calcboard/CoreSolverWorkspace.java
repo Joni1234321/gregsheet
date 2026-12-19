@@ -297,7 +297,7 @@ public final class CoreSolverWorkspace {
             Set<String> brokenLinkPageIds,
             List<InterPageLink> links
     ) {
-        for (CoreModelPorts.CrossPageTarget target : node.getExportTargets()) {
+        for (CoreModelTypes.Ports.CrossPageTarget target : node.getExportTargets()) {
             CoreStoragePages.Page targetPage = pageMap.get(target.targetPageId());
             if (targetPage == null) {
                 brokenLinkNodeIds.add(node.id);
@@ -568,8 +568,8 @@ public final class CoreSolverWorkspace {
             Map<String, Double> demandRates,
             Set<String> starvedNodeIds
     ) {
-        Map<CoreModelPorts.CrossPageTarget, CoreModelNode> targetConsumerMap = new LinkedHashMap<>();
-        Map<CoreModelPorts.CrossPageTarget, Double> targetDemands = new LinkedHashMap<>();
+        Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap = new LinkedHashMap<>();
+        Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands = new LinkedHashMap<>();
 
         resolveExportTargets(pageId, node, pageMap, circularPages, brokenLinkNodeIds, targetConsumerMap, targetDemands, demandRates);
         resolveImplicitLinks(pageId, node, pageMap, links, targetConsumerMap, targetDemands, demandRates);
@@ -577,7 +577,7 @@ public final class CoreSolverWorkspace {
         if (targetDemands.isEmpty()) return;
 
         double totalProducerRate = CoreSolverEdges.getEffectiveProducerOutputRate(graph, node, 0);
-        Map<CoreModelPorts.CrossPageTarget, Double> allocations = CoreSolverEdges.calculateCrossPageAllocations(
+        Map<CoreModelTypes.Ports.CrossPageTarget, Double> allocations = CoreSolverEdges.calculateCrossPageAllocations(
                 graph, node, totalProducerRate, targetDemands
         );
 
@@ -596,18 +596,18 @@ public final class CoreSolverWorkspace {
             Map<String, CoreStoragePages.Page> pageMap,
             Set<String> circularPages,
             Set<String> brokenLinkNodeIds,
-            Map<CoreModelPorts.CrossPageTarget, CoreModelNode> targetConsumerMap,
-            Map<CoreModelPorts.CrossPageTarget, Double> targetDemands,
+            Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap,
+            Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands,
             Map<String, Double> demandRates
     ) {
-        for (CoreModelPorts.CrossPageTarget target : node.getExportTargets()) {
+        for (CoreModelTypes.Ports.CrossPageTarget target : node.getExportTargets()) {
             CoreStoragePages.Page dstPage = pageMap.get(target.targetPageId());
             if (dstPage == null) {
                 brokenLinkNodeIds.add(node.id);
                 continue;
             }
             CoreModelNode consumer = findConsumerNode(dstPage, pageId, node.id);
-            CoreModelPorts.CrossPageTarget effectiveTarget = resolveEffectiveTarget(target, consumer, dstPage);
+            CoreModelTypes.Ports.CrossPageTarget effectiveTarget = resolveEffectiveTarget(target, consumer, dstPage);
 
             if (consumer != null) {
                 targetConsumerMap.put(effectiveTarget, consumer);
@@ -630,7 +630,7 @@ public final class CoreSolverWorkspace {
         }
     }
 
-    private static CoreModelPorts.CrossPageTarget resolveEffectiveTarget(CoreModelPorts.CrossPageTarget target, CoreModelNode consumer, CoreStoragePages.Page dstPage) {
+    private static CoreModelTypes.Ports.CrossPageTarget resolveEffectiveTarget(CoreModelTypes.Ports.CrossPageTarget target, CoreModelNode consumer, CoreStoragePages.Page dstPage) {
         if (consumer == null || dstPage == null || dstPage.graph == null) {
             return target;
         }
@@ -638,7 +638,7 @@ public final class CoreSolverWorkspace {
         if (consumerPri <= target.priority()) {
             return target;
         }
-        return new CoreModelPorts.CrossPageTarget(target.targetPageId(), consumerPri, target.fixedLimit());
+        return new CoreModelTypes.Ports.CrossPageTarget(target.targetPageId(), consumerPri, target.fixedLimit());
     }
 
     private static void resolveImplicitLinks(
@@ -646,8 +646,8 @@ public final class CoreSolverWorkspace {
             CoreModelNode node,
             Map<String, CoreStoragePages.Page> pageMap,
             List<InterPageLink> links,
-            Map<CoreModelPorts.CrossPageTarget, CoreModelNode> targetConsumerMap,
-            Map<CoreModelPorts.CrossPageTarget, Double> targetDemands,
+            Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap,
+            Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands,
             Map<String, Double> demandRates
     ) {
         for (InterPageLink link : links) {
@@ -667,7 +667,7 @@ public final class CoreSolverWorkspace {
             if (dstPage.graph != null) {
                 pri = Math.max(pri, getOutgoingMaxPriority(dstPage.graph, consumer));
             }
-            CoreModelPorts.CrossPageTarget implicitTarget = new CoreModelPorts.CrossPageTarget(link.targetPageId(), pri, link.fixedLimit());
+            CoreModelTypes.Ports.CrossPageTarget implicitTarget = new CoreModelTypes.Ports.CrossPageTarget(link.targetPageId(), pri, link.fixedLimit());
             if (targetDemands.containsKey(implicitTarget)) {
                 continue;
             }
@@ -689,15 +689,15 @@ public final class CoreSolverWorkspace {
 
     private static void applyAllocations(
             String pageId,
-            Map<CoreModelPorts.CrossPageTarget, Double> allocations,
-            Map<CoreModelPorts.CrossPageTarget, CoreModelNode> targetConsumerMap,
-            Map<CoreModelPorts.CrossPageTarget, Double> targetDemands,
+            Map<CoreModelTypes.Ports.CrossPageTarget, Double> allocations,
+            Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> targetConsumerMap,
+            Map<CoreModelTypes.Ports.CrossPageTarget, Double> targetDemands,
             Set<String> circularPages,
             Map<String, Double> allocatedRates,
             Set<String> starvedNodeIds
     ) {
-        for (Map.Entry<CoreModelPorts.CrossPageTarget, Double> entry : allocations.entrySet()) {
-            CoreModelPorts.CrossPageTarget target = entry.getKey();
+        for (Map.Entry<CoreModelTypes.Ports.CrossPageTarget, Double> entry : allocations.entrySet()) {
+            CoreModelTypes.Ports.CrossPageTarget target = entry.getKey();
             double alloc = circularPages.contains(pageId) && circularPages.contains(target.targetPageId()) ? 0.0 : entry.getValue();
 
             CoreModelNode consumer = targetConsumerMap.get(target);

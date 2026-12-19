@@ -1,10 +1,8 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.ClientGuiLayout.Bounds.PortBounds;
-import com.gtceu.calcboard.ClientGuiLayout.Bounds.RectBounds;
+import com.gtceu.calcboard.ClientGuiLayout.Bounds.*;
 import com.gtceu.calcboard.ClientGuiLayout.SubCardBounds.SubCardPortBounds;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 public final class ClientGuiLayout {
 
@@ -17,7 +15,7 @@ public final class ClientGuiLayout {
             return computeRerouteLayout(node, targetBatchEditing);
         }
         if (node.isBoundaryPin()) {
-            return computeBoundaryPinLayout((CoreModelPorts.BoundaryPin) node);
+            return computeBoundaryPinLayout((CoreModelTypes.Ports.BoundaryPin) node);
         }
         return computeStandardLayout(node, fontCountBoxW);
     }
@@ -39,12 +37,12 @@ public final class ClientGuiLayout {
         return b;
     }
 
-    private static Bounds computeBoundaryPinLayout(CoreModelPorts.BoundaryPin pin) {
+    private static Bounds computeBoundaryPinLayout(CoreModelTypes.Ports.BoundaryPin pin) {
         int x = (int) pin.posX;
         int y = (int) pin.posY;
         Bounds b = smallSquare(x, y, 32);
         boolean portOnRight;
-        if (pin.getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT) {
+        if (pin.getDirection() == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT) {
             portOnRight = !pin.isFlipped;
             b.outputPorts = sidePort(false, x, y, portOnRight);
         } else {

@@ -1,22 +1,14 @@
 package com.gtceu.calcboard;
 
 import dev.emi.emi.api.EmiApi;
-import dev.emi.emi.api.recipe.EmiPlayerInventory;
-import dev.emi.emi.api.recipe.EmiRecipe;
-import dev.emi.emi.api.recipe.EmiRecipeManager;
-import dev.emi.emi.api.stack.EmiIngredient;
-import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.recipe.*;
+import dev.emi.emi.api.stack.*;
 import dev.emi.emi.bom.BoM;
 import dev.emi.emi.config.SidebarType;
-import dev.emi.emi.runtime.EmiFavorite;
-import dev.emi.emi.runtime.EmiFavorites;
-import dev.emi.emi.runtime.EmiPersistentData;
-import dev.emi.emi.screen.EmiScreenManager;
-import dev.emi.emi.screen.RecipeScreen;
-import dev.emi.emi.screen.WidgetGroup;
+import dev.emi.emi.runtime.*;
+import dev.emi.emi.screen.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

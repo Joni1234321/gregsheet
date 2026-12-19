@@ -577,3 +577,21 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | test `client/gui/interaction/NodeHardwareTransitionFuzzer` | test `TestHardwareFuzzer` |
 | test `testutil/MinecraftBootstrapExtension` | test `TestMinecraftBootstrap` |
 | test `testutil/SimulatedGTEnvironment` | test `TestGTEnvironment` |
+| `ClientDialogDetailsSections` | `ClientDialogDetails.Sections` |
+| `ClientDialogMachinePicker` | `ClientDialogMachine.Picker` |
+| `ClientDialogSettings` | `ClientDialogTools.Settings` |
+| `ClientDialogTotals` | `ClientDialogTools.Totals` |
+| `ClientDialogBatchRun` | `ClientDialogTools.BatchRun` |
+| `ClientDialogAutoConnectFilter` | `ClientDialogTools.AutoConnect` |
+| `ClientTutorialTracks` | `ClientTutorial.Tracks` |
+| `ClientRenderPanel` | `ClientRenderBox.Panel` |
+| `ClientPrefs` | `ClientGui.Prefs` |
+| `ClientGuiSelection` | `ClientGui.Selection` |
+| `CompatStarTechGui` | `CompatGui.StarTech` |
+| `CompatThermalGui` | `CompatGui.Thermal` |
+| `CompatNewAgeGui` | `CompatGui.NewAge` |
+| `CompatGregtechMcf` | `CompatGregtechMultiblocks.Mcf` |
+| `CoreStorageSettings` | `CoreStorage.Settings` |
+| `CoreModelPorts` | `CoreModelTypes.Ports` |
+| `CoreModelEvents` | `CoreModelTypes.Events` |
+| `CoreModelPresets` | `CoreModelTypes.Presets` |

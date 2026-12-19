@@ -1,20 +1,9 @@
 package com.gtceu.calcboard;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.lang.reflect.*;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -783,7 +772,7 @@ public final class CompatGregtechRecipes {
             int reqReflector = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
             if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector);
             CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.getMachineIcon());
-            if (preferredWorkstation == null) CoreModelPresets.INSTANCE.applyPresetIfPresent(node);
+            if (preferredWorkstation == null) CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(node);
             CoreModelTypes.Voltage currentTier = node.getTargetTier() != null ? node.getTargetTier() : node.getRecipeTier();
             if (currentTier != null) node.setTargetTier(CompatGregtechMachines.Workstations.sanitizeTargetTier(node, currentTier));
 

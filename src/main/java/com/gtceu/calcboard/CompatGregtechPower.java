@@ -1,14 +1,8 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.CoreModelTypes.Energy;
+import com.gtceu.calcboard.CoreModelTypes.*;
 import com.gtceu.calcboard.CoreModelTypes.Overclock.OverclockResult;
-import com.gtceu.calcboard.CoreModelTypes.Voltage;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;

@@ -1,22 +1,9 @@
 package com.gtceu.calcboard;
 
 import com.gtceu.calcboard.CoreModelNode.PortOrigin;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import java.util.*;
+import java.util.stream.*;
+import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -389,7 +376,7 @@ public final class CoreModelNodeLogic {
 
         public static CoreModelTypes.Overclock.OverclockResult computeOverclockResult(CoreModelNode node) {
             try {
-                MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Node.PreCalculation(node));
+                MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PreCalculation(node));
             } catch (Throwable ignored) {}
             return CoreMods.getAdapterForNode(node).computeOverclock(node, node.getTargetTier(), node.isGenerator());
         }
@@ -622,7 +609,7 @@ public final class CoreModelNodeLogic {
             }
             if (postEvent) {
                 try {
-                    MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Node.PostCalculation(node,
+                    MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PostCalculation(node,
                             input ? rates : Collections.emptyMap(), input ? Collections.emptyMap() : rates));
                 } catch (Throwable ignored) {}
             }

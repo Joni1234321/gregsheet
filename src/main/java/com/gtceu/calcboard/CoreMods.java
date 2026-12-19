@@ -1,17 +1,8 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +28,7 @@ public class CoreMods {
         } catch (Throwable ignored) {}
         // Adapters from other mods and KubeJS
         try {
-            var event = new CoreModelEvents.AdapterRegister();
+            var event = new CoreModelTypes.Events.AdapterRegister();
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
             event.getRegisteredAdapters().forEach(CoreMods::register);
         } catch (Throwable ignored) {}
@@ -490,18 +481,18 @@ public class CoreMods {
     /** The ports a node shows, made from its base recipe and its hardware. By default the recipe's own ports. */
     public interface PortProjection extends Extension {
 
-        default List<CoreModelPorts.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        default List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             return baseSpec == null ? Collections.emptyList() : asIs(baseSpec.baseInputs());
         }
 
-        default List<CoreModelPorts.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        default List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             return baseSpec == null ? Collections.emptyList() : asIs(baseSpec.baseOutputs());
         }
 
-        private static List<CoreModelPorts.Projected> asIs(List<CoreModelRecipe.Stack> stacks) {
+        private static List<CoreModelTypes.Ports.Projected> asIs(List<CoreModelRecipe.Stack> stacks) {
             if (stacks == null) return Collections.emptyList();
-            List<CoreModelPorts.Projected> list = new ArrayList<>(stacks.size());
-            for (int i = 0; i < stacks.size(); i++) list.add(CoreModelPorts.Projected.ofCore(stacks.get(i), i));
+            List<CoreModelTypes.Ports.Projected> list = new ArrayList<>(stacks.size());
+            for (int i = 0; i < stacks.size(); i++) list.add(CoreModelTypes.Ports.Projected.ofCore(stacks.get(i), i));
             return Collections.unmodifiableList(list);
         }
 

@@ -1,13 +1,7 @@
 package com.gtceu.calcboard;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import com.google.gson.*;
+import java.util.*;
 
 /** Turns a board page into the JSON the web dashboard reads. */
 public final class ClientWebJson {
@@ -159,7 +153,7 @@ public final class ClientWebJson {
             if (node.isLinkedJunction()) o.add("linkedSource", linkedSource(node, graph));
             if (!node.getExportTargets().isEmpty()) {
                 JsonArray targets = new JsonArray();
-                for (CoreModelPorts.CrossPageTarget t : node.getExportTargets()) {
+                for (CoreModelTypes.Ports.CrossPageTarget t : node.getExportTargets()) {
                     JsonObject to = new JsonObject();
                     to.addProperty("targetPageId", t.targetPageId());
                     CoreStoragePages.Page targetPage = CoreStorage.PageRegistry.resolvePage(t.targetPageId());

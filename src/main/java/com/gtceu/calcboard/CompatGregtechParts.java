@@ -1,9 +1,6 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.CoreCatalogParts.Category;
-import com.gtceu.calcboard.CoreCatalogParts.HatchTierMode;
-import com.gtceu.calcboard.CoreCatalogParts.StructureDef;
-import com.gtceu.calcboard.CoreCatalogParts.StructurePart;
+import com.gtceu.calcboard.CoreCatalogParts.*;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import net.minecraft.resources.ResourceLocation;
 
@@ -477,8 +474,8 @@ public final class CompatGregtechParts {
         Voltage laserTier = CompatGregtechCombustion.getLaserHatchRecommendation(CompatGregtechCombustion.computeMCFTotalPower(node)).tier();
         result.add(new StructurePart(tieredId(laserTier, "_laser_source_hatch"), laserTier.name() + " Laser Source Hatch", 1, Category.HATCH_BUS));
 
-        for (CompatGregtechMcf.Slot slot : CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlots()) {
-            CompatGregtechMcf.ModuleType type = slot.moduleType;
+        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
+            CompatGregtechMultiblocks.Mcf.ModuleType type = slot.moduleType;
             if (type == null) continue;
             StructureDef moduleDef = CoreCatalogParts.Structures.getStructure(type.machineId);
             if (moduleDef != null) {
@@ -495,7 +492,7 @@ public final class CompatGregtechParts {
         return result;
     }
 
-    private static void appendModuleDefParts(List<StructurePart> result, StructureDef moduleDef, CompatGregtechMcf.ModuleType type) {
+    private static void appendModuleDefParts(List<StructurePart> result, StructureDef moduleDef, CompatGregtechMultiblocks.Mcf.ModuleType type) {
         boolean hasController = false;
         for (StructurePart p : moduleDef.parts()) {
             if (p == null) continue;

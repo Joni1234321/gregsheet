@@ -2,15 +2,9 @@ package com.gtceu.calcboard;
 
 import static com.gtceu.calcboard.CoreModelTypes.Voltage.*;
 
-import com.gtceu.calcboard.CompatGregtechMcf.ModuleType;
+import com.gtceu.calcboard.CompatGregtechMultiblocks.Mcf.ModuleType;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -281,7 +275,7 @@ public final class CompatGregtechCombustion {
     public static double computeMCFTotalPower(CoreModelNode node) {
         if (node == null) return 0.0;
         double rawTotal = 0.0;
-        for (CompatGregtechMcf.Slot slot : CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlots()) {
+        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
             ModuleType type = slot.moduleType;
             rawTotal += (double) type.tier.voltage * (slot.oxidizerBoosted ? type.boostAmps : type.baseAmps);
         }
@@ -305,14 +299,14 @@ public final class CompatGregtechCombustion {
 
     public static double getCentralCoolantDemandMbPerSec(CoreModelNode node) {
         if (!isModularCombustionFrame(node) || "none".equalsIgnoreCase(getMCFCoolantType(node))) return 0.0;
-        int activeModules = CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlotCount();
+        int activeModules = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlotCount();
         return activeModules <= 0 ? 0.0 : activeModules * (500000.0 / 3600.0);
     }
 
-    public static Map<CompatGregtechMcf.Fuel, Double> getMCFFuelDemandMbPerSec(CoreModelNode node) {
-        Map<CompatGregtechMcf.Fuel, Double> fuelDemandMbPerSec = new LinkedHashMap<>();
+    public static Map<CompatGregtechMultiblocks.Mcf.Fuel, Double> getMCFFuelDemandMbPerSec(CoreModelNode node) {
+        Map<CompatGregtechMultiblocks.Mcf.Fuel, Double> fuelDemandMbPerSec = new LinkedHashMap<>();
         if (!isModularCombustionFrame(node)) return fuelDemandMbPerSec;
-        for (CompatGregtechMcf.Slot slot : CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlots()) {
+        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
             double demandPerTick = ((double) slot.moduleType.tier.voltage * (slot.oxidizerBoosted ? 2 : 1)) / slot.fuel.energyPerMb;
             fuelDemandMbPerSec.merge(slot.fuel, demandPerTick * 20.0, Double::sum);
         }
@@ -370,7 +364,7 @@ public final class CompatGregtechCombustion {
             return match ? getCentralCoolantDemandMbPerSec(node) : 0.0;
         }
         double rate = 0.0;
-        for (CompatGregtechMcf.Slot slot : CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlots()) {
+        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
             rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted, fluidId);
         }
         return rate;
@@ -423,13 +417,13 @@ public final class CompatGregtechCombustion {
         }
         if (isModularCombustionFrame(node)) {
             Set<ResourceLocation> expected = new HashSet<>();
-            for (CompatGregtechMcf.Fuel fuel : getMCFFuelDemandMbPerSec(node).keySet()) expected.add(fuel.fluidId);
+            for (CompatGregtechMultiblocks.Mcf.Fuel fuel : getMCFFuelDemandMbPerSec(node).keySet()) expected.add(fuel.fluidId);
             if (getCentralCoolantDemandMbPerSec(node) > 0.0) {
                 String coolant = getMCFCoolantType(node);
                 if ("distilled_water".equalsIgnoreCase(coolant)) expected.add(DISTILLED_WATER);
                 else if ("deionized_water".equalsIgnoreCase(coolant)) expected.add(DEIONIZED_WATER);
             }
-            for (CompatGregtechMcf.Slot slot : CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlots()) {
+            for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
                 expected.add(slot.moduleType.lubricantFluid);
                 if (slot.oxidizerBoosted) expected.add(slot.moduleType.oxidizerFluid);
             }

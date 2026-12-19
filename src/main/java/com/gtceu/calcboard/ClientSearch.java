@@ -4,10 +4,8 @@ import com.gtceu.calcboard.ClientSearchDialog.ContextualWireTarget;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.function.*;
+import java.util.regex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
@@ -637,7 +635,7 @@ public class ClientSearch {
                     long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
                     CalcBoard.LOGGER.info("[GTCalcBoard] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size(), viewer, elapsedMs);
                     try {
-                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.CatalogLifecycle.RecipesReady(tempList.size(), elapsedMs));
+                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.RecipesReady(tempList.size(), elapsedMs));
                     } catch (Throwable ignored) {}
 
                     dispatchCompletedCallbacks();

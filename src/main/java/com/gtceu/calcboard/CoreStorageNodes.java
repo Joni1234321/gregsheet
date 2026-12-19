@@ -2,9 +2,7 @@ package com.gtceu.calcboard;
 
 import java.util.*;
 import java.util.function.Function;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 
 public final class CoreStorageNodes {
 
@@ -175,7 +173,7 @@ public final class CoreStorageNodes {
         String label = tag.getString("pinLabel");
         if (label.isEmpty()) label = !name.isEmpty() ? name : output ? "Output Pin" : "Input Pin";
         CoreModelRecipe.Stack bound = tag.contains("boundIngredient") ? CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient")) : null;
-        CoreModelPorts.BoundaryPin pin = output ? new CoreModelPorts.ModuleOutput(id, label, bound) : new CoreModelPorts.ModuleInput(id, label, bound);
+        CoreModelTypes.Ports.BoundaryPin pin = output ? new CoreModelTypes.Ports.ModuleOutput(id, label, bound) : new CoreModelTypes.Ports.ModuleInput(id, label, bound);
         pin.setTargetPortIndex(tag.getInt("targetPortIndex"));
         return pin;
     }

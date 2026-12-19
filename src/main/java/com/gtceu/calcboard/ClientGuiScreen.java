@@ -4,10 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.*;
+import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -35,7 +33,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     private final Map<CoreModelNode, ClientGuiCard> widgetByNode = new HashMap<>();
     private final Map<String, ClientGuiCard> widgetByNodeId = new HashMap<>();
 
-    public final ClientGuiSelection selectionModel = new ClientGuiSelection();
+    public final ClientGui.Selection selectionModel = new ClientGui.Selection();
     public final ClientGui.ViewportTransform viewportTransform = new ClientGui.ViewportTransform();
     public final ClientGuiPages.Tabs pageTabBar = new ClientGuiPages.Tabs(this);
     public final ClientGuiSummary summaryOverlay = new ClientGuiSummary(this);
@@ -625,7 +623,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public void openWebDashboard() {
         if (CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) {
             ClientGuiWidgets.Notice.show(Component.literal("⚠ ").append(Component.translatable("gui.gtcalcboard.web.disabled_hint")));
-            dialogManager.openSettingsDialog(ClientDialogSettings.SettingsTab.WEB);
+            dialogManager.openSettingsDialog(ClientDialogTools.Settings.SettingsTab.WEB);
             return;
         }
         var daemon = ClientWeb.INSTANCE;

@@ -33,6 +33,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - Small classes sit inside a bigger file as nested classes: `CoreHistoryCommands.AddNodes` is in `CoreHistoryCommands.java`. Keep new code this way: add to the matching file, and start a new file only for a big new part.
 - Keep these as their own top-level files, because they are found by name at run time: `Compat`, `ViewerEmiBridge`, `ViewerJeiBridge`, `ViewerEmiAdapter`, `ViewerJeiAdapter`, `ClientGuiScreen`, `ViewerEmiMenu`, the mixin classes, and the `@Mod`, EMI and JEI entry classes.
 - Code that uses an optional mod (EMI, JEI, AE2, Create, Thermal...) stays in that mod's files, never mixed into `Api` or `Client` files.
+- Imports use `import pkg.*;` when a file takes two or more classes from one package. If two packages share a class name, add the one explicit import that settles it.
 - `dev/RENAMES.md` lists every old class name and where it went, for notes and author updates that use the old names.
 
 ## Commands (PowerShell, from this folder)

@@ -32,8 +32,8 @@ public class CrossPageJunctionFlowTest {
         CoreModelNode producerJunction = createJunction("prod_junc", "Wood Out");
         producerJunction.setSupplyMode(CoreModelTypes.Supply.FIXED_RATE);
         producerJunction.setExternalSupplyRate(100.0);
-        producerJunction.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 2, 0.0));
-        producerJunction.addExportTarget(new CoreModelPorts.CrossPageTarget("page_c", 1, 0.0));
+        producerJunction.addExportTarget(new CoreModelTypes.Ports.CrossPageTarget("page_b", 2, 0.0));
+        producerJunction.addExportTarget(new CoreModelTypes.Ports.CrossPageTarget("page_c", 1, 0.0));
         pageA.graph.addNode(producerJunction);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Creosote Plant", new CoreModelGraph());
@@ -75,8 +75,8 @@ public class CrossPageJunctionFlowTest {
         producer.setSupplyMode(CoreModelTypes.Supply.FIXED_RATE);
         producer.setExternalSupplyRate(90.0);
         producer.setJunctionSplitMode(CoreModelTypes.SplitMode.EQUAL);
-        producer.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 0, 0.0));
-        producer.addExportTarget(new CoreModelPorts.CrossPageTarget("page_c", 0, 0.0));
+        producer.addExportTarget(new CoreModelTypes.Ports.CrossPageTarget("page_b", 0, 0.0));
+        producer.addExportTarget(new CoreModelTypes.Ports.CrossPageTarget("page_c", 0, 0.0));
         pageA.graph.addNode(producer);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Consumer B", new CoreModelGraph());
@@ -113,7 +113,7 @@ public class CrossPageJunctionFlowTest {
         junctionA.setSupplyMode(CoreModelTypes.Supply.LINKED_JUNCTION);
         junctionA.setLinkedSourcePageId("page_b");
         junctionA.setLinkedSourceNodeId("junc_b");
-        junctionA.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 0, 0.0));
+        junctionA.addExportTarget(new CoreModelTypes.Ports.CrossPageTarget("page_b", 0, 0.0));
         pageA.graph.addNode(junctionA);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Page B", new CoreModelGraph());
@@ -121,7 +121,7 @@ public class CrossPageJunctionFlowTest {
         junctionB.setSupplyMode(CoreModelTypes.Supply.LINKED_JUNCTION);
         junctionB.setLinkedSourcePageId("page_a");
         junctionB.setLinkedSourceNodeId("junc_a");
-        junctionB.addExportTarget(new CoreModelPorts.CrossPageTarget("page_a", 0, 0.0));
+        junctionB.addExportTarget(new CoreModelTypes.Ports.CrossPageTarget("page_a", 0, 0.0));
         pageB.graph.addNode(junctionB);
 
         CoreSolverWorkspace.WorkspaceFlowResult result = CoreSolverWorkspace.coordinate(List.of(pageA, pageB));
@@ -142,7 +142,7 @@ public class CrossPageJunctionFlowTest {
         CoreModelNode producer = createJunction("prod_junc", "Producer Junction");
         producer.setSupplyMode(CoreModelTypes.Supply.FIXED_RATE);
         producer.setExternalSupplyRate(100.0);
-        producer.addExportTarget(new CoreModelPorts.CrossPageTarget("page_b", 2, 0.0));
+        producer.addExportTarget(new CoreModelTypes.Ports.CrossPageTarget("page_b", 2, 0.0));
 
         CoreModelNode localMach = createConsumer("local_mach", "Local Machine", 50.0);
         pageA.graph.addNode(producer);

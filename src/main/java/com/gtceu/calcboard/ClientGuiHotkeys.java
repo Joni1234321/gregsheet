@@ -157,7 +157,7 @@ public final class ClientGuiHotkeys {
 
         // All-Page Totals: B
         if (keyCode == GLFW.GLFW_KEY_B && !ctrlBit && !shiftBit) {
-            ClientDialogTotals totals = screen.dialogManager.globalBalanceDialog;
+            ClientDialogTools.Totals totals = screen.dialogManager.globalBalanceDialog;
             if (totals != null) {
                 if (totals.isVisible()) totals.close();
                 else totals.open();

@@ -354,7 +354,7 @@ public class CoreCatalogParts {
                     initialized = true;
                     initializing = false;
                     try {
-                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.CatalogLifecycle.MultiblocksReady(STRUCTURES.size()));
+                        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.CatalogLifecycle.MultiblocksReady(STRUCTURES.size()));
                     } catch (Throwable ignored) {}
                 }
             }

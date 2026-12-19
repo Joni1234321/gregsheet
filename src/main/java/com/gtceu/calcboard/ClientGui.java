@@ -1,41 +1,25 @@
 package com.gtceu.calcboard;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.*;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexSorting;
+import com.mojang.blaze3d.vertex.*;
 import java.io.*;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalDouble;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.regex.*;
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ConfirmLinkScreen;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.*;
+import net.minecraft.client.gui.screens.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.*;
+import com.google.gson.*;
 
 public final class ClientGui {
     private ClientGui() {}
@@ -845,6 +829,396 @@ public final class ClientGui {
         }
         private static void notifyResult(String key, Object... args) {
             Minecraft.getInstance().execute(() -> toast(key, args));
+        }
+    }
+
+    /**
+     * Manages persistent client-wide preferences and one-time state flags across worlds and servers.
+     */
+    public static final class Prefs {
+        public static final Prefs INSTANCE = new Prefs();
+        private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+        private boolean hasSeenWelcomeMessage = false;
+        private boolean preserveUnitPreferences = true;
+        private CoreModelTypes.RateUnit preferredTimeUnit = CoreModelTypes.RateUnit.PER_SECOND;
+        private CoreModelTypes.FluidUnit preferredFluidUnitMode = CoreModelTypes.FluidUnit.AUTO;
+        private boolean loaded = false;
+
+        private Prefs() {}
+
+        public synchronized void ensureLoaded() {
+            if (!loaded) load();
+        }
+
+        public synchronized boolean isWelcomeMessageSeen() {
+            ensureLoaded();
+            return hasSeenWelcomeMessage;
+        }
+
+        public synchronized void markWelcomeMessageSeen() {
+            ensureLoaded();
+            if (!hasSeenWelcomeMessage) {
+                hasSeenWelcomeMessage = true;
+                save();
+            }
+        }
+
+        public synchronized boolean isPreserveUnitPreferences() {
+            ensureLoaded();
+            return preserveUnitPreferences;
+        }
+
+        public synchronized void setPreserveUnitPreferences(boolean preserve) {
+            ensureLoaded();
+            preserveUnitPreferences = preserve;
+            save();
+        }
+
+        public synchronized void onTimeUnitChanged(CoreModelTypes.RateUnit unit) {
+            ensureLoaded();
+            if (preserveUnitPreferences && unit != null) {
+                preferredTimeUnit = unit;
+                save();
+            }
+        }
+
+        public synchronized void onFluidUnitModeChanged(CoreModelTypes.FluidUnit mode) {
+            ensureLoaded();
+            if (preserveUnitPreferences && mode != null) {
+                preferredFluidUnitMode = mode;
+                save();
+            }
+        }
+
+        public synchronized void applyPreferencesTo(CoreStorage bm) {
+            ensureLoaded();
+            if (preserveUnitPreferences) {
+                bm.setTimeUnit(preferredTimeUnit);
+                bm.setFluidUnitMode(preferredFluidUnitMode);
+            }
+            ClientGuiFormat.setActiveTimeUnit(bm.getTimeUnit());
+            ClientGuiFormat.setActiveFluidUnitMode(bm.getFluidUnitMode());
+        }
+
+        private void load() {
+            loaded = true;
+            File file = preferencesFile();
+            if (!file.exists()) return;
+
+            try (FileReader reader = new FileReader(file, StandardCharsets.UTF_8)) {
+                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+                if (json.has("hasSeenWelcomeMessage")) {
+                    hasSeenWelcomeMessage = json.get("hasSeenWelcomeMessage").getAsBoolean();
+                }
+                if (json.has("preserveUnitPreferences")) {
+                    preserveUnitPreferences = json.get("preserveUnitPreferences").getAsBoolean();
+                }
+                try {
+                    preferredTimeUnit = CoreModelTypes.RateUnit.valueOf(json.get("preferredTimeUnit").getAsString());
+                } catch (Exception ignored) {}
+                try {
+                    preferredFluidUnitMode = CoreModelTypes.FluidUnit.valueOf(json.get("preferredFluidUnitMode").getAsString());
+                } catch (Exception ignored) {}
+            } catch (Throwable t) {
+                CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to load client preferences: {}", t.getMessage());
+            }
+        }
+
+        private void save() {
+            JsonObject json = new JsonObject();
+            json.addProperty("hasSeenWelcomeMessage", hasSeenWelcomeMessage);
+            json.addProperty("preserveUnitPreferences", preserveUnitPreferences);
+            json.addProperty("preferredTimeUnit", preferredTimeUnit.name());
+            json.addProperty("preferredFluidUnitMode", preferredFluidUnitMode.name());
+            try (FileWriter writer = new FileWriter(preferencesFile(), StandardCharsets.UTF_8)) {
+                GSON.toJson(json, writer);
+            } catch (Throwable t) {
+                CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to save client preferences: {}", t.getMessage());
+            }
+        }
+
+        /** getSaveDirectory() creates the folder, so save() needs no mkdirs. */
+        private File preferencesFile() {
+            return new File(CoreStorage.getInstance().getSaveDirectory(), "client_preferences.json");
+        }
+    }
+
+    /**
+     * Manages component selection state, bounding box marquee selection,
+     * and bulk operations (delete, copy, cut, paste, duplicate) for ClientGuiScreen.
+     */
+    public static class Selection {
+        public final Set<String> selectedNodeIds = new HashSet<>();
+        public final Set<String> selectedNoteIds = new HashSet<>();
+        public final Set<String> selectedFrameIds = new HashSet<>();
+        public final Set<ClientGui.PortRef> selectedPorts = new HashSet<>();
+        private ClientGui.PortRef lastSelectedPort = null;
+
+        public boolean isSelected(String id) {
+            return id != null && (selectedNodeIds.contains(id) || selectedNoteIds.contains(id) || selectedFrameIds.contains(id));
+        }
+
+        public boolean isNodeSelected(String id) {
+            return id != null && selectedNodeIds.contains(id);
+        }
+
+        public boolean isNoteSelected(String id) {
+            return id != null && selectedNoteIds.contains(id);
+        }
+
+        public boolean isFrameSelected(String id) {
+            return id != null && selectedFrameIds.contains(id);
+        }
+
+        public boolean isPortSelected(String nodeId, boolean isInput, int portIndex) {
+            return nodeId != null && selectedPorts.contains(ClientGui.PortRef.of(nodeId, isInput, portIndex));
+        }
+
+        public boolean isPortSelected(ClientGui.PortRef port) {
+            return port != null && selectedPorts.contains(port);
+        }
+
+        public boolean hasSelectedPorts() {
+            return !selectedPorts.isEmpty();
+        }
+
+        public boolean isEmpty() {
+            return selectedNodeIds.isEmpty() && selectedNoteIds.isEmpty() && selectedFrameIds.isEmpty() && selectedPorts.isEmpty();
+        }
+
+        public int size() {
+            return selectedNodeIds.size() + selectedNoteIds.size() + selectedFrameIds.size() + selectedPorts.size();
+        }
+
+        public void select(String id, boolean multi) {
+            addAfterClear(selectedNodeIds, id, multi);
+        }
+
+        public void selectNote(String id, boolean multi) {
+            addAfterClear(selectedNoteIds, id, multi);
+        }
+
+        public void selectFrame(String id, boolean multi) {
+            addAfterClear(selectedFrameIds, id, multi);
+        }
+
+        private void addAfterClear(Set<String> set, String id, boolean multi) {
+            if (!multi) clear();
+            if (id != null) set.add(id);
+        }
+
+        public void deselectNode(String id) {
+            if (id == null) return;
+            selectedNodeIds.remove(id);
+            selectedPorts.removeIf(p -> p.nodeId().equals(id));
+        }
+
+        public void toggle(String id) {
+            flip(selectedNodeIds, id);
+        }
+
+        public void toggleNote(String id) {
+            flip(selectedNoteIds, id);
+        }
+
+        public void toggleFrame(String id) {
+            flip(selectedFrameIds, id);
+        }
+
+        private static void flip(Set<String> set, String id) {
+            if (id != null && !set.remove(id)) set.add(id);
+        }
+
+        public void selectPort(String nodeId, boolean isInput, int portIndex, boolean multi) {
+            if (!multi) clear();
+            if (nodeId != null) {
+                lastSelectedPort = ClientGui.PortRef.of(nodeId, isInput, portIndex);
+                selectedPorts.add(lastSelectedPort);
+            }
+        }
+
+        public void togglePort(String nodeId, boolean isInput, int portIndex) {
+            if (nodeId == null) return;
+            ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, isInput, portIndex);
+            if (selectedPorts.remove(ref)) {
+                if (ref.equals(lastSelectedPort)) lastSelectedPort = null;
+            } else {
+                selectedPorts.add(ref);
+                lastSelectedPort = ref;
+            }
+        }
+
+        public void selectPortRange(String nodeId, boolean isInput, int targetPortIndex) {
+            if (nodeId == null) return;
+            if (lastSelectedPort != null && lastSelectedPort.nodeId().equals(nodeId) && lastSelectedPort.isInput() == isInput) {
+                int start = Math.min(lastSelectedPort.portIndex(), targetPortIndex);
+                int end = Math.max(lastSelectedPort.portIndex(), targetPortIndex);
+                for (int i = start; i <= end; i++) {
+                    selectedPorts.add(ClientGui.PortRef.of(nodeId, isInput, i));
+                }
+            } else {
+                selectPort(nodeId, isInput, targetPortIndex, true);
+            }
+        }
+
+        public void clearPorts() {
+            selectedPorts.clear();
+            lastSelectedPort = null;
+        }
+
+        public void clear() {
+            selectedNodeIds.clear();
+            selectedNoteIds.clear();
+            selectedFrameIds.clear();
+            selectedPorts.clear();
+            lastSelectedPort = null;
+        }
+
+        public void selectAll(ClientGuiScreen screen) {
+            clear();
+            CoreModelGraph graph = screen.getGraph();
+            if (graph != null) {
+                for (CoreModelNode n : graph.getNodes()) {
+                    if (!graph.isNodeInFoldedOrEmbeddedFrame(n.id)) selectedNodeIds.add(n.id);
+                }
+                graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.id));
+                graph.getFrames().forEach(frame -> selectedFrameIds.add(frame.id));
+            }
+            ClientTutorial.INSTANCE.onSelectAll();
+        }
+
+        public void deleteSelection(ClientGuiScreen screen) {
+            if (isEmpty()) return;
+            CoreModelGraph graph = screen.getGraph();
+            if (graph == null) return;
+
+            int count = size();
+            CoreHistory.Deleter.Result result = CoreHistory.Deleter.delete(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+            if (result.command() != null) screen.recordCommand(result.command());
+
+            clear();
+            screen.rebuildWidgets();
+            screen.markSummaryDirty();
+
+            result.removedNodes().forEach(ClientTutorial.INSTANCE::onNodeRemoved);
+
+            ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.deleted_components", String.valueOf(count))));
+        }
+
+        public void copySelection(ClientGuiScreen screen) {
+            if (isEmpty()) {
+                screen.toolbarWidget.actionHandler.copyBlueprintToClipboard();
+                return;
+            }
+            CoreModelGraph graph = screen.getGraph();
+            if (graph == null) return;
+
+            int count = size();
+            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count))));
+        }
+
+        public void pasteSelection(ClientGuiScreen screen, double canvasX, double canvasY) {
+            CoreModelGraph graph = screen.getGraph();
+            if (graph == null) return;
+
+            if (!CoreStorageNodes.Clipboard.INSTANCE.hasContent()) {
+                screen.toolbarWidget.actionHandler.importBlueprintFromClipboard();
+                return;
+            }
+
+            CoreStorageNodes.Clipboard.PasteResult res = CoreStorageNodes.Clipboard.INSTANCE.paste(graph, canvasX, canvasY);
+            if (res.isEmpty()) return;
+
+            List<CoreHistory.Command> commands = new ArrayList<>();
+            if (!res.nodes().isEmpty() || !res.edges().isEmpty()) {
+                commands.add(new CoreHistoryCommands.AddNodes(res.nodes(), res.edges(), "Paste nodes"));
+            }
+            if (!res.notes().isEmpty()) {
+                commands.add(new CoreHistoryCommands.AddNotes(res.notes(), "Paste sticky notes"));
+            }
+            if (!res.frames().isEmpty()) {
+                commands.add(new CoreHistoryCommands.AddFrames(res.frames(), "Paste frames"));
+            }
+
+            recordAll(screen, commands, "Paste " + res.size() + " components");
+
+            clear();
+            res.nodes().forEach(n -> selectedNodeIds.add(n.id));
+            res.notes().forEach(note -> selectedNoteIds.add(note.id));
+            res.frames().forEach(frame -> selectedFrameIds.add(frame.id));
+
+            screen.rebuildWidgets();
+            screen.markSummaryDirty();
+            ClientTutorial.INSTANCE.onPasted();
+
+            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.pasted_components", String.valueOf(res.size()))));
+        }
+
+        public void cutSelection(ClientGuiScreen screen) {
+            if (isEmpty()) return;
+            CoreModelGraph graph = screen.getGraph();
+            if (graph == null) return;
+
+            int count = size();
+            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+
+            List<CoreModelNode> removedNodes = graph.getNodes().stream()
+                    .filter(n -> selectedNodeIds.contains(n.id)).toList();
+            List<CoreModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream()
+                    .filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
+            List<CoreModelBox.Note> removedNotes = graph.getStickyNotes().stream()
+                    .filter(note -> selectedNoteIds.contains(note.id)).toList();
+            List<CoreModelBox> removedFrames = graph.getFrames().stream()
+                    .filter(frame -> selectedFrameIds.contains(frame.id)).toList();
+
+            for (CoreModelNode n : removedNodes) {
+                graph.removeNode(n.id);
+                if (n.isModule() && n.getSubPageId() != null) {
+                    CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId());
+                }
+            }
+            removedEdges.forEach(graph::removeConnection);
+            removedNotes.forEach(graph::removeStickyNote);
+            removedFrames.forEach(graph::removeFrame);
+
+            List<CoreHistory.Command> commands = new ArrayList<>();
+            if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) {
+                commands.add(new CoreHistoryCommands.RemoveNodes(removedNodes, removedEdges, "Cut nodes"));
+            }
+            if (!removedNotes.isEmpty()) {
+                commands.add(new CoreHistoryCommands.RemoveNotes(removedNotes, "Cut sticky notes"));
+            }
+            if (!removedFrames.isEmpty()) {
+                commands.add(new CoreHistoryCommands.RemoveFrames(removedFrames, "Cut frames"));
+            }
+
+            recordAll(screen, commands, "Cut " + count + " components");
+
+            clear();
+            screen.rebuildWidgets();
+            screen.markSummaryDirty();
+            ClientTutorial.INSTANCE.onCut();
+
+            ClientGuiWidgets.Notice.show(Component.literal("§6✂ ").append(Component.translatable("message.gtcalcboard.cut_components", String.valueOf(count))));
+        }
+
+        public void duplicateSelection(ClientGuiScreen screen, double mouseX, double mouseY) {
+            if (isEmpty()) return;
+            CoreModelGraph graph = screen.getGraph();
+            if (graph == null) return;
+
+            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+            pasteSelection(screen, screen.toCanvasX(mouseX) + 30.0, screen.toCanvasY(mouseY) + 30.0);
+        }
+
+        private static void recordAll(ClientGuiScreen screen, List<CoreHistory.Command> commands, String label) {
+            if (commands.size() == 1) {
+                screen.recordCommand(commands.get(0));
+            } else if (!commands.isEmpty()) {
+                screen.recordCommand(new CoreHistoryCommands.Compound(commands, label));
+            }
         }
     }
 }

@@ -1,15 +1,8 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.CompatGregtechMcf.ModuleType;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import com.gtceu.calcboard.CompatGregtechMultiblocks.Mcf.ModuleType;
+import java.lang.reflect.*;
+import java.util.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -408,7 +401,7 @@ public class CompatGregtech implements CoreMods.Adapter {
     @Override
     public int getMultiblockCount(CoreModelNode node, int baseMachineCount) {
         if (!CompatGregtechCombustion.isModularCombustionFrame(node)) return baseMachineCount;
-        return baseMachineCount * (1 + CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlotCount());
+        return baseMachineCount * (1 + CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlotCount());
     }
 
     @Override
@@ -548,12 +541,12 @@ public class CompatGregtech implements CoreMods.Adapter {
     }
 
     @Override
-    public List<CoreModelPorts.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+    public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
         return Ports.INSTANCE.projectInputPorts(node, baseSpec);
     }
 
     @Override
-    public List<CoreModelPorts.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+    public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
         return Ports.INSTANCE.projectOutputPorts(node, baseSpec);
     }
 
@@ -630,9 +623,9 @@ public class CompatGregtech implements CoreMods.Adapter {
         private Ports() {}
 
         @Override
-        public List<CoreModelPorts.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             if (node == null) return Collections.emptyList();
-            List<CoreModelPorts.Projected> ports = new ArrayList<>();
+            List<CoreModelTypes.Ports.Projected> ports = new ArrayList<>();
             double durSec = Math.max(0.05, node.getBaseDurationTicks() / 20.0);
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
                 projectMCFInputs(node, ports, durSec);
@@ -643,7 +636,7 @@ public class CompatGregtech implements CoreMods.Adapter {
                     ? baseSpec.baseInputs() : node.inputs;
             if (coreInputs != null && !coreInputs.isEmpty()) {
                 coreInputs = sanitizeLegacyCoreInputs(node, coreInputs);
-                for (int i = 0; i < coreInputs.size(); i++) ports.add(CoreModelPorts.Projected.ofCore(coreInputs.get(i), i));
+                for (int i = 0; i < coreInputs.size(); i++) ports.add(CoreModelTypes.Ports.Projected.ofCore(coreInputs.get(i), i));
             }
             appendSteamInput(node, ports);
             appendCombustionInputs(node, ports, durSec);
@@ -651,17 +644,17 @@ public class CompatGregtech implements CoreMods.Adapter {
         }
 
         @Override
-        public List<CoreModelPorts.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
+        public List<CoreModelTypes.Ports.Projected> projectOutputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             if (node == null) return Collections.emptyList();
             List<CoreModelRecipe.Stack> baseOutputs = baseSpec != null && baseSpec.baseOutputs() != null && !baseSpec.baseOutputs().isEmpty()
                     ? baseSpec.baseOutputs() : node.outputs;
             if (baseOutputs == null || baseOutputs.isEmpty()) return Collections.emptyList();
-            List<CoreModelPorts.Projected> ports = new ArrayList<>(baseOutputs.size());
-            for (int i = 0; i < baseOutputs.size(); i++) ports.add(CoreModelPorts.Projected.ofCore(baseOutputs.get(i), i));
+            List<CoreModelTypes.Ports.Projected> ports = new ArrayList<>(baseOutputs.size());
+            for (int i = 0; i < baseOutputs.size(); i++) ports.add(CoreModelTypes.Ports.Projected.ofCore(baseOutputs.get(i), i));
             return Collections.unmodifiableList(ports);
         }
 
-        private static void appendSteamInput(CoreModelNode node, List<CoreModelPorts.Projected> ports) {
+        private static void appendSteamInput(CoreModelNode node, List<CoreModelTypes.Ports.Projected> ports) {
             CoreModelTypes.SteamMode steamMode = node.getSteamMode();
             if (steamMode == null || !steamMode.isSteam()) return;
             double durTicks = node.getBaseDurationTicks() * steamMode.durationMultiplier;
@@ -673,10 +666,10 @@ public class CompatGregtech implements CoreMods.Adapter {
                 // Singleblock steam machines burn 2 steam per EU.
                 batchAmount = ((node.getBaseEUt() > 0 ? node.getBaseEUt() : 4.0) * 2.0) * durTicks;
             }
-            ports.add(CoreModelPorts.Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(STEAM_ID, "Steam", batchAmount), "gtceu:steam_mode"));
+            ports.add(CoreModelTypes.Ports.Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(STEAM_ID, "Steam", batchAmount), "gtceu:steam_mode"));
         }
 
-        private static void appendCombustionInputs(CoreModelNode node, List<CoreModelPorts.Projected> ports, double durSec) {
+        private static void appendCombustionInputs(CoreModelNode node, List<CoreModelTypes.Ports.Projected> ports, double durSec) {
             if (!CompatGregtechCombustion.isCombustionEngine(node)) return;
             int parallel = Math.max(1, CompatGregtechPower.computeEffectiveParallel(node));
 
@@ -694,19 +687,19 @@ public class CompatGregtech implements CoreMods.Adapter {
             }
         }
 
-        private static void addAux(List<CoreModelPorts.Projected> ports, ResourceLocation fluid, double ratePerSec, double durSec, int parallel, String sourceAddonId) {
+        private static void addAux(List<CoreModelTypes.Ports.Projected> ports, ResourceLocation fluid, double ratePerSec, double durSec, int parallel, String sourceAddonId) {
             double batch = (ratePerSec * durSec) / parallel;
-            ports.add(CoreModelPorts.Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(fluid, FLUID_NAMES.getOrDefault(fluid, fluid.getPath()), batch), sourceAddonId));
+            ports.add(CoreModelTypes.Ports.Projected.ofAuxInput(CoreModelRecipe.Stack.fluid(fluid, FLUID_NAMES.getOrDefault(fluid, fluid.getPath()), batch), sourceAddonId));
         }
 
         /** Fuels are the frame's own recipe; coolant and each module's lubricant/oxidizer come on top. */
-        private static void projectMCFInputs(CoreModelNode node, List<CoreModelPorts.Projected> ports, double durSec) {
+        private static void projectMCFInputs(CoreModelNode node, List<CoreModelTypes.Ports.Projected> ports, double durSec) {
             int parallel = Math.max(1, CompatGregtechPower.computeEffectiveParallel(node));
             int coreIdx = 0;
-            for (Map.Entry<CompatGregtechMcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
-                CompatGregtechMcf.Fuel fuel = entry.getKey();
+            for (Map.Entry<CompatGregtechMultiblocks.Mcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
+                CompatGregtechMultiblocks.Mcf.Fuel fuel = entry.getKey();
                 double batch = (entry.getValue() * durSec) / parallel;
-                ports.add(new CoreModelPorts.Projected(CoreModelRecipe.Stack.fluid(fuel.fluidId, fuel.displayName, batch), CoreModelPorts.Role.CORE_RECIPE, coreIdx++, null));
+                ports.add(new CoreModelTypes.Ports.Projected(CoreModelRecipe.Stack.fluid(fuel.fluidId, fuel.displayName, batch), CoreModelTypes.Ports.Role.CORE_RECIPE, coreIdx++, null));
             }
 
             double coolantRate = CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node);
@@ -720,7 +713,7 @@ public class CompatGregtech implements CoreMods.Adapter {
             }
 
             Map<ResourceLocation, Double> auxRates = new LinkedHashMap<>();
-            for (CompatGregtechMcf.Slot slot : CompatGregtechMcf.SlotConfig.readFromNode(node).getActiveSlots()) {
+            for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
                 ModuleType type = slot.moduleType;
                 auxRates.merge(type.lubricantFluid, type.lubricantMbPerPeriod / 3.6, Double::sum);
                 if (slot.oxidizerBoosted) auxRates.merge(type.oxidizerFluid, type.oxidizerMbPerPeriod / 3.6, Double::sum);

@@ -1,27 +1,20 @@
 package com.gtceu.calcboard;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.*;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.material.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -818,7 +811,7 @@ public final class ClientRender {
 
             CoreModelBox emb = graph.getEmbeddedFrameForNode(node.id);
             if (emb != null) {
-                double[] pt = ClientRenderPanel.getEmbeddedPortAnchor(emb, node, portIndex, isInput);
+                double[] pt = ClientRenderBox.Panel.getEmbeddedPortAnchor(emb, node, portIndex, isInput);
                 return new PortAnchor((float) pt[0], (float) pt[1], isInput == emb.isFlipped ? 1.0f : -1.0f);
             }
 

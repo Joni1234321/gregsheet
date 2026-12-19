@@ -4,19 +4,14 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.*;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.lang.reflect.*;
 import java.util.*;
-import java.util.function.Consumer;
-import java.util.function.DoubleConsumer;
+import java.util.function.*;
 
 public class CoreCatalogCrawler {
 
@@ -69,7 +64,7 @@ public class CoreCatalogCrawler {
         for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
             adapter.discoverAddons(list, Collections.emptyList());
         }
-        CoreModelEvents.AddonRegister event = new CoreModelEvents.AddonRegister();
+        CoreModelTypes.Events.AddonRegister event = new CoreModelTypes.Events.AddonRegister();
         MinecraftForge.EVENT_BUS.post(event);
         for (CoreCatalogAddon custom : event.getRegisteredAddons()) {
             if (custom != null) list.add(custom);

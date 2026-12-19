@@ -1,18 +1,15 @@
 package com.gtceu.calcboard;
 
+import java.lang.Math;
 import com.mojang.blaze3d.systems.RenderSystem;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import org.joml.Vector2i;
-import org.joml.Vector2ic;
+import org.joml.*;
 import org.lwjgl.opengl.GL11;
 
 public final class ClientRenderTooltips {
@@ -241,7 +238,7 @@ public final class ClientRenderTooltips {
             for (int i = graph.getFrames().size() - 1; i >= 0; i--) {
                 CoreModelBox f = graph.getFrames().get(i);
                 if (f == null || !f.isSharedMachineFrame || !f.isPointInside(cx, cy)) continue;
-                if (f.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL && ClientRenderPanel.findHoveredEmbeddedPort(graph, cx, cy) != null) {
+                if (f.poolViewMode == CoreModelTypes.PoolView.EMBEDDED_PANEL && ClientRenderBox.Panel.findHoveredEmbeddedPort(graph, cx, cy) != null) {
                     return false;
                 }
                 Component baseText = Component.literal("§a+ ").append(Component.translatable("gui.gtcalcboard.frame.tooltip_add_recipe"));
@@ -338,11 +335,11 @@ public final class ClientRenderTooltips {
         private BoundaryPin() {}
 
         static boolean renderBoundaryPinTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, CoreModelGraph graph, int mouseX, int mouseY) {
-            if (!(widget.node instanceof CoreModelPorts.BoundaryPin pin)) {
+            if (!(widget.node instanceof CoreModelTypes.Ports.BoundaryPin pin)) {
                 return false;
             }
 
-            boolean isInput = pin.getDirection() == CoreModelPorts.BoundaryPin.PinDirection.INPUT;
+            boolean isInput = pin.getDirection() == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
             CoreModelRecipe.Stack bound = pin.getBoundIngredient();
             if (bound == null) {
                 List<CoreModelRecipe.Stack> stacks = isInput ? pin.outputs : pin.inputs;
@@ -462,7 +459,7 @@ public final class ClientRenderTooltips {
             List<Component> lines = new ArrayList<>();
             boolean auxiliary = isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx);
             if (auxiliary) {
-                CoreModelPorts.Projected proj = isInput ? node.getProjectedInput(idx) : node.getProjectedOutput(idx);
+                CoreModelTypes.Ports.Projected proj = isInput ? node.getProjectedInput(idx) : node.getProjectedOutput(idx);
                 String addonText = (proj != null && proj.sourceAddonId() != null && !proj.sourceAddonId().isEmpty()) ? " - " + proj.sourceAddonId() : "";
                 lines.add(line("§6[⚙ " + tr(isInput ? "gui.gtcalcboard.port.auxiliary_input" : "gui.gtcalcboard.port.auxiliary_output") + addonText + "] §f" + stack.getDisplayName()));
             } else if (isInput) {
@@ -794,7 +791,7 @@ public final class ClientRenderTooltips {
             }
             if (!rNode.getExportTargets().isEmpty()) {
                 lines.add(line("§6── " + tr("gui.gtcalcboard.junction.export_targets_header") + " ──"));
-                for (CoreModelPorts.CrossPageTarget target : rNode.getExportTargets()) {
+                for (CoreModelTypes.Ports.CrossPageTarget target : rNode.getExportTargets()) {
                     CoreStoragePages.Page targetPage = CoreStorage.PageRegistry.resolvePage(target.targetPageId());
                     String pName = targetPage != null && targetPage.name != null ? targetPage.name : target.targetPageId();
                     String capStr = target.fixedLimit() > 0 ? String.format(Locale.ROOT, " (Cap: %.1f)", target.fixedLimit()) : "";

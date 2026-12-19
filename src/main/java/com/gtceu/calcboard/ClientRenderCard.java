@@ -1,16 +1,11 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -612,7 +607,7 @@ public class ClientRenderCard {
     private static void renderBoundaryPinNode(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode pin, int x, int y, int mouseX, int mouseY) {
         boolean isSelected = isNodeSelected(pin);
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
-        boolean isInput = pin.asBoundaryPin().direction == CoreModelPorts.BoundaryPin.PinDirection.INPUT;
+        boolean isInput = pin.asBoundaryPin().direction == CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
         boolean isFlipped = pin.isFlipped;
         int edgeCol = isInput ? 0xFF0D9488 : 0xFFD97706;
         int textCol = isInput ? 0xFF5EEAD4 : 0xFFFCD34D;

@@ -4,18 +4,10 @@ import static com.gtceu.calcboard.ClientDialog.text;
 
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.IntConsumer;
-import java.util.function.ObjIntConsumer;
-import java.util.function.ToIntFunction;
+import java.util.*;
+import java.util.function.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -93,10 +85,10 @@ public final class ClientDialogMachineViews {
         }
 
         /** A header and one line per stack; returns the y below the list. */
-        private static int stackList(Kit k, String headerKey, int headerColor, String amountCode, List<CoreModelPorts.Projected> list, int x, int y, int w) {
+        private static int stackList(Kit k, String headerKey, int headerColor, String amountCode, List<CoreModelTypes.Ports.Projected> list, int x, int y, int w) {
             k.text("↳ " + text(headerKey) + ":", x + 6, y, headerColor);
             y += 12;
-            for (CoreModelPorts.Projected p : list) {
+            for (CoreModelTypes.Ports.Projected p : list) {
                 CoreModelRecipe.Stack s = p.stack();
                 String line = String.format(Locale.ROOT, "  §7- §f%s: %s%,.0f%s", s.getDisplayName(), amountCode, s.amount, s.isFluid() ? " mB" : "x");
                 k.text(k.font.plainSubstrByWidth(line, w - 12), x + 6, y, Theme.TEXT);
@@ -144,16 +136,16 @@ public final class ClientDialogMachineViews {
 
         public void render(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
             Kit k = kit.begin(g, mouseX, mouseY);
-            CompatGregtechMcf.SlotConfig cfg = CompatGregtechMcf.SlotConfig.readFromNode(node);
+            CompatGregtechMultiblocks.Mcf.SlotConfig cfg = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node);
             renderLeftPanel(k, node, cfg.getActiveSlotCount(), startX, startY, height);
             int rightX = startX + LEFT_W + 4;
             int rightW = width - LEFT_W - 4;
             k.panel(rightX, startY, rightW, height);
             renderSlotRows(k, node, cfg, rightX, startY, rightW, height);
             // After the rows, so a half-hidden row under them cannot take their clicks
-            k.button(text("gui.gtcalcboard.mcf.preset_8x_ucm"), rightX + 4, startY + 3, 86, 13, () -> edit(node, c -> c.fillAll(CompatGregtechMcf.ModuleType.UCM)));
-            k.button(text("gui.gtcalcboard.mcf.preset_8x_scm"), rightX + 94, startY + 3, 86, 13, () -> edit(node, c -> c.fillAll(CompatGregtechMcf.ModuleType.SCM)));
-            k.button(text("gui.gtcalcboard.mcf.preset_clear"), rightX + 184, startY + 3, 64, 13, () -> edit(node, CompatGregtechMcf.SlotConfig::clearAll));
+            k.button(text("gui.gtcalcboard.mcf.preset_8x_ucm"), rightX + 4, startY + 3, 86, 13, () -> edit(node, c -> c.fillAll(CompatGregtechMultiblocks.Mcf.ModuleType.UCM)));
+            k.button(text("gui.gtcalcboard.mcf.preset_8x_scm"), rightX + 94, startY + 3, 86, 13, () -> edit(node, c -> c.fillAll(CompatGregtechMultiblocks.Mcf.ModuleType.SCM)));
+            k.button(text("gui.gtcalcboard.mcf.preset_clear"), rightX + 184, startY + 3, 64, 13, () -> edit(node, CompatGregtechMultiblocks.Mcf.SlotConfig::clearAll));
             g.fill(rightX + 4, startY + 18, rightX + rightW - 4, startY + 19, Theme.LINE);
         }
 
@@ -186,7 +178,7 @@ public final class ClientDialogMachineViews {
             k.text(k.font.plainSubstrByWidth("▦ " + text("gui.gtcalcboard.mcf.bom_summary", String.valueOf(activeModules)), w), x, startY + 103, Theme.INPUT);
 
             int fy = startY + 115;
-            for (Map.Entry<CompatGregtechMcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
+            for (Map.Entry<CompatGregtechMultiblocks.Mcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
                 if (fy + 10 > startY + height) break;
                 String fuelStr = String.format(Locale.ROOT, "§6⛽ %s: §e%.1f §7mB/t", entry.getKey().displayName, entry.getValue() / 20.0);
                 k.text(k.font.plainSubstrByWidth(fuelStr, w), x, fy, Theme.TEXT);
@@ -194,7 +186,7 @@ public final class ClientDialogMachineViews {
             }
         }
 
-        private void renderSlotRows(Kit k, CoreModelNode node, CompatGregtechMcf.SlotConfig cfg, int rightX, int startY, int rightW, int height) {
+        private void renderSlotRows(Kit k, CoreModelNode node, CompatGregtechMultiblocks.Mcf.SlotConfig cfg, int rightX, int startY, int rightW, int height) {
             int clipTop = startY + 20;
             int clipBottom = startY + height - 2;
             dialog.enableScaledScissor(k.g, rightX + 2, clipTop, rightX + rightW - 2, clipBottom);
@@ -203,8 +195,8 @@ public final class ClientDialogMachineViews {
             int oxX = fuelX + 97;
             int oxW = rightW - (oxX - rightX) - 6;
 
-            for (int i = 0; i < CompatGregtechMcf.SlotConfig.MAX_SLOTS; i++) {
-                CompatGregtechMcf.Slot slot = cfg.getSlot(i);
+            for (int i = 0; i < CompatGregtechMultiblocks.Mcf.SlotConfig.MAX_SLOTS; i++) {
+                CompatGregtechMultiblocks.Mcf.Slot slot = cfg.getSlot(i);
                 int rowY = clipTop + i * 14 - (int) scrollY;
                 if (rowY + 13 < clipTop || rowY > clipBottom) continue;
                 int idx = i;
@@ -234,30 +226,30 @@ public final class ClientDialogMachineViews {
             return kit.click(mX, mY);
         }
 
-        private static void edit(CoreModelNode node, Consumer<CompatGregtechMcf.SlotConfig> change) {
-            CompatGregtechMcf.SlotConfig cfg = CompatGregtechMcf.SlotConfig.readFromNode(node);
+        private static void edit(CoreModelNode node, Consumer<CompatGregtechMultiblocks.Mcf.SlotConfig> change) {
+            CompatGregtechMultiblocks.Mcf.SlotConfig cfg = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node);
             change.accept(cfg);
             cfg.saveToNode(node);
             CompatGregtechCombustion.syncCombustionInputs(node);
         }
 
         /** Changes one slot and switches it on. */
-        private static void editSlot(CoreModelNode node, int i, Consumer<CompatGregtechMcf.Slot> change) {
+        private static void editSlot(CoreModelNode node, int i, Consumer<CompatGregtechMultiblocks.Mcf.Slot> change) {
             edit(node, c -> {
                 change.accept(c.getSlot(i));
                 c.getSlot(i).enabled = true;
             });
         }
 
-        private static CompatGregtechMcf.ModuleType previous(CompatGregtechMcf.ModuleType current) {
-            CompatGregtechMcf.ModuleType[] vals = CompatGregtechMcf.ModuleType.values();
+        private static CompatGregtechMultiblocks.Mcf.ModuleType previous(CompatGregtechMultiblocks.Mcf.ModuleType current) {
+            CompatGregtechMultiblocks.Mcf.ModuleType[] vals = CompatGregtechMultiblocks.Mcf.ModuleType.values();
             return vals[(current.ordinal() - 1 + vals.length) % vals.length];
         }
 
         public boolean mouseScrolled(double mX, double mY, double delta, int startX, int startY, int width, int height) {
             int rightX = startX + LEFT_W + 4;
             if (!ClientDialog.inside(mX, mY, rightX, startY + 20, width - LEFT_W - 4, height - 20)) return false;
-            double maxScroll = Math.max(0, CompatGregtechMcf.SlotConfig.MAX_SLOTS * 14 - (height - 22));
+            double maxScroll = Math.max(0, CompatGregtechMultiblocks.Mcf.SlotConfig.MAX_SLOTS * 14 - (height - 22));
             scrollY = Math.max(0, Math.min(maxScroll, scrollY - delta * 14.0));
             return true;
         }

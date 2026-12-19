@@ -2,13 +2,10 @@ package com.gtceu.calcboard;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.CommandDispatcher;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.client.*;
+import net.minecraft.commands.*;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.client.settings.KeyConflictContext;
-import net.minecraftforge.client.settings.KeyModifier;
+import net.minecraftforge.client.settings.*;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.IExtensionPoint;
 import net.minecraftforge.fml.common.Mod;
@@ -67,7 +64,7 @@ public class CalcBoard {
         public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
             dispatcher.register(Commands.literal("gtcalcboard")
                     .then(Commands.literal("open").executes(ctx -> {
-                        ClientPrefs.INSTANCE.markWelcomeMessageSeen();
+                        ClientGui.Prefs.INSTANCE.markWelcomeMessageSeen();
                         Minecraft mc = Minecraft.getInstance();
                         mc.tell(() -> ClientGuiScreen.openScreen(mc.screen));
                         return 1;

@@ -1,17 +1,7 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
+import java.util.*;
+import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -113,14 +103,14 @@ public final class CoreModelRoles {
 
     /** A module's boundary input or output pin, binding inner flows to the module's outer slots. */
     public static class BoundaryPin extends Base {
-        public CoreModelPorts.BoundaryPin.PinDirection direction = CoreModelPorts.BoundaryPin.PinDirection.INPUT;
+        public CoreModelTypes.Ports.BoundaryPin.PinDirection direction = CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT;
         public String pinLabel = "";
         public int targetPortIndex = 0;
         public CoreModelRecipe.Stack boundIngredient = null;
 
         public BoundaryPin() {}
 
-        public BoundaryPin(CoreModelPorts.BoundaryPin.PinDirection direction, String pinLabel, int targetPortIndex, CoreModelRecipe.Stack boundIngredient) {
+        public BoundaryPin(CoreModelTypes.Ports.BoundaryPin.PinDirection direction, String pinLabel, int targetPortIndex, CoreModelRecipe.Stack boundIngredient) {
             setDirection(direction);
             this.pinLabel = pinLabel != null ? pinLabel : "";
             this.targetPortIndex = targetPortIndex;
@@ -137,8 +127,8 @@ public final class CoreModelRoles {
             }
         }
 
-        public void setDirection(CoreModelPorts.BoundaryPin.PinDirection direction) {
-            this.direction = Objects.requireNonNullElse(direction, CoreModelPorts.BoundaryPin.PinDirection.INPUT);
+        public void setDirection(CoreModelTypes.Ports.BoundaryPin.PinDirection direction) {
+            this.direction = Objects.requireNonNullElse(direction, CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT);
         }
 
         public void setPinLabel(String pinLabel) {
@@ -162,7 +152,7 @@ public final class CoreModelRoles {
 
         @Override
         public void deserializeRoleNBT(CompoundTag tag) {
-            direction = readEnum(tag, "pinType", CoreModelPorts.BoundaryPin.PinDirection.class, direction);
+            direction = readEnum(tag, "pinType", CoreModelTypes.Ports.BoundaryPin.PinDirection.class, direction);
             if (tag.contains("pinLabel")) pinLabel = tag.getString("pinLabel");
             if (tag.contains("targetPortIndex")) targetPortIndex = tag.getInt("targetPortIndex");
             if (tag.contains("boundIngredient")) boundIngredient = CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient"));
@@ -187,7 +177,7 @@ public final class CoreModelRoles {
         private CoreModelTypes.SplitMode splitMode = CoreModelTypes.SplitMode.PROPORTIONAL;
         public CoreModelRecipe.Stack boundIngredient = null;
 
-        private final List<CoreModelPorts.CrossPageTarget> exportTargets = new ArrayList<>();
+        private final List<CoreModelTypes.Ports.CrossPageTarget> exportTargets = new ArrayList<>();
         public String linkedSourcePageId = "";
         public String linkedSourceNodeId = "";
         public double allocatedInputRate = 0.0;
@@ -241,14 +231,14 @@ public final class CoreModelRoles {
             setLinkedSourceNodeId(nodeId);
         }
 
-        public List<CoreModelPorts.CrossPageTarget> getExportTargets() { return Collections.unmodifiableList(exportTargets); }
+        public List<CoreModelTypes.Ports.CrossPageTarget> getExportTargets() { return Collections.unmodifiableList(exportTargets); }
 
-        public void setExportTargets(List<CoreModelPorts.CrossPageTarget> targets) {
+        public void setExportTargets(List<CoreModelTypes.Ports.CrossPageTarget> targets) {
             exportTargets.clear();
             if (targets != null) targets.forEach(this::addExportTarget);
         }
 
-        public void addExportTarget(CoreModelPorts.CrossPageTarget target) {
+        public void addExportTarget(CoreModelTypes.Ports.CrossPageTarget target) {
             if (target == null) return;
             exportTargets.removeIf(t -> t.targetPageId().equals(target.targetPageId()));
             exportTargets.add(target);
@@ -316,7 +306,7 @@ public final class CoreModelRoles {
             if (!linkedSourceNodeId.isBlank()) tag.putString("linkedSourceNode", linkedSourceNodeId);
             if (!exportTargets.isEmpty()) {
                 ListTag list = new ListTag();
-                for (CoreModelPorts.CrossPageTarget target : exportTargets) {
+                for (CoreModelTypes.Ports.CrossPageTarget target : exportTargets) {
                     CompoundTag targetTag = new CompoundTag();
                     targetTag.putString("pageId", target.targetPageId());
                     targetTag.putInt("priority", target.priority());
@@ -345,7 +335,7 @@ public final class CoreModelRoles {
                     CompoundTag t = list.getCompound(i);
                     String pageId = t.getString("pageId");
                     if (!pageId.isBlank()) {
-                        exportTargets.add(new CoreModelPorts.CrossPageTarget(pageId, t.getInt("priority"), t.getDouble("limit")));
+                        exportTargets.add(new CoreModelTypes.Ports.CrossPageTarget(pageId, t.getInt("priority"), t.getDouble("limit")));
                     }
                 }
             }

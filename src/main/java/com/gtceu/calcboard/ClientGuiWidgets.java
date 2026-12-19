@@ -1,12 +1,9 @@
 package com.gtceu.calcboard;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -689,7 +686,7 @@ public final class ClientGuiWidgets {
                             }),
                     new Button("📊", 0xFF38BDF8, "gui.gtcalcboard.activity_bar.balance",
                             () -> screen.dialogManager.globalBalanceDialog != null && screen.dialogManager.globalBalanceDialog.isVisible(), () -> {
-                                ClientDialogTotals totals = screen.dialogManager.globalBalanceDialog;
+                                ClientDialogTools.Totals totals = screen.dialogManager.globalBalanceDialog;
                                 if (totals == null) return;
                                 if (totals.isVisible()) totals.close(); else totals.open();
                             }),

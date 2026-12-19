@@ -1,10 +1,6 @@
 package com.gtceu.calcboard;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -337,7 +333,7 @@ public class ClientGuiInput {
         private boolean handleEmbeddedFramePortClick(Context ctx, double canvasX, double canvasY, int button) {
             CoreModelGraph graph = ctx.screen.getGraph();
             if (graph == null) return false;
-            var hit = ClientRenderPanel.findHoveredEmbeddedPort(graph, canvasX, canvasY);
+            var hit = ClientRenderBox.Panel.findHoveredEmbeddedPort(graph, canvasX, canvasY);
             if (hit == null || hit.subNode() == null) return false;
 
             if (button == 0) {
@@ -578,7 +574,7 @@ public class ClientGuiInput {
             screen.recordCommand(new CoreHistoryCommands.AddNodes(List.of(reroute), List.of(), label));
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-            MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.JunctionInserted(graph, null, reroute));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, null, reroute));
             marker.clearQuickAddMarker();
         }
     }

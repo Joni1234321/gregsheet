@@ -2,6 +2,10 @@ package com.gtceu.calcboard;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import java.util.*;
+import net.minecraftforge.eventbus.ListenerList;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraft.nbt.*;
 
 public final class CoreModelTypes {
     private CoreModelTypes() {}
@@ -538,6 +542,574 @@ public final class CoreModelTypes {
 
         public WireAnimation next() {
             return nextOf(this);
+        }
+    }
+
+    public static final class Ports {
+        private Ports() {}
+
+        /** A module's boundary pin node; its pin role is fixed-size (32x32) and always operational. */
+        public abstract static class BoundaryPin extends CoreModelNode {
+
+            public enum PinDirection {
+                INPUT,
+                OUTPUT
+            }
+
+            BoundaryPin(String id, String name, PinDirection direction, CoreModelRecipe.Stack ingredient) {
+                super(id, name, 20.0, 0.0, CoreModelTypes.Voltage.LV);
+                setRole(new CoreModelRoles.BoundaryPin(direction, name, 0, ingredient));
+            }
+
+            public PinDirection getDirection() {
+                return asBoundaryPin().direction;
+            }
+
+            @Override
+            public void setName(String name) {
+                super.setName(name);
+                if (!Objects.equals(asBoundaryPin().pinLabel, name)) {
+                    asBoundaryPin().setPinLabel(name != null ? name : "");
+                }
+            }
+
+            public String getPinLabel() {
+                return asBoundaryPin().pinLabel;
+            }
+
+            public CoreModelRecipe.Stack getBoundIngredient() {
+                return asBoundaryPin().boundIngredient;
+            }
+
+            public void setTargetPortIndex(int targetPortIndex) {
+                asBoundaryPin().setTargetPortIndex(targetPortIndex);
+            }
+
+            @Override
+            public boolean isBoundaryPin() {
+                return true;
+            }
+        }
+
+        /** Input pin inside a module page: supplies what enters the module to the nodes inside. */
+        public static class ModuleInput extends BoundaryPin {
+            public ModuleInput(String id, String name, CoreModelRecipe.Stack ingredient) {
+                super(id, name != null ? name : "Input Pin", PinDirection.INPUT, ingredient);
+                if (ingredient != null) addOutput(ingredient.copy());
+            }
+        }
+
+        /** Output pin inside a module page: collects what the module hands to the parent page. */
+        public static class ModuleOutput extends BoundaryPin {
+            public ModuleOutput(String id, String name, CoreModelRecipe.Stack ingredient) {
+                super(id, name != null ? name : "Output Pin", PinDirection.OUTPUT, ingredient);
+                if (ingredient != null) addInput(ingredient.copy());
+            }
+        }
+
+        /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */
+        public record Projected(CoreModelRecipe.Stack stack, Role role, int coreIndex, String sourceAddonId) {
+            public Projected {
+                Objects.requireNonNull(stack, "stack cannot be null");
+                if (role == null) role = Role.CORE_RECIPE;
+            }
+
+            public static Projected ofCore(CoreModelRecipe.Stack stack, int coreIndex) {
+                return new Projected(stack, Role.CORE_RECIPE, coreIndex, null);
+            }
+
+            public static Projected ofAuxInput(CoreModelRecipe.Stack stack, String sourceAddonId) {
+                return new Projected(stack, Role.AUXILIARY_INPUT, -1, sourceAddonId);
+            }
+
+            public boolean isCore() {
+                return role == Role.CORE_RECIPE;
+            }
+
+            public boolean isAuxiliary() {
+                return role != Role.CORE_RECIPE;
+            }
+        }
+
+        /** Where a junction exports to on another page, with a priority (0-99) and an optional flow cap. */
+        public record CrossPageTarget(String targetPageId, int priority, double fixedLimit) {
+            public CrossPageTarget {
+                if (targetPageId == null || targetPageId.isBlank()) {
+                    throw new IllegalArgumentException("targetPageId cannot be blank");
+                }
+                priority = Math.max(0, Math.min(99, priority));
+                fixedLimit = Double.isFinite(fixedLimit) ? Math.max(0.0, fixedLimit) : 0.0;
+            }
+
+            public boolean hasFixedLimit() {
+                return fixedLimit > 0.0001;
+            }
+
+            public boolean hasLimit() {
+                return hasFixedLimit();
+            }
+        }
+
+        /** Base-recipe slots keep stable 0-based indices; auxiliary ones are added by hardware settings. */
+        public enum Role {
+            CORE_RECIPE,
+            AUXILIARY_INPUT,
+            AUXILIARY_OUTPUT
+        }
+    }
+
+    /**
+     * Forge events. Forge needs each event class to have a public no-arg constructor and its own listener list.
+     */
+    public static final class Events {
+        private Events() {}
+
+        /**
+         * Base Forge event for catalog lifecycle transitions (Recipes, Addons, Multiblock structures).
+         */
+        public abstract static class CatalogLifecycle extends Event {
+            private static ListenerList LISTENER_LIST = new ListenerList();
+
+            @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+
+            /**
+             * Fired when global recipe search indexing and capability matrices are fully baked.
+             */
+            public static class RecipesReady extends CatalogLifecycle {
+                private static ListenerList LISTENER_LIST = new ListenerList(CatalogLifecycle.LISTENER_LIST);
+                public final int recipeCount;
+                public final long elapsedMs;
+
+                public RecipesReady() { this(0, 0); }
+
+                public RecipesReady(int recipeCount, long elapsedMs) {
+                    this.recipeCount = recipeCount;
+                    this.elapsedMs = elapsedMs;
+                }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired when machine hardware addons (hatches, coils, rotors, augments) are crawled and cached.
+             */
+            public static class AddonsReady extends CatalogLifecycle {
+                private static ListenerList LISTENER_LIST = new ListenerList(CatalogLifecycle.LISTENER_LIST);
+                public final int addonCount;
+
+                public AddonsReady() { this(0); }
+
+                public AddonsReady(int addonCount) { this.addonCount = addonCount; }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired when GTCEu 3D multiblock structures and EMI fallback blueprints are fully indexed.
+             */
+            public static class MultiblocksReady extends CatalogLifecycle {
+                private static ListenerList LISTENER_LIST = new ListenerList(CatalogLifecycle.LISTENER_LIST);
+                public final int structureCount;
+
+                public MultiblocksReady() { this(0); }
+
+                public MultiblocksReady(int structureCount) { this.structureCount = structureCount; }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+        }
+
+        /**
+         * Base Forge event for flow graph solver lifecycle hooks.
+         */
+        public abstract static class Graph extends Event {
+            private static ListenerList LISTENER_LIST = new ListenerList();
+            public final CoreModelGraph graph;
+
+            public Graph() { this(null); }
+
+            public Graph(CoreModelGraph graph) { this.graph = graph; }
+
+            @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+
+            /**
+             * Fired before flow graph solving starts (AutoRatio BFS, bottleneck solving).
+             */
+            public static class PreSolve extends Graph {
+                private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
+
+                public PreSolve() { super(null); }
+
+                public PreSolve(CoreModelGraph graph) { super(graph); }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired after flow graph solving completes.
+             */
+            public static class PostSolve extends Graph {
+                private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
+
+                public PostSolve() { super(null); }
+
+                public PostSolve(CoreModelGraph graph) { super(graph); }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired when a connection wire is created between two nodes.
+             */
+            public static class WireConnected extends Graph {
+                private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
+                public final CoreModelGraph.ConnectionEdge edge;
+                public final boolean shiftDown;
+
+                public WireConnected() { this(null, null, false); }
+
+                public WireConnected(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, boolean shiftDown) {
+                    super(graph);
+                    this.edge = edge;
+                    this.shiftDown = shiftDown;
+                }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired when a connection wire is cut or removed.
+             */
+            public static class WireDisconnected extends Graph {
+                private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
+                public final CoreModelGraph.ConnectionEdge edge;
+
+                public WireDisconnected() { this(null, null); }
+
+                public WireDisconnected(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge) {
+                    super(graph);
+                    this.edge = edge;
+                }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired when a wire is split by inserting a reroute junction node.
+             */
+            public static class JunctionInserted extends Graph {
+                private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
+                public final CoreModelGraph.ConnectionEdge originalEdge;
+                public final CoreModelNode junction;
+
+                public JunctionInserted() { this(null, null, null); }
+
+                public JunctionInserted(CoreModelGraph graph, CoreModelGraph.ConnectionEdge originalEdge, CoreModelNode junction) {
+                    super(graph);
+                    this.originalEdge = originalEdge;
+                    this.junction = junction;
+                }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired when a junction node's external supply mode, drain, or buffer configuration is modified.
+             */
+            public static class JunctionConfigured extends Graph {
+                private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
+                public final CoreModelNode junction;
+                public final CoreModelTypes.Supply mode;
+
+                public JunctionConfigured() { this(null, null, null); }
+
+                public JunctionConfigured(CoreModelGraph graph, CoreModelNode junction, CoreModelTypes.Supply mode) {
+                    super(graph);
+                    this.junction = junction;
+                    this.mode = mode;
+                }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+        }
+
+        /**
+         * Event fired when discovering hardware addons (hatches, coils, rotors, augments, traits).
+         * Allows third-party mods and KubeJS scripts to register custom machine addons.
+         */
+        public static class AddonRegister extends Event {
+            private static ListenerList LISTENER_LIST = new ListenerList();
+            private final List<CoreCatalogAddon> registeredAddons = new ArrayList<>();
+
+            /**
+             * Registers a custom machine addon.
+             */
+            public void register(CoreCatalogAddon addon) {
+                if (addon != null) registeredAddons.add(addon);
+            }
+
+            /**
+             * Gets an unmodifiable list of registered custom addons.
+             */
+            public List<CoreCatalogAddon> getRegisteredAddons() { return Collections.unmodifiableList(registeredAddons); }
+
+            @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+        }
+
+        /**
+         * Forge event fired when CoreMods is initializing.
+         * Allows third-party mods to register custom CoreMods.Adapter implementations.
+         */
+        public static class AdapterRegister extends Event {
+            private static ListenerList LISTENER_LIST = new ListenerList();
+            private final List<CoreMods.Adapter> registeredAdapters = new ArrayList<>();
+
+            /**
+             * Registers a custom mod adapter with its defined priority and category handlers.
+             */
+            public void register(CoreMods.Adapter adapter) {
+                if (adapter != null) registeredAdapters.add(adapter);
+            }
+
+            /**
+             * Gets an unmodifiable list of all registered custom adapters.
+             */
+            public List<CoreMods.Adapter> getRegisteredAdapters() { return Collections.unmodifiableList(registeredAdapters); }
+
+            @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+        }
+
+        /**
+         * Base Forge event for lifecycle hooks and calculation events of CoreModelNode instances.
+         */
+        public abstract static class Node extends Event {
+            private static ListenerList LISTENER_LIST = new ListenerList();
+            public final CoreModelNode node;
+
+            public Node() { this(null); }
+
+            public Node(CoreModelNode node) { this.node = node; }
+
+            @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+
+            /**
+             * Fired when a CoreModelNode is created or initialized from EMI/Search.
+             */
+            public static class Created extends Node {
+                private static ListenerList LISTENER_LIST = new ListenerList(Node.LISTENER_LIST);
+
+                public Created() { super(null); }
+
+                public Created(CoreModelNode node) { super(node); }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired before overclocking, duration, and energy calculations are computed.
+             */
+            public static class PreCalculation extends Node {
+                private static ListenerList LISTENER_LIST = new ListenerList(Node.LISTENER_LIST);
+
+                public PreCalculation() { super(null); }
+
+                public PreCalculation(CoreModelNode node) { super(node); }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+
+            /**
+             * Fired after effective input/output rates are calculated.
+             * Listeners can read and modify the effective rate mappings.
+             */
+            public static class PostCalculation extends Node {
+                private static ListenerList LISTENER_LIST = new ListenerList(Node.LISTENER_LIST);
+                public final Map<CoreModelRecipe.Stack, Double> inputRates;
+                public final Map<CoreModelRecipe.Stack, Double> outputRates;
+
+                public PostCalculation() { this(null, Collections.emptyMap(), Collections.emptyMap()); }
+
+                public PostCalculation(CoreModelNode node, Map<CoreModelRecipe.Stack, Double> inputRates, Map<CoreModelRecipe.Stack, Double> outputRates) {
+                    super(node);
+                    this.inputRates = inputRates;
+                    this.outputRates = outputRates;
+                }
+
+                @Override public ListenerList getListenerList() { return LISTENER_LIST; }
+            }
+        }
+    }
+
+    /** Default machine settings per recipe category, applied to new machines of that category. */
+    public static class Presets {
+
+        public static final Presets INSTANCE = new Presets();
+
+        // A null category is never stored, so lookups with null simply miss.
+        private final Map<ResourceLocation, Preset> presets = new LinkedHashMap<>();
+
+        private Presets() {}
+
+        public synchronized Preset getPreset(ResourceLocation categoryId) {
+            return presets.get(categoryId);
+        }
+
+        public synchronized boolean hasPreset(ResourceLocation categoryId) {
+            return presets.containsKey(categoryId);
+        }
+
+        public synchronized void setPreset(Preset preset) {
+            if (preset != null) presets.put(preset.categoryId, preset);
+        }
+
+        public synchronized boolean removePreset(ResourceLocation categoryId) {
+            return presets.remove(categoryId) != null;
+        }
+
+        public synchronized void clearAll() {
+            presets.clear();
+        }
+
+        public synchronized Map<ResourceLocation, Preset> getAllPresets() {
+            return Collections.unmodifiableMap(new LinkedHashMap<>(presets));
+        }
+
+        public synchronized boolean applyPresetIfPresent(CoreModelNode node) {
+            Preset preset = presets.get(categoryOf(node));
+            if (preset == null) return false;
+            preset.applyTo(node);
+            return true;
+        }
+
+        private static ResourceLocation categoryOf(CoreModelNode node) {
+            return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId() : node.getMachineIcon();
+        }
+
+        public synchronized CompoundTag serializeNBT() {
+            ListTag list = new ListTag();
+            for (Preset preset : presets.values()) list.add(preset.serializeNBT());
+            CompoundTag root = new CompoundTag();
+            root.put("presets", list);
+            return root;
+        }
+
+        public synchronized void deserializeNBT(CompoundTag root) {
+            presets.clear();
+            if (root == null || !root.contains("presets", Tag.TAG_LIST)) return;
+            ListTag list = root.getList("presets", Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) setPreset(Preset.deserializeNBT(list.getCompound(i)));
+        }
+
+        /** One category's defaults: machine, multiblock, tier, parallel, overclock, steam mode, addons and extra properties. */
+        public static class Preset {
+
+            private final ResourceLocation categoryId;
+            public ResourceLocation machineIcon;
+            public boolean isMultiblock = false;
+            public CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.ULV;
+            public int parallel = 1;
+            private CoreModelTypes.Overclock overclockMode = CoreModelTypes.Overclock.STANDARD;
+            private CoreModelTypes.SteamMode steamMode = CoreModelTypes.SteamMode.NONE;
+            public final List<CoreCatalogAddon> addons = new ArrayList<>();
+            private final CoreModelProps.Store properties = new CoreModelProps.Store();
+
+            public Preset(ResourceLocation categoryId) {
+                this.categoryId = Objects.requireNonNull(categoryId, "categoryId cannot be null");
+            }
+
+            public static Preset fromNode(CoreModelNode node) {
+                ResourceLocation catId = categoryOf(node);
+                if (catId == null) return null;
+                Preset preset = new Preset(catId);
+                preset.machineIcon = node.getMachineIcon();
+                preset.isMultiblock = node.isMultiblock();
+                preset.targetTier = Objects.requireNonNullElse(node.getTargetTier(), CoreModelTypes.Voltage.ULV);
+                preset.parallel = Math.max(1, node.getParallel());
+                preset.overclockMode = Objects.requireNonNullElse(node.getOverclockMode(), CoreModelTypes.Overclock.STANDARD);
+                preset.steamMode = Objects.requireNonNullElse(node.getSteamMode(), CoreModelTypes.SteamMode.NONE);
+                for (CoreCatalogAddon addon : node.getAddons()) {
+                    if (addon != null) preset.addons.add(addon.copy());
+                }
+                preset.properties.copyFrom(node.properties);
+                return preset;
+            }
+
+            public void applyTo(CoreModelNode node) {
+                if (!isMultiblock) node.setMultiblock(false);
+                else if (node.hasMultiblockOption()) node.setMultiblock(true);
+                if (machineIcon != null) {
+                    node.setMachineIcon(machineIcon);
+                    if (!node.getAvailableWorkstations().contains(machineIcon)) node.getAvailableWorkstations().add(0, machineIcon);
+                }
+                // Never below what the recipe needs.
+                CoreModelTypes.Voltage recTier = node.getRecipeTier();
+                node.setTargetTier(recTier.compareTo(targetTier) > 0 ? recTier : targetTier);
+                node.setCustomParallel(0);
+                if (parallel > 1) node.setParallel(parallel);
+                node.setOverclockMode(overclockMode);
+                if (steamMode.isSteam()) node.setSteamMode(steamMode);
+                node.clearAddons();
+                for (CoreCatalogAddon a : addons) node.addAddon(a.copy());
+                node.properties.copyFrom(properties);
+                node.autoCalculateTurbineParallel();
+            }
+
+            public CompoundTag serializeNBT() {
+                CompoundTag tag = new CompoundTag();
+                tag.putString("categoryId", categoryId.toString());
+                if (machineIcon != null) tag.putString("machineIcon", machineIcon.toString());
+                tag.putBoolean("isMultiblock", isMultiblock);
+                tag.putString("targetTier", targetTier.name());
+                tag.putInt("parallel", parallel);
+                tag.putString("overclockMode", overclockMode.name());
+                if (steamMode.isSteam()) tag.putString("steamMode", steamMode.name());
+                if (!addons.isEmpty()) {
+                    ListTag addonList = new ListTag();
+                    for (CoreCatalogAddon a : addons) addonList.add(a.serializeNBT());
+                    tag.put("addons", addonList);
+                }
+                CompoundTag propTag = properties.serializeNBT();
+                if (!propTag.isEmpty()) tag.put("properties", propTag);
+                return tag;
+            }
+
+            public static Preset deserializeNBT(CompoundTag tag) {
+                if (!tag.contains("categoryId")) return null;
+                ResourceLocation catId = ResourceLocation.tryParse(tag.getString("categoryId"));
+                if (catId == null) return null;
+                Preset preset = new Preset(catId);
+                if (tag.contains("machineIcon")) preset.machineIcon = ResourceLocation.tryParse(tag.getString("machineIcon"));
+                preset.isMultiblock = tag.getBoolean("isMultiblock");
+                preset.targetTier = readEnum(tag, "targetTier", CoreModelTypes.Voltage.class, preset.targetTier);
+                if (tag.contains("parallel")) preset.parallel = Math.max(1, tag.getInt("parallel"));
+                preset.overclockMode = readEnum(tag, "overclockMode", CoreModelTypes.Overclock.class, preset.overclockMode);
+                preset.steamMode = readEnum(tag, "steamMode", CoreModelTypes.SteamMode.class, preset.steamMode);
+                if (tag.contains("addons", Tag.TAG_LIST)) {
+                    ListTag addonList = tag.getList("addons", Tag.TAG_COMPOUND);
+                    for (int i = 0; i < addonList.size(); i++) {
+                        CoreCatalogAddon a = CoreCatalogAddon.deserializeNBT(addonList.getCompound(i));
+                        if (a != null) preset.addons.add(a);
+                    }
+                }
+                if (tag.contains("properties", Tag.TAG_COMPOUND)) {
+                    preset.properties.deserializeNBT(tag.getCompound("properties"));
+                } else if (tag.contains("threadingJson")) {
+                    CompoundTag legacyProps = new CompoundTag();
+                    legacyProps.putString("threadingJson", tag.getString("threadingJson"));
+                    preset.properties.deserializeNBT(legacyProps);
+                }
+                return preset;
+            }
+
+            /** A missing or unknown name keeps {@code current}. */
+            private static <E extends Enum<E>> E readEnum(CompoundTag tag, String key, Class<E> type, E current) {
+                if (!tag.contains(key)) return current;
+                try {
+                    return Enum.valueOf(type, tag.getString(key));
+                } catch (IllegalArgumentException ignored) {
+                    return current;
+                }
+            }
         }
     }
 }

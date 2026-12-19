@@ -1,12 +1,10 @@
 package com.gtceu.calcboard;
 
 import java.util.*;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.*;
 import net.minecraft.client.Minecraft;
 import com.gtceu.calcboard.ClientGui.Theme;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -28,11 +26,11 @@ public class ClientDialog {
     public ClientDialogBlueprints.TemplateClone templateCloneDialog;
     public ClientSearchDialog searchDialog;
     public ClientDialogMachine machineConfigDialog;
-    public ClientDialogMachinePicker machineSelectorDialog;
+    public ClientDialogMachine.Picker machineSelectorDialog;
     public ClientTutorialUi.Guide guideDialog;
     public ClientDialogPages.DeleteConfirm deletePageDialog;
     public ClientTutorialUi.ExitConfirm tutorialExitDialog;
-    public ClientDialogTotals globalBalanceDialog;
+    public ClientDialogTools.Totals globalBalanceDialog;
     public ClientDialogParts multiblockBOMDialog;
     public ClientDialogBlueprints.Export exportBlueprintDialog;
     public ClientDialogBlueprints.Import importBlueprintDialog;
@@ -41,14 +39,14 @@ public class ClientDialog {
     public ClientDialogBlueprints.Disk diskBlueprintsDialog;
     public ClientDialogEdit.Box frameEditDialog;
     public ClientDialogEdit.Note noteEditDialog;
-    public ClientDialogSettings settingsDialog;
-    public ClientDialogAutoConnectFilter autoConnectDialog;
+    public ClientDialogTools.Settings settingsDialog;
+    public ClientDialogTools.AutoConnect autoConnectDialog;
     public ClientDialogPages.PatternBinding patternBindingDialog;
     public ClientDialogJunction junctionSupplyDialog;
     private ClientDialogPages.SourceSearch crossPageSourceSearchDialog;
     private ClientDialogEdit.TargetRate targetOutputRateDialog;
     public ClientDialogPages.Settings pageSettingsDialog;
-    public ClientDialogBatchRun batchRunDialog;
+    public ClientDialogTools.BatchRun batchRunDialog;
     private ClientDialogEdit.SwapOre swapOreDialog;
 
     public ClientDialog(ClientGuiScreen screen) {
@@ -63,7 +61,7 @@ public class ClientDialog {
         if (guideDialog == null) guideDialog = new ClientTutorialUi.Guide(screen);
         if (deletePageDialog == null) deletePageDialog = new ClientDialogPages.DeleteConfirm(screen);
         if (tutorialExitDialog == null) tutorialExitDialog = new ClientTutorialUi.ExitConfirm(screen);
-        if (globalBalanceDialog == null) globalBalanceDialog = new ClientDialogTotals(screen);
+        if (globalBalanceDialog == null) globalBalanceDialog = new ClientDialogTools.Totals(screen);
         if (multiblockBOMDialog == null) multiblockBOMDialog = new ClientDialogParts(screen);
         if (exportBlueprintDialog == null) exportBlueprintDialog = new ClientDialogBlueprints.Export(screen);
         if (importBlueprintDialog == null) importBlueprintDialog = new ClientDialogBlueprints.Import(screen);
@@ -72,14 +70,14 @@ public class ClientDialog {
         if (diskBlueprintsDialog == null) diskBlueprintsDialog = new ClientDialogBlueprints.Disk(screen);
         if (frameEditDialog == null) frameEditDialog = new ClientDialogEdit.Box(screen);
         if (noteEditDialog == null) noteEditDialog = new ClientDialogEdit.Note(screen);
-        if (settingsDialog == null) settingsDialog = new ClientDialogSettings(screen);
-        if (autoConnectDialog == null) autoConnectDialog = new ClientDialogAutoConnectFilter(screen);
+        if (settingsDialog == null) settingsDialog = new ClientDialogTools.Settings(screen);
+        if (autoConnectDialog == null) autoConnectDialog = new ClientDialogTools.AutoConnect(screen);
         if (patternBindingDialog == null) patternBindingDialog = new ClientDialogPages.PatternBinding(screen);
         if (junctionSupplyDialog == null) junctionSupplyDialog = new ClientDialogJunction(screen);
         if (crossPageSourceSearchDialog == null) crossPageSourceSearchDialog = new ClientDialogPages.SourceSearch(screen);
         if (targetOutputRateDialog == null) targetOutputRateDialog = new ClientDialogEdit.TargetRate(screen);
         if (pageSettingsDialog == null) pageSettingsDialog = new ClientDialogPages.Settings(screen);
-        if (batchRunDialog == null) batchRunDialog = new ClientDialogBatchRun(screen);
+        if (batchRunDialog == null) batchRunDialog = new ClientDialogTools.BatchRun(screen);
         if (swapOreDialog == null) swapOreDialog = new ClientDialogEdit.SwapOre(screen);
         welcomeDialog.screen = screen;
         tutorialLauncherDialog.screen = screen;
@@ -225,7 +223,7 @@ public class ClientDialog {
         openSettingsDialog(null);
     }
 
-    public void openSettingsDialog(ClientDialogSettings.SettingsTab tab) {
+    public void openSettingsDialog(ClientDialogTools.Settings.SettingsTab tab) {
         show(settingsDialog, d -> d.openTab(tab));
     }
 
@@ -271,11 +269,11 @@ public class ClientDialog {
 
     public void openMachineSelectorDialog(CoreModelNode node) {
         if (node == null) return;
-        machineSelectorDialog = show(machineSelectorDialog, () -> new ClientDialogMachinePicker(screen), d -> d.open(node));
+        machineSelectorDialog = show(machineSelectorDialog, () -> new ClientDialogMachine.Picker(screen), d -> d.open(node));
     }
 
     public void openAutoConnectDialog() {
-        autoConnectDialog = show(autoConnectDialog, () -> new ClientDialogAutoConnectFilter(screen), ClientDialogAutoConnectFilter::open);
+        autoConnectDialog = show(autoConnectDialog, () -> new ClientDialogTools.AutoConnect(screen), ClientDialogTools.AutoConnect::open);
     }
 
     public void openRecipeSwitchDialog(CoreModelNode node) {
@@ -358,7 +356,7 @@ public class ClientDialog {
     }
 
     public void openBatchRunCalculator(CoreModelRecipe.Stack preselected, boolean isInput) {
-        batchRunDialog = show(batchRunDialog, () -> new ClientDialogBatchRun(screen), d -> d.open(preselected, isInput));
+        batchRunDialog = show(batchRunDialog, () -> new ClientDialogTools.BatchRun(screen), d -> d.open(preselected, isInput));
     }
 
     public void openCrossPageSourceSearchDialog(CoreModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {

@@ -2,21 +2,8 @@ package com.gtceu.calcboard;
 
 import com.gtceu.calcboard.CoreHistoryCommands.SwapOre.NodeState;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
-import com.gtceu.calcboard.CoreSolverOres.Items.MaterialChange;
-import com.gtceu.calcboard.CoreSolverOres.Items.OreItem;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.Deque;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.TreeMap;
+import com.gtceu.calcboard.CoreSolverOres.Items.*;
+import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 
 /**
