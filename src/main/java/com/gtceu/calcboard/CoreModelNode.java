@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
-import java.util.stream.IntStream;
 
 public class CoreModelNode {
 
@@ -49,7 +48,7 @@ public class CoreModelNode {
     }
 
     public CoreModelNode(String id, String name, double baseDurationTicks, double baseEUt, CoreModelTypes.Voltage recipeTier) {
-        this.id = id != null ? id : UUID.randomUUID().toString();
+        this.id = id;
         this.name = name;
         properties.changeListener = this::markPortsDirty;
         setRole(new Machine(baseDurationTicks, baseEUt, recipeTier));
@@ -80,7 +79,7 @@ public class CoreModelNode {
     }
 
     private CoreModelNode(CoreModelNode other, String newId, Set<CoreModelGraph> visitedGraphs, int depth) {
-        this.id = newId != null ? newId : UUID.randomUUID().toString();
+        this.id = newId;
         copyFieldsFrom(other, visitedGraphs, depth);
     }
 
@@ -103,10 +102,10 @@ public class CoreModelNode {
         syncProjectedPorts();
     }
 
-    /** Replaces {@code into} with copies of {@code from}, skipping empty entries. */
+    /** Replaces {@code into} with copies of {@code from}. */
     private static void copyStacks(List<CoreModelRecipe.Stack> from, List<CoreModelRecipe.Stack> into) {
         into.clear();
-        for (CoreModelRecipe.Stack s : from) if (s != null) into.add(s.copy());
+        for (CoreModelRecipe.Stack s : from) into.add(s.copy());
     }
 
     public CoreModelNode copy() {
@@ -129,7 +128,6 @@ public class CoreModelNode {
     }
 
     public void setRole(CoreModelRoles.Role newRole) {
-        Objects.requireNonNull(newRole, "role cannot be null");
         boolean wasFixed = role != null && role.isFixedSize();
         if (role != null) role.detach();
         role = newRole;
@@ -424,12 +422,10 @@ public class CoreModelNode {
 
     public void bindRerouteIngredient(CoreModelRecipe.Stack stack) {
         if (role instanceof Junction j) j.bindIngredient(stack);
-        else CoreModelNodeLogic.Junction.bindRerouteIngredient(this, stack);
     }
 
     public void unbindRerouteIngredient() {
         if (role instanceof Junction j) j.unbindIngredient();
-        else CoreModelNodeLogic.Junction.unbindRerouteIngredient(this);
     }
 
     public CoreModelRecipe.Stack getRerouteIngredient() {
@@ -469,9 +465,8 @@ public class CoreModelNode {
     }
 
     public void setJunctionSplitMode(CoreModelTypes.SplitMode mode) {
-        CoreModelTypes.SplitMode target = mode != null ? mode : CoreModelTypes.SplitMode.PROPORTIONAL;
-        if (role instanceof Junction j) j.setSplitMode(target);
-        else properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, target);
+        if (role instanceof Junction j) j.setSplitMode(mode);
+        else properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, mode);
     }
 
     public void setOutputPort(boolean isOutput) {
@@ -615,7 +610,6 @@ public class CoreModelNode {
 
     public void setBaseSpec(CoreModelRecipe.Spec baseSpec) {
         setBaseSpecOnly(baseSpec);
-        if (baseSpec == null) return;
         copyStacks(baseSpec.baseInputs(), inputs);
         copyStacks(baseSpec.baseOutputs(), outputs);
         syncProjectedPorts();
@@ -642,8 +636,7 @@ public class CoreModelNode {
     }
 
     private boolean hasOriginalRecipeSpec() {
-        CompoundTag orig = properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC);
-        return orig != null && !orig.isEmpty();
+        return !properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC).isEmpty();
     }
 
     /** Saves the recipe as it was before the first manual override, so it can be reset later. */
@@ -715,7 +708,6 @@ public class CoreModelNode {
         if (!hasOriginalRecipeSpec()) return false;
         CompoundTag origTag = properties.get(CoreModelProps.ORIGINAL_RECIPE_SPEC);
         CoreModelRecipe.Spec originalSpec = CoreModelRecipe.Spec.deserializeNBT(origTag);
-        if (originalSpec == null) return false;
         setBaseDurationTicks(originalSpec.baseDurationTicks());
         setBaseEUt(originalSpec.baseEUt());
         if (origTag.contains("isGenerator")) setGenerator(origTag.getBoolean("isGenerator"));
@@ -745,16 +737,9 @@ public class CoreModelNode {
         CoreModelRecipe.Spec spec = getBaseSpec();
         CoreMods.PortProjection provider = CoreMods.findExtension(this, CoreMods.PortProjection.class)
                 .orElseGet(() -> CoreMods.getAdapterForNode(this));
-        List<CoreModelTypes.Ports.Projected> in = provider.projectInputPorts(this, spec);
-        projectedInputs = in != null ? in : coreProjection(spec.baseInputs(), inputs);
-        List<CoreModelTypes.Ports.Projected> out = provider.projectOutputPorts(this, spec);
-        projectedOutputs = out != null ? out : coreProjection(spec.baseOutputs(), outputs);
+        projectedInputs = provider.projectInputPorts(this, spec);
+        projectedOutputs = provider.projectOutputPorts(this, spec);
         portsDirty = false;
-    }
-
-    private static List<CoreModelTypes.Ports.Projected> coreProjection(List<CoreModelRecipe.Stack> specStacks, List<CoreModelRecipe.Stack> fallback) {
-        List<CoreModelRecipe.Stack> source = !specStacks.isEmpty() ? specStacks : fallback;
-        return IntStream.range(0, source.size()).mapToObj(i -> CoreModelTypes.Ports.Projected.ofCore(source.get(i), i)).toList();
     }
 
     public List<CoreModelTypes.Ports.Projected> getProjectedInputs() {
@@ -826,7 +811,7 @@ public class CoreModelNode {
     }
 
     public static boolean isMultiblockWorkstation(ResourceLocation ws) {
-        return CoreModelNodeLogic.Workstations.isMultiblockWorkstation(ws);
+        return CoreCatalogMultiblocks.isMultiblock(ws);
     }
 
     public List<CoreCatalogAddon> getAddons() {
@@ -900,10 +885,6 @@ public class CoreModelNode {
     public int getFusionTier() { return CoreMods.getAdapterForNode(this).getFusionTier(this); }
     public CoreModelTypes.Voltage getMinFusionVoltageTier() { return CoreMods.getAdapterForNode(this).getMinFusionVoltageTier(this); }
     public boolean isThreadingAvailable() { return CoreMods.getAdapterForNode(this).isThreadingAvailable(this); }
-    public boolean isExplicitThreadingMachine() {
-        ResourceLocation icon = getMachineIcon();
-        return icon != null && CoreCatalogMultiblocks.isThreadingMultiblock(icon);
-    }
     public boolean hasThreading() { return CoreMods.getAdapterForNode(this).hasThreading(this); }
     public void setThreadingActive(boolean active) { CoreMods.getAdapterForNode(this).setThreadingActive(this, active); }
 
@@ -915,7 +896,6 @@ public class CoreModelNode {
     public void setParentGraph(CoreModelGraph parentGraph) {
         this.parentGraph = parentGraph;
         markOverclockDirty();
-        role.markDirty();
     }
 
     public List<Component> getOperationalWarnings(CoreModelGraph graph) {
@@ -951,7 +931,7 @@ public class CoreModelNode {
     public void autoCalculateTurbineParallel() { CoreMods.getAdapterForNode(this).autoTuneParallel(this); }
 
     public int getTierDelta() {
-        if (getTargetTier() == null || getRecipeTier() == null) return 0;
+        if (getTargetTier() == null) return 0;
         return CoreMods.getAdapterForNode(this).calculateTierDelta(this, getTargetTier(), getRecipeTier());
     }
 

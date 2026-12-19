@@ -41,7 +41,6 @@ public class CoreCatalogMultiblocks {
 
     /** Adds the controller to the set and marks it as a multiblock. */
     private static void addController(Set<ResourceLocation> set, ResourceLocation controllerId) {
-        if (controllerId == null) return;
         set.add(controllerId);
         MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
     }
@@ -66,12 +65,11 @@ public class CoreCatalogMultiblocks {
     }
 
     private static boolean isCombustionEngine(ResourceLocation id) {
-        CoreMods.Adapter adapter = CoreMods.getAdapterForMod(id.getNamespace());
-        return adapter != null && adapter.isCombustionEngine(id);
+        return CoreMods.getAdapterForMod(id.getNamespace()).isCombustionEngine(id);
     }
 
     public static void registerMultiblock(ResourceLocation id) {
-        if (id != null) MULTIBLOCK_RECIPE_CONTROLLERS.add(id);
+        MULTIBLOCK_RECIPE_CONTROLLERS.add(id);
     }
 
     public static void registerCoilMultiblock(ResourceLocation controllerId, ResourceLocation recipeCategoryId) {
@@ -128,7 +126,7 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerOverpressureMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) OVERPRESSURE_CONTROLLERS.add(controllerId);
+        OVERPRESSURE_CONTROLLERS.add(controllerId);
     }
 
     public static boolean supportsOverpressure(ResourceLocation controllerId) {
@@ -148,11 +146,11 @@ public class CoreCatalogMultiblocks {
     }
 
     public static boolean isCoilParallelMultiblock(CoreModelNode node) {
-        return node != null && anyMachine(node.getMachineIcon(), node.getAvailableWorkstations(), CoreCatalogMultiblocks::isCoilParallelMultiblock);
+        return anyMachine(node.getMachineIcon(), node.getAvailableWorkstations(), CoreCatalogMultiblocks::isCoilParallelMultiblock);
     }
 
     public static boolean isSteamOreFactory(CoreModelNode node) {
-        return node != null && anyMachine(node.getMachineIcon(), node.getAvailableWorkstations(), STEAM_ORE_FACTORIES::contains);
+        return anyMachine(node.getMachineIcon(), node.getAvailableWorkstations(), STEAM_ORE_FACTORIES::contains);
     }
 
     public static void registerParallelHatchMultiblock(ResourceLocation controllerId) {
@@ -176,29 +174,24 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerSteamMultiblock(ResourceLocation controllerId, int defaultParallel, double steamDrainRate) {
-        if (controllerId == null) return;
         addController(STEAM_MULTIBLOCKS, controllerId);
         DEFAULT_MULTIBLOCK_PARALLELS.put(controllerId, defaultParallel);
         if (steamDrainRate > 0) STEAM_MULTIBLOCK_CONSUMPTIONS.put(controllerId, steamDrainRate);
     }
 
     public static void registerThreadingMultiblock(ResourceLocation controllerId, int maxHelixCount) {
-        if (controllerId != null && maxHelixCount > 0) {
-            THREADING_MAX_HELIX_CAPACITY.put(controllerId, maxHelixCount);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
+        THREADING_MAX_HELIX_CAPACITY.put(controllerId, maxHelixCount);
+        MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
     }
 
     public static void registerPerfectOverclockMachine(ResourceLocation controllerId) {
-        if (controllerId != null) PERFECT_OVERCLOCK_MACHINES.add(controllerId);
+        PERFECT_OVERCLOCK_MACHINES.add(controllerId);
     }
 
     public static boolean isPerfectOverclockMachine(ResourceLocation id) {
         if (id == null) return false;
         ensureInitialized();
-        if (PERFECT_OVERCLOCK_MACHINES.contains(id)) return true;
-        CoreMods.Adapter adapter = CoreMods.getAdapterForMod(id.getNamespace());
-        return adapter != null && adapter.hasNativePerfectOverclock(id);
+        return PERFECT_OVERCLOCK_MACHINES.contains(id) || CoreMods.getAdapterForMod(id.getNamespace()).hasNativePerfectOverclock(id);
     }
 
     private static void registerBaselineSteamMultiblocks() {
@@ -210,7 +203,7 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerDefaultParallel(ResourceLocation controllerId, int defaultParallel) {
-        if (controllerId != null && defaultParallel > 1) DEFAULT_MULTIBLOCK_PARALLELS.put(controllerId, defaultParallel);
+        if (defaultParallel > 1) DEFAULT_MULTIBLOCK_PARALLELS.put(controllerId, defaultParallel);
     }
 
     public static boolean isSteamMultiblock(ResourceLocation id) {
@@ -219,15 +212,12 @@ public class CoreCatalogMultiblocks {
 
     /** A multiblock with an energy hatch added runs on EU, not steam. */
     public static boolean isSteamMultiblock(CoreModelNode node) {
-        if (node == null || !node.isMultiblock()) return false;
-        if (node.getAddons() != null) {
-            for (CoreCatalogAddon addon : node.getAddons()) {
-                if (addon != null && addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) return false;
-            }
+        if (!node.isMultiblock()) return false;
+        for (CoreCatalogAddon addon : node.getAddons()) {
+            if (addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) return false;
         }
         if (node.getMachineIcon() != null) return isSteamMultiblock(node.getMachineIcon());
-        if (node.getSteamMode() != null && node.getSteamMode().isSteam()) return true;
-        return isSteamMultiblock(node.getMultiblockWorkstation());
+        return node.getSteamMode().isSteam() || isSteamMultiblock(node.getMultiblockWorkstation());
     }
 
     /** Steam use per tick; low pressure uses half. */
@@ -235,7 +225,7 @@ public class CoreCatalogMultiblocks {
         boolean low = mode == CoreModelTypes.SteamMode.LOW_PRESSURE;
         if (id == null) return 32.0;
         Double customRate = STEAM_MULTIBLOCK_CONSUMPTIONS.get(id);
-        if (customRate != null && customRate > 0) return low ? customRate / 2.0 : customRate;
+        if (customRate != null) return low ? customRate / 2.0 : customRate;
         return low ? 32.0 : 64.0;
     }
 
@@ -251,9 +241,8 @@ public class CoreCatalogMultiblocks {
             initializing = true;
             try {
                 CoreCatalog.Turbines.registerBaselineTurbines();
-                CoreMods.Adapter gt = CoreMods.getAdapterForMod("gtceu");
                 ResourceLocation lcr = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
-                if (gt != null && gt.hasNativePerfectOverclock(lcr)) registerPerfectOverclockMachine(lcr);
+                if (CoreMods.getAdapterForMod("gtceu").hasNativePerfectOverclock(lcr)) registerPerfectOverclockMachine(lcr);
                 registerBaselineSteamMultiblocks();
                 try {
                     CoreCatalogParts.Structures.initialize();
@@ -351,7 +340,6 @@ public class CoreCatalogMultiblocks {
     }
 
     public static int getDefaultParallel(CoreModelNode node) {
-        if (node == null) return 1;
         if (node.getMachineIcon() != null) return getDefaultParallel(node.getMachineIcon());
         for (ResourceLocation ws : node.getAvailableWorkstations()) {
             int p = getDefaultParallel(ws);
@@ -391,8 +379,7 @@ public class CoreCatalogMultiblocks {
         }
         if (THREADING_MAX_HELIX_CAPACITY.containsKey(workstationId)) return true;
         if (CoreCatalogParts.Structures.getStructure(workstationId) != null) return true;
-        CoreMods.Adapter adapter = CoreMods.getAdapterForMod(workstationId.getNamespace());
-        if (adapter != null && adapter.isMultiblock(workstationId)) return true;
+        if (CoreMods.getAdapterForMod(workstationId.getNamespace()).isMultiblock(workstationId)) return true;
         String path = workstationId.getPath().toLowerCase(Locale.ROOT);
         return path.endsWith("fusion_reactor") || path.startsWith("auxiliary_fusion") || path.startsWith("auxiliary_booster");
     }
@@ -401,8 +388,7 @@ public class CoreCatalogMultiblocks {
         if (workstationId == null) return false;
         initIfNeeded();
         if (COIL_MULTIBLOCK_CONTROLLERS.contains(workstationId)) return true;
-        CoreMods.Adapter adapter = CoreMods.getAdapterForMod(workstationId.getNamespace());
-        if (hasCoilsInShape(workstationId) || (adapter != null && adapter.isCoilMultiblock(workstationId))) {
+        if (hasCoilsInShape(workstationId) || CoreMods.getAdapterForMod(workstationId.getNamespace()).isCoilMultiblock(workstationId)) {
             COIL_MULTIBLOCK_CONTROLLERS.add(workstationId);
             return true;
         }
@@ -415,7 +401,7 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerCoilCategory(ResourceLocation categoryId) {
-        if (categoryId != null) COIL_RECIPE_CATEGORIES.add(categoryId);
+        COIL_RECIPE_CATEGORIES.add(categoryId);
     }
 
     public static boolean isCoilRecipeCategory(ResourceLocation categoryId) {
@@ -428,7 +414,7 @@ public class CoreCatalogMultiblocks {
     public static boolean isTurbineMachine(ResourceLocation workstationId) {
         if (workstationId == null) return false;
         CoreMods.Adapter adapter = CoreMods.getAdapterForMod(workstationId.getNamespace());
-        if (adapter != null && adapter.isCombustionEngine(workstationId)) return false;
+        if (adapter.isCombustionEngine(workstationId)) return false;
         initIfNeeded();
         if (TURBINE_CONTROLLERS.contains(workstationId)) return true;
 
@@ -440,7 +426,7 @@ public class CoreCatalogMultiblocks {
         var def = CoreCatalogParts.Structures.getStructure(workstationId);
         if (def == null && alias != null) def = CoreCatalogParts.Structures.getStructure(alias);
         if (def != null && def.supportsAbility("ROTOR_HOLDER") && !isCoilMultiblock(workstationId)
-                && adapter != null && adapter.hasTurbineSignature(workstationId, alias)) {
+                && adapter.hasTurbineSignature(workstationId, alias)) {
             registerTurbine(workstationId, null, null, 0.0);
             return true;
         }
@@ -472,7 +458,6 @@ public class CoreCatalogMultiblocks {
     }
 
     public static int getMaxHelixCount(CoreModelNode node) {
-        if (node == null) return 0;
         initIfNeeded();
         return node.getMachineIcon() != null ? THREADING_MAX_HELIX_CAPACITY.getOrDefault(node.getMachineIcon(), 0) : 0;
     }
@@ -503,9 +488,8 @@ public class CoreCatalogMultiblocks {
      * options it has, and registers them. Without a definition the known lists and shapes decide.
      */
     public static boolean inspectAndRegisterMachine(ResourceLocation id, Object def, ResourceLocation recipeCategoryId) {
-        if (id == null) return false;
         if (def == null) {
-            if (!isMultiblock(id) && CoreCatalogParts.Structures.getStructure(id) == null) return false;
+            if (!isMultiblock(id)) return false;
             registerMultiblock(id);
             var defStruct = CoreCatalogParts.Structures.getStructure(id);
             if (defStruct != null && defStruct.supportsAbility("PARALLEL_HATCH")) registerParallelHatchController(id);
@@ -517,17 +501,16 @@ public class CoreCatalogMultiblocks {
         if (!isMultiblockDefinition(cls, def, mCls, id)) return false;
 
         registerMultiblock(id);
-        CoreMods.Adapter adapter = CoreMods.getAdapterForMod(id.getNamespace());
-        boolean adapterCoil = adapter != null && adapter.isCoilMultiblock(id);
+        boolean adapterCoil = CoreMods.getAdapterForMod(id.getNamespace()).isCoilMultiblock(id);
         if ((mCls != null && COIL_WORKABLE_CLS != null && COIL_WORKABLE_CLS.isAssignableFrom(mCls)) || hasCoilsInShape(id) || adapterCoil) {
             registerCoilMultiblock(id, recipeCategoryId);
         }
-        if (!isTurbineMachine(id)) {
-            var shape = CoreCatalogParts.Structures.getStructure(id);
+        boolean turbine = isTurbineMachine(id);
+        var shape = CoreCatalogParts.Structures.getStructure(id);
+        if (!turbine) {
             if (hasRecipeModifier(def, "PARALLEL_HATCH") || (shape != null && shape.supportsAbility("PARALLEL_HATCH"))) registerParallelHatchController(id);
             if (hasRecipeModifier(def, "BATCH_MODE")) registerBatchModeController(id);
         }
-        var shape = CoreCatalogParts.Structures.getStructure(id);
         if (shape != null && (shape.supportsAbility("INPUT_LASER") || shape.supportsAbility("LASER_TARGET_HATCH") || shape.supportsAbility("LASER_SOURCE_HATCH"))) {
             registerLaserHatchController(id);
         }
@@ -567,7 +550,6 @@ public class CoreCatalogMultiblocks {
 
     private static boolean hasThreadingModifier(Object def) {
         Object modifiers = Reflect.call(def, "getRecipeModifiers");
-        if (modifiers == null) return false;
         if (modifiers instanceof Iterable<?> iterable) {
             for (Object item : iterable) {
                 if (isThreadingModifier(item)) return true;
@@ -592,7 +574,7 @@ public class CoreCatalogMultiblocks {
         if (defStruct == null) return false;
         if (defStruct.supportsAbility("THREADING") || defStruct.supportsAbility("THREADING_HELIX")) return true;
         return defStruct.candidateBlocks().stream().anyMatch(b ->
-                isHelixPart(b) || (b != null && "start_core".equals(b.getNamespace()) && "threading_controller".equals(b.getPath())));
+                isHelixPart(b) || ("start_core".equals(b.getNamespace()) && "threading_controller".equals(b.getPath())));
     }
 
     private static int detectHelixCountFromCatalog(ResourceLocation id) {
@@ -600,13 +582,13 @@ public class CoreCatalogMultiblocks {
         if (defStruct == null) return 0;
         int count = 0;
         for (var part : defStruct.parts()) {
-            if (part != null && part.itemId() != null && isHelixPart(part.itemId())) count = Math.max(count, part.amount());
+            if (isHelixPart(part.itemId())) count = Math.max(count, part.amount());
         }
         return count;
     }
 
     private static boolean isHelixPart(ResourceLocation itemId) {
-        return itemId != null && (CoreModelTypes.ThreadingHelix.fromId(itemId) != null || CoreModelTypes.ThreadingHelix.fromId(itemId.toString()) != null);
+        return CoreModelTypes.ThreadingHelix.fromId(itemId) != null;
     }
 
     /** The id of a recipe type object from any mod: Forge registry, registryName field, getRegistryName/getId, GT registry, then toString. */
@@ -628,7 +610,6 @@ public class CoreCatalogMultiblocks {
 
     /** The registry itself if it is iterable, else its values(). */
     public static Iterable<?> getRegistryIterable(Object registry) {
-        if (registry == null) return null;
         if (registry instanceof Iterable<?> iterable) return iterable;
         return Reflect.call(registry, "values") instanceof Iterable<?> iterable ? iterable : null;
     }

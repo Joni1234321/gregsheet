@@ -66,7 +66,7 @@ public class CoreCatalogAddon {
 
     /** The set mod id, else the namespace of the addon id. */
     public String getModId() {
-        return modId != null && !modId.isEmpty() ? modId : (id.contains(":") ? id.substring(0, id.indexOf(":")) : "");
+        return !modId.isEmpty() ? modId : (id.contains(":") ? id.substring(0, id.indexOf(":")) : "");
     }
 
     public String getName() {
@@ -125,11 +125,6 @@ public class CoreCatalogAddon {
         return null;
     }
 
-    public void setName(String name) {
-        this.name = name;
-        this.cachedResolvedName = null;
-    }
-
     public String getDescription() {
         if (cachedResolvedDescription == null) cachedResolvedDescription = resolveDescription();
         return cachedResolvedDescription;
@@ -137,7 +132,7 @@ public class CoreCatalogAddon {
 
     /** The given description (translated if it is a lang key), else the item tooltip. */
     private String resolveDescription() {
-        if (description != null && !description.trim().isEmpty()) {
+        if (!description.trim().isEmpty()) {
             if (description.startsWith("gui.gtcalcboard.") || description.startsWith("item.") || description.startsWith("block.")) {
                 try {
                     return Component.translatable(description).getString();
@@ -170,11 +165,6 @@ public class CoreCatalogAddon {
         } catch (Throwable ignored) {
             return null;
         }
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-        this.cachedResolvedDescription = null;
     }
 
     public ItemStack getItemStackSample() { return itemStackSample; }
@@ -210,28 +200,23 @@ public class CoreCatalogAddon {
     }
 
     public static boolean isTurbineMachine(CoreModelNode node) {
-        return node != null && node.isTurbine();
+        return node.isTurbine();
     }
 
     public static boolean isCombustionMachine(CoreModelNode node) {
-        if (node == null) return false;
-        CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
-        return adapter != null && adapter.isCombustionMachine(node);
+        return CoreMods.getAdapterForNode(node).isCombustionMachine(node);
     }
 
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
     public CoreCatalogAddon forMachine(CoreModelNode node) {
-        if (node == null) return this;
         return CoreMods.getAdapterForNode(node).tailorAddon(this, node);
     }
 
     public boolean isCompatibleWith(CoreModelNode node) {
-        if (node == null || category.equals(Category.CUSTOM)) return true;
-        return CoreMods.getAdapterForNode(node).isAddonCompatible(node, this);
+        return category.equals(Category.CUSTOM) || CoreMods.getAdapterForNode(node).isAddonCompatible(node, this);
     }
 
     public static List<Category> getRelevantCategories(CoreModelNode node) {
-        if (node == null) return new ArrayList<>(Category.values());
         return CoreMods.getAdapterForNode(node).getApplicableAddonCategories(node);
     }
 
@@ -266,7 +251,7 @@ public class CoreCatalogAddon {
         if (name != null && !name.isEmpty()) tag.putString("name", name);
         if (!getModId().isEmpty()) tag.putString("modId", getModId());
         if (category != Category.CUSTOM) tag.putString("category", category.id);
-        if (description != null && !description.isEmpty()) tag.putString("description", description);
+        if (!description.isEmpty()) tag.putString("description", description);
         if (itemIcon != null) tag.putString("icon", itemIcon.toString());
         if (Math.abs(durationMultiplier - 1.0) > 0.0001) tag.putDouble("durationMultiplier", durationMultiplier);
         if (Math.abs(eutMultiplier - 1.0) > 0.0001) tag.putDouble("eutMultiplier", eutMultiplier);
@@ -322,7 +307,7 @@ public class CoreCatalogAddon {
 
     /** Builds the mod's subclass when a factory is registered for the category. */
     public static CoreCatalogAddon deserializeNBT(CompoundTag tag) {
-        if (tag == null || !tag.contains("id")) return null;
+        if (!tag.contains("id")) return null;
         String id = tag.getString("id");
         String name = tag.getString("name");
         Category cat = tag.contains("category") ? Category.get(tag.getString("category")) : Category.CUSTOM;
@@ -372,21 +357,19 @@ public class CoreCatalogAddon {
         public final int priority;
 
         public Category(String id, String englishName, String translatableKey, int priority) {
-            this.id = id != null ? id.toLowerCase(Locale.ROOT) : "custom";
-            this.englishName = englishName != null ? englishName : id;
-            this.translatableKey = translatableKey != null ? translatableKey : "gui.gtcalcboard.addon_cat." + this.id;
+            this.id = id;
+            this.englishName = englishName;
+            this.translatableKey = translatableKey;
             this.priority = priority;
         }
 
         public static synchronized Category register(String id, String englishName, String translatableKey, int priority) {
-            if (id == null) return CUSTOM;
             Category cat = new Category(id.toLowerCase(Locale.ROOT), englishName, translatableKey, priority);
             REGISTRY.put(cat.id, cat);
             return cat;
         }
 
         public static Category get(String id) {
-            if (id == null) return CUSTOM;
             return REGISTRY.getOrDefault(id.toLowerCase(Locale.ROOT), CUSTOM);
         }
 
@@ -427,12 +410,12 @@ public class CoreCatalogAddon {
         private Factories() {}
 
         public static void register(Category category, AddonFactory factory) {
-            if (category != null && factory != null) FACTORIES.put(category, factory);
+            FACTORIES.put(category, factory);
         }
 
         /** @return null when there is no factory or it fails */
         public static CoreCatalogAddon create(Category category, String id, String name, String description, ResourceLocation icon, CompoundTag tag) {
-            AddonFactory factory = category != null ? FACTORIES.get(category) : null;
+            AddonFactory factory = FACTORIES.get(category);
             if (factory == null) return null;
             try {
                 return factory.create(id, name, description, icon, tag);
@@ -530,7 +513,7 @@ public class CoreCatalogAddon {
             exhaustiveFuture = CompletableFuture.supplyAsync(
                     () -> CoreCatalogCrawler.crawlExhaustiveRecipesParallel(p -> exhaustiveProgress = p), Util.backgroundExecutor()
             ).thenAccept(extraList -> {
-                if (extraList != null && !extraList.isEmpty()) {
+                if (!extraList.isEmpty()) {
                     synchronized (allAddons) {
                         replaceAll(extraList);
                     }
@@ -586,20 +569,18 @@ public class CoreCatalogAddon {
         }
 
         public List<CoreCatalogAddon> getAddonsByCategory(Category category) {
-            if (category == null) return getAllAddons();
             return getAllAddons().stream().filter(a -> a.category.equals(category)).collect(Collectors.toList());
         }
 
         public CoreCatalogAddon getAddon(String id) {
-            if (id == null) return null;
             for (CoreCatalogAddon addon : getAllAddons()) {
-                if (addon != null && id.equals(addon.id)) return addon;
+                if (id.equals(addon.id)) return addon;
             }
             return null;
         }
 
         public void registerCustomAddon(CoreCatalogAddon customAddon) {
-            if (customAddon != null && !customAddons.contains(customAddon)) {
+            if (!customAddons.contains(customAddon)) {
                 customAddons.add(customAddon);
                 allAddons.add(customAddon);
             }

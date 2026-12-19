@@ -23,7 +23,11 @@ public final class CompatGregtechHardware {
         private static void registerCoil(String key, int temp, int pyro, int crack, int chemSpd, int chemEut, int smelterPar) {
             CoilStats stats = new CoilStats(temp, pyro, crack, chemSpd, chemEut, smelterPar);
             STATS_CACHE.put(key, stats);
-            STATS_CACHE.put(key.endsWith("_block") ? key.substring(0, key.length() - "_block".length()) : key + "_block", stats);
+            STATS_CACHE.put(otherSpelling(key), stats);
+        }
+
+        private static String otherSpelling(String key) {
+            return key.endsWith("_block") ? key.substring(0, key.length() - "_block".length()) : key + "_block";
         }
 
         static {
@@ -53,9 +57,7 @@ public final class CompatGregtechHardware {
         }
 
         public static boolean isHeatingCoil(ResourceLocation id) {
-            if (id == null) return false;
-            CoilStats stats = getCoilStats(id.toString());
-            return stats != null && stats.temperature() > 0;
+            return id != null && getCoilStats(id.toString()) != null;
         }
 
         private static CoilStats getCoilStats(Block block) {
@@ -66,10 +68,9 @@ public final class CompatGregtechHardware {
         }
 
         public static CoilStats getCoilStats(String coilIdentifier) {
-            if (coilIdentifier == null || coilIdentifier.isEmpty()) return null;
             String key = coilIdentifier.toLowerCase().trim();
             CoilStats stats = STATS_CACHE.get(key);
-            if (stats == null) stats = STATS_CACHE.get(key.endsWith("_block") ? key.substring(0, key.length() - "_block".length()) : key + "_block");
+            if (stats == null) stats = STATS_CACHE.get(otherSpelling(key));
             if (stats != null) return stats;
             stats = computeCoilStatsFromRegistry(key);
             if (stats != null) STATS_CACHE.put(key, stats);
@@ -141,9 +142,9 @@ public final class CompatGregtechHardware {
         }
 
         public static CompatGregtechAddons.Coil parseCoilBlock(ItemStack stack, ResourceLocation id) {
-            if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem bi)) return null;
+            if (!(stack.getItem() instanceof BlockItem bi)) return null;
             CoilStats stats = getCoilStats(bi.getBlock());
-            if (stats == null || stats.temperature() <= 0) return null;
+            if (stats == null) return null;
             String name = stack.getHoverName().getString();
             return coilAddon(id, name.isEmpty() ? id.toString() : name, stats, stack);
         }
@@ -164,7 +165,7 @@ public final class CompatGregtechHardware {
                 if (!id.getPath().toLowerCase(Locale.ROOT).contains("coil")) continue;
                 Block block = entry.getValue();
                 CoilStats stats = extractStatsFromBlockObject(block);
-                if (stats == null || stats.temperature() <= 0) continue;
+                if (stats == null) continue;
                 ItemStack stack = new ItemStack(block.asItem());
                 String displayName = !stack.isEmpty() ? stack.getHoverName().getString() : block.getName().getString();
                 CompatGregtechAddons.Coil addon = coilAddon(id, displayName, stats, stack.isEmpty() ? null : stack);
@@ -173,9 +174,8 @@ public final class CompatGregtechHardware {
         }
 
         public static CoreCatalogAddon tailorCoilAddon(CoreCatalogAddon source, CoreModelNode node) {
-            if (source == null) return null;
             CoreCatalogAddon cp = source.copy();
-            if (source.category == CoreCatalogAddon.Category.COIL && node != null) CoilModifiers.applyCoilModifiers(node, cp);
+            CoilModifiers.applyCoilModifiers(node, cp);
             return cp;
         }
 
@@ -190,19 +190,17 @@ public final class CompatGregtechHardware {
             return list;
         }
 
+        /** 0 when the coil is unknown. */
         private static int coilTemperature(CoreCatalogAddon coil) {
-            return coil instanceof CompatGregtechAddons.Coil c ? c.coilTemperature : getCoilStats(coil.id).temperature();
+            if (coil instanceof CompatGregtechAddons.Coil c) return c.coilTemperature;
+            CoilStats stats = getCoilStats(coil.id);
+            return stats != null ? stats.temperature() : 0;
         }
 
         /** Catalog coils plus the standard ones, coolest first; an unknown temperature counts as 1800K. */
         public static List<CoreCatalogAddon> getAllCoils() {
             Map<String, CoreCatalogAddon> map = new LinkedHashMap<>();
-            List<CoreCatalogAddon> catalogCoils = CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.COIL);
-            if (catalogCoils != null) {
-                for (CoreCatalogAddon c : catalogCoils) {
-                    if (c != null && c.id != null) map.putIfAbsent(c.id, c);
-                }
-            }
+            for (CoreCatalogAddon c : CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.COIL)) map.putIfAbsent(c.id, c);
             for (CoreCatalogAddon std : getStandardCoils()) map.putIfAbsent(std.id, std);
 
             List<CoreCatalogAddon> list = new ArrayList<>(map.values());
@@ -214,7 +212,6 @@ public final class CompatGregtechHardware {
         }
 
         public static String getCoilShortLabel(CoreCatalogAddon coil) {
-            if (coil == null) return "Coil";
             int temp = coilTemperature(coil);
             if (temp <= 0) temp = 1800;
 
@@ -240,19 +237,19 @@ public final class CompatGregtechHardware {
 
         private static CoreCatalogAddon getInstalledCoil(CoreModelNode node) {
             for (CoreCatalogAddon a : node.getAddons()) {
-                if (a != null && a.category == CoreCatalogAddon.Category.COIL) return a;
+                if (a.category == CoreCatalogAddon.Category.COIL) return a;
             }
             return null;
         }
 
         /** The installed coil's heat; a coil multiblock without one counts as cupronickel (1800K). */
         public static int getInstalledCoilTemperature(CoreModelNode node) {
-            if (node == null || CompatStarTech.HellForge.isHellForge(node)) return 0;
+            if (CompatStarTech.HellForge.isHellForge(node)) return 0;
             CoreCatalogAddon installed = getInstalledCoil(node);
             if (installed instanceof CompatGregtechAddons.Coil c) return c.coilTemperature;
             if (installed != null) {
                 CoilStats stats = getCoilStats(installed.id);
-                if (stats != null && stats.temperature() > 0) return stats.temperature();
+                if (stats != null) return stats.temperature();
             }
             boolean isCoilMb = node.isMultiblock() && (node.getMachineIcon() != null ? CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon())
                     : node.getMultiblockWorkstation() != null ? CoreCatalogMultiblocks.isCoilMultiblock(node.getMultiblockWorkstation())
@@ -261,7 +258,6 @@ public final class CompatGregtechHardware {
         }
 
         public static int getInstalledCoilSmelterParallel(CoreModelNode node) {
-            if (node == null) return 16;
             if (CompatStarTech.HellForge.isHellForge(node)) return 0;
             CoreCatalogAddon installed = getInstalledCoil(node);
             CoilStats stats = installed != null ? getCoilStats(installed.id) : null;
@@ -274,17 +270,16 @@ public final class CompatGregtechHardware {
             for (CoreCatalogAddon c : coils) {
                 if (coilTemperature(c) >= requiredTemp) return c;
             }
-            return !coils.isEmpty() ? coils.get(coils.size() - 1) : null;
+            return coils.get(coils.size() - 1);
         }
 
         public static void installCoil(CoreModelNode node, CoreCatalogAddon coilAddon) {
-            if (node == null) return;
             if (CompatStarTech.HellForge.isHellForge(node)) {
                 CompatStarTech.HellForge.ensureDefaultHeat(node);
                 return;
             }
             node.getAddons().removeIf(a -> a.category == CoreCatalogAddon.Category.COIL);
-            if (coilAddon != null) node.getAddons().add(tailorCoilAddon(coilAddon, node));
+            node.getAddons().add(tailorCoilAddon(coilAddon, node));
             node.markOverclockDirty();
         }
     }
@@ -298,7 +293,7 @@ public final class CompatGregtechHardware {
         private CoilModifiers() {}
 
         public enum CoilMachineKind {
-            BLAST_FURNACE, PYROLYSE_OVEN, CRACKING_UNIT, CHEMICAL_REACTOR, MULTI_SMELTER, LIQUEFACTION_TOWER, CUSTOM_COIL_MULTIBLOCK, GENERIC
+            BLAST_FURNACE, PYROLYSE_OVEN, CRACKING_UNIT, CHEMICAL_REACTOR, MULTI_SMELTER, CUSTOM_COIL_MULTIBLOCK, GENERIC
         }
 
         public record CustomCoilMultiplier(double durationMultiplier, double energyMultiplier, int parallelMultiplier, int baseParallel) {
@@ -313,9 +308,6 @@ public final class CompatGregtechHardware {
             }
         }
 
-        private static final Class<?> COIL_WORKABLE_CLS = Reflect.cls(
-                "com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine",
-                "com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine");
         private static final Class<?> CONFIG_HOLDER_CLS = Reflect.cls("com.gregtechceu.gtceu.config.ConfigHolder");
         private static final Map<ResourceLocation, CoilMachineSpec> SPEC_CACHE = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, CoilMachineKind> KNOWN_COIL_MACHINE_KINDS = Map.of(
@@ -364,12 +356,12 @@ public final class CompatGregtechHardware {
                 CoilMachineKind kind = inspectRecipeModifiers(def);
                 if (kind == null || kind == CoilMachineKind.GENERIC) kind = inspectRecipeTypes(def);
                 if (kind != null && kind != CoilMachineKind.GENERIC) return CoilMachineSpec.of(kind);
-                return machineClass != null ? resolveSpecFromMachineClass(def, machineClass) : CoilMachineSpec.GENERIC;
+                return machineClass != null ? resolveSpecFromMachineClass(machineClass) : CoilMachineSpec.GENERIC;
             } catch (Throwable ignored) {}
             return inspectFallback(machineId);
         }
 
-        private static CoilMachineSpec resolveSpecFromMachineClass(Object def, Class<?> machineClass) {
+        private static CoilMachineSpec resolveSpecFromMachineClass(Class<?> machineClass) {
             CoilMachineKind kindFromClass = classifyByMachineClass(machineClass);
             if (kindFromClass == CoilMachineKind.CUSTOM_COIL_MULTIBLOCK) {
                 CustomCoilMultiplier multiplier = extractCustomMultiplier(machineClass);
@@ -378,7 +370,7 @@ public final class CompatGregtechHardware {
                 }
                 return CoilMachineSpec.GENERIC;
             }
-            return kindFromClass != CoilMachineKind.GENERIC ? CoilMachineSpec.of(kindFromClass) : CoilMachineSpec.GENERIC;
+            return CoilMachineSpec.of(kindFromClass);
         }
 
         private static CoilMachineKind inspectRecipeModifiers(Object def) {
@@ -392,8 +384,7 @@ public final class CompatGregtechHardware {
         }
 
         /** By the modifier's registered name, else by a text dump of the object (KubeJS modifiers are wrapped in Rhino objects). */
-        public static CoilMachineKind classifyModifierObject(Object modifier) {
-            if (modifier == null) return null;
+        private static CoilMachineKind classifyModifierObject(Object modifier) {
             String modId = CompatGregtechReflection.getRecipeModifierName(modifier);
             if (modId != null && !modId.isBlank()) {
                 CoilMachineKind directKind = matchModifierDescriptor(modId.toLowerCase(Locale.ROOT));
@@ -405,7 +396,6 @@ public final class CompatGregtechHardware {
         }
 
         private static void collectDescriptor(Object obj, StringBuilder sb, int depth) {
-            if (obj == null || depth > 2) return;
             sb.append(obj.getClass().getName()).append(' ').append(obj).append(' ');
             for (Field f : obj.getClass().getDeclaredFields()) {
                 try {
@@ -434,16 +424,21 @@ public final class CompatGregtechHardware {
         private static CoilMachineKind inspectRecipeTypes(Object def) {
             for (Object rt : CompatGregtechReflection.getRecipeTypes(def)) {
                 ResourceLocation rtId = CoreCatalogMultiblocks.extractRecipeTypeId(rt);
-                if (rtId == null) continue;
-                CoilMachineKind known = KNOWN_COIL_MACHINE_KINDS.get(rtId);
+                CoilMachineKind known = rtId != null ? knownKind(rtId) : null;
                 if (known != null) return known;
-                if (KNOWN_CHEMICAL_REACTOR_IDS.contains(rtId) && isStarTCoilReactor()) return CoilMachineKind.CHEMICAL_REACTOR;
             }
             return null;
         }
 
+        /** The kind from the list of known machine and recipe type ids; null if it is not on it. */
+        private static CoilMachineKind knownKind(ResourceLocation id) {
+            CoilMachineKind known = KNOWN_COIL_MACHINE_KINDS.get(id);
+            if (known != null) return known;
+            return KNOWN_CHEMICAL_REACTOR_IDS.contains(id) && isStarTCoilReactor() ? CoilMachineKind.CHEMICAL_REACTOR : null;
+        }
+
         private static CoilMachineKind classifyByMachineClass(Class<?> machineClass) {
-            if (COIL_WORKABLE_CLS == null || !COIL_WORKABLE_CLS.isAssignableFrom(machineClass)) return CoilMachineKind.GENERIC;
+            if (!CompatGregtechReflection.isCoilWorkableClass(machineClass)) return CoilMachineKind.GENERIC;
             String name = machineClass.getSimpleName().toLowerCase(Locale.ROOT);
             if (name.contains("blastfurnace") || name.contains("ebf")) return CoilMachineKind.BLAST_FURNACE;
             if (name.contains("pyrolyse")) return CoilMachineKind.PYROLYSE_OVEN;
@@ -475,10 +470,8 @@ public final class CompatGregtechHardware {
         }
 
         private static CoilMachineSpec inspectFallback(ResourceLocation id) {
-            CoilMachineKind knownKind = KNOWN_COIL_MACHINE_KINDS.get(id);
-            if (knownKind != null) return CoilMachineSpec.of(knownKind);
-            if (KNOWN_CHEMICAL_REACTOR_IDS.contains(id) && isStarTCoilReactor()) return CoilMachineSpec.of(CoilMachineKind.CHEMICAL_REACTOR);
-            return CoilMachineSpec.GENERIC;
+            CoilMachineKind known = knownKind(id);
+            return known != null ? CoilMachineSpec.of(known) : CoilMachineSpec.GENERIC;
         }
 
         /** Sets the coil addon's duration, EU/t and parallel multipliers for the machine it goes into, by GTCEu's coil rules. */
@@ -487,7 +480,7 @@ public final class CompatGregtechHardware {
             if (targetId == null) targetId = node.getMultiblockWorkstation();
             if (targetId == null && node.getRecipeCategoryId() != null) {
                 var cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId());
-                targetId = cap != null && cap.defaultWorkstation() != null ? cap.defaultWorkstation() : node.getRecipeCategoryId();
+                targetId = cap.defaultWorkstation() != null ? cap.defaultWorkstation() : node.getRecipeCategoryId();
             }
             if (targetId == null) return;
 
@@ -505,7 +498,7 @@ public final class CompatGregtechHardware {
                     applyBlastFurnaceModifier(node, coilAddon, reqTemp, coilTemp, spec.kind() == CoilMachineKind.BLAST_FURNACE);
                     return;
                 }
-                case PYROLYSE_OVEN, LIQUEFACTION_TOWER -> {
+                case PYROLYSE_OVEN -> {
                     int pyroSpeed = coilAddon.pyrolyseSpeedPercent;
                     double speedMult;
                     if (pyroSpeed > 0 && (pyroSpeed != 100 || coilTemp >= 2700)) speedMult = pyroSpeed / 100.0;
@@ -541,7 +534,7 @@ public final class CompatGregtechHardware {
          * above the recipe takes 5% off EU/t, and on a real blast furnace every 1800K gives one perfect overclock.
          */
         private static void applyBlastFurnaceModifier(CoreModelNode node, CoreCatalogAddon coilAddon, int reqTemp, int coilTemp, boolean isBlastFurnace) {
-            int targetTierOrdinal = (node.getTargetTier() != null) ? node.getTargetTier().ordinal() : (node.getRecipeTier() != null ? node.getRecipeTier().ordinal() : 0);
+            int targetTierOrdinal = (node.getTargetTier() != null ? node.getTargetTier() : node.getRecipeTier()).ordinal();
             int totalMachineTemp = coilTemp + 100 * Math.max(0, targetTierOrdinal - 2);
             coilAddon.setDurationMultiplier(1.0);
             coilAddon.setParallelMultiplier(1);
@@ -578,7 +571,6 @@ public final class CompatGregtechHardware {
 
         /** Looks for a reflector tier getter or field, then (two levels deep) inside reflector/type fields and getters. */
         private static Integer inspectReflectorObject(Object obj, int depth) {
-            if (obj == null || depth > 2) return null;
             for (String name : new String[]{"getReflectorTier", "getTier", "getFusionReflectorTier", "reflectorTier"}) {
                 Integer tier = positiveInt(Reflect.call(obj, name));
                 if (tier != null) return tier;
@@ -607,7 +599,7 @@ public final class CompatGregtechHardware {
         }
 
         public static CompatGregtechAddons.Reflector parseReflectorItem(ItemStack stack, ResourceLocation id) {
-            if (stack == null || stack.isEmpty()) return null;
+            if (stack.isEmpty()) return null;
             int tier = getReflectorTier(stack);
             if (tier <= 0) return null;
             String name = stack.getHoverName().getString();
@@ -653,9 +645,7 @@ public final class CompatGregtechHardware {
 
         /** Catalog reflectors (or tiers 1-5 when there are none), real items before stand-ins of the same tier. */
         private static List<CoreCatalogAddon> getAllReflectors() {
-            List<CoreCatalogAddon> list = new ArrayList<>();
-            List<CoreCatalogAddon> catalogReflectors = CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.REFLECTOR);
-            if (catalogReflectors != null) list.addAll(catalogReflectors);
+            List<CoreCatalogAddon> list = new ArrayList<>(CoreCatalogAddon.Catalog.getInstance().getAddonsByCategory(CoreCatalogAddon.Category.REFLECTOR));
             if (list.isEmpty()) {
                 for (int t = 1; t <= 5; t++) list.add(standardReflector(t, "GTCEu Standard Reflector Specification"));
             }
@@ -698,7 +688,6 @@ public final class CompatGregtechHardware {
         }
 
         public static void installReflector(CoreModelNode node, int tier) {
-            if (node == null) return;
             node.getAddons().removeIf(a -> a instanceof CompatGregtechAddons.Reflector || a.category == CoreCatalogAddon.Category.REFLECTOR);
             CoreCatalogAddon addon = getReflectorForTier(tier);
             if (addon != null) node.getAddons().add(addon.copy());
@@ -719,7 +708,7 @@ public final class CompatGregtechHardware {
         }
 
         private static ParallelStats getParallelStats(ItemStack stack) {
-            if (stack == null || stack.isEmpty()) return null;
+            if (stack.isEmpty()) return null;
             CompoundTag tag = stack.getTag();
             if (tag != null) {
                 String key = tag.contains("Parallel") ? "Parallel" : tag.contains("MaxParallel") ? "MaxParallel" : null;
@@ -740,7 +729,6 @@ public final class CompatGregtechHardware {
         }
 
         private static ParallelStats getParallelStats(String identifier) {
-            if (identifier == null || identifier.isEmpty()) return null;
             String key = identifier.toLowerCase().trim();
             if (key.startsWith("gtceu:")) key = key.substring("gtceu:".length());
             return STATS_CACHE.computeIfAbsent(key, Parallel::computeParallelStats);
@@ -876,7 +864,6 @@ public final class CompatGregtechHardware {
         }
 
         public static boolean isFusion(CoreModelNode node) {
-            if (node == null) return false;
             if (node.getEuToStart() > 0 || node.getRequiredReflectorTier() > 0 || isFusionCategory(node.getRecipeCategoryId())) return true;
             ResourceLocation icon = node.getMachineIcon();
             return icon != null && (FUSION_MACHINES.contains(icon) || REFLECTOR_FUSION.contains(icon));
@@ -884,7 +871,6 @@ public final class CompatGregtechHardware {
 
         /** By start energy (GTCEu caps: 160M, 320M, 640M EU), else by the machine. */
         public static int getFusionTier(CoreModelNode node) {
-            if (node == null) return 1;
             long startEU = node.getEuToStart();
             if (startEU > 0) return startEU <= 160_000_000L ? 1 : startEU <= 320_000_000L ? 2 : startEU <= 640_000_000L ? 3 : 4;
             ResourceLocation icon = node.getMachineIcon();
@@ -908,7 +894,6 @@ public final class CompatGregtechHardware {
 
         /** Each reflector tier above the recipe's requirement is one extra overclock. */
         public static int getReflectorOverclockDelta(CoreModelNode node) {
-            if (node == null || !isFusion(node)) return 0;
             int req = node.getRequiredReflectorTier();
             return req <= 0 ? 0 : Math.max(0, node.getInstalledReflectorTier() - req);
         }

@@ -46,10 +46,8 @@ public final class CoreCatalog {
             List<String> outputNames = new ArrayList<>();
             List<ResourceLocation> outputIds = new ArrayList<>();
             populateStackMetadata(templateNode.outputs, outputNames, outputIds);
-            if (itemId != null) {
-                outputIds.add(itemId);
-                outputNames.add(displayName.toLowerCase(Locale.ROOT));
-            }
+            outputIds.add(itemId);
+            outputNames.add(displayName.toLowerCase(Locale.ROOT));
 
             StringBuilder ws = new StringBuilder();
             if (templateNode.getMachineIcon() != null) appendId(ws, templateNode.getMachineIcon());
@@ -59,11 +57,11 @@ public final class CoreCatalog {
 
             return new CoreModelRecipe.Searchable(
                     nodeSupplier,
-                    ResourceLocation.tryParse("gtcalcboard:native/" + (itemId != null ? itemId.getNamespace() + "/" + itemId.getPath() : "node")),
+                    ResourceLocation.tryParse("gtcalcboard:native/" + itemId.getNamespace() + "/" + itemId.getPath()),
                     displayName,
-                    (itemId != null ? itemId.getNamespace() : "minecraft").intern(),
-                    categoryId != null ? categoryId.intern() : "",
-                    categoryName != null ? categoryName.intern() : "",
+                    itemId.getNamespace().intern(),
+                    categoryId.intern(),
+                    categoryName.intern(),
                     buildSearchIndex(inputNames, inputIds, displayName, templateNode),
                     buildSearchIndex(outputNames, outputIds, displayName, templateNode),
                     inputIds.toArray(new ResourceLocation[0]),
@@ -126,11 +124,10 @@ public final class CoreCatalog {
         private Turbines() {}
 
         public static CoreModelTypes.Voltage classifyTurbineId(ResourceLocation id) {
-            return id == null ? null : KNOWN_TIERS.get(id);
+            return KNOWN_TIERS.get(id);
         }
 
         public static void registerTurbineTierAndProduction(ResourceLocation id, CoreModelTypes.Voltage baseTier, double baseProduction) {
-            if (id == null) return;
             if (baseTier != null) TURBINE_BASE_TIERS.put(id, baseTier);
             if (baseProduction > 0) TURBINE_BASE_PRODUCTIONS.put(id, baseProduction);
         }
@@ -162,12 +159,12 @@ public final class CoreCatalog {
 
         /** large_X_turbine and X_large_turbine name the same machine in different packs. */
         public static ResourceLocation getTurbineAlias(ResourceLocation id) {
-            if (id == null) return null;
             String path = id.getPath();
             if (path.startsWith("large_") && path.endsWith("_turbine")) {
                 String middle = path.substring("large_".length(), path.length() - "_turbine".length());
                 return ResourceLocation.tryParse(id.getNamespace() + ":" + middle + "_large_turbine");
-            } else if (path.endsWith("_large_turbine")) {
+            }
+            if (path.endsWith("_large_turbine")) {
                 String prefix = path.substring(0, path.length() - "_large_turbine".length());
                 return ResourceLocation.tryParse(id.getNamespace() + ":large_" + prefix + "_turbine");
             }
@@ -213,13 +210,11 @@ public final class CoreCatalog {
         }
 
         public static CoreModelTypes.Voltage getTurbineBaseTier(CoreModelNode node) {
-            if (node == null) return CoreModelTypes.Voltage.HV;
             CoreModelTypes.Voltage tier = firstKnown(node, Turbines::getTurbineBaseTier);
             return tier != null ? tier : CoreModelTypes.Voltage.HV;
         }
 
         public static double getTurbineBaseProduction(CoreModelNode node) {
-            if (node == null) return 1024.0;
             Double prod = firstKnown(node, id -> {
                 Double p = getTurbineBaseProduction(id);
                 return p != null && p > 0 ? p : null;
@@ -249,7 +244,7 @@ public final class CoreCatalog {
         public Template(String templateId, String displayName, ResourceLocation machineId,
                         CoreModelTypes.Voltage voltageTier, CoreModelTypes.Overclock overclockMode, int parallelLimit,
                         CoreModelTypes.SteamMode steamMode, boolean isMultiblock) {
-            this.displayName = displayName != null ? displayName : "Template";
+            this.displayName = displayName;
             this.machineId = machineId;
             this.voltageTier = voltageTier != null ? voltageTier : CoreModelTypes.Voltage.LV;
             this.overclockMode = overclockMode != null ? overclockMode : CoreModelTypes.Overclock.STANDARD;
@@ -267,7 +262,6 @@ public final class CoreCatalog {
         }
 
         public CoreModelNode applyToRecipe(CoreModelNode recipeTemplateNode, double posX, double posY) {
-            if (recipeTemplateNode == null) return null;
             CoreModelNode node = recipeTemplateNode.copy();
             node.id = UUID.randomUUID().toString();
             node.posX = posX;
@@ -292,7 +286,7 @@ public final class CoreCatalog {
             if (isMultiblock) parts.add("Multiblock");
             if (steamMode != CoreModelTypes.SteamMode.NONE) parts.add(steamMode.name());
             for (CoreCatalogAddon addon : addons) {
-                if (addon != null && addon.category == CoreCatalogAddon.Category.COIL) parts.add(addon.getName());
+                if (addon.category == CoreCatalogAddon.Category.COIL) parts.add(addon.getName());
             }
             return String.join(" / ", parts);
         }

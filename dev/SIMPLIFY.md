@@ -25,6 +25,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Second card row, machine screens | The last leftovers of the old second card row, `CompatGregtechGuiHeader`, the booster colours, and the second copy of every click position in the machine settings. A `CompatGui.Handler` now has one method, `drawHeader`, which draws its controls with their click actions; sideways rows of choices are `ClientDialogMachine.ChipRow` |
 
+| Null checks that cannot fire | In the `CoreModel*`, `CoreCatalog*`, `CompatStarTech` and main `CompatGregtech*` files. Not worth doing for the rest: it removed about 400 lines for a lot of work. Code lines after this: 59999 |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

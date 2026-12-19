@@ -17,8 +17,6 @@ public class CoreCatalogParts {
     private static final int MAX_MODULE_DEPTH = 16;
 
     public static Summary calculateBOM(CoreModelGraph graph, boolean dualLowerTierEnergyHatches, HatchTierMode hatchTierMode) {
-        if (graph == null || graph.getNodes().isEmpty()) return EMPTY;
-
         List<CoreModelNode> nodes = new ArrayList<>();
         List<CoreModelBox> frames = new ArrayList<>();
         flatten(graph.getNodes(), graph.getFrames(), 1.0, nodes, frames, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
@@ -28,10 +26,10 @@ public class CoreCatalogParts {
         Map<String, Integer> sharedMasterCounts = new HashMap<>();
         Set<String> sharedSkipped = new HashSet<>();
         for (CoreModelBox frame : frames) {
-            if (frame == null || !frame.isSharedMachineFrame) continue;
+            if (!frame.isSharedMachineFrame) continue;
             Map<String, List<CoreModelNode>> groups = new LinkedHashMap<>();
             for (CoreModelNode n : frame.getEnclosedNodes(nodes)) {
-                if (n != null && !n.isJunction()) groups.computeIfAbsent(signature(n), k -> new ArrayList<>()).add(n);
+                groups.computeIfAbsent(signature(n), k -> new ArrayList<>()).add(n);
             }
             for (List<CoreModelNode> group : groups.values()) {
                 double totalDuty = 0.0;
@@ -43,7 +41,6 @@ public class CoreCatalogParts {
             }
         }
 
-        HatchTierMode tierMode = hatchTierMode != null ? hatchTierMode : HatchTierMode.MATCH_MACHINE;
         Map<ResourceLocation, ItemTotal> itemMap = new LinkedHashMap<>();
         List<Summary.MachineBOMContribution> machineContributions = new ArrayList<>();
         int totalMultiblocks = 0;
@@ -51,7 +48,7 @@ public class CoreCatalogParts {
         for (CoreModelNode node : nodes) {
             if (sharedSkipped.contains(node.id) || isCoveredByCompoundMaster(node, nodes)) continue;
             CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
-            List<StructurePart> resolvedParts = adapter != null ? adapter.resolveStructureParts(node, dualLowerTierEnergyHatches, tierMode) : List.of();
+            List<StructurePart> resolvedParts = adapter.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode);
             if (resolvedParts.isEmpty()) continue;
 
             Integer sharedCount = sharedMasterCounts.get(node.id);
@@ -65,7 +62,7 @@ public class CoreCatalogParts {
 
             String machineUsage = String.format(Locale.ROOT, "%s (x%d)", machineName, machineCount);
             for (StructurePart part : resolvedParts) {
-                if (part == null || part.itemId() == null || part.itemId().getPath().equals("air")) continue;
+                if (part.itemId() == null || part.itemId().getPath().equals("air")) continue;
                 itemMap.computeIfAbsent(part.itemId(), k -> new ItemTotal(part.itemId(), part.displayName(), part.category()))
                         .add(part.amount() * machineCount, List.of(machineUsage));
             }
@@ -93,9 +90,9 @@ public class CoreCatalogParts {
     private static void flatten(List<CoreModelNode> sourceNodes, List<CoreModelBox> sourceFrames, double multiplier,
                                 List<CoreModelNode> flatNodes, List<CoreModelBox> flatFrames, int depth, Set<CoreModelGraph> visitedGraphs) {
         if (depth > MAX_MODULE_DEPTH) return;
-        if (sourceFrames != null) flatFrames.addAll(sourceFrames);
+        flatFrames.addAll(sourceFrames);
         for (CoreModelNode node : sourceNodes) {
-            if (node == null || node.isJunction()) continue;
+            if (node.isJunction()) continue;
             if (node.isModule()) {
                 CoreModelGraph subGraph = node.getSubGraph();
                 if (subGraph != null && visitedGraphs.add(subGraph)) {
@@ -116,13 +113,12 @@ public class CoreCatalogParts {
     private static boolean isCoveredByCompoundMaster(CoreModelNode node, Collection<CoreModelNode> nodes) {
         if (!node.isCompoundNode() || node.isCompoundMaster()) return false;
         if (node.isMultiblock() || CoreCatalogMultiblocks.isMultiblock(node.getMachineIcon())
-                || (node.getMultiblockWorkstation() != null && CoreCatalogMultiblocks.isMultiblock(node.getMultiblockWorkstation()))) {
+                || CoreCatalogMultiblocks.isMultiblock(node.getMultiblockWorkstation())) {
             return true;
         }
         String groupId = node.getCompoundGroupId();
-        if (groupId == null) return false;
         for (CoreModelNode other : nodes) {
-            if (other != null && groupId.equals(other.getCompoundGroupId()) && other.isCompoundMaster()) {
+            if (groupId.equals(other.getCompoundGroupId()) && other.isCompoundMaster()) {
                 return Objects.equals(node.getMachineIcon(), other.getMachineIcon());
             }
         }
@@ -241,18 +237,16 @@ public class CoreCatalogParts {
     ) {
         /** Adds up several pages' lists. */
         public static Summary merge(Collection<Summary> summaries) {
-            if (summaries == null || summaries.isEmpty()) return EMPTY;
+            if (summaries.isEmpty()) return EMPTY;
             if (summaries.size() == 1) return summaries.iterator().next();
 
             Map<ResourceLocation, ItemTotal> itemMap = new LinkedHashMap<>();
             List<MachineBOMContribution> contributions = new ArrayList<>();
             int totalMultiblocks = 0;
             for (Summary s : summaries) {
-                if (s == null) continue;
                 totalMultiblocks += s.totalMultiblockCount();
                 contributions.addAll(s.machineContributions());
                 for (BOMItemEntry item : s.aggregatedItems()) {
-                    if (item == null || item.itemId() == null) continue;
                     itemMap.computeIfAbsent(item.itemId(), k -> new ItemTotal(item.itemId(), item.displayName(), item.category()))
                             .add(item.totalAmount(), item.usedByMachines());
                 }
@@ -263,13 +257,12 @@ public class CoreCatalogParts {
 
         /** The same list without the items marked as prepared. */
         public Summary filterPrepared(Set<ResourceLocation> preparedIds) {
-            if (preparedIds == null || preparedIds.isEmpty()) return this;
+            if (preparedIds.isEmpty()) return this;
             List<BOMItemEntry> remaining = aggregatedItems.stream().filter(i -> !preparedIds.contains(i.itemId())).toList();
             return new Summary(remaining, machineContributions, totalMultiblockCount, remaining.size());
         }
 
         public List<BOMItemEntry> getPreparedItems(Set<ResourceLocation> preparedIds) {
-            if (preparedIds == null || preparedIds.isEmpty()) return List.of();
             return aggregatedItems.stream().filter(i -> preparedIds.contains(i.itemId())).toList();
         }
 
@@ -344,11 +337,8 @@ public class CoreCatalogParts {
                             CalcBoard.LOGGER.warn("[GTCalcBoard] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.getModId(), t.getMessage());
                         }
                     }
-                    CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockStructures(def -> {
-                        if (def != null && def.controllerId() != null) {
-                            STRUCTURES.put(def.controllerId(), mergeStructureDefs(STRUCTURES.get(def.controllerId()), def));
-                        }
-                    }));
+                    CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockStructures(def ->
+                            STRUCTURES.put(def.controllerId(), mergeStructureDefs(STRUCTURES.get(def.controllerId()), def))));
                 } catch (Throwable ignored) {
                 } finally {
                     initialized = true;
@@ -367,14 +357,12 @@ public class CoreCatalogParts {
 
         /** Registers under the controller id and under its "multiblock_info/" alias. */
         public static void registerStructure(StructureDef canonicalDef, List<StructureDef> variants) {
-            if (canonicalDef == null || canonicalDef.controllerId() == null) return;
             ResourceLocation controllerId = canonicalDef.controllerId();
             ResourceLocation infoAlias = ResourceLocation.tryParse(controllerId.getNamespace() + ":multiblock_info/" + controllerId.getPath());
             for (ResourceLocation id : new ResourceLocation[]{controllerId, infoAlias}) {
-                if (id == null) continue;
                 NEGATIVE_CACHE.remove(id);
                 STRUCTURES.put(id, canonicalDef);
-                if (variants != null && !variants.isEmpty()) STRUCTURE_VARIANTS.put(id, variants);
+                STRUCTURE_VARIANTS.put(id, variants);
             }
         }
 
@@ -385,7 +373,6 @@ public class CoreCatalogParts {
         }
 
         public static StructureDef getStructureCached(ResourceLocation id) {
-            if (id == null) return null;
             StructureDef def = STRUCTURES.get(id);
             if (def != null) return def;
             ResourceLocation stripped = withoutFolder(id);
@@ -415,13 +402,12 @@ public class CoreCatalogParts {
         /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
         public static StructureDef getMatchingStructure(ResourceLocation id, int requiredFluidOut, int requiredItemOut, int requiredFluidIn, int requiredItemIn) {
             if (!initialized && !initializing) initializeAsync();
-            if (id == null) return null;
             List<StructureDef> variants = STRUCTURE_VARIANTS.get(id);
-            if (variants == null || variants.isEmpty()) {
+            if (variants == null) {
                 ResourceLocation stripped = withoutFolder(id);
                 if (stripped != null) variants = STRUCTURE_VARIANTS.get(stripped);
             }
-            if (variants == null || variants.isEmpty()) return getStructure(id);
+            if (variants == null) return getStructure(id);
             for (StructureDef def : variants) {
                 if (def.outputHatchSlotCount() >= requiredFluidOut && def.outputBusSlotCount() >= requiredItemOut
                         && def.inputHatchSlotCount() >= requiredFluidIn && def.inputBusSlotCount() >= requiredItemIn) {
@@ -464,12 +450,11 @@ public class CoreCatalogParts {
         }
 
         public static Category classifyPart(ResourceLocation itemId) {
-            return itemId == null ? Category.OTHER : CoreMods.classifyBOMPart(itemId);
+            return CoreMods.classifyBOMPart(itemId);
         }
 
         /** "large_chemical_reactor" becomes "Large Chemical Reactor". */
         public static String formatMachineName(String raw) {
-            if (raw == null || raw.isEmpty()) return "";
             StringBuilder sb = new StringBuilder();
             for (String p : raw.split("_")) {
                 if (p.isEmpty()) continue;
@@ -504,7 +489,6 @@ public class CoreCatalogParts {
 
         /** STEAM and STEAM_IMPORT_FLUIDS count as the same ability. */
         public boolean supportsAbility(String abilityName) {
-            if (abilityName == null || allowedAbilities == null) return false;
             String upper = abilityName.toUpperCase(Locale.ROOT);
             return allowedAbilities.contains(upper)
                     || ("STEAM_IMPORT_FLUIDS".equals(upper) && allowedAbilities.contains("STEAM"))
@@ -512,7 +496,7 @@ public class CoreCatalogParts {
         }
 
         public boolean isCandidateBlock(ResourceLocation blockId) {
-            return blockId != null && candidateBlocks != null && candidateBlocks.contains(blockId);
+            return blockId != null && candidateBlocks.contains(blockId);
         }
     }
 

@@ -30,22 +30,20 @@ public final class CompatGregtechTurbines {
     }
 
     private static boolean isNamedRotor(String rotorName) {
-        return rotorName != null && !rotorName.isEmpty() && !rotorName.startsWith("Standard");
+        return !rotorName.isEmpty() && !rotorName.startsWith("Standard");
     }
 
     /** A GregTech turbine, single block or multiblock. */
     public static boolean isTurbine(CoreModelNode node) {
-        if (node == null || node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU) return false;
+        if (node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU) return false;
         CoreModelTypes.Energy override = node.getEnergyTypeOverride();
         if (override != null && override != CoreModelTypes.Energy.ELECTRIC_EU && override != CoreModelTypes.Energy.NONE) return false;
         boolean hasRotor = rotor(node) != null;
         if (!node.isGenerator() && !hasRotor) return false;
         if (CompatGregtechCombustion.isCombustionFamily(node)) return false;
         if (CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon()) || CoreCatalogMultiblocks.isCoilRecipeCategory(node.getRecipeCategoryId())) return false;
-        ResourceLocation category = node.getRecipeCategoryId();
-        ResourceLocation mbWs = node.getMultiblockWorkstation();
-        return (category != null && CoreCatalogMultiblocks.isTurbineRecipeCategory(category))
-                || (mbWs != null && CoreCatalogMultiblocks.isTurbineMachine(mbWs))
+        return CoreCatalogMultiblocks.isTurbineRecipeCategory(node.getRecipeCategoryId())
+                || CoreCatalogMultiblocks.isTurbineMachine(node.getMultiblockWorkstation())
                 || isTurbineMachine(node.getMachineIcon())
                 || hasRotor;
     }
@@ -54,8 +52,7 @@ public final class CompatGregtechTurbines {
         if (icon == null) return false;
         if (CoreCatalogMultiblocks.isTurbineMachine(icon) || CoreCatalog.Turbines.classifyTurbineId(icon) != null) return true;
         for (ResourceLocation catId : CoreCatalogMultiblocks.getAllTurbineCategories()) {
-            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
-            if (cap != null && cap.availableWorkstations() != null && cap.availableWorkstations().contains(icon)) return true;
+            if (CoreCatalogCapabilities.INSTANCE.getCapability(catId).availableWorkstations().contains(icon)) return true;
         }
         return false;
     }
@@ -65,26 +62,24 @@ public final class CompatGregtechTurbines {
         if (!isTurbine(node)) return false;
         ResourceLocation icon = node.getMachineIcon();
         return node.isMultiblock()
-                || (icon != null && CoreCatalogMultiblocks.isTurbineMachine(icon) && CoreCatalogMultiblocks.isMultiblock(icon))
+                || (CoreCatalogMultiblocks.isTurbineMachine(icon) && CoreCatalogMultiblocks.isMultiblock(icon))
                 || hasRotorAddon(node);
     }
 
     /** A rotor is fitted, or the node has a non-standard rotor name or power. */
     public static boolean hasRotorAddon(CoreModelNode node) {
-        if (node == null || node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU
-                || (node.getEnergyTypeOverride() != null && node.getEnergyTypeOverride() != CoreModelTypes.Energy.ELECTRIC_EU)
-                || !isTurbine(node)) return false;
+        if (node.getEnergyTypeOverride() == CoreModelTypes.Energy.NONE || !isTurbine(node)) return false;
         int rPow = node.getRotorPower();
         return rotor(node) != null || isNamedRotor(node.getRotorName()) || (rPow > 0 && rPow != 100);
     }
 
     public static CoreModelTypes.Voltage getTurbineBaseTier(CoreModelNode node) {
-        return node == null ? HV : CoreCatalogMultiblocks.getTurbineBaseTier(node);
+        return CoreCatalogMultiblocks.getTurbineBaseTier(node);
     }
 
     /** Rotor holders start at HV, or at the turbine's own tier when that is higher. */
     private static CoreModelTypes.Voltage holderMin(CoreModelTypes.Voltage baseTier) {
-        return baseTier != null && baseTier.ordinal() >= HV.ordinal() ? baseTier : HV;
+        return baseTier.ordinal() >= HV.ordinal() ? baseTier : HV;
     }
 
     private static CoreModelTypes.Voltage atLeast(CoreModelTypes.Voltage tier, CoreModelTypes.Voltage min) {
@@ -99,20 +94,17 @@ public final class CompatGregtechTurbines {
     }
 
     public static CoreModelTypes.Voltage getRotorHolderTier(CoreModelNode node) {
-        if (node == null) return HV;
         CoreModelTypes.Voltage target = node.getTargetTier();
         return atLeast(target != null ? target : node.properties.get(CompatGregtech.Properties.ROTOR_HOLDER_TIER), holderMin(getTurbineBaseTier(node)));
     }
 
     public static void setRotorHolderTier(CoreModelNode node, CoreModelTypes.Voltage tier) {
-        if (node == null || tier == null) return;
         CoreModelTypes.Voltage clamped = atLeast(tier, holderMin(getTurbineBaseTier(node)));
         node.properties.set(CompatGregtech.Properties.ROTOR_HOLDER_TIER, clamped);
         node.setTargetTier(clamped);
     }
 
     public static CoreModelTypes.Voltage getDynamoTier(CoreModelNode node) {
-        if (node == null) return HV;
         CoreModelTypes.Voltage custom = node.properties.get(CompatGregtech.Properties.DYNAMO_HATCH_TIER);
         if (custom != null) return atLeast(custom, LV);
         CoreModelTypes.Voltage target = node.getTargetTier();
@@ -120,13 +112,11 @@ public final class CompatGregtechTurbines {
     }
 
     public static void setDynamoTier(CoreModelNode node, CoreModelTypes.Voltage tier) {
-        if (node == null || tier == null) return;
         node.properties.set(CompatGregtech.Properties.DYNAMO_HATCH_TIER, atLeast(tier, LV));
         node.markOverclockDirty();
     }
 
     public static int getDynamoAmperage(CoreModelNode node) {
-        if (node == null) return 16;
         if (node.properties.has(CompatGregtech.Properties.DYNAMO_AMPERAGE)) {
             return clampDynamoAmperage(node, node.properties.get(CompatGregtech.Properties.DYNAMO_AMPERAGE));
         }
@@ -137,7 +127,6 @@ public final class CompatGregtechTurbines {
     }
 
     public static void setDynamoAmperage(CoreModelNode node, int amperage) {
-        if (node == null) return;
         node.properties.set(CompatGregtech.Properties.DYNAMO_AMPERAGE, clampDynamoAmperage(node, amperage));
         node.markOverclockDirty();
     }
@@ -158,33 +147,29 @@ public final class CompatGregtechTurbines {
     }
 
     private static boolean supportsTurbineBoost(CoreModelNode node) {
-        return node != null && isTurbine(node) && CoreMods.getAdapterForNode(node).supportsBoosterControl(node);
+        return isTurbine(node) && CoreMods.getAdapterForNode(node).supportsBoosterControl(node);
     }
 
     public static boolean isLubricantBoost(CoreModelNode node) {
-        return supportsTurbineBoost(node) && Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST));
+        return supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.LUBRICANT_BOOST);
     }
 
     public static boolean isCoolantBoost(CoreModelNode node) {
-        return supportsTurbineBoost(node) && Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.COOLANT_BOOST));
+        return supportsTurbineBoost(node) && node.properties.get(CompatGregtech.Properties.COOLANT_BOOST);
     }
 
     public static double getTurbineBoostMultiplier(CoreModelNode node) {
-        if (node == null || !isTurbine(node)) return 1.0;
         return CoreMods.getAdapterForNode(node) instanceof CompatStarTech ? CompatStarTech.Turbines.getTurbineBoostMultiplier(node) : 1.0;
     }
 
     /** +10% efficiency per rotor holder tier above the turbine's own tier. */
     public static int getTurbineHolderEfficiencyBonus(CoreModelNode node) {
-        if (node == null || !isLargeTurbine(node)) return 0;
-        CoreModelTypes.Voltage baseTier = getTurbineBaseTier(node);
-        if (baseTier == null) return 0;
-        return Math.max(0, (getRotorHolderTier(node).ordinal() - baseTier.ordinal()) * 10);
+        if (!isLargeTurbine(node)) return 0;
+        return Math.max(0, (getRotorHolderTier(node).ordinal() - getTurbineBaseTier(node).ordinal()) * 10);
     }
 
     /** max(100, rotor efficiency * (100 + holder bonus) / 100), as in GTCEu Modern. */
     public static int getTotalTurbineEfficiency(CoreModelNode node) {
-        if (node == null) return 100;
         CoreCatalogAddon r = rotor(node);
         int rEff;
         if (r != null) {
@@ -199,12 +184,8 @@ public final class CompatGregtechTurbines {
     /** Rotor holder throughput: doubles per tier above the turbine's tier, halves per tier below (down to 1/8). */
     private static double holderMaxEUt(CoreModelNode node, CoreModelTypes.Voltage tier, int rotorPower) {
         double baseProd = CoreCatalogMultiblocks.getTurbineBaseProduction(node);
-        double baseCap = baseProd;
-        if (tier != null) {
-            CoreModelTypes.Voltage baseTier = getTurbineBaseTier(node);
-            int delta = tier.ordinal() - (baseTier != null ? baseTier.ordinal() : CoreModelTypes.Voltage.EV.ordinal());
-            baseCap = delta >= 0 ? baseProd * (1L << delta) : Math.max(baseProd / 8.0, baseProd / (1L << -delta));
-        }
+        int delta = tier.ordinal() - getTurbineBaseTier(node).ordinal();
+        double baseCap = delta >= 0 ? baseProd * (1L << delta) : Math.max(baseProd / 8.0, baseProd / (1L << -delta));
         return Math.floor(baseCap * ((rotorPower > 0 ? rotorPower : 100) / 100.0));
     }
 
@@ -225,19 +206,18 @@ public final class CompatGregtechTurbines {
 
     /** Dynamo hatch capacity: voltage times amps. */
     public static double getDynamoMaxCapacity(CoreModelNode node) {
-        if (node == null) return Double.MAX_VALUE;
         return (double) getDynamoTier(node).voltage * getDynamoAmperage(node);
     }
 
     /** Generator ceiling: the smaller of rotor holder and dynamo capacity. */
     public static double getGeneratorMaxEUt(CoreModelNode node) {
-        if (node == null || !node.isGenerator() || !isLargeTurbine(node)) return Double.MAX_VALUE;
+        if (!node.isGenerator() || !isLargeTurbine(node)) return Double.MAX_VALUE;
         return Math.min(getRotorHolderCapacity(node), getDynamoMaxCapacity(node));
     }
 
     /** Rotor holder capacity with the fitted rotor's power, ignoring the dynamo. */
     public static double getRotorHolderCapacity(CoreModelNode node) {
-        if (node == null || !isLargeTurbine(node)) return Double.MAX_VALUE;
+        if (!isLargeTurbine(node)) return Double.MAX_VALUE;
         String rName = node.getRotorName();
         int rPower = node.getRotorPower();
         int power = rPower > 0 ? rPower : isNamedRotor(rName) ? Rotors.getRotorStats(rName).power() : 100;
@@ -248,12 +228,12 @@ public final class CompatGregtechTurbines {
 
     /** The dynamo, not the rotor holder, limits output. */
     public static boolean isDynamoBottleneck(CoreModelNode node) {
-        return node != null && isLargeTurbine(node) && getDynamoMaxCapacity(node) < getRotorHolderCapacity(node);
+        return isLargeTurbine(node) && getDynamoMaxCapacity(node) < getRotorHolderCapacity(node);
     }
 
     /** Parallel the rotor holder alone would allow. */
     public static int getRotorHolderMaxParallel(CoreModelNode node) {
-        if (node == null || !isLargeTurbine(node)) return 1;
+        if (!isLargeTurbine(node)) return 1;
         double holderCap = getRotorHolderCapacity(node);
         double recipeEUt = Math.abs(node.getBaseEUt());
         if (recipeEUt <= 0.0 || holderCap >= Double.MAX_VALUE) return Math.max(1, node.getParallel());
@@ -261,8 +241,7 @@ public final class CompatGregtechTurbines {
     }
 
     public static int getEffectiveTurbineParallel(CoreModelNode node) {
-        if (node == null) return 1;
-        if (!isLargeTurbine(node) || !hasRotorAddon(node)) return Math.max(1, node.getParallel());
+        if (!hasRotorAddon(node)) return Math.max(1, node.getParallel());
         double cap = getGeneratorMaxEUt(node);
         double recipeEUt = Math.abs(node.getBaseEUt());
         if (recipeEUt <= 0 || cap >= Double.MAX_VALUE) return Math.max(1, node.getParallel());
@@ -271,7 +250,6 @@ public final class CompatGregtechTurbines {
 
     /** Sets the parallel that fills the generator ceiling. */
     public static void autoCalculateTurbineParallel(CoreModelNode node) {
-        if (node == null) return;
         if (!node.isGenerator() || !isLargeTurbine(node)) {
             node.setParallel(1);
             return;
@@ -285,14 +263,13 @@ public final class CompatGregtechTurbines {
 
     /** Rotor damage per second: 20 at full rotor holder load. */
     public static double calculateRotorWearPerSecond(CoreModelNode node) {
-        if (node == null || !node.isGenerator() || !isLargeTurbine(node) || !hasRotorAddon(node)) return 0.0;
+        if (!node.isGenerator() || !hasRotorAddon(node)) return 0.0;
         double capHolder = holderMaxEUt(node, getRotorHolderTier(node), node.getRotorPower());
         if (capHolder <= 0) return 0.0;
         return 20.0 * Math.min(1.0, CompatGregtechPower.computeSingleMachinePower(node) / capHolder);
     }
 
     public static double calculateRotorLifespanHours(CoreModelNode node) {
-        if (node == null) return Double.POSITIVE_INFINITY;
         double durability = Rotors.getRotorStats(node.getRotorName()).durability();
         if (durability <= 0) durability = 100_000.0;
         double wearPerSec = calculateRotorWearPerSecond(node);
@@ -301,15 +278,13 @@ public final class CompatGregtechTurbines {
 
     /** Rotors used up per hour by all machines of the node. */
     public static double calculateRotorReplacementRatePerHour(CoreModelNode node) {
-        if (node == null) return 0.0;
         double lifespanHours = calculateRotorLifespanHours(node);
         if (lifespanHours <= 0.0 || Double.isInfinite(lifespanHours)) return 0.0;
         return (1.0 / lifespanHours) * node.getMachineCount();
     }
 
-    /** A connected input of the turbine gets less than it needs. */
+    /** A connected input of the turbine gets less than it needs. The node must be a turbine. */
     public static boolean hasTurbineFlowDeficit(CoreModelNode node, CoreModelGraph graph) {
-        if (node == null || graph == null || !isTurbine(node)) return false;
         return IntStream.range(0, node.inputs.size()).mapToObj(i -> graph.getInputPortStats(node, i))
                 .anyMatch(s -> s != null && s.isConnected() && s.isNominalDeficit());
     }
@@ -336,7 +311,7 @@ public final class CompatGregtechTurbines {
 
         /** Stats for a rotor material or id such as "gtceu:rotor_titanium"; the default when unknown. */
         static RotorStats getRotorStats(String rotorIdentifier) {
-            if (rotorIdentifier == null || rotorIdentifier.isEmpty()) return RotorStats.DEFAULT;
+            if (rotorIdentifier.isEmpty()) return RotorStats.DEFAULT;
             String key = rotorIdentifier.toLowerCase().trim();
             key = key.startsWith("gtceu:rotor_") ? key.substring(12) : key.startsWith("gtceu:") ? key.substring(6) : key;
             RotorStats stats = STATS_CACHE.computeIfAbsent(key, Rotors::computeRotorStats);
@@ -344,13 +319,10 @@ public final class CompatGregtechTurbines {
         }
 
         private static RotorStats getRotorStats(ItemStack stack) {
-            if (stack == null || stack.isEmpty()) return null;
             RotorStats stats = behaviourStats(stack, true);
             if (stats != null) return stats;
             String mat = materialOf(stack);
-            if (mat == null || mat.isEmpty()) return null;
-            stats = getRotorStats(mat);
-            return stats.efficiency() > 0 ? stats : null;
+            return mat == null || mat.isEmpty() ? null : getRotorStats(mat);
         }
 
         private static String materialOf(ItemStack stack) {
@@ -418,11 +390,10 @@ public final class CompatGregtechTurbines {
         }
 
         public static CompatGregtechAddons.Rotor parseTurbineRotor(ItemStack stack, ResourceLocation id) {
-            if (stack == null || stack.isEmpty()) return null;
             String mat = materialOf(stack);
             String cleanMatName = mat != null && mat.contains(":") ? mat.substring(mat.indexOf(':') + 1) : mat;
             RotorStats stats = getRotorStats(stack);
-            if (stats == null || stats.efficiency() <= 0) return null;
+            if (stats == null) return null;
 
             String addonId = cleanMatName != null && !cleanMatName.isEmpty() ? "gtceu:rotor_" + cleanMatName : id.toString();
             int eff = stats.efficiency();
@@ -479,7 +450,7 @@ public final class CompatGregtechTurbines {
             ItemStack stack = rotorStack(rotorItem, mat, matName);
             RotorStats stats = stack.isEmpty() ? null : behaviourStats(stack, true);
             if (stats == null) stats = propertyStats(prop);
-            if (stats == null || stats.efficiency() <= 0) return;
+            if (stats == null) return;
 
             String matDisplay = Reflect.call(mat, "getLocalizedName") instanceof Component c ? c.getString() : formatMatName(clean);
             String desc = Component.translatable("gui.gtcalcboard.addon.turbine_efficiency_desc", String.valueOf(stats.efficiency())).getString();
@@ -529,7 +500,7 @@ public final class CompatGregtechTurbines {
         }
 
         public static Plasma getModel(CoreModelNode node) {
-            ResourceLocation icon = node == null ? null : node.getMachineIcon();
+            ResourceLocation icon = node.getMachineIcon();
             return Stream.of(values()).filter(m -> icon != null && m.matchingIcons.contains(icon)).findFirst().orElse(LPT);
         }
 
@@ -540,7 +511,6 @@ public final class CompatGregtechTurbines {
                 ResourceLocation.tryParse("start_core:plasma_turbine"));
 
         public static boolean isPlasmaTurbine(CoreModelNode node) {
-            if (node == null) return false;
             ResourceLocation catId = node.getRecipeCategoryId();
             if (catId != null && PLASMA_CATEGORIES.contains(catId)) return true;
             return Stream.concat(Stream.of(node.getMachineIcon()), node.getAvailableWorkstations().stream())
@@ -549,14 +519,12 @@ public final class CompatGregtechTurbines {
     }
 
     private static ResourceLocation defaultWorkstation(CoreModelNode node) {
-        if (node.getRecipeCategoryId() == null) return null;
-        var cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId());
-        return cap != null ? cap.defaultWorkstation() : null;
+        return CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId()).defaultWorkstation();
     }
 
     /** Points the machine icon at the multiblock (large turbines) or the tier's single block. */
     public static void syncTurbineMachineIcon(CoreModelNode node) {
-        if (node == null || !node.isTurbine()) return;
+        if (!node.isTurbine()) return;
         boolean hasRotor = hasRotorAddon(node);
         if (node.isMultiblock() || hasRotor) {
             if (hasRotor && !node.isMultiblock()) node.setMultiblock(true);
@@ -574,6 +542,6 @@ public final class CompatGregtechTurbines {
         if (def == null) return;
         String baseName = def.getPath().replace("large_", "").replace("_large", "");
         ResourceLocation synthId = ResourceLocation.tryParse("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_" + baseName);
-        node.setMachineIcon(synthId != null && ForgeRegistries.ITEMS.containsKey(synthId) ? synthId : def);
+        node.setMachineIcon(ForgeRegistries.ITEMS.containsKey(synthId) ? synthId : def);
     }
 }

@@ -111,8 +111,8 @@ public final class CoreModelRoles {
         public BoundaryPin() {}
 
         public BoundaryPin(CoreModelTypes.Ports.BoundaryPin.PinDirection direction, String pinLabel, int targetPortIndex, CoreModelRecipe.Stack boundIngredient) {
-            setDirection(direction);
-            this.pinLabel = pinLabel != null ? pinLabel : "";
+            this.direction = direction;
+            this.pinLabel = pinLabel;
             this.targetPortIndex = targetPortIndex;
             setBoundIngredient(boundIngredient);
         }
@@ -127,13 +127,9 @@ public final class CoreModelRoles {
             }
         }
 
-        public void setDirection(CoreModelTypes.Ports.BoundaryPin.PinDirection direction) {
-            this.direction = Objects.requireNonNullElse(direction, CoreModelTypes.Ports.BoundaryPin.PinDirection.INPUT);
-        }
-
         public void setPinLabel(String pinLabel) {
-            this.pinLabel = pinLabel != null ? pinLabel : "";
-            if (owner != null && !Objects.equals(owner.name, this.pinLabel)) owner.setName(this.pinLabel);
+            this.pinLabel = pinLabel;
+            if (owner != null && !pinLabel.equals(owner.name)) owner.setName(pinLabel);
         }
 
         public void setTargetPortIndex(int targetPortIndex) { this.targetPortIndex = Math.max(0, targetPortIndex); }
@@ -235,18 +231,12 @@ public final class CoreModelRoles {
 
         public void setExportTargets(List<CoreModelTypes.Ports.CrossPageTarget> targets) {
             exportTargets.clear();
-            if (targets != null) targets.forEach(this::addExportTarget);
+            targets.forEach(this::addExportTarget);
         }
 
         public void addExportTarget(CoreModelTypes.Ports.CrossPageTarget target) {
-            if (target == null) return;
             exportTargets.removeIf(t -> t.targetPageId().equals(target.targetPageId()));
             exportTargets.add(target);
-        }
-
-        public void removeExportTarget(String targetPageId) {
-            if (targetPageId == null || targetPageId.isBlank()) return;
-            exportTargets.removeIf(t -> t.targetPageId().equals(targetPageId));
         }
 
         public void setExternalDrainRate(double rate) { externalDrainRate = Math.max(0.0, rate); }
@@ -383,7 +373,6 @@ public final class CoreModelRoles {
         public final List<CoreCatalogAddon> addons = new ArrayList<>();
 
         private transient CoreModelTypes.Overclock.OverclockResult cachedOverclockResult = null;
-        private transient boolean overclockDirty = true;
         public transient CoreMods.Adapter cachedModAdapter = null;
         private transient int cachedTotalParallel = -1;
         private transient double cachedNominalCps = -1.0;
@@ -418,7 +407,6 @@ public final class CoreModelRoles {
 
         @Override
         public void markDirty() {
-            overclockDirty = true;
             cachedOverclockResult = null;
             cachedTotalParallel = -1;
             cachedNominalCps = -1.0;
@@ -450,15 +438,13 @@ public final class CoreModelRoles {
 
         /** The machines the recipe category's capability lists, or none without a category. */
         private List<ResourceLocation> capabilityWorkstations() {
-            if (recipeCategoryId == null) return List.of();
-            List<ResourceLocation> ws = CoreCatalogCapabilities.INSTANCE.getCapability(recipeCategoryId).availableWorkstations();
-            return ws != null ? ws : List.of();
+            return CoreCatalogCapabilities.INSTANCE.getCapability(recipeCategoryId).availableWorkstations();
         }
 
         public List<ResourceLocation> getAvailableWorkstations() {
             if (availableWorkstations.isEmpty()) {
                 for (ResourceLocation ws : capabilityWorkstations()) {
-                    if (ws != null && !availableWorkstations.contains(ws)) availableWorkstations.add(ws);
+                    if (!availableWorkstations.contains(ws)) availableWorkstations.add(ws);
                 }
             }
             return availableWorkstations;
@@ -466,7 +452,7 @@ public final class CoreModelRoles {
 
         public void setAvailableWorkstations(List<ResourceLocation> availableWorkstations) {
             this.availableWorkstations.clear();
-            if (availableWorkstations != null) this.availableWorkstations.addAll(availableWorkstations);
+            this.availableWorkstations.addAll(availableWorkstations);
         }
 
         public void setBaseDurationTicks(double baseDurationTicks) { this.baseDurationTicks = Math.max(0.0, baseDurationTicks); markDirty(); }
@@ -491,8 +477,7 @@ public final class CoreModelRoles {
 
         private void sanitizeTargetTierWorkstation() {
             if (isMultiblock || owner.isLargeTurbine()) return;
-            if (owner.getSteamMode() != null && owner.getSteamMode().isSteam()) return;
-            if (machineIcon != null && CoreCatalogMultiblocks.isMultiblock(machineIcon)) return;
+            if (owner.getSteamMode().isSteam() || CoreCatalogMultiblocks.isMultiblock(machineIcon)) return;
             ResourceLocation ws = owner.getWorkstationForTier(targetTier);
             if (ws != null) setMachineIcon(ws);
         }
@@ -532,8 +517,8 @@ public final class CoreModelRoles {
 
         public void addAddon(CoreCatalogAddon addon) {
             if (owner != null) {
-                CoreModelNodeLogic.Addons.addAddon(owner, addons, addon);
-            } else if (addon != null) {
+                CoreModelNodeLogic.Addons.addAddon(owner, addon);
+            } else {
                 addons.add(addon);
             }
             markDirty();
@@ -566,12 +551,6 @@ public final class CoreModelRoles {
         public int getCombinedParallelMultiplier() { return CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(addons); }
         public boolean hasPowerConstantAddon() { return CoreModelNodeLogic.Addons.hasPowerConstantAddon(addons); }
 
-        public void invalidateModAdapterCache() { cachedModAdapter = null; }
-
-        public boolean hasValidReflector() {
-            return owner == null || CoreModelNodeLogic.Reflector.hasValidReflector(owner.properties, addons);
-        }
-
         @Override
         public boolean isOperational(CoreModelGraph graph) {
             if (owner == null) return true;
@@ -579,7 +558,7 @@ public final class CoreModelRoles {
                 if (!cachedOperational) return false;
                 if (graph == null || cachedOperationalGraph == graph) return true;
             }
-            if (!hasValidReflector()) {
+            if (!CoreModelNodeLogic.Reflector.hasValidReflector(owner.properties, addons)) {
                 cachedOperational = false;
                 cachedOperationalGraph = null;
                 return false;
@@ -605,11 +584,10 @@ public final class CoreModelRoles {
         }
 
         public CoreModelTypes.Overclock.OverclockResult getOverclockResult() {
-            if (overclockDirty || cachedOverclockResult == null) {
+            if (cachedOverclockResult == null) {
                 cachedOverclockResult = owner != null
                         ? CoreModelNodeLogic.Performance.computeOverclockResult(owner)
                         : new CoreModelTypes.Overclock.OverclockResult(baseDurationTicks, baseEUt, 1.0, 0);
-                overclockDirty = false;
             }
             return cachedOverclockResult;
         }
@@ -667,7 +645,6 @@ public final class CoreModelRoles {
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration");
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt");
             recipeTier = readEnum(tag, "recipeTier", CoreModelTypes.Voltage.class, recipeTier);
-            if (recipeTier == null) recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) baseEUt);
             targetTier = tag.contains("targetTier") ? readEnum(tag, "targetTier", CoreModelTypes.Voltage.class, targetTier) : recipeTier;
             if (tag.contains("machineCount")) {
                 double count = tag.getDouble("machineCount");
@@ -729,9 +706,7 @@ public final class CoreModelRoles {
             cp.efficiency = efficiency;
             cp.energyType = energyType;
             cp.isMultiblock = isMultiblock;
-            for (CoreCatalogAddon addon : addons) {
-                if (addon != null) cp.addons.add(addon.copy());
-            }
+            for (CoreCatalogAddon addon : addons) cp.addons.add(addon.copy());
             cp.markDirty();
             return cp;
         }
@@ -766,7 +741,7 @@ public final class CoreModelRoles {
         @Override public int getDefaultCardHeight() { return 0; }
         @Override public boolean isFixedSize() { return false; }
 
-        public void setSubPageId(String subPageId) { this.subPageId = subPageId != null ? subPageId : ""; }
+        public void setSubPageId(String subPageId) { this.subPageId = subPageId; }
 
         public void setContainedMachineCount(int count) { containedMachineCount = Math.max(0, count); }
 
@@ -801,7 +776,7 @@ public final class CoreModelRoles {
             writeStrings(tag, "inputPinNodeIds", inputPinNodeIds);
             writeStrings(tag, "outputPinNodeIds", outputPinNodeIds);
             portOriginManager.serialize(tag);
-            if (subGraph != null && depth < 16 && (visitedGraphs == null || visitedGraphs.add(subGraph))) {
+            if (subGraph != null && depth < 16 && visitedGraphs.add(subGraph)) {
                 tag.put("subGraph", subGraph.serializeNBT(0, 0, 1.0, visitedGraphs, depth + 1));
             }
         }
@@ -852,7 +827,7 @@ public final class CoreModelRoles {
             cp.portOriginManager.copyFrom(portOriginManager);
             if (subGraph != null && depth < 10) {
                 Set<CoreModelGraph> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-                if (visitedGraphs != null) visited.addAll(visitedGraphs);
+                visited.addAll(visitedGraphs);
                 cp.subGraph = subGraph.copy(visited, depth + 1);
             }
             return cp;
@@ -886,11 +861,11 @@ public final class CoreModelRoles {
         );
 
         public CalcSnapshot {
-            operationalWarnings = operationalWarnings != null ? List.copyOf(operationalWarnings) : List.of();
-            inputPortRates = inputPortRates != null ? Map.copyOf(inputPortRates) : Map.of();
-            outputPortRates = outputPortRates != null ? Map.copyOf(outputPortRates) : Map.of();
-            effectiveInputChances = effectiveInputChances != null ? Map.copyOf(effectiveInputChances) : Map.of();
-            effectiveOutputChances = effectiveOutputChances != null ? Map.copyOf(effectiveOutputChances) : Map.of();
+            operationalWarnings = List.copyOf(operationalWarnings);
+            inputPortRates = Map.copyOf(inputPortRates);
+            outputPortRates = Map.copyOf(outputPortRates);
+            effectiveInputChances = Map.copyOf(effectiveInputChances);
+            effectiveOutputChances = Map.copyOf(effectiveOutputChances);
         }
     }
 
