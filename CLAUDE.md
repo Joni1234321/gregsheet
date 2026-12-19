@@ -25,7 +25,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 
 ## Working with the user
 - They play Monifactory on this PC and test changes in the game. Keep answers short and in plain words, and use the button names shown in the game.
-- Never touch the mods folder or push into the running game without telling them. Ask them to save their world before the first live push of a session.
+- Never touch the mods folder or push into the running game without telling them. A push saves their world first by itself (`ClientGuiScreen.beforeHotPush`), so there is no need to ask them to save.
 
 ## Where the code is
 - All Java is in one folder, `src/main/java/com/gtceu/calcboard/`, in one package. Tests are in one folder too. The one exception is `mixin/`: Mixin needs its classes in a package of their own (`gtcalcboard.mixins.json`).

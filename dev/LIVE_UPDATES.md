@@ -20,7 +20,7 @@ The first push of a game session also starts a hidden helper (`dev\install-on-ex
 
 ## How to push
 
-1. Tell the user first. Before the first push of a session, ask them to save their world, because a push could crash the game.
+1. Tell the user first. The push saves their world before it swaps anything, like Save and Quit (`ClientGuiScreen.beforeHotPush`), so they do not need to save it themselves. Its `OK` line says `World saved first.`; if it says the world was not saved, tell them.
 2. Push only from `gtcb` on a clean `dev`, holding the lock (`.git/folder-lock`, see `CLAUDE.md`). The build uses everything in the folder, including someone else's half-finished work. Work folders under `gtcb-work` cannot push: they have no `.tools`.
 3. Run the tests. The command is in `CLAUDE.md`.
 4. Run `powershell -ExecutionPolicy Bypass -File dev\push.ps1`.

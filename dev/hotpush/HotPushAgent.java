@@ -43,6 +43,15 @@ public final class HotPushAgent {
         if (loaded.isEmpty()) return "FAILED: the calculator mod is not loaded in this game.\n";
 
         Class<?> neighbour = loaded.values().iterator().next();
+        String saved;
+        try {
+            saved = (String) Class.forName(OUR_CLASSES + "ClientGuiScreen", true, neighbour.getClassLoader())
+                    .getMethod("beforeHotPush").invoke(null);
+        } catch (NoSuchMethodException e) {
+            saved = " The world was not saved first: the game runs a version from before that was added.";
+        } catch (Throwable e) {
+            saved = " The world was not saved first (" + e + ").";
+        }
         List<ClassDefinition> replacements = new ArrayList<>();
         Map<String, byte[]> added = new LinkedHashMap<>();
         for (Map.Entry<String, byte[]> entry : readClasses(patch).entrySet()) {
@@ -60,7 +69,7 @@ public final class HotPushAgent {
         if (!replacements.isEmpty()) {
             instrumentation.redefineClasses(replacements.toArray(ClassDefinition[]::new));
         }
-        String result = "OK: swapped " + replacements.size() + " classes and added " + added.size() + ".";
+        String result = "OK: swapped " + replacements.size() + " classes and added " + added.size() + "." + saved;
         try {
             Class.forName(OUR_CLASSES + "ClientGuiScreen", true, neighbour.getClassLoader())
                     .getMethod("afterHotPush", boolean.class).invoke(null, textChanged);

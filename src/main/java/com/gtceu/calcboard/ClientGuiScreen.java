@@ -100,6 +100,17 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         mc.setScreen(newScreen);
     }
 
+    /**
+     * Called by dev/hotpush/HotPushAgent before a push, from the agent's thread: saves the world like Save and Quit,
+     * so a push that crashes the game loses nothing. Found by name, so keep it here.
+     */
+    public static String beforeHotPush() throws Exception {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return "";
+        server.submit(() -> server.saveEverything(true, true, true)).get(60, java.util.concurrent.TimeUnit.SECONDS);
+        return " World saved first.";
+    }
+
     /** Called by dev/hotpush/HotPushAgent after a push, from the agent's thread. Found by name, so keep it here. */
     public static void afterHotPush(boolean textChanged) {
         Minecraft mc = Minecraft.getInstance();
