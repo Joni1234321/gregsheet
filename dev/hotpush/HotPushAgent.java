@@ -1,0 +1,118 @@
+import java.io.InputStream;
+import java.lang.instrument.ClassDefinition;
+import java.lang.instrument.Instrumentation;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.ProtectionDomain;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.jar.JarFile;
+import java.util.zip.ZipEntry;
+
+/**
+ * Runs inside the game. Replaces loaded classes all at once, so a push either fully applies or changes nothing.
+ */
+public final class HotPushAgent {
+    private static final String OUR_CLASSES = "com.gtceu.calcboard.";
+
+    public static void agentmain(String args, Instrumentation instrumentation) throws Exception {
+        String[] parts = args.split("\\|");
+        String report;
+        try {
+            report = apply(Path.of(parts[0]), instrumentation);
+        } catch (UnsupportedOperationException e) {
+            report = "RESTART NEEDED: this change adds or removes methods or fields, which this Java cannot swap live ("
+                    + e.getMessage() + "). Nothing was changed.\n";
+        } catch (Throwable e) {
+            report = "FAILED: " + e + "\n";
+        }
+        Files.writeString(Path.of(parts[1]), report);
+    }
+
+    private static String apply(Path patch, Instrumentation instrumentation) throws Exception {
+        Map<String, Class<?>> loaded = new HashMap<>();
+        for (Class<?> type : instrumentation.getAllLoadedClasses()) {
+            if (type.getName().startsWith(OUR_CLASSES)) loaded.put(type.getName(), type);
+        }
+        if (loaded.isEmpty()) return "FAILED: the calculator mod is not loaded in this game.\n";
+
+        Class<?> neighbour = loaded.values().iterator().next();
+        List<ClassDefinition> replacements = new ArrayList<>();
+        Map<String, byte[]> added = new LinkedHashMap<>();
+        for (Map.Entry<String, byte[]> entry : readClasses(patch).entrySet()) {
+            Class<?> type = loaded.containsKey(entry.getKey())
+                    ? loaded.get(entry.getKey())
+                    : loadFromRunningJar(entry.getKey(), neighbour.getClassLoader());
+            if (type != null) {
+                replacements.add(new ClassDefinition(type, entry.getValue()));
+            } else {
+                added.put(entry.getKey(), entry.getValue());
+            }
+        }
+        // New classes go first, because swapped code may use them on the very next frame.
+        defineAdded(added, neighbour, instrumentation);
+        if (!replacements.isEmpty()) {
+            instrumentation.redefineClasses(replacements.toArray(ClassDefinition[]::new));
+        }
+        return "OK: swapped " + replacements.size() + " classes and added " + added.size()
+                + ". Close and reopen the calculator to see it.\n";
+    }
+
+    /**
+     * A class the game has not used yet would be read from the old jar later, so it is loaded now and then swapped.
+     */
+    private static Class<?> loadFromRunningJar(String name, ClassLoader loader) {
+        try {
+            return Class.forName(name, false, loader);
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
+    private static Map<String, byte[]> readClasses(Path patch) throws Exception {
+        Map<String, byte[]> classes = new LinkedHashMap<>();
+        try (JarFile jar = new JarFile(patch.toFile())) {
+            for (ZipEntry entry : (Iterable<ZipEntry>) jar.stream().map(ZipEntry.class::cast)::iterator) {
+                try (InputStream in = jar.getInputStream(entry)) {
+                    String name = entry.getName().substring(0, entry.getName().length() - ".class".length()).replace('/', '.');
+                    classes.put(name, in.readAllBytes());
+                }
+            }
+        }
+        return classes;
+    }
+
+    /**
+     * A new class can need a parent that is also new, so passes repeat until nothing more can be defined.
+     */
+    private static void defineAdded(Map<String, byte[]> added, Class<?> neighbour, Instrumentation instrumentation) throws Exception {
+        if (added.isEmpty()) return;
+        instrumentation.redefineModule(Object.class.getModule(), Set.of(), Map.of(),
+                Map.of("java.lang", Set.of(HotPushAgent.class.getModule())), Set.of(), Map.of());
+        Method define = ClassLoader.class.getDeclaredMethod("defineClass", String.class, byte[].class, int.class, int.class, ProtectionDomain.class);
+        define.setAccessible(true);
+
+        Map<String, byte[]> remaining = new LinkedHashMap<>(added);
+        Throwable lastProblem = null;
+        int before = -1;
+        while (!remaining.isEmpty() && remaining.size() != before) {
+            before = remaining.size();
+            for (String name : List.copyOf(remaining.keySet())) {
+                byte[] code = remaining.get(name);
+                try {
+                    define.invoke(neighbour.getClassLoader(), name, code, 0, code.length, neighbour.getProtectionDomain());
+                    remaining.remove(name);
+                } catch (InvocationTargetException e) {
+                    lastProblem = e.getCause();
+                }
+            }
+        }
+        if (!remaining.isEmpty()) throw new IllegalStateException("could not add " + remaining.keySet(), lastProblem);
+    }
+}

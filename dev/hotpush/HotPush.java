@@ -1,0 +1,90 @@
+import com.sun.tools.attach.VirtualMachine;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.jar.JarFile;
+import java.util.jar.JarOutputStream;
+import java.util.zip.ZipEntry;
+
+/**
+ * Sends the classes that changed between two jars into a running game.
+ * Usage: HotPush [pid] [agent jar] [jar the game is running] [new jar]
+ */
+public final class HotPush {
+    private static final String OUR_CLASSES = "com/gtceu/calcboard/";
+
+    public static void main(String[] args) throws Exception {
+        String pid = args[0];
+        Path agentJar = Path.of(args[1]).toAbsolutePath();
+        Path runningJar = Path.of(args[2]);
+        Path newJar = Path.of(args[3]);
+
+        Map<String, byte[]> before = readEntries(runningJar);
+        Map<String, byte[]> after = readEntries(newJar);
+        Map<String, byte[]> changed = new LinkedHashMap<>();
+        boolean assetsChanged = false;
+        for (Map.Entry<String, byte[]> entry : after.entrySet()) {
+            if (Arrays.equals(entry.getValue(), before.get(entry.getKey()))) continue;
+            if (entry.getKey().startsWith(OUR_CLASSES) && entry.getKey().endsWith(".class")) {
+                changed.put(entry.getKey(), entry.getValue());
+            } else if (entry.getKey().startsWith("assets/")) {
+                assetsChanged = true;
+            }
+        }
+        if (assetsChanged) {
+            System.out.println("NOTE: button text or images changed too. Those only show up after a restart.");
+        }
+        if (changed.isEmpty()) {
+            System.out.println("No code changes to push.");
+            return;
+        }
+
+        Path patch = Files.createTempFile("hotpush", ".jar");
+        Path report = Files.createTempFile("hotpush", ".txt");
+        try {
+            writeJar(patch, changed);
+            VirtualMachine game = VirtualMachine.attach(pid);
+            try {
+                game.loadAgent(agentJar.toString(), patch + "|" + report);
+            } finally {
+                game.detach();
+            }
+            String result = Files.readString(report);
+            System.out.print(result);
+            if (!result.startsWith("OK")) System.exit(2);
+            Files.copy(newJar, runningJar, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(report);
+            patch.toFile().deleteOnExit();
+        }
+    }
+
+    private static Map<String, byte[]> readEntries(Path jar) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        try (JarFile file = new JarFile(jar.toFile())) {
+            for (ZipEntry entry : (Iterable<ZipEntry>) file.stream().map(ZipEntry.class::cast)::iterator) {
+                if (entry.isDirectory()) continue;
+                try (InputStream in = file.getInputStream(entry)) {
+                    entries.put(entry.getName(), in.readAllBytes());
+                }
+            }
+        }
+        return entries;
+    }
+
+    private static void writeJar(Path target, Map<String, byte[]> entries) throws IOException {
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(target))) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                out.putNextEntry(new ZipEntry(entry.getKey()));
+                out.write(entry.getValue());
+                out.closeEntry();
+            }
+        }
+    }
+}

@@ -1,0 +1,2 @@
+Agent-Class: HotPushAgent
+Can-Redefine-Classes: true
