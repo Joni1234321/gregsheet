@@ -12,6 +12,7 @@ For any AI or person working on this mod. `dev\push.ps1` builds the mod and swap
 | Button text and hover text (lang files) | Works through a resource pack, see below. Loaded by itself. | Works |
 | Web dashboard pages (`assets/gtcalcboard/web`) | Works through the same resource pack. The user refreshes the browser. | Works |
 | Images | Needs a restart (the mod has none yet) | Works |
+| Mixins (`mixin/`, `gtcalcboard.mixins.json`) | Needs an install and a restart: Mixin applies them only at startup | Works |
 
 After a push the calculator reopens by itself if it was open (`ClientGuiScreen.afterHotPush`, called by the agent).
 

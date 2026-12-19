@@ -28,10 +28,10 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - Never touch the mods folder or push into the running game without telling them. Ask them to save their world before the first live push of a session.
 
 ## Where the code is
-- All Java is in one folder, `src/main/java/com/gtceu/calcboard/`, in one package. Tests are in one folder too.
+- All Java is in one folder, `src/main/java/com/gtceu/calcboard/`, in one package. Tests are in one folder too. The one exception is `mixin/`: Mixin needs its classes in a package of their own (`gtcalcboard.mixins.json`).
 - The start of a file name says its area: `Core` (graph, rate math, undo, saving, catalogs; no screen code and no optional mod), `Client` (screen, drawing, pop-ups, search, tutorial, web board), `Compat` (one mod each, AE2 included; `...Gui` files are its screen parts), `Viewer` (the recipe viewers EMI and JEI), `CalcBoard` (mod start, events).
 - Small classes sit inside a bigger file as nested classes: `CoreHistoryCommands.AddNodes` is in `CoreHistoryCommands.java`. Keep new code this way: add to the matching file, and start a new file only for a big new part.
-- Keep these as their own top-level files, because they are found by name at run time: `Compat`, `ViewerEmiBridge`, `ViewerJeiBridge`, `ViewerEmiAdapter`, `ViewerJeiAdapter`, `ClientGuiScreen`, `ViewerEmiMenu`, and the `@Mod`, EMI and JEI entry classes.
+- Keep these as their own top-level files, because they are found by name at run time: `Compat`, `ViewerEmiBridge`, `ViewerJeiBridge`, `ViewerEmiAdapter`, `ViewerJeiAdapter`, `ClientGuiScreen`, `ViewerEmiMenu`, the mixin classes, and the `@Mod`, EMI and JEI entry classes.
 - Code that uses an optional mod (EMI, JEI, AE2, Create, Thermal...) stays in that mod's files, never mixed into `Api` or `Client` files.
 - `dev/RENAMES.md` lists every old class name and where it went, for notes and author updates that use the old names.
 
@@ -74,4 +74,5 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - Recipe search uses the board colours (`ClientGui.Theme`), and so does its preview card. A result row shows every input (fluids and circuits too), and under the name its time and power (`ClientSearchDialog.rowInfo`); the recipe type shows there only on the All tab. The title reads "Uses X" or "Makes X".
 - On the board: a wire shows its priority badge only where one output feeds several wires; a card name that does not fit loses its "(recipe)" part; a voided output has a purple "Voided" tag; picking a rate tab that makes most numbers tiny shows a hint with a better one (`ClientGuiToolbar.hintIfTiny`).
 - Recipe search has machine tabs under the search box (All, then one per recipe type with its count; `ClientSearch.Query.Results`). The Prefix Guide side panel is gone: the **?** tooltip lists the prefixes. GregTech info pages (`*_diagram`, `multiblock_info`) count as unsupported, so they are hidden by default, and vanilla crafting and furnace recipes sort after machine recipes.
+- The world is not drawn while the board is open, since the board covers it (`mixin.MixinGameRenderer`). Changing mixins needs a game restart, not a live push. The Render Profiler (debug setting) shows **Rest of Game** and **Slowest Frame (1 s)**, so drops from the world or the modpack show up next to the board's own time.
 - Removed: team sharing, the update checker, and Greate and TerraFirmaGreg support. `dev/SIMPLIFY.md` lists what is left to clean up and what must stay.

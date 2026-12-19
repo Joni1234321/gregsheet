@@ -3,6 +3,7 @@ plugins {
     id 'idea'
     id 'maven-publish'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
 }
 
 version = "${minecraft_version}-${mod_version}"
@@ -62,6 +63,12 @@ minecraft {
     }
 }
 
+// Mixins: only to skip drawing the world behind the board.
+mixin {
+    add sourceSets.main, 'gtcalcboard.refmap.json'
+    config 'gtcalcboard.mixins.json'
+}
+
 def localProperties = new Properties()
 def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
@@ -117,6 +124,7 @@ repositories {
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
     // Recipe Viewer Selection: 'emi' (Default), 'jei' (Pure GTCEuM + Official JEI + JEI++), or 'jeiu' / 'jei_unofficial' (JEI Unofficial)
     def envViewer = System.getenv('recipe_viewer') ?: System.getenv('RECIPE_VIEWER')
@@ -254,7 +262,8 @@ tasks.named('jar', Jar).configure {
             "Implementation-Title"    : project.name,
             "Implementation-Version"  : project.jar.archiveVersion,
             "Implementation-Vendor"   : mod_authors,
-            "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+            "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+            "MixinConfigs"            : "gtcalcboard.mixins.json"
         ])
     }
     finalizedBy 'reobfJar'

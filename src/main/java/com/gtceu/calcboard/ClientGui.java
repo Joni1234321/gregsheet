@@ -458,6 +458,10 @@ public final class ClientGui {
         private long currentSectionStartNano = 0;
         private String currentSectionName = null;
         private double totalFrameTimeMs = 0.0;
+        private double lastBoardMs = 0.0;
+        private double restOfGameMs = 0.0;
+        private double slowestMs = 0.0;
+        private double slowestThisSecondMs = 0.0;
         private int fps = 60;
         private int frameCounter = 0;
         private long lastFpsUpdateNano = 0;
@@ -467,15 +471,26 @@ public final class ClientGui {
         }
 
         public void startFrame() {
-            frameStartNano = System.nanoTime();
-            currentSectionStartNano = frameStartNano;
+            long now = System.nanoTime();
+            if (frameStartNano != 0) {
+                // Whole game frame since the last board frame; what the board did not use went to the world and the rest of the game.
+                double gameFrameMs = (now - frameStartNano) / 1_000_000.0;
+                if (gameFrameMs < 1000.0) {
+                    restOfGameMs = restOfGameMs * 0.85 + Math.max(0.0, gameFrameMs - lastBoardMs) * 0.15;
+                    slowestThisSecondMs = Math.max(slowestThisSecondMs, gameFrameMs);
+                }
+            }
+            frameStartNano = now;
+            currentSectionStartNano = now;
             currentSectionName = null;
 
             frameCounter++;
-            if (frameStartNano - lastFpsUpdateNano >= 1_000_000_000L) {
+            if (now - lastFpsUpdateNano >= 1_000_000_000L) {
                 fps = frameCounter;
                 frameCounter = 0;
-                lastFpsUpdateNano = frameStartNano;
+                lastFpsUpdateNano = now;
+                slowestMs = slowestThisSecondMs;
+                slowestThisSecondMs = 0.0;
             }
         }
 
@@ -501,6 +516,7 @@ public final class ClientGui {
             endSection();
             long now = System.nanoTime();
             double frameMs = (now - frameStartNano) / 1_000_000.0;
+            lastBoardMs = frameMs;
             totalFrameTimeMs = totalFrameTimeMs == 0.0 ? frameMs : (totalFrameTimeMs * 0.85 + frameMs * 0.15);
         }
 
@@ -514,7 +530,7 @@ public final class ClientGui {
             int panelW = 160;
             int rowH = 11;
             int headerH = 16;
-            int panelH = headerH + (timers.size() + 1) * rowH + 6;
+            int panelH = headerH + (timers.size() + 3) * rowH + 6;
 
             int x = screenWidth - panelW - 8;
             int y = screenHeight - bottomOffset - panelH - 4;
@@ -529,15 +545,18 @@ public final class ClientGui {
 
             int curY = y + headerH + 2;
             for (Map.Entry<String, SubsystemTimer> entry : timers.entrySet()) {
-                renderMetricRow(graphics, font, x, curY, panelW, entry.getKey(), entry.getValue().emaDurationMs);
+                renderMetricRow(graphics, font, x, curY, panelW, entry.getKey(), entry.getValue().emaDurationMs, 1.0, 4.0);
                 curY += rowH;
             }
             graphics.fill(x + 4, curY + 1, x + panelW - 4, curY + 2, 0xFF334155);
-            renderMetricRow(graphics, font, x, curY + 3, panelW, Component.translatable("gui.gtcalcboard.debug.total_frame").getString(), totalFrameTimeMs);
+            renderMetricRow(graphics, font, x, curY + 3, panelW, Component.translatable("gui.gtcalcboard.debug.total_frame").getString(), totalFrameTimeMs, 8.0, 16.0);
+            renderMetricRow(graphics, font, x, curY + 3 + rowH, panelW, Component.translatable("gui.gtcalcboard.debug.rest_of_game").getString(), restOfGameMs, 8.0, 16.0);
+            renderMetricRow(graphics, font, x, curY + 3 + 2 * rowH, panelW, Component.translatable("gui.gtcalcboard.debug.slowest_frame").getString(), slowestMs, 8.0, 16.0);
         }
 
-        private void renderMetricRow(GuiGraphics graphics, Font font, int x, int y, int w, String label, double ms) {
-            int color = (ms < 1.0) ? 0xFF4ADE80 : ((ms < 4.0) ? 0xFFFACC15 : 0xFFF87171);
+        /** Green below {@code greenMs}, yellow below {@code yellowMs}, red above. Whole frames are judged against 60 FPS (16 ms). */
+        private void renderMetricRow(GuiGraphics graphics, Font font, int x, int y, int w, String label, double ms, double greenMs, double yellowMs) {
+            int color = (ms < greenMs) ? 0xFF4ADE80 : ((ms < yellowMs) ? 0xFFFACC15 : 0xFFF87171);
             String valStr = String.format(Locale.ROOT, "%.2f ms", ms);
             graphics.drawString(font, label, x + 6, y, 0xFFCBD5E1, false);
             graphics.drawString(font, valStr, x + w - font.width(valStr) - 6, y, color, false);
