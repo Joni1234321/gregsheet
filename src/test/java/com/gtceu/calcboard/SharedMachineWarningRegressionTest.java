@@ -1,0 +1,118 @@
+package com.gtceu.calcboard;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import java.util.List;
+
+@ExtendWith(TestMinecraftBootstrap.class)
+public class SharedMachineWarningRegressionTest {
+
+    @Test
+    @DisplayName("Shared Machine Pool with electric multiblock lacking energy hatch must report operational warnings and missing badge")
+    void testSharedMachinePoolMissingEnergyHatchWarning() {
+        ResourceLocation maceratorId = ResourceLocation.tryParse("gtceu:large_macerator");
+
+        ApiModelNode n1 = ApiModelNode.create("Large Macerator (Cobblestone)", 100.0, 30.0, ApiModelTypes.Voltage.LV);
+        n1.setMultiblock(true);
+        n1.setMachineIcon(maceratorId);
+
+        ApiModelNode n2 = ApiModelNode.create("Large Macerator (Iron Ore)", 100.0, 30.0, ApiModelTypes.Voltage.LV);
+        n2.setMultiblock(true);
+        n2.setMachineIcon(maceratorId);
+
+        ApiModelGraph graph = new ApiModelGraph();
+        graph.addNode(n1);
+        graph.addNode(n2);
+
+        ApiModelBox frame = ApiModelBox.createFromNodes("Shared Large Macerator Pool", List.of(n1, n2), ApiModelBox.COLOR_CYAN);
+        frame.setSharedMachineFrame(true);
+        graph.addFrame(frame);
+
+        // Sub-nodes require energy hatch and lack one
+        Assertions.assertTrue(CompatGregtechAddons.Compatibility.requiresEnergyHatch(n1));
+        Assertions.assertFalse(CompatGregtechAddons.Compatibility.hasEnergyHatch(n1));
+        Assertions.assertFalse(n1.isOperational(graph));
+        Assertions.assertFalse(n2.isOperational(graph));
+
+        // Shared frame must detect operational warning
+        Assertions.assertTrue(frame.hasOperationalWarnings(graph), "Shared frame must report operational warning when energy hatch is missing");
+
+        List<Component> warnings = frame.getOperationalWarnings(graph);
+        Assertions.assertFalse(warnings.isEmpty(), "Operational warnings must not be empty");
+        boolean hasMissingHatchWarning = warnings.stream().anyMatch(w ->
+                w.getContents() instanceof TranslatableContents tc
+                        && "gui.gtcalcboard.node_warning.energy_hatch_missing".equals(tc.getKey()));
+        Assertions.assertTrue(hasMissingHatchWarning, "Must contain energy hatch missing warning");
+
+        // Shared frame badges must contain energy hatch missing badge
+        List<ApiModelProps.Badge> badges = frame.getSharedBadges(graph);
+        Assertions.assertFalse(badges.isEmpty(), "Shared badges must contain missing energy hatch badge");
+        boolean hasMissingHatchBadge = badges.stream().anyMatch(ApiModelProps.Badge::isWarning);
+        Assertions.assertTrue(hasMissingHatchBadge, "Badge must be marked as warning");
+
+        // Now install LV Energy Hatch and sync
+        CompatGregtechAddons.EnergyHatch lvHatch = new CompatGregtechAddons.EnergyHatch(
+                "gtceu:lv_energy_hatch", "LV Energy Hatch", "",
+                ResourceLocation.tryParse("gtceu:lv_energy_hatch"), ApiModelTypes.Voltage.LV, 1, false, false, false);
+        n1.addAddon(lvHatch);
+        frame.syncHardwareConfig(n1, graph);
+
+        Assertions.assertTrue(CompatGregtechAddons.Compatibility.hasEnergyHatch(n1));
+        Assertions.assertTrue(CompatGregtechAddons.Compatibility.hasEnergyHatch(n2));
+        Assertions.assertTrue(n1.isOperational(graph));
+        Assertions.assertTrue(n2.isOperational(graph));
+
+        // Warnings must be resolved
+        Assertions.assertFalse(frame.hasOperationalWarnings(graph), "Warnings must be cleared after installing energy hatch");
+        Assertions.assertTrue(frame.getOperationalWarnings(graph).isEmpty());
+        Assertions.assertTrue(frame.getSharedBadges(graph).stream().noneMatch(ApiModelProps.Badge::isWarning));
+    }
+
+    @Test
+    @DisplayName("Shared Machine Pool with under-tiered energy hatch must report tier deficit warning")
+    void testSharedMachinePoolEnergyHatchTierDeficitWarning() {
+        ResourceLocation maceratorId = ResourceLocation.tryParse("gtceu:large_macerator");
+
+        // Recipe requiring MV tier
+        ApiModelNode n1 = ApiModelNode.create("Large Macerator (MV Recipe)", 100.0, 120.0, ApiModelTypes.Voltage.MV);
+        n1.setMultiblock(true);
+        n1.setMachineIcon(maceratorId);
+
+        // Equip LV energy hatch (tier deficit: required MV, provided LV)
+        CompatGregtechAddons.EnergyHatch lvHatch = new CompatGregtechAddons.EnergyHatch(
+                "gtceu:lv_energy_hatch", "LV Energy Hatch", "",
+                ResourceLocation.tryParse("gtceu:lv_energy_hatch"), ApiModelTypes.Voltage.LV, 1, false, false, false);
+        n1.addAddon(lvHatch);
+
+        ApiModelGraph graph = new ApiModelGraph();
+        graph.addNode(n1);
+
+        ApiModelBox frame = ApiModelBox.createFromNodes("Shared MV Macerator Pool", List.of(n1), ApiModelBox.COLOR_CYAN);
+        frame.setSharedMachineFrame(true);
+        graph.addFrame(frame);
+
+        Assertions.assertTrue(frame.hasOperationalWarnings(graph), "Must report operational warning when energy hatch tier is insufficient");
+        List<Component> warnings = frame.getOperationalWarnings(graph);
+        Assertions.assertFalse(warnings.isEmpty());
+        boolean hasTierDeficitWarning = warnings.stream().anyMatch(w ->
+                w.getContents() instanceof TranslatableContents tc
+                        && "gui.gtcalcboard.node_warning.energy_hatch_tier_deficit".equals(tc.getKey()));
+        Assertions.assertTrue(hasTierDeficitWarning, "Must report energy hatch tier deficit warning");
+
+        // Upgrade to MV Energy Hatch
+        n1.getAddons().clear();
+        CompatGregtechAddons.EnergyHatch mvHatch = new CompatGregtechAddons.EnergyHatch(
+                "gtceu:mv_energy_hatch", "MV Energy Hatch", "",
+                ResourceLocation.tryParse("gtceu:mv_energy_hatch"), ApiModelTypes.Voltage.MV, 1, false, false, false);
+        n1.addAddon(mvHatch);
+        frame.syncHardwareConfig(n1, graph);
+
+        Assertions.assertFalse(frame.hasOperationalWarnings(graph), "Warning must be cleared after upgrading hatch to MV");
+    }
+}

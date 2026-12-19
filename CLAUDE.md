@@ -22,6 +22,14 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - They play Monifactory on this PC and test changes in the game. Keep answers short and in plain words, and use the button names shown in the game.
 - Never touch the mods folder or push into the running game without telling them. Ask them to save their world before the first live push of a session.
 
+## Where the code is
+- All Java is in one folder, `src/main/java/com/gtceu/calcboard/`, in one package. Tests are in one folder too.
+- The start of a file name says its area: `Api` (graph, rate math, undo, saving, catalogs), `Client` (screen, drawing, pop-ups, search, tutorial, web board), `Compat` (one mod each; `...Gui` files are its screen parts), `Integration` (EMI, JEI, AE2), `CalcBoard` (mod start, events).
+- Small classes sit inside a bigger file as nested classes: `ApiHistoryCommands.MoveNodes` is in `ApiHistoryCommands.java`. Keep new code this way: add to the matching file, and start a new file only for a big new part.
+- Keep these as their own top-level files, because they are found by name at run time: `Compat`, `IntegrationEmiBridge`, `IntegrationJeiBridge`, `IntegrationEmiAdapter`, `IntegrationJeiAdapter`, `ClientGuiScreen`, `IntegrationEmiMenu`, and the `@Mod`, EMI and JEI entry classes.
+- Code that uses an optional mod (EMI, JEI, AE2, Create, Thermal...) stays in that mod's files, never mixed into `Api` or `Client` files.
+- `dev/RENAMES.md` lists every old class name and where it went, for notes and author updates that use the old names.
+
 ## Commands (PowerShell, from this folder)
 - Install (game closed): `powershell -ExecutionPolicy Bypass -File dev\install.ps1`
 - Back to the author's mod: the same command with `-Original`
@@ -39,14 +47,14 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - The original mod and a backup of the user's boards are in `gtcalcboard-original` inside the Monifactory folder.
 
 ## What we changed
-- Undoing a shared machine frame restores machine positions (`FrameLayoutSnapshot`, `RestoreLayoutOnUndoCommand`). The panel restacks machines while drawing, so the old layout has to be captured first.
-- Inputs and outputs can be added to a module after grouping (`ModuleBoundaryPins`). Parent wires follow their pin when ports move.
+- Undoing a shared machine frame restores machine positions (`ApiHistoryCommands.LayoutSnapshot`, `ApiHistoryCommands.RestoreLayoutOnUndo`). The panel restacks machines while drawing, so the old layout has to be captured first.
+- Inputs and outputs can be added to a module after grouping (`ApiSolverModules.BoundaryPins`). Parent wires follow their pin when ports move.
 - Right-clicking a slot opens a menu instead of hiding the slot.
-- **Swap Ore...** in that menu moves a whole ore line to another ore (`OreLineSwapper`). Ores are recognised by item name (`OreItems`), because GregTech is not on the compile path.
+- **Swap Ore...** in that menu moves a whole ore line to another ore (`ApiSolverOres`). Ores are recognised by item name (`ApiSolverOres.Items`), because GregTech is not on the compile path.
 - Plainer English button names, and no Copy button on the selection bar. Words used on screen: Balance (auto ratio), Box (frame), Slot (port), Details (inspector), All-Page Totals (global balance), parts list (BOM).
 - Alt+R and the Balance menu items follow the Default Ratio Mode setting (`performDefaultAutoRatio`). The no-argument `performAutoRatio` reads held keys, so Alt would force the exact mode.
 - Clicking a machine only selects it. The Details panel opens from the right-click menu, follows the selection while open, and still opens on click with Slim Cards.
 - Small card buttons show only while the card is hovered.
 - Settings, hotkeys, author links and the page list each have one button. Max Flow, Web Dashboard, AE2 Link and the author's links were kept: the user has not decided yet whether to hide them.
-- The Web Dashboard can edit: move, wire, unwire, delete, machine count, undo and redo (`client/web/BoardEdits`, `web/js/edit.js`). Only this PC can reach it, and edits need a key from `/api/session`. `dev/WEB_EDITOR_PLAN.md` has what is next. Try web page changes with `node dev/web-preview.mjs --sample`, which reloads on save.
+- The Web Dashboard can edit: move, wire, unwire, delete, machine count, undo and redo (`ClientWeb.Edits`, `web/js/edit.js`). Only this PC can reach it, and edits need a key from `/api/session`. `dev/WEB_EDITOR_PLAN.md` has what is next. Try web page changes with `node dev/web-preview.mjs --sample`, which reloads on save.
 - Removed: team sharing, the update checker, and Greate and TerraFirmaGreg support. `dev/SIMPLIFY.md` lists what is left to clean up and what must stay.

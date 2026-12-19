@@ -10,8 +10,9 @@ We are going our own way from the author's version, so later author updates are 
 |---|---|
 | Update checker, Greate, TerraFirmaGreg | `client/update`, `compat/greate`, `compat/tfg`, `compat/extension` |
 | Team sharing | `client/team`, `server`, `network`, `api/team`, the team dialogs, and the team half of every screen |
-| Step 4: long functions | The parts list builder (`GTCEuBOMHelper.resolveMachineParts`), the EMI recipe converter and the badge setup (`GTBadgeProvider.registerAll`) are now short named steps. `EmiRecipeConverterSnapshotTest` records the converter's output |
+| Step 4: long functions | The parts list builder (`CompatGregtechParts.resolveMachineParts`), the EMI recipe converter and the badge setup (`CompatGregtech.Badges.registerAll`) are now short named steps. `EmiRecipeConverterSnapshotTest` records the converter's output |
 | Step 3 leftovers | 165 functions and values nothing used, 121 unused button texts in each language, and 15 helper functions that were copied word for word between files |
+| One folder | About 100 folders and 564 files became one folder of 136 files (`dev/RENAMES.md` has the old names). Also removed: the copy of every undo command inside `BoardCommand`, the `MachineAddon.Category` copy of `AddonCategory`, and the two old `compat/IModAdapter` and `compat/ModAdapterRegistry` aliases |
 
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
@@ -38,24 +39,24 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 A browser board (`dev/WEB_EDITOR_PLAN.md`) may replace these screens, so leave them alone until it is decided:
 - a shared `DialogFrame` helper for the pop-up frames (it was built once and taken back out)
 - step 4 items 3, 4, 5 and 7 below
-- `client/web` and `assets/gtcalcboard/web` belong to the browser board work
+- the `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work
 
 ### Step 3: what is left
-- Bigger copy-paste that is not word for word: `SysteamsModAdapter`/`ThermalModAdapter` water and steam rates, `BoundaryPinNodeRole`/`JunctionNodeRole`, `CrossPageSourceSearchDialog`/`QuickPageSwitcherDialog`, `JeiRecipeViewerAdapter`/`VanillaRecipeViewerAdapter`.
+- Bigger copy-paste that is not word for word: `CompatSteam`/`CompatThermal` water and steam rates, `ApiModelRoles.BoundaryPin`/`ApiModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `IntegrationJeiAdapter`/`Integration.Vanilla`.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
 ### Step 4: what is left
 Items 1, 2 and 6 are done. The rest are on hold (see above), because the browser board may replace those screens:
-- `MultiblockBOMDialog.mouseClicked` (about 230 lines) and `render`
-- `BoardHotkeyHandler.handleKeyPressed` (about 230)
-- `MachineSelectorDialog.render` (about 225)
-- `MachineConfigDialog.render` (about 215) and `mouseClickedInternal`
+- `ClientDialogParts.mouseClicked` (about 230 lines) and `render`
+- `ClientGuiHotkeys.handleKeyPressed` (about 230)
+- `ClientDialogMachinePicker.render` (about 225)
+- `ClientDialogMachine.render` (about 215) and `mouseClickedInternal`
 
 ## Traps
 
-- **Keep JEI support.** It looks unused because EMI handles recipes, but Too Many Recipe Viewers switches it on in Monifactory, and `CategoryCapabilityMatrix` uses it to learn which machines run which recipes.
-- **Keep the booster controls** (`IBoosterProvider`). They look like TerraFirmaGreg leftovers, but Star Technology turbines use them.
+- **Keep JEI support.** It looks unused because EMI handles recipes, but Too Many Recipe Viewers switches it on in Monifactory, and `ApiCatalogCapabilities` uses it to learn which machines run which recipes.
+- **Keep the booster controls** (`ApiMods.Boosters`). They look like TerraFirmaGreg leftovers, but Star Technology turbines use them.
 - `GraphSerializationTest.testSerializationCompactPayloadAndFidelity` fails now and then: machine IDs are random, so the saved size wobbles around its 1,200 limit.
 - Do not run the tests in parallel groups. Some share leftover state and fail at random. One normal run takes about 20 seconds.
-- Leave `api/solver`, the rate calculations, alone.
+- Leave the `ApiSolver*` files, the rate calculations, alone.
 - The author's docs in `docs/` and the changelogs still describe the removed features.

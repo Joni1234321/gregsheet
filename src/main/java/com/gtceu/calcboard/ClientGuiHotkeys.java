@@ -1,0 +1,491 @@
+package com.gtceu.calcboard;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * Handles keyboard input routing, dialog escapes, global shortcuts (Undo/Redo, Cut/Copy/Paste/Duplicate/Group),
+ * and EMI recipe lookups for ClientGuiScreen.
+ */
+public final class ClientGuiHotkeys {
+
+    private ClientGuiHotkeys() {}
+
+    public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, double lastMouseX, double lastMouseY) {
+        if (screen == null) return false;
+        if (Integration.isAnySearchFocused()) return false;
+
+        // Priority ESC handlers (Active wire drag, QuickPageSwitcher, TemplateClone, Drawer, Welcome dialog, active tutorial, modals)
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (screen.getCanvasHandler() != null && screen.getCanvasHandler().getContextMenuManager().isOpen()) {
+                screen.getCanvasHandler().getContextMenuManager().close();
+                return true;
+            }
+            if (screen.getToolbarWidget() != null && screen.getToolbarWidget().isOverflowMenuOpen()) {
+                screen.getToolbarWidget().closeDropdown();
+                return true;
+            }
+            if (screen.getCanvasHandler() != null && screen.getCanvasHandler().isDraggingWire()) {
+                screen.getCanvasHandler().cancelWireDrag();
+                return true;
+            }
+            if (screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen()) {
+                screen.getPageBrowserDrawer().setOpen(false);
+                return true;
+            }
+            if (screen.getWelcomeDialog().isVisible()) {
+                screen.getWelcomeDialog().hide();
+                return true;
+            }
+            if (screen.getDialogManager() != null && screen.getDialogManager().handleKeyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+            if (ApiStorage.getInstance().getActivePage() != null && ApiStorage.getInstance().getActivePage().isModuleSubPage()) {
+                screen.returnToParentPage();
+                return true;
+            }
+            if (ClientTutorial.getInstance().isActive()) {
+                ClientTutorial.getInstance().stopTutorial();
+                return true;
+            }
+        }
+
+        if (screen.getDialogManager() != null && screen.getDialogManager().handleKeyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+
+        if (screen.getFavoritesDockWidget() != null && screen.getFavoritesDockWidget().keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+
+        for (ClientGuiNode w : screen.getNodeWidgets()) {
+            if (w.isAnyEditorActive()) {
+                w.keyPressed(keyCode, scanCode, modifiers);
+                return true;
+            }
+        }
+
+        InputConstants.Key inputKey = InputConstants.getKey(keyCode, scanCode);
+        if (CalcBoard.Keys.OPEN_BOARD.isActiveAndMatches(inputKey)) {
+            if (screen.getActiveFocusedWidget() == null) {
+                screen.onClose();
+                return true;
+            }
+        }
+
+        boolean isControl = isControlDown(modifiers);
+        boolean isAlt = isAltDown(modifiers);
+        boolean isShift = isShiftDown(modifiers);
+
+        if (isControl && handleControlHotkeys(screen, keyCode, modifiers, lastMouseX, lastMouseY)) {
+            return true;
+        }
+
+        if (isAlt && handleAltHotkeys(screen, keyCode, isShift, isControl)) {
+            return true;
+        }
+
+        if (keyCode == GLFW.GLFW_KEY_C && isShift && !isControl && !isAlt) {
+            closePopups(screen);
+            if (screen.getEffectiveSelectedNodeIds().size() >= 2) {
+                screen.performAutoConnectForSelection();
+            } else if (screen.getToolbarWidget() != null) {
+                screen.getToolbarWidget().performAutoConnect();
+            }
+            return true;
+        }
+
+        if (keyCode == GLFW.GLFW_KEY_G && !isControl && !isAlt && !isShift) {
+            boolean snap = !ApiStorage.getInstance().isGridSnapEnabled();
+            ApiStorage.getInstance().setGridSnapEnabled(snap);
+            ApiStorage.getInstance().saveForCurrentContext();
+            ClientGuiWidgets.Notice.show(net.minecraft.network.chat.Component.literal(snap ? "§a▦ " : "§7▦ ")
+                    .append(net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.toolbar.grid_snap"))
+                    .append(": " + (snap ? "ON" : "OFF")));
+            playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0F);
+            return true;
+        }
+
+        if (keyCode == GLFW.GLFW_KEY_TAB && modifiers == 0) {
+            if (screen.getPageBrowserDrawer() != null) {
+                screen.getPageBrowserDrawer().toggle();
+                return true;
+            }
+        }
+
+        // 4.5 Insert Junction at Cursor: J
+        if (keyCode == GLFW.GLFW_KEY_J && !isControl && !isAlt && !isShift) {
+            screen.addRerouteNodeAt(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
+            return true;
+        }
+
+        if (keyCode == GLFW.GLFW_KEY_N && !isControl && !isAlt && !isShift) {
+            screen.createNoteAt(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
+            return true;
+        }
+
+        // 5. Delete / Backspace: Delete selected nodes
+        if (keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+            if (!screen.getSelectionModel().isEmpty()) {
+                screen.deleteSelection();
+                return true;
+            }
+        }
+
+        // 6. Recipe lookup under cursor [R] / [U] (EMI, JEI, etc.)
+        if (!isControl && !isAlt && (keyCode == GLFW.GLFW_KEY_R || keyCode == GLFW.GLFW_KEY_U)) {
+            if (screen.getSummaryOverlay() != null && screen.getSummaryOverlay().keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+
+            double canvasMouseX = screen.toCanvasX(lastMouseX);
+            double canvasMouseY = screen.toCanvasY(lastMouseY);
+            List<ClientGuiNode> nodeWidgets = screen.getNodeWidgets();
+
+            for (int i = nodeWidgets.size() - 1; i >= 0; i--) {
+                ClientGuiNode widget = nodeWidgets.get(i);
+                if (handleHoveredRecipeLookup(widget, canvasMouseX, canvasMouseY, keyCode)) {
+                    return true;
+                }
+            }
+        }
+
+        // 7. Quick Recipe Search at Cursor: Space
+        if (keyCode == GLFW.GLFW_KEY_SPACE && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0) {
+            if (screen.getSearchDialog() != null && !screen.getSearchDialog().isVisible()) {
+                screen.getSearchDialog().openAt(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
+                return true;
+            }
+        }
+
+        // 8. Toggle Hotkey HUD: H
+        if (keyCode == GLFW.GLFW_KEY_H && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0) {
+            screen.getHotkeyHudWidget().toggle();
+            return true;
+        }
+
+        // 8.5 Toggle Multiblock BOM Dialog: Shift + B or M
+        if (((keyCode == GLFW.GLFW_KEY_B && (modifiers & GLFW.GLFW_MOD_SHIFT) != 0) || (keyCode == GLFW.GLFW_KEY_M && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0))) {
+            if (!com.gtceu.calcboard.ApiUtil.ModCompat.isBoMSupported()) {
+                return false;
+            }
+            if (screen.getMultiblockBOMDialog() != null) {
+                if (screen.getMultiblockBOMDialog().isVisible()) {
+                    screen.getMultiblockBOMDialog().close();
+                } else {
+                    screen.getMultiblockBOMDialog().open();
+                }
+                return true;
+            }
+        }
+
+        // 9. Toggle Global Balance Dashboard: B
+        if (keyCode == GLFW.GLFW_KEY_B && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0 && (modifiers & GLFW.GLFW_MOD_SHIFT) == 0) {
+            if (screen.getGlobalBalanceDialog() != null) {
+                if (screen.getGlobalBalanceDialog().isVisible()) {
+                    screen.getGlobalBalanceDialog().close();
+                } else {
+                    screen.getGlobalBalanceDialog().open();
+                }
+                return true;
+            }
+        }
+
+        // 10. Cycle Time Unit (T) or Fluid Unit (Shift+T)
+        if (keyCode == GLFW.GLFW_KEY_T && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0) {
+            boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+            if (shift) {
+                com.gtceu.calcboard.ApiModelTypes.FluidUnit curFluid = ClientGuiFormat.getActiveFluidUnitMode();
+                com.gtceu.calcboard.ApiModelTypes.FluidUnit next = curFluid.next();
+                ClientGuiFormat.setActiveFluidUnitMode(next);
+                ApiStorage.getInstance().setFluidUnitMode(next);
+                ApiStorage.getInstance().saveForCurrentContext();
+                ClientGuiWidgets.Notice.show(net.minecraft.network.chat.Component.literal("§b~ ").append(
+                    net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.toast.fluid_unit_changed", net.minecraft.network.chat.Component.translatable(next.getTranslationKey()).getString())
+                ));
+            } else {
+                com.gtceu.calcboard.ApiModelTypes.RateUnit curUnit = ClientGuiFormat.getActiveTimeUnit();
+                com.gtceu.calcboard.ApiModelTypes.RateUnit next = curUnit.next();
+                ClientGuiFormat.setActiveTimeUnit(next);
+                ApiStorage.getInstance().setTimeUnit(next);
+                ApiStorage.getInstance().saveForCurrentContext();
+                ClientGuiWidgets.Notice.show(net.minecraft.network.chat.Component.literal("§e⏱ ").append(
+                    net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.toast.time_unit_changed", next.getSuffix(), net.minecraft.network.chat.Component.translatable(next.getTranslationKey()).getString())
+                ));
+                ClientTutorial.getInstance().onRateUnitToggled();
+            }
+            playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0F);
+            screen.markSummaryDirty();
+            return true;
+        }
+
+        // 11. Fit to View / Focus Content: Home / Shift+F / Ctrl+0
+        if (keyCode == GLFW.GLFW_KEY_HOME || (keyCode == GLFW.GLFW_KEY_0 && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0)) {
+            screen.fitToView();
+            return true;
+        }
+
+        // 12. F key: Flip Selected Nodes (if selection exists) or Fit to View (if Shift is held or no selection)
+        if (keyCode == GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL) == 0) {
+            boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+            if (shift || screen.getSelectionModel().isEmpty()) {
+                screen.fitToView();
+            } else {
+                screen.flipSelectedNodes();
+            }
+            return true;
+        }
+
+        // 13. Keyboard WASD / Arrow Key Canvas Pan Navigation
+        if (handleWasdPan(screen, keyCode, modifiers)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static boolean handleWasdPan(ClientGuiScreen screen, int keyCode, int modifiers) {
+        if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 || (modifiers & GLFW.GLFW_MOD_ALT) != 0) {
+            return false;
+        }
+        if (screen.isAnyModalOpen() || (screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen())) {
+            return false;
+        }
+        if (screen.getPageTabBar() != null && screen.getPageTabBar().isEditing()) {
+            return false;
+        }
+        if (screen.getSearchDialog() != null && screen.getSearchDialog().isVisible()) {
+            return false;
+        }
+        if (Integration.isAnySearchFocused()) {
+            return false;
+        }
+        for (ClientGuiNode w : screen.getNodeWidgets()) {
+            if (w.isAnyEditorActive()) return false;
+        }
+
+        boolean isW = (keyCode == GLFW.GLFW_KEY_W || keyCode == GLFW.GLFW_KEY_UP);
+        boolean isS = (keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_DOWN);
+        boolean isA = (keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_LEFT);
+        boolean isD = (keyCode == GLFW.GLFW_KEY_D || keyCode == GLFW.GLFW_KEY_RIGHT);
+
+        return isW || isS || isA || isD;
+    }
+
+    private static boolean isControlDown(int modifiers) {
+        if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0) return true;
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.getWindow() != null && Screen.hasControlDown();
+    }
+
+    private static boolean isAltDown(int modifiers) {
+        if ((modifiers & GLFW.GLFW_MOD_ALT) != 0) return true;
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.getWindow() != null && Screen.hasAltDown();
+    }
+
+    private static boolean isShiftDown(int modifiers) {
+        if ((modifiers & GLFW.GLFW_MOD_SHIFT) != 0) return true;
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.getWindow() != null && Screen.hasShiftDown();
+    }
+
+    private static boolean handleControlHotkeys(ClientGuiScreen screen, int keyCode, int modifiers, double lastMouseX, double lastMouseY) {
+        boolean shift = isShiftDown(modifiers);
+        if (keyCode == GLFW.GLFW_KEY_K || keyCode == GLFW.GLFW_KEY_P) {
+            closePopups(screen);
+            screen.openQuickPageSwitcher();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_Z) {
+            if (shift) screen.redo();
+            else screen.undo();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_Y) {
+            screen.redo();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_X) {
+            screen.cutSelection();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_C) {
+            screen.copySelection();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_V) {
+            screen.pasteSelection(screen.toCanvasX(lastMouseX), screen.toCanvasY(lastMouseY));
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_D) {
+            screen.duplicateSelection();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_A) {
+            screen.selectAll();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_G) {
+            if (shift) screen.performGroupIntoModule();
+            else screen.createFrameFromSelection();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_S && shift) {
+            screen.createSharedMachineFrameFromSelection();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_F3) {
+            ApiStorage.getInstance().toggleDebugInfo();
+            ApiStorage.getInstance().saveForCurrentContext();
+            boolean enabled = ApiStorage.getInstance().isShowDebugInfo();
+            String toastKey = enabled ? "gui.gtcalcboard.toast.debug_enabled" : "gui.gtcalcboard.toast.debug_disabled";
+            ClientGuiWidgets.Notice.show(net.minecraft.network.chat.Component.literal(enabled ? "§a⚙ " : "§7⚙ ")
+                    .append(net.minecraft.network.chat.Component.translatable(toastKey)));
+            playUiSound(SoundEvents.UI_BUTTON_CLICK, 1.0F);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean handleAltHotkeys(ClientGuiScreen screen, int keyCode, boolean isShift, boolean isControl) {
+        if (isControl) return false;
+
+        if (keyCode == GLFW.GLFW_KEY_R) {
+            closePopups(screen);
+            if (isShift) {
+                screen.getToolbarWidget().performAutoRatio(false, true);
+            } else {
+                screen.getToolbarWidget().performDefaultAutoRatio();
+            }
+            return true;
+        }
+
+        if (keyCode == GLFW.GLFW_KEY_P) {
+            closePopups(screen);
+            screen.openPageSettingsDialog();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static void closePopups(ClientGuiScreen screen) {
+        if (screen == null) return;
+        if (screen.getToolbarWidget() != null && screen.getToolbarWidget().isOverflowMenuOpen()) {
+            screen.getToolbarWidget().closeDropdown();
+        }
+        if (screen.getCanvasHandler() != null && screen.getCanvasHandler().getContextMenuManager().isOpen()) {
+            screen.getCanvasHandler().getContextMenuManager().close();
+        }
+    }
+
+    private static void playUiSound(SoundEvent sound, float pitch) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getSoundManager() != null && sound != null) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+        }
+    }
+
+    private static void playUiSound(Holder<SoundEvent> sound, float pitch) {
+        if (sound != null && sound.isBound()) {
+            playUiSound(sound.value(), pitch);
+        }
+    }
+
+    private static boolean handleHoveredRecipeLookup(ClientGuiNode widget, double canvasX, double canvasY, int keyCode) {
+        if (widget == null || !widget.isPointInside(canvasX, canvasY)) return false;
+        ApiModelRecipe.Stack hovered = widget.getHoveredIngredient(canvasX, canvasY);
+        if (hovered == null) return false;
+
+        var adapter = com.gtceu.calcboard.Integration.getActiveAdapter();
+        if (adapter == null) return false;
+
+        boolean success = (keyCode == GLFW.GLFW_KEY_R) ? adapter.displayRecipes(hovered) : adapter.displayUses(hovered);
+        if (success) {
+            ClientTutorial.getInstance().onRecipeLookup();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Handles keyboard event dispatching, shortcut routing, and dialog input focus prioritization.
+     */
+    public static class Keybinds {
+
+        public static boolean handleKeyPressed(ClientGuiScreen screen, int keyCode, int scanCode, int modifiers, int lastMouseX, int lastMouseY) {
+            if (screen.getDialogManager() != null && screen.getDialogManager().handleKeyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+            if (screen.isAnyModalOpen()) {
+                return true;
+            }
+            if (screen.getPageTabBar() != null && screen.getPageTabBar().isEditing()) {
+                return screen.getPageTabBar().keyPressed(keyCode, scanCode, modifiers);
+            }
+            if (screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen()) {
+                if (screen.getPageBrowserDrawer().keyPressed(keyCode, scanCode, modifiers)) {
+                    return true;
+                }
+            }
+            if (screen.getPageTabBar() != null && screen.getPageTabBar().keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+            if (Integration.isAnySearchFocused()) {
+                return false;
+            }
+            ClientTutorial tutMgr = ClientTutorial.getInstance();
+            if (tutMgr.isActive() && tutMgr.isStepActionCompleted()) {
+                if (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                    tutMgr.nextStep();
+                    return true;
+                }
+            }
+            if (ClientGuiHotkeys.handleKeyPressed(screen, keyCode, scanCode, modifiers, lastMouseX, lastMouseY)) {
+                return true;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.options != null && mc.options.keyInventory.matches(keyCode, scanCode)) {
+                return false;
+            }
+            return false;
+        }
+
+        public static boolean handleCharTyped(ClientGuiScreen screen, char codePoint, int modifiers) {
+            if (screen.getDialogManager() != null && screen.getDialogManager().handleCharTyped(codePoint, modifiers)) {
+                return true;
+            }
+            if (screen.isAnyModalOpen()) {
+                return true;
+            }
+            if (screen.getPageTabBar() != null && screen.getPageTabBar().isEditing()) {
+                return screen.getPageTabBar().charTyped(codePoint, modifiers);
+            }
+            if (screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen()) {
+                if (screen.getPageBrowserDrawer().charTyped(codePoint, modifiers)) {
+                    return true;
+                }
+            }
+            if (screen.getPageTabBar() != null && screen.getPageTabBar().charTyped(codePoint, modifiers)) {
+                return true;
+            }
+            if (Integration.isAnySearchFocused()) {
+                return false;
+            }
+            for (ClientGuiNode w : screen.getNodeWidgets()) {
+                if (w.charTyped(codePoint, modifiers)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+}

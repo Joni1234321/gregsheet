@@ -1,0 +1,718 @@
+package com.gtceu.calcboard;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
+
+public class ApiCatalogCapabilities {
+
+    private static final ApiCatalogCapabilities INSTANCE = new ApiCatalogCapabilities();
+
+    private static final Class<?> GT_REGISTRIES_CLS;
+    private static final Field MACHINES_FIELD;
+    private static final Method GET_MACHINE_METHOD;
+
+    static {
+        ClassLoader cl = ApiCatalogCapabilities.class.getClassLoader();
+        Class<?> gtRegs = null;
+        Field mField = null;
+        Method getM = null;
+        try {
+            gtRegs = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries", false, cl);
+            mField = gtRegs.getField("MACHINES");
+            if (mField != null) {
+                getM = mField.getType().getMethod("get", ResourceLocation.class);
+            }
+        } catch (ReflectiveOperationException | LinkageError ignored) {}
+
+        GT_REGISTRIES_CLS = gtRegs;
+        MACHINES_FIELD = mField;
+        GET_MACHINE_METHOD = getM;
+    }
+
+    private final Map<ResourceLocation, Capability> capabilities = new ConcurrentHashMap<>();
+    private boolean baked = false;
+
+    public static ApiCatalogCapabilities getInstance() {
+        return INSTANCE;
+    }
+
+    private ApiCatalogCapabilities() {
+        initTestDefaults();
+    }
+
+    public Capability getCapability(ResourceLocation categoryId) {
+        if (categoryId == null) {
+            return Capability.DEFAULT;
+        }
+        Capability cap = capabilities.get(categoryId);
+        return cap != null ? cap : buildFallback(categoryId);
+    }
+
+    public boolean isBaked() {
+        return baked || !capabilities.isEmpty();
+    }
+
+    public synchronized void reset() {
+        capabilities.clear();
+        baked = false;
+        initTestDefaults();
+    }
+
+    private Map<ResourceLocation, CategoryBuilder> currentBuilders = null;
+
+    public CategoryBuilder getOrCreateBuilder(ResourceLocation categoryId) {
+        if (currentBuilders != null && categoryId != null) {
+            return currentBuilders.computeIfAbsent(categoryId, CategoryBuilder::new);
+        }
+        return new CategoryBuilder(categoryId);
+    }
+
+    public synchronized void bake(Object emiRecipeManager) {
+        com.gtceu.calcboard.CalcBoard.LOGGER.info("[GTCalcBoard] [ApiCatalogCapabilities] Starting pre-baking capability matrix...");
+
+        ApiCatalogMultiblocks.reinitialize(emiRecipeManager);
+
+        Map<ResourceLocation, CategoryBuilder> builders = new HashMap<>();
+        this.currentBuilders = builders;
+
+        ApiMods.ViewerBridges.getActiveBridges().forEach(bridge -> {
+            bridge.discoverCategoryWorkstations((catId, ws) -> {
+                CategoryBuilder b = builders.computeIfAbsent(catId, CategoryBuilder::new);
+                processScannedWorkstation(ws, b, catId);
+            });
+        });
+
+        enrichCapabilitiesFromAdapters(emiRecipeManager);
+        enrichCoilCategories(builders);
+        enrichTurbineCategories(builders);
+
+        Map<ResourceLocation, Capability> newMap = new HashMap<>();
+        for (Map.Entry<ResourceLocation, CategoryBuilder> entry : builders.entrySet()) {
+            newMap.put(entry.getKey(), entry.getValue().build());
+        }
+
+        this.currentBuilders = null;
+
+        if (!newMap.isEmpty()) {
+            capabilities.clear();
+            capabilities.putAll(newMap);
+            baked = true;
+            com.gtceu.calcboard.CalcBoard.LOGGER.info(
+                    "[GTCalcBoard] [ApiCatalogCapabilities] Pre-baking completed successfully. Total baked categories: {}",
+                    capabilities.size()
+            );
+        } else {
+            com.gtceu.calcboard.CalcBoard.LOGGER.info(
+                    "[GTCalcBoard] [ApiCatalogCapabilities] Pre-baking deferred: recipe list not yet available."
+            );
+        }
+    }
+
+    private void enrichCapabilitiesFromAdapters(Object emiRecipeManager) {
+        for (ApiMods.Adapter adapter : ApiMods.getAllLoadedAdapters()) {
+            try {
+                adapter.enrichCapabilities(this, emiRecipeManager);
+            } catch (Exception e) {
+                com.gtceu.calcboard.CalcBoard.LOGGER.warn(
+                        "[GTCalcBoard] [ApiCatalogCapabilities] Adapter '{}' enrichCapabilities failed: {}",
+                        adapter.getModId(), e.getMessage()
+                );
+            }
+        }
+    }
+
+    private void enrichCoilCategories(Map<ResourceLocation, CategoryBuilder> builders) {
+        for (ResourceLocation catId : ApiCatalogMultiblocks.getAllCoilCategories()) {
+            CategoryBuilder b = builders.computeIfAbsent(catId, CategoryBuilder::new);
+            b.canUseCoils = true;
+            b.hasMultiblockOption = true;
+        }
+    }
+
+    private void enrichTurbineCategories(Map<ResourceLocation, CategoryBuilder> builders) {
+        for (ResourceLocation catId : ApiCatalogMultiblocks.getAllTurbineCategories()) {
+            CategoryBuilder b = builders.computeIfAbsent(catId, CategoryBuilder::new);
+            b.isTurbine = true;
+            b.hasMultiblockOption = true;
+            ApiModelTypes.Voltage t = ApiCatalogMultiblocks.getTurbineBaseTier(catId);
+            if (t != null) b.turbineBaseTier = t;
+            Double prod = ApiCatalogMultiblocks.getTurbineBaseProduction(catId);
+            if (prod != null && prod > 0) b.turbineBaseProduction = prod;
+        }
+    }
+
+    private Capability buildFallback(ResourceLocation categoryId) {
+        if (categoryId == null) return null;
+        String ns = categoryId.getNamespace().toLowerCase(Locale.ROOT);
+        boolean isThermal = ns.equals("thermal") || ns.equals("thermal_expansion") || ns.equals("systeams") || ns.equals("cofh_core");
+        boolean isCoil = ApiCatalogMultiblocks.isCoilRecipeCategory(categoryId);
+        boolean isTurbine = ApiCatalogMultiblocks.isTurbineRecipeCategory(categoryId);
+
+        Set<ApiCatalogAddon.Category> supported = new HashSet<>();
+        supported.add(ApiCatalogAddon.Category.CUSTOM);
+        if (isThermal) {
+            supported.add(ApiCatalogAddon.Category.THERMAL_AUGMENT);
+        } else {
+            if (isTurbine) supported.add(ApiCatalogAddon.Category.ROTOR);
+            if (isCoil) supported.add(ApiCatalogAddon.Category.COIL);
+            supported.add(ApiCatalogAddon.Category.ENERGY_HATCH);
+            supported.add(ApiCatalogAddon.Category.PARALLEL);
+            supported.add(ApiCatalogAddon.Category.MAINTENANCE);
+            supported.add(ApiCatalogAddon.Category.MULTIBLOCK_TRAIT);
+        }
+
+        return new Capability(
+                categoryId,
+                Collections.emptyList(),
+                null,
+                true,
+                isCoil || isTurbine,
+                isCoil,
+                isTurbine,
+                isThermal,
+                false,
+                false,
+                null,
+                null,
+                isTurbine ? ApiCatalogMultiblocks.getTurbineBaseTier(categoryId) : null,
+                isTurbine && ApiCatalogMultiblocks.getTurbineBaseProduction(categoryId) != null ? ApiCatalogMultiblocks.getTurbineBaseProduction(categoryId) : 0.0,
+                Collections.unmodifiableSet(supported)
+        );
+    }
+
+    private void initTestDefaults() {
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:large_chemical_reactor"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:large_chemical_reactor"),
+                        ResourceLocation.tryParse("gtceu:extreme_chemical_reactor"),
+                        ResourceLocation.tryParse("gtceu:incomprehensible_chemical_reactor")
+                ),
+                ResourceLocation.tryParse("gtceu:large_chemical_reactor"),
+                false, true, true, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:chemical_reactor"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:chemical_reactor"),
+                        ResourceLocation.tryParse("gtceu:large_chemical_reactor"),
+                        ResourceLocation.tryParse("gtceu:extreme_chemical_reactor"),
+                        ResourceLocation.tryParse("gtceu:incomprehensible_chemical_reactor")
+                ),
+                ResourceLocation.tryParse("gtceu:chemical_reactor"),
+                true, true, true, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:electric_blast_furnace"),
+                List.of(ResourceLocation.tryParse("gtceu:electric_blast_furnace")),
+                ResourceLocation.tryParse("gtceu:electric_blast_furnace"),
+                false, true, true, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:pyrolyse_oven"),
+                List.of(ResourceLocation.tryParse("gtceu:pyrolyse_oven")),
+                ResourceLocation.tryParse("gtceu:pyrolyse_oven"),
+                false, true, true, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:cracker"),
+                List.of(ResourceLocation.tryParse("gtceu:cracker")),
+                ResourceLocation.tryParse("gtceu:cracker"),
+                false, true, true, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:multi_smelter"),
+                List.of(ResourceLocation.tryParse("gtceu:multi_smelter")),
+                ResourceLocation.tryParse("gtceu:multi_smelter"),
+                false, true, true, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:alloy_blast_smelter"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:alloy_blast_smelter"),
+                        ResourceLocation.tryParse("gtceu:super_abs"),
+                        ResourceLocation.tryParse("gtceu:mega_abs"),
+                        ResourceLocation.tryParse("gtceu:ultimate_abs")
+                ),
+                ResourceLocation.tryParse("gtceu:alloy_blast_smelter"),
+                false, true, true, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:steam_turbine"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:lv_steam_turbine"),
+                        ResourceLocation.tryParse("gtceu:mv_steam_turbine"),
+                        ResourceLocation.tryParse("gtceu:hv_steam_turbine"),
+                        ResourceLocation.tryParse("gtceu:steam_large_turbine"),
+                        ResourceLocation.tryParse("gtceu:large_steam_turbine")
+                ),
+                ResourceLocation.tryParse("gtceu:steam_large_turbine"),
+                true, true, false, true, false, false, false, null, null, ApiModelTypes.Voltage.HV, 1024.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:steam_turbine_fuels"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:lv_steam_turbine"),
+                        ResourceLocation.tryParse("gtceu:mv_steam_turbine"),
+                        ResourceLocation.tryParse("gtceu:hv_steam_turbine"),
+                        ResourceLocation.tryParse("gtceu:steam_large_turbine"),
+                        ResourceLocation.tryParse("gtceu:large_steam_turbine")
+                ),
+                ResourceLocation.tryParse("gtceu:steam_large_turbine"),
+                true, true, false, true, false, false, false, null, null, ApiModelTypes.Voltage.HV, 1024.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:gas_turbine"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:lv_gas_turbine"),
+                        ResourceLocation.tryParse("gtceu:mv_gas_turbine"),
+                        ResourceLocation.tryParse("gtceu:hv_gas_turbine"),
+                        ResourceLocation.tryParse("gtceu:gas_large_turbine"),
+                        ResourceLocation.tryParse("gtceu:large_gas_turbine")
+                ),
+                ResourceLocation.tryParse("gtceu:gas_large_turbine"),
+                true, true, false, true, false, false, false, null, null, ApiModelTypes.Voltage.EV, 4096.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:gas_turbine_fuels"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:lv_gas_turbine"),
+                        ResourceLocation.tryParse("gtceu:mv_gas_turbine"),
+                        ResourceLocation.tryParse("gtceu:hv_gas_turbine"),
+                        ResourceLocation.tryParse("gtceu:gas_large_turbine"),
+                        ResourceLocation.tryParse("gtceu:large_gas_turbine")
+                ),
+                ResourceLocation.tryParse("gtceu:gas_large_turbine"),
+                true, true, false, true, false, false, false, null, null, ApiModelTypes.Voltage.EV, 4096.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:combustion_generator"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:lv_combustion"),
+                        ResourceLocation.tryParse("gtceu:mv_combustion"),
+                        ResourceLocation.tryParse("gtceu:hv_combustion"),
+                        ResourceLocation.tryParse("gtceu:large_combustion_engine"),
+                        ResourceLocation.tryParse("gtceu:extreme_combustion_engine")
+                ),
+                ResourceLocation.tryParse("gtceu:large_combustion_engine"),
+                true, true, false, false, false, false, false, null, null, ApiModelTypes.Voltage.EV, 4096.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:combustion_generator_fuels"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:lv_combustion"),
+                        ResourceLocation.tryParse("gtceu:mv_combustion"),
+                        ResourceLocation.tryParse("gtceu:hv_combustion"),
+                        ResourceLocation.tryParse("gtceu:large_combustion_engine"),
+                        ResourceLocation.tryParse("gtceu:extreme_combustion_engine")
+                ),
+                ResourceLocation.tryParse("gtceu:large_combustion_engine"),
+                true, true, false, false, false, false, false, null, null, ApiModelTypes.Voltage.EV, 4096.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:plasma_turbine"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:plasma_large_turbine"),
+                        ResourceLocation.tryParse("gtceu:large_plasma_turbine"),
+                        ResourceLocation.tryParse("gtceu:supreme_plasma_turbine"),
+                        ResourceLocation.tryParse("gtceu:nyinsane_plasma_turbine")
+                ),
+                ResourceLocation.tryParse("gtceu:plasma_large_turbine"),
+                false, true, false, true, false, false, false, null, null, ApiModelTypes.Voltage.IV, 16384.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:plasma_generator_fuels"),
+                List.of(
+                        ResourceLocation.tryParse("gtceu:plasma_large_turbine"),
+                        ResourceLocation.tryParse("gtceu:large_plasma_turbine"),
+                        ResourceLocation.tryParse("gtceu:supreme_plasma_turbine"),
+                        ResourceLocation.tryParse("gtceu:nyinsane_plasma_turbine")
+                ),
+                ResourceLocation.tryParse("gtceu:plasma_large_turbine"),
+                false, true, false, true, false, false, false, null, null, ApiModelTypes.Voltage.IV, 16384.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("thermal:lapidary_fuel"),
+                List.of(ResourceLocation.tryParse("thermal:dynamo_lapidary")),
+                ResourceLocation.tryParse("thermal:dynamo_lapidary"),
+                true, false, false, false, true, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:rock_filtrator"),
+                List.of(ResourceLocation.tryParse("gtceu:rock_filtrator")),
+                ResourceLocation.tryParse("gtceu:rock_filtrator"),
+                false, true, false, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:macerator"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_macerator"), ResourceLocation.tryParse("gtceu:hp_steam_macerator"), ResourceLocation.tryParse("gtceu:lv_macerator"), ResourceLocation.tryParse("gtceu:large_macerator")),
+                ResourceLocation.tryParse("gtceu:lv_macerator"),
+                true, true, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_macerator"), ResourceLocation.tryParse("gtceu:hp_steam_macerator"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:ore_crushing"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_macerator"), ResourceLocation.tryParse("gtceu:hp_steam_macerator"), ResourceLocation.tryParse("gtceu:lv_macerator"), ResourceLocation.tryParse("gtceu:large_macerator")),
+                ResourceLocation.tryParse("gtceu:lv_macerator"),
+                true, true, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_macerator"), ResourceLocation.tryParse("gtceu:hp_steam_macerator"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:macerator_recycling"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_macerator"), ResourceLocation.tryParse("gtceu:hp_steam_macerator"), ResourceLocation.tryParse("gtceu:lv_macerator"), ResourceLocation.tryParse("gtceu:large_macerator")),
+                ResourceLocation.tryParse("gtceu:lv_macerator"),
+                true, true, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_macerator"), ResourceLocation.tryParse("gtceu:hp_steam_macerator"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:compressor"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_compressor"), ResourceLocation.tryParse("gtceu:hp_steam_compressor"), ResourceLocation.tryParse("gtceu:lv_compressor")),
+                ResourceLocation.tryParse("gtceu:lv_compressor"),
+                true, false, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_compressor"), ResourceLocation.tryParse("gtceu:hp_steam_compressor"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:alloy_smelter"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_alloy_smelter"), ResourceLocation.tryParse("gtceu:hp_steam_alloy_smelter"), ResourceLocation.tryParse("gtceu:lv_alloy_smelter"), ResourceLocation.tryParse("gtceu:combination_smelter")),
+                ResourceLocation.tryParse("gtceu:lv_alloy_smelter"),
+                true, true, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_alloy_smelter"), ResourceLocation.tryParse("gtceu:hp_steam_alloy_smelter"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:extractor"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_extractor"), ResourceLocation.tryParse("gtceu:hp_steam_extractor"), ResourceLocation.tryParse("gtceu:lv_extractor")),
+                ResourceLocation.tryParse("gtceu:lv_extractor"),
+                true, false, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_extractor"), ResourceLocation.tryParse("gtceu:hp_steam_extractor"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:forge_hammer"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_forge_hammer"), ResourceLocation.tryParse("gtceu:hp_steam_forge_hammer"), ResourceLocation.tryParse("gtceu:lv_forge_hammer")),
+                ResourceLocation.tryParse("gtceu:lv_forge_hammer"),
+                true, false, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_forge_hammer"), ResourceLocation.tryParse("gtceu:hp_steam_forge_hammer"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:ore_washer"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_ore_washer"), ResourceLocation.tryParse("gtceu:hp_steam_ore_washer"), ResourceLocation.tryParse("gtceu:lv_ore_washer")),
+                ResourceLocation.tryParse("gtceu:lv_ore_washer"),
+                true, false, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_ore_washer"), ResourceLocation.tryParse("gtceu:hp_steam_ore_washer"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:rock_breaker"),
+                List.of(ResourceLocation.tryParse("gtceu:lp_steam_rock_breaker"), ResourceLocation.tryParse("gtceu:hp_steam_rock_breaker"), ResourceLocation.tryParse("gtceu:lv_rock_breaker")),
+                ResourceLocation.tryParse("gtceu:lv_rock_breaker"),
+                true, false, false, false, false, true, true, ResourceLocation.tryParse("gtceu:lp_steam_rock_breaker"), ResourceLocation.tryParse("gtceu:hp_steam_rock_breaker"), null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:thermal_centrifuge"),
+                List.of(ResourceLocation.tryParse("gtceu:lv_thermal_centrifuge"), ResourceLocation.tryParse("gtceu:mv_thermal_centrifuge"), ResourceLocation.tryParse("gtceu:hv_thermal_centrifuge")),
+                ResourceLocation.tryParse("gtceu:lv_thermal_centrifuge"),
+                true, false, false, false, false, false, false, null, null, null, 0.0
+        );
+        registerMockCategory(
+                ResourceLocation.tryParse("gtceu:centrifuge"),
+                List.of(ResourceLocation.tryParse("gtceu:mv_centrifuge"), ResourceLocation.tryParse("gtceu:hv_centrifuge")),
+                ResourceLocation.tryParse("gtceu:mv_centrifuge"),
+                true, false, false, false, false, false, false, null, null, null, 0.0
+        );
+    }
+
+    public void registerMockCategory(ResourceLocation catId, List<ResourceLocation> ws, ResourceLocation defWs,
+                                      boolean single, boolean multi, boolean coil, boolean turbine, boolean thermal,
+                                      boolean hasLp, boolean hasHp, ResourceLocation lpWs, ResourceLocation hpWs,
+                                      ApiModelTypes.Voltage tTier, double tProd) {
+        Set<ApiCatalogAddon.Category> supported = new HashSet<>();
+        supported.add(ApiCatalogAddon.Category.CUSTOM);
+        if (thermal) {
+            supported.add(ApiCatalogAddon.Category.THERMAL_AUGMENT);
+        } else {
+            if (turbine) supported.add(ApiCatalogAddon.Category.ROTOR);
+            if (coil) supported.add(ApiCatalogAddon.Category.COIL);
+            if (multi) {
+                supported.add(ApiCatalogAddon.Category.PARALLEL);
+                supported.add(ApiCatalogAddon.Category.MAINTENANCE);
+                supported.add(ApiCatalogAddon.Category.MULTIBLOCK_TRAIT);
+            }
+        }
+        capabilities.put(catId, new Capability(
+                catId, ws, defWs, single, multi, coil, turbine, thermal, hasLp, hasHp, lpWs, hpWs, tTier, tProd, Collections.unmodifiableSet(supported)
+        ));
+    }
+
+    private static Object queryMachineDefinition(ResourceLocation ws) {
+        if (MACHINES_FIELD == null || GET_MACHINE_METHOD == null || ws == null) return null;
+        try {
+            Object machinesReg = MACHINES_FIELD.get(null);
+            if (machinesReg != null) {
+                GET_MACHINE_METHOD.setAccessible(true);
+                return GET_MACHINE_METHOD.invoke(machinesReg, ws);
+            }
+        } catch (ReflectiveOperationException | LinkageError ignored) {}
+        return null;
+    }
+
+    public static class CategoryBuilder {
+        public final ResourceLocation categoryId;
+        public final List<ResourceLocation> workstations = new ArrayList<>();
+        public ResourceLocation defaultWorkstation = null;
+        public boolean hasSingleblockOption = false;
+        public boolean hasMultiblockOption = false;
+        public boolean canUseCoils = false;
+        public boolean isTurbine = false;
+        public boolean isThermal = false;
+        public boolean hasLowPressureSteamOption = false;
+        public boolean hasHighPressureSteamOption = false;
+        public ResourceLocation lowPressureWorkstation = null;
+        public ResourceLocation highPressureWorkstation = null;
+        public ApiModelTypes.Voltage turbineBaseTier = null;
+        public double turbineBaseProduction = 0.0;
+
+        public CategoryBuilder(ResourceLocation categoryId) {
+            this.categoryId = categoryId;
+            String ns = categoryId != null ? categoryId.getNamespace().toLowerCase(Locale.ROOT) : "";
+            this.isThermal = ns.equals("thermal") || ns.equals("thermal_expansion") || ns.equals("systeams") || ns.equals("cofh_core");
+        }
+
+        public void addWorkstation(ResourceLocation ws, boolean isMb) {
+            if (ws == null) return;
+            if (ws.getPath().equalsIgnoreCase(categoryId.getPath())) {
+                workstations.remove(ws);
+                workstations.add(0, ws);
+                defaultWorkstation = ws;
+            } else if (!workstations.contains(ws)) {
+                workstations.add(ws);
+            }
+            if (isMb) {
+                hasMultiblockOption = true;
+            } else {
+                hasSingleblockOption = true;
+            }
+            if (defaultWorkstation == null) {
+                defaultWorkstation = ws;
+            }
+        }
+
+        Capability build() {
+            sortWorkstations();
+            resolveDefaultWorkstation();
+
+            Set<ApiCatalogAddon.Category> supported = new HashSet<>();
+            supported.add(ApiCatalogAddon.Category.CUSTOM);
+
+            if (isThermal) {
+                supported.add(ApiCatalogAddon.Category.THERMAL_AUGMENT);
+            } else {
+                if (isTurbine) supported.add(ApiCatalogAddon.Category.ROTOR);
+                if (canUseCoils) supported.add(ApiCatalogAddon.Category.COIL);
+                if (hasMultiblockOption) {
+                    supported.add(ApiCatalogAddon.Category.PARALLEL);
+                    supported.add(ApiCatalogAddon.Category.MAINTENANCE);
+                    supported.add(ApiCatalogAddon.Category.MULTIBLOCK_TRAIT);
+                }
+            }
+
+            return new Capability(
+                    categoryId,
+                    Collections.unmodifiableList(workstations),
+                    defaultWorkstation != null ? defaultWorkstation : (workstations.isEmpty() ? null : workstations.get(0)),
+                    hasSingleblockOption,
+                    hasMultiblockOption,
+                    canUseCoils,
+                    isTurbine,
+                    isThermal,
+                    hasLowPressureSteamOption,
+                    hasHighPressureSteamOption,
+                    lowPressureWorkstation,
+                    highPressureWorkstation,
+                    turbineBaseTier,
+                    turbineBaseProduction,
+                    Collections.unmodifiableSet(supported)
+            );
+        }
+
+        private void sortWorkstations() {
+            workstations.sort((a, b) -> {
+                boolean aExact = a.getPath().equalsIgnoreCase(categoryId.getPath());
+                boolean bExact = b.getPath().equalsIgnoreCase(categoryId.getPath());
+                if (aExact != bExact) return aExact ? -1 : 1;
+
+                boolean aMb = ApiCatalogMultiblocks.isMultiblock(a);
+                boolean bMb = ApiCatalogMultiblocks.isMultiblock(b);
+                if (aMb != bMb) return aMb ? -1 : 1;
+
+                if (aMb && bMb) {
+                    String aPath = a.getPath().toLowerCase(Locale.ROOT);
+                    String bPath = b.getPath().toLowerCase(Locale.ROOT);
+                    boolean aAdvanced = aPath.startsWith("large_") || aPath.startsWith("mega_") || aPath.startsWith("advanced_") || aPath.startsWith("yielding_");
+                    boolean bAdvanced = bPath.startsWith("large_") || bPath.startsWith("mega_") || bPath.startsWith("advanced_") || bPath.startsWith("yielding_");
+                    if (aAdvanced != bAdvanced) return aAdvanced ? 1 : -1;
+                }
+
+                return a.toString().compareTo(b.toString());
+            });
+        }
+
+        private void resolveDefaultWorkstation() {
+            if (workstations.isEmpty()) return;
+            ResourceLocation bestDefault = null;
+            for (ResourceLocation ws : workstations) {
+                if (!ApiCatalogMultiblocks.isMultiblock(ws)) {
+                    if (ws.getPath().equalsIgnoreCase(categoryId.getPath())) {
+                        bestDefault = ws;
+                        break;
+                    }
+                    if (bestDefault == null) {
+                        bestDefault = ws;
+                    }
+                }
+            }
+            if (bestDefault == null) {
+                bestDefault = workstations.get(0);
+            }
+            defaultWorkstation = bestDefault;
+        }
+    }
+    private static void processScannedWorkstation(ResourceLocation ws, CategoryBuilder b, ResourceLocation catId) {
+        Object machineDef = queryMachineDefinition(ws);
+        boolean isMb = ApiCatalogMultiblocks.inspectAndRegisterMachine(ws, machineDef, catId);
+        b.addWorkstation(ws, isMb);
+        if (ApiCatalogMultiblocks.isCoilMultiblock(ws)) {
+            b.canUseCoils = true;
+            ApiCatalogMultiblocks.registerCoilCategory(catId);
+        }
+        if (ApiCatalogMultiblocks.isTurbineMachine(ws) && ApiCatalogMultiblocks.isTurbineRecipeCategory(catId)) {
+            b.isTurbine = true;
+        }
+    }
+
+    /**
+     * Immutable metadata record representing the deducted mechanical capabilities,
+     * workstations, and valid addon categories for a specific GT/mod recipe category.
+     */
+    public record Capability(
+            ResourceLocation categoryId,
+            List<ResourceLocation> availableWorkstations,
+            ResourceLocation defaultWorkstation,
+            boolean hasSingleblockOption,
+            boolean hasMultiblockOption,
+            boolean canUseCoils,
+            boolean isTurbine,
+            boolean isThermal,
+            boolean hasLowPressureSteamOption,
+            boolean hasHighPressureSteamOption,
+            ResourceLocation lowPressureWorkstation,
+            ResourceLocation highPressureWorkstation,
+            ApiModelTypes.Voltage turbineBaseTier,
+            double turbineBaseProduction,
+            Set<ApiCatalogAddon.Category> supportedAddonCategories
+    ) {
+
+        public static final Capability DEFAULT = new Capability(
+                null,
+                Collections.emptyList(),
+                null,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                null,
+                null,
+                null,
+                0.0,
+                Set.of(ApiCatalogAddon.Category.CUSTOM)
+        );
+
+        /**
+         * Resolves the active addon categories to display for a specific node in this category.
+         */
+        public List<ApiCatalogAddon.Category> getActiveCategoriesForNode(ApiModelNode node) {
+            List<ApiCatalogAddon.Category> cats = new ArrayList<>();
+            if (node == null) {
+                cats.addAll(ApiCatalogAddon.Category.values());
+                return cats;
+            }
+
+            if (isThermal) {
+                cats.add(ApiCatalogAddon.Category.THERMAL_AUGMENT);
+                cats.add(ApiCatalogAddon.Category.CUSTOM);
+                return cats;
+            }
+
+            boolean isTurbineNode = (isTurbine && (node.getMachineIcon() == null || ApiCatalogMultiblocks.isTurbineMachine(node.getMachineIcon()))) || node.isTurbine();
+            if (isTurbineNode) {
+                if (node.isMultiblock() || node.hasMultiblockOption() || hasMultiblockOption) {
+                    cats.add(ApiCatalogAddon.Category.ROTOR);
+                    cats.add(ApiCatalogAddon.Category.MAINTENANCE);
+                    ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+                    if (adapter != null && adapter.isPlasmaTurbine(node)) {
+                        cats.add(ApiCatalogAddon.Category.MULTIBLOCK_TRAIT);
+                    }
+                    cats.add(ApiCatalogAddon.Category.CUSTOM);
+                    return cats;
+                }
+                return List.of(ApiCatalogAddon.Category.CUSTOM);
+            }
+
+            boolean isMb = node.isMultiblock() || node.hasMultiblockOption() || hasMultiblockOption;
+            boolean isFusion = node.isFusion() || node.getRequiredReflectorTier() > 0;
+
+            if (isFusion) {
+                cats.add(ApiCatalogAddon.Category.REFLECTOR);
+                cats.add(ApiCatalogAddon.Category.ENERGY_HATCH);
+                cats.add(ApiCatalogAddon.Category.HATCH_BUS);
+                cats.add(ApiCatalogAddon.Category.PARALLEL);
+                cats.add(ApiCatalogAddon.Category.MAINTENANCE);
+                cats.add(ApiCatalogAddon.Category.CUSTOM);
+                return cats;
+            }
+
+            if (isMb) {
+                ResourceLocation mbId = node.getMachineIcon() != null ? node.getMachineIcon() : node.getMultiblockWorkstation();
+                var def = mbId != null ? com.gtceu.calcboard.ApiCatalogParts.Structures.getStructure(mbId) : null;
+                boolean isSteamMb = (node.getSteamMode() != null && node.getSteamMode().isSteam()) || (mbId != null && ApiCatalogMultiblocks.isSteamMultiblock(mbId));
+
+                if (!isSteamMb && !node.isTurbine() && node.getEnergyType() != ApiModelTypes.Energy.NONE && node.getEnergyType() != ApiModelTypes.Energy.KINETIC_SU
+                        && (def == null || def.supportsAbility("INPUT_ENERGY") || def.supportsAbility("SUBSTATION_INPUT_ENERGY") || def.supportsAbility("INPUT_LASER")
+                        || def.supportsAbility("OUTPUT_ENERGY") || def.supportsAbility("SUBSTATION_OUTPUT_ENERGY") || def.supportsAbility("OUTPUT_LASER")
+                        || def.energyHatchSlotCount() > 0 || def.allowedAbilities().isEmpty() || node.getEnergyType() != ApiModelTypes.Energy.NONE)) {
+                    cats.add(ApiCatalogAddon.Category.ENERGY_HATCH);
+                }
+                if (def == null || !def.allowedAbilities().isEmpty() || def.inputBusSlotCount() > 0 || def.outputBusSlotCount() > 0 || def.inputHatchSlotCount() > 0 || def.outputHatchSlotCount() > 0 || !node.getInputs().isEmpty() || !node.getOutputs().isEmpty() || isMb) {
+                    cats.add(ApiCatalogAddon.Category.HATCH_BUS);
+                }
+                ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
+                boolean adapterAllowsCoil = adapter == null || adapter.canUseCoils(node);
+                boolean supportsCoil = adapterAllowsCoil && !node.isGenerator() && (ApiCatalogMultiblocks.isCoilMultiblock(mbId)
+                        || (mbId == null && this.canUseCoils)
+                        || node.getRecipeTemperature() > 0);
+                if (supportsCoil) {
+                    cats.add(ApiCatalogAddon.Category.COIL);
+                }
+                boolean supportsPar = mbId != null
+                        ? (ApiCatalogMultiblocks.supportsParallelHatch(mbId) || (def != null && def.supportsAbility("PARALLEL_HATCH")))
+                        : ApiCatalogMultiblocks.supportsParallelHatch(null, node.getAvailableWorkstations(), node.getRecipeCategoryId());
+                if (!isSteamMb && supportsPar) {
+                    cats.add(ApiCatalogAddon.Category.PARALLEL);
+                }
+                if (!isSteamMb && (def == null || def.supportsAbility("MAINTENANCE") || def.maintenanceSlotCount() > 0 || node.getEnergyType() != ApiModelTypes.Energy.NONE)) {
+                    cats.add(ApiCatalogAddon.Category.MAINTENANCE);
+                }
+                if (node.hasThreading()) {
+                    cats.add(ApiCatalogAddon.Category.THREADING);
+                }
+                cats.add(ApiCatalogAddon.Category.MULTIBLOCK_TRAIT);
+            } else if (node.hasThreading()) {
+                cats.add(ApiCatalogAddon.Category.THREADING);
+            }
+
+            cats.add(ApiCatalogAddon.Category.CUSTOM);
+            return cats;
+        }
+
+        public boolean supportsSteamMode() {
+            return hasLowPressureSteamOption || hasHighPressureSteamOption;
+        }
+    }
+}

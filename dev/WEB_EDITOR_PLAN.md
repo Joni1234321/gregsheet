@@ -32,8 +32,8 @@ git log --oneline -10 refs/heads/dev --      # write refs/heads/dev, because the
 Then make a branch `web-editor` from `dev`. Squash each usable piece into `dev`, so clean-up branches can go in between.
 
 - The user has not yet checked the clean-up in the game. That blocks moving `stable`, not starting this work.
-- `cleanup-unused` changes `HistoryManager` and `FlowGraph`. Read them again before using them. The notes below were written before that change.
-- The clean-up chat was asked to stay out of `client/web` and `assets/gtcalcboard/web`, and to hold back its pop-up and hotkey clean-up (the `DialogFrame` helper, and step 4 items 3, 4, 5 and 7 in `dev/SIMPLIFY.md`) until the user has tried the browser board. Those screens may be replaced by it.
+- `cleanup-unused` changes `ApiHistory` and `ApiModelGraph`. Read them again before using them. The notes below were written before that change.
+- The clean-up chat was asked to stay out of the `ClientWeb*` files and `assets/gtcalcboard/web`, and to hold back its pop-up and hotkey clean-up (the `DialogFrame` helper, and step 4 items 3, 4, 5 and 7 in `dev/SIMPLIFY.md`) until the user has tried the browser board. Those screens may be replaced by it.
 
 ## Steps
 
@@ -50,15 +50,15 @@ Original notes:
 - Split `app.js` (2,055 lines, one wrapped function with shared variables) into drawing, mouse and keyboard, game connection, and page list. No framework and no build step.
 
 ### 2. Accept edits (done)
-- Built as `client/web/BoardEdits.java` (the edits), `GameThread.java` (main thread), and `/api/edit` and `/api/session` in `LocalWebServerDaemon`. Deleting uses `api/history/ComponentDeleter`, shared with the in-game Delete key.
-- The rates are worked out when a board is sent (`BoardJsonSerializer`), so no extra recalculation call was needed.
+- Built as `ClientWeb.Edits` (the edits), `ClientWeb.GameThread` (main thread), and `/api/edit` and `/api/session` in `ClientWeb`. Deleting uses `ApiHistory.Deleter`, shared with the in-game Delete key.
+- The rates are worked out when a board is sent (`ClientWebJson`), so no extra recalculation call was needed.
 
 Original notes:
-- Add `client/web/BoardEditApi.java` and register `POST /api/edit` in `LocalWebServerDaemon.registerHandlers`. A request holds a page id and one action.
-- Run edits on the game's main thread with `Minecraft.submit`, as `WebSyncEventBus.getCurrentSnapshotJson` does.
-- Reuse the commands in `api/history/command`, and record them in that page's `BoardPage.getHistoryManager()`. Undo is then shared with the game.
-- After each edit: recalculate with `FlowGraphSolver.computeSummary`, save with `BoardManager.saveForCurrentContext()`, and call `WebSyncEventBus.publishCurrentBoard()`. If `BoardScreen` is open on that page, also call `rebuildWidgets()` and `markSummaryDirty()`.
-- **Safety:** every answer currently sends `Access-Control-Allow-Origin: *`, so any website the user visits can read their boards. Remove it, including in `WebSyncEventBus.handleSseConnection`. Check the `Host` and `Origin` headers, and require a per-session key for edits. Keep the server on 127.0.0.1. Make sure the preview script still works with these checks.
+- Add `client/web/BoardEditApi.java` and register `POST /api/edit` in `ClientWeb.registerHandlers`. A request holds a page id and one action.
+- Run edits on the game's main thread with `Minecraft.submit`, as `ClientWeb.SyncBus.getCurrentSnapshotJson` does.
+- Reuse the commands in `ApiHistoryCommands`, and record them in that page's `ApiStoragePages.Page.getHistoryManager()`. Undo is then shared with the game.
+- After each edit: recalculate with `ApiSolver.computeSummary`, save with `ApiStorage.saveForCurrentContext()`, and call `ClientWeb.SyncBus.publishCurrentBoard()`. If `ClientGuiScreen` is open on that page, also call `rebuildWidgets()` and `markSummaryDirty()`.
+- **Safety:** every answer currently sends `Access-Control-Allow-Origin: *`, so any website the user visits can read their boards. Remove it, including in `ClientWeb.SyncBus.handleSseConnection`. Check the `Host` and `Origin` headers, and require a per-session key for edits. Keep the server on 127.0.0.1. Make sure the preview script still works with these checks.
 
 ### 3. First usable version (done)
 Select, drag, wire, unwire, delete, change machine count, undo and redo. In `web/js/edit.js`.
@@ -69,8 +69,8 @@ Select, drag, wire, unwire, delete, change machine count, undo and redo. In `web
 - Not yet movable: boxes, notes, and machines inside a shared machine panel.
 
 ### 4. Add recipes
-- Add `GET /api/recipes?q=`, limited to the best 50 results. Recipes come from `RecipeSearchCacheManager.getGlobalRecipes()`. Look at `RecipeSearchQueryEngine.computeSearchResults` first, since it already does the in-game search.
-- To add one, use `RecipeViewerRegistry.getActiveAdapter().convertToNode(recipe)`, then `NodeProvisioningPipeline.provision(node, page)`, as the game does.
+- Add `GET /api/recipes?q=`, limited to the best 50 results. Recipes come from `ClientSearch.Cache.getGlobalRecipes()`. Look at `ClientSearch.Query.computeSearchResults` first, since it already does the in-game search.
+- To add one, use `Integration.getActiveAdapter().convertToNode(recipe)`, then `ClientGuiActions.Provisioning.provision(node, page)`, as the game does.
 
 ### 5. Stop and let the user try it
 They plan one real production line in the browser. Then ask which features come next (tier and machine settings, modules, shared machines, Swap Ore, Balance), and whether the in-game pop-ups are still worth tidying.
@@ -79,10 +79,10 @@ They plan one real production line in the browser. Then ask which features come 
 
 Read on 2026-12-19, before the code clean-up. Check that they still hold.
 
-- `HistoryManager.record` only stores a command. It does **not** apply it. Make the change first, then record it.
-- `BoardActionHandler` has the in-game edit logic, but it needs an open `BoardScreen`. Deleting has extra rules there (`removeNode`: grouped machines, their frame, wires, and a module's sub-page). Move such logic into shared code instead of copying it.
-- `BoardActionHandler.undo` and `redo` always use the active page. The browser can show another page, so use the history of the page named in the request.
-- Done: `/api/board?pageId=` now builds its answer on the game's main thread, because `BoardJsonSerializer.serializeToJson` moves cards in shared machine panels (`relayoutEmbeddedCards`).
+- `ApiHistory.record` only stores a command. It does **not** apply it. Make the change first, then record it.
+- `ClientGuiActions` has the in-game edit logic, but it needs an open `ClientGuiScreen`. Deleting has extra rules there (`removeNode`: grouped machines, their frame, wires, and a module's sub-page). Move such logic into shared code instead of copying it.
+- `ClientGuiActions.undo` and `redo` always use the active page. The browser can show another page, so use the history of the page named in the request.
+- Done: `/api/board?pageId=` now builds its answer on the game's main thread, because `ClientWebJson.serializeToJson` moves cards in shared machine panels (`relayoutEmbeddedCards`).
 - `/api/board` without a page id returns a stored snapshot. In-game `undo` and `redo` do not publish a new one, so check that in-game edits reach the browser.
 - `LocalWebServerDaemonTest.testMethodNotAllowedForPost` expects POST to be refused. Keep that true for the read-only addresses.
 - `docs/adr/ADR_059_LOCAL_WEB_BOARD_DASHBOARD.md` (Korean) and `docs/ARCHITECTURE.md` describe the dashboard as view-only on purpose, for security and thread safety. This plan changes that, so update `ARCHITECTURE.md`.

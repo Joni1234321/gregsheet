@@ -65,7 +65,7 @@ Text in the pack wins over the text inside the mod. `install.ps1` therefore empt
 
 ## Limits to expect
 
-- Swapped code does not rerun setup. A new field is empty (`null`, `0` or `false`) in objects that already exist, and changed static values keep their old value. Reopening the calculator recreates the screen, but not long-lived objects such as `BoardManager`.
+- Swapped code does not rerun setup. A new field is empty (`null`, `0` or `false`) in objects that already exist, and changed static values keep their old value. Reopening the calculator recreates the screen, but not long-lived objects such as `ApiStorage`.
 - If the game behaves oddly after several pushes, install and restart before looking for a bug.
 
 ## How it works
