@@ -107,7 +107,7 @@ repositories {
     }
     flatDir {
         def localMods = localProperties.getProperty('target.mods.dir')
-        def dirsList = ['libs', 'instance/mods', "${System.getProperty('user.home')}/AppData/Roaming/PrismLauncher/instances/Star Technology/minecraft/mods"]
+        def dirsList = ['libs', "${rootDir}/../../gtcb/libs", 'instance/mods', "${System.getProperty('user.home')}/AppData/Roaming/PrismLauncher/instances/Star Technology/minecraft/mods"]
         if (localMods) {
             dirsList.add(localMods)
         }
