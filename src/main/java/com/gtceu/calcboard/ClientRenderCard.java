@@ -58,18 +58,17 @@ public class ClientRenderCard {
         CoreModelGraph graph = graphOf(widget);
         boolean isOperational = node.role.isOperational(graph);
 
-        // Hover effects only follow the mouse while it is over this card.
-        boolean isCardHovered = !exporting && mouseX >= x && mouseX <= x + cardW && mouseY >= y && mouseY <= y + height;
+        // Hover effects only follow the mouse while it is over this card or its button tab.
+        var bounds = widget.getLayoutBounds();
+        boolean isCardHovered = !exporting && (bounds.cardBounds.contains(mouseX, mouseY) || bounds.buttonTabBounds.contains(mouseX, mouseY));
         int activeMouseX = isCardHovered ? mouseX : -9999;
         int activeMouseY = isCardHovered ? mouseY : -9999;
         TextCache textCache = widget.textCache;
         textCache.update(widget, graph, node);
-        var bounds = widget.getLayoutBounds();
 
         renderCardFrame(graphics, node, x, y, cardW, height, isOperational, isCardHovered);
-        boolean showButtons = isCardHovered || (!exporting && ClientTutorial.INSTANCE.active);
-        renderStrip(widget, graphics, font, node, x, y, cardW, textCache, showButtons);
-        renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, showButtons);
+        renderStrip(widget, graphics, font, node, x, y, cardW, textCache);
+        renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active));
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
         renderCount(widget, graphics, font, bounds, isCardHovered, activeMouseX, activeMouseY, isOperational);
         if (!bounds.circuitIconBounds.isEmpty()) {
@@ -139,11 +138,11 @@ public class ClientRenderCard {
         graphics.renderOutline(x, y, cardW, height, outline);
     }
 
-    /** The top strip: tier and name, or the name editor. Hover buttons take the right end. */
-    private static void renderStrip(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int cardW, TextCache textCache, boolean showButtons) {
+    /** The top strip: tier and name, or the name editor. */
+    private static void renderStrip(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int x, int y, int cardW, TextCache textCache) {
         ClientGuiEditors.Name nameEditor = widget.nameEditor;
         if (nameEditor != null && nameEditor.editor.isEditing) {
-            int editW = cardW - 8 - 56;
+            int editW = cardW - 6;
             graphics.fill(x + 3, y + 3, x + 3 + editW, y + 15, Theme.BAR);
             graphics.renderOutline(x + 3, y + 3, editW, 12, Theme.SELECTED);
             var editor = nameEditor.editor;
@@ -157,7 +156,7 @@ public class ClientRenderCard {
         if (tier != null && !node.isModule() && node.getEnergyType() != CoreModelTypes.Energy.NONE) {
             titleX += ClientGui.TierLabel.draw(graphics, tier, titleX, y + 4) + 4;
         }
-        int available = x + cardW - (showButtons ? 56 : 4) - titleX;
+        int available = x + cardW - 4 - titleX;
         String title = textCache.title;
         int bracket = title.indexOf(" (");
         if (font.width(title) > available && bracket > 0) title = title.substring(0, bracket);
@@ -184,7 +183,10 @@ public class ClientRenderCard {
         graphics.drawString(font, symbol, b.x() + (b.width() - font.width(symbol) + 1) / 2, b.y() + 2, hover || on ? color : Theme.MUTED, false);
     }
 
-    /** Buttons appear while the card is hovered. The balance target and tutorial highlights always show. */
+    /**
+     * The buttons, in a tab on top of the card's right corner that opens into the card. They show while the card is hovered;
+     * the balance target is marked by its star in the name, and tutorial highlights show their one button.
+     */
     private static void renderHeaderButtons(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, int mx, int my, boolean showAll) {
         var b = widget.getLayoutBounds();
         ClientTutorial tutorial = ClientTutorial.INSTANCE;
@@ -192,13 +194,17 @@ public class ClientRenderCard {
         boolean targetGlow = !exporting && tutorial.isNodeBaseTargetButtonGlowing(node.id);
         boolean closeGlow = !exporting && tutorial.isNodeCloseButtonGlowing(node.id);
         if (showAll) {
+            var tab = b.buttonTabBounds;
+            int left = tab.x(), right = tab.x() + tab.width(), top = tab.y(), bottom = tab.y() + tab.height() + 1;
+            graphics.fill(left, top, right, bottom, Theme.CARD);
+            graphics.fill(left, top, right, top + 1, Theme.HOVER_LINE);
+            graphics.fill(left, top, left + 1, bottom, Theme.HOVER_LINE);
+            graphics.fill(right - 1, top, right, bottom, Theme.HOVER_LINE);
             if (node.isModule()) smallButton(graphics, font, b.expandBtnBounds, "⤢", mx, my, Theme.MODULE, false);
             else smallButton(graphics, font, b.switchBtnBounds, "⟲", mx, my, Theme.INPUT, false);
             smallButton(graphics, font, b.flipBtnBounds, "⇄", mx, my, Theme.TEXT, false);
         }
-        if (showAll || node.isBaseNode || targetGlow) {
-            smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.isBaseNode || targetGlow);
-        }
+        if (showAll || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.isBaseNode || targetGlow); }
         if (showAll || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow); }
     }
 
@@ -571,13 +577,6 @@ public class ClientRenderCard {
             this.dirty = false;
         }
 
-        /** A rate without its time unit, since the top bar shows the unit. */
-        private static String shortAmount(double amount, CoreModelRecipe.Stack stack, boolean batch) {
-            String text = batch ? ClientGuiFormat.formatRecipeBatchAmount(amount, stack) : ClientGuiFormat.formatRate(amount, stack);
-            String suffix = ClientGuiFormat.getActiveTimeUnit().suffix;
-            return text.endsWith(suffix) ? text.substring(0, text.length() - suffix.length()) : text;
-        }
-
         /** Blue tag: what an unwired input still needs. Dot: green balanced, amber short, cyan looped or throttled. */
         private PortView inputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
             CoreModelRecipe.Stack in = node.inputs.get(idx);
@@ -586,7 +585,7 @@ public class ClientRenderCard {
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx));
             boolean isConnected = stats != null && stats.isConnected();
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
-            if (!isConnected) { return new PortView(amount > 1e-9 ? "-" + shortAmount(amount, in, batch) : null, Theme.INPUT); }
+            if (!isConnected) { return new PortView(amount > 1e-9 ? "-" + ClientGuiFormat.formatRate(amount, in) : null, Theme.INPUT); }
             boolean buffered = !batch && CoreSolver.findConnectedBufferNode(graph, node, idx) != null;
             int pin = stats.isBalanced() ? Theme.POWER
                     : stats.isSteadyStateRecirculating() ? Theme.WIRE_FLUID
@@ -607,7 +606,7 @@ public class ClientRenderCard {
             }
             if (!isConnected) {
                 boolean makesSome = batch || amount > 1e-9;
-                return new PortView(makesSome ? "+" + shortAmount(amount, out, batch) : null, makesSome ? Theme.OUTPUT : Theme.FAINT);
+                return new PortView(makesSome ? "+" + ClientGuiFormat.formatRate(amount, out) : null, makesSome ? Theme.OUTPUT : Theme.FAINT);
             }
             return new PortView(null, stats.isBalanced() ? Theme.POWER : stats.isOutputDeficit() ? Theme.OUTPUT : Theme.WIRE_FLUID);
         }

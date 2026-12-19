@@ -189,7 +189,7 @@ function shortRate(rate, type) {
 function drawSlotTag(port, isInput, pinX, pinY, outward) {
     const rate = Math.abs(port.ratePerSec || 0);
     if (rate < 1e-9) return;
-    const text = (isInput ? "−" : "+") + shortRate(rate, port.type);
+    const text = (isInput ? "−" : "+") + formatRate(rate, port.type);
     const color = isInput ? C.input : C.output;
     ctx.font = font(10, 600);
     const w = ctx.measureText(text).width + 8;

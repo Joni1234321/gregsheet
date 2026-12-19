@@ -290,10 +290,12 @@ public final class ClientRenderTooltips {
                     .line(tr("gui.gtcalcboard.circuit_required_desc", circuit)), mouseX, mouseY);
         }
 
+        /** The exact count, only when the big "x7.53" on the card is rounded. */
         static boolean renderCountBoxTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
-            if (!widget.getLayoutBounds().countBoxBounds.contains(cx, cy)) return false;
-            return show(graphics, font, screen, new Tip().value(tr("gui.gtcalcboard.count"),
-                    String.format(Locale.ROOT, "%,.4f", widget.node.getMachineCount())), mouseX, mouseY);
+            double count = widget.node.getMachineCount();
+            String exact = ClientGuiFormat.formatExactNumber(count);
+            if (!widget.getLayoutBounds().countBoxBounds.contains(cx, cy) || exact.replace(",", "").equals(ClientGuiEditors.Count.formatCount(count))) return false;
+            return show(graphics, font, screen, new Tip().value(tr("gui.gtcalcboard.count"), exact), mouseX, mouseY);
         }
     }
 
@@ -356,7 +358,8 @@ public final class ClientRenderTooltips {
                 tip.keys(tr("gui.gtcalcboard.tooltip.scroll_cycle"), tr("gui.gtcalcboard.tooltip.tag_alts",
                         String.valueOf(stack.alternatives.indexOf(stack.id) + 1), String.valueOf(stack.alternatives.size())));
             }
-            if (rates.shortened && !rates.showExact) tip.keys("Shift", tr("gui.gtcalcboard.tooltip.shift_exact"));
+            // The controls show only while Shift is held, so the tooltip stays short and covers less of the board.
+            if (!rates.showExact) { return show(graphics, font, screen, tip.keys("Shift", tr("gui.gtcalcboard.tooltip.shift_more")), mouseX, mouseY); }
             tip.keys("Drag", tr("gui.gtcalcboard.tooltip.drag_connect"));
             tip.keys("Shift+Drag", tr("gui.gtcalcboard.tooltip.shift_auto_ratio"));
             if (!isInput) tip.keys("Ctrl+Click", tr("gui.gtcalcboard.tooltip.port_target_rate"));

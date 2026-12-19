@@ -46,6 +46,7 @@ public final class ClientGuiLayout {
     /** Height of the name strip at the top of a machine card. Slot rows start right below it. */
     public static final int STRIP_HEIGHT = 18;
     public static final int ROW_HEIGHT = 18;
+    public static final int BUTTON_TAB_W = 55, BUTTON_TAB_H = 16;
     /** The count is drawn this much larger than normal text. */
     public static final float COUNT_SCALE = 2.0f;
 
@@ -63,11 +64,13 @@ public final class ClientGuiLayout {
         int h = b.cardHeight;
 
         b.headerBounds = new RectBounds(x, y, cardW, STRIP_HEIGHT - 2);
-        RectBounds switchOrExpand = new RectBounds(x + cardW - 53, y + 2, 12, 12);
+        // The hover buttons sit in a tab on top of the card's right corner, so the name keeps the whole strip.
+        b.buttonTabBounds = new RectBounds(x + cardW - BUTTON_TAB_W, y - BUTTON_TAB_H, BUTTON_TAB_W, BUTTON_TAB_H);
+        RectBounds switchOrExpand = new RectBounds(x + cardW - 53, y - 14, 12, 12);
         if (node.isModule()) { b.expandBtnBounds = switchOrExpand; } else { b.switchBtnBounds = switchOrExpand; }
-        b.flipBtnBounds = new RectBounds(x + cardW - 40, y + 2, 12, 12);
-        b.targetBtnBounds = new RectBounds(x + cardW - 27, y + 2, 12, 12);
-        b.closeBtnBounds = new RectBounds(x + cardW - 14, y + 2, 12, 12);
+        b.flipBtnBounds = new RectBounds(x + cardW - 40, y - 14, 12, 12);
+        b.targetBtnBounds = new RectBounds(x + cardW - 27, y - 14, 12, 12);
+        b.closeBtnBounds = new RectBounds(x + cardW - 14, y - 14, 12, 12);
 
         int iconY = y + STRIP_HEIGHT + Math.max(1, (h - STRIP_HEIGHT - 4 - 52) / 2);
         if (!node.isModule() && node.getMachineIcon() != null) { b.machineIconBounds = new RectBounds(x + (cardW - 32) / 2, iconY, 32, 32); }
@@ -135,7 +138,7 @@ public final class ClientGuiLayout {
                 flipBtnBounds = RectBounds.EMPTY, targetBtnBounds = RectBounds.EMPTY,
                 closeBtnBounds = RectBounds.EMPTY, resizeHandleBounds = RectBounds.EMPTY,
                 circuitIconBounds = RectBounds.EMPTY, linkedBadgeBounds = RectBounds.EMPTY,
-                hiddenPortsBadgeBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY;
+                hiddenPortsBadgeBounds = RectBounds.EMPTY, targetBatchBadgeBounds = RectBounds.EMPTY, buttonTabBounds = RectBounds.EMPTY;
         public int separatorY, contentStartY, autoHeight, cardHeight;
         private List<PortBounds> inputPorts = List.of(), outputPorts = List.of();
 
@@ -147,7 +150,7 @@ public final class ClientGuiLayout {
         }
 
         public boolean isPointInside(double mouseX, double mouseY) {
-            return cardBounds.contains(mouseX, mouseY)
+            return cardBounds.contains(mouseX, mouseY) || buttonTabBounds.contains(mouseX, mouseY)
                     || hovered(inputPorts, mouseX, mouseY) != null
                     || hovered(outputPorts, mouseX, mouseY) != null
                     || linkedBadgeBounds.contains(mouseX, mouseY) || targetBatchBadgeBounds.contains(mouseX, mouseY);
@@ -179,8 +182,7 @@ public final class ClientGuiLayout {
             return !machineIconBounds.contains(mouseX, mouseY)
                     && !targetBatchBadgeBounds.contains(mouseX, mouseY)
                     && hovered(inputPorts, mouseX, mouseY) == null
-                    && hovered(outputPorts, mouseX, mouseY) == null
-                    && !closeBtnBounds.contains(mouseX, mouseY) && headerBounds.contains(mouseX, mouseY);
+                    && hovered(outputPorts, mouseX, mouseY) == null && headerBounds.contains(mouseX, mouseY);
         }
     }
 }

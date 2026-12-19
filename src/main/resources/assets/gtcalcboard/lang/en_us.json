@@ -431,7 +431,7 @@
   "gui.gtcalcboard.tooltip.quick_frame": "Draw a box (Click)",
   "gui.gtcalcboard.tooltip.quick_note": "Create Sticky Note (Click)",
   "gui.gtcalcboard.default_note_name": "Note",
-  "gui.gtcalcboard.tooltip.shift_exact": "Hold for exact numbers",
+  "gui.gtcalcboard.tooltip.shift_more": "Hold for exact numbers and controls",
   "gui.gtcalcboard.tooltip.drag_connect": "Connect Wire",
   "gui.gtcalcboard.tooltip.shift_auto_ratio": "Connect and balance",
   "gui.gtcalcboard.tooltip.slot_menu": "Slot Menu",
