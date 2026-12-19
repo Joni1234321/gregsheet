@@ -407,10 +407,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     /** Puts a text box in its place, draws it, and lets it take clicks and keys this frame. */
     void place(EditBox box, int x, int y, int w) {
-        box.setX(x);
-        box.setY(y);
-        box.setWidth(w);
-        box.render(kit.g, kit.mouseX, kit.mouseY, 0);
+        ClientGuiDock.field(kit.g, box, x, y, w, box.getHeight(), kit.mouseX, kit.mouseY, 0);
         boxes.add(box);
     }
 
@@ -730,9 +727,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             k.frame(x, y, w, h, text("gui.gtcalcboard.machine_selector.title"));
             k.closeBox(x + w - 18, y + 3, this::close);
             k.text(text("gui.gtcalcboard.machine_selector.for_node", node.name), x + 12, y + 28, Theme.MUTED);
-            searchBox.setX(x + w - 30 - SEARCH_W);
-            searchBox.setY(y + 24);
-            searchBox.render(k.g, k.mouseX, k.mouseY, 0);
+            ClientGuiDock.field(k.g, searchBox, x + w - 10 - SEARCH_W, y + 24, SEARCH_W, searchBox.getHeight(), k.mouseX, k.mouseY, 0);
 
             int listX = x + 10, listY = y + LIST_Y, listW = w - 20, listH = h - LIST_Y - 10;
             k.box(listX, listY, listW, listH, Theme.SLOT, Theme.SLOT_LINE);

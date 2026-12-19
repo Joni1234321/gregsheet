@@ -330,7 +330,6 @@ public class CoreStoragePages {
         public String name;
         public String folderPath = "";
         public ItemStack representativeIcon = ItemStack.EMPTY;
-        public boolean isPinned = true;
         private boolean isFolderCollapsed = false;
         private CoreStorage.PageType pageType = CoreStorage.PageType.STANDARD;
         public String parentPageId = "";
@@ -396,7 +395,6 @@ public class CoreStoragePages {
             tag.putString("id", id);
             tag.putString("name", name);
             tag.putString("folderPath", folderPath);
-            tag.putBoolean("isPinned", isPinned);
             tag.putBoolean("isFolderCollapsed", isFolderCollapsed);
             tag.putString("pageType", pageType.name());
             if (isModuleSubPage()) {
@@ -424,7 +422,6 @@ public class CoreStoragePages {
             if (tag.contains("parentPageId")) page.parentPageId = tag.getString("parentPageId");
             if (tag.contains("parentModuleNodeId")) page.parentModuleNodeId = tag.getString("parentModuleNodeId");
             if (tag.contains("folderPath")) page.folderPath = tag.getString("folderPath");
-            if (tag.contains("isPinned")) page.isPinned = tag.getBoolean("isPinned");
             if (tag.contains("isFolderCollapsed")) page.isFolderCollapsed = tag.getBoolean("isFolderCollapsed");
             if (tag.contains("icon", Tag.TAG_COMPOUND)) page.representativeIcon = ItemStack.of(tag.getCompound("icon"));
             if (tag.contains("defaultVoltageTier")) {

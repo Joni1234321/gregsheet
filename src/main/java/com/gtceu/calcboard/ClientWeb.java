@@ -272,7 +272,6 @@ public final class ClientWeb {
             o.addProperty("folder", p.folderPath);
             o.addProperty("nodeCount", p.graph.getNodes().size());
             o.addProperty("isActive", p.id.equals(activeId));
-            o.addProperty("isPinned", p.isPinned);
             o.addProperty("isModule", p.isModuleSubPage());
             pages.add(o);
         }

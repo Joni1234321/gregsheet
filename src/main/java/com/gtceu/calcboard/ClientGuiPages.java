@@ -282,17 +282,6 @@ public final class ClientGuiPages {
             if (!set.remove(id)) set.add(id);
         }
 
-        private List<CoreStoragePages.Page> selectedPages() {
-            return CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> selectedPageIds.contains(p.id)).toList();
-        }
-
-        /** Pins all selected pages, or unpins them all if any is pinned. */
-        private void togglePinOfSelection() {
-            List<CoreStoragePages.Page> pages = selectedPages();
-            boolean pin = pages.stream().noneMatch(p -> p.isPinned);
-            pages.forEach(p -> p.isPinned = pin);
-        }
-
         // ---------------------------------------------------------------- drawing
 
         /** Draws the tab in the dock's content area: x, top and width w, down to bottom. */
@@ -376,20 +365,15 @@ public final class ClientGuiPages {
             if (isActive) graphics.fill(x + 2, y, x + 4, y + PAGE_H, ClientGui.Theme.SELECTED);
             int ix = x + indent(depth);
 
-            // The star pins the page to the tab bar; it shows on hover, and always once pinned.
-            boolean pinHover = hover && hit(mouseX, mouseY, ix - 2, y + 3, 11, 14);
-            if (page.isPinned || hover) {
-                graphics.drawString(font, "★", ix, y + 6, page.isPinned ? ClientGui.Theme.TEXT : pinHover ? ClientGui.Theme.MUTED : ClientGui.Theme.FAINT, false);
-            }
             ItemStack icon = page.getEffectiveRepresentativeIcon();
-            if (!icon.isEmpty()) graphics.renderItem(icon, ix + 12, y + 2);
+            if (!icon.isEmpty()) graphics.renderItem(icon, ix, y + 2);
 
             int badgeX = badgeX(font, page);
             boolean badgeHover = hover && hit(mouseX, mouseY, badgeX, y + 4, pageBadgeWidth(font, page.defaultVoltageTier), 12);
             drawTierBadge(graphics, font, page.defaultVoltageTier, badgeX, y + 4, pageBadgeWidth(font, page.defaultVoltageTier), badgeHover);
             if (badgeHover) hoveredBadgePage = page;
 
-            int nameX = ix + 30;
+            int nameX = ix + 19;
             if (CompatAe2.Patterns.getInstance().isPageBound(page.id) && !page.name.startsWith("[AE2]")) {
                 graphics.drawString(font, "AE2", nameX, y + 6, ClientGui.Theme.INPUT, false);
                 nameX += font.width("AE2 ");
@@ -447,8 +431,7 @@ public final class ClientGuiPages {
             if (selectedFolderPaths.size() + selectedPageIds.size() > 1) {
                 addSelectionItems();
             } else {
-                menu.add(text(page.isPinned ? "gui.gtcalcboard.browser.unpin" : "gui.gtcalcboard.browser.pin"), () -> page.isPinned = !page.isPinned)
-                        .add(text("gui.gtcalcboard.browser.rename_page"), () -> {
+                menu.add(text("gui.gtcalcboard.browser.rename_page"), () -> {
                             promptTargetPage = page;
                             openPrompt(PromptMode.RENAME_PAGE, page.name);
                         })
@@ -495,12 +478,6 @@ public final class ClientGuiPages {
 
         private void addSelectionItems() {
             int total = selectedFolderPaths.size() + selectedPageIds.size();
-            if (!selectedPageIds.isEmpty()) {
-                List<CoreStoragePages.Page> pages = selectedPages();
-                boolean anyPinned = pages.stream().anyMatch(p -> p.isPinned);
-                menu.add(Component.translatable(anyPinned ? "gui.gtcalcboard.browser.unpin_multiple_pages" : "gui.gtcalcboard.browser.pin_multiple_pages",
-                        pages.size()).getString(), this::togglePinOfSelection);
-            }
             menu.addDanger(Component.translatable("gui.gtcalcboard.browser.delete_multiple_pages", total).getString(), this::deleteSelectedItems);
         }
 
@@ -627,17 +604,6 @@ public final class ClientGuiPages {
         private void handlePageClick(IndexedPage ip, int depth, double mouseX, double mouseY, int button) {
             CoreStoragePages.Page page = ip.page();
             String pageId = page.id;
-            int ix = x + indent(depth);
-            if (button == 0 && mouseX >= ix - 2 && mouseX <= ix + 9) {
-                if (selectedPageIds.contains(pageId) && selectedPageIds.size() > 1) {
-                    togglePinOfSelection();
-                } else {
-                    page.isPinned = !page.isPinned;
-                }
-                click();
-                return;
-            }
-
             Font font = Minecraft.getInstance().font;
             int badgeX = badgeX(font, page);
             if (mouseX >= badgeX && mouseX <= badgeX + pageBadgeWidth(font, page.defaultVoltageTier) && (button == 0 || button == 1)) {
@@ -692,7 +658,7 @@ public final class ClientGuiPages {
                 boolean draggingSelection = draggingFolder != null ? selectedFolderPaths.contains(draggingFolder) : selectedPageIds.contains(draggingPage.id);
                 if (totalSelected > 1 && draggingSelection) {
                     for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().pageManager.moveFolder(f, target);
-                    selectedPages().forEach(p -> p.setFolderPath(target));
+                    CoreStorage.getInstance().pageManager.getPages().stream().filter(p -> selectedPageIds.contains(p.id)).forEach(p -> p.setFolderPath(target));
                 } else if (draggingFolder != null) {
                     CoreStorage.getInstance().pageManager.moveFolder(draggingFolder, target);
                 } else {
@@ -767,7 +733,7 @@ public final class ClientGuiPages {
         private static final int NAV_W = 16;
 
         /** One tab as laid out this frame; x is before horizontal scrolling. */
-        private record Tab(int index, String name, boolean ae2, boolean pinned, CoreModelTypes.Voltage tier, boolean active, int x, int w) {}
+        private record Tab(int index, String name, boolean ae2, CoreModelTypes.Voltage tier, boolean active, int x, int w) {}
 
         private final ClientGuiScreen screen;
         private int addPinsButtonX = 0;
@@ -810,11 +776,10 @@ public final class ClientGuiPages {
                 CoreStoragePages.Page page = i < open.size() ? open.get(i) : null;
                 String name = page != null ? page.name : "Page 1";
                 boolean ae2 = page != null && CompatAe2.Patterns.getInstance().isPageBound(page.id);
-                boolean pinned = page != null && page.isPinned;
                 CoreModelTypes.Voltage tier = page != null ? page.defaultVoltageTier : null;
-                Tab tab = new Tab(i, name, ae2, pinned, tier, i == activeIdx, x, 0);
+                Tab tab = new Tab(i, name, ae2, tier, i == activeIdx, x, 0);
                 int w = nameWidth(font, tab) + badgeWidth(font, tier) + 4 + (count > 1 ? 26 : 16);
-                tabs.add(new Tab(i, name, ae2, pinned, tier, i == activeIdx, x, w));
+                tabs.add(new Tab(i, name, ae2, tier, i == activeIdx, x, w));
                 x += w + 3;
             }
             return tabs;
@@ -831,15 +796,14 @@ public final class ClientGuiPages {
             scrollX = Math.max(0, Math.min(maxScrollX, scrollX));
         }
 
-        /** Width of the name with its "AE2" and pin marks. */
+        /** Width of the name with its "AE2" mark. */
         private static int nameWidth(Font font, Tab tab) {
-            return (tab.ae2() ? font.width("AE2 ") : 0) + (tab.pinned() ? font.width("★ ") : 0) + font.width(tab.name());
+            return (tab.ae2() ? font.width("AE2 ") : 0) + font.width(tab.name());
         }
 
-        /** The name, after "AE2" for a page tied to an AE2 pattern and a star for a pinned page. */
+        /** The name, after "AE2" for a page tied to an AE2 pattern. */
         private static void drawName(GuiGraphics graphics, Font font, Tab tab, int x, int y, int color) {
             if (tab.ae2()) x = graphics.drawString(font, "AE2 ", x, y, ClientGui.Theme.INPUT, false);
-            if (tab.pinned()) x = graphics.drawString(font, "★ ", x, y, ClientGui.Theme.MUTED, false);
             graphics.drawString(font, tab.name(), x, y, color, false);
         }
 

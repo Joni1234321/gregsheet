@@ -279,20 +279,20 @@ public class ClientGuiDock {
 
     // ---------------------------------------------------------------- shared parts for the dock's tabs
 
-    /** A text box without the game's own border, to sit inside {@link #field}. */
+    /** A text box to draw with {@link #field}. */
     static EditBox newField(Component hint, int maxLength) {
         EditBox box = new EditBox(Minecraft.getInstance().font, 0, 0, 100, 10, hint);
-        box.setBordered(false);
-        box.setTextColor(Theme.TEXT);
         box.setHint(hint);
         box.setMaxLength(maxLength);
         return box;
     }
 
-    /** Draws a text box made by {@link #newField} in the board's colours, and moves it there. */
+    /** Draws a text box in the board's colours instead of the game's black one, and moves it there. */
     static void field(GuiGraphics graphics, EditBox box, int x, int y, int w, int h, int mouseX, int mouseY, float partialTicks) {
         graphics.fill(x, y, x + w, y + h, Theme.SLOT);
         graphics.renderOutline(x, y, w, h, box.isFocused() ? Theme.HOVER_LINE : Theme.SLOT_LINE);
+        box.setBordered(false);
+        box.setTextColor(Theme.TEXT);
         box.setX(x + 4);
         box.setY(y + (h - 8) / 2);
         box.setWidth(w - 8);

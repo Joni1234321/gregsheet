@@ -125,10 +125,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     /** Positions and draws an edit box, and lets it take clicks and keys this frame. */
     private void place(ClientDialog.Kit k, EditBox box, int bx, int by, int bw) {
-        box.setX(bx);
-        box.setY(by);
-        box.setWidth(bw);
-        box.render(k.g, k.mouseX, k.mouseY, 0);
+        ClientGuiDock.field(k.g, box, bx, by, bw, box.getHeight(), k.mouseX, k.mouseY, 0);
         shown.add(box);
     }
 

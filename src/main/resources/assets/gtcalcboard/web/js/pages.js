@@ -88,7 +88,7 @@ function renderPageList(filterText) {
 
             const title = document.createElement("span");
             title.className = "page-item-title";
-            title.textContent = (p.isPinned ? "★ " : "") + (p.title || "Untitled") + (p.isModule ? " (module)" : "");
+            title.textContent = (p.title || "Untitled") + (p.isModule ? " (module)" : "");
             info.appendChild(title);
 
             const badges = document.createElement("div");

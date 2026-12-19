@@ -37,6 +37,10 @@ public final class ClientDialogEdit {
         box.render(k.g, k.mouseX, k.mouseY, 0);
     }
 
+    private static void field(EditBox box, Kit k, int x, int y, int w) {
+        ClientGuiDock.field(k.g, box, x, y, w, box.getHeight(), k.mouseX, k.mouseY, 0);
+    }
+
     private static void focus(GuiEventListener on, GuiEventListener off) {
         on.setFocused(true);
         off.setFocused(false);
@@ -117,11 +121,11 @@ public final class ClientDialogEdit {
                 k.text(label, x + 16, y + 128, Theme.MUTED);
                 // The capacity box starts after its label, or at x + 120 when the label is short.
                 int inputX = Math.max(x + 22 + k.font.width(label), x + 120);
-                place(capacityInput, k, inputX, y + 125);
+                field(capacityInput, k, inputX, y + 125, 45);
                 int buttonX = inputX + 48;
                 k.button(text("gui.gtcalcboard.frame.btn_auto_ratio"), buttonX, y + 124, x + w - 16 - buttonX, 16, this::saveAndBalance);
             }
-            place(titleInput, k, x + 16, y + 42);
+            field(titleInput, k, x + 16, y + 42, w - 32);
             saveCancel(k, x + w, y + h - 26, this::commitSave, this::close);
         }
 
@@ -259,7 +263,7 @@ public final class ClientDialogEdit {
             k.text(text("gui.gtcalcboard.note_label_content"), x + 16, y + 71, Theme.MUTED);
             k.text(text("gui.gtcalcboard.frame_label_color"), x + 16, y + 180, Theme.MUTED);
             swatches(k, CoreModelBox.Note.PALETTE, x + 16, y + 192, selectedColor, c -> selectedColor = c);
-            place(titleInput, k, x + 16, y + 42);
+            field(titleInput, k, x + 16, y + 42, w - 32);
             place(contentInput, k, x + 16, y + 82);
             saveCancel(k, x + w, y + h - 28, this::commitSave, this::close);
         }
@@ -400,7 +404,7 @@ public final class ClientDialogEdit {
         protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.swap_ore.title"));
             k.closeBox(x + w - 18, y + 3, this::close);
-            place(searchBox, k, x + 12, y + 28);
+            field(searchBox, k, x + 12, y + 28, w - 24);
 
             int listX = x + 10, listY = y + LIST_TOP, listW = w - 20;
             k.box(listX, listY, listW, LIST_HEIGHT, Theme.SLOT, Theme.LINE);
@@ -525,7 +529,7 @@ public final class ClientDialogEdit {
             String singleStr = ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack);
             k.text(text("gui.gtcalcboard.editor.target_rate_single", singleStr), x + 16, y + 48, Theme.MUTED);
             k.text(text("gui.gtcalcboard.editor.target_rate_current", String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
-            place(rateEditBox, k, x + 16, y + 80);
+            field(rateEditBox, k, x + 16, y + 80, w - 32);
             OptionalDouble count = requiredCount(stack);
             if (count.isPresent()) {
                 k.text(text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER);

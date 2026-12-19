@@ -240,7 +240,7 @@ function serveSample(req, res) {
     if (route === "/api/pages") {
         return sendJson(res, 200, {
             activePageId: sample.pageId,
-            pages: [{ id: sample.pageId, title: sample.pageTitle, folder: "", nodeCount: sample.nodes.length, isActive: true, isPinned: false, isModule: false }]
+            pages: [{ id: sample.pageId, title: sample.pageTitle, folder: "", nodeCount: sample.nodes.length, isActive: true, isModule: false }]
         });
     }
     if (route === "/api/session") return sendJson(res, 200, { editKey: "sample" });
