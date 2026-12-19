@@ -23,6 +23,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | One lookup helper | Classes, methods and fields of GregTech and other optional mods are looked up by name through `CoreUtil.Reflect`; the per-file copies of that code are gone. Code lines after this: 62872 |
 
+| Second card row, machine screens | The last leftovers of the old second card row, `CompatGregtechGuiHeader`, the booster colours, and the second copy of every click position in the machine settings. A `CompatGui.Handler` now has one method, `drawHeader`, which draws its controls with their click actions; sideways rows of choices are `ClientDialogMachine.ChipRow` |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
@@ -50,12 +52,6 @@ The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDial
 All-Page Totals and the Parts List became one pop-up, and so did the five blueprint pop-ups.
 Still open here: `ClientGuiHotkeys.handleKeyPressed` (about 220 lines).
 The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
-
-### Next: the old second card row (dead since the compact cards)
-Cards no longer have the second row of tier, overclock, badge and config buttons; those settings are in the Details panel. The code that drew and clicked that row is still there but never runs:
-- in `CompatGui.Handler` and every `Compat*Gui`: `populateRow2Buttons`, `renderCardControls`, `handleControlClick`, `handleControlScroll`, `isTierOrSpeedControlHovered`, `isSecondaryControlHovered`, `isMachineConfigHovered`, and what only they use
-- the `Row2Button` stub and `getRow2Buttons` in `ClientRenderCard.TextCache`, and `ClientGuiCard.HEADER_HEIGHT`
-Keep the `renderDialogHeader` / `handleDialogHeader*` methods: the machine pop-up uses them.
 
 ### Step 3: what is left
 - Bigger copy-paste that is not word for word (the `CompatSteam`/`CompatThermal` water and steam rates are done): `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ViewerJeiAdapter`/`Integration.Vanilla`.

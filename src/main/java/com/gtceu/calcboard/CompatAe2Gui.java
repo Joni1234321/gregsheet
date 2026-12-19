@@ -1,13 +1,17 @@
 package com.gtceu.calcboard;
 
+import static com.gtceu.calcboard.ClientDialog.text;
+import static com.gtceu.calcboard.ClientDialogMachine.line;
+
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.*;
 import appeng.integration.modules.jeirei.EncodingHelper;
 import appeng.menu.me.items.PatternEncodingTermMenu;
+import com.gtceu.calcboard.ClientDialog.Kit;
+import com.gtceu.calcboard.ClientGui.Theme;
 import java.lang.reflect.Method;
 import java.util.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -45,10 +49,8 @@ public final class CompatAe2Gui {
      */
     public static class CraftConfirm {
 
-        private record Badge(int x, int y, int w, int h, String pageId) {}
-
-        /** The clickable bottleneck link drawn last frame, or null. */
-        private static Badge bottleneckBadge;
+        /** Holds the link to the slowest step's page, as drawn last frame. */
+        private static final Kit kit = new Kit();
 
         private static final Class<?> craftConfirmScreenClass = resolveClass(
                 "appeng.client.gui.me.crafting.CraftConfirmScreen", "appeng.client.gui.me.CraftConfirmScreen");
@@ -95,28 +97,14 @@ public final class CompatAe2Gui {
             if (!CoreUtil.ModCompat.isAe2Loaded() || !isCraftConfirmScreen(event.getScreen())) return;
             AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) event.getScreen();
             CompatAe2.PlanResult eta = evaluateFromMenu(screen.getMenu());
-            if (eta == null || eta.totalDurationTicks() <= 0) {
-                bottleneckBadge = null;
-                return;
-            }
-            renderEtaPanel(event.getGuiGraphics(), Minecraft.getInstance().font, screen, event.getMouseX(), event.getMouseY(), eta);
+            Kit k = kit.begin(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
+            if (eta != null && eta.totalDurationTicks() > 0) renderEtaPanel(k, screen, eta);
         }
 
         @SubscribeEvent
         public static void onScreenMouseClicked(ScreenEvent.MouseButtonPressed.Pre event) {
             if (!CoreUtil.ModCompat.isAe2Loaded() || !isCraftConfirmScreen(event.getScreen())) return;
-            Badge b = bottleneckBadge;
-            double mx = event.getMouseX();
-            double my = event.getMouseY();
-            if (b == null || mx < b.x() || mx > b.x() + b.w() || my < b.y() || my > b.y() + b.h()) return;
-
-            event.setCanceled(true);
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || b.pageId().isEmpty() || CoreStorage.getInstance().pageManager.getPage(b.pageId()).isEmpty()) return;
-            if (CoreStorage.getInstance().pageManager.openPage(b.pageId())) {
-                playClick();
-                ClientGuiScreen.openScreen(mc.screen);
-            }
+            if (kit.click(event.getMouseX(), event.getMouseY())) event.setCanceled(true);
         }
 
         @SubscribeEvent
@@ -130,8 +118,8 @@ public final class CompatAe2Gui {
             }
             Optional<CoreStoragePages.Page> bound = CompatAe2.Patterns.getInstance().getDirectBoundPage(CompatAe2.PatternId.of(stack));
             event.getToolTip().add(bound.isPresent()
-                    ? Component.literal("§b⚡ " + Component.translatable("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().name).getString())
-                    : Component.literal("§8• " + Component.translatable("gui.gtcalcboard.ae2.tooltip.create_hint").getString()));
+                    ? line(Theme.INPUT, text("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().name))
+                    : line(Theme.MUTED, text("gui.gtcalcboard.ae2.tooltip.create_hint")));
         }
 
         /** Reads the plan from AE2's menu by reflection; the estimate is cached until the plan changes. */
@@ -187,73 +175,49 @@ public final class CompatAe2Gui {
             return !pageId.isEmpty() && CompatAe2.Patterns.getInstance().isPageBound(pageId);
         }
 
-        private static void renderEtaPanel(GuiGraphics graphics, Font font, AbstractContainerScreen<?> screen, int mouseX, int mouseY, CompatAe2.PlanResult eta) {
+        private static void renderEtaPanel(Kit k, AbstractContainerScreen<?> screen, CompatAe2.PlanResult eta) {
             int top = screen.getGuiTop();
-            int boundCount = (int) eta.steps().stream().filter(step -> isLinked(step.boundPageId())).count();
-            boolean hasLinkedGraphs = boundCount > 0;
+            long linked = eta.steps().stream().filter(step -> isLinked(step.boundPageId())).count();
+            int x = screen.getGuiLeft(), y = top >= 28 ? top - 28 : top + screen.getYSize() + 2, w = Math.max(220, screen.getXSize());
 
-            int panelW = Math.max(220, screen.getXSize());
-            int panelH = 26;
-            int panelX = screen.getGuiLeft();
-            int panelY = top >= 28 ? top - 28 : top + screen.getYSize() + 2;
+            k.panel(x, y, w, 26);
+            String title = text("gui.gtcalcboard.ae2.eta.title", eta.formattedEta());
+            k.text(title, x + 6, y + 4, Theme.TEXT);
+            if (linked > 0) k.textRight(linked + " " + text("gui.gtcalcboard.ae2.badge.linked_short"), x + w - 6, y + 4, Theme.MUTED);
+            renderSlowestStep(k, x + 4, y + 13, w - 8, eta);
 
-            graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, hasLinkedGraphs ? 0xEE0B1626 : 0xDD121A24);
-            graphics.renderOutline(panelX, panelY, panelW, panelH, hasLinkedGraphs ? 0xFF0284C7 : 0xFF3D4455);
-
-            String title = "§b⚡ " + Component.translatable("gui.gtcalcboard.ae2.eta.title", eta.formattedEta()).getString();
-            String etaText = title;
-            if (hasLinkedGraphs) {
-                etaText += " §7(" + boundCount + " " + Component.translatable("gui.gtcalcboard.ae2.badge.linked_short").getString() + ")";
-            }
-            graphics.drawString(font, etaText, panelX + 6, panelY + 4, 0xFFFFFFFF, false);
-
-            renderBottleneckButton(graphics, font, panelX, panelY + 14, panelW, mouseX, mouseY, eta);
-
-            if (mouseX >= panelX && mouseX <= panelX + 160 && mouseY >= panelY && mouseY <= panelY + 13) {
-                List<Component> lines = new ArrayList<>();
-                lines.add(Component.literal(title));
-                if (eta.coProcessors() > 0) {
-                    lines.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.ae2.eta.coprocessors", eta.coProcessors()).getString()));
-                }
+            if (k.hover(x, y, w, 12)) {
+                List<Component> lines = new ArrayList<>(List.of(line(Theme.TEXT, title)));
+                if (eta.coProcessors() > 0) lines.add(line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.coprocessors", eta.coProcessors())));
                 for (CompatAe2.PlanStep step : eta.steps()) {
-                    String stepTime = CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks() / 20.0);
-                    String boundBadge = isLinked(step.boundPageId()) ? " §b[⚡ " + step.boundPageName() + "]" : " §8(Standard)";
-                    lines.add(Component.literal("§7• " + step.stepName() + " x" + step.totalCount() + ": §f" + stepTime + boundBadge));
+                    boolean isLinked = isLinked(step.boundPageId());
+                    lines.add(line(Theme.MUTED, step.stepName() + " x" + step.totalCount() + ": " + CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks() / 20.0))
+                            .append(line(isLinked ? Theme.INPUT : Theme.FAINT, " (" + (isLinked ? step.boundPageName() : text("gui.gtcalcboard.ae2.eta.standard")) + ")")));
                 }
-                lines.add(Component.literal("§8§m----------------------------------------"));
-                lines.add(Component.literal("§8* " + Component.translatable("gui.gtcalcboard.ae2.eta.disclaimer").getString()));
-                graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+                lines.add(line(Theme.FAINT, text("gui.gtcalcboard.ae2.eta.disclaimer")));
+                k.g.renderComponentTooltip(k.font, lines, k.mouseX, k.mouseY);
             }
         }
 
-        private static void renderBottleneckButton(GuiGraphics graphics, Font font, int panelX, int btnY, int panelW, int mouseX, int mouseY, CompatAe2.PlanResult eta) {
-            String bName = eta.bottleneckName().isEmpty() ? "Standard" : eta.bottleneckName();
-            String displayBName = font.plainSubstrByWidth(bName, panelW - 35);
-            if (!displayBName.equals(bName) && displayBName.length() > 3) {
-                displayBName = displayBName.substring(0, displayBName.length() - 3) + "...";
-            }
-            int btnX = panelX + 4;
-
-            Optional<CoreStoragePages.Page> page = eta.hasBottleneckPage() && CompatAe2.Patterns.getInstance().isPageBound(eta.bottleneckPageId())
-                    ? CoreStorage.getInstance().pageManager.getPage(eta.bottleneckPageId()) : Optional.empty();
-            if (page.isEmpty()) {
-                graphics.drawString(font, "§7↔ " + displayBName, btnX + 3, btnY, 0xFFAAAAAA, false);
-                bottleneckBadge = null;
+        /** The slowest step's name; a click opens its linked page, if it has one. */
+        private static void renderSlowestStep(Kit k, int x, int y, int w, CompatAe2.PlanResult eta) {
+            String name = eta.bottleneckName().isEmpty() ? text("gui.gtcalcboard.ae2.eta.standard") : eta.bottleneckName();
+            String label = ClientDialogAddons.ellipsize(k.font, text("gui.gtcalcboard.ae2.eta.slowest", name), w - 4);
+            CoreStoragePages.Page page = eta.hasBottleneckPage() && isLinked(eta.bottleneckPageId())
+                    ? CoreStorage.getInstance().pageManager.getPage(eta.bottleneckPageId()).orElse(null) : null;
+            if (page == null) {
+                k.text(label, x + 2, y + 2, Theme.MUTED);
                 return;
             }
-
-            String fullStr = "§e↔ " + displayBName + " §a↗";
-            int btnW = font.width(fullStr) + 6;
-            int btnH = 10;
-            if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
-                graphics.fill(btnX, btnY - 1, btnX + btnW, btnY + btnH, 0x4438BDF8);
-                graphics.renderOutline(btnX, btnY - 1, btnW, btnH + 1, 0xFF38BDF8);
-                graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("§b⚡ " + page.get().name),
-                        Component.literal("§7" + Component.translatable("gui.gtcalcboard.ae2.eta.bottleneck.click").getString())), mouseX, mouseY);
+            int linkW = k.font.width(label) + 4;
+            boolean hover = k.hit(x, y, linkW, 11, () -> {
+                if (CoreStorage.getInstance().pageManager.openPage(page.id)) ClientGuiScreen.openScreen(Minecraft.getInstance().screen);
+            });
+            if (hover) {
+                Theme.hoverBox(k.g, x, y, linkW, 11);
+                k.g.renderComponentTooltip(k.font, List.of(line(Theme.TEXT, page.name), line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.bottleneck.click"))), k.mouseX, k.mouseY);
             }
-            graphics.drawString(font, fullStr, btnX + 3, btnY, 0xFFFFFFFF, false);
-            bottleneckBadge = new Badge(btnX, btnY, btnW, btnH, eta.bottleneckPageId());
+            k.text(label, x + 2, y + 2, Theme.INPUT);
         }
     }
 

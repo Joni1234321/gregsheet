@@ -231,7 +231,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/compat/createnewage/CreateNewAgeModGuiHandler` | `CompatNewAgeGui` |
 | `client/gui/compat/gtceu/GTCEuCoilFusionHeaderRenderer` | `CompatGregtechGui.CoilFusionHeader` |
 | `client/gui/compat/gtceu/GTCEuHardwareStatusRenderer` | `CompatGregtechGui.HardwareStatus` |
-| `client/gui/compat/gtceu/GTCEuMachineDialogHeaderHandler` | `CompatGregtechGuiHeader` |
+| `client/gui/compat/gtceu/GTCEuMachineDialogHeaderHandler` | `CompatGregtechGui` |
 | `client/gui/compat/gtceu/GTCEuMachineDialogHeaderRenderer` | `CompatGregtechGui.HeaderRenderer` |
 | `client/gui/compat/gtceu/GTCEuMachineDialogState` | `CompatGregtechGui.DialogState` |
 | `client/gui/compat/gtceu/GTCEuModGuiHandler` | `CompatGregtechGui` |

@@ -631,22 +631,11 @@ public class ClientRenderCard {
         }
     }
 
-    /** Card texts that only change when the board changes, rebuilt after markDirty(). */
     /** What the card shows that takes work to find: its title, and each slot's dot colour and tag. Rebuilt when marked dirty. */
     public static class TextCache {
 
         /** A slot's dot colour, and the rate tag shown beside it when nothing is wired to it (null for none). */
         public record PortView(String tag, int pinColor) {}
-
-        /** Left over from the old second card row. The Compat*Gui files still fill it; nothing draws it. To be removed. */
-        public record Row2Button(int relX, int width, String text, int textWidth, int color, boolean isAlert, boolean isGlowing,
-                                 ButtonRole role, CoreModelProps.Badge badge) {
-            public enum ButtonRole { TIER, BADGE, GEN, OC, CONFIG, BANNER }
-        }
-
-        public List<Row2Button> getRow2Buttons() {
-            return List.of();
-        }
 
         private boolean dirty = true;
         private String title = "";

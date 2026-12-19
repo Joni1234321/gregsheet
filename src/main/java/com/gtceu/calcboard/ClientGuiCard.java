@@ -14,7 +14,6 @@ import net.minecraft.sounds.SoundEvents;
  * Interactive card widget representing a single GregTech recipe machine node on the canvas.
  */
 public class ClientGuiCard {
-    public static final int HEADER_HEIGHT = 20;
 
     public final CoreModelNode node;
     public final ClientGuiScreen parent;

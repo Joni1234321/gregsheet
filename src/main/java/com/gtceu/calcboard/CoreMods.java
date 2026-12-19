@@ -232,16 +232,13 @@ public class CoreMods {
         default void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {}
     }
 
-    /** Booster, catalyst and oxidizer controls on a card (Star Technology turbines use them). */
+    /** Booster, catalyst and oxidizer controls in the machine settings (Star Technology turbines use them). */
     public interface Boosters extends Extension {
 
         default boolean supportsBoosterControl(CoreModelNode node) { return false; }
         default Component getBoosterDisplayComponent(CoreModelNode node) { return null; }
         default void cycleBooster(CoreModelNode node, int direction) {}
         default void syncBoosterInputs(CoreModelNode node) {}
-        default int getBoosterBackgroundColor(CoreModelNode node, boolean isHovered) { return isHovered ? 0xFF2A303C : 0xFF1E222D; }
-        default int getBoosterBorderColor(CoreModelNode node, boolean isHovered) { return isHovered ? 0xFF6B7B96 : 0xFF353C4D; }
-        default int getBoosterTextColor(CoreModelNode node, boolean isHovered) { return 0xFFFFFFFF; }
         default void buildBoosterTooltip(CoreModelNode node, List<Component> tooltip) {}
     }
 

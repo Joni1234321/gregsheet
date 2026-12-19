@@ -108,10 +108,10 @@ public final class ClientDialogDetails {
             int dirColor = isInput ? Theme.INPUT : Theme.OUTPUT;
             k.text(tr("boundary_pin.label"), x, y, Theme.MUTED);
             k.box(x, y + 12, CONTENT_W, 20, Theme.CARD, dirColor);
-            k.text((isInput ? "» IN" : "« OUT") + " - " + tr(isInput ? "boundary_pin.input" : "boundary_pin.output"), x + 6, y + 18, dirColor);
+            k.text(tr(isInput ? "boundary_pin.input" : "boundary_pin.output"), x + 6, y + 18, dirColor);
             y += 36;
 
-            wideButton(k, x, y, CONTENT_W, 32, "⇄ " + tr("menu.flip_node"), tr("boundary_pin.toggle_side"), "»", () -> flip(pin));
+            wideButton(k, x, y, CONTENT_W, 32, tr("menu.flip_node"), tr("boundary_pin.toggle_side"), "»", () -> flip(pin));
             y += 40;
 
             k.text(tr("boundary_pin.bound_ingredient"), x, y, Theme.MUTED);
@@ -127,7 +127,7 @@ public final class ClientDialogDetails {
             drawFlow(k, x, y, pin, isInput, bound);
             y += 56;
 
-            wideButton(k, x, y, CONTENT_W, 32, "✎ " + tr("menu.rename_pin"), tr("boundary_pin.rename_hint"), "»", () -> {
+            wideButton(k, x, y, CONTENT_W, 32, tr("menu.rename_pin"), tr("boundary_pin.rename_hint"), "»", () -> {
                 if (targetWidget.nameEditor != null) targetWidget.nameEditor.startEditing();
             });
             return null;
@@ -145,7 +145,7 @@ public final class ClientDialogDetails {
             String flowVal = ClientGuiFormat.formatRate(connected ? stats.connectedRate() : 0.0, bound);
             statRow(k, x, y + 20, CONTENT_W, tr(isInput ? "inspector.outflow_rate" : "inspector.inflow_rate"), flowVal, balanced ? Theme.POWER : Theme.INPUT);
             String statVal = !connected ? tr("boundary_pin.status_unconnected")
-                    : balanced ? tr("boundary_pin.status_balanced") : String.format(Locale.ROOT, "Flow: %.1f%%", stats.getPercent());
+                    : balanced ? tr("boundary_pin.status_balanced") : String.format(Locale.ROOT, "%.1f%%", stats.getPercent());
             statRow(k, x, y + 34, CONTENT_W, tr("boundary_pin.status"), statVal, !connected ? Theme.FAINT : (balanced ? Theme.POWER : Theme.SELECTED));
         }
 
@@ -213,7 +213,7 @@ public final class ClientDialogDetails {
             drawBatch(k, x, y, node, isFluid);
             y += 40;
 
-            wideButton(k, x, y, CONTENT_W, 36, "⚙ " + tr("inspector.configure_junction_btn"), tr("inspector.configure_junction_sub"), "»",
+            wideButton(k, x, y, CONTENT_W, 36, tr("inspector.configure_junction_btn"), tr("inspector.configure_junction_sub"), "»",
                     () -> screen.dialogManager.openJunctionSupplyDialog(node));
             y += 44;
 
@@ -272,19 +272,20 @@ public final class ClientDialogDetails {
             if (page == null) return null;
             Component tooltip = null;
 
-            panelHeader(k, px, py, PW, "📄 " + tr("page_settings.title"), null);
-            boolean popHov = k.hit(px + PW - 30, py + 5, 12, 12, () -> {
+            panelHeader(k, px, py, PW, tr("page_settings.title"), null);
+            if (k.button(tr("page_settings.pop_out"), px + PW - 72, py + 4, 50, 14, () -> {
                 closeAction.run();
                 screen.dialogManager.openPageSettingsDialog(page);
-            });
-            k.text("↗", px + PW - 29, py + 6, popHov ? Theme.TEXT : Theme.MUTED);
+            })) {
+                tooltip = Component.translatable("gui.gtcalcboard.page_settings.pop_out_tooltip");
+            }
 
             int x = px + 8;
             int y = py + 28;
             field(k, x, y, CONTENT_W, 30, null);
             k.text(k.font.plainSubstrByWidth(page.name, CONTENT_W - 12), x + 6, y + 4, Theme.TEXT);
             String folder = page.folderPath.isEmpty() ? "/" : page.folderPath;
-            k.text("📁 " + k.font.plainSubstrByWidth(folder, CONTENT_W - 20), x + 6, y + 16, Theme.MUTED);
+            k.text(k.font.plainSubstrByWidth(folder, CONTENT_W - 12), x + 6, y + 16, Theme.MUTED);
             y += 34;
 
             k.text(tr("page_settings.target_voltage"), x, y, Theme.MUTED);
@@ -303,7 +304,7 @@ public final class ClientDialogDetails {
                 CoreModelTypes.Voltage tier = tiers.get(hovered);
                 tooltip = tier == null
                         ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto")
-                        : Component.literal(tier.formatCode + tier.name + " §7(" + String.format(Locale.ROOT, "%,d", tier.voltage) + " EU/t)");
+                        : Component.literal(String.format(Locale.ROOT, "%s (%,d EU/t)", tier.name, tier.voltage));
             }
             y += 80;
 
@@ -317,16 +318,9 @@ public final class ClientDialogDetails {
             y += 22;
 
             int applicableCount = ClientGuiActions.countBatchApplicableNodes(screen.getGraph(), currentTier);
-            String label = k.font.plainSubstrByWidth("⚡ " + tr("page_settings.apply_to_existing", applicableCount), CONTENT_W - 8);
-            boolean btnHov;
-            if (currentTier != null && applicableCount > 0) {
-                btnHov = k.button(label, x, y, CONTENT_W, 22, Kit.Style.PRIMARY, () -> screen.actionHandler.batchApplyPageTargetVoltage());
-            } else {
-                btnHov = k.hover(x, y, CONTENT_W, 22);
-                k.box(x, y, CONTENT_W, 22, Theme.CARD, Theme.LINE);
-                k.g.drawCenteredString(k.font, label, x + CONTENT_W / 2, y + 7, Theme.FAINT);
-            }
-            if (btnHov) tooltip = Component.translatable("gui.gtcalcboard.page_settings.apply_to_existing_tooltip");
+            String label = k.font.plainSubstrByWidth(tr("page_settings.apply_to_existing", applicableCount), CONTENT_W - 8);
+            k.button(label, x, y, CONTENT_W, 22, Kit.Style.PRIMARY, currentTier != null && applicableCount > 0 ? () -> screen.actionHandler.batchApplyPageTargetVoltage() : null);
+            if (k.hover(x, y, CONTENT_W, 22)) tooltip = Component.translatable("gui.gtcalcboard.page_settings.apply_to_existing_tooltip");
             return tooltip;
         }
     }
@@ -346,11 +340,11 @@ public final class ClientDialogDetails {
             g.fill(x, y, x + w, y + h, cur || lit ? Theme.CARD_LINE : Theme.CARD);
             g.renderOutline(x, y, w, h, cur ? Theme.SELECTED : lit ? Theme.HOVER_LINE : Theme.CARD_LINE);
             if (tier == null) {
-                g.drawCenteredString(font, "Auto", x + w / 2, y + (h - 8) / 2, cur ? Theme.SELECTED : lit ? Theme.TEXT : Theme.MUTED);
+                g.drawCenteredString(font, tr("page_settings.tier_auto"), x + w / 2, y + (h - 8) / 2, cur ? Theme.SELECTED : lit ? Theme.TEXT : Theme.MUTED);
             } else {
                 ClientGui.TierLabel.draw(g, tier, x + (w - ClientGui.TierLabel.width(tier)) / 2, y + (h - ClientGui.TierLabel.HEIGHT) / 2);
             }
-            if (locked && !cur) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xAA000000 | (Theme.PANEL & 0xFFFFFF));
+            if (locked && !cur) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, Theme.alpha(Theme.PANEL, 170));
         }
 
         /** Four columns of 16-high tier chips, 4 apart. A null pick locks them. Returns the hovered chip's index, or -1. */
@@ -385,7 +379,7 @@ public final class ClientDialogDetails {
 
         /** Grey label on the left, coloured value on the right. */
         static void statRow(Kit k, int x, int y, int w, String label, String value, int color) {
-            k.text(label, x + 6, y, Theme.FAINT);
+            k.text(k.font.plainSubstrByWidth(label, w - 16 - k.font.width(value)), x + 6, y, Theme.FAINT);
             k.textRight(value, x + w - 6, y, color);
         }
 
@@ -403,7 +397,7 @@ public final class ClientDialogDetails {
          */
         static class MachineParts extends ClientDialogDetails.Base {
             private static final int PW = ClientGuiWidgets.DetailsPanel.PANEL_WIDTH;
-            private static final String[] BACTERIA_LABELS = {"★ 5/1", "5/5", "1/5"};
+            private static final String[] BACTERIA_LABELS = {"5/1", "5/5", "1/5"};
             private static final int[][] BACTERIA_PRESETS = {{5, 1}, {5, 5}, {1, 5}};
             private static final int[] THROTTLE_PRESETS = {25, 50, 75, 100};
             private static final CoreModelTypes.SteamMode[] STEAM_MODES = {CoreModelTypes.SteamMode.LOW_PRESSURE, CoreModelTypes.SteamMode.HIGH_PRESSURE};
@@ -560,8 +554,9 @@ public final class ClientDialogDetails {
                 k.button("+", x + 76, cy, 16, 16, () -> ClientGuiCard.Interaction.adjustMachineCount(widget, screen, node, 1, CalcBoard.Safety.isShiftDown()));
                 k.button("/2", x + 94, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 0.5));
                 k.button("x2", x + 118, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 2.0));
-                k.tab("⌖", x + 142, cy, 18, 16, node.isBaseNode, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
-                return null;
+                // The same mark as on the card; there is no room for the words.
+                boolean hov = k.tab("⌖", x + 142, cy, 18, 16, node.isBaseNode, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
+                return hov ? Component.translatable("gui.gtcalcboard.tooltip.target_base") : null;
             }
 
             private void editCount(Kit k, int textX) {
@@ -659,15 +654,15 @@ public final class ClientDialogDetails {
             }
 
             private Component energyHatch(Kit k, int x, int y, int w) {
-                k.text("⚡ " + tr("inspector.energy_hatch"), x, y, Theme.MUTED);
+                k.text(tr("inspector.energy_hatch"), x, y, Theme.MUTED);
                 CompatGregtechAddons.EnergyHatch hatch = primaryEnergyHatch(node);
                 String banner = tr("inspector.hatch_missing");
                 if (hatch != null) {
                     long capacity = CompatGregtechHatches.EnergyCalculator.getMaxEUtCapacity(node);
                     long count = node.getAddons().stream().filter(a -> a instanceof CompatGregtechAddons.EnergyHatch).count();
-                    banner = String.format(Locale.ROOT, "⚡ %s%s %dA (%,d EU/t)", count > 1 ? count + "x " : "", hatch.tier.name, hatch.amperage, capacity);
+                    banner = String.format(Locale.ROOT, "%s%s %dA (%,d EU/t)", count > 1 ? count + "x " : "", hatch.tier.name, hatch.amperage, capacity);
                 }
-                int color = hatch != null ? Theme.INPUT : Theme.PROBLEM;
+                int color = hatch != null ? Theme.POWER : Theme.PROBLEM;
                 k.box(x, y + 12, w, 20, Theme.CARD, color);
                 k.text(k.font.plainSubstrByWidth(banner, w - 8), x + 6, y + 18, color);
 
@@ -682,7 +677,7 @@ public final class ClientDialogDetails {
                 });
                 if (i < 0) return null;
                 CoreModelTypes.Voltage t = tiers.get(i);
-                return Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.name, 2, (long) t.voltage * 2L);
+                return Component.translatable("gui.gtcalcboard.inspector.hatch_install_tooltip", t.name, 2, String.format(Locale.ROOT, "%,d", t.voltage * 2L));
             }
 
             private static CompatGregtechAddons.EnergyHatch primaryEnergyHatch(CoreModelNode node) {
@@ -711,7 +706,7 @@ public final class ClientDialogDetails {
             }
 
             private Component steamMode(Kit k, int x, int y, int w) {
-                k.text("♨ " + tr("inspector.steam_mode"), x, y, Theme.MUTED);
+                k.text(tr("inspector.steam_mode"), x, y, Theme.MUTED);
                 int btnW = (w - 4) / 2;
                 CoreModelTypes.SteamMode curMode = node.getSteamMode() != null && node.getSteamMode().isSteam() ? node.getSteamMode() : CoreModelTypes.SteamMode.HIGH_PRESSURE;
                 for (int i = 0; i < STEAM_MODES.length; i++) {
@@ -724,12 +719,12 @@ public final class ClientDialogDetails {
                         ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), curMode)
                         : (node.getBaseEUt() > 0 ? node.getBaseEUt() : 4.0) * 2.0;
                 String flowText = tr("inspector.steam_flow", String.format(Locale.ROOT, "%.1f", ratePerTick), String.format(Locale.ROOT, "%,.0f", ratePerTick * 20.0));
-                k.g.drawCenteredString(k.font, flowText, x + w / 2, y + 39, Theme.SELECTED);
+                k.g.drawCenteredString(k.font, flowText, x + w / 2, y + 39, Theme.TEXT);
                 return null;
             }
 
             private Component boiler(Kit k, int x, int y, int w) {
-                k.text("♨ " + tr("inspector.boiler_control"), x, y, Theme.MUTED);
+                k.text(tr("inspector.boiler_control"), x, y, Theme.MUTED);
                 ClientGuiCard widget = targetWidget;
                 wideButton(k, x, y + 12, w, 20, CoreModelTypes.BoilerTier.getBoilerTier(node).displayName, null, "»",
                         () -> ClientGuiCard.TierChange.changeTier(widget, node, screen, 1));
@@ -745,7 +740,7 @@ public final class ClientDialogDetails {
 
             /** Bacterial Hydrocarbon Harvester colony stats. */
             private Component bacteria(Kit k, int x, int y, int w) {
-                k.text("✦ " + tr("bacteria_stats.title"), x, y, Theme.MODULE);
+                k.text(tr("bacteria_stats.title"), x, y, Theme.MUTED);
                 int p = CompatStarTech.Bacteria.getProduction(node);
                 int m = CompatStarTech.Bacteria.getMetabolism(node);
                 stepper(k, "P", p, true, x, y + 12, d -> setBacteria(p + d, m));
@@ -761,9 +756,9 @@ public final class ClientDialogDetails {
             private static void stepper(Kit k, String label, int val, boolean highIsGood, int x, int y, IntConsumer change) {
                 k.text(label + ":", x, y + 2, Theme.MUTED);
                 k.button("-", x + 16, y, 14, 12, () -> change.accept(-1));
-                k.text(String.valueOf(val), x + 32, y + 2, Theme.SELECTED);
+                k.text(String.valueOf(val), x + 32, y + 2, Theme.TEXT);
                 k.button("+", x + 40, y, 14, 12, () -> change.accept(1));
-                k.text(ClientDialogMachineViews.Bacteria.formatStatBar(val, highIsGood), x + 58, y + 2, Theme.TEXT);
+                ClientDialogMachineViews.Bacteria.drawStat(k, val, highIsGood, x + 60, y + 2);
             }
 
             private void setBacteria(int production, int metabolism) {
@@ -776,7 +771,7 @@ public final class ClientDialogDetails {
             /** Star Technology Hellforge crucible heating fluid and infernal parallels. */
             private Component hellForge(Kit k, int x, int y, int w) {
                 CompatStarTech.HellForge.ensureDefaultHeat(node);
-                k.text("🔥 " + tr("hellforge.crucible_heat"), x, y, Theme.OUTPUT);
+                k.text(tr("hellforge.crucible_heat"), x, y, Theme.MUTED);
 
                 int curTemp = CompatStarTech.HellForge.getOperatingTemperature(node);
                 int reqTemp = CompatStarTech.HellForge.getRequiredTemperature(node);
@@ -788,13 +783,13 @@ public final class ClientDialogDetails {
                 // Clicking the temperature resets it to the minimum the recipe needs.
                 boolean hov = k.hit(x + 19, rowY, 68, 14, edit(() -> CompatStarTech.HellForge.setOperatingTemperature(node,
                         CompatStarTech.HellForge.getFluidForTemperature(CompatStarTech.HellForge.getRequiredTemperature(node)).maxTempMK)));
-                k.box(x + 19, rowY, 68, 14, hov ? Theme.CARD_LINE : Theme.CARD, deficit ? Theme.PROBLEM : hov ? Theme.HOVER_LINE : Theme.OUTPUT);
-                k.g.drawCenteredString(k.font, String.format(Locale.ROOT, "%,d MK", curTemp), x + 53, rowY + 3, deficit ? Theme.PROBLEM : Theme.OUTPUT);
+                k.box(x + 19, rowY, 68, 14, hov ? Theme.CARD_LINE : Theme.CARD, deficit ? Theme.PROBLEM : hov ? Theme.HOVER_LINE : Theme.CARD_LINE);
+                k.g.drawCenteredString(k.font, String.format(Locale.ROOT, "%,d MK", curTemp), x + 53, rowY + 3, deficit ? Theme.PROBLEM : Theme.TEXT);
                 k.button("+", x + 90, rowY, 16, 14, edit(() -> CompatStarTech.HellForge.cycleTemperature(node, 1)));
 
                 if (deficit) k.text(String.format(Locale.ROOT, "⚠ <%,d", reqTemp), x + 110, rowY + 3, Theme.PROBLEM);
-                else k.text(String.format(Locale.ROOT, "⚡ %dx", CompatStarTech.HellForge.computeInfernalParallel(node)), x + 110, rowY + 3, Theme.POWER);
-                k.text(k.font.plainSubstrByWidth(fluid.formulaSymbol + " " + fluid.getDisplayName(), w), x, y + 30, Theme.OUTPUT);
+                else k.text(CompatStarTech.HellForge.computeInfernalParallel(node) + "x", x + 110, rowY + 3, Theme.POWER);
+                k.text(k.font.plainSubstrByWidth(fluid.getDisplayName(), w), x, y + 30, Theme.MUTED);
                 return null;
             }
 
@@ -803,7 +798,7 @@ public final class ClientDialogDetails {
                 field(k, x, y + 12, w, 20, null);
                 var subPage = node.getDedicatedSubPage();
                 String path = subPage != null ? subPage.name : (node.getSubPageId().isEmpty() ? "/" : node.getSubPageId());
-                k.text("📁 " + k.font.plainSubstrByWidth(path, w - 20), x + 6, y + 18, Theme.TEXT);
+                k.text(k.font.plainSubstrByWidth(path, w - 12), x + 6, y + 18, Theme.TEXT);
 
                 k.button(tr("inspector.open_subpage"), x, y + 36, w, 22, node.getSubPageId().isEmpty() ? null : () -> screen.openModuleSubPage(node));
 
@@ -814,7 +809,7 @@ public final class ClientDialogDetails {
             }
 
             private Component machineConfig(Kit k, int x, int y, int w) {
-                wideButton(k, x, y, w, 36, "⚙ " + tr("inspector.machine_config"), tr(node.isMultiblock() ? "inspector.multiblock" : "inspector.singleblock"), "»", () -> {
+                wideButton(k, x, y, w, 36, tr("inspector.machine_config"), tr(node.isMultiblock() ? "inspector.multiblock" : "inspector.singleblock"), "»", () -> {
                     targetWidget.commitCountEdit();
                     screen.dialogManager.openMachineConfigDialog(node);
                 });

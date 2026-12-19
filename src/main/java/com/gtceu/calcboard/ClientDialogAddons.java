@@ -1,23 +1,21 @@
 package com.gtceu.calcboard;
 
 import static com.gtceu.calcboard.ClientDialog.text;
+import static com.gtceu.calcboard.ClientDialogMachine.line;
 
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.*;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.*;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * The add-on parts of the machine settings dialog: installed add-ons tray, add-on catalog, custom add-on builder.
- * Each part owns a Kit: the dialog calls render, then sends clicks to mouseClicked, which runs the part drawn under the mouse.
- */
+/** The add-on parts of the machine settings dialog: installed add-ons tray, add-on catalog, custom add-on builder. */
 public final class ClientDialogAddons {
     private ClientDialogAddons() {}
 
@@ -35,10 +33,12 @@ public final class ClientDialogAddons {
     /** Name, mod-specific lines, and the description when the mod adds nothing. */
     private static List<Component> baseTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean installed) {
         List<Component> tooltip = new ArrayList<>();
-        tooltip.add(Component.literal("§f" + addon.getName()));
+        tooltip.add(line(Theme.TEXT, addon.getName()));
         CoreMods.getAdapterForNode(node).buildAddonTooltip(node, addon, installed, tooltip);
         String desc = addon.getDescription();
-        if (tooltip.size() <= 1 && desc != null && !desc.isEmpty()) tooltip.add(Component.literal("§7" + desc));
+        if (tooltip.size() <= 1 && desc != null) {
+            for (String part : desc.split("\n")) if (!part.isEmpty()) tooltip.add(line(Theme.MUTED, part));
+        }
         return tooltip;
     }
 
@@ -49,71 +49,58 @@ public final class ClientDialogAddons {
     // ---- Installed add-ons tray ----
 
     public static class ActiveAddons {
-        private static final int PER_PAGE = 10;
+        private static final int PITCH = 36;
         private final ClientDialogMachine dialog;
-        private final Kit kit = new Kit();
         private int scrollOffset = 0;
 
         public ActiveAddons(ClientDialogMachine dialog) {
             this.dialog = dialog;
         }
 
-        public void resetScroll() {
+        void resetScroll() {
             scrollOffset = 0;
         }
 
-        /** Mouse wheel over the tray moves one add-on per notch. */
-        public void scroll(double delta) {
-            if (delta < 0) scrollOffset++;
-            else if (delta > 0 && scrollOffset > 0) scrollOffset--;
-        }
-
-        public void render(GuiGraphics g, Font font, CoreModelNode node, int x, int y, int dialogW, int mX, int mY) {
-            Kit k = kit.begin(g, mX, mY);
-            k.panel(x + 6, y + 70, dialogW - 12, 54);
-
+        void draw(Kit k, CoreModelNode node, int x, int y, int w) {
             List<CoreCatalogAddon> active = node.getAddons();
-            int maxScroll = Math.max(0, active.size() - PER_PAGE);
-            scrollOffset = Math.min(scrollOffset, maxScroll);
+            int visible = w / PITCH;
+            int maxScroll = Math.max(0, active.size() - visible);
+            scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+            if (k.hover(x, y, w, 54)) dialog.wheel = delta -> scrollOffset -= (int) Math.signum(delta);
 
-            k.text(text("gui.gtcalcboard.config.active_addons", String.valueOf(active.size())), x + 10, y + 73, Theme.INPUT);
+            k.text(text("gui.gtcalcboard.config.active_addons", active.size()), x, y + 4, Theme.TEXT);
             if (active.isEmpty()) {
-                k.text(text("gui.gtcalcboard.config.no_addons_installed"), x + 10, y + 96, Theme.FAINT);
+                k.text(text("gui.gtcalcboard.config.no_addons_installed"), x, y + 26, Theme.FAINT);
                 return;
             }
 
-            k.button(text("gui.gtcalcboard.config.clear_all"), x + dialogW - 80, y + 72, 72, 12, Kit.Style.DANGER, () -> clearAll(node));
+            k.button(text("gui.gtcalcboard.config.clear_all"), x + w - 68, y + 2, 68, 13, Kit.Style.DANGER, () -> clearAll(node));
             if (maxScroll > 0) {
-                int navX = x + dialogW - 150;
-                k.button("◀", navX, y + 72, 16, 12, () -> scrollOffset = Math.max(0, scrollOffset - 1));
-                g.drawCenteredString(font, (scrollOffset + 1) + "/" + (maxScroll + 1), navX + 28, y + 74, Theme.MUTED);
-                k.button("▶", navX + 40, y + 72, 16, 12, () -> scrollOffset = Math.min(maxScroll, scrollOffset + 1));
+                int navX = x + w - 144;
+                k.button("◀", navX, y + 2, 16, 13, () -> scrollOffset--);
+                k.textCenter((scrollOffset + 1) + "/" + (maxScroll + 1), navX + 34, y + 5, Theme.MUTED);
+                k.button("▶", navX + 52, y + 2, 16, 13, () -> scrollOffset++);
             }
 
-            for (int i = scrollOffset; i < Math.min(active.size(), scrollOffset + PER_PAGE); i++) {
+            for (int i = scrollOffset; i < Math.min(active.size(), scrollOffset + visible); i++) {
                 CoreCatalogAddon addon = active.get(i);
-                int sx = x + 10 + (i - scrollOffset) * 36;
-                int sy = y + 86;
-                boolean hover = k.hit(sx, sy, 32, 32, () -> remove(node, addon));
-                k.box(sx, sy, 32, 32, hover ? Theme.CARD_LINE : Theme.SLOT, hover ? Theme.PROBLEM : Theme.SLOT_LINE);
+                int sx = x + (i - scrollOffset) * PITCH;
+                int sy = y + 18;
+                boolean hover = k.hit(sx, sy, 34, 32, () -> remove(node, addon));
+                k.box(sx, sy, 34, 32, hover ? Theme.CARD_LINE : Theme.SLOT, hover ? Theme.PROBLEM : Theme.SLOT_LINE);
 
                 ItemStack sample = addon.getRenderItemStack();
-                renderItem(k, sample, sx + 8, sy + 4);
-                if (sample != null && sample.getCount() > 1) g.renderItemDecorations(font, sample, sx + 8, sy + 4);
-                String badge = dialog.formatAddonBadge(addon);
-                if (!badge.isEmpty()) g.drawCenteredString(font, font.plainSubstrByWidth(badge, 38), sx + 16, sy + 22, Theme.MUTED);
+                renderItem(k, sample, sx + 9, sy + 4);
+                if (sample != null && sample.getCount() > 1) k.g.renderItemDecorations(k.font, sample, sx + 9, sy + 4);
+                k.textCenter(k.font.plainSubstrByWidth(ClientDialogMachine.addonBadge(node, addon), 32), sx + 17, sy + 22, Theme.MUTED);
 
                 if (hover) {
                     List<Component> tooltip = baseTooltip(node, addon, true);
-                    tooltip.add(Component.literal("§c").append(Component.translatable("gui.gtcalcboard.config.remove")));
-                    ClientDialogMachine.appendAdvancedTooltipDebugInfo(tooltip, addon);
+                    tooltip.add(line(Theme.PROBLEM, text("gui.gtcalcboard.addon.click_remove")));
+                    ClientDialogMachine.addDebugInfo(tooltip, addon);
                     dialog.deferredTooltip = tooltip;
                 }
             }
-        }
-
-        public boolean mouseClicked(double mX, double mY, CoreModelNode node, int x, int y, int dialogW) {
-            return kit.click(mX, mY);
         }
 
         private void clearAll(CoreModelNode node) {
@@ -127,7 +114,6 @@ public final class ClientDialogAddons {
             resetRotor(node);
             if (node.isGenerator()) node.autoCalculateTurbineParallel();
             scrollOffset = 0;
-            changed();
         }
 
         private void remove(CoreModelNode node, CoreCatalogAddon addon) {
@@ -136,13 +122,6 @@ public final class ClientDialogAddons {
                 resetRotor(node);
                 node.setParallel(1);
             }
-            scrollOffset = Math.min(scrollOffset, Math.max(0, node.getAddons().size() - PER_PAGE));
-            changed();
-        }
-
-        private void changed() {
-            dialog.addonCatalogView.invalidateCache();
-            dialog.parent.markSummaryDirty();
         }
     }
 
@@ -152,7 +131,7 @@ public final class ClientDialogAddons {
     private record CardData(CoreCatalogAddon addon, ItemStack sample, String name, String badge, String subtitle,
                             boolean installed, int count, boolean thermalFull, int maxSlots, int sameTypeTotal) {}
 
-    private static CardData buildCardData(Font font, CoreModelNode node, CoreCatalogAddon addon, int cardW, boolean list, ClientDialogMachine dialog) {
+    private static CardData buildCardData(Font font, CoreModelNode node, CoreCatalogAddon addon, int cardW, boolean list) {
         int count = (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count();
         boolean installed;
         if (isResetCard(addon)) {
@@ -166,8 +145,9 @@ public final class ClientDialogAddons {
         boolean thermalFull = addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && !addon.isThermalUpgradeKit() && node.getAddons().stream()
                 .filter(a -> a.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && !a.isThermalUpgradeKit()).count() >= 3;
 
+        String badge = ClientDialogMachine.addonBadge(node, addon);
         String name = list
-                ? font.plainSubstrByWidth(addon.getName(), cardW - 100)
+                ? ellipsize(font, addon.getName(), cardW - 60 - font.width(badge))
                 : ellipsize(font, addon.getName()
                         .replace("Turbine Rotor", "Rotor")
                         .replace("Reflector", "Refl.")
@@ -175,7 +155,7 @@ public final class ClientDialogAddons {
                         .replace("Advanced", "Adv.")
                         .replace("Borealic", "Boreal.")
                         .replace("Complex", "Compl."), cardW - 36);
-        String subtitle = list ? "" : ellipsize(font, ClientDialogMachine.getAddonSubtitle(addon, node), cardW - 28);
+        String subtitle = list ? "" : ellipsize(font, ClientDialogMachine.addonSubtitle(node, addon), cardW - 28);
 
         int maxSlots = 0, sameTypeTotal = 0;
         if (addon.category == CoreCatalogAddon.Category.HATCH_BUS) {
@@ -186,11 +166,12 @@ public final class ClientDialogAddons {
             sameTypeTotal = countAddons(node, addon.category);
         }
 
-        return new CardData(addon, addon.getRenderItemStack(), name, dialog.formatAddonBadge(addon), subtitle,
+        return new CardData(addon, addon.getRenderItemStack(), name, badge, subtitle,
                 installed, count, thermalFull, maxSlots, sameTypeTotal);
     }
 
-    private static String ellipsize(Font font, String text, int maxW) {
+    /** The text, cut with dots at the end when it is wider than maxW. */
+    static String ellipsize(Font font, String text, int maxW) {
         return font.width(text) > maxW ? font.plainSubstrByWidth(text, Math.max(16, maxW - font.width("..."))) + "..." : text;
     }
 
@@ -199,9 +180,9 @@ public final class ClientDialogAddons {
         if (list) {
             renderItem(k, card.sample(), bx + 2, by + 2);
             k.text(card.name(), bx + 22, by + 6, card.installed() ? Theme.POWER : Theme.TEXT);
-            if (!card.badge().isEmpty()) k.text(card.badge(), bx + cardW - 65, by + 6, Theme.TEXT);
+            k.textRight(card.badge(), right - 28, by + 6, Theme.MUTED);
             if (card.installed()) {
-                k.textRight(hover ? "✖" : card.count() > 1 ? "✔x" + card.count() : "✔", right, by + 6, hover ? Theme.PROBLEM : Theme.POWER);
+                k.textRight(hover ? "✕" : card.count() > 1 ? card.count() + "x" : "✔", right, by + 6, hover ? Theme.PROBLEM : Theme.POWER);
             } else {
                 k.textRight("+", right, by + 6, hover ? Theme.POWER : Theme.MUTED);
             }
@@ -223,12 +204,12 @@ public final class ClientDialogAddons {
         boolean thermal = cat == CoreCatalogAddon.Category.THERMAL_AUGMENT && !card.addon().isThermalUpgradeKit();
 
         if (!energy && !hatch && !thermal) {
-            if (card.installed()) k.textRight(hover ? "✖" : "✔", right, y, hover ? Theme.PROBLEM : Theme.POWER);
+            if (card.installed()) k.textRight(hover ? "✕" : "✔", right, y, hover ? Theme.PROBLEM : Theme.POWER);
         } else if (count > 1) {
-            k.textRight("✔x" + count, right, y, Theme.POWER);
+            k.textRight(count + "x", right, y, Theme.POWER);
         } else if (count == 1) {
             boolean canAddMore = !energy || card.sameTypeTotal() < card.maxSlots();
-            k.textRight(!hover ? "✔" : canAddMore ? "§a+§7/§c-" : "✖", right, y, hover ? Theme.PROBLEM : Theme.POWER);
+            k.textRight(!hover ? "✔" : canAddMore ? "+" : "✕", right, y, hover && !canAddMore ? Theme.PROBLEM : Theme.POWER);
         } else if (hatch && card.sameTypeTotal() >= card.maxSlots()) {
             k.textRight(card.sameTypeTotal() + "/" + card.maxSlots(), right, y, Theme.FAINT);
         } else if (thermal && card.thermalFull()) {
@@ -238,19 +219,19 @@ public final class ClientDialogAddons {
 
     private static List<Component> catalogTooltip(CoreModelNode node, CoreCatalogAddon addon) {
         List<Component> tooltip = baseTooltip(node, addon, false);
-        if (addon.category == CoreCatalogAddon.Category.HATCH_BUS) {
-            int maxSlots = maxHatchSlots(node, addon);
-            tooltip.add(Component.literal(String.format(Locale.ROOT, "§7[Slots: §a%d §7/ §e%d§7]", installedHatchesOfType(node, addon), maxSlots)));
-            tooltip.add(Component.literal("§eLeft-Click: §aAdd 1 Hatch"));
-            tooltip.add(Component.literal("§eShift + Left-Click: §aFill All (" + maxSlots + "x)"));
-            tooltip.add(Component.literal("§eRight-Click: §cRemove 1 Hatch"));
+        boolean hatch = addon.category == CoreCatalogAddon.Category.HATCH_BUS;
+        if (hatch || addon.category == CoreCatalogAddon.Category.ENERGY_HATCH) {
+            int maxSlots = hatch ? maxHatchSlots(node, addon) : CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
+            int used = hatch ? installedHatchesOfType(node, addon) : countAddons(node, addon.category);
+            tooltip.add(line(Theme.MUTED, text("gui.gtcalcboard.addon.slots", used, maxSlots)));
+            if (used < maxSlots) tooltip.add(line(Theme.POWER, text("gui.gtcalcboard.addon.click_add_one")));
+            if (hatch && used < maxSlots) tooltip.add(line(Theme.POWER, text("gui.gtcalcboard.addon.shift_click_fill", maxSlots)));
+            tooltip.add(line(Theme.PROBLEM, text("gui.gtcalcboard.addon.right_click_remove_one")));
         } else if (!addon.isThermalUpgradeKit()) {
             boolean installed = !isResetCard(addon) && CoreMods.getAdapterForNode(node).isAddonInstalled(node, addon);
-            tooltip.add(installed
-                    ? Component.literal("§c").append(Component.translatable("gui.gtcalcboard.config.remove"))
-                    : Component.literal("§a").append(Component.translatable("gui.gtcalcboard.config.install")));
+            tooltip.add(installed ? line(Theme.PROBLEM, text("gui.gtcalcboard.addon.click_remove")) : line(Theme.POWER, text("gui.gtcalcboard.addon.click_install")));
         }
-        ClientDialogMachine.appendAdvancedTooltipDebugInfo(tooltip, addon);
+        ClientDialogMachine.addDebugInfo(tooltip, addon);
         return tooltip;
     }
 
@@ -310,10 +291,6 @@ public final class ClientDialogAddons {
                     .thenComparing(a -> Objects.toString(a.id, "")));
 
     // ---- Category chips ----
-
-    static String categoryLabel(CoreCatalogAddon.Category cat) {
-        return text(cat == null ? "gui.gtcalcboard.addon_cat.all" : cat.translatableKey);
-    }
 
     /** "All", the categories this machine can use, then Recipe Override and Custom. */
     private static List<CoreCatalogAddon.Category> categoriesForFilter(CoreModelNode node) {
@@ -400,17 +377,12 @@ public final class ClientDialogAddons {
 
     // ---- Add-on catalog view ----
 
-    /** Searchable add-on catalog with category chips, in grid or list view. */
+    /** Searchable add-on catalog, in grid or list view. */
     public static class CatalogView {
 
         private final ClientDialogMachine dialog;
         private final EditBox searchBox;
-        private final Kit kit = new Kit();
         private int catalogScroll = 0;
-        public double categoryScrollX = 0;
-        /** The mouse button and height of the click being handled: right click removes, the scrollbar jumps to the height. */
-        private int button;
-        private double clickY;
         private List<CoreCatalogAddon> cachedFilteredCatalog = null;
         private List<CoreCatalogAddon.Category> cachedFilterCategories = null;
 
@@ -426,90 +398,36 @@ public final class ClientDialogAddons {
             this.dialog = dialog;
             this.searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, 160, 14, Component.translatable("gui.gtcalcboard.config.search_hint"));
             this.searchBox.setMaxLength(256);
-            this.searchBox.setHint(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.config.search_hint")));
+            this.searchBox.setHint(line(Theme.FAINT, text("gui.gtcalcboard.config.search_hint")));
             this.searchBox.setResponder(s -> {
                 catalogScroll = 0;
                 invalidateCache();
             });
         }
 
-        public void init() {
+        void init() {
             searchBox.setValue("");
             searchBox.setFocused(false);
             catalogScroll = 0;
-            categoryScrollX = 0;
             invalidateCache();
         }
 
-        public void invalidateCache() {
+        void invalidateCache() {
             cachedFilteredCatalog = null;
             cachedFilterCategories = null;
             pageCardCache = null;
         }
 
-        /**
-         * Mouse wheel over the category chips. The old code clamped this to a limit that was never set,
-         * so the wheel always jumps back to the first chip; kept as it was.
-         */
-        public void scrollCategories(double delta) {
-            categoryScrollX = 0;
-        }
-
-        public void ensureCategoryVisible(CoreModelNode node, CoreCatalogAddon.Category targetCat, int dialogWidth) {
-            if (node == null) return;
-            List<CoreCatalogAddon.Category> allCats = getAllCategoriesForFilter(node);
-            int targetIdx = allCats.indexOf(targetCat);
-            if (targetIdx < 0) return;
-            Font font = Minecraft.getInstance().font;
-            int chipLeft = 0;
-            for (int i = 0; i < targetIdx; i++) chipLeft += font.width(categoryLabel(allCats.get(i))) + 16;
-            int chipW = font.width(categoryLabel(targetCat)) + 12;
-            int availW = dialogWidth - 20;
-            if (chipLeft < categoryScrollX) {
-                categoryScrollX = chipLeft;
-            } else if (chipLeft + chipW > categoryScrollX + availW) {
-                categoryScrollX = chipLeft + chipW - availW;
-            }
-        }
-
-        public List<CoreCatalogAddon.Category> getAllCategoriesForFilter(CoreModelNode node) {
+        List<CoreCatalogAddon.Category> categories(CoreModelNode node) {
             if (cachedFilterCategories == null) cachedFilterCategories = categoriesForFilter(node);
             return cachedFilterCategories;
-        }
-
-        /** Draws the chips only: the dialog handles chip clicks itself. */
-        public void renderCategoryFilterChips(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int dialogW, int mouseX, int mouseY) {
-            Kit k = kit.begin(g, mouseX, mouseY);
-            List<CoreCatalogAddon.Category> allCats = getAllCategoriesForFilter(node);
-            int availW = dialogW - 20;
-            int totalWidth = -4;
-            for (CoreCatalogAddon.Category cat : allCats) totalWidth += font.width(categoryLabel(cat)) + 16;
-
-            boolean needsScroll = totalWidth > availW;
-            int areaX = startX + (needsScroll ? 8 : 0);
-            int areaW = availW - (needsScroll ? 16 : 0);
-            double maxScrollX = Math.max(0, totalWidth - areaW);
-            categoryScrollX = Math.max(0, Math.min(maxScrollX, categoryScrollX));
-
-            if (categoryScrollX > 2) k.text("◀", startX, startY + 4, Theme.SELECTED);
-            dialog.enableScaledScissor(g, areaX, startY - 1, areaX + areaW, startY + 17);
-            int cx = areaX - (int) categoryScrollX;
-            for (CoreCatalogAddon.Category cat : allCats) {
-                String label = categoryLabel(cat);
-                int bw = font.width(label) + 12;
-                boolean active = dialog.isCustomBuilderActive ? cat == CoreCatalogAddon.Category.CUSTOM : Objects.equals(dialog.selectedCategory, cat);
-                if (cx + bw >= areaX && cx <= areaX + areaW) k.tab(label, cx, startY, bw, 16, active, null);
-                cx += bw + 4;
-            }
-            g.disableScissor();
-            if (categoryScrollX < maxScrollX - 2) k.text("▶", startX + availW - 6, startY + 4, Theme.SELECTED);
         }
 
         private static boolean inCategory(CoreCatalogAddon addon, CoreCatalogAddon.Category sel, List<CoreCatalogAddon.Category> rel) {
             return sel != null ? addon.category.equals(sel) : (rel == null || rel.contains(addon.category));
         }
 
-        public List<CoreCatalogAddon> getFilteredCatalog(CoreModelNode node) {
+        private List<CoreCatalogAddon> getFilteredCatalog(CoreModelNode node) {
             if (cachedFilteredCatalog != null) return cachedFilteredCatalog;
             String q = searchBox.getValue().toLowerCase().trim();
             String qClean = q.replace('_', ' ').trim();
@@ -537,10 +455,6 @@ public final class ClientDialogAddons {
             return filtered;
         }
 
-        private boolean supportsCatalog(CoreModelNode node) {
-            return node.hasMultiblockOption() || CoreMods.getAdapterForNode(node).supportsAddons(node) || dialog.isCustomBuilderActive;
-        }
-
         private static Grid grid(int width, int height, int totalCards) {
             boolean list = CoreStorage.getInstance().isAddonCatalogListView();
             int gridW = width - 8;
@@ -552,15 +466,14 @@ public final class ClientDialogAddons {
             int maxRows = (int) Math.ceil((double) totalCards / cols);
             int cardsPerPage = cols * visibleRows;
             int totalPages = Math.max(1, (int) Math.ceil((double) totalCards / cardsPerPage));
-            int searchW = Math.max(50, width - 100 - (totalPages > 1 ? 76 : 0) - 32);
+            int searchW = Math.max(50, width - 100 - (totalPages > 1 ? 76 : 0) - 48);
             return new Grid(list, cols, cardW, cardH, rowSpacing, visibleRows, maxRows, Math.max(0, maxRows - visibleRows), cardsPerPage, totalPages, searchW);
         }
 
-        public void renderCatalogGrid(GuiGraphics g, Font font, CoreModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
-            Kit k = kit.begin(g, mouseX, mouseY);
-            if (!supportsCatalog(node)) {
-                g.drawCenteredString(font, text("gui.gtcalcboard.config.singleblock_no_addons"), startX + width / 2, startY + 12, Theme.MUTED);
-                g.drawCenteredString(font, text("gui.gtcalcboard.config.singleblock_custom_hint"), startX + width / 2, startY + 28, Theme.FAINT);
+        void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
+            if (!node.hasMultiblockOption() && !CoreMods.getAdapterForNode(node).supportsAddons(node)) {
+                k.textCenter(text("gui.gtcalcboard.config.singleblock_no_addons"), startX + width / 2, startY + 12, Theme.MUTED);
+                k.textCenter(text("gui.gtcalcboard.config.singleblock_custom_hint"), startX + width / 2, startY + 28, Theme.FAINT);
                 return;
             }
 
@@ -569,24 +482,24 @@ public final class ClientDialogAddons {
             catalogScroll = Math.min(catalogScroll, gr.maxScroll());
             int currentPage = Math.min(gr.totalPages(), (int) Math.ceil((double) (catalogScroll + gr.visibleRows()) / gr.visibleRows()));
 
-            searchBox.setX(startX + 2);
-            searchBox.setY(startY);
-            searchBox.setWidth(gr.searchW());
-            searchBox.render(g, mouseX, mouseY, 0);
+            if (k.hover(startX, startY, width, height)) {
+                dialog.wheel = delta -> catalogScroll = Math.max(0, Math.min(gr.maxScroll(), catalogScroll - (int) Math.signum(delta)));
+            }
+            dialog.place(searchBox, startX + 2, startY, gr.searchW());
             // setValue runs the responder, which scrolls back to the top
-            if (!searchBox.getValue().isEmpty()) k.button("✕", startX + gr.searchW() - 14, startY + 2, 12, 12, Kit.Style.DANGER, () -> searchBox.setValue(""));
+            if (!searchBox.getValue().isEmpty()) k.closeBox(startX + gr.searchW() - 13, startY, () -> searchBox.setValue(""));
 
             int viewBtnX = startX + gr.searchW() + 4;
-            if (k.button(gr.list() ? "☰" : "▦", viewBtnX, startY, 16, 14, this::toggleListView)) {
-                dialog.deferredTooltip = List.of(Component.translatable(gr.list() ? "gui.gtcalcboard.config.view_mode.list" : "gui.gtcalcboard.config.view_mode.grid"));
+            if (k.button(text(gr.list() ? "gui.gtcalcboard.config.view_mode.grid_btn" : "gui.gtcalcboard.config.view_mode.list_btn"), viewBtnX, startY, 32, 14, this::toggleListView)) {
+                dialog.deferredTooltip = List.of(line(Theme.TEXT, text(gr.list() ? "gui.gtcalcboard.config.view_mode.list" : "gui.gtcalcboard.config.view_mode.grid")));
             }
             if (gr.totalPages() > 1) {
-                int navX = viewBtnX + 20;
+                int navX = viewBtnX + 36;
                 k.button("◀", navX, startY, 14, 14, () -> catalogScroll = Math.max(0, catalogScroll - gr.visibleRows()));
-                g.drawCenteredString(font, currentPage + "/" + gr.totalPages(), navX + 38, startY + 3, Theme.MUTED);
+                k.textCenter(currentPage + "/" + gr.totalPages(), navX + 38, startY + 3, Theme.MUTED);
                 k.button("▶", navX + 62, startY, 14, 14, () -> catalogScroll = Math.min(gr.maxScroll(), catalogScroll + gr.visibleRows()));
             }
-            renderIndexerStatusPill(k, startX + width - 2, startY);
+            renderScanStatus(k, startX + width - 2, startY);
 
             int gridStartY = startY + 18;
             if (filtered.isEmpty()) {
@@ -594,16 +507,12 @@ public final class ClientDialogAddons {
                 return;
             }
 
-            updatePageCardCache(font, node, filtered, gr);
+            updatePageCardCache(k.font, node, filtered, gr);
             for (int i = 0; i < pageCardCache.size(); i++) {
                 CardData card = pageCardCache.get(i);
                 int bx = startX + (gr.list() ? 2 : (i % gr.cols()) * (gr.cardW() + 4));
                 int by = gridStartY + (i / gr.cols()) * gr.rowSpacing();
-                boolean hover = k.hit(bx, by, gr.cardW(), gr.cardH(), () -> {
-                    handleCardClick(node, card.addon(), button);
-                    invalidateCache();
-                    dialog.parent.markSummaryDirty();
-                });
+                boolean hover = k.hit(bx, by, gr.cardW(), gr.cardH(), () -> handleCardClick(node, card.addon(), dialog.button));
                 boolean full = !card.installed() && card.thermalFull();
                 int fill = full ? Theme.SLOT : hover ? Theme.CARD_LINE : card.installed() ? Theme.CARD : Theme.SLOT;
                 int border = full ? Theme.LINE : card.installed() ? (hover ? Theme.PROBLEM : Theme.SELECTED) : (hover ? Theme.HOVER_LINE : Theme.SLOT_LINE);
@@ -616,7 +525,7 @@ public final class ClientDialogAddons {
             if (gr.maxScroll() > 0) {
                 int sbH = gr.visibleRows() * gr.rowSpacing() - 4;
                 k.hit(startX + width - 8, gridStartY, 8, sbH, () ->
-                        catalogScroll = Math.max(0, Math.min(gr.maxScroll(), Math.round((float) (clickY - gridStartY) / sbH * gr.maxScroll()))));
+                        catalogScroll = Math.max(0, Math.min(gr.maxScroll(), Math.round((float) (k.mouseY - gridStartY) / sbH * gr.maxScroll()))));
                 int sbX = startX + width - 5;
                 k.box(sbX, gridStartY, 4, sbH, Theme.SLOT, Theme.LINE);
                 int thumbH = Math.max(14, (int) (sbH * ((float) gr.visibleRows() / gr.maxRows())));
@@ -632,29 +541,20 @@ public final class ClientDialogAddons {
             catalogScroll = 0;
         }
 
-        /** Small pill showing the background deep scan of add-ons. */
-        private void renderIndexerStatusPill(Kit k, int rightX, int y) {
+        /** How far the background scan for add-ons is. */
+        private void renderScanStatus(Kit k, int right, int y) {
             var catalog = CoreCatalogAddon.Catalog.getInstance();
             boolean running = catalog.isExhaustiveScanRunning;
             if (!running && !catalog.isExhaustiveScanComplete) return;
 
-            String pct = String.valueOf((int) Math.round(catalog.exhaustiveProgress * 100.0));
-            String label = running
-                    ? "🔍 " + text("gui.gtcalcboard.catalog.deep_scan_running", pct)
-                    : "✔ " + text("gui.gtcalcboard.catalog.deep_scan_complete");
-            int color = running ? Theme.SELECTED : Theme.POWER;
-            int pillW = Math.min(200, k.font.width(label)) + 12;
-            int pillX = rightX - pillW;
-            boolean hover = k.hover(pillX, y, pillW, 14);
-            k.box(pillX, y, pillW, 14, hover ? Theme.CARD_LINE : Theme.CARD, color);
-            k.g.drawCenteredString(k.font, label, pillX + pillW / 2, y + 3, color);
-
-            if (hover) {
+            int pct = (int) Math.round(catalog.exhaustiveProgress * 100.0);
+            String label = running ? text("gui.gtcalcboard.catalog.deep_scan_running", pct) : text("gui.gtcalcboard.catalog.deep_scan_complete");
+            k.textRight(label, right, y + 3, running ? Theme.TEXT : Theme.FAINT);
+            if (k.hover(right - k.font.width(label), y, k.font.width(label), 14)) {
                 dialog.deferredTooltip = List.of(
-                        Component.literal("§e🔍 " + text("gui.gtcalcboard.catalog.deep_scan_tooltip_title")),
-                        Component.literal(text("gui.gtcalcboard.catalog.deep_scan_tooltip_track1")),
-                        Component.literal(running
-                                ? text("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_running", pct)
+                        line(Theme.TEXT, text("gui.gtcalcboard.catalog.deep_scan_tooltip_title")),
+                        line(Theme.MUTED, text("gui.gtcalcboard.catalog.deep_scan_tooltip_track1")),
+                        line(Theme.MUTED, running ? text("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_running", pct)
                                 : text("gui.gtcalcboard.catalog.deep_scan_tooltip_track2_complete")));
             }
         }
@@ -666,7 +566,7 @@ public final class ClientDialogAddons {
             if (catalog.getAllAddons().isEmpty() && !catalog.isFastLoaded) {
                 if (!catalog.isLoading()) catalog.preloadAsync();
                 double prog = catalog.exhaustiveProgress;
-                k.g.drawCenteredString(k.font, "⏳ " + text("gui.gtcalcboard.loading_addons") + " (" + (int) (prog * 100.0) + "%)", midX, centerY - 14, Theme.SELECTED);
+                k.textCenter(text("gui.gtcalcboard.loading_addons") + " (" + (int) (prog * 100.0) + "%)", midX, centerY - 14, Theme.TEXT);
 
                 int barW = Math.min(220, width - 40);
                 int barX = midX - barW / 2;
@@ -677,7 +577,7 @@ public final class ClientDialogAddons {
                 String msg = searchBox.getValue().isEmpty() && !node.isMultiblock()
                         ? text("gui.gtcalcboard.config.singleblock_no_addons")
                         : text("gui.gtcalcboard.search.no_results");
-                k.g.drawCenteredString(k.font, msg, midX, gridStartY + 24, Theme.FAINT);
+                k.textCenter(msg, midX, gridStartY + 24, Theme.FAINT);
             }
         }
 
@@ -687,36 +587,9 @@ public final class ClientDialogAddons {
             int startIndex = catalogScroll * gr.cols();
             pageCardCache = new ArrayList<>(gr.cardsPerPage());
             for (int i = startIndex; i < Math.min(filtered.size(), startIndex + gr.cardsPerPage()); i++) {
-                pageCardCache.add(buildCardData(font, node, filtered.get(i), gr.cardW(), gr.list(), dialog));
+                pageCardCache.add(buildCardData(font, node, filtered.get(i), gr.cardW(), gr.list()));
             }
             pageCardKey = key;
-        }
-
-        public boolean mouseClicked(double mX, double mY, int button, CoreModelNode node, int startX, int startY, int width, int height) {
-            if (!supportsCatalog(node)) return false;
-            this.button = button;
-            this.clickY = mY;
-            boolean onBox = searchBox.mouseClicked(mX, mY, button);
-            searchBox.setFocused(onBox);
-            return kit.click(mX, mY) || onBox;
-        }
-
-        public boolean mouseScrolled(double delta, CoreModelNode node, int width, int height) {
-            int maxScroll = grid(width, height, getFilteredCatalog(node).size()).maxScroll();
-            if (maxScroll <= 0) return false;
-            catalogScroll = Math.max(0, Math.min(maxScroll, catalogScroll - (int) Math.signum(delta)));
-            return true;
-        }
-
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (searchBox.keyPressed(keyCode, scanCode, modifiers)) catalogScroll = 0;
-            return searchBox.isFocused();
-        }
-
-        public boolean charTyped(char codePoint, int modifiers) {
-            if (!searchBox.charTyped(codePoint, modifiers)) return false;
-            catalogScroll = 0;
-            return true;
         }
     }
 
@@ -728,9 +601,6 @@ public final class ClientDialogAddons {
 
         private final ClientDialogMachine dialog;
         private final EditBox customNameBox;
-        private final Kit kit = new Kit();
-        /** The machine of the click being handled; the dialog passes it only with clicks. */
-        private CoreModelNode node;
         private double customDurationMult = 1.0;
         private double customEutMult = 1.0;
         private int customParallelMult = 1;
@@ -754,7 +624,7 @@ public final class ClientDialogAddons {
             this.customNameBox.setMaxLength(64);
         }
 
-        public void init() {
+        void init() {
             customNameBox.setValue(text("gui.gtcalcboard.config.custom_name_default"));
             customNameBox.setFocused(false);
             customDurationMult = 1.0;
@@ -762,11 +632,8 @@ public final class ClientDialogAddons {
             customParallelMult = 1;
         }
 
-        public void render(GuiGraphics g, Font font, int startX, int startY, int width, int mouseX, int mouseY) {
-            Kit k = kit.begin(g, mouseX, mouseY);
-            customNameBox.setX(startX + 4);
-            customNameBox.setY(startY + 4);
-            customNameBox.render(g, mouseX, mouseY, 0);
+        void draw(Kit k, CoreModelNode node, int startX, int startY, int width) {
+            dialog.place(customNameBox, startX + 4, startY + 4, 180);
 
             String[] labels = {
                     text("gui.gtcalcboard.config.time_mult", String.format(Locale.ROOT, "%.2fx", customDurationMult)),
@@ -775,31 +642,15 @@ public final class ClientDialogAddons {
             };
             for (int row = 0; row < labels.length; row++) k.text(labels[row], startX + 6, startY + 27 + row * 20, Theme.TEXT);
             for (MiniButton b : buttons) k.button(b.label(), startX + b.dx(), startY + 24 + b.row() * 20, b.w(), 14, b.action());
-            k.button(text("gui.gtcalcboard.config.create_install"), startX + width - 130, startY + 45, 126, 23, Kit.Style.PRIMARY, this::createAndInstall);
+            k.button(text("gui.gtcalcboard.config.create_install"), startX + width - 130, startY + 45, 126, 23, Kit.Style.PRIMARY, () -> createAndInstall(node));
         }
 
-        private void createAndInstall() {
+        private void createAndInstall(CoreModelNode node) {
             String cName = customNameBox.getValue().trim();
             if (cName.isEmpty()) cName = "Custom Mod";
             CoreCatalogAddon customAddon = CoreCatalogAddon.custom(cName, customDurationMult, customEutMult, customParallelMult);
             CoreCatalogAddon.Catalog.getInstance().registerCustomAddon(customAddon);
             node.addAddon(customAddon.copy());
-            dialog.parent.markSummaryDirty();
-        }
-
-        public boolean mouseClicked(double mX, double mY, int button, int startX, int startY, int width, CoreModelNode node) {
-            this.node = node;
-            boolean onBox = customNameBox.mouseClicked(mX, mY, button);
-            customNameBox.setFocused(onBox);
-            return onBox || kit.click(mX, mY);
-        }
-
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            return customNameBox.isFocused() && customNameBox.keyPressed(keyCode, scanCode, modifiers);
-        }
-
-        public boolean charTyped(char codePoint, int modifiers) {
-            return customNameBox.isFocused() && customNameBox.charTyped(codePoint, modifiers);
         }
     }
 }

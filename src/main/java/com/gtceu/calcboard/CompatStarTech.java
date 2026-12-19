@@ -210,36 +210,6 @@ public class CompatStarTech extends CompatGregtech {
     }
 
     @Override
-    public int getBoosterBackgroundColor(CoreModelNode node, boolean isHovered) {
-        if (!Turbines.supportsBoost(node)) return super.getBoosterBackgroundColor(node, isHovered);
-        return switch (Turbines.boostLevel(node)) {
-            case 2 -> isHovered ? 0xFF284456 : 0xFF1C3240;
-            case 1 -> isHovered ? 0xFF60501D : 0xFF4A3E16;
-            default -> isHovered ? 0xFF3D2424 : 0xFF2A1818;
-        };
-    }
-
-    @Override
-    public int getBoosterBorderColor(CoreModelNode node, boolean isHovered) {
-        if (!Turbines.supportsBoost(node)) return super.getBoosterBorderColor(node, isHovered);
-        return switch (Turbines.boostLevel(node)) {
-            case 2 -> 0xFF38BDF8;
-            case 1 -> 0xFFFFD700;
-            default -> isHovered ? 0xFFFF7777 : 0xFFAA4444;
-        };
-    }
-
-    @Override
-    public int getBoosterTextColor(CoreModelNode node, boolean isHovered) {
-        if (!Turbines.supportsBoost(node)) return super.getBoosterTextColor(node, isHovered);
-        return switch (Turbines.boostLevel(node)) {
-            case 2 -> 0xFF38BDF8;
-            case 1 -> 0xFFFFD700;
-            default -> isHovered ? 0xFFFF7777 : 0xFFAA6666;
-        };
-    }
-
-    @Override
     public void buildBoosterTooltip(CoreModelNode node, List<Component> tt) {
         if (!Turbines.supportsBoost(node) || tt == null) return;
         boolean npt = Plasma.getModel(node) == Plasma.NPT;
@@ -440,22 +410,20 @@ public class CompatStarTech extends CompatGregtech {
     public static final class HellForge {
 
         public enum HeatingFluid {
-            FLAMEWAKE_SOLVENT(900, "🔥", 50),
-            CINDERBREW_SOLVENT(1350, "🔥+", 10),
-            EMBERHEART_NECTAR(1800, "🔥🔥", 75),
-            COREFIRE_NECTAR(2250, "🔥🔥+", 15),
-            IGNIFEROUS_ELIXIR(2700, "🔥🔥🔥", 100),
-            INFERNUM_ELIXIR(3150, "🔥🔥🔥+", 20),
-            BLAZING_PHLOGISTON(3600, "🔥🔥🔥🔥", 125),
-            HELLFIRE_ESSENCE(4050, "🔥🔥🔥🔥+", 25);
+            FLAMEWAKE_SOLVENT(900, 50),
+            CINDERBREW_SOLVENT(1350, 10),
+            EMBERHEART_NECTAR(1800, 75),
+            COREFIRE_NECTAR(2250, 15),
+            IGNIFEROUS_ELIXIR(2700, 100),
+            INFERNUM_ELIXIR(3150, 20),
+            BLAZING_PHLOGISTON(3600, 125),
+            HELLFIRE_ESSENCE(4050, 25);
 
             public final int maxTempMK;
-            public final String formulaSymbol;
             public final int heatPerBucketMK;
 
-            HeatingFluid(int maxTempMK, String formulaSymbol, int heatPerBucketMK) {
+            HeatingFluid(int maxTempMK, int heatPerBucketMK) {
                 this.maxTempMK = maxTempMK;
-                this.formulaSymbol = formulaSymbol;
                 this.heatPerBucketMK = heatPerBucketMK;
             }
 
@@ -466,10 +434,6 @@ public class CompatStarTech extends CompatGregtech {
                 if (localized == null) localized = fluidName(ResourceLocation.tryParse("gtceu:" + path));
                 return localized != null ? localized : Arrays.stream(path.split("_"))
                         .map(w -> Character.toUpperCase(w.charAt(0)) + w.substring(1)).collect(Collectors.joining(" "));
-            }
-
-            public String getShortChipLabel() {
-                return String.format(Locale.ROOT, "%s %,dMK", formulaSymbol, maxTempMK);
             }
         }
 

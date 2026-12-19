@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
 import static com.gtceu.calcboard.ClientDialog.text;
+import static com.gtceu.calcboard.ClientDialogMachine.line;
 
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -48,7 +49,7 @@ public final class ClientDialogEdit {
     /** Pop-up frame with a strip in the colour being picked under the title. */
     private static void editorFrame(Kit k, int x, int y, int w, int h, int color, String titleKey) {
         k.frame(x, y, w, h, text(titleKey));
-        k.g.fill(x, y + 18, x + w, y + 20, color | 0xFF000000);
+        k.g.fill(x, y + 18, x + w, y + 20, Theme.alpha(color, 255));
     }
 
     private static void swatches(Kit k, int[] palette, int x, int y, int selected, IntConsumer pick) {
@@ -62,8 +63,8 @@ public final class ClientDialogEdit {
 
     /** The [Save] [Cancel] pair in the bottom-right corner. */
     private static void saveCancel(Kit k, int right, int y, Runnable save, Runnable cancel) {
-        k.button("✔ " + text("gui.gtcalcboard.save"), right - 158, y, 70, 18, Kit.Style.PRIMARY, save);
-        k.button("✕ " + text("gui.gtcalcboard.cancel"), right - 82, y, 70, 18, cancel);
+        k.button(text("gui.gtcalcboard.save"), right - 158, y, 70, 18, Kit.Style.PRIMARY, save);
+        k.button(text("gui.gtcalcboard.cancel"), right - 82, y, 70, 18, cancel);
     }
 
     /** Pop-up for a Box's title, colour and shared machine pool. */
@@ -118,7 +119,7 @@ public final class ClientDialogEdit {
                 int inputX = Math.max(x + 22 + k.font.width(label), x + 120);
                 place(capacityInput, k, inputX, y + 125);
                 int buttonX = inputX + 48;
-                k.button("⚖ " + text("gui.gtcalcboard.frame.btn_auto_ratio"), buttonX, y + 124, x + w - 16 - buttonX, 16, this::saveAndBalance);
+                k.button(text("gui.gtcalcboard.frame.btn_auto_ratio"), buttonX, y + 124, x + w - 16 - buttonX, 16, this::saveAndBalance);
             }
             place(titleInput, k, x + 16, y + 42);
             saveCancel(k, x + w, y + h - 26, this::commitSave, this::close);
@@ -198,7 +199,7 @@ public final class ClientDialogEdit {
 
             int changed = CoreSolverHarmonize.autoRatioFromSharedPool(graph, targetFrame, targetCapacity, mode);
             if (changed <= 0) {
-                ClientGuiWidgets.Notice.show(Component.literal("§c✕ ").append(Component.translatable("message.gtcalcboard.pool_auto_ratio_empty")));
+                ClientGuiWidgets.Notice.show(line(Theme.PROBLEM, text("message.gtcalcboard.pool_auto_ratio_empty")));
                 return;
             }
 
@@ -213,7 +214,7 @@ public final class ClientDialogEdit {
             }
 
             String capStr = String.format(Locale.ROOT, "%.1f", targetCapacity);
-            ClientGuiWidgets.Notice.show(Component.literal("§a⚖ ").append(Component.translatable("message.gtcalcboard.pool_auto_ratio_success", changed, targetFrame.title, capStr)));
+            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("message.gtcalcboard.pool_auto_ratio_success", changed, targetFrame.title, capStr)));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             parent.rebuildWidgets();
         }
@@ -295,10 +296,11 @@ public final class ClientDialogEdit {
 
         @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+            // In the text itself Enter makes a new line, so there Ctrl+Enter saves.
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
-            else if (isEnter(keyCode) && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) commitSave();
+            else if (isEnter(keyCode) && (!contentInput.isFocused() || (modifiers & GLFW.GLFW_MOD_CONTROL) != 0)) commitSave();
             else if (titleInput.isFocused()) {
-                if (isEnter(keyCode)) focus(contentInput, titleInput);
+                if (keyCode == GLFW.GLFW_KEY_TAB) focus(contentInput, titleInput);
                 else titleInput.keyPressed(keyCode, scanCode, modifiers);
             } else if (contentInput.isFocused()) contentInput.keyPressed(keyCode, scanCode, modifiers);
             return true;
@@ -423,8 +425,7 @@ public final class ClientDialogEdit {
                 k.g.fill(listX + listW - 4, barY, listX + listW - 2, barY + bar, Theme.CARD_LINE);
             }
 
-            k.text("[↑/↓] " + text("gui.gtcalcboard.quick_switcher.nav_hint")
-                    + "  [Enter] " + text("gui.gtcalcboard.swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT);
+            k.text(text("gui.gtcalcboard.swap_ore.select_hint"), x + 12, y + h - 12, Theme.FAINT);
         }
 
         @Override
@@ -488,13 +489,11 @@ public final class ClientDialogEdit {
             this.targetNode = node;
             this.outputIndex = outputIndex;
             this.visible = true;
-            this.rateEditBox = new EditBox(Minecraft.getInstance().font, x() + 16, y() + 80, w - 32, 16,
-                    Component.translatable("gui.gtcalcboard.editor.target_rate_title"));
-            this.rateEditBox.setMaxLength(32);
+            this.rateEditBox = input(w - 32, 16, 32, "");
             this.rateEditBox.setFocused(true);
             CoreModelRecipe.Stack outStack = node.outputs.get(outputIndex);
             double currentRate = singleMachineRate(node, outStack) * node.getMachineCount();
-            this.rateEditBox.setValue(currentRate <= 0.0001 ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack).replace("§r", "").trim());
+            this.rateEditBox.setValue(currentRate <= 0.0001 ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack));
         }
 
         @Override
@@ -518,23 +517,23 @@ public final class ClientDialogEdit {
         }
 
         @Override
-        protected void draw(ClientDialog.Kit k, int x, int y) {
-            k.frame(x, y, w, h, "🎯 " + ClientDialog.text("gui.gtcalcboard.editor.target_rate_title"));
+        protected void draw(Kit k, int x, int y) {
+            k.frame(x, y, w, h, text("gui.gtcalcboard.editor.target_rate_title"));
             CoreModelRecipe.Stack stack = targetNode.outputs.get(outputIndex);
             ClientRender.Ingredients.render(k.g, stack, x + 16, y + 26);
             k.text(stack.getDisplayName(), x + 38, y + 30, Theme.TEXT);
             String singleStr = ClientGuiFormat.formatRate(singleMachineRate(targetNode, stack), stack);
-            k.text(ClientDialog.text("gui.gtcalcboard.editor.target_rate_single", singleStr), x + 16, y + 48, Theme.MUTED);
-            k.text(ClientDialog.text("gui.gtcalcboard.editor.target_rate_current", String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
-            rateEditBox.render(k.g, k.mouseX, k.mouseY, 0);
+            k.text(text("gui.gtcalcboard.editor.target_rate_single", singleStr), x + 16, y + 48, Theme.MUTED);
+            k.text(text("gui.gtcalcboard.editor.target_rate_current", String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
+            place(rateEditBox, k, x + 16, y + 80);
             OptionalDouble count = requiredCount(stack);
             if (count.isPresent()) {
-                k.text("✔ " + ClientDialog.text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER);
+                k.text(text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER);
             } else {
-                k.text(ClientDialog.text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT);
+                k.text(text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT);
             }
-            k.button(ClientDialog.text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, ClientDialog.Kit.Style.PRIMARY, this::apply);
-            k.button(ClientDialog.text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
+            k.button(text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, this::apply);
+            k.button(text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
         }
 
         @Override
@@ -576,9 +575,7 @@ public final class ClientDialogEdit {
             parent.markSummaryDirty();
 
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-            String msg = Component.translatable("gui.gtcalcboard.editor.target_rate_applied",
-                    targetNode.name, String.format(Locale.ROOT, "%.4f", finalCount)).getString();
-            ClientGuiWidgets.Notice.show(Component.literal("§a✔ " + msg));
+            ClientGuiWidgets.Notice.show(line(Theme.POWER, text("gui.gtcalcboard.editor.target_rate_applied", targetNode.name, String.format(Locale.ROOT, "%.4f", finalCount))));
             close();
         }
     }

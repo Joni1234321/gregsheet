@@ -1,5 +1,7 @@
 package com.gtceu.calcboard;
 
+import static com.gtceu.calcboard.ClientDialogMachine.line;
+
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -118,7 +120,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private void updateNameHint() {
         CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
         String defaultName = bound != null ? bound.getDisplayName() : tr("tooltip.reroute_junction");
-        nameEditBox.setHint(Component.literal(defaultName).withStyle(s -> s.withColor(Theme.FAINT)));
+        nameEditBox.setHint(line(Theme.FAINT, defaultName));
     }
 
     /** Positions and draws an edit box, and lets it take clicks and keys this frame. */
@@ -133,13 +135,13 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     @Override
     protected void draw(ClientDialog.Kit k, int x, int y) {
         shown.clear();
-        k.frame(x, y, w, h, "↔ " + tr("junction.dialog_title"));
+        k.frame(x, y, w, h, tr("junction.dialog_title"));
         k.closeBox(x + w - 18, y + 3, this::close);
 
         CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
         if (bound != null) ClientRender.Ingredients.render(k.g, bound, x + 10, y + 24);
-        else k.text("↔", x + 13, y + 28, Theme.MUTED);
-        place(k, nameEditBox, x + 32, y + 24, w - 42);
+        int nameX = bound != null ? 32 : 10;
+        place(k, nameEditBox, x + nameX, y + 24, w - 10 - nameX);
 
         int tabW = (w - 24) / 2;
         for (int i = 0; i < 2; i++) {
@@ -150,7 +152,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         else drawAllocationTab(k, x, y);
 
         k.button(tr("cancel_btn"), x + w - 164, y + h - 24, 75, 18, this::close);
-        k.button("✔ " + tr("apply_btn"), x + w - 83, y + h - 24, 75, 18, ClientDialog.Kit.Style.PRIMARY, this::applyChanges);
+        k.button(tr("apply_btn"), x + w - 83, y + h - 24, 75, 18, ClientDialog.Kit.Style.PRIMARY, this::applyChanges);
     }
 
     private void drawSupplyTab(ClientDialog.Kit k, int x, int y) {
@@ -162,7 +164,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             if (selectedMode == mode && isRateMode(mode)) drawRateBox(k, x, optY);
         }
         if (isRateMode(selectedMode)) {
-            if (k.checkbox("⌖ " + tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor, () -> isAnchor = !isAnchor)) {
+            if (k.checkbox(tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor, () -> isAnchor = !isAnchor)) {
                 tip(k, "junction.anchor_tooltip");
             }
         } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) {
@@ -177,16 +179,16 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         if (isRateMode(mode) && storedRate(mode) > 0.0) rateEditBox.setValue(formatRate(storedRate(mode) * timeFactor()));
     }
 
-    /** The rate box, its unit and the ⚡ button that fills in what the wires around the junction ask for. */
+    /** The rate box, its unit and the Match button that fills in what the wires around the junction ask for. */
     private void drawRateBox(ClientDialog.Kit k, int x, int optY) {
-        int matchX = x + w - 24;
+        int matchX = x + w - 50;
         String unit = rateUnitLabel();
         int unitW = k.font.width(unit);
         int unitX = matchX - 4 - unitW;
         place(k, rateEditBox, unitX - 60, optY, 56);
         k.text(unit, unitX, optY + 3, Theme.MUTED);
         if (k.hover(unitX, optY, unitW, 14)) tip(k, "junction.supply_rate_unit_tooltip");
-        if (k.button("⚡", matchX, optY, 16, 14, () -> rateEditBox.setValue(formatRate(matchRate() * timeFactor())))) {
+        if (k.button(tr("junction.match_btn"), matchX, optY, 42, 14, () -> rateEditBox.setValue(formatRate(matchRate() * timeFactor())))) {
             CoreModelRecipe.Stack stack = targetNode.getRerouteIngredient();
             String formatted = ClientGuiFormat.formatRate(matchRate(), stack != null && stack.isFluid());
             tip(k, selectedMode == CoreModelTypes.Supply.FIXED_RATE ? "junction.match_demand_tooltip" : "junction.match_inflow_tooltip", formatted);
@@ -210,62 +212,41 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private void drawLinkedSource(ClientDialog.Kit k, int x, int startY) {
         CoreStoragePages.Page page = sourcePage();
         CoreModelNode junction = sourceJunction(page);
-        int row1Y = startY + 2;
-        int row2Y = startY + 20;
-        selectorRow(k, x, row1Y, tr("junction.source_page_label"), page != null ? nameOr(page.name, page.id) : "None", this::cycleSourcePage, this::openSourceSearch);
-        int searchW = w - 256;
-        k.button(k.font.plainSubstrByWidth("🔍 " + tr("junction.search_source"), searchW - 4), x + 242, row1Y, searchW, 14, this::openSourceSearch);
-        selectorRow(k, x, row2Y, tr("junction.source_junction_label"), junction != null ? nameOr(junction.name, junction.id) : "None", this::cycleSourceJunction, null);
-        drawSourceStatus(k, x + 242, row2Y + 3, page, junction);
+        selectorRow(k, x, startY, "junction.source_page_label", page != null ? nameOr(page.name, page.id) : tr("none_plain"), this::cycleSourcePage);
+        selectorRow(k, x, startY + 17, "junction.source_junction_label", junction != null ? nameOr(junction.name, junction.id) : tr("none_plain"), this::cycleSourceJunction);
+        drawSourceStatus(k, x + 14, startY + 37, page, junction);
     }
 
-    /** Caption, ◀ arrow, name box (clickable when onBox is set) and ▶ arrow. */
-    private void selectorRow(ClientDialog.Kit k, int x, int rowY, String caption, String value, IntConsumer cycle, Runnable onBox) {
-        k.text(caption + ":", x + 14, rowY + 3, Theme.MUTED);
-        int boxX = x + 120;
-        int boxW = 100;
-        k.button("◀", x + 104, rowY, 14, 14, () -> cycle.accept(-1));
-        k.hit(boxX, rowY, boxW, 14, onBox);
-        k.box(boxX, rowY, boxW, 14, Theme.SLOT, Theme.SLOT_LINE);
-        k.text(k.font.plainSubstrByWidth(value, boxW - 8), boxX + 4, rowY + 3, Theme.TEXT);
-        k.button("▶", x + 224, rowY, 14, 14, () -> cycle.accept(1));
+    /** Caption, ◀, the name (a click opens the search for a source) and ▶. */
+    private void selectorRow(ClientDialog.Kit k, int x, int rowY, String captionKey, String value, IntConsumer cycle) {
+        k.text(tr(captionKey), x + 14, rowY + 3, Theme.MUTED);
+        int boxX = x + 122, boxW = w - 148;
+        k.button("◀", x + 106, rowY, 14, 14, () -> cycle.accept(-1));
+        if (k.button(ClientDialogAddons.ellipsize(k.font, value, boxW - 8), boxX, rowY, boxW, 14, this::openSourceSearch)) {
+            k.g.renderComponentTooltip(k.font, List.of(line(Theme.TEXT, value), line(Theme.MUTED, tr("junction.search_source"))), k.mouseX, k.mouseY);
+        }
+        k.button("▶", x + w - 24, rowY, 14, 14, () -> cycle.accept(1));
     }
 
     private void drawSourceStatus(ClientDialog.Kit k, int sx, int sy, CoreStoragePages.Page page, CoreModelNode junction) {
-        if (page == null || junction == null || page.graph == null) {
-            k.text("--", sx, sy, Theme.MUTED);
-            return;
-        }
+        if (page == null || junction == null) return;
         CoreModelRecipe.Stack stack = junction.getRerouteIngredient();
         CoreSolverWorkspace.SourceJunctionMetrics metrics = CoreSolverWorkspace.calculateSourceJunctionMetrics(page, junction);
         double supply = metrics.totalProduction();
         double demand = metrics.totalUsage();
         double net = supply - demand;
-        String status;
-        int color;
-        if (supply < 0.0001 && demand < 0.0001) {
-            status = "0/s";
-            color = Theme.MUTED;
-        } else if (net > 0.0001) {
-            status = "+" + ClientGuiFormat.formatRate(net, stack);
-            color = Theme.POWER;
-        } else if (net < -0.0001) {
-            status = "-" + ClientGuiFormat.formatRate(-net, stack);
-            color = Theme.PROBLEM;
-        } else {
-            status = "✔ " + ClientGuiFormat.formatRate(supply, stack);
-            color = Theme.SELECTED;
-        }
-        k.text(status, sx, sy, color);
+        int color = net > 0.0001 ? Theme.POWER : net < -0.0001 ? Theme.PROBLEM : Theme.MUTED;
+        String status = (net > 0.0001 ? "+" : net < -0.0001 ? "-" : "") + ClientGuiFormat.formatRate(color == Theme.MUTED ? 0 : Math.abs(net), stack);
+        k.text(tr("junction.source_net"), sx, sy, Theme.MUTED);
+        k.text(status, x() + 122, sy, color);
 
-        if (k.hover(sx, sy - 2, k.font.width(status), 14)) {
+        if (k.hover(sx, sy - 2, x() + 122 + k.font.width(status) - sx, 12)) {
             String prod = Double.isInfinite(supply) ? "∞" : "+" + ClientGuiFormat.formatRate(supply, stack);
-            String surplus = metrics.availableSurplus() > 0.0001 ? "§a+" + ClientGuiFormat.formatRate(metrics.availableSurplus(), stack) : "§70/s";
             k.g.renderComponentTooltip(k.font, List.of(
-                    Component.literal("§6" + nameOr(junction.name, junction.id)),
-                    Component.literal("§7" + tr("junction.source_total_production", "§a" + prod)),
-                    Component.literal("§7" + tr("junction.source_total_usage", "§c-" + ClientGuiFormat.formatRate(demand, stack))),
-                    Component.literal("§7" + tr("junction.source_available_surplus", surplus))), k.mouseX, k.mouseY);
+                    line(Theme.TEXT, nameOr(junction.name, junction.id)),
+                    line(Theme.MUTED, tr("junction.source_total_production", prod)),
+                    line(Theme.MUTED, tr("junction.source_total_usage", "-" + ClientGuiFormat.formatRate(demand, stack))),
+                    line(Theme.MUTED, tr("junction.source_available_surplus", ClientGuiFormat.formatRate(Math.max(0, metrics.availableSurplus()), stack)))), k.mouseX, k.mouseY);
         }
     }
 
@@ -343,21 +324,21 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     private void drawAllocationTab(ClientDialog.Kit k, int x, int y) {
         double inflow = CoreSolverEdges.getEffectiveProducerOutputRate(parent.getGraph(), targetNode, 0);
-        k.text(tr("junction.total_inflow", "§b" + ClientGuiFormat.formatRate(inflow, targetNode.getRerouteIngredient())), x + 14, y + 68, Theme.MUTED);
+        k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.getRerouteIngredient())), x + 14, y + 68, Theme.MUTED);
 
         k.checkbox(tr(isBuffer ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, isBuffer, () -> isBuffer = !isBuffer);
         if (isBuffer) {
             place(k, bufferSizeEditBox, x + w - 90, y + 83, 75);
             double size = num(bufferSizeEditBox);
             String duration = String.format(Locale.ROOT, "%.2fs", inflow > 0.0001 && size > 0.0 ? size / inflow : 0.0);
-            k.text(tr("junction.charge_duration", "§e" + duration), x + 175, y + 68, Theme.MUTED);
+            k.text(tr("junction.charge_duration", duration), x + 175, y + 68, Theme.MUTED);
         }
 
         int modeY = y + 102;
-        k.text(k.font.plainSubstrByWidth(tr("junction.split_mode_label"), 54), x + 14, modeY + 3, Theme.MUTED);
+        k.text(tr("junction.split_mode_label"), x + 14, modeY + 3, Theme.MUTED);
         for (int i = 0; i < SPLIT_MODES.length; i++) {
             CoreModelTypes.SplitMode mode = SPLIT_MODES[i];
-            if (k.tab(tr("junction.split_mode." + SPLIT_KEYS[i]), x + 72 + i * 87, modeY, 82, 14, splitMode == mode, () -> splitMode = mode)) {
+            if (k.tab(tr("junction.split_mode." + SPLIT_KEYS[i]), x + 78 + i * 84, modeY, 80, 14, splitMode == mode, () -> splitMode = mode)) {
                 tip(k, "junction." + SPLIT_KEYS[i] + "_tooltip");
             }
         }
@@ -369,8 +350,8 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     }
 
     private void drawRows(ClientDialog.Kit k, int x, int headerY) {
-        k.text("── " + tr("junction.port_allocation") + " ──", x + 14, headerY, Theme.SELECTED);
-        k.button(k.font.plainSubstrByWidth("+ " + tr("junction.add_export_target"), 76), x + 160, headerY - 2, 80, 12, this::addExportTarget);
+        k.text(tr("junction.port_allocation"), x + 14, headerY, Theme.TEXT);
+        k.button(tr("junction.add_export_target"), x + 160, headerY - 3, 80, 14, this::addExportTarget);
         scroll = Math.min(scroll, maxScroll());
         if (maxScroll() > 0) k.text("(" + (scroll + 1) + "/" + (maxScroll() + 1) + ")", x + w - 55, headerY, Theme.MUTED);
         if (rows.isEmpty()) {
@@ -385,33 +366,31 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             if (row.edge == null) {
                 CoreStoragePages.Page page = CoreStorage.PageRegistry.resolvePage(row.pageId);
                 String pageName = page != null ? nameOr(page.name, row.pageId) : row.pageId;
-                boolean hover = k.hit(x + 14, rowY, 85, 14, () -> cycleTargetPage(row));
-                k.text(k.font.plainSubstrByWidth("\uD83D\uDD17 " + pageName, 85), x + 14, rowY + 3, hover ? Theme.TEXT : Theme.INPUT);
-                k.text("P:", x + 103, rowY + 3, Theme.MUTED);
-                place(k, row.priority, x + 115, rowY, 24);
-                k.text("Cap:", x + 144, rowY + 3, Theme.MUTED);
-                place(k, row.limit, x + 168, rowY, w - 200);
-                k.button("✕", x + w - 24, rowY + 1, 14, 12, ClientDialog.Kit.Style.DANGER, () -> rows.remove(row));
+                if (k.button(ClientDialogAddons.ellipsize(k.font, pageName, 80), x + 14, rowY, 88, 14, () -> cycleTargetPage(row))) {
+                    k.g.renderComponentTooltip(k.font, List.of(line(Theme.TEXT, pageName), line(Theme.MUTED, tr("junction.next_page"))), k.mouseX, k.mouseY);
+                }
+                cell(k, "P:", "priority_label", row.priority, x + 106, rowY, 12, 24);
+                cell(k, "Cap:", "fixed_limit", row.limit, x + 146, rowY, 24, w - 202);
+                k.closeBox(x + w - 26, rowY, () -> rows.remove(row));
                 continue;
             }
             CoreModelNode to = parent.getGraph().findNodeById(row.edge.toNodeId());
             String label = "#" + (row.edge.outputIndex() + 1) + " → " + (to != null ? nameOr(to.name, row.edge.toNodeId()) : row.edge.toNodeId());
-            if (weighted) {
-                k.text(k.font.plainSubstrByWidth(label, 85), x + 14, rowY + 3, Theme.TEXT);
-                k.text("P:", x + 103, rowY + 3, Theme.MUTED);
-                place(k, row.priority, x + 115, rowY, 24);
-                k.text("W:", x + 144, rowY + 3, Theme.MUTED);
-                place(k, row.weight, x + 158, rowY, 34);
-                k.text("Cap:", x + 197, rowY + 3, Theme.MUTED);
-                place(k, row.limit, x + 224, rowY, w - 238);
-            } else {
-                k.text(k.font.plainSubstrByWidth(label, 135), x + 14, rowY + 3, Theme.TEXT);
-                k.text("P:", x + 155, rowY + 3, Theme.MUTED);
-                place(k, row.priority, x + 168, rowY, 28);
-                k.text("Cap:", x + 202, rowY + 3, Theme.MUTED);
-                place(k, row.limit, x + 226, rowY, w - 240);
-            }
+            int labelW = weighted ? 88 : 137;
+            k.text(ClientDialogAddons.ellipsize(k.font, label, labelW), x + 14, rowY + 3, Theme.TEXT);
+            if (k.font.width(label) > labelW && k.hover(x + 14, rowY, labelW, 14)) k.g.renderTooltip(k.font, line(Theme.TEXT, label), k.mouseX, k.mouseY);
+            cell(k, "P:", "priority_label", row.priority, x + 18 + labelW, rowY, 12, 26);
+            if (weighted) cell(k, "W:", "weight_label", row.weight, x + 148, rowY, 14, 32);
+            int capX = weighted ? x + 198 : x + 202;
+            cell(k, "Cap:", "fixed_limit", row.limit, capX, rowY, 24, x + w - 38 - capX);
         }
+    }
+
+    /** A short caption, explained by its tooltip, and its number box. */
+    private void cell(ClientDialog.Kit k, String caption, String key, EditBox box, int cx, int rowY, int captionW, int boxW) {
+        k.text(caption, cx, rowY + 3, Theme.MUTED);
+        place(k, box, cx + captionW, rowY, boxW);
+        if (k.hover(cx, rowY, captionW, 14)) tip(k, "junction." + key);
     }
 
     private boolean pageTaken(String pageId, Row except) {

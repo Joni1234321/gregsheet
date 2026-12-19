@@ -102,12 +102,12 @@ public final class CoreModelTypes {
 
     /** GregTech steam boiler types. */
     public enum BoilerTier {
-        LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, 0xFFD28C38, ResourceLocation.tryParse("gtceu:lp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:lp_steam_liquid_boiler"), false),
-        HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, 0xFFAAAAAA, ResourceLocation.tryParse("gtceu:hp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:hp_steam_liquid_boiler"), false),
-        LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, 0xFFD28C38, ResourceLocation.tryParse("gtceu:bronze_large_boiler"), ResourceLocation.tryParse("gtceu:bronze_large_boiler"), true),
-        LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, 0xFFAAAAAA, ResourceLocation.tryParse("gtceu:steel_large_boiler"), ResourceLocation.tryParse("gtceu:steel_large_boiler"), true),
-        LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, 0xFF55FFFF, ResourceLocation.tryParse("gtceu:titanium_large_boiler"), ResourceLocation.tryParse("gtceu:titanium_large_boiler"), true),
-        LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, 0xFF5555FF, ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), true);
+        LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, ResourceLocation.tryParse("gtceu:lp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:lp_steam_liquid_boiler"), false),
+        HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, ResourceLocation.tryParse("gtceu:hp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:hp_steam_liquid_boiler"), false),
+        LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, ResourceLocation.tryParse("gtceu:bronze_large_boiler"), ResourceLocation.tryParse("gtceu:bronze_large_boiler"), true),
+        LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, ResourceLocation.tryParse("gtceu:steel_large_boiler"), ResourceLocation.tryParse("gtceu:steel_large_boiler"), true),
+        LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, ResourceLocation.tryParse("gtceu:titanium_large_boiler"), ResourceLocation.tryParse("gtceu:titanium_large_boiler"), true),
+        LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), ResourceLocation.tryParse("gtceu:tungstensteel_large_boiler"), true);
 
         public final String displayName;
         public final String formatCode;
@@ -115,7 +115,6 @@ public final class CoreModelTypes {
         private final double speedMultiplierLiquid;
         private final double steamRatePerSecSolid;
         private final double steamRatePerSecLiquid;
-        public final int color;
         private final ResourceLocation defaultSolidIcon;
         private final ResourceLocation defaultLiquidIcon;
         public final boolean isMultiblock;
@@ -123,14 +122,13 @@ public final class CoreModelTypes {
         BoilerTier(String displayName, String formatCode,
                      double speedMultiplierSolid, double speedMultiplierLiquid,
                      double steamRatePerSecSolid, double steamRatePerSecLiquid,
-                     int color, ResourceLocation defaultSolidIcon, ResourceLocation defaultLiquidIcon, boolean isMultiblock) {
+                     ResourceLocation defaultSolidIcon, ResourceLocation defaultLiquidIcon, boolean isMultiblock) {
             this.displayName = displayName;
             this.formatCode = formatCode;
             this.speedMultiplierSolid = speedMultiplierSolid;
             this.speedMultiplierLiquid = speedMultiplierLiquid;
             this.steamRatePerSecSolid = steamRatePerSecSolid;
             this.steamRatePerSecLiquid = steamRatePerSecLiquid;
-            this.color = color;
             this.defaultSolidIcon = defaultSolidIcon;
             this.defaultLiquidIcon = defaultLiquidIcon;
             this.isMultiblock = isMultiblock;
