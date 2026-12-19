@@ -23,6 +23,10 @@ public final class HotPushAgent {
 
     public static void agentmain(String args, Instrumentation instrumentation) throws Exception {
         String[] parts = args.split("\\|");
+        if (parts[0].equals("check")) {
+            Files.writeString(Path.of(parts[3]), check(parts[1], parts[2], instrumentation));
+            return;
+        }
         String report;
         try {
             report = apply(Path.of(parts[0]), instrumentation, Boolean.parseBoolean(parts[2]));
@@ -33,6 +37,23 @@ public final class HotPushAgent {
             report = "FAILED: " + e + "\n";
         }
         Files.writeString(Path.of(parts[1]), report);
+    }
+
+    /** Runs a check from dev/check.ps1 inside the game (ClientGuiScreen.runCheck) and returns its report. */
+    private static String check(String name, String outDir, Instrumentation instrumentation) {
+        try {
+            for (Class<?> type : instrumentation.getAllLoadedClasses()) {
+                if (!type.getName().equals(OUR_CLASSES + "ClientGuiScreen")) continue;
+                return type.getMethod("runCheck", String.class, String.class).invoke(null, name, outDir) + "\n";
+            }
+            return "FAILED: the calculator mod is not loaded in this game.\n";
+        } catch (NoSuchMethodException e) {
+            return "FAILED: the game runs a version from before checks were added. Push or install first.\n";
+        } catch (InvocationTargetException e) {
+            return "FAILED: " + e.getCause() + "\n";
+        } catch (Throwable e) {
+            return "FAILED: " + e + "\n";
+        }
     }
 
     private static String apply(Path patch, Instrumentation instrumentation, boolean textChanged) throws Exception {

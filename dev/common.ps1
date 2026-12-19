@@ -26,6 +26,25 @@ function Build-Mod {
     $jar
 }
 
+# Builds the tool that goes into the running game (dev/hotpush). Returns the agent jar and the folder of the starter class.
+# The agent jar is named after its sources: a game that loaded one keeps it open, and a changed agent needs a new file.
+function Get-PushAgent {
+    $state = Join-Path $Root '.tools\hotpush'
+    New-Item -ItemType Directory -Force $state | Out-Null
+    $hashes = (Get-ChildItem (Join-Path $PSScriptRoot 'hotpush') -File | Sort-Object Name | Get-FileHash).Hash -join ''
+    $hash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::ASCII.GetBytes($hashes)))).Hash.Substring(0, 12)
+    $classes = Join-Path $state 'classes'
+    $agent = Join-Path $state "agent-$hash.jar"
+    & "$Java\bin\javac.exe" -d $classes (Join-Path $PSScriptRoot 'hotpush\HotPush.java') (Join-Path $PSScriptRoot 'hotpush\HotPushAgent.java')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not build the push tool.' }
+    if (-not (Test-Path $agent)) {
+        & "$Java\bin\jar.exe" cfm $agent (Join-Path $PSScriptRoot 'hotpush\manifest.txt') -C $classes .
+        if ($LASTEXITCODE -ne 0) { throw 'Could not package the push tool.' }
+        Get-ChildItem $state -Filter 'agent*.jar' | Where-Object FullName -ne $agent | Remove-Item -ErrorAction SilentlyContinue
+    }
+    $agent, $classes
+}
+
 function Get-InstalledJar {
     $jars = @(Get-ChildItem $Mods -Filter 'gtcalcboard-*.jar')
     if ($jars.Count -ne 1) { throw "Expected one calculator mod in the mods folder but found $($jars.Count)." }

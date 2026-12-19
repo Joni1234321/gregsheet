@@ -86,6 +86,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         server.submit(() -> server.saveEverything(true, true, true)).get(60, java.util.concurrent.TimeUnit.SECONDS);
         return " World saved first.";
     }
+    /** Called by dev/hotpush/HotPushAgent for dev/check.ps1, from the agent's thread: runs a check (ClientCheck) and returns its report. Found by name, so keep it here. */
+    public static String runCheck(String name, String outDir) throws Exception { return ClientCheck.run(name, java.nio.file.Path.of(outDir)); }
     /** Called by dev/hotpush/HotPushAgent after a push, from the agent's thread. Found by name, so keep it here. */
     public static void afterHotPush(boolean textChanged) {
         Minecraft mc = Minecraft.getInstance();

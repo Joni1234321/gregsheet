@@ -20,18 +20,7 @@ if (-not (Test-Path $running)) {
     Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$PSHOME\powershell.exe`" $watch" } | Out-Null
 }
 
-# The agent jar is named after its sources: a game that loaded one keeps it open, and a changed agent needs a new file.
-$hashes = (Get-ChildItem (Join-Path $PSScriptRoot 'hotpush') -File | Sort-Object Name | Get-FileHash).Hash -join ''
-$hash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::ASCII.GetBytes($hashes)))).Hash.Substring(0, 12)
-$classes = Join-Path $state 'classes'
-$agent = Join-Path $state "agent-$hash.jar"
-& "$Java\bin\javac.exe" -d $classes (Join-Path $PSScriptRoot 'hotpush\HotPush.java') (Join-Path $PSScriptRoot 'hotpush\HotPushAgent.java')
-if ($LASTEXITCODE -ne 0) { throw 'Could not build the push tool.' }
-if (-not (Test-Path $agent)) {
-    & "$Java\bin\jar.exe" cfm $agent (Join-Path $PSScriptRoot 'hotpush\manifest.txt') -C $classes .
-    if ($LASTEXITCODE -ne 0) { throw 'Could not package the push tool.' }
-    Get-ChildItem $state -Filter 'agent*.jar' | Where-Object FullName -ne $agent | Remove-Item -ErrorAction SilentlyContinue
-}
+$agent, $classes = Get-PushAgent
 
 # Text and web pages go into the pack first, so the game finds the new text when the push reloads it.
 Write-LiveText

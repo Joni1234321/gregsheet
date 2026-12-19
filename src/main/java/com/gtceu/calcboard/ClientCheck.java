@@ -1,0 +1,117 @@
+package com.gtceu.calcboard;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.glfw.GLFW;
+/**
+ * Checks run inside the game by dev/check.ps1, from the agent's thread: each one sets up a board, takes pictures of the game window and reports what it finds.
+ * Test boards go on a temporary page that is removed afterwards, and the screen and page the user had come back, so their own pages are never touched.
+ */
+final class ClientCheck {
+    private ClientCheck() {}
+    static String run(String name, Path out) throws Exception {
+        Files.createDirectories(out);
+        return switch (name) {
+            case "screenshot" -> "OK: " + picture(out, "screen");
+            case "shared" -> shared(out);
+            default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared";
+        };
+    }
+    /** Two LV Assembler recipes share one machine next to a Macerator of its own; pictures before and while hovering a tag, and the machine count the Overview uses. */
+    private static String shared(Path out) throws Exception {
+        CoreModelGraph g = new CoreModelGraph();
+        CoreModelNode a = machine(g, "gtceu:lv_assembler", "Circuit Board", 0.2, 0, 0, "gtceu:copper_plate", "gtceu:resistor");
+        CoreModelNode b = machine(g, "gtceu:lv_assembler", "Vacuum Tube", 0.3, 0, 140, "gtceu:glass_tube", "gtceu:vacuum_tube");
+        machine(g, "gtceu:lv_macerator", "Iron Dust", 0.4, 240, 60, "minecraft:iron_ingot", "gtceu:iron_dust");
+        StringBuilder report = new StringBuilder();
+        return onTempPage("Check: shared machine", g, board -> {
+            board.selectNode(a.id, false);
+            board.selectNode(b.id, true);
+            board.actionHandler.shareSelection();
+            board.clearSelection();
+            board.actionHandler.fitToView();
+        }, board -> {
+            report.append("Shared: A ").append(g.isShared(a)).append(", B ").append(g.isShared(b)).append('\n');
+            report.append("Tags: ").append(ClientRenderCard.sharedTagText(g, a)).append(" / ").append(ClientRenderCard.sharedTagText(g, b)).append('\n');
+            var summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(g);
+            report.append("Machines to build: ").append(summary.totalMachineCount()).append(' ').append(summary.machineBreakdown()).append(" (expected 2: one shared Assembler, one Macerator)\n");
+        }, (board, pictures) -> {
+            pictures.add(picture(out, "shared"));
+            pointAt(board, a.posX + 20, a.posY + a.getDisplayHeight() + 5);
+            Thread.sleep(500);
+            pictures.add(picture(out, "shared-hover"));
+        }, report);
+    }
+    // ---- Helpers ----
+    /** Puts the board on a temporary page and opens the calculator on it, runs the steps a few frames apart, then puts everything back however it ends. */
+    private static String onTempPage(String title, CoreModelGraph graph, Step setup, Step read, Shots shots, StringBuilder report) throws Exception {
+        Minecraft mc = Minecraft.getInstance();
+        var pages = CoreStorage.getInstance().pageManager;
+        Object[] before = new Object[2];
+        CoreStoragePages.Page temp = new CoreStoragePages.Page(UUID.randomUUID().toString(), title + " (temporary)", graph);
+        try {
+            onGame(() -> {
+                before[0] = mc.screen;
+                before[1] = pages.getActivePageIndex();
+                pages.addPage(temp);
+                ClientGuiScreen.openScreen(mc.screen instanceof ClientGuiScreen open ? open.previousScreen : mc.screen);
+            });
+            Thread.sleep(400);
+            onGame(() -> setup.run(board()));
+            Thread.sleep(800);
+            onGame(() -> read.run(board()));
+            List<String> pictures = new ArrayList<>();
+            shots.take(get(ClientCheck::board), pictures);
+            return "OK: pictures " + String.join(", ", pictures) + "\n" + report;
+        } finally {
+            onGame(() -> {
+                pages.removePage(temp);
+                pages.switchPage((int) before[1]);
+                if (before[0] instanceof ClientGuiScreen open) ClientGuiScreen.openScreen(open.previousScreen);
+                else mc.setScreen((Screen) before[0]);
+            });
+        }
+    }
+    private static ClientGuiScreen board() {
+        if (Minecraft.getInstance().screen instanceof ClientGuiScreen board) return board;
+        throw new IllegalStateException("the calculator did not open");
+    }
+    private static CoreModelNode machine(CoreModelGraph g, String machine, String name, double count, double x, double y, String in, String out) {
+        CoreModelNode n = CoreModelNode.create(ResourceLocation.tryParse(machine), name, 100, 30, CoreModelTypes.Voltage.LV);
+        n.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse(in), in, 1));
+        n.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse(out), out, 1));
+        n.setMachineCount(count);
+        n.setPos(x, y);
+        g.addNode(n);
+        return n;
+    }
+    /** Moves the real mouse over a board position, so hover effects show in the next picture. */
+    private static void pointAt(ClientGuiScreen board, double canvasX, double canvasY) throws Exception {
+        onGame(() -> {
+            var window = Minecraft.getInstance().getWindow();
+            double x = board.viewportTransform.toGameX(board.toScreenX(canvasX)) * window.getGuiScale();
+            double y = board.viewportTransform.toGameY(board.toScreenY(canvasY)) * window.getGuiScale();
+            GLFW.glfwSetCursorPos(window.getWindow(), x, y);
+        });
+    }
+    /** Saves what the game window showed in its last frame. */
+    private static String picture(Path out, String name) throws Exception {
+        Path file = out.resolve(name + ".png");
+        try (NativeImage image = get(() -> Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget()))) { image.writeToFile(file); }
+        return file.toString();
+    }
+    private interface Step { void run(ClientGuiScreen board) throws Exception; }
+    private interface Shots { void take(ClientGuiScreen board, List<String> pictures) throws Exception; }
+    private interface Action { void run() throws Exception; }
+    /** Runs on the game's main thread and waits for it. */
+    private static void onGame(Action action) throws Exception { get(() -> { action.run(); return null; }); }
+    private static <T> T get(Callable<T> task) throws Exception {
+        try { return Minecraft.getInstance().submit(() -> { try { return task.call(); } catch (Exception e) { throw new CompletionException(e); } }).get(20, TimeUnit.SECONDS); }
+        catch (ExecutionException e) { throw e.getCause() instanceof Exception inner ? inner : e; }
+    }
+}

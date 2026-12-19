@@ -15,11 +15,29 @@ import java.util.zip.ZipEntry;
 /**
  * Sends the classes that changed between two jars into a running game.
  * Usage: HotPush [pid] [agent jar] [jar the game is running] [new jar]
+ * or: HotPush check [pid] [agent jar] [check name] [folder for its pictures], which runs a check inside the game (dev/check.ps1).
  */
 public final class HotPush {
     private static final String OUR_CLASSES = "com/gtceu/calcboard/";
 
     public static void main(String[] args) throws Exception {
+        if (args[0].equals("check")) {
+            Path report = Files.createTempFile("hotpush-check", ".txt");
+            try {
+                VirtualMachine game = VirtualMachine.attach(args[1]);
+                try {
+                    game.loadAgent(Path.of(args[2]).toAbsolutePath().toString(), "check|" + args[3] + "|" + Path.of(args[4]).toAbsolutePath() + "|" + report);
+                } finally {
+                    game.detach();
+                }
+                String result = Files.readString(report);
+                System.out.print(result);
+                if (!result.startsWith("OK")) System.exit(2);
+            } finally {
+                Files.deleteIfExists(report);
+            }
+            return;
+        }
         String pid = args[0];
         Path agentJar = Path.of(args[1]).toAbsolutePath();
         Path runningJar = Path.of(args[2]);
