@@ -21,7 +21,7 @@ public class ClientGuiToolbar {
     private final ClientGuiActions.Toolbar actionHandler;
 
     /** A button on the bar. Positions are worked out each frame. */
-    private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w) {}
+    private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w, boolean selected) {}
 
     /** A row in the More menu. A null label draws a dividing line. */
     private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen) {
@@ -78,11 +78,10 @@ public class ClientGuiToolbar {
         return Component.translatable(key).getString();
     }
 
-    /** Lays out the bar. On a narrow window the rate unit, then Fit View, move into More. */
+    /** Lays out the bar. On a narrow window the rate tabs, then Fit View, move into More. */
     private void layoutButtons(Font font) {
         ApiStoragePages.Page page = screen.getActiveBoardPage();
         String title = page != null && page.getName() != null && !page.getName().isEmpty() ? page.getName() : "Untitled Page";
-        String rate = ClientGuiFormat.getActiveTimeUnit().getSuffix();
         String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
         int rightStart = tbX + tbW - 70;
 
@@ -96,7 +95,7 @@ public class ClientGuiToolbar {
             x = add(font, x, "▤ " + text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", 0xFFCBD5E1, screen::arrangeBoard);
             x = add(font, x, "⚖ " + text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", 0xFFCBD5E1, this::performDefaultAutoRatio);
             if (!fitInMenu) x = add(font, x, "⌖ " + text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", 0xFFCBD5E1, screen::fitToView);
-            if (!rateInMenu) x = add(font, x, rate, "gui.gtcalcboard.tooltip.btn_time_unit", 0xFFFDE68A, this::cycleTimeUnit);
+            if (!rateInMenu) x = addRateTabs(font, x);
             moreBtnX = x;
             x = add(font, x, more, "gui.gtcalcboard.toolbar.more_tooltip", menuOpen ? 0xFFFFFFFF : 0xFFCBD5E1, this::toggleMenu);
             moreBtnW = x - GAP - moreBtnX;
@@ -111,16 +110,29 @@ public class ClientGuiToolbar {
 
     private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action) {
         int w = Math.max(18, font.width(label) + 10);
-        buttons.add(new Button(label, tooltipKey, color, action, x, w));
+        buttons.add(new Button(label, tooltipKey, color, action, x, w, false));
         return x + w + GAP;
+    }
+
+    /** One tab per rate unit, side by side. The unit in use is lit up. */
+    private int addRateTabs(Font font, int x) {
+        ApiModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
+        for (ApiModelTypes.RateUnit unit : ApiModelTypes.RateUnit.values()) {
+            int w = font.width(unit.getSuffix()) + 8;
+            buttons.add(new Button(unit.getSuffix(), unit.getTranslationKey(), 0xFF94A3B8, () -> setTimeUnit(unit), x, w, unit == active));
+            x += w;
+        }
+        return x + GAP;
     }
 
     private void drawButton(GuiGraphics graphics, Font font, Button b, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY, b.x(), b.w()) || (b.x() == moreBtnX && menuOpen);
         boolean close = "✕".equals(b.label());
-        graphics.fill(b.x(), tbY + 1, b.x() + b.w(), tbY + tbH - 1, hovered ? (close ? 0xFF7F1D1D : 0xFF1E293B) : 0xFF0F172A);
-        graphics.renderOutline(b.x(), tbY + 1, b.w(), tbH - 2, hovered ? (close ? 0xFFEF4444 : 0xFF38BDF8) : 0xFF1E293B);
-        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, hovered ? 0xFFFFFFFF : b.color());
+        int fill = b.selected() ? 0xFF0C4A6E : hovered ? (close ? 0xFF7F1D1D : 0xFF1E293B) : 0xFF0F172A;
+        int outline = b.selected() || hovered ? (close ? 0xFFEF4444 : 0xFF38BDF8) : 0xFF1E293B;
+        graphics.fill(b.x(), tbY + 1, b.x() + b.w(), tbY + tbH - 1, fill);
+        graphics.renderOutline(b.x(), tbY + 1, b.w(), tbH - 2, outline);
+        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, hovered || b.selected() ? 0xFFFFFFFF : b.color());
     }
 
     private void openSearch() {
@@ -131,9 +143,12 @@ public class ClientGuiToolbar {
     }
 
     private void cycleTimeUnit() {
-        var next = ClientGuiFormat.getActiveTimeUnit().next();
-        ClientGuiFormat.setActiveTimeUnit(next);
-        ApiStorage.getInstance().setTimeUnit(next);
+        setTimeUnit(ClientGuiFormat.getActiveTimeUnit().next());
+    }
+
+    private void setTimeUnit(ApiModelTypes.RateUnit unit) {
+        ClientGuiFormat.setActiveTimeUnit(unit);
+        ApiStorage.getInstance().setTimeUnit(unit);
         ApiStorage.getInstance().saveForCurrentContext();
         screen.markSummaryDirty();
     }
