@@ -74,7 +74,8 @@ public final class ClientGuiPages {
             final String folderPath;
             final String simpleName;
             final int depth;
-            final Map<String, FolderTreeNode> subFolders = new TreeMap<>();
+            /** By name, with the Archive last. */
+            final Map<String, FolderTreeNode> subFolders = new TreeMap<>(Comparator.comparing((String s) -> s.equals(CoreStoragePages.ARCHIVE)).thenComparing(Comparator.naturalOrder()));
             final List<CoreStoragePages.Page> pages = new ArrayList<>();
 
             FolderTreeNode(String folderPath, String simpleName, int depth) {
@@ -487,7 +488,9 @@ public final class ClientGuiPages {
                             screen.openPage(page.id);
                             screen.dialogManager.openPageSettingsDialog(page);
                         })
-                        .addDanger(text("gui.gtcalcboard.browser.delete_page"), this::deleteSelected);
+                        .addDanger(text(CoreStoragePages.isArchived(page) ? "gui.gtcalcboard.browser.delete_forever" : "gui.gtcalcboard.browser.delete_page"), this::deleteSelected);
+            } else if (folder.equals(CoreStoragePages.ARCHIVE)) {
+                menu.addDanger(text("gui.gtcalcboard.browser.empty_archive"), this::deleteSelected);
             } else {
                 menu.add(text("gui.gtcalcboard.browser.new_page"), () -> newPage(folder))
                         .add(text("gui.gtcalcboard.browser.new_subfolder"), () -> newFolder(folder))
@@ -501,18 +504,22 @@ public final class ClientGuiPages {
         /** Right-click on the empty part of the list. */
         private void openListMenu(double mouseX, double mouseY) {
             menu.clear()
-                    .add(text("gui.gtcalcboard.browser.new_page"), () -> newPage(""))
                     .add(text("gui.gtcalcboard.browser.new_folder"), () -> newFolder(""))
                     .add(text("gui.gtcalcboard.browser.import_folder"), () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT))
                     .openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4);
         }
 
-        /** Asks before deleting pages. A deleted folder only goes away itself: its pages move to the top level. */
+        /** Moves the selected pages and the pages in the selected folders to the Archive. Those already there are deleted for good, after asking. */
         private void deleteSelected() {
-            for (String f : selectedFolderPaths) pages().deleteFolder(f);
+            Set<String> ids = new LinkedHashSet<>(selectedPageIds);
+            for (String f : selectedFolderPaths) {
+                for (CoreStoragePages.Page p : pages().getPages()) {
+                    if (!p.isModuleSubPage() && (p.folderPath.equals(f) || p.folderPath.startsWith(f + "/"))) ids.add(p.id);
+                }
+            }
             selectedFolderPaths.clear();
-            selectedPageIds.removeIf(id -> CoreStorage.PageRegistry.resolvePage(id).isModuleSubPage());
-            if (!selectedPageIds.isEmpty()) screen.dialogManager.openDeletePagesDialog(new ArrayList<>(selectedPageIds));
+            ids.removeIf(id -> CoreStorage.PageRegistry.resolvePage(id).isModuleSubPage());
+            if (!ids.isEmpty()) screen.dialogManager.openDeletePagesDialog(new ArrayList<>(ids));
         }
 
         /** The folder of the selected row, where a new page or folder goes. */
@@ -520,7 +527,12 @@ public final class ClientGuiPages {
             return visibleRows().stream().filter(r -> r.ref().equals(cursor) && isSelected(cursor)).findFirst().map(Browser::folderOf).orElse("");
         }
 
+        /** Pages live in folders, so a new page needs one that isn't the Archive. */
         private void newPage(String folder) {
+            if (folder.isEmpty() || folder.equals(CoreStoragePages.ARCHIVE)) {
+                ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.browser.pick_folder"));
+                return;
+            }
             searchBox.setValue("");
             collapsedFolders.remove(folder);
             screen.pageTabBar.addPage(folder);
@@ -548,7 +560,8 @@ public final class ClientGuiPages {
         }
 
         private void startRename(TreeItemRef ref) {
-            if (!ref.isFolder() && CoreStorage.PageRegistry.resolvePage(ref.idOrPath()).isModuleSubPage()) return;
+            if (ref.equals(new TreeItemRef(true, CoreStoragePages.ARCHIVE))
+                    || (!ref.isFolder() && CoreStorage.PageRegistry.resolvePage(ref.idOrPath()).isModuleSubPage())) return;
             renaming = ref;
             renameBox = ClientGuiDock.newField(Component.empty(), 64);
             renameBox.setValue(nameOf(ref));
@@ -648,7 +661,7 @@ public final class ClientGuiPages {
             return true;
         }
 
-        /** Drops a dragged selection into the folder under the mouse, or at the top level. */
+        /** Drops a dragged selection into the folder under the mouse. Folders may go to the top level, pages may not. */
         public boolean mouseReleased(double mouseX, double mouseY, int button) {
             if (dragging == null) return false;
             if (!isDragging) {
@@ -658,8 +671,10 @@ public final class ClientGuiPages {
             } else if (inList(mouseX, mouseY)) {
                 String target = folderOf(rowAt(visibleRows(), mouseY));
                 if (!isSelected(dragging)) selectOnly(dragging);
-                for (String f : selectedFolderPaths) pages().moveFolder(f, target);
-                pages().getPages().stream().filter(p -> selectedPageIds.contains(p.id) && !p.isModuleSubPage()).forEach(p -> p.setFolderPath(target));
+                for (String f : selectedFolderPaths) if (!f.equals(CoreStoragePages.ARCHIVE)) pages().moveFolder(f, target);
+                // Pages can't go to the top level, and dropped into the Archive their tabs close.
+                if (target.equals(CoreStoragePages.ARCHIVE)) pages().archive(selectedPageIds);
+                else if (!target.isEmpty()) pages().getPages().stream().filter(p -> selectedPageIds.contains(p.id) && !p.isModuleSubPage()).forEach(p -> p.setFolderPath(target));
                 selectedFolderPaths.clear();
                 click();
             }
@@ -1086,8 +1101,12 @@ public final class ClientGuiPages {
             return true;
         }
 
-        /** A new empty page, opened in a new tab. The view of the page in use is kept. */
-        public void addPage() { addPage(""); }
+        /** A new empty page in the open page's folder (Unsorted when there is none), opened in a new tab. The view of the page in use is kept. */
+        public void addPage() {
+            CoreStoragePages pm = CoreStorage.getInstance().pageManager;
+            CoreStoragePages.Page cur = pm.rootOf(pm.getActivePage());
+            addPage(CoreStoragePages.isArchived(cur) ? "" : cur.folderPath);
+        }
 
         public void addPage(String folder) {
             commitRename();

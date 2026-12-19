@@ -201,10 +201,11 @@ public final class ClientDialogPages {
         }
     }
 
-    /** Deletes pages for good and shows the page that is open after it. */
-    static void delete(ClientGuiScreen screen, List<String> pageIds) {
+    /** Moves pages to the Archive, or deletes them for good, and shows the page that is open after it. */
+    static void delete(ClientGuiScreen screen, List<String> pageIds, boolean forGood) {
         CoreStoragePages pages = CoreStorage.getInstance().pageManager;
-        pageIds.forEach(pages::removePage);
+        if (forGood) pageIds.forEach(pages::removePage);
+        else pages.archive(pageIds);
         // These also update the view remembered for when the board reopens.
         CoreStoragePages.Page active = pages.getActivePage();
         screen.setPanX(active.panX);

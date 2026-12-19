@@ -215,12 +215,21 @@ public class ClientDialog {
         show(confirmDialog, d -> d.open(title, message, button, action));
     }
 
+    /** Moves pages to the Archive. Pages already in it are deleted for good, after asking. */
     public void openDeletePagesDialog(List<String> pageIds) {
-        String message = pageIds.size() == 1
-                ? text("gui.gtcalcboard.page_delete.desc", CoreStorage.PageRegistry.resolvePage(pageIds.get(0)).name)
-                : text("gui.gtcalcboard.dialog.delete_multiple_pages_desc", pageIds.size());
+        List<String> archived = new ArrayList<>();
+        List<String> rest = new ArrayList<>();
+        for (String id : pageIds) (CoreStoragePages.isArchived(CoreStorage.PageRegistry.resolvePage(id)) ? archived : rest).add(id);
+        if (!rest.isEmpty()) {
+            ClientDialogPages.delete(screen, rest, false);
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.archived", rest.size()));
+        }
+        if (archived.isEmpty()) return;
+        String message = archived.size() == 1
+                ? text("gui.gtcalcboard.page_delete.desc", CoreStorage.PageRegistry.resolvePage(archived.get(0)).name)
+                : text("gui.gtcalcboard.dialog.delete_multiple_pages_desc", archived.size());
         openConfirm(text("gui.gtcalcboard.page_delete.title"), message, text("gui.gtcalcboard.page_delete.confirm"),
-                () -> ClientDialogPages.delete(screen, pageIds));
+                () -> ClientDialogPages.delete(screen, archived, true));
     }
 
     public void openJunctionSupplyDialog(CoreModelNode node) { if (node != null) show(junctionSupplyDialog, d -> d.open(node)); }

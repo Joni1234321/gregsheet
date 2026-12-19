@@ -11,6 +11,10 @@ import net.minecraft.world.item.ItemStack;
  * Manages pages, open tabs, folders, and page lifecycle events for the Calculator Board.
  */
 public class CoreStoragePages {
+    /** Where deleted pages go. Deleting a page in here removes it for good. */
+    public static final String ARCHIVE = "Archive";
+    /** Where a page goes when nothing gives it a folder: no page sits at the top level. */
+    public static final String UNSORTED = "Unsorted";
 
     private final List<Page> pages = new ArrayList<>();
     private int activePageIndex = 0;
@@ -59,6 +63,7 @@ public class CoreStoragePages {
 
     public void addPage(Page page) {
         if (page == null) return;
+        if (!page.isModuleSubPage() && page.folderPath.isEmpty()) page.setFolderPath(UNSORTED);
         pages.add(page);
         int idx = pages.size() - 1;
         if (!page.isModuleSubPage()) {
@@ -192,7 +197,7 @@ public class CoreStoragePages {
         openPageIds.remove(idx);
         getPage(pageId).ifPresent(p -> firePage(l -> l.onTabClosed(p, pageId)));
         if (openPageIds.isEmpty()) {
-            if (!pages.isEmpty()) openPage(pages.get(0).id);
+            if (!pages.isEmpty()) openPage(pages.stream().filter(p -> !p.isModuleSubPage() && !isArchived(p)).findFirst().orElse(pages.get(0)));
         } else if (getActivePage().id.equals(pageId)) {
             openPage(openPageIds.get(Math.min(idx, openPageIds.size() - 1)));
         }
@@ -227,14 +232,16 @@ public class CoreStoragePages {
         return true;
     }
 
-    public void deleteFolder(String folderPath) {
-        if (folderPath == null || folderPath.trim().isEmpty()) return;
-        String target = folderPath.trim();
-        for (Page page : pages) {
-            String cur = page.folderPath.trim();
-            if (cur.equals(target) || cur.startsWith(target + "/")) page.setFolderPath("");
+    public static boolean isArchived(Page page) { return page.folderPath.equals(ARCHIVE) || page.folderPath.startsWith(ARCHIVE + "/"); }
+
+    /** Moves pages into the Archive folder and closes their tabs. */
+    public void archive(Collection<String> pageIds) {
+        for (String id : List.copyOf(pageIds)) {
+            getPage(id).filter(p -> !p.isModuleSubPage()).ifPresent(p -> {
+                p.setFolderPath(ARCHIVE);
+                closeTab(p.id);
+            });
         }
-        fireFolder(CoreStorage.FolderListener.FolderAction.DELETED, target, "");
     }
 
     public void addFolderChangeListener(CoreStorage.FolderListener listener) { if (listener != null) folderChangeListeners.add(listener); }
@@ -312,6 +319,8 @@ public class CoreStoragePages {
         }
         cleanupOrphanSubpages();
         upgradePinModules();
+        // Pages no longer sit at the top level: the ones saved there go to the Archive.
+        archive(pages.stream().filter(p -> !p.isModuleSubPage() && p.folderPath.isEmpty()).map(p -> p.id).toList());
     }
 
     /** Modules saved with pin cards get their slots worked out again, innermost first. */
@@ -362,7 +371,11 @@ public class CoreStoragePages {
 
         public Page(String name) { this(UUID.randomUUID().toString(), name, new CoreModelGraph()); }
 
-        public static Page createDefault(String name) { return new Page(name); }
+        public static Page createDefault(String name) {
+            Page page = new Page(name);
+            page.folderPath = UNSORTED;
+            return page;
+        }
 
         public void setName(String name) { this.name = name != null && !name.isEmpty() ? name : "Page"; }
         public void setFolderPath(String folderPath) { this.folderPath = folderPath != null ? folderPath.trim() : ""; }
