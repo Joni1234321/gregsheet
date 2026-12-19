@@ -65,7 +65,8 @@ class LangKeysTest {
         }
         langs().forEach((name, json) -> {
             TreeSet<String> missing = new TreeSet<>(keys);
-            missing.removeIf(json::has);
+            // A key ending in "." is a prefix the code completes at run time: at least one key must start with it.
+            missing.removeIf(k -> k.endsWith(".") ? json.keySet().stream().anyMatch(j -> j.startsWith(k)) : json.has(k));
             assertTrue(missing.isEmpty(), "missing in " + name + ": " + missing);
         });
     }

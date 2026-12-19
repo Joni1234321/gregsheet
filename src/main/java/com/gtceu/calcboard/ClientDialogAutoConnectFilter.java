@@ -5,7 +5,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.*;
@@ -15,41 +14,22 @@ import java.util.*;
  * Allows users to selectively exclude universal materials (e.g. water, oxygen, steam) before wiring.
  */
 public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
+    private static final int ROW_H = 22;
     private final ClientGuiScreen parent;
     private boolean visible = false;
     private final List<ResourceEntry> entries = new ArrayList<>();
     private double scrollY = 0;
     private double maxScrollY = 0;
+    // Layout, recomputed by layout() before drawing or hit-testing.
+    private int dialogX, dialogY, dialogW, dialogH, subY, selAllX, deselAllX, listX, listY, listW, listH, bottomY, cancelX, connectX, connectW;
 
-    public static class ResourceEntry {
-        private final ApiModelRecipe.Stack stack;
-        private final int potentialWireCount;
-        private boolean selected;
+    private static class ResourceEntry {
+        final ApiModelRecipe.Stack stack;
+        int wires;
+        boolean selected = true;
 
-        public ResourceEntry(ApiModelRecipe.Stack stack, int potentialWireCount, boolean selected) {
+        ResourceEntry(ApiModelRecipe.Stack stack) {
             this.stack = stack;
-            this.potentialWireCount = potentialWireCount;
-            this.selected = selected;
-        }
-
-        public ApiModelRecipe.Stack getStack() {
-            return stack;
-        }
-
-        public int getPotentialWireCount() {
-            return potentialWireCount;
-        }
-
-        public boolean isSelected() {
-            return selected;
-        }
-
-        public void setSelected(boolean selected) {
-            this.selected = selected;
-        }
-
-        public void toggleSelected() {
-            this.selected = !this.selected;
         }
     }
 
@@ -59,236 +39,136 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
 
     public void open() {
         ApiModelGraph graph = parent.getGraph();
-        if (graph == null || graph.getNodes().isEmpty()) {
-            ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("gui.gtcalcboard.dialog.auto_connect.no_connections")));
-            return;
-        }
-
-        List<ResourceEntry> candidates = scanCandidates(graph);
+        List<ResourceEntry> candidates = graph == null ? List.of() : scanCandidates(graph);
         if (candidates.isEmpty()) {
             ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("gui.gtcalcboard.dialog.auto_connect.no_connections")));
             return;
         }
-
-        this.entries.clear();
-        this.entries.addAll(candidates);
-        this.scrollY = 0;
-        this.visible = true;
+        entries.clear();
+        entries.addAll(candidates);
+        scrollY = 0;
+        visible = true;
     }
 
     public void close() {
-        this.visible = false;
-        this.entries.clear();
+        visible = false;
+        entries.clear();
     }
 
     public boolean isVisible() {
         return visible;
     }
 
-    public static List<ResourceEntry> scanCandidates(ApiModelGraph graph) {
-        List<ResourceEntry> list = new ArrayList<>();
-        if (graph == null) return list;
-
-        Map<ResourceLocation, ApiModelRecipe.Stack> sampleStacks = new LinkedHashMap<>();
-        Map<ResourceLocation, Integer> wireCounts = new LinkedHashMap<>();
-
+    private static List<ResourceEntry> scanCandidates(ApiModelGraph graph) {
+        Map<ResourceLocation, ResourceEntry> byId = new LinkedHashMap<>();
         for (ApiModelNode from : graph.getNodes()) {
             for (int outIdx = 0; outIdx < from.getOutputs().size(); outIdx++) {
-                scanOutputsForNode(graph, from, outIdx, sampleStacks, wireCounts);
-            }
-        }
-
-        for (Map.Entry<ResourceLocation, ApiModelRecipe.Stack> entry : sampleStacks.entrySet()) {
-            ResourceLocation key = entry.getKey();
-            int count = wireCounts.getOrDefault(key, 0);
-            if (count > 0) {
-                list.add(new ResourceEntry(entry.getValue(), count, true));
-            }
-        }
-
-        // Sort by wire count descending, then by name
-        list.sort((a, b) -> {
-            int cmp = Integer.compare(b.getPotentialWireCount(), a.getPotentialWireCount());
-            if (cmp != 0) return cmp;
-            return a.getStack().getDisplayName().compareToIgnoreCase(b.getStack().getDisplayName());
-        });
-
-        return list;
-    }
-
-    private static void scanOutputsForNode(ApiModelGraph graph, ApiModelNode from, int outIdx, Map<ResourceLocation, ApiModelRecipe.Stack> sampleStacks, Map<ResourceLocation, Integer> wireCounts) {
-        ApiModelRecipe.Stack out = from.getOutputs().get(outIdx);
-        boolean fromFeedsReroute = !from.isReroute() && isOutputFeedingReroute(graph, from.getId(), outIdx);
-
-        for (ApiModelNode to : graph.getNodes()) {
-            if (from == to) continue;
-            scanCandidateInputsForNode(graph, from, outIdx, out, fromFeedsReroute, to, sampleStacks, wireCounts);
-        }
-    }
-
-    private static void scanCandidateInputsForNode(ApiModelGraph graph, ApiModelNode from, int outIdx, ApiModelRecipe.Stack out, boolean fromFeedsReroute, ApiModelNode to, Map<ResourceLocation, ApiModelRecipe.Stack> sampleStacks, Map<ResourceLocation, Integer> wireCounts) {
-        for (int inIdx = 0; inIdx < to.getInputs().size(); inIdx++) {
-            ApiModelRecipe.Stack in = to.getInputs().get(inIdx);
-            tryRegisterCandidateWire(graph, from, outIdx, out, fromFeedsReroute, to, inIdx, in, sampleStacks, wireCounts);
-        }
-    }
-
-    private static void tryRegisterCandidateWire(ApiModelGraph graph, ApiModelNode from, int outIdx, ApiModelRecipe.Stack out, boolean fromFeedsReroute, ApiModelNode to, int inIdx, ApiModelRecipe.Stack in, Map<ResourceLocation, ApiModelRecipe.Stack> sampleStacks, Map<ResourceLocation, Integer> wireCounts) {
-        if (!canConnectPort(graph, from, out, to, inIdx, in)) {
-            return;
-        }
-
-        if (isPortConnected(graph, from.getId(), outIdx, to.getId(), inIdx)) {
-            return;
-        }
-        if (fromFeedsReroute && !to.isReroute()) {
-            return;
-        }
-
-        ApiModelNode targetNode = to;
-        int targetInIdx = inIdx;
-        if (!from.isReroute() && !to.isReroute()) {
-            ApiModelNode feedingReroute = findFeedingRerouteNode(graph, to.getId(), inIdx);
-            if (feedingReroute != null) {
-                targetNode = feedingReroute;
-                targetInIdx = 0;
-                if (isPortConnected(graph, from.getId(), outIdx, targetNode.getId(), targetInIdx)) {
-                    return;
+                ApiModelRecipe.Stack out = from.getOutputs().get(outIdx);
+                boolean fromFeedsReroute = !from.isReroute() && isOutputFeedingReroute(graph, from.getId(), outIdx);
+                for (ApiModelNode to : graph.getNodes()) {
+                    if (from == to || (fromFeedsReroute && !to.isReroute())) continue;
+                    for (int inIdx = 0; inIdx < to.getInputs().size(); inIdx++) {
+                        ApiModelRecipe.Stack in = to.getInputs().get(inIdx);
+                        if (!canConnectPort(graph, from, out, to, inIdx, in) || isPortConnected(graph, from.getId(), outIdx, to.getId(), inIdx)) continue;
+                        if (!from.isReroute() && !to.isReroute()) {
+                            ApiModelNode feedingReroute = findFeedingRerouteNode(graph, to.getId(), inIdx);
+                            if (feedingReroute != null && isPortConnected(graph, from.getId(), outIdx, feedingReroute.getId(), 0)) continue;
+                        }
+                        ResourceLocation key = out.getId() != null ? out.getId() : in.getId();
+                        if (key != null) byId.computeIfAbsent(key, k -> new ResourceEntry(out.copy())).wires++;
+                    }
                 }
             }
         }
-
-        ApiModelGraph.ConnectionEdge edge = new ApiModelGraph.ConnectionEdge(from.getId(), outIdx, targetNode.getId(), targetInIdx);
-        if (!graph.getConnections().contains(edge)) {
-            ResourceLocation key = out.getId() != null ? out.getId() : in.getId();
-            if (key != null) {
-                sampleStacks.putIfAbsent(key, out.copy());
-                wireCounts.put(key, wireCounts.getOrDefault(key, 0) + 1);
-            }
-        }
+        List<ResourceEntry> list = new ArrayList<>(byId.values());
+        list.sort(Comparator.<ResourceEntry>comparingInt(e -> -e.wires)
+                .thenComparing(e -> e.stack.getDisplayName(), String.CASE_INSENSITIVE_ORDER));
+        return list;
     }
 
+    /** True if the output already reaches that input, directly or through reroute nodes. */
     private static boolean isPortConnected(ApiModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) {
         if (fromNodeId.equals(toNodeId)) return true;
         Set<String> visited = new HashSet<>();
         Queue<String> queue = new ArrayDeque<>();
-
-        for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.fromNodeId().equals(fromNodeId) || edge.outputIndex() != outIdx) {
-                continue;
-            }
-            if (processOutgoingConnection(edge, toNodeId, inIdx, graph, visited, queue)) {
-                return true;
-            }
-        }
-
-        while (!queue.isEmpty()) {
-            String currRerouteId = queue.poll();
+        String current = null; // null: the starting output port itself
+        do {
             for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (!edge.fromNodeId().equals(currRerouteId)) {
-                    continue;
-                }
-                if (processOutgoingConnection(edge, toNodeId, inIdx, graph, visited, queue)) {
-                    return true;
-                }
+                boolean fromHere = current == null
+                        ? edge.fromNodeId().equals(fromNodeId) && edge.outputIndex() == outIdx
+                        : edge.fromNodeId().equals(current);
+                if (!fromHere) continue;
+                if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx) return true;
+                if (isReroute(graph, edge.toNodeId()) && visited.add(edge.toNodeId())) queue.add(edge.toNodeId());
             }
-        }
+        } while ((current = queue.poll()) != null);
         return false;
     }
 
-    private static boolean processOutgoingConnection(ApiModelGraph.ConnectionEdge edge, String toNodeId, int inIdx, ApiModelGraph graph, Set<String> visited, Queue<String> queue) {
-        if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx) {
-            return true;
-        }
-        ApiModelNode target = graph.getNode(edge.toNodeId());
-        if (target != null && target.isReroute() && visited.add(target.getId())) {
-            queue.add(target.getId());
-        }
-        return false;
+    private static boolean isReroute(ApiModelGraph graph, String nodeId) {
+        ApiModelNode node = graph.getNode(nodeId);
+        return node != null && node.isReroute();
     }
 
     private static boolean isOutputFeedingReroute(ApiModelGraph graph, String fromNodeId, int outIdx) {
-        for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(fromNodeId) && edge.outputIndex() == outIdx) {
-                ApiModelNode target = graph.getNode(edge.toNodeId());
-                if (target != null && target.isReroute()) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return graph.getConnections().stream().anyMatch(e -> e.fromNodeId().equals(fromNodeId) && e.outputIndex() == outIdx && isReroute(graph, e.toNodeId()));
     }
 
     private static ApiModelNode findFeedingRerouteNode(ApiModelGraph graph, String toNodeId, int inIdx) {
         for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx) {
-                ApiModelNode src = graph.getNode(edge.fromNodeId());
-                if (src != null && src.isReroute()) {
-                    return src;
-                }
+            if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx && isReroute(graph, edge.fromNodeId())) {
+                return graph.getNode(edge.fromNodeId());
             }
         }
         return null;
     }
 
-    private static boolean isInputPortFed(ApiModelGraph graph, String toNodeId, int inIdx) {
-        for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static boolean isReachable(ApiModelGraph graph, String startNodeId, String targetNodeId) {
         if (startNodeId.equals(targetNodeId)) return true;
-        Set<String> visited = new HashSet<>();
-        Queue<String> queue = new ArrayDeque<>();
-        queue.add(startNodeId);
-        visited.add(startNodeId);
-
+        Set<String> visited = new HashSet<>(Set.of(startNodeId));
+        Queue<String> queue = new ArrayDeque<>(visited);
         while (!queue.isEmpty()) {
             String curr = queue.poll();
             for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (!edge.fromNodeId().equals(curr)) {
-                    continue;
-                }
-                if (edge.toNodeId().equals(targetNodeId)) {
-                    return true;
-                }
-                if (visited.add(edge.toNodeId())) {
-                    queue.add(edge.toNodeId());
-                }
+                if (!edge.fromNodeId().equals(curr)) continue;
+                if (edge.toNodeId().equals(targetNodeId)) return true;
+                if (visited.add(edge.toNodeId())) queue.add(edge.toNodeId());
             }
         }
         return false;
     }
 
     private static boolean canConnectPort(ApiModelGraph graph, ApiModelNode from, ApiModelRecipe.Stack out, ApiModelNode to, int inIdx, ApiModelRecipe.Stack in) {
-        boolean isExactMatch = out.equals(in) || Objects.equals(out.getId(), in.getId());
-        if (isInputPortFed(graph, to.getId(), inIdx)) {
-            return isExactMatch;
-        }
-        if (isExactMatch) {
-            return true;
-        }
-        return in.matchesOrAlternative(out) && !isReachable(graph, to.getId(), from.getId());
+        if (out.equals(in) || Objects.equals(out.getId(), in.getId())) return true;
+        boolean inputFed = graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(to.getId()) && e.inputIndex() == inIdx);
+        return !inputFed && in.matchesOrAlternative(out) && !isReachable(graph, to.getId(), from.getId());
+    }
+
+    private void layout(int screenW, int screenH) {
+        dialogW = Math.min(360, screenW - 24);
+        dialogH = Math.min(280, screenH - 32);
+        dialogX = (screenW - dialogW) / 2;
+        dialogY = (screenH - dialogH) / 2;
+        subY = dialogY + 28;
+        deselAllX = dialogX + dialogW - 82 - 10;
+        selAllX = deselAllX - 74 - 4;
+        listX = dialogX + 8;
+        listY = subY + 18;
+        listW = dialogW - 16;
+        listH = dialogH - 80;
+        bottomY = dialogY + dialogH - 20 - 8;
+        cancelX = dialogX + 10;
+        connectW = dialogW - 80 - 26;
+        connectX = cancelX + 80 + 6;
     }
 
     @Override
     public void renderModal(ClientDialog.ModalContext context) {
-        render(context.graphics(), context.screenWidth(), context.screenHeight(), context.mouseX(), context.mouseY());
-    }
-
-    public void render(GuiGraphics graphics, int screenW, int screenH, int mouseX, int mouseY) {
-        if (!visible) return;
-
+        GuiGraphics graphics = context.graphics();
+        int screenW = context.screenWidth(), screenH = context.screenHeight();
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
         Font font = Minecraft.getInstance().font;
-
-        int dialogW = Math.min(360, screenW - 24);
-        int dialogH = Math.min(280, screenH - 32);
-        int dialogX = (screenW - dialogW) / 2;
-        int dialogY = (screenH - dialogH) / 2;
+        layout(screenW, screenH);
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 700.0f);
@@ -299,91 +179,60 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
         graphics.renderOutline(dialogX, dialogY, dialogW, dialogH, 0xFF3D4B66);
 
         graphics.fill(dialogX, dialogY, dialogX + dialogW, dialogY + 24, 0xFF1C2433);
-        graphics.drawString(font, "§e↔ " + Component.translatable("gui.gtcalcboard.dialog.auto_connect.title").getString(), dialogX + 10, dialogY + 8, 0xFFFFFFFF, false);
+        graphics.drawString(font, "§e↔ " + tr("title"), dialogX + 10, dialogY + 8, 0xFFFFFFFF, false);
 
-        // Close Button [✕]
         int closeX = dialogX + dialogW - 20;
         int closeY = dialogY + 4;
-        boolean closeHover = mouseX >= closeX && mouseX <= closeX + 16 && mouseY >= closeY && mouseY <= closeY + 16;
+        boolean closeHover = ClientDialog.inside(mouseX, mouseY, closeX, closeY, 16, 16);
         graphics.fill(closeX, closeY, closeX + 16, closeY + 16, closeHover ? 0xFF992222 : 0xFF2A3345);
         graphics.renderOutline(closeX, closeY, 16, 16, closeHover ? 0xFFFF4444 : 0xFF4A5A78);
         graphics.drawCenteredString(font, "✕", closeX + 8, closeY + 4, closeHover ? 0xFFFFFFFF : 0xFFAAAAAA);
 
-        int subY = dialogY + 28;
-        graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.dialog.auto_connect.desc").getString(), dialogX + 10, subY + 2, 0xFFAAAAAA, false);
-
-        int selAllW = 74;
-        int deselAllW = 82;
-        int btnH = 14;
-        int deselAllX = dialogX + dialogW - deselAllW - 10;
-        int selAllX = deselAllX - selAllW - 4;
-
-        drawSmallBtn(graphics, font, Component.translatable("gui.gtcalcboard.dialog.auto_connect.select_all").getString(), selAllX, subY, selAllW, btnH, mouseX, mouseY, 0xFF55FF88, 0xFF1C3524, 0xFF2A5A38);
-        drawSmallBtn(graphics, font, Component.translatable("gui.gtcalcboard.dialog.auto_connect.deselect_all").getString(), deselAllX, subY, deselAllW, btnH, mouseX, mouseY, 0xFFFF7777, 0xFF3D1C1C, 0xFF5A2A2A);
-
-        int listX = dialogX + 8;
-        int listY = subY + 18;
-        int listW = dialogW - 16;
-        int listH = dialogH - 80;
+        graphics.drawString(font, "§7" + tr("desc"), dialogX + 10, subY + 2, 0xFFAAAAAA, false);
+        drawBtn(graphics, font, tr("select_all"), selAllX, subY, 74, 14, mouseX, mouseY, 0xFF55FF88, 0xFF1C3524, 0xFF1C3524 + 0x00151515, 0xFF2A5A38);
+        drawBtn(graphics, font, tr("deselect_all"), deselAllX, subY, 82, 14, mouseX, mouseY, 0xFFFF7777, 0xFF3D1C1C, 0xFF3D1C1C + 0x00151515, 0xFF5A2A2A);
 
         graphics.fill(listX, listY, listX + listW, listY + listH, 0xAA0D121B);
         graphics.renderOutline(listX, listY, listW, listH, 0xFF283344);
 
-        int rowH = 22;
-        int totalContentH = entries.size() * rowH;
+        int totalContentH = entries.size() * ROW_H;
         maxScrollY = Math.max(0, totalContentH - listH);
         scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
 
         ClientGui.Scissor.enableScissor(graphics, listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
-
         int curY = listY + 2 - (int) scrollY;
-        for (int i = 0; i < entries.size(); i++) {
+        for (int i = 0; i < entries.size(); i++, curY += ROW_H) {
             ResourceEntry entry = entries.get(i);
-            boolean rowHover = mouseX >= listX + 2 && mouseX <= listX + listW - 8 && mouseY >= curY && mouseY <= curY + rowH - 2 && mouseY >= listY && mouseY <= listY + listH;
+            boolean sel = entry.selected;
+            boolean rowHover = mouseX >= listX + 2 && mouseX <= listX + listW - 8 && mouseY >= curY && mouseY <= curY + ROW_H - 2 && mouseY >= listY && mouseY <= listY + listH;
 
-            int rowBg = rowHover ? 0xFF243042 : (i % 2 == 0 ? 0x66161F2E : 0x33161F2E);
-            graphics.fill(listX + 2, curY, listX + listW - 8, curY + rowH - 2, rowBg);
-            if (rowHover) {
-                graphics.renderOutline(listX + 2, curY, listW - 10, rowH - 2, 0xFF4A6080);
-            }
+            graphics.fill(listX + 2, curY, listX + listW - 8, curY + ROW_H - 2, rowHover ? 0xFF243042 : (i % 2 == 0 ? 0x66161F2E : 0x33161F2E));
+            if (rowHover) graphics.renderOutline(listX + 2, curY, listW - 10, ROW_H - 2, 0xFF4A6080);
 
             int chkX = listX + 6;
             int chkY = curY + 3;
-            graphics.fill(chkX, chkY, chkX + 12, chkY + 12, entry.isSelected() ? 0xFF1E4D2B : 0xFF222833);
-            graphics.renderOutline(chkX, chkY, 12, 12, entry.isSelected() ? 0xFF55FF88 : 0xFF556070);
-            if (entry.isSelected()) {
-                graphics.drawCenteredString(font, "✔", chkX + 6, chkY + 2, 0xFF55FF88);
-            }
+            graphics.fill(chkX, chkY, chkX + 12, chkY + 12, sel ? 0xFF1E4D2B : 0xFF222833);
+            graphics.renderOutline(chkX, chkY, 12, 12, sel ? 0xFF55FF88 : 0xFF556070);
+            if (sel) graphics.drawCenteredString(font, "✔", chkX + 6, chkY + 2, 0xFF55FF88);
 
-            // Item Icon
             int iconX = chkX + 16;
-            int iconY = curY + 1;
-            ClientRender.Ingredients.render(graphics, entry.getStack(), iconX, iconY);
+            ClientRender.Ingredients.render(graphics, entry.stack, iconX, curY + 1);
 
-            // Item Display Name
-            String name = entry.getStack().getDisplayName();
+            String name = entry.stack.getDisplayName();
             int maxNameW = listW - 100;
-            if (font.width(name) > maxNameW) {
-                name = font.plainSubstrByWidth(name, maxNameW - 8) + "...";
-            }
-            int nameColor = entry.isSelected() ? 0xFFFFFFFF : 0xFF888888;
-            graphics.drawString(font, name, iconX + 20, curY + 5, nameColor, false);
+            if (font.width(name) > maxNameW) name = font.plainSubstrByWidth(name, maxNameW - 8) + "...";
+            graphics.drawString(font, name, iconX + 20, curY + 5, sel ? 0xFFFFFFFF : 0xFF888888, false);
 
-            // Wire count badge
-            String wireTxt = Component.translatable("gui.gtcalcboard.dialog.auto_connect.wire_count", String.valueOf(entry.getPotentialWireCount())).getString();
+            String wireTxt = tr("wire_count", String.valueOf(entry.wires));
             int badgeW = font.width(wireTxt) + 6;
             int badgeX = listX + listW - 12 - badgeW;
             int badgeY = curY + 3;
-            graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, entry.isSelected() ? 0xFF2B4466 : 0xFF1C222E);
-            graphics.renderOutline(badgeX, badgeY, badgeW, 12, entry.isSelected() ? 0xFF55FFFF : 0xFF445060);
-            graphics.drawString(font, wireTxt, badgeX + 3, badgeY + 2, entry.isSelected() ? 0xFF88EEFF : 0xFF777777, false);
-
-            curY += rowH;
+            graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, sel ? 0xFF2B4466 : 0xFF1C222E);
+            graphics.renderOutline(badgeX, badgeY, badgeW, 12, sel ? 0xFF55FFFF : 0xFF445060);
+            graphics.drawString(font, wireTxt, badgeX + 3, badgeY + 2, sel ? 0xFF88EEFF : 0xFF777777, false);
         }
-
         ClientGui.Scissor.disableScissor(graphics);
 
-        // Scrollbar
         if (maxScrollY > 0) {
             int sbX = listX + listW - 5;
             graphics.fill(sbX, listY + 1, sbX + 3, listY + listH - 1, 0x55000000);
@@ -392,191 +241,84 @@ public class ClientDialogAutoConnectFilter implements ClientDialog.Modal {
             graphics.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, 0xFFAAAAAA);
         }
 
+        drawBtn(graphics, font, tr("cancel"), cancelX, bottomY, 80, 20, mouseX, mouseY, 0xFFFFFFFF, 0xFF282E3B, 0xFF282E3B + 0x00151515, 0xFF3D4455);
         int selectedWireCount = getSelectedWireCount();
-        int bottomBtnH = 20;
-        int bottomBtnY = dialogY + dialogH - bottomBtnH - 8;
-
-        int cancelBtnW = 80;
-        int cancelBtnX = dialogX + 10;
-        drawBtn(graphics, font, Component.translatable("gui.gtcalcboard.dialog.auto_connect.cancel").getString(), cancelBtnX, bottomBtnY, cancelBtnW, bottomBtnH, mouseX, mouseY, 0xFFFFFFFF, 0xFF282E3B, 0xFF3D4455);
-
-        int connectBtnW = dialogW - cancelBtnW - 26;
-        int connectBtnX = cancelBtnX + cancelBtnW + 6;
-        String connectTxt = "⚡ " + Component.translatable("gui.gtcalcboard.dialog.auto_connect.connect_count", String.valueOf(selectedWireCount)).getString();
         boolean hasSelected = selectedWireCount > 0;
-        int connectBg = hasSelected ? 0xFF1C3D26 : 0xFF22262E;
-        int connectHoverBg = hasSelected ? 0xFF2A5A38 : 0xFF22262E;
-        int connectBorder = hasSelected ? 0xFF3B774E : 0xFF3D4455;
-        int connectTextCol = hasSelected ? 0xFF55FF88 : 0xFF777777;
-        drawBtn(graphics, font, connectTxt, connectBtnX, bottomBtnY, connectBtnW, bottomBtnH, mouseX, mouseY, connectTextCol, connectBg, connectHoverBg, connectBorder);
+        drawBtn(graphics, font, "⚡ " + tr("connect_count", String.valueOf(selectedWireCount)), connectX, bottomY, connectW, 20, mouseX, mouseY,
+                hasSelected ? 0xFF55FF88 : 0xFF777777, hasSelected ? 0xFF1C3D26 : 0xFF22262E, hasSelected ? 0xFF2A5A38 : 0xFF22262E, hasSelected ? 0xFF3B774E : 0xFF3D4455);
 
         graphics.pose().popPose();
     }
 
-    private void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textCol, int bg, int border) {
-        drawBtn(graphics, font, text, bx, by, bw, bh, mx, my, textCol, bg, bg + 0x00151515, border);
+    private static String tr(String key, Object... args) {
+        return Component.translatable("gui.gtcalcboard.dialog.auto_connect." + key, args).getString();
     }
 
-    private void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textCol, int bg, int hoverBg, int border) {
-        boolean hover = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
-        int activeBg = hover ? hoverBg : bg;
-        int activeBorder = hover ? 0xFFFFFFFF : border;
-        graphics.fill(bx, by, bx + bw, by + bh, activeBg);
-        graphics.renderOutline(bx, by, bw, bh, activeBorder);
+    private static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textCol, int bg, int hoverBg, int border) {
+        boolean hover = ClientDialog.inside(mx, my, bx, by, bw, bh);
+        graphics.fill(bx, by, bx + bw, by + bh, hover ? hoverBg : bg);
+        graphics.renderOutline(bx, by, bw, bh, hover ? 0xFFFFFFFF : border);
         graphics.drawCenteredString(font, text, bx + bw / 2, by + (bh - 8) / 2, hover ? 0xFFFFFFFF : textCol);
     }
 
-    private void drawSmallBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, int mx, int my, int textCol, int bg, int border) {
-        boolean hover = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
-        int activeBg = hover ? (bg + 0x00151515) : bg;
-        int activeBorder = hover ? 0xFFFFFFFF : border;
-        graphics.fill(bx, by, bx + bw, by + bh, activeBg);
-        graphics.renderOutline(bx, by, bw, bh, activeBorder);
-        graphics.drawCenteredString(font, text, bx + bw / 2, by + (bh - 7) / 2, hover ? 0xFFFFFFFF : textCol);
+    private int getSelectedWireCount() {
+        return entries.stream().filter(e -> e.selected).mapToInt(e -> e.wires).sum();
     }
 
-    public int getSelectedWireCount() {
-        int count = 0;
-        for (ResourceEntry e : entries) {
-            if (e.isSelected()) {
-                count += e.getPotentialWireCount();
-            }
-        }
-        return count;
-    }
-
-    public Set<ResourceLocation> getSelectedResourceIds() {
-        Set<ResourceLocation> set = new HashSet<>();
-        for (ResourceEntry e : entries) {
-            if (e.isSelected() && e.getStack().getId() != null) {
-                set.add(e.getStack().getId());
-            }
-        }
-        return set;
-    }
-
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!visible || button != 0) return false;
+        if (button != 0) return false;
+        layout(parent.width, parent.height);
 
-        int screenW = parent.width;
-        int screenH = parent.height;
-        int dialogW = Math.min(360, screenW - 24);
-        int dialogH = Math.min(280, screenH - 32);
-        int dialogX = (screenW - dialogW) / 2;
-        int dialogY = (screenH - dialogH) / 2;
-
-        // Close [✕] Button
-        int closeX = dialogX + dialogW - 20;
-        int closeY = dialogY + 4;
-        if (mouseX >= closeX && mouseX <= closeX + 16 && mouseY >= closeY && mouseY <= closeY + 16) {
+        if (ClientDialog.inside(mouseX, mouseY, dialogX + dialogW - 20, dialogY + 4, 16, 16)
+                || ClientDialog.inside(mouseX, mouseY, cancelX, bottomY, 80, 20)) {
             close();
-            Minecraft.getInstance().getSoundManager().play(
-                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)
-            );
+            ClientDialog.clickSound(1.0F);
             return true;
         }
-
-        // Select All / Deselect All
-        int subY = dialogY + 28;
-        int selAllW = 74;
-        int deselAllW = 82;
-        int btnH = 14;
-        int deselAllX = dialogX + dialogW - deselAllW - 10;
-        int selAllX = deselAllX - selAllW - 4;
-
-        if (mouseX >= selAllX && mouseX <= selAllX + selAllW && mouseY >= subY && mouseY <= subY + btnH) {
-            for (ResourceEntry e : entries) e.setSelected(true);
-            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        boolean selAll = ClientDialog.inside(mouseX, mouseY, selAllX, subY, 74, 14);
+        if (selAll || ClientDialog.inside(mouseX, mouseY, deselAllX, subY, 82, 14)) {
+            for (ResourceEntry e : entries) e.selected = selAll;
+            ClientDialog.clickSound(1.0F);
             return true;
         }
-        if (mouseX >= deselAllX && mouseX <= deselAllX + deselAllW && mouseY >= subY && mouseY <= subY + btnH) {
-            for (ResourceEntry e : entries) e.setSelected(false);
-            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-            return true;
-        }
-
-        // Candidate List Items Click
-        int listX = dialogX + 8;
-        int listY = subY + 18;
-        int listW = dialogW - 16;
-        int listH = dialogH - 80;
-
-        if (mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH) {
-            int rowH = 22;
-            int clickedIdx = (int) ((mouseY - listY + scrollY) / rowH);
+        if (ClientDialog.inside(mouseX, mouseY, listX, listY, listW, listH)) {
+            int clickedIdx = (int) ((mouseY - listY + scrollY) / ROW_H);
             if (clickedIdx >= 0 && clickedIdx < entries.size()) {
-                entries.get(clickedIdx).toggleSelected();
-                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+                entries.get(clickedIdx).selected ^= true;
+                ClientDialog.clickSound(1.1F);
                 return true;
             }
         }
-
-        // Bottom Action Buttons
-        int bottomBtnH = 20;
-        int bottomBtnY = dialogY + dialogH - bottomBtnH - 8;
-        int cancelBtnW = 80;
-        int cancelBtnX = dialogX + 10;
-        int connectBtnW = dialogW - cancelBtnW - 26;
-        int connectBtnX = cancelBtnX + cancelBtnW + 6;
-
-        if (mouseX >= cancelBtnX && mouseX <= cancelBtnX + cancelBtnW && mouseY >= bottomBtnY && mouseY <= bottomBtnY + bottomBtnH) {
-            close();
-            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        if (ClientDialog.inside(mouseX, mouseY, connectX, bottomY, connectW, 20)) {
+            if (getSelectedWireCount() > 0) executeConnect();
             return true;
         }
-
-        if (mouseX >= connectBtnX && mouseX <= connectBtnX + connectBtnW && mouseY >= bottomBtnY && mouseY <= bottomBtnY + bottomBtnH) {
-            if (getSelectedWireCount() > 0) {
-                executeConnect();
-            }
-            return true;
-        }
-
-        // Absorb clicks inside dialog
-        if (mouseX >= dialogX && mouseX <= dialogX + dialogW && mouseY >= dialogY && mouseY <= dialogY + dialogH) {
-            return true;
-        }
-
-        // Click outside -> close
-        close();
+        // Clicks inside the dialog are absorbed; clicks outside close it.
+        if (!ClientDialog.inside(mouseX, mouseY, dialogX, dialogY, dialogW, dialogH)) close();
         return true;
     }
 
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!visible) return false;
-        int screenW = parent.width;
-        int screenH = parent.height;
-        int dialogW = Math.min(360, screenW - 24);
-        int dialogH = Math.min(280, screenH - 32);
-        int dialogX = (screenW - dialogW) / 2;
-        int dialogY = (screenH - dialogH) / 2;
-
-        if (mouseX >= dialogX && mouseX <= dialogX + dialogW && mouseY >= dialogY && mouseY <= dialogY + dialogH) {
-            if (maxScrollY > 0) {
-                scrollY = Math.max(0, Math.min(maxScrollY, scrollY - (delta * 22.0)));
-                return true;
-            }
-        }
-        return false;
+        layout(parent.width, parent.height);
+        if (!ClientDialog.inside(mouseX, mouseY, dialogX, dialogY, dialogW, dialogH) || maxScrollY <= 0) return false;
+        scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * ROW_H));
+        return true;
     }
 
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!visible) return false;
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            close();
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-            if (getSelectedWireCount() > 0) {
-                executeConnect();
-            }
-            return true;
-        }
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
+        else if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && getSelectedWireCount() > 0) executeConnect();
         return true;
     }
 
     private void executeConnect() {
-        Set<ResourceLocation> allowedIds = getSelectedResourceIds();
+        Set<ResourceLocation> allowedIds = new HashSet<>();
+        for (ResourceEntry e : entries) {
+            if (e.selected && e.stack.getId() != null) allowedIds.add(e.stack.getId());
+        }
         close();
         ClientGuiToolbar.performAutoConnectWithFilter(parent, allowedIds);
     }

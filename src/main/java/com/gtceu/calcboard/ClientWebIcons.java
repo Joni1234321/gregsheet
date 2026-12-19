@@ -1,6 +1,8 @@
 package com.gtceu.calcboard;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
@@ -17,6 +19,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -26,194 +31,130 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL30;
 
+/** Item and fluid icons for the web dashboard, as 32x32 PNGs. */
 public final class ClientWebIcons {
     private ClientWebIcons() {}
 
-    /**
-     * Two-tier in-memory and on-disk persistent cache for rendered icon PNGs
-     * used by the local web dashboard.
-     */
+    /** Icon PNGs kept in memory and in a folder on disk. */
     public static final class DiskCache {
 
         private static final DiskCache INSTANCE = new DiskCache();
 
         private final Map<String, byte[]> memoryCache = new ConcurrentHashMap<>();
-        private Path diskCacheDir;
+        private Path diskCacheDir = defaultCacheDir();
 
-        private DiskCache() {
-            this.diskCacheDir = resolveDefaultCacheDir();
-        }
+        private DiskCache() {}
 
         public static DiskCache getInstance() {
             return INSTANCE;
         }
 
-        public void setCustomCacheDir(Path dir) {
-            this.diskCacheDir = dir;
-        }
+        public record IconResult(byte[] data, boolean isPlaceholder) {}
 
-        public Path getDiskCacheDir() {
-            if (diskCacheDir == null || diskCacheDir.startsWith("build")) {
-                Path realDir = resolveDefaultCacheDir();
-                if (realDir != null && !realDir.startsWith("build")) {
-                    this.diskCacheDir = realDir;
-                }
+        /** Before the game is ready the folder is a stand-in under "build"; switch once the game folder is known. */
+        private Path cacheDir() {
+            if (diskCacheDir.startsWith("build")) {
+                Path realDir = defaultCacheDir();
+                if (!realDir.startsWith("build")) diskCacheDir = realDir;
             }
             return diskCacheDir;
         }
 
-        public record IconResult(byte[] data, boolean isPlaceholder) {}
-
-        public void saveRenderedIcon(String prefix, String id, String extra, byte[] data) {
-            if (data == null || data.length == 0) return;
-            String fileName = resolveFileName(prefix, id, extra);
-            String key = prefix + ":" + (id != null ? id : "unknown") + (extra != null && !extra.isEmpty() ? ":" + extra : "");
-            memoryCache.put(key, data);
-            writeToDisk(fileName, data);
+        private static Path defaultCacheDir() {
+            try {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc != null && mc.gameDirectory != null) {
+                    return mc.gameDirectory.toPath().resolve("calcboard_cache").resolve("icons_v2");
+                }
+            } catch (Throwable ignored) {}
+            return Path.of("build", "calcboard_cache", "icons_v2");
         }
 
-        public void saveRenderedItemIcon(String itemId, String nbt, byte[] data) {
-            if (data == null || data.length == 0) return;
-            String key = resolveItemKey(itemId, nbt);
-            String fileName = resolveItemFileName(itemId, nbt);
-            memoryCache.put(key, data);
-            writeToDisk(fileName, data);
+        private static boolean isPng(byte[] data) {
+            return data != null && data.length >= 4 && data[0] == (byte) 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47;
         }
 
-        public void saveRenderedFluidIcon(String fluidId, Integer tint, byte[] data) {
-            if (data == null || data.length == 0) return;
-            String key = resolveFluidKey(fluidId, tint);
-            String fileName = resolveFluidFileName(fluidId, tint);
-            memoryCache.put(key, data);
-            writeToDisk(fileName, data);
-        }
-
-        public static boolean isValidPng(byte[] data) {
-            if (data == null || data.length < 8) return false;
-            return data[0] == (byte) 0x89 &&
-                   data[1] == (byte) 0x50 &&
-                   data[2] == (byte) 0x4E &&
-                   data[3] == (byte) 0x47;
-        }
-
-        public static String resolveItemKey(String itemId, String nbt) {
+        static String itemKey(String itemId, String nbt) {
             return "item:" + (itemId != null ? itemId : "unknown") + (nbt != null && !nbt.isEmpty() ? ":" + nbt : "");
         }
 
-        public static String resolveItemFileName(String itemId, String nbt) {
-            return resolveFileName("item", itemId, nbt != null ? Integer.toHexString(nbt.hashCode()) : null);
+        static String itemFile(String itemId, String nbt) {
+            return fileName("item", itemId, nbt != null ? Integer.toHexString(nbt.hashCode()) : null);
         }
 
-        public static String resolveFluidKey(String fluidId, Integer tint) {
+        static String fluidKey(String fluidId, Integer tint) {
             return "fluid:" + (fluidId != null ? fluidId : "unknown") + (tint != null ? ":" + tint : "");
         }
 
-        public static String resolveFluidFileName(String fluidId, Integer tint) {
-            return resolveFileName("fluid", fluidId, tint != null ? Integer.toHexString(tint) : null);
+        static String fluidFile(String fluidId, Integer tint) {
+            return fileName("fluid", fluidId, tint != null ? Integer.toHexString(tint) : null);
         }
 
-        public boolean isItemCached(String itemId, String nbt) {
-            String key = resolveItemKey(itemId, nbt);
+        private static String fileName(String prefix, String id, String extra) {
+            String sanitizedId = id != null ? id.replaceAll("[^a-zA-Z0-9._-]", "_") : "unknown";
+            String extraPart = extra != null && !extra.isEmpty() ? "_" + extra.replaceAll("[^a-zA-Z0-9._-]", "_") : "";
+            return prefix + "_" + sanitizedId + extraPart + ".png";
+        }
+
+        void save(String key, String fileName, byte[] data) {
+            if (data == null || data.length == 0) return;
+            memoryCache.put(key, data);
+            writeToDisk(fileName, data);
+        }
+
+        /** True if the icon is in memory or a valid PNG is on disk. A broken file is deleted. */
+        boolean isCached(String key, String fileName) {
             if (memoryCache.containsKey(key)) return true;
-            return hasDiskFile(resolveItemFileName(itemId, nbt));
-        }
-
-        public boolean isFluidCached(String fluidId, Integer tint) {
-            String key = resolveFluidKey(fluidId, tint);
-            if (memoryCache.containsKey(key)) return true;
-            return hasDiskFile(resolveFluidFileName(fluidId, tint));
-        }
-
-        public boolean hasDiskFile(String fileName) {
-            Path dir = getDiskCacheDir();
-            if (dir == null) return false;
-            Path file = dir.resolve(fileName);
+            Path file = cacheDir().resolve(fileName);
             if (!Files.isRegularFile(file)) return false;
             try (var is = Files.newInputStream(file)) {
-                byte[] header = is.readNBytes(4);
-                if (header.length == 4 &&
-                    header[0] == (byte) 0x89 &&
-                    header[1] == (byte) 0x50 &&
-                    header[2] == (byte) 0x4E &&
-                    header[3] == (byte) 0x47) {
-                    return true;
-                }
+                if (isPng(is.readNBytes(4))) return true;
                 Files.deleteIfExists(file);
-                return false;
-            } catch (Throwable ignored) {
-                return false;
-            }
+            } catch (Throwable ignored) {}
+            return false;
         }
 
         public IconResult getOrRenderItemIconResult(String itemId, String nbt) {
-            String key = resolveItemKey(itemId, nbt);
-            byte[] cached = memoryCache.get(key);
-            if (cached != null) return new IconResult(cached, false);
-
-            String fileName = resolveItemFileName(itemId, nbt);
-            byte[] fromDisk = readFromDisk(fileName);
-            if (fromDisk != null) {
-                memoryCache.put(key, fromDisk);
-                return new IconResult(fromDisk, false);
-            }
-
-            byte[] rendered = Renderer.renderItem(itemId, nbt);
-            if (rendered != null) {
-                memoryCache.put(key, rendered);
-                writeToDisk(fileName, rendered);
-                return new IconResult(rendered, false);
-            }
-
-            byte[] placeholder = generatePlaceholderIcon(extractInitials(itemId), 0xFF1E293B, 0xFF38BDF8);
-            return new IconResult(placeholder, true);
-        }
-
-        public byte[] getOrRenderItemIcon(String itemId, String nbt) {
-            return getOrRenderItemIconResult(itemId, nbt).data();
+            return getOrRender(itemKey(itemId, nbt), itemFile(itemId, nbt), () -> Renderer.renderItem(itemId, nbt),
+                    () -> placeholderIcon(initials(itemId), 0xFF1E293B, 0xFF38BDF8));
         }
 
         public IconResult getOrRenderFluidIconResult(String fluidId, Integer tint) {
-            String key = resolveFluidKey(fluidId, tint);
-            byte[] cached = memoryCache.get(key);
-            if (cached != null) return new IconResult(cached, false);
-
-            String fileName = resolveFluidFileName(fluidId, tint);
-            byte[] fromDisk = readFromDisk(fileName);
-            if (fromDisk != null) {
-                memoryCache.put(key, fromDisk);
-                return new IconResult(fromDisk, false);
-            }
-
-            byte[] rendered = Renderer.renderFluid(fluidId, tint);
-            if (rendered != null) {
-                memoryCache.put(key, rendered);
-                writeToDisk(fileName, rendered);
-                return new IconResult(rendered, false);
-            }
-
-            int bg = (tint != null && tint != 0) ? (tint | 0xFF000000) : 0xFF06B6D4;
-            byte[] placeholder = generatePlaceholderIcon("~", bg, 0xFFFFFFFF);
-            return new IconResult(placeholder, true);
+            return getOrRender(fluidKey(fluidId, tint), fluidFile(fluidId, tint), () -> Renderer.renderFluid(fluidId, tint),
+                    () -> placeholderIcon("~", tint != null && tint != 0 ? tint | 0xFF000000 : 0xFF06B6D4, 0xFFFFFFFF));
         }
 
-        public byte[] generatePlaceholderIcon(String label, int bgColor, int fgColor) {
+        private IconResult getOrRender(String key, String fileName, Supplier<byte[]> render, Supplier<byte[]> placeholder) {
+            byte[] data = memoryCache.get(key);
+            if (data == null) {
+                data = readFromDisk(fileName);
+                if (data != null) {
+                    memoryCache.put(key, data);
+                } else {
+                    data = render.get();
+                    if (data == null) return new IconResult(placeholder.get(), true);
+                    memoryCache.put(key, data);
+                    writeToDisk(fileName, data);
+                }
+            }
+            return new IconResult(data, false);
+        }
+
+        private static byte[] placeholderIcon(String label, int bgColor, int fgColor) {
             BufferedImage image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g2d = image.createGraphics();
             g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
             g2d.setColor(new Color(bgColor, true));
             g2d.fillRoundRect(2, 2, 28, 28, 6, 6);
-
             g2d.setColor(new Color(fgColor, true));
             g2d.drawRoundRect(2, 2, 28, 28, 6, 6);
-
-            Font font = new Font(Font.SANS_SERIF, Font.BOLD, label.length() > 2 ? 10 : 13);
-            g2d.setFont(font);
+            g2d.setFont(new Font(Font.SANS_SERIF, Font.BOLD, label.length() > 2 ? 10 : 13));
             FontMetrics fm = g2d.getFontMetrics();
-            int tx = (32 - fm.stringWidth(label)) / 2;
-            int ty = (32 - fm.getHeight()) / 2 + fm.getAscent();
-            g2d.drawString(label, tx, ty);
+            g2d.drawString(label, (32 - fm.stringWidth(label)) / 2, (32 - fm.getHeight()) / 2 + fm.getAscent());
             g2d.dispose();
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -225,102 +166,52 @@ public final class ClientWebIcons {
             return baos.toByteArray();
         }
 
-        private Path resolveDefaultCacheDir() {
-            try {
-                Minecraft mc = Minecraft.getInstance();
-                if (mc != null && mc.gameDirectory != null) {
-                    return mc.gameDirectory.toPath().resolve("calcboard_cache").resolve("icons_v2");
-                }
-            } catch (Throwable ignored) {}
-            return Path.of("build", "calcboard_cache", "icons_v2");
-        }
-
-        public static String resolveFileName(String prefix, String id, String extra) {
-            String sanitizedId = id != null ? id.replaceAll("[^a-zA-Z0-9._-]", "_") : "unknown";
-            String extraPart = (extra != null && !extra.isEmpty()) ? "_" + extra.replaceAll("[^a-zA-Z0-9._-]", "_") : "";
-            return prefix + "_" + sanitizedId + extraPart + ".png";
-        }
-
         private byte[] readFromDisk(String fileName) {
-            Path dir = getDiskCacheDir();
-            if (dir == null) return null;
             try {
-                Path file = dir.resolve(fileName);
+                Path file = cacheDir().resolve(fileName);
                 if (Files.isRegularFile(file)) {
                     byte[] bytes = Files.readAllBytes(file);
-                    if (!isValidPng(bytes)) {
-                        Files.deleteIfExists(file);
-                        return null;
-                    }
-                    return bytes;
+                    if (bytes.length >= 8 && isPng(bytes)) return bytes;
+                    Files.deleteIfExists(file);
                 }
             } catch (Throwable ignored) {}
             return null;
         }
 
         private void writeToDisk(String fileName, byte[] data) {
-            Path dir = getDiskCacheDir();
-            if (dir == null || data == null || data.length == 0) return;
+            if (data.length == 0) return;
             try {
+                Path dir = cacheDir();
                 Files.createDirectories(dir);
-                Path file = dir.resolve(fileName);
-                Files.write(file, data);
+                Files.write(dir.resolve(fileName), data);
             } catch (Throwable ignored) {}
         }
 
-        private String extractInitials(String id) {
+        private static String initials(String id) {
             if (id == null || id.isEmpty()) return "?";
-            String name = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
+            String name = id.substring(id.indexOf(':') + 1);
             String[] words = name.split("_");
-            if (words.length >= 2) {
-                return (words[0].substring(0, 1) + words[1].substring(0, 1)).toUpperCase();
-            }
-            return name.length() >= 2 ? name.substring(0, 2).toUpperCase() : name.toUpperCase();
-        }
-
-        public void clear() {
-            memoryCache.clear();
-            clearDiskFiles();
-        }
-
-        private void clearDiskFiles() {
-            Path dir = getDiskCacheDir();
-            if (dir == null || !Files.exists(dir)) return;
-            try (var stream = Files.list(dir)) {
-                for (Path path : stream.toList()) {
-                    if (Files.isRegularFile(path)) {
-                        Files.deleteIfExists(path);
-                    }
-                }
-            } catch (Throwable ignored) {}
+            if (words.length >= 2) return (words[0].substring(0, 1) + words[1].substring(0, 1)).toUpperCase();
+            return (name.length() >= 2 ? name.substring(0, 2) : name).toUpperCase();
         }
     }
 
-    /**
-     * Background queue and processor that prewarms and caches item, fluid, and machine
-     * icons into disk cache without stalling the main client render thread.
-     */
+    /** Renders icons the web page will need a few per tick, so the game does not stall. */
     public static final class Prewarmer {
 
-        public record PrewarmRequest(String type, String id, String extra, Integer tint) {
-            public static PrewarmRequest item(String id, String nbt) {
-                return new PrewarmRequest("item", id, nbt, null);
+        private record Request(String id, Integer tint, boolean fluid) {
+            String key() {
+                return fluid ? DiskCache.fluidKey(id, tint) : DiskCache.itemKey(id, null);
             }
 
-            public static PrewarmRequest fluid(String id, Integer tint) {
-                return new PrewarmRequest("fluid", id, null, tint);
-            }
-
-            public String deduplicationKey() {
-                return type + ":" + (id != null ? id : "") + ":" + (extra != null ? extra : "") + ":" + (tint != null ? tint : "");
+            String file() {
+                return fluid ? DiskCache.fluidFile(id, tint) : DiskCache.itemFile(id, null);
             }
         }
 
         private static final Prewarmer INSTANCE = new Prewarmer();
-        private static final int MAX_PER_TICK = 2;
-        private static volatile boolean forceEnabledForTesting = false;
 
-        private final Queue<PrewarmRequest> queue = new ConcurrentLinkedQueue<>();
+        private final Queue<Request> queue = new ConcurrentLinkedQueue<>();
         private final Set<String> queuedKeys = ConcurrentHashMap.newKeySet();
         private final Set<String> failedKeys = ConcurrentHashMap.newKeySet();
 
@@ -330,152 +221,66 @@ public final class ClientWebIcons {
             return INSTANCE;
         }
 
-        public static void setForceEnabledForTesting(boolean enabled) {
-            forceEnabledForTesting = enabled;
-        }
-
-        private static boolean isEnabled() {
-            return forceEnabledForTesting || ClientWeb.getInstance().isRunning();
-        }
-
         public void enqueue(ApiModelGraph graph) {
-            if (graph == null || !isEnabled()) return;
-            com.gtceu.calcboard.CalcBoard.LOGGER.info("[Prewarmer] Enqueueing graph with {} nodes", graph.getNodes().size());
-            for (ApiModelNode node : graph.getNodes()) {
-                enqueue(node);
-            }
+            if (graph == null || !ClientWeb.getInstance().isRunning()) return;
+            for (ApiModelNode node : graph.getNodes()) enqueue(node);
         }
 
         public void enqueue(ApiModelNode node) {
-            if (node == null || !isEnabled()) return;
-            String machineId = resolveMachineId(node);
-            if (!machineId.isEmpty()) {
-                enqueueItem(machineId, null);
-            }
-            if (node.getMachineIcon() != null) {
-                enqueueItem(node.getMachineIcon().toString(), null);
-            }
-            for (ApiModelRecipe.Stack in : node.getInputs()) {
-                enqueueIngredient(in);
-            }
-            for (ApiModelRecipe.Stack out : node.getOutputs()) {
-                enqueueIngredient(out);
-            }
+            if (node == null || !ClientWeb.getInstance().isRunning()) return;
+            enqueue(ClientWebJson.machineId(node), false);
+            for (ApiModelRecipe.Stack stack : node.getInputs()) enqueue(stack);
+            for (ApiModelRecipe.Stack stack : node.getOutputs()) enqueue(stack);
         }
 
-        private static String resolveMachineId(ApiModelNode node) {
-            if (node.getMachineIcon() != null) return node.getMachineIcon().toString();
-            if (node.getAvailableWorkstations() != null && !node.getAvailableWorkstations().isEmpty()) {
-                return node.getAvailableWorkstations().get(0).toString();
-            }
-            if (node.getRecipeCategoryId() != null) return node.getRecipeCategoryId().toString();
-            return "";
+        private void enqueue(ApiModelRecipe.Stack stack) {
+            if (stack != null && stack.getId() != null) enqueue(stack.getId().toString(), stack.isFluid());
         }
 
-        public void enqueueIngredient(ApiModelRecipe.Stack stack) {
-            if (stack == null || stack.getId() == null) return;
-            String idStr = stack.getId().toString();
-            if (stack.isFluid()) {
-                enqueueFluid(idStr, null);
-            } else {
-                enqueueItem(idStr, null);
-            }
-        }
-
-        public void enqueueItem(String itemId, String nbt) {
-            if (itemId == null || itemId.isBlank() || !isEnabled()) return;
-            PrewarmRequest req = PrewarmRequest.item(itemId, nbt);
-            if (failedKeys.contains(req.deduplicationKey())) return;
-            if (DiskCache.getInstance().isItemCached(itemId, nbt)) return;
-
-            if (queuedKeys.add(req.deduplicationKey())) {
-                queue.offer(req);
-            }
-        }
-
-        public void enqueueFluid(String fluidId, Integer tint) {
-            if (fluidId == null || fluidId.isBlank() || !isEnabled()) return;
-            PrewarmRequest req = PrewarmRequest.fluid(fluidId, tint);
-            if (failedKeys.contains(req.deduplicationKey())) return;
-            if (DiskCache.getInstance().isFluidCached(fluidId, tint)) return;
-
-            if (queuedKeys.add(req.deduplicationKey())) {
-                queue.offer(req);
-            }
+        private void enqueue(String id, boolean fluid) {
+            if (id.isBlank()) return;
+            Request req = new Request(id, null, fluid);
+            String key = req.key();
+            if (failedKeys.contains(key) || DiskCache.getInstance().isCached(key, req.file())) return;
+            if (queuedKeys.add(key)) queue.offer(req);
         }
 
         public void tick() {
             if (!ClientWeb.getInstance().isRunning()) {
-                if (!queue.isEmpty()) {
-                    clear();
-                }
+                if (!queue.isEmpty()) clear();
                 return;
             }
             if (queue.isEmpty() || !Renderer.isClientRenderAvailable()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.level == null || mc.player == null) return;
+            if (mc.level == null || mc.player == null) return;
 
             int processed = 0;
-            int checked = 0;
-            while (processed < MAX_PER_TICK && !queue.isEmpty() && checked < 50) {
-                PrewarmRequest req = queue.poll();
+            for (int checked = 0; processed < 2 && checked < 50; checked++) {
+                Request req = queue.poll();
                 if (req == null) break;
-                queuedKeys.remove(req.deduplicationKey());
-                checked++;
-
-                if (isAlreadyCached(req)) continue;
+                String key = req.key();
+                queuedKeys.remove(key);
+                if (DiskCache.getInstance().isCached(key, req.file())) continue;
 
                 processed++;
-                NativeImage image = renderRequest(mc, req);
-                if (image != null) {
-                    com.gtceu.calcboard.CalcBoard.LOGGER.info("[Prewarmer] Rendered {}, dispatching async compression", req.deduplicationKey());
-                    dispatchAsyncCompression(req, image);
-                } else {
-                    com.gtceu.calcboard.CalcBoard.LOGGER.warn("[Prewarmer] Render failed (null image) for {}", req.deduplicationKey());
-                    failedKeys.add(req.deduplicationKey());
+                NativeImage image = req.fluid() ? Renderer.renderFluidImageDirect(mc, req.id(), req.tint())
+                        : Renderer.renderItemImageDirect(mc, req.id(), null);
+                if (image == null) {
+                    CalcBoard.LOGGER.warn("[Prewarmer] Render failed (null image) for {}", key);
+                    failedKeys.add(key);
+                    continue;
+                }
+                try {
+                    // PNG compression is slow, so it runs off the game thread.
+                    Util.ioPool().execute(() -> {
+                        try (image) {
+                            DiskCache.getInstance().save(key, req.file(), image.asByteArray());
+                        } catch (Throwable ignored) {}
+                    });
+                } catch (Throwable t) {
+                    image.close();
                 }
             }
-        }
-
-        private boolean isAlreadyCached(PrewarmRequest req) {
-            if ("item".equals(req.type())) {
-                return DiskCache.getInstance().isItemCached(req.id(), req.extra());
-            }
-            return DiskCache.getInstance().isFluidCached(req.id(), req.tint());
-        }
-
-        private NativeImage renderRequest(Minecraft mc, PrewarmRequest req) {
-            if ("item".equals(req.type())) {
-                return Renderer.renderItemImageDirect(mc, req.id(), req.extra());
-            } else if ("fluid".equals(req.type())) {
-                return Renderer.renderFluidImageDirect(mc, req.id(), req.tint());
-            }
-            return null;
-        }
-
-        private void dispatchAsyncCompression(PrewarmRequest req, NativeImage image) {
-            try {
-                Util.ioPool().execute(() -> {
-                    try (image) {
-                        byte[] bytes = image.asByteArray();
-                        if (bytes != null && bytes.length > 0) {
-                            if ("item".equals(req.type())) {
-                                DiskCache.getInstance().saveRenderedItemIcon(req.id(), req.extra(), bytes);
-                            } else {
-                                DiskCache.getInstance().saveRenderedFluidIcon(req.id(), req.tint(), bytes);
-                            }
-                        }
-                    } catch (Throwable ignored) {}
-                });
-            } catch (Throwable t) {
-                try {
-                    image.close();
-                } catch (Throwable ignored) {}
-            }
-        }
-
-        public int getQueueSize() {
-            return queue.size();
         }
 
         public void clear() {
@@ -485,83 +290,62 @@ public final class ClientWebIcons {
         }
     }
 
-    /**
-     * Off-screen framebuffer renderer that renders item, fluid, and machine textures
-     * into 32x32 PNG byte streams for the web dashboard.
-     */
+    /** Draws an item or fluid into a small off-screen buffer and reads it back as an image. */
     public static final class Renderer {
+
+        private static TextureTarget sharedTarget;
 
         private Renderer() {}
 
         public static boolean isClientRenderAvailable() {
             try {
                 Minecraft mc = Minecraft.getInstance();
-                if (mc == null) {
-                    return false;
-                }
-                if (mc.level == null) {
-                    return false;
-                }
-                if (mc.getItemRenderer() == null) {
-                    return false;
-                }
-                return true;
+                return mc != null && mc.level != null && mc.getItemRenderer() != null;
             } catch (Throwable t) {
                 return false;
             }
         }
 
         public static byte[] renderItem(String itemId, String nbt) {
-            if (!isClientRenderAvailable()) return null;
-            Minecraft mc = Minecraft.getInstance();
-            if (RenderSystem.isOnRenderThread()) {
-                return renderItemDirect(mc, itemId, nbt);
-            }
-            CompletableFuture<byte[]> future = new CompletableFuture<>();
-            mc.execute(() -> {
-                try {
-                    future.complete(renderItemDirect(mc, itemId, nbt));
-                } catch (Throwable t) {
-                    com.gtceu.calcboard.CalcBoard.LOGGER.error("[IconRenderer] mc.execute failed for item: " + itemId, t);
-                    future.complete(null);
-                }
-            });
-            try {
-                return future.get(5000, TimeUnit.MILLISECONDS);
-            } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.error("[IconRenderer] future.get timed out or failed for item: " + itemId, t);
-                return null;
-            }
+            return renderOnGameThread(mc -> toPng(renderItemImageDirect(mc, itemId, nbt), "item: " + itemId), "item: " + itemId);
         }
 
         public static byte[] renderFluid(String fluidId, Integer tint) {
+            return renderOnGameThread(mc -> toPng(renderFluidImageDirect(mc, fluidId, tint), "fluid: " + fluidId), "fluid: " + fluidId);
+        }
+
+        private static byte[] renderOnGameThread(Function<Minecraft, byte[]> render, String what) {
             if (!isClientRenderAvailable()) return null;
             Minecraft mc = Minecraft.getInstance();
-            if (RenderSystem.isOnRenderThread()) {
-                return renderFluidDirect(mc, fluidId, tint);
-            }
+            if (RenderSystem.isOnRenderThread()) return render.apply(mc);
             CompletableFuture<byte[]> future = new CompletableFuture<>();
             mc.execute(() -> {
                 try {
-                    future.complete(renderFluidDirect(mc, fluidId, tint));
+                    future.complete(render.apply(mc));
                 } catch (Throwable t) {
+                    CalcBoard.LOGGER.error("[IconRenderer] mc.execute failed for " + what, t);
                     future.complete(null);
                 }
             });
             try {
                 return future.get(5000, TimeUnit.MILLISECONDS);
             } catch (Throwable t) {
+                CalcBoard.LOGGER.error("[IconRenderer] future.get timed out or failed for " + what, t);
                 return null;
             }
         }
 
-        private static TextureTarget sharedTarget;
-
-        private static TextureTarget getOrCreateSharedTarget() {
-            if (sharedTarget == null) {
-                sharedTarget = new TextureTarget(32, 32, true, Minecraft.ON_OSX);
+        private static byte[] toPng(NativeImage image, String what) {
+            if (image == null) {
+                CalcBoard.LOGGER.warn("[IconRenderer] image is null for " + what);
+                return null;
             }
-            return sharedTarget;
+            try (image) {
+                return image.asByteArray();
+            } catch (Throwable t) {
+                CalcBoard.LOGGER.error("[IconRenderer] image.asByteArray failed for " + what, t);
+                return null;
+            }
         }
 
         public static void releaseSharedTarget() {
@@ -569,9 +353,7 @@ public final class ClientWebIcons {
                 destroySharedTargetNow();
             } else {
                 Minecraft mc = Minecraft.getInstance();
-                if (mc != null) {
-                    mc.execute(Renderer::destroySharedTargetNow);
-                }
+                if (mc != null) mc.execute(Renderer::destroySharedTargetNow);
             }
         }
 
@@ -586,103 +368,16 @@ public final class ClientWebIcons {
             try {
                 ItemStack stack = resolveItemStack(itemId, nbt);
                 if (stack == null || stack.isEmpty()) {
-                    com.gtceu.calcboard.CalcBoard.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: " + itemId);
+                    CalcBoard.LOGGER.warn("[IconRenderer] resolveItemStack returned empty/null for: " + itemId);
                     return null;
                 }
-                return renderItemImageInternal(mc, itemId, stack);
+                return renderOffscreen(mc, "item: " + itemId, true, g -> {
+                    ClientRender.Ingredients.renderItemStack(g, stack, 0, 0);
+                    return true;
+                });
             } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.error("[IconRenderer] renderItemImageDirect exception for: " + itemId, t);
+                CalcBoard.LOGGER.error("[IconRenderer] renderItemImageDirect exception for: " + itemId, t);
                 return null;
-            }
-        }
-
-        private static NativeImage renderItemImageInternal(Minecraft mc, String itemId, ItemStack stack) {
-
-            int[] viewport = new int[4];
-            org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_VIEWPORT, viewport);
-            int drawTarget = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-            int readTarget = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
-            boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
-            int srcRgb = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_SRC_RGB);
-            int dstRgb = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_RGB);
-            int srcAlpha = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_SRC_ALPHA);
-            int dstAlpha = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_ALPHA);
-            boolean scissor = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
-            int[] scissorBox = new int[4];
-            if (scissor) {
-                org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_SCISSOR_BOX, scissorBox);
-            }
-            boolean depth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
-            int depthFunction = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
-            boolean depthWrite = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
-            float[] shaderColor = RenderSystem.getShaderColor().clone();
-            Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
-            VertexSorting sorting = RenderSystem.getVertexSorting();
-            var modelView = RenderSystem.getModelViewStack();
-
-            RenderSystem.disableScissor();
-
-            TextureTarget target = getOrCreateSharedTarget();
-            target.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-            target.clear(Minecraft.ON_OSX);
-            target.bindWrite(true);
-
-            GuiGraphics graphics = null;
-            modelView.pushPose();
-            try {
-                RenderSystem.viewport(0, 0, 32, 32);
-                modelView.setIdentity();
-                modelView.translate(0, 0, -11000);
-                RenderSystem.applyModelViewMatrix();
-                RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, 32, 32, 0, 1000, 21000), VertexSorting.ORTHOGRAPHIC_Z);
-                RenderSystem.setShaderColor(1, 1, 1, 1);
-                RenderSystem.depthMask(true);
-                RenderSystem.enableDepthTest();
-                RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);
-                com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
-
-                graphics = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-                graphics.pose().scale(2.0f, 2.0f, 1.0f);
-                ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0);
-                graphics.flush();
-
-                return net.minecraft.client.Screenshot.takeScreenshot(target);
-            } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.error("Renderer failed to render item: " + itemId, t);
-                return null;
-            } finally {
-                try {
-                    if (graphics != null) {
-                        graphics.flush();
-                    }
-                } finally {
-                    com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, drawTarget);
-                    com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readTarget);
-                    RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-                    modelView.popPose();
-                    RenderSystem.applyModelViewMatrix();
-                    RenderSystem.setProjectionMatrix(projection, sorting);
-                    RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3]);
-                    RenderSystem.depthFunc(depthFunction);
-                    RenderSystem.depthMask(depthWrite);
-                    RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
-                    if (blend) {
-                        RenderSystem.enableBlend();
-                    } else {
-                        RenderSystem.disableBlend();
-                    }
-                    if (depth) {
-                        RenderSystem.enableDepthTest();
-                    } else {
-                        RenderSystem.disableDepthTest();
-                    }
-                    if (scissor) {
-                        RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
-                    } else {
-                        RenderSystem.disableScissor();
-                    }
-                    com.mojang.blaze3d.platform.Lighting.setupForFlatItems();
-                }
             }
         }
 
@@ -690,24 +385,26 @@ public final class ClientWebIcons {
             if (fluidId == null || fluidId.isBlank()) return null;
             ResourceLocation id = ResourceLocation.tryParse(fluidId);
             if (id == null) return null;
+            return renderOffscreen(mc, "fluid: " + fluidId, false, g -> ClientRender.Ingredients.renderFluid(g, id, 0, 0));
+        }
 
+        /** Draws at 2x into the shared 32x32 buffer, then puts every bit of GL state back as it was. */
+        private static NativeImage renderOffscreen(Minecraft mc, String what, boolean itemLighting, Predicate<GuiGraphics> draw) {
             int[] viewport = new int[4];
-            org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_VIEWPORT, viewport);
-            int drawTarget = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-            int readTarget = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
-            boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
-            int srcRgb = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_SRC_RGB);
-            int dstRgb = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_RGB);
-            int srcAlpha = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_SRC_ALPHA);
-            int dstAlpha = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_ALPHA);
-            boolean scissor = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+            GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+            int drawTarget = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            int readTarget = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+            boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
+            int srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
+            int dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+            int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+            int dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+            boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
             int[] scissorBox = new int[4];
-            if (scissor) {
-                org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_SCISSOR_BOX, scissorBox);
-            }
-            boolean depth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
-            int depthFunction = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
-            boolean depthWrite = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
+            if (scissor) GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox);
+            boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+            int depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+            boolean depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
             float[] shaderColor = RenderSystem.getShaderColor().clone();
             Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
             VertexSorting sorting = RenderSystem.getVertexSorting();
@@ -715,7 +412,8 @@ public final class ClientWebIcons {
 
             RenderSystem.disableScissor();
 
-            TextureTarget target = getOrCreateSharedTarget();
+            if (sharedTarget == null) sharedTarget = new TextureTarget(32, 32, true, Minecraft.ON_OSX);
+            TextureTarget target = sharedTarget;
             target.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
             target.clear(Minecraft.ON_OSX);
             target.bindWrite(true);
@@ -731,28 +429,23 @@ public final class ClientWebIcons {
                 RenderSystem.setShaderColor(1, 1, 1, 1);
                 RenderSystem.depthMask(true);
                 RenderSystem.enableDepthTest();
-                RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);
+                RenderSystem.depthFunc(GL11.GL_LEQUAL);
+                if (itemLighting) Lighting.setupFor3DItems();
 
                 graphics = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
                 graphics.pose().scale(2.0f, 2.0f, 1.0f);
-                boolean rendered = ClientRender.Ingredients.renderFluid(graphics, id, 0, 0);
+                boolean drawn = draw.test(graphics);
                 graphics.flush();
-
-                if (rendered) {
-                    return net.minecraft.client.Screenshot.takeScreenshot(target);
-                }
-                return null;
+                return drawn ? net.minecraft.client.Screenshot.takeScreenshot(target) : null;
             } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.error("Renderer failed to render fluid: " + fluidId, t);
+                CalcBoard.LOGGER.error("Renderer failed to render " + what, t);
                 return null;
             } finally {
                 try {
-                    if (graphics != null) {
-                        graphics.flush();
-                    }
+                    if (graphics != null) graphics.flush();
                 } finally {
-                    com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, drawTarget);
-                    com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readTarget);
+                    GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawTarget);
+                    GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readTarget);
                     RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
                     modelView.popPose();
                     RenderSystem.applyModelViewMatrix();
@@ -761,54 +454,12 @@ public final class ClientWebIcons {
                     RenderSystem.depthFunc(depthFunction);
                     RenderSystem.depthMask(depthWrite);
                     RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
-                    if (blend) {
-                        RenderSystem.enableBlend();
-                    } else {
-                        RenderSystem.disableBlend();
-                    }
-                    if (depth) {
-                        RenderSystem.enableDepthTest();
-                    } else {
-                        RenderSystem.disableDepthTest();
-                    }
-                    if (scissor) {
-                        RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
-                    } else {
-                        RenderSystem.disableScissor();
-                    }
+                    if (blend) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
+                    if (depth) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+                    if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
+                    else RenderSystem.disableScissor();
+                    if (itemLighting) Lighting.setupForFlatItems();
                 }
-            }
-        }
-
-        private static byte[] renderItemDirect(Minecraft mc, String itemId, String nbt) {
-            NativeImage image = renderItemImageDirect(mc, itemId, nbt);
-            if (image == null) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.warn("[IconRenderer] renderItemDirect: image is null for: " + itemId);
-                return null;
-            }
-            try (image) {
-                byte[] bytes = image.asByteArray();
-                com.gtceu.calcboard.CalcBoard.LOGGER.info("[IconRenderer] Successfully rendered item: " + itemId + " (" + bytes.length + " bytes)");
-                return bytes;
-            } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.error("[IconRenderer] image.asByteArray failed for item: " + itemId, t);
-                return null;
-            }
-        }
-
-        private static byte[] renderFluidDirect(Minecraft mc, String fluidId, Integer tint) {
-            NativeImage image = renderFluidImageDirect(mc, fluidId, tint);
-            if (image == null) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.warn("[IconRenderer] renderFluidDirect: image is null for: " + fluidId);
-                return null;
-            }
-            try (image) {
-                byte[] bytes = image.asByteArray();
-                com.gtceu.calcboard.CalcBoard.LOGGER.info("[IconRenderer] Successfully rendered fluid: " + fluidId + " (" + bytes.length + " bytes)");
-                return bytes;
-            } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.error("[IconRenderer] image.asByteArray failed for fluid: " + fluidId, t);
-                return null;
             }
         }
 
@@ -816,18 +467,14 @@ public final class ClientWebIcons {
             if (itemId == null || itemId.isBlank()) return null;
             if ("create:stress_units".equals(itemId) || "create:stress".equals(itemId)) {
                 var cogItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse("create:cogwheel"));
-                if (cogItem != null && cogItem != Items.AIR) {
-                    return new ItemStack(cogItem);
-                }
+                if (cogItem != null && cogItem != Items.AIR) return new ItemStack(cogItem);
             }
             ResourceLocation id = ResourceLocation.tryParse(itemId);
             if (id == null) return null;
             var item = ForgeRegistries.ITEMS.getValue(id);
-            if ((item == null || item == Items.AIR) && ForgeRegistries.BLOCKS != null) {
+            if (item == null || item == Items.AIR) {
                 var block = ForgeRegistries.BLOCKS.getValue(id);
-                if (block != null && block.asItem() != Items.AIR) {
-                    item = block.asItem();
-                }
+                if (block != null && block.asItem() != Items.AIR) item = block.asItem();
             }
             if (item == null || item == Items.AIR) return null;
             ItemStack stack = new ItemStack(item);

@@ -421,29 +421,19 @@ public final class ClientGui {
         private Scissor() {}
 
         public static void enableScissor(GuiGraphics graphics, int minX, int minY, int maxX, int maxY) {
-            if (graphics == null) return;
-
             ViewportTransform transform = ClientGuiScreen.getCurrentTransform();
             if (transform != null && transform.isScaled()) {
                 int gx1 = (int) Math.floor(transform.toGameX(minX));
                 int gy1 = (int) Math.floor(transform.toGameY(minY));
                 int gx2 = (int) Math.ceil(transform.toGameX(maxX));
                 int gy2 = (int) Math.ceil(transform.toGameY(maxY));
-
-                int clampedX2 = Math.max(gx1, gx2);
-                int clampedY2 = Math.max(gy1, gy2);
-
-                graphics.enableScissor(gx1, gy1, clampedX2, clampedY2);
-                return;
+                graphics.enableScissor(gx1, gy1, Math.max(gx1, gx2), Math.max(gy1, gy2));
+            } else {
+                graphics.enableScissor(minX, minY, Math.max(minX, maxX), Math.max(minY, maxY));
             }
-
-            int clampedMaxX = Math.max(minX, maxX);
-            int clampedMaxY = Math.max(minY, maxY);
-            graphics.enableScissor(minX, minY, clampedMaxX, clampedMaxY);
         }
 
         public static void disableScissor(GuiGraphics graphics) {
-            if (graphics == null) return;
             graphics.disableScissor();
         }
     }
@@ -454,38 +444,19 @@ public final class ClientGui {
      */
     public static class ViewportTransform {
 
-        private int windowPhysW;
-        private int windowPhysH;
-        private int gameGuiScale;
-        private int effectiveBoardScale;
         private double scaleRatio = 1.0;
         private int virtualWidth;
         private int virtualHeight;
 
-        public ViewportTransform() {}
-
-        public ViewportTransform(int gameGuiScale, int effectiveBoardScale, int windowPhysW, int windowPhysH) {
-            this.gameGuiScale = Math.max(1, gameGuiScale);
-            this.effectiveBoardScale = Math.max(1, effectiveBoardScale);
-            this.windowPhysW = windowPhysW;
-            this.windowPhysH = windowPhysH;
-            this.scaleRatio = (double) this.effectiveBoardScale / (double) this.gameGuiScale;
-            this.virtualWidth = Math.max(320, (int) Math.floor((double) windowPhysW / this.effectiveBoardScale));
-            this.virtualHeight = Math.max(240, (int) Math.floor((double) windowPhysH / this.effectiveBoardScale));
-        }
-
         public void update(Minecraft mc) {
             if (mc == null || mc.getWindow() == null) return;
-            this.windowPhysW = mc.getWindow().getWidth();
-            this.windowPhysH = mc.getWindow().getHeight();
-            this.gameGuiScale = Math.max(1, (int) Math.round(mc.getWindow().getGuiScale()));
-
-            ApiModelTypes.GuiScale pref = ApiStorage.getInstance().getBoardGuiScale();
-            this.effectiveBoardScale = pref.resolveEffectiveScale(gameGuiScale, windowPhysW, windowPhysH);
-            this.scaleRatio = (double) this.effectiveBoardScale / (double) this.gameGuiScale;
-
-            this.virtualWidth = Math.max(320, (int) Math.floor((double) windowPhysW / this.effectiveBoardScale));
-            this.virtualHeight = Math.max(240, (int) Math.floor((double) windowPhysH / this.effectiveBoardScale));
+            int windowW = mc.getWindow().getWidth();
+            int windowH = mc.getWindow().getHeight();
+            int gameGuiScale = Math.max(1, (int) Math.round(mc.getWindow().getGuiScale()));
+            int boardScale = ApiStorage.getInstance().getBoardGuiScale().resolveEffectiveScale(gameGuiScale, windowW, windowH);
+            this.scaleRatio = (double) boardScale / gameGuiScale;
+            this.virtualWidth = Math.max(320, (int) Math.floor((double) windowW / boardScale));
+            this.virtualHeight = Math.max(240, (int) Math.floor((double) windowH / boardScale));
         }
 
         public boolean isScaled() {
@@ -500,14 +471,6 @@ public final class ClientGui {
             return virtualHeight;
         }
 
-        public int getEffectiveBoardScale() {
-            return effectiveBoardScale;
-        }
-
-        public int getGameGuiScale() {
-            return gameGuiScale;
-        }
-
         public double toVirtualX(double rawX) {
             return rawX / scaleRatio;
         }
@@ -516,23 +479,11 @@ public final class ClientGui {
             return rawY / scaleRatio;
         }
 
-        public float getRenderScale() {
-            return (float) scaleRatio;
-        }
-
         public double toGameX(double virtualX) {
-            return toRawX(virtualX);
-        }
-
-        public double toGameY(double virtualY) {
-            return toRawY(virtualY);
-        }
-
-        public double toRawX(double virtualX) {
             return virtualX * scaleRatio;
         }
 
-        public double toRawY(double virtualY) {
+        public double toGameY(double virtualY) {
             return virtualY * scaleRatio;
         }
 
@@ -550,16 +501,8 @@ public final class ClientGui {
 
         private ConfirmLink() {}
 
-        /**
-         * Prompts the player with a confirmation dialog before opening an external URL.
-         *
-         * @param parent the parent screen to return to after confirmation or cancellation
-         * @param url the external URL to open
-         */
         public static void openExternalLink(Screen parent, String url) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc == null) return;
-
             Screen returnScreen = parent != null ? parent : mc.screen;
             mc.setScreen(new ConfirmLinkScreen(confirmed -> {
                 if (confirmed) {
@@ -585,55 +528,21 @@ public final class ClientGui {
             String trimmed = input.trim().toLowerCase(Locale.ROOT);
             if (trimmed.isEmpty()) return OptionalDouble.empty();
 
-            OptionalDouble fractionResult = parseFraction(trimmed, defaultUnit);
-            if (fractionResult.isPresent()) {
-                return fractionResult;
+            Matcher fraction = FRACTION_PATTERN.matcher(trimmed);
+            if (fraction.matches()) {
+                double numerator = Double.parseDouble(fraction.group(1));
+                double denominator = Double.parseDouble(fraction.group(2));
+                if (denominator > 0.00001 && numerator > 0.0) {
+                    return OptionalDouble.of(Math.max(0.0001, numerator / (denominator * resolveTimeFactor(fraction.group(3), defaultUnit))));
+                }
             }
 
-            return parseStandard(trimmed, isFluid, defaultUnit);
-        }
-
-        private static OptionalDouble parseFraction(String input, ApiModelTypes.RateUnit defaultUnit) {
-            Matcher matcher = FRACTION_PATTERN.matcher(input);
-            if (!matcher.matches()) return OptionalDouble.empty();
-
-            double numerator = Double.parseDouble(matcher.group(1));
-            double denominator = Double.parseDouble(matcher.group(2));
-            if (denominator <= 0.00001 || numerator <= 0.0) return OptionalDouble.empty();
-
-            String unitStr = matcher.group(3);
-            double timeFactor = resolveTimeFactor(unitStr, defaultUnit);
-            if (timeFactor <= 0.0) return OptionalDouble.empty();
-
-            double ratePerSec = numerator / (denominator * timeFactor);
-            return OptionalDouble.of(Math.max(0.0001, ratePerSec));
-        }
-
-        private static OptionalDouble parseStandard(String input, boolean isFluid, ApiModelTypes.RateUnit defaultUnit) {
-            Matcher matcher = STANDARD_PATTERN.matcher(input);
-            if (!matcher.matches()) return OptionalDouble.empty();
-
-            double value = Double.parseDouble(matcher.group(1));
+            Matcher standard = STANDARD_PATTERN.matcher(trimmed);
+            if (!standard.matches()) return OptionalDouble.empty();
+            double value = Double.parseDouble(standard.group(1));
             if (value <= 0.0) return OptionalDouble.empty();
-
-            String fluidUnit = matcher.group(2);
-            double multiplier = resolveFluidMultiplier(fluidUnit, isFluid);
-
-            String timeUnitStr = matcher.group(3);
-            double timeFactor = resolveTimeFactor(timeUnitStr, defaultUnit);
-            if (timeFactor <= 0.0) return OptionalDouble.empty();
-
-            double ratePerSec = (value * multiplier) / timeFactor;
-            return OptionalDouble.of(Math.max(0.0001, ratePerSec));
-        }
-
-        private static double resolveFluidMultiplier(String fluidUnit, boolean isFluid) {
-            if (fluidUnit == null) return 1.0;
-            return switch (fluidUnit) {
-                case "b" -> 1000.0;
-                case "mb" -> 1.0;
-                default -> 1.0;
-            };
+            double multiplier = "b".equals(standard.group(2)) ? 1000.0 : 1.0;
+            return OptionalDouble.of(Math.max(0.0001, value * multiplier / resolveTimeFactor(standard.group(3), defaultUnit)));
         }
 
         private static double resolveTimeFactor(String timeUnitStr, ApiModelTypes.RateUnit defaultUnit) {
@@ -664,7 +573,6 @@ public final class ClientGui {
         private Colors() {}
 
         public record Oklab(float L, float a, float b) {}
-        public record Oklch(float L, float C, float h) {}
 
         public static int interpolateOklab(int colorA, int colorB, float t) {
             if (t <= 0.0f) return colorA;
@@ -683,26 +591,6 @@ public final class ClientGui {
             float b = (1.0f - t) * lab1.b() + t * lab2.b();
 
             return oklabToSRgb(alpha, l, a, b);
-        }
-
-        public static int interpolateOklch(int colorA, int colorB, float t) {
-            if (t <= 0.0f) return colorA;
-            if (t >= 1.0f) return colorB;
-            if (colorA == colorB) return colorA;
-
-            int a1 = (colorA >> 24) & 0xFF;
-            int a2 = (colorB >> 24) & 0xFF;
-            int alpha = Math.min(255, Math.max(0, Math.round((1.0f - t) * a1 + t * a2)));
-
-            Oklch lch1 = oklabToOklch(sRgbToOklab(colorA));
-            Oklch lch2 = oklabToOklch(sRgbToOklab(colorB));
-
-            float l = (1.0f - t) * lch1.L() + t * lch2.L();
-            float c = (1.0f - t) * lch1.C() + t * lch2.C();
-            float h = interpolateHue(lch1, lch2, t);
-
-            Oklab lab = oklchToOklab(l, c, h);
-            return oklabToSRgb(alpha, lab.L(), lab.a(), lab.b());
         }
 
         public static int[] createOklabLut(int colorA, int colorB, int steps) {
@@ -777,32 +665,6 @@ public final class ClientGui {
             return (alpha << 24) | (r << 16) | (g << 8) | bChannel;
         }
 
-        public static Oklch oklabToOklch(Oklab lab) {
-            float c = (float) Math.hypot(lab.a(), lab.b());
-            float h = (float) Math.atan2(lab.b(), lab.a());
-            return new Oklch(lab.L(), c, h);
-        }
-
-        public static Oklab oklchToOklab(float L, float C, float h) {
-            float a = C * (float) Math.cos(h);
-            float b = C * (float) Math.sin(h);
-            return new Oklab(L, a, b);
-        }
-
-        private static float interpolateHue(Oklch c1, Oklch c2, float t) {
-            if (c1.C() < 1e-4f) return c2.h();
-            if (c2.C() < 1e-4f) return c1.h();
-
-            float diff = c2.h() - c1.h();
-            float twoPi = 2.0f * (float) Math.PI;
-            if (diff > Math.PI) {
-                diff -= twoPi;
-            } else if (diff < -Math.PI) {
-                diff += twoPi;
-            }
-            return c1.h() + t * diff;
-        }
-
         private static float sRgbToLinear(float c) {
             return (c <= 0.04045f) ? (c / 12.92f) : (float) Math.pow((c + 0.055f) / 1.055f, 2.4);
         }
@@ -838,7 +700,7 @@ public final class ClientGui {
         private long lastFpsUpdateNano = 0;
 
         private static class SubsystemTimer {
-            double emaDurationMs = 0.0;
+            double emaDurationMs;
         }
 
         public void startFrame() {
@@ -894,53 +756,32 @@ public final class ClientGui {
             int x = screenWidth - panelW - 8;
             int y = screenHeight - bottomOffset - panelH - 4;
 
-            renderBackground(graphics, x, y, panelW, panelH);
-            renderHeader(graphics, font, x, y, panelW);
-            renderSectionRows(graphics, font, x, y + headerH + 2, panelW, rowH);
-        }
-
-        private void renderBackground(GuiGraphics graphics, int x, int y, int w, int h) {
-            graphics.fill(x, y, x + w, y + h, 0xDD0B1120);
-            graphics.renderOutline(x, y, w, h, 0xFF334155);
-        }
-
-        private void renderHeader(GuiGraphics graphics, Font font, int x, int y, int w) {
-            graphics.fill(x + 1, y + 1, x + w - 1, y + 15, 0xEE1E293B);
+            graphics.fill(x, y, x + panelW, y + panelH, 0xDD0B1120);
+            graphics.renderOutline(x, y, panelW, panelH, 0xFF334155);
+            graphics.fill(x + 1, y + 1, x + panelW - 1, y + 15, 0xEE1E293B);
             String title = "⚙ " + Component.translatable("gui.gtcalcboard.debug.profiler_title").getString();
             String fpsStr = fps + " FPS";
             graphics.drawString(font, title, x + 6, y + 4, 0xFF38BDF8, false);
-            graphics.drawString(font, fpsStr, x + w - font.width(fpsStr) - 6, y + 4, 0xFF94A3B8, false);
-        }
+            graphics.drawString(font, fpsStr, x + panelW - font.width(fpsStr) - 6, y + 4, 0xFF94A3B8, false);
 
-        private void renderSectionRows(GuiGraphics graphics, Font font, int startX, int startY, int w, int rowH) {
-            int curY = startY;
+            int curY = y + headerH + 2;
             for (Map.Entry<String, SubsystemTimer> entry : timers.entrySet()) {
-                renderMetricRow(graphics, font, startX, curY, w, entry.getKey(), entry.getValue().emaDurationMs);
+                renderMetricRow(graphics, font, x, curY, panelW, entry.getKey(), entry.getValue().emaDurationMs);
                 curY += rowH;
             }
-
-            graphics.fill(startX + 4, curY + 1, startX + w - 4, curY + 2, 0xFF334155);
-            curY += 3;
-            String totalLabel = Component.translatable("gui.gtcalcboard.debug.total_frame").getString();
-            renderMetricRow(graphics, font, startX, curY, w, totalLabel, totalFrameTimeMs);
+            graphics.fill(x + 4, curY + 1, x + panelW - 4, curY + 2, 0xFF334155);
+            renderMetricRow(graphics, font, x, curY + 3, panelW, Component.translatable("gui.gtcalcboard.debug.total_frame").getString(), totalFrameTimeMs);
         }
 
         private void renderMetricRow(GuiGraphics graphics, Font font, int x, int y, int w, String label, double ms) {
             int color = (ms < 1.0) ? 0xFF4ADE80 : ((ms < 4.0) ? 0xFFFACC15 : 0xFFF87171);
-            String valStr = String.format(java.util.Locale.ROOT, "%.2f ms", ms);
-
+            String valStr = String.format(Locale.ROOT, "%.2f ms", ms);
             graphics.drawString(font, label, x + 6, y, 0xFFCBD5E1, false);
             graphics.drawString(font, valStr, x + w - font.width(valStr) - 6, y, color, false);
         }
     }
 
-    /**
-     * Immutable reference identifying a specific port on a node.
-     *
-     * @param nodeId     The ID of the owner node.
-     * @param isInput    True for input port, false for output port.
-     * @param portIndex  The zero-based index of the port.
-     */
+    /** Identifies one slot of a machine. */
     public record PortRef(String nodeId, boolean isInput, int portIndex) {
 
         public PortRef {
@@ -1088,7 +929,7 @@ public final class ClientGui {
                     bounds.include(cp[2], cp[3], 0, 0);
                 }
                 var plan = bounds.plan(RenderSystem.maxSupportedTextureSize());
-                NativeImage image = render(screen, nodes, plan);
+                NativeImage image = render(screen, nodes, widgets, plan);
                 CompletableFuture.runAsync(() -> finish(image, plan));
             } catch (IllegalArgumentException e) {
                 busy = false;
@@ -1105,7 +946,7 @@ public final class ClientGui {
             }
         }
 
-        private static NativeImage render(ClientGuiScreen screen, List<ClientGuiNode> nodes, ImageBounds.Plan plan) {
+        private static NativeImage render(ClientGuiScreen screen, List<ClientGuiNode> nodes, Map<String, ClientGuiNode> widgets, ImageBounds.Plan plan) {
             Minecraft mc = Minecraft.getInstance();
             Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
             VertexSorting sorting = RenderSystem.getVertexSorting();
@@ -1152,7 +993,6 @@ public final class ClientGui {
                 RenderSystem.depthFunc(GL11.GL_LEQUAL);
                 ClientRenderBox.renderFrames(graphics, graph, mouse, mouse, null, Set.of(), left, right, top, bottom);
                 ClientRender.Notes.renderNotes(graphics, graph, mouse, mouse, Set.of(), left, right, top, bottom);
-                var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.getNode().getId(), n -> n));
                 new ClientRender.Wires().renderWires(graphics, screen, graph, mouse, mouse, left, right, top, bottom,
                         ImageBounds.SCALE, n -> widgets.get(n.getId()));
                 for (int i = 0; i < nodes.size(); i++) {

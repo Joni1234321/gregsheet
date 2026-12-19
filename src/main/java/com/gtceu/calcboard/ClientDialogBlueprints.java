@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
@@ -22,1118 +23,694 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientDialogBlueprints {
     private ClientDialogBlueprints() {}
 
-    /**
-     * Modal dialog for browsing, loading, copying, and managing saved blueprint files (*.gtcb) from disk.
-     */
-    public static class Disk implements ClientDialog.Modal {
+    /** Button colours: background, hovered background, border, hovered border, text. */
+    private record Style(int bg, int hoverBg, int border, int hoverBorder, int text) {}
 
-        private final ClientGuiScreen screen;
-        private boolean visible = false;
-        private EditBox searchInput;
-        private List<SavedBlueprintEntry> allEntries = new ArrayList<>();
-        private List<SavedBlueprintEntry> filteredEntries = new ArrayList<>();
-        private int scrollOffset = 0;
-        private File pendingDeleteFile = null;
+    private static final Style BLUE = new Style(0xFF1C2C44, 0xFF2B4466, 0xFF355580, 0xFF355580, 0xFF66DDFF);
+    private static final Style BLUE_BRIGHT = new Style(0xFF1C2C44, 0xFF2B4466, 0xFF355580, 0xFF66DDFF, 0xFF66DDFF);
+    private static final Style GREEN = new Style(0xFF1E4D2F, 0xFF2A6840, 0xFF359050, 0xFF359050, 0xFFFFFFFF);
+    private static final Style GREY = new Style(0xFF2A313E, 0xFF4A556B, 0xFF454E62, 0xFF454E62, 0xFFE0E6F0);
+    private static final Style SLATE = new Style(0xFF282D3B, 0xFF3D4558, 0xFF4F5B73, 0xFF4F5B73, 0xFFE0E6F0);
+    private static final Style SKY = new Style(0xFF1A3347, 0xFF2B5270, 0xFF2A5A8C, 0xFF4A90E2, 0xFFFFFFFF);
+    private static final Style EMERALD = new Style(0xFF1B4332, 0xFF2D6A4F, 0xFF2D6A4F, 0xFF52B788, 0xFFFFFFFF);
+    private static final Style MUTED_RED = new Style(0xFF201616, 0xFF352020, 0xFF552A2A, 0xFF552A2A, 0xFFAAAAAA);
 
-        private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm");
-        private static final int DIALOG_W = 360;
-        private static final int DIALOG_H = 230;
-        private static final int ITEM_H = 36;
-        private static final int VISIBLE_ITEMS = 4;
+    private static void button(GuiGraphics g, Font font, String label, int bx, int by, int bw, int bh, int mouseX, int mouseY, Style s) {
+        boolean hover = ClientDialog.inside(mouseX, mouseY, bx, by, bw, bh);
+        g.fill(bx, by, bx + bw, by + bh, hover ? s.hoverBg : s.bg);
+        g.renderOutline(bx, by, bw, bh, hover ? s.hoverBorder : s.border);
+        g.drawCenteredString(font, label, bx + bw / 2, by + (bh - 8) / 2, s.text);
+    }
 
-        public Disk(ClientGuiScreen screen) {
+    private static String dlg(String key, Object... args) {
+        return Component.translatable("gui.gtcalcboard.dialog." + key, args).getString();
+    }
+
+    private static String author() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null ? mc.player.getScoreboardName() : "Player";
+    }
+
+    private static String trimmed(EditBox box) {
+        return box != null ? box.getValue().trim() : "";
+    }
+
+    private static void drawInput(EditBox box, int bx, int by, GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
+        if (box == null) return;
+        box.setX(bx);
+        box.setY(by);
+        box.render(g, mouseX, mouseY, partialTicks);
+    }
+
+    /** The first of the boxes that has focus, or null. */
+    private static EditBox focused(EditBox... boxes) {
+        for (EditBox box : boxes) {
+            if (box != null && box.isFocused()) return box;
+        }
+        return null;
+    }
+
+    /** Clicks a text box and moves focus to it (away from {@code other}) when it was hit. */
+    private static boolean clickInput(EditBox box, EditBox other, double mouseX, double mouseY, int button) {
+        if (box == null) return false;
+        boolean clicked = box.mouseClicked(mouseX, mouseY, button);
+        box.setFocused(clicked);
+        if (clicked && other != null) other.setFocused(false);
+        return clicked;
+    }
+
+    private static boolean isEnter(int keyCode) {
+        return keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
+    }
+
+    private static void copiedToClipboard(String code) {
+        Minecraft.getInstance().keyboardHandler.setClipboard(code);
+        ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copy_success")));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F));
+    }
+
+    private static String statsLine(int nodes, int machines, int wires) {
+        String nodeWord = dlg("bp_nodes");
+        String wireWord = dlg("bp_wires");
+        return machines > 0 && machines != nodes
+                ? String.format(Locale.ROOT, "⚙ %d %s (%d %s), %d %s", nodes, nodeWord, machines, dlg("bp_machines"), wires, wireWord)
+                : String.format(Locale.ROOT, "⚙ %d %s, %d %s", nodes, nodeWord, wires, wireWord);
+    }
+
+    /** Net power line of a blueprint: EU first, then FE, then SU. A positive EU value is a drain. */
+    private static void drawPower(GuiGraphics g, Font font, int px, int py, double eu, double fe, double su) {
+        String text;
+        int color;
+        if (Math.abs(eu) > 0.01) {
+            text = String.format(Locale.ROOT, eu > 0.01 ? "⚡ -%,.1f EU/t" : "⚡ +%,.1f EU/t", Math.abs(eu));
+            color = eu > 0.01 ? 0xFFFF8844 : 0xFF55FF88;
+        } else if (Math.abs(fe) > 0.01) {
+            text = String.format(Locale.ROOT, fe > 0.01 ? "⚡ +%,.1f FE/t" : "⚡ -%,.1f FE/t", Math.abs(fe));
+            color = fe > 0.01 ? 0xFF55FF88 : 0xFFFF8844;
+        } else if (Math.abs(su) > 0.01) {
+            text = String.format(Locale.ROOT, su > 0.01 ? "⚙ +%,.1f SU" : "⚙ -%,.1f SU", Math.abs(su));
+            color = su > 0.01 ? 0xFF66DDFF : 0xFFFF6B6B;
+        } else {
+            text = "⚡ 0 EU/t";
+            color = 0xFFAAAAAA;
+        }
+        g.drawString(font, text, px, py, color, false);
+    }
+
+    /** Draws the pages of a folder blueprint in a scrolling box and returns the height of the content. */
+    private static int drawPageList(GuiGraphics g, Font font, List<ApiStorageBlueprints.FolderBundle.FolderPageEntry> pages,
+                                    int listX, int listY, int listW, int listH, double scrollY, boolean exportView, int mouseX, int mouseY) {
+        g.fill(listX, listY, listX + listW, listY + listH, 0xFF10131B);
+        g.renderOutline(listX, listY, listW, listH, 0xFF2B3347);
+        ClientGui.Scissor.enableScissor(g, listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
+        int curY = listY + 3 - (int) scrollY;
+        for (ApiStorageBlueprints.FolderBundle.FolderPageEntry entry : pages) {
+            if (ClientDialog.inside(mouseX, mouseY, listX + 2, curY, listW - 4, 18)) {
+                g.fill(listX + 2, curY, listX + listW - 2, curY + 18, 0xFF1C2433);
+            }
+            ItemStack icon = entry.icon();
+            if (icon != null && !icon.isEmpty()) {
+                g.renderItem(icon, listX + 4, curY + 1);
+            } else {
+                g.drawString(font, "§7▪", listX + 4, curY + 4, 0xFFFFFFFF, false);
+            }
+            String path = entry.relativeFolderPath();
+            String pathSuffix = path.isEmpty() ? "" : (exportView ? " §8(≡ " : " §8(") + path + ")";
+            g.drawString(font, "§f" + entry.name() + pathSuffix, listX + 24, curY + 5, 0xFFFFFFFF, false);
+            if (exportView) {
+                int n = entry.graph() != null ? entry.graph().getNodes().size() : 0;
+                int w = entry.graph() != null ? entry.graph().getConnections().size() : 0;
+                String statStr = "§e⚡" + n + " §b〰" + w;
+                g.drawString(font, statStr, listX + listW - font.width(statStr) - 6, curY + 5, 0xFFFFFFFF, false);
+            }
+            curY += 20;
+        }
+        ClientGui.Scissor.disableScissor(g);
+        return 3 + pages.size() * 20;
+    }
+
+    /** Shared state of the blueprint dialogs: visibility and where the dialog sits on screen. */
+    abstract static class Base implements ClientDialog.Modal {
+        final ClientGuiScreen screen;
+        final int dialogW;
+        final int dialogH;
+        boolean visible = false;
+        // Top-left corner, updated by layout() before drawing or hit-testing.
+        int x;
+        int y;
+
+        Base(ClientGuiScreen screen, int dialogW, int dialogH) {
             this.screen = screen;
+            this.dialogW = dialogW;
+            this.dialogH = dialogH;
         }
 
-        public void open() {
-            this.visible = true;
-            this.scrollOffset = 0;
-            this.pendingDeleteFile = null;
-
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int x = (screenWidth - DIALOG_W) / 2;
-            int y = (screenHeight - DIALOG_H) / 2;
-
-            this.searchInput = new EditBox(font, x + 12, y + 26, DIALOG_W - 100, 16, Component.translatable("gui.gtcalcboard.dialog.disk_bp_search"));
-            this.searchInput.setHint(Component.translatable("gui.gtcalcboard.dialog.disk_bp_search_hint"));
-            this.searchInput.setResponder(s -> updateFilter());
-
-            refreshList();
-        }
-
-        public void close() {
-            this.visible = false;
-            this.searchInput = null;
-            this.pendingDeleteFile = null;
-        }
-
+        @Override
         public boolean isVisible() {
             return visible;
         }
 
-        public void refreshList() {
-            this.allEntries = ApiStorageBlueprints.Disk.listSavedBlueprints();
+        int screenW() {
+            return screen.width > 0 ? screen.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        }
+
+        int screenH() {
+            return screen.height > 0 ? screen.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        }
+
+        void layout() {
+            x = (screenW() - dialogW) / 2;
+            y = (screenH() - dialogH) / 2;
+        }
+
+        boolean outside(double mouseX, double mouseY) {
+            return mouseX < x || mouseX > x + dialogW || mouseY < y || mouseY > y + dialogH;
+        }
+
+        boolean onCloseButton(double mouseX, double mouseY) {
+            return ClientDialog.inside(mouseX, mouseY, x + dialogW - 18, y + 3, 14, 16);
+        }
+
+        /** Dims the screen and draws the frame, title bar and close button. Leaves the pose pushed. */
+        void drawFrame(GuiGraphics g, Font font, String title, int mouseX, int mouseY) {
+            layout();
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 500.0f);
+            g.fill(0, 0, screenW(), screenH(), 0x88000000);
+            g.fill(x, y, x + dialogW, y + dialogH, 0xF0181A24);
+            g.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
+            g.fill(x, y, x + dialogW, y + 22, 0xFF222634);
+            g.drawString(font, title, x + 10, y + 7, 0xFFFFFFFF, false);
+            int closeX = x + dialogW - 18;
+            int closeY = y + 3;
+            g.fill(closeX, closeY, closeX + 14, closeY + 16, ClientDialog.inside(mouseX, mouseY, closeX, closeY, 14, 16) ? 0xFF882222 : 0xFF442222);
+            g.drawCenteredString(font, "✕", closeX + 7, closeY + 4, 0xFFFFFFFF);
+        }
+
+        /** Up to six ingredient icons in a row, with a tooltip on hover. */
+        void drawIcons(GuiGraphics g, Font font, List<ApiModelRecipe.Stack> stacks, int ix, int iy, int mouseX, int mouseY) {
+            for (int i = 0; i < Math.min(6, stacks.size()); i++, ix += 20) {
+                ApiModelRecipe.Stack stack = stacks.get(i);
+                g.fill(ix - 1, iy - 1, ix + 17, iy + 17, 0x44222222);
+                g.renderOutline(ix - 1, iy - 1, 18, 18, 0xFF445566);
+                ClientRender.Ingredients.render(g, stack, ix, iy);
+                if (ClientDialog.inside(mouseX, mouseY, ix, iy, 16, 16)) {
+                    Component tip = Component.literal(stack.getDisplayName() + String.format(" (%,.2f/s)", stack.getAmount()));
+                    ClientRenderTooltips.Board.renderTooltip(g, font, tip, mouseX, mouseY, screenW(), screenH());
+                }
+            }
+        }
+
+        void openDiskDialog() {
+            close();
+            if (screen.getDiskBlueprintsDialog() != null) {
+                screen.getDiskBlueprintsDialog().open();
+            }
+        }
+    }
+
+    /**
+     * Modal dialog for browsing, loading, copying, and managing saved blueprint files (*.gtcb) from disk.
+     */
+    public static class Disk extends Base {
+
+        private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+        private static final int ITEM_H = 36;
+        private static final int VISIBLE_ITEMS = 4;
+
+        private EditBox searchInput;
+        private List<SavedBlueprintEntry> allEntries = new ArrayList<>();
+        private List<SavedBlueprintEntry> filteredEntries = new ArrayList<>();
+        private int scrollOffset = 0;
+        // A delete needs a second click on the same entry.
+        private File pendingDeleteFile = null;
+
+        public Disk(ClientGuiScreen screen) {
+            super(screen, 360, 230);
+        }
+
+        public void open() {
+            visible = true;
+            scrollOffset = 0;
+            pendingDeleteFile = null;
+            layout();
+            searchInput = new EditBox(Minecraft.getInstance().font, x + 12, y + 26, dialogW - 100, 16, Component.translatable("gui.gtcalcboard.dialog.disk_bp_search"));
+            searchInput.setHint(Component.translatable("gui.gtcalcboard.dialog.disk_bp_search_hint"));
+            searchInput.setResponder(s -> updateFilter());
+            refreshList();
+        }
+
+        public void close() {
+            visible = false;
+            searchInput = null;
+            pendingDeleteFile = null;
+        }
+
+        private void refreshList() {
+            allEntries = ApiStorageBlueprints.Disk.listSavedBlueprints();
             updateFilter();
         }
 
         private void updateFilter() {
             String query = searchInput != null ? searchInput.getValue().trim().toLowerCase(Locale.ROOT) : "";
-            filteredEntries = new ArrayList<>();
-            for (SavedBlueprintEntry entry : allEntries) {
-                String title = entry.metadata() != null && entry.metadata().getTitle() != null
-                        ? entry.metadata().getTitle().toLowerCase(Locale.ROOT) : "";
-                String fileName = entry.fileName().toLowerCase(Locale.ROOT);
-                if (query.isEmpty() || title.contains(query) || fileName.contains(query)) {
-                    filteredEntries.add(entry);
-                }
-            }
-            int maxScroll = Math.max(0, filteredEntries.size() - VISIBLE_ITEMS);
-            if (scrollOffset > maxScroll) {
-                scrollOffset = maxScroll;
-            }
+            filteredEntries = allEntries.stream().filter(entry -> {
+                String title = entry.metadata() != null && entry.metadata().getTitle() != null ? entry.metadata().getTitle().toLowerCase(Locale.ROOT) : "";
+                return query.isEmpty() || title.contains(query) || entry.fileName().toLowerCase(Locale.ROOT).contains(query);
+            }).toList();
+            scrollOffset = Math.min(scrollOffset, Math.max(0, filteredEntries.size() - VISIBLE_ITEMS));
         }
 
         @Override
         public void renderModal(ClientDialog.ModalContext context) {
-            render(context.graphics(), context.mouseX(), context.mouseY(), context.partialTicks());
-        }
+            GuiGraphics graphics = context.graphics();
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
+            Font font = Minecraft.getInstance().font;
+            drawFrame(graphics, font, "✓ " + dlg("disk_bp_title"), mouseX, mouseY);
+            button(graphics, font, "≡ " + dlg("btn_open_folder"), x + dialogW - 86, y + 3, 66, 16, mouseX, mouseY, BLUE);
+            drawInput(searchInput, x + 12, y + 26, graphics, mouseX, mouseY, context.partialTicks());
+            button(graphics, font, "⟲ " + dlg("btn_refresh"), x + dialogW - 84, y + 26, 72, 16, mouseX, mouseY, SLATE);
 
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            if (!visible) return;
-
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int x = (screenWidth - DIALOG_W) / 2;
-            int y = (screenHeight - DIALOG_H) / 2;
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 500.0f);
-
-            // Dim background
-            graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
-
-            // Dialog background frame
-            graphics.fill(x, y, x + DIALOG_W, y + DIALOG_H, 0xF0181A24);
-            graphics.renderOutline(x, y, DIALOG_W, DIALOG_H, 0xFF4F5B73);
-
-            // Title bar
-            graphics.fill(x, y, x + DIALOG_W, y + 22, 0xFF222634);
-            String header = "✓ " + Component.translatable("gui.gtcalcboard.dialog.disk_bp_title").getString();
-            graphics.drawString(font, header, x + 10, y + 7, 0xFFFFFFFF, false);
-
-            // Open Folder button in title bar
-            int folderBtnX = x + DIALOG_W - 86;
-            int folderBtnY = y + 3;
-            int folderBtnW = 66;
-            int folderBtnH = 16;
-            boolean folderHover = mouseX >= folderBtnX && mouseX <= folderBtnX + folderBtnW && mouseY >= folderBtnY && mouseY <= folderBtnY + folderBtnH;
-            graphics.fill(folderBtnX, folderBtnY, folderBtnX + folderBtnW, folderBtnY + folderBtnH, folderHover ? 0xFF2B4466 : 0xFF1C2C44);
-            graphics.renderOutline(folderBtnX, folderBtnY, folderBtnW, folderBtnH, 0xFF355580);
-            graphics.drawCenteredString(font, "≡ " + Component.translatable("gui.gtcalcboard.dialog.btn_open_folder").getString(), folderBtnX + folderBtnW / 2, folderBtnY + 4, 0xFF66DDFF);
-
-            // Close button (X)
-            int closeBtnX = x + DIALOG_W - 18;
-            int closeBtnY = y + 3;
-            boolean closeHover = mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16;
-            graphics.fill(closeBtnX, closeBtnY, closeBtnX + 14, closeBtnY + 16, closeHover ? 0xFF882222 : 0xFF442222);
-            graphics.drawCenteredString(font, "✕", closeBtnX + 7, closeBtnY + 4, 0xFFFFFFFF);
-
-            // Search Input
-            if (searchInput != null) {
-                searchInput.setX(x + 12);
-                searchInput.setY(y + 26);
-                searchInput.render(graphics, mouseX, mouseY, partialTicks);
-            }
-
-            // Refresh button next to search
-            int refreshBtnX = x + DIALOG_W - 84;
-            int refreshBtnY = y + 26;
-            int refreshBtnW = 72;
-            int refreshBtnH = 16;
-            boolean refreshHover = mouseX >= refreshBtnX && mouseX <= refreshBtnX + refreshBtnW && mouseY >= refreshBtnY && mouseY <= refreshBtnY + refreshBtnH;
-            graphics.fill(refreshBtnX, refreshBtnY, refreshBtnX + refreshBtnW, refreshBtnY + refreshBtnH, refreshHover ? 0xFF3D4558 : 0xFF282D3B);
-            graphics.renderOutline(refreshBtnX, refreshBtnY, refreshBtnW, refreshBtnH, 0xFF4F5B73);
-            graphics.drawCenteredString(font, "⟲ " + Component.translatable("gui.gtcalcboard.dialog.btn_refresh").getString(), refreshBtnX + refreshBtnW / 2, refreshBtnY + 4, 0xFFE0E6F0);
-
-            // List Area
             int listY = y + 46;
-            int listH = DIALOG_H - 74;
-            graphics.fill(x + 10, listY, x + DIALOG_W - 10, listY + listH, 0x6610141D);
-            graphics.renderOutline(x + 10, listY, DIALOG_W - 20, listH, 0xFF353E50);
+            int listH = dialogH - 74;
+            graphics.fill(x + 10, listY, x + dialogW - 10, listY + listH, 0x6610141D);
+            graphics.renderOutline(x + 10, listY, dialogW - 20, listH, 0xFF353E50);
 
             if (filteredEntries.isEmpty()) {
-                graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.dialog.disk_bp_empty").getString(), x + DIALOG_W / 2, listY + listH / 2 - 4, 0xFF888888);
+                graphics.drawCenteredString(font, dlg("disk_bp_empty"), x + dialogW / 2, listY + listH / 2 - 4, 0xFF888888);
             } else {
                 int maxScroll = Math.max(0, filteredEntries.size() - VISIBLE_ITEMS);
-                if (scrollOffset > maxScroll) scrollOffset = maxScroll;
-
-                for (int i = 0; i < VISIBLE_ITEMS; i++) {
-                    int idx = scrollOffset + i;
-                    if (idx >= filteredEntries.size()) break;
-
-                    SavedBlueprintEntry entry = filteredEntries.get(idx);
-                    int itemY = listY + 3 + i * (ITEM_H + 2);
-                    boolean itemHover = mouseX >= x + 12 && mouseX <= x + DIALOG_W - 12 && mouseY >= itemY && mouseY <= itemY + ITEM_H;
-
-                    graphics.fill(x + 12, itemY, x + DIALOG_W - 12, itemY + ITEM_H, itemHover ? 0xFF242A38 : 0xFF1E232E);
-                    graphics.renderOutline(x + 12, itemY, DIALOG_W - 24, ITEM_H, 0xFF353C4D);
-
-                    ApiStorageBlueprints.Metadata meta = entry.metadata();
-                    String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty()
-                            ? meta.getTitle() : entry.fileName();
-                    String dateStr = DATE_FORMAT.format(new Date(entry.lastModified()));
-
-                    // Title + Date
-                    graphics.drawString(font, "§f" + font.plainSubstrByWidth(title, 170), x + 16, itemY + 4, 0xFFFFFFFF, false);
-                    graphics.drawString(font, "§8" + dateStr, x + 16, itemY + 16, 0xFF888888, false);
-
-                    // Stats preview
-                    int nodeCount = meta != null ? meta.getNodeCount() : 0;
-                    int machineCount = meta != null ? meta.getMachineCount() : 0;
-                    String stats = machineCount > 0 && machineCount != nodeCount
-                            ? String.format(Locale.ROOT, "⚙ %d (%d)", nodeCount, machineCount)
-                            : String.format(Locale.ROOT, "⚙ %d", nodeCount);
-                    graphics.drawString(font, "§7" + stats, x + 16, itemY + 25, 0xFFAAAAAA, false);
-
-                    int loadBtnX = x + DIALOG_W - 130;
-                    int loadBtnY = itemY + 6;
-                    int loadBtnW = 38;
-                    int loadBtnH = 22;
-                    boolean loadHover = mouseX >= loadBtnX && mouseX <= loadBtnX + loadBtnW && mouseY >= loadBtnY && mouseY <= loadBtnY + loadBtnH;
-                    graphics.fill(loadBtnX, loadBtnY, loadBtnX + loadBtnW, loadBtnY + loadBtnH, loadHover ? 0xFF2A6840 : 0xFF1E4D2F);
-                    graphics.renderOutline(loadBtnX, loadBtnY, loadBtnW, loadBtnH, 0xFF359050);
-                    graphics.drawCenteredString(font, "«", loadBtnX + loadBtnW / 2, loadBtnY + 7, 0xFFFFFFFF);
-
-                    int copyBtnX = loadBtnX + loadBtnW + 4;
-                    int copyBtnW = 38;
-                    int copyBtnH = 22;
-                    boolean copyHover = mouseX >= copyBtnX && mouseX <= copyBtnX + copyBtnW && mouseY >= loadBtnY && mouseY <= loadBtnY + copyBtnH;
-                    graphics.fill(copyBtnX, loadBtnY, copyBtnX + copyBtnW, loadBtnY + copyBtnH, copyHover ? 0xFF2B4466 : 0xFF1C2C44);
-                    graphics.renderOutline(copyBtnX, loadBtnY, copyBtnW, copyBtnH, 0xFF355580);
-                    graphics.drawCenteredString(font, "»", copyBtnX + copyBtnW / 2, loadBtnY + 7, 0xFF66DDFF);
-
-                    int delBtnX = copyBtnX + copyBtnW + 4;
-                    int delBtnW = 28;
-                    int delBtnH = 22;
-                    boolean isPendingDel = pendingDeleteFile != null && pendingDeleteFile.equals(entry.file());
-                    boolean delHover = mouseX >= delBtnX && mouseX <= delBtnX + delBtnW && mouseY >= loadBtnY && mouseY <= loadBtnY + delBtnH;
-                    graphics.fill(delBtnX, loadBtnY, delBtnX + delBtnW, loadBtnY + delBtnH, isPendingDel ? 0xFF992222 : (delHover ? 0xFF662222 : 0xFF3D1C1C));
-                    graphics.renderOutline(delBtnX, loadBtnY, delBtnW, delBtnH, isPendingDel ? 0xFFFF4444 : 0xFF773B3B);
-                    graphics.drawCenteredString(font, isPendingDel ? "✔?" : "✖", delBtnX + delBtnW / 2, loadBtnY + 7, isPendingDel ? 0xFFFF8888 : 0xFFFF6B6B);
+                scrollOffset = Math.min(scrollOffset, maxScroll);
+                for (int i = 0; i < VISIBLE_ITEMS && scrollOffset + i < filteredEntries.size(); i++) {
+                    renderEntry(graphics, font, filteredEntries.get(scrollOffset + i), listY + 3 + i * (ITEM_H + 2), mouseX, mouseY);
                 }
-
-                // Scroll indicator if needed
                 if (filteredEntries.size() > VISIBLE_ITEMS) {
                     int scrollBarH = listH - 6;
                     int thumbH = Math.max(12, scrollBarH * VISIBLE_ITEMS / filteredEntries.size());
                     int thumbY = listY + 3 + (scrollBarH - thumbH) * scrollOffset / maxScroll;
-                    graphics.fill(x + DIALOG_W - 14, listY + 3, x + DIALOG_W - 11, listY + listH - 3, 0x44000000);
-                    graphics.fill(x + DIALOG_W - 14, thumbY, x + DIALOG_W - 11, thumbY + thumbH, 0xFF667788);
+                    graphics.fill(x + dialogW - 14, listY + 3, x + dialogW - 11, listY + listH - 3, 0x44000000);
+                    graphics.fill(x + dialogW - 14, thumbY, x + dialogW - 11, thumbY + thumbH, 0xFF667788);
                 }
             }
 
-            // Bottom action bar
-            int btmY = y + DIALOG_H - 24;
-            int saveCurBtnX = x + 12;
-            int saveCurBtnW = 150;
-            int saveCurBtnH = 18;
-            boolean saveCurHover = mouseX >= saveCurBtnX && mouseX <= saveCurBtnX + saveCurBtnW && mouseY >= btmY && mouseY <= btmY + saveCurBtnH;
-            graphics.fill(saveCurBtnX, btmY, saveCurBtnX + saveCurBtnW, btmY + saveCurBtnH, saveCurHover ? 0xFF2B4466 : 0xFF1C2C44);
-            graphics.renderOutline(saveCurBtnX, btmY, saveCurBtnW, saveCurBtnH, 0xFF355580);
-            graphics.drawCenteredString(font, "✓ " + Component.translatable("gui.gtcalcboard.dialog.btn_save_current_to_disk").getString(), saveCurBtnX + saveCurBtnW / 2, btmY + 5, 0xFF66DDFF);
-
-            int closeBottomBtnX = x + DIALOG_W - 74;
-            int closeBottomBtnW = 62;
-            int closeBottomBtnH = 18;
-            boolean closeBottomHover = mouseX >= closeBottomBtnX && mouseX <= closeBottomBtnX + closeBottomBtnW && mouseY >= btmY && mouseY <= btmY + closeBottomBtnH;
-            graphics.fill(closeBottomBtnX, btmY, closeBottomBtnX + closeBottomBtnW, btmY + closeBottomBtnH, closeBottomHover ? 0xFF4A556B : 0xFF2A313E);
-            graphics.renderOutline(closeBottomBtnX, btmY, closeBottomBtnW, closeBottomBtnH, 0xFF454E62);
-            graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.cancel").getString(), closeBottomBtnX + closeBottomBtnW / 2, btmY + 5, 0xFFE0E6F0);
-
+            int btmY = y + dialogH - 24;
+            button(graphics, font, "✓ " + dlg("btn_save_current_to_disk"), x + 12, btmY, 150, 18, mouseX, mouseY, BLUE);
+            button(graphics, font, Component.translatable("gui.gtcalcboard.cancel").getString(), x + dialogW - 74, btmY, 62, 18, mouseX, mouseY, GREY);
             graphics.pose().popPose();
         }
 
+        private void renderEntry(GuiGraphics graphics, Font font, SavedBlueprintEntry entry, int itemY, int mouseX, int mouseY) {
+            boolean itemHover = ClientDialog.inside(mouseX, mouseY, x + 12, itemY, dialogW - 24, ITEM_H);
+            graphics.fill(x + 12, itemY, x + dialogW - 12, itemY + ITEM_H, itemHover ? 0xFF242A38 : 0xFF1E232E);
+            graphics.renderOutline(x + 12, itemY, dialogW - 24, ITEM_H, 0xFF353C4D);
+
+            ApiStorageBlueprints.Metadata meta = entry.metadata();
+            String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : entry.fileName();
+            graphics.drawString(font, "§f" + font.plainSubstrByWidth(title, 170), x + 16, itemY + 4, 0xFFFFFFFF, false);
+            graphics.drawString(font, "§8" + DATE_FORMAT.format(new Date(entry.lastModified())), x + 16, itemY + 16, 0xFF888888, false);
+
+            int nodeCount = meta != null ? meta.getNodeCount() : 0;
+            int machineCount = meta != null ? meta.getMachineCount() : 0;
+            String stats = machineCount > 0 && machineCount != nodeCount
+                    ? String.format(Locale.ROOT, "⚙ %d (%d)", nodeCount, machineCount)
+                    : String.format(Locale.ROOT, "⚙ %d", nodeCount);
+            graphics.drawString(font, "§7" + stats, x + 16, itemY + 25, 0xFFAAAAAA, false);
+
+            int btnX = x + dialogW - 130;
+            int btnY = itemY + 6;
+            button(graphics, font, "«", btnX, btnY, 38, 22, mouseX, mouseY, GREEN);
+            button(graphics, font, "»", btnX + 42, btnY, 38, 22, mouseX, mouseY, BLUE);
+
+            int delX = btnX + 84;
+            boolean isPendingDel = pendingDeleteFile != null && pendingDeleteFile.equals(entry.file());
+            boolean delHover = ClientDialog.inside(mouseX, mouseY, delX, btnY, 28, 22);
+            graphics.fill(delX, btnY, delX + 28, btnY + 22, isPendingDel ? 0xFF992222 : (delHover ? 0xFF662222 : 0xFF3D1C1C));
+            graphics.renderOutline(delX, btnY, 28, 22, isPendingDel ? 0xFFFF4444 : 0xFF773B3B);
+            graphics.drawCenteredString(font, isPendingDel ? "✔?" : "✖", delX + 14, btnY + 7, isPendingDel ? 0xFFFF8888 : 0xFFFF6B6B);
+        }
+
+        @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible) return false;
-
-            Minecraft mc = Minecraft.getInstance();
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int x = (screenWidth - DIALOG_W) / 2;
-            int y = (screenHeight - DIALOG_H) / 2;
-
-            // Close button (X)
-            int closeBtnX = x + DIALOG_W - 18;
-            int closeBtnY = y + 3;
-            if (mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16) {
+            layout();
+            if (onCloseButton(mouseX, mouseY)) {
                 close();
                 return true;
             }
-
-            // Open Folder button
-            int folderBtnX = x + DIALOG_W - 86;
-            int folderBtnY = y + 3;
-            int folderBtnW = 66;
-            int folderBtnH = 16;
-            if (mouseX >= folderBtnX && mouseX <= folderBtnX + folderBtnW && mouseY >= folderBtnY && mouseY <= folderBtnY + folderBtnH) {
+            if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 86, y + 3, 66, 16)) {
                 ApiStorageBlueprints.Disk.openBlueprintsFolder();
                 return true;
             }
-
-            // Search EditBox
-            if (searchInput != null) {
-                boolean clicked = searchInput.mouseClicked(mouseX, mouseY, button);
-                searchInput.setFocused(clicked);
-                if (clicked) return true;
-            }
-
-            // Refresh button
-            int refreshBtnX = x + DIALOG_W - 84;
-            int refreshBtnY = y + 26;
-            int refreshBtnW = 72;
-            int refreshBtnH = 16;
-            if (mouseX >= refreshBtnX && mouseX <= refreshBtnX + refreshBtnW && mouseY >= refreshBtnY && mouseY <= refreshBtnY + refreshBtnH) {
+            if (clickInput(searchInput, null, mouseX, mouseY, button)) return true;
+            if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 84, y + 26, 72, 16)) {
                 refreshList();
-                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                ClientDialog.clickSound(1.0F);
                 return true;
             }
 
-            // List Item actions
-            int listY = y + 46;
-            for (int i = 0; i < VISIBLE_ITEMS; i++) {
-                int idx = scrollOffset + i;
-                if (idx >= filteredEntries.size()) break;
-
-                SavedBlueprintEntry entry = filteredEntries.get(idx);
-                int itemY = listY + 3 + i * (ITEM_H + 2);
-                int loadBtnX = x + DIALOG_W - 130;
-                int loadBtnY = itemY + 6;
-                int loadBtnW = 38;
-                int loadBtnH = 22;
-
-                // Load («)
-                if (mouseX >= loadBtnX && mouseX <= loadBtnX + loadBtnW && mouseY >= loadBtnY && mouseY <= loadBtnY + loadBtnH) {
+            for (int i = 0; i < VISIBLE_ITEMS && scrollOffset + i < filteredEntries.size(); i++) {
+                SavedBlueprintEntry entry = filteredEntries.get(scrollOffset + i);
+                int btnX = x + dialogW - 130;
+                int btnY = y + 46 + 3 + i * (ITEM_H + 2) + 6;
+                if (ClientDialog.inside(mouseX, mouseY, btnX, btnY, 38, 22)) {
                     loadBlueprintEntry(entry);
                     return true;
                 }
-
-                // Copy Code (»)
-                int copyBtnX = loadBtnX + loadBtnW + 4;
-                int copyBtnW = 38;
-                if (mouseX >= copyBtnX && mouseX <= copyBtnX + copyBtnW && mouseY >= loadBtnY && mouseY <= loadBtnY + loadBtnH) {
+                if (ClientDialog.inside(mouseX, mouseY, btnX + 42, btnY, 38, 22)) {
                     copyBlueprintCode(entry);
                     return true;
                 }
-
-                // Delete (✖)
-                int delBtnX = copyBtnX + copyBtnW + 4;
-                int delBtnW = 28;
-                if (mouseX >= delBtnX && mouseX <= delBtnX + delBtnW && mouseY >= loadBtnY && mouseY <= loadBtnY + loadBtnH) {
+                if (ClientDialog.inside(mouseX, mouseY, btnX + 84, btnY, 28, 22)) {
                     if (pendingDeleteFile != null && pendingDeleteFile.equals(entry.file())) {
                         ApiStorageBlueprints.Disk.deleteBlueprint(entry.file());
                         pendingDeleteFile = null;
                         refreshList();
                         ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.blueprint_deleted", entry.fileName())));
-                        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.0F));
+                        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.0F));
                     } else {
                         pendingDeleteFile = entry.file();
-                        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        ClientDialog.clickSound(1.0F);
                     }
                     return true;
                 }
             }
 
-            // Bottom buttons:
-            // Save current board to disk
-            int btmY = y + DIALOG_H - 24;
-            int saveCurBtnX = x + 12;
-            int saveCurBtnW = 150;
-            int saveCurBtnH = 18;
-            if (mouseX >= saveCurBtnX && mouseX <= saveCurBtnX + saveCurBtnW && mouseY >= btmY && mouseY <= btmY + saveCurBtnH) {
+            int btmY = y + dialogH - 24;
+            if (ClientDialog.inside(mouseX, mouseY, x + 12, btmY, 150, 18)) {
                 close();
                 if (screen.getExportBlueprintDialog() != null) {
                     screen.getExportBlueprintDialog().open();
                 }
                 return true;
             }
-
-            // Close bottom button
-            int closeBottomBtnX = x + DIALOG_W - 74;
-            int closeBottomBtnW = 62;
-            int closeBottomBtnH = 18;
-            if (mouseX >= closeBottomBtnX && mouseX <= closeBottomBtnX + closeBottomBtnW && mouseY >= btmY && mouseY <= btmY + closeBottomBtnH) {
+            if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 74, btmY, 62, 18)) {
                 close();
-                return true;
             }
-
-            return true; // Block clicks outside modal
+            return true;
         }
 
+        @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!visible) return false;
             int maxScroll = Math.max(0, filteredEntries.size() - VISIBLE_ITEMS);
-            if (maxScroll > 0) {
-                scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(delta)));
-                return true;
-            }
-            return false;
+            if (maxScroll <= 0) return false;
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(delta)));
+            return true;
         }
 
+        @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
-
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
                 return true;
             }
-            if (searchInput != null && searchInput.isFocused()) {
-                return searchInput.keyPressed(keyCode, scanCode, modifiers);
-            }
-            return true;
+            EditBox box = focused(searchInput);
+            return box == null || box.keyPressed(keyCode, scanCode, modifiers);
         }
 
+        @Override
         public boolean charTyped(char codePoint, int modifiers) {
-            if (!visible) return false;
-            if (searchInput != null && searchInput.isFocused()) {
-                return searchInput.charTyped(codePoint, modifiers);
-            }
-            return true;
+            EditBox box = focused(searchInput);
+            return box == null || box.charTyped(codePoint, modifiers);
         }
 
         private void loadBlueprintEntry(SavedBlueprintEntry entry) {
-            com.gtceu.calcboard.ApiStorageBlueprints.FolderBundle folderPkg = ApiStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
+            ApiStorageBlueprints.FolderBundle folderPkg = ApiStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
             if (folderPkg != null) {
                 close();
                 screen.openImportFolderDialog(folderPkg);
                 return;
             }
-
             ApiStorageBlueprints.Bundle pkg = ApiStorageBlueprints.Disk.loadBlueprint(entry.file());
-            if (pkg != null) {
-                close();
-                if (screen.getImportBlueprintDialog() != null) {
-                    screen.getImportBlueprintDialog().open(pkg);
-                }
-            } else {
+            if (pkg == null) {
                 ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.import_fail")));
+                return;
+            }
+            close();
+            if (screen.getImportBlueprintDialog() != null) {
+                screen.getImportBlueprintDialog().open(pkg);
             }
         }
 
         private void copyBlueprintCode(SavedBlueprintEntry entry) {
-            com.gtceu.calcboard.ApiStorageBlueprints.FolderBundle folderPkg = ApiStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
+            ApiStorageBlueprints.FolderBundle folderPkg = ApiStorageBlueprints.Disk.loadFolderBlueprint(entry.file());
             if (folderPkg != null) {
-                String code = com.gtceu.calcboard.ApiStorageBlueprints.FolderCodec.exportToString(folderPkg);
-                Minecraft.getInstance().keyboardHandler.setClipboard(code);
-                ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copy_success")));
-                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F));
+                copiedToClipboard(ApiStorageBlueprints.FolderCodec.exportToString(folderPkg));
                 return;
             }
-
             ApiStorageBlueprints.Bundle pkg = ApiStorageBlueprints.Disk.loadBlueprint(entry.file());
             if (pkg != null) {
-                String title = pkg.getMetadata() != null ? pkg.getMetadata().getTitle() : entry.fileName();
-                String desc = pkg.getMetadata() != null ? pkg.getMetadata().getDescription() : "";
-                String author = pkg.getMetadata() != null ? pkg.getMetadata().getAuthor() : "";
-                String code = ApiStorageBlueprints.Codec.exportToString(pkg.getGraph(), title, desc, author, pkg.getPanX(), pkg.getPanY(), pkg.getZoom());
-                Minecraft.getInstance().keyboardHandler.setClipboard(code);
-                ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copy_success")));
-                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F));
+                ApiStorageBlueprints.Metadata meta = pkg.getMetadata();
+                String title = meta != null ? meta.getTitle() : entry.fileName();
+                String desc = meta != null ? meta.getDescription() : "";
+                String author = meta != null ? meta.getAuthor() : "";
+                copiedToClipboard(ApiStorageBlueprints.Codec.exportToString(pkg.getGraph(), title, desc, author, pkg.getPanX(), pkg.getPanY(), pkg.getZoom()));
             }
-        }
-
-        private int getScreenWidth() {
-            return screen != null && screen.width > 0 ? screen.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        }
-
-        private int getScreenHeight() {
-            return screen != null && screen.height > 0 ? screen.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
         }
     }
 
     /**
      * Modal dialog for packaging and exporting flow blueprints with customizable title and metadata.
      */
-    public static class Export implements ClientDialog.Modal {
+    public static class Export extends Base {
 
-        private final ClientGuiScreen screen;
-        private boolean visible = false;
         private EditBox titleInput;
         private EditBox descInput;
         private ApiStorageBlueprints.Metadata previewMeta;
 
         public Export(ClientGuiScreen screen) {
-            this.screen = screen;
+            super(screen, 340, 220);
         }
 
         public void open() {
-            this.visible = true;
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 220;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
+            visible = true;
+            layout();
+            Font font = Minecraft.getInstance().font;
             ApiStoragePages.Page page = ApiStorage.getInstance().getActivePage();
-            String defaultTitle = (page != null && page.getName() != null && !page.getName().isEmpty())
-                    ? page.getName() : "Factory Blueprint";
+            String defaultTitle = page != null && page.getName() != null && !page.getName().isEmpty() ? page.getName() : "Factory Blueprint";
+            previewMeta = ApiStorageBlueprints.Metadata.fromGraph(screen.getGraph(), defaultTitle, "", author());
 
-            String author = mc.player != null ? mc.player.getScoreboardName() : "Player";
-            ApiModelGraph graph = screen.getGraph();
-            this.previewMeta = ApiStorageBlueprints.Metadata.fromGraph(graph, defaultTitle, "", author);
+            titleInput = new EditBox(font, x + 14, y + 38, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
+            titleInput.setMaxLength(64);
+            titleInput.setValue(defaultTitle);
+            titleInput.setFocused(true);
 
-            this.titleInput = new EditBox(font, x + 14, y + 38, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
-            this.titleInput.setMaxLength(64);
-            this.titleInput.setValue(defaultTitle);
-            this.titleInput.setFocused(true);
-
-            this.descInput = new EditBox(font, x + 14, y + 72, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_desc_label"));
-            this.descInput.setMaxLength(120);
-            this.descInput.setHint(Component.translatable("gui.gtcalcboard.dialog.export_bp_desc_hint"));
-            this.descInput.setFocused(false);
+            descInput = new EditBox(font, x + 14, y + 72, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_desc_label"));
+            descInput.setMaxLength(120);
+            descInput.setHint(Component.translatable("gui.gtcalcboard.dialog.export_bp_desc_hint"));
+            descInput.setFocused(false);
         }
 
         public void close() {
-            this.visible = false;
-            this.titleInput = null;
-            this.descInput = null;
-            this.previewMeta = null;
-        }
-
-        public boolean isVisible() {
-            return visible;
+            visible = false;
+            titleInput = null;
+            descInput = null;
+            previewMeta = null;
         }
 
         @Override
         public void renderModal(ClientDialog.ModalContext context) {
-            render(context.graphics(), context.mouseX(), context.mouseY(), context.partialTicks());
-        }
+            GuiGraphics graphics = context.graphics();
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
+            Font font = Minecraft.getInstance().font;
+            drawFrame(graphics, font, "» " + dlg("export_bp_title"), mouseX, mouseY);
+            button(graphics, font, "≡ " + dlg("btn_open_folder"), x + dialogW - 80, y + 3, 60, 16, mouseX, mouseY, BLUE);
 
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            if (!visible) return;
+            graphics.drawString(font, "§7" + dlg("bp_title_label"), x + 14, y + 28, 0xFFAAAAAA, false);
+            drawInput(titleInput, x + 14, y + 38, graphics, mouseX, mouseY, context.partialTicks());
+            graphics.drawString(font, "§7" + dlg("bp_desc_label"), x + 14, y + 61, 0xFFAAAAAA, false);
+            drawInput(descInput, x + 14, y + 72, graphics, mouseX, mouseY, context.partialTicks());
 
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 220;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 500.0f);
-
-            // Dim background
-            graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
-
-            // Dialog background frame
-            graphics.fill(x, y, x + dialogW, y + dialogH, 0xF0181A24);
-            graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
-
-            // Title bar
-            graphics.fill(x, y, x + dialogW, y + 22, 0xFF222634);
-            String header = "» " + Component.translatable("gui.gtcalcboard.dialog.export_bp_title").getString();
-            graphics.drawString(font, header, x + 10, y + 7, 0xFFFFFFFF, false);
-
-            // Open Folder button in title bar
-            int folderBtnX = x + dialogW - 80;
-            int folderBtnY = y + 3;
-            int folderBtnW = 60;
-            int folderBtnH = 16;
-            boolean folderHover = mouseX >= folderBtnX && mouseX <= folderBtnX + folderBtnW && mouseY >= folderBtnY && mouseY <= folderBtnY + folderBtnH;
-            graphics.fill(folderBtnX, folderBtnY, folderBtnX + folderBtnW, folderBtnY + folderBtnH, folderHover ? 0xFF2B4466 : 0xFF1C2C44);
-            graphics.renderOutline(folderBtnX, folderBtnY, folderBtnW, folderBtnH, 0xFF355580);
-            graphics.drawCenteredString(font, "≡ " + Component.translatable("gui.gtcalcboard.dialog.btn_open_folder").getString(), folderBtnX + folderBtnW / 2, folderBtnY + 4, 0xFF66DDFF);
-
-            // Close button (X)
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            boolean closeHover = mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16;
-            graphics.fill(closeBtnX, closeBtnY, closeBtnX + 14, closeBtnY + 16, closeHover ? 0xFF882222 : 0xFF442222);
-            graphics.drawCenteredString(font, "✕", closeBtnX + 7, closeBtnY + 4, 0xFFFFFFFF);
-
-            // Inputs
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.dialog.bp_title_label").getString(), x + 14, y + 28, 0xFFAAAAAA, false);
-            if (titleInput != null) {
-                titleInput.setX(x + 14);
-                titleInput.setY(y + 38);
-                titleInput.render(graphics, mouseX, mouseY, partialTicks);
-            }
-
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.dialog.bp_desc_label").getString(), x + 14, y + 61, 0xFFAAAAAA, false);
-            if (descInput != null) {
-                descInput.setX(x + 14);
-                descInput.setY(y + 72);
-                descInput.render(graphics, mouseX, mouseY, partialTicks);
-            }
-
-            // Summary Preview Panel
             int panelY = y + 96;
-            int panelH = 74;
-            graphics.fill(x + 14, panelY, x + dialogW - 14, panelY + panelH, 0x6610141D);
-            graphics.renderOutline(x + 14, panelY, dialogW - 28, panelH, 0xFF353E50);
-
+            graphics.fill(x + 14, panelY, x + dialogW - 14, panelY + 74, 0x6610141D);
+            graphics.renderOutline(x + 14, panelY, dialogW - 28, 74, 0xFF353E50);
             if (previewMeta != null) {
-                int nodeCount = previewMeta.getNodeCount();
-                int machineCount = previewMeta.getMachineCount();
-                int connCount = previewMeta.getConnectionCount();
-                String statsStr;
-                if (machineCount > 0 && machineCount != nodeCount) {
-                    statsStr = String.format(java.util.Locale.ROOT, "⚙ %d %s (%d %s), %d %s",
-                            nodeCount, Component.translatable("gui.gtcalcboard.dialog.bp_nodes").getString(),
-                            machineCount, Component.translatable("gui.gtcalcboard.dialog.bp_machines").getString(),
-                            connCount, Component.translatable("gui.gtcalcboard.dialog.bp_wires").getString());
-                } else {
-                    statsStr = String.format(java.util.Locale.ROOT, "⚙ %d %s, %d %s",
-                            nodeCount, Component.translatable("gui.gtcalcboard.dialog.bp_nodes").getString(),
-                            connCount, Component.translatable("gui.gtcalcboard.dialog.bp_wires").getString());
-                }
-                graphics.drawString(font, "§f" + statsStr, x + 20, panelY + 6, 0xFFFFFFFF, false);
+                String stats = statsLine(previewMeta.getNodeCount(), previewMeta.getMachineCount(), previewMeta.getConnectionCount());
+                graphics.drawString(font, "§f" + stats, x + 20, panelY + 6, 0xFFFFFFFF, false);
+                drawPower(graphics, font, x + 20, panelY + 18, previewMeta.getNetEuPerTick(), previewMeta.getNetFePerTick(), previewMeta.getNetSuPerTick());
 
-                // Power summary
-                double eu = previewMeta.getNetEuPerTick();
-                double fe = previewMeta.getNetFePerTick();
-                double su = previewMeta.getNetSuPerTick();
-
-                String powerStr;
-                int powerColor;
-                if (Math.abs(eu) > 0.01) {
-                    if (eu > 0.01) {
-                        powerStr = String.format(java.util.Locale.ROOT, "⚡ -%,.1f EU/t", eu);
-                        powerColor = 0xFFFF8844;
-                    } else {
-                        powerStr = String.format(java.util.Locale.ROOT, "⚡ +%,.1f EU/t", -eu);
-                        powerColor = 0xFF55FF88;
-                    }
-                } else if (Math.abs(fe) > 0.01) {
-                    if (fe > 0.01) {
-                        powerStr = String.format(java.util.Locale.ROOT, "⚡ +%,.1f FE/t", fe);
-                        powerColor = 0xFF55FF88;
-                    } else {
-                        powerStr = String.format(java.util.Locale.ROOT, "⚡ -%,.1f FE/t", -fe);
-                        powerColor = 0xFFFF8844;
-                    }
-                } else if (Math.abs(su) > 0.01) {
-                    if (su > 0.01) {
-                        powerStr = String.format(java.util.Locale.ROOT, "⚙ +%,.1f SU", su);
-                        powerColor = 0xFF66DDFF;
-                    } else {
-                        powerStr = String.format(java.util.Locale.ROOT, "⚙ -%,.1f SU", -su);
-                        powerColor = 0xFFFF6B6B;
-                    }
-                } else {
-                    powerStr = "⚡ 0 EU/t";
-                    powerColor = 0xFFAAAAAA;
-                }
-                graphics.drawString(font, powerStr, x + 20, panelY + 18, powerColor, false);
-
-                // Primary Outputs preview
                 List<ApiModelRecipe.Stack> outputs = previewMeta.getPrimaryOutputs();
-                graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.dialog.bp_outputs").getString() + ":", x + 20, panelY + 32, 0xFFAAAAAA, false);
+                graphics.drawString(font, "§7" + dlg("bp_outputs") + ":", x + 20, panelY + 32, 0xFFAAAAAA, false);
                 if (outputs.isEmpty()) {
                     graphics.drawString(font, "§8(None)", x + 20, panelY + 48, 0xFF888888, false);
                 } else {
-                    int iconX = x + 20;
-                    int iconY = panelY + 46;
-                    for (int i = 0; i < Math.min(6, outputs.size()); i++) {
-                        ApiModelRecipe.Stack stack = outputs.get(i);
-                        graphics.fill(iconX - 1, iconY - 1, iconX + 17, iconY + 17, 0x44222222);
-                        graphics.renderOutline(iconX - 1, iconY - 1, 18, 18, 0xFF445566);
-                        ClientRender.Ingredients.render(graphics, stack, iconX, iconY);
-
-                        // Tooltip on hover
-                        if (mouseX >= iconX && mouseX <= iconX + 16 && mouseY >= iconY && mouseY <= iconY + 16) {
-                            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.literal(stack.getDisplayName() + String.format(" (%,.2f/s)", stack.getAmount())), mouseX, mouseY, screenWidth, screenHeight);
-                        }
-                        iconX += 20;
-                    }
+                    drawIcons(graphics, font, outputs, x + 20, panelY + 46, mouseX, mouseY);
                 }
             }
 
-            // Action Buttons:
-            // 1. Copy to Clipboard
             int btnY = y + dialogH - 28;
-            int copyBtnX = x + 14;
-            int copyBtnW = 120;
-            int copyBtnH = 20;
-            boolean copyHover = mouseX >= copyBtnX && mouseX <= copyBtnX + copyBtnW && mouseY >= btnY && mouseY <= btnY + copyBtnH;
-            graphics.fill(copyBtnX, btnY, copyBtnX + copyBtnW, btnY + copyBtnH, copyHover ? 0xFF2A6840 : 0xFF1E4D2F);
-            graphics.renderOutline(copyBtnX, btnY, copyBtnW, copyBtnH, 0xFF359050);
-            graphics.drawCenteredString(font, "» " + Component.translatable("gui.gtcalcboard.dialog.btn_copy_clipboard").getString(), copyBtnX + copyBtnW / 2, btnY + 6, 0xFFFFFFFF);
-
-            // 2. Save to Disk
-            int saveDiskBtnX = copyBtnX + copyBtnW + 6;
-            int saveDiskBtnW = 115;
-            int saveDiskBtnH = 20;
-            boolean saveDiskHover = mouseX >= saveDiskBtnX && mouseX <= saveDiskBtnX + saveDiskBtnW && mouseY >= btnY && mouseY <= btnY + saveDiskBtnH;
-            graphics.fill(saveDiskBtnX, btnY, saveDiskBtnX + saveDiskBtnW, btnY + saveDiskBtnH, saveDiskHover ? 0xFF2B4466 : 0xFF1C2C44);
-            graphics.renderOutline(saveDiskBtnX, btnY, saveDiskBtnW, saveDiskBtnH, 0xFF355580);
-            graphics.drawCenteredString(font, "✓ " + Component.translatable("gui.gtcalcboard.dialog.btn_save_to_disk").getString(), saveDiskBtnX + saveDiskBtnW / 2, btnY + 6, 0xFF66DDFF);
-
-            // 3. Cancel Button
-            int cancelBtnX = saveDiskBtnX + saveDiskBtnW + 6;
-            int cancelBtnW = dialogW - 28 - copyBtnW - saveDiskBtnW - 12;
-            int cancelBtnH = 20;
-            boolean cancelHover = mouseX >= cancelBtnX && mouseX <= cancelBtnX + cancelBtnW && mouseY >= btnY && mouseY <= btnY + cancelBtnH;
-            graphics.fill(cancelBtnX, btnY, cancelBtnX + cancelBtnW, btnY + cancelBtnH, cancelHover ? 0xFF4A556B : 0xFF2A313E);
-            graphics.renderOutline(cancelBtnX, btnY, cancelBtnW, cancelBtnH, 0xFF454E62);
-            graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.cancel").getString(), cancelBtnX + cancelBtnW / 2, btnY + 6, 0xFFE0E6F0);
-
+            button(graphics, font, "» " + dlg("btn_copy_clipboard"), x + 14, btnY, 120, 20, mouseX, mouseY, GREEN);
+            button(graphics, font, "✓ " + dlg("btn_save_to_disk"), x + 140, btnY, 115, 20, mouseX, mouseY, BLUE);
+            button(graphics, font, Component.translatable("gui.gtcalcboard.cancel").getString(), x + 261, btnY, dialogW - 275, 20, mouseX, mouseY, GREY);
             graphics.pose().popPose();
         }
 
+        @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible) return false;
-
-            Minecraft mc = Minecraft.getInstance();
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 220;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            // Close button (X)
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            if (mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16) {
+            layout();
+            if (onCloseButton(mouseX, mouseY)) {
                 close();
                 return true;
             }
-
-            // Open Folder button
-            int folderBtnX = x + dialogW - 80;
-            int folderBtnY = y + 3;
-            int folderBtnW = 60;
-            int folderBtnH = 16;
-            if (mouseX >= folderBtnX && mouseX <= folderBtnX + folderBtnW && mouseY >= folderBtnY && mouseY <= folderBtnY + folderBtnH) {
-                com.gtceu.calcboard.ApiStorageBlueprints.Disk.openBlueprintsFolder();
+            if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 80, y + 3, 60, 16)) {
+                ApiStorageBlueprints.Disk.openBlueprintsFolder();
                 return true;
             }
-
-            if (titleInput != null) {
-                boolean tClicked = titleInput.mouseClicked(mouseX, mouseY, button);
-                titleInput.setFocused(tClicked);
-                if (tClicked) {
-                    if (descInput != null) descInput.setFocused(false);
-                    return true;
-                }
-            }
-
-            if (descInput != null) {
-                boolean dClicked = descInput.mouseClicked(mouseX, mouseY, button);
-                descInput.setFocused(dClicked);
-                if (dClicked) {
-                    if (titleInput != null) titleInput.setFocused(false);
-                    return true;
-                }
-            }
+            if (clickInput(titleInput, descInput, mouseX, mouseY, button)) return true;
+            if (clickInput(descInput, titleInput, mouseX, mouseY, button)) return true;
 
             int btnY = y + dialogH - 28;
-            int copyBtnX = x + 14;
-            int copyBtnW = 120;
-            int copyBtnH = 20;
-            if (mouseX >= copyBtnX && mouseX <= copyBtnX + copyBtnW && mouseY >= btnY && mouseY <= btnY + copyBtnH) {
+            if (ClientDialog.inside(mouseX, mouseY, x + 14, btnY, 120, 20)) {
                 commitExportClipboard();
-                return true;
-            }
-
-            int saveDiskBtnX = copyBtnX + copyBtnW + 6;
-            int saveDiskBtnW = 115;
-            int saveDiskBtnH = 20;
-            if (mouseX >= saveDiskBtnX && mouseX <= saveDiskBtnX + saveDiskBtnW && mouseY >= btnY && mouseY <= btnY + saveDiskBtnH) {
+            } else if (ClientDialog.inside(mouseX, mouseY, x + 140, btnY, 115, 20)) {
                 commitExportDisk();
-                return true;
-            }
-
-            int cancelBtnX = saveDiskBtnX + saveDiskBtnW + 6;
-            int cancelBtnW = dialogW - 28 - copyBtnW - saveDiskBtnW - 12;
-            int cancelBtnH = 20;
-            if (mouseX >= cancelBtnX && mouseX <= cancelBtnX + cancelBtnW && mouseY >= btnY && mouseY <= btnY + cancelBtnH) {
+            } else if (ClientDialog.inside(mouseX, mouseY, x + 261, btnY, dialogW - 275, 20)) {
                 close();
-                return true;
             }
-
-            return true; // Block clicks outside
+            return true;
         }
 
+        @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
-
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            } else if (isEnter(keyCode)) {
                 commitExportClipboard();
-                return true;
+            } else {
+                EditBox box = focused(titleInput, descInput);
+                if (box != null) box.keyPressed(keyCode, scanCode, modifiers);
             }
-            if (titleInput != null && titleInput.isFocused()) {
-                titleInput.keyPressed(keyCode, scanCode, modifiers);
-                return true;
-            }
-            if (descInput != null && descInput.isFocused()) {
-                descInput.keyPressed(keyCode, scanCode, modifiers);
-                return true;
-            }
-
             return true;
         }
 
+        @Override
         public boolean charTyped(char codePoint, int modifiers) {
-            if (!visible) return false;
+            EditBox box = focused(titleInput, descInput);
+            return box == null || box.charTyped(codePoint, modifiers);
+        }
 
-            if (titleInput != null && titleInput.isFocused()) {
-                return titleInput.charTyped(codePoint, modifiers);
-            }
-            if (descInput != null && descInput.isFocused()) {
-                return descInput.charTyped(codePoint, modifiers);
-            }
-
-            return true;
+        private String title() {
+            String title = trimmed(titleInput);
+            return title.isEmpty() ? "Factory Blueprint" : title;
         }
 
         private void commitExportClipboard() {
-            Minecraft mc = Minecraft.getInstance();
-            String title = titleInput != null ? titleInput.getValue().trim() : "";
-            if (title.isEmpty()) title = "Factory Blueprint";
-            String desc = descInput != null ? descInput.getValue().trim() : "";
-            String author = mc.player != null ? mc.player.getScoreboardName() : "Player";
-
-            String code = ApiStorageBlueprints.Codec.exportToString(screen.getGraph(), title, desc, author, screen.getPanX(), screen.getPanY(), screen.getZoom());
-            mc.keyboardHandler.setClipboard(code);
-
-            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.copy_success")));
-            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F));
+            copiedToClipboard(ApiStorageBlueprints.Codec.exportToString(screen.getGraph(), title(), trimmed(descInput), author(), screen.getPanX(), screen.getPanY(), screen.getZoom()));
             close();
         }
 
         private void commitExportDisk() {
-            Minecraft mc = Minecraft.getInstance();
-            String title = titleInput != null ? titleInput.getValue().trim() : "";
-            if (title.isEmpty()) title = "Factory Blueprint";
-            String desc = descInput != null ? descInput.getValue().trim() : "";
-            String author = mc.player != null ? mc.player.getScoreboardName() : "Player";
-
-            ApiStorageBlueprints.Metadata meta = ApiStorageBlueprints.Metadata.fromGraph(screen.getGraph(), title, desc, author);
+            String title = title();
+            ApiStorageBlueprints.Metadata meta = ApiStorageBlueprints.Metadata.fromGraph(screen.getGraph(), title, trimmed(descInput), author());
             ApiStorageBlueprints.Bundle pkg = new ApiStorageBlueprints.Bundle(meta, screen.getGraph(), screen.getPanX(), screen.getPanY(), screen.getZoom());
-            File savedFile = com.gtceu.calcboard.ApiStorageBlueprints.Disk.saveBlueprint(title, pkg);
-
+            File savedFile = ApiStorageBlueprints.Disk.saveBlueprint(title, pkg);
             if (savedFile != null) {
                 ClientGuiWidgets.Notice.show(Component.literal("§a✓ ").append(Component.translatable("message.gtcalcboard.disk_save_success", savedFile.getName())));
-                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
                 close();
             } else {
                 ClientGuiWidgets.Notice.show(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.disk_save_fail")));
             }
-        }
-
-        private int getScreenWidth() {
-            return screen != null && screen.width > 0 ? screen.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        }
-
-        private int getScreenHeight() {
-            return screen != null && screen.height > 0 ? screen.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
         }
     }
 
     /**
      * Modal preview dialog for inspecting blueprint metadata and choosing how to import it (New Page vs Overwrite).
      */
-    public static class Import implements ClientDialog.Modal {
+    public static class Import extends Base {
 
-        private final ClientGuiScreen screen;
-        private boolean visible = false;
         private ApiStorageBlueprints.Bundle currentPackage;
 
         public Import(ClientGuiScreen screen) {
-            this.screen = screen;
+            super(screen, 330, 225);
         }
 
         public void open(ApiStorageBlueprints.Bundle pkg) {
             if (pkg == null) return;
-            this.currentPackage = pkg;
-            this.visible = true;
+            currentPackage = pkg;
+            visible = true;
         }
 
         public void close() {
-            this.visible = false;
-            this.currentPackage = null;
-        }
-
-        public boolean isVisible() {
-            return visible;
+            visible = false;
+            currentPackage = null;
         }
 
         @Override
         public void renderModal(ClientDialog.ModalContext context) {
-            render(context.graphics(), context.mouseX(), context.mouseY(), context.partialTicks());
-        }
-
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            if (!visible || currentPackage == null) return;
-
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 330;
-            int dialogH = 225;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 500.0f);
-
-            // Dim background
-            graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
-
-            // Frame
-            graphics.fill(x, y, x + dialogW, y + dialogH, 0xF0181A24);
-            graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
-
-            // Title bar
-            graphics.fill(x, y, x + dialogW, y + 22, 0xFF222634);
-            String header = "« " + Component.translatable("gui.gtcalcboard.dialog.import_bp_title").getString();
-            graphics.drawString(font, header, x + 10, y + 7, 0xFFFFFFFF, false);
-
-            // Browse Disk Files button in title bar
-            int diskBtnX = x + dialogW - 90;
-            int diskBtnY = y + 3;
-            int diskBtnW = 70;
-            int diskBtnH = 16;
-            boolean diskHover = mouseX >= diskBtnX && mouseX <= diskBtnX + diskBtnW && mouseY >= diskBtnY && mouseY <= diskBtnY + diskBtnH;
-            graphics.fill(diskBtnX, diskBtnY, diskBtnX + diskBtnW, diskBtnY + diskBtnH, diskHover ? 0xFF2B4466 : 0xFF1C2C44);
-            graphics.renderOutline(diskBtnX, diskBtnY, diskBtnW, diskBtnH, 0xFF355580);
-            graphics.drawCenteredString(font, "≡ " + Component.translatable("gui.gtcalcboard.dialog.btn_disk_files").getString(), diskBtnX + diskBtnW / 2, diskBtnY + 4, 0xFF66DDFF);
-
-            // Close button (X)
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            boolean closeHover = mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16;
-            graphics.fill(closeBtnX, closeBtnY, closeBtnX + 14, closeBtnY + 16, closeHover ? 0xFF882222 : 0xFF442222);
-            graphics.drawCenteredString(font, "✕", closeBtnX + 7, closeBtnY + 4, 0xFFFFFFFF);
+            if (currentPackage == null) return;
+            GuiGraphics graphics = context.graphics();
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
+            Font font = Minecraft.getInstance().font;
+            drawFrame(graphics, font, "« " + dlg("import_bp_title"), mouseX, mouseY);
+            button(graphics, font, "≡ " + dlg("btn_disk_files"), x + dialogW - 90, y + 3, 70, 16, mouseX, mouseY, BLUE);
 
             ApiStorageBlueprints.Metadata meta = currentPackage.getMetadata();
-
-            // Blueprint Title & Author
-            String bpTitle = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty()
-                    ? meta.getTitle() : "Factory Blueprint";
+            String bpTitle = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : "Factory Blueprint";
             graphics.drawString(font, "§e★ §l" + bpTitle, x + 14, y + 28, 0xFFFFFFFF, false);
-
             String author = meta != null ? meta.getAuthor() : "";
             if (author != null && !author.isEmpty()) {
                 String authorStr = "§7by §f" + author;
                 graphics.drawString(font, authorStr, x + dialogW - 14 - font.width(authorStr), y + 28, 0xFFAAAAAA, false);
             }
-
-            // Description
             String desc = meta != null ? meta.getDescription() : "";
             if (desc != null && !desc.isEmpty()) {
                 graphics.drawString(font, "§8\"" + desc + "\"", x + 14, y + 40, 0xFF99AABB, false);
             }
 
-            // Specifications Card
             int cardY = y + 54;
-            int cardH = 92;
-            graphics.fill(x + 14, cardY, x + dialogW - 14, cardY + cardH, 0x6610141D);
-            graphics.renderOutline(x + 14, cardY, dialogW - 28, cardH, 0xFF353E50);
+            graphics.fill(x + 14, cardY, x + dialogW - 14, cardY + 92, 0x6610141D);
+            graphics.renderOutline(x + 14, cardY, dialogW - 28, 92, 0xFF353E50);
 
-            int nodeCount = meta != null ? meta.getNodeCount() : currentPackage.getGraph().getNodes().size();
-            int machineCount = meta != null ? meta.getMachineCount() : (meta != null ? meta.getNodeCount() : currentPackage.getGraph().getNodes().size());
-            int connCount = meta != null ? meta.getConnectionCount() : currentPackage.getGraph().getConnections().size();
-            String statsStr;
-            if (machineCount > 0 && machineCount != nodeCount) {
-                statsStr = String.format(java.util.Locale.ROOT, "⚙ %d %s (%d %s), %d %s",
-                        nodeCount, Component.translatable("gui.gtcalcboard.dialog.bp_nodes").getString(),
-                        machineCount, Component.translatable("gui.gtcalcboard.dialog.bp_machines").getString(),
-                        connCount, Component.translatable("gui.gtcalcboard.dialog.bp_wires").getString());
-            } else {
-                statsStr = String.format(java.util.Locale.ROOT, "⚙ %d %s, %d %s",
-                        nodeCount, Component.translatable("gui.gtcalcboard.dialog.bp_nodes").getString(),
-                        connCount, Component.translatable("gui.gtcalcboard.dialog.bp_wires").getString());
-            }
-            graphics.drawString(font, "§f" + statsStr, x + 20, cardY + 6, 0xFFFFFFFF, false);
+            ApiModelGraph graph = currentPackage.getGraph();
+            int nodeCount = meta != null ? meta.getNodeCount() : graph.getNodes().size();
+            int machineCount = meta != null ? meta.getMachineCount() : graph.getNodes().size();
+            int connCount = meta != null ? meta.getConnectionCount() : graph.getConnections().size();
+            graphics.drawString(font, "§f" + statsLine(nodeCount, machineCount, connCount), x + 20, cardY + 6, 0xFFFFFFFF, false);
+            drawPower(graphics, font, x + 20, cardY + 18,
+                    meta != null ? meta.getNetEuPerTick() : 0.0, meta != null ? meta.getNetFePerTick() : 0.0, meta != null ? meta.getNetSuPerTick() : 0.0);
 
-            // Power summary
-            double eu = meta != null ? meta.getNetEuPerTick() : 0.0;
-            double fe = meta != null ? meta.getNetFePerTick() : 0.0;
-            double su = meta != null ? meta.getNetSuPerTick() : 0.0;
+            graphics.drawString(font, "§7" + dlg("bp_inputs") + ":", x + 20, cardY + 36, 0xFFAAAAAA, false);
+            drawIcons(graphics, font, meta != null ? meta.getPrimaryInputs() : List.of(), x + 72, cardY + 32, mouseX, mouseY);
+            graphics.drawString(font, "§7" + dlg("bp_outputs") + ":", x + 20, cardY + 60, 0xFFAAAAAA, false);
+            drawIcons(graphics, font, meta != null ? meta.getPrimaryOutputs() : List.of(), x + 72, cardY + 56, mouseX, mouseY);
 
-            String powerStr;
-            int powerColor;
-            if (Math.abs(eu) > 0.01) {
-                if (eu > 0.01) {
-                    powerStr = String.format(java.util.Locale.ROOT, "⚡ -%,.1f EU/t", eu);
-                    powerColor = 0xFFFF8844;
-                } else {
-                    powerStr = String.format(java.util.Locale.ROOT, "⚡ +%,.1f EU/t", -eu);
-                    powerColor = 0xFF55FF88;
-                }
-            } else if (Math.abs(fe) > 0.01) {
-                if (fe > 0.01) {
-                    powerStr = String.format(java.util.Locale.ROOT, "⚡ +%,.1f FE/t", fe);
-                    powerColor = 0xFF55FF88;
-                } else {
-                    powerStr = String.format(java.util.Locale.ROOT, "⚡ -%,.1f FE/t", -fe);
-                    powerColor = 0xFFFF8844;
-                }
-            } else if (Math.abs(su) > 0.01) {
-                if (su > 0.01) {
-                    powerStr = String.format(java.util.Locale.ROOT, "⚙ +%,.1f SU", su);
-                    powerColor = 0xFF66DDFF;
-                } else {
-                    powerStr = String.format(java.util.Locale.ROOT, "⚙ -%,.1f SU", -su);
-                    powerColor = 0xFFFF6B6B;
-                }
-            } else {
-                powerStr = "⚡ 0 EU/t";
-                powerColor = 0xFFAAAAAA;
-            }
-            graphics.drawString(font, powerStr, x + 20, cardY + 18, powerColor, false);
-
-            // Inputs row
-            int inY = cardY + 32;
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.dialog.bp_inputs").getString() + ":", x + 20, inY + 4, 0xFFAAAAAA, false);
-            List<ApiModelRecipe.Stack> inputs = meta != null ? meta.getPrimaryInputs() : List.of();
-            int iconInX = x + 72;
-            for (int i = 0; i < Math.min(6, inputs.size()); i++) {
-                ApiModelRecipe.Stack stack = inputs.get(i);
-                graphics.fill(iconInX - 1, inY - 1, iconInX + 17, inY + 17, 0x44222222);
-                graphics.renderOutline(iconInX - 1, inY - 1, 18, 18, 0xFF445566);
-                ClientRender.Ingredients.render(graphics, stack, iconInX, inY);
-                if (mouseX >= iconInX && mouseX <= iconInX + 16 && mouseY >= inY && mouseY <= inY + 16) {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.literal(stack.getDisplayName() + String.format(" (%,.2f/s)", stack.getAmount())), mouseX, mouseY, screenWidth, screenHeight);
-                }
-                iconInX += 20;
-            }
-
-            // Outputs row
-            int outY = cardY + 56;
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.dialog.bp_outputs").getString() + ":", x + 20, outY + 4, 0xFFAAAAAA, false);
-            List<ApiModelRecipe.Stack> outputs = meta != null ? meta.getPrimaryOutputs() : List.of();
-            int iconOutX = x + 72;
-            for (int i = 0; i < Math.min(6, outputs.size()); i++) {
-                ApiModelRecipe.Stack stack = outputs.get(i);
-                graphics.fill(iconOutX - 1, outY - 1, iconOutX + 17, outY + 17, 0x44222222);
-                graphics.renderOutline(iconOutX - 1, outY - 1, 18, 18, 0xFF445566);
-                ClientRender.Ingredients.render(graphics, stack, iconOutX, outY);
-                if (mouseX >= iconOutX && mouseX <= iconOutX + 16 && mouseY >= outY && mouseY <= outY + 16) {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.literal(stack.getDisplayName() + String.format(" (%,.2f/s)", stack.getAmount())), mouseX, mouseY, screenWidth, screenHeight);
-                }
-                iconOutX += 20;
-            }
-
-            // Action Buttons:
-            // Option 1: Open as New Page
-            int btn1X = x + 14;
-            int btn1Y = y + 154;
+            int btnY = y + 154;
             int btnW = (dialogW - 36) / 2;
-            int btnH = 22;
-            boolean h1 = mouseX >= btn1X && mouseX <= btn1X + btnW && mouseY >= btn1Y && mouseY <= btn1Y + btnH;
-            graphics.fill(btn1X, btn1Y, btn1X + btnW, btn1Y + btnH, h1 ? 0xFF2A6840 : 0xFF1E4D2F);
-            graphics.renderOutline(btn1X, btn1Y, btnW, btnH, 0xFF359050);
-            graphics.drawCenteredString(font, "+ " + Component.translatable("gui.gtcalcboard.dialog.btn_import_new_page").getString(), btn1X + btnW / 2, btn1Y + 7, 0xFFFFFFFF);
-
-            // Option 2: Overwrite Current Page
-            int btn2X = btn1X + btnW + 8;
-            boolean h2 = mouseX >= btn2X && mouseX <= btn2X + btnW && mouseY >= btn1Y && mouseY <= btn1Y + btnH;
-            graphics.fill(btn2X, btn1Y, btn2X + btnW, btn1Y + btnH, h2 ? 0xFF3D4558 : 0xFF282D3B);
-            graphics.renderOutline(btn2X, btn1Y, btnW, btnH, 0xFF4F5B73);
-            graphics.drawCenteredString(font, "▪ " + Component.translatable("gui.gtcalcboard.dialog.btn_import_overwrite").getString(), btn2X + btnW / 2, btn1Y + 7, 0xFFE0E6F0);
-
-            // Cancel button
-            int cancelY = btn1Y + 26;
-            int cancelW = dialogW - 28;
-            int cancelH = 16;
-            boolean hc = mouseX >= btn1X && mouseX <= btn1X + cancelW && mouseY >= cancelY && mouseY <= cancelY + cancelH;
-            graphics.fill(btn1X, cancelY, btn1X + cancelW, cancelY + cancelH, hc ? 0xFF352020 : 0xFF201616);
-            graphics.renderOutline(btn1X, cancelY, cancelW, cancelH, 0xFF552A2A);
-            graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.cancel").getString(), btn1X + cancelW / 2, cancelY + 4, 0xFFAAAAAA);
-
+            button(graphics, font, "+ " + dlg("btn_import_new_page"), x + 14, btnY, btnW, 22, mouseX, mouseY, GREEN);
+            button(graphics, font, "▪ " + dlg("btn_import_overwrite"), x + 22 + btnW, btnY, btnW, 22, mouseX, mouseY, SLATE);
+            button(graphics, font, Component.translatable("gui.gtcalcboard.cancel").getString(), x + 14, btnY + 26, dialogW - 28, 16, mouseX, mouseY, MUTED_RED);
             graphics.pose().popPose();
         }
 
+        @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible || currentPackage == null) return false;
-
-            Minecraft mc = Minecraft.getInstance();
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 330;
-            int dialogH = 225;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            // Close button (X)
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            if (mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16) {
+            if (currentPackage == null) return false;
+            layout();
+            if (onCloseButton(mouseX, mouseY)) {
                 close();
-                return true;
-            }
-
-            // Browse Disk Files button
-            int diskBtnX = x + dialogW - 90;
-            int diskBtnY = y + 3;
-            int diskBtnW = 70;
-            int diskBtnH = 16;
-            if (mouseX >= diskBtnX && mouseX <= diskBtnX + diskBtnW && mouseY >= diskBtnY && mouseY <= diskBtnY + diskBtnH) {
-                close();
-                if (screen.getDiskBlueprintsDialog() != null) {
-                    screen.getDiskBlueprintsDialog().open();
+            } else if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 90, y + 3, 70, 16)) {
+                openDiskDialog();
+            } else {
+                int btnY = y + 154;
+                int btnW = (dialogW - 36) / 2;
+                if (ClientDialog.inside(mouseX, mouseY, x + 14, btnY, btnW, 22)) {
+                    applyImport(true);
+                } else if (ClientDialog.inside(mouseX, mouseY, x + 22 + btnW, btnY, btnW, 22)) {
+                    applyImport(false);
+                } else if (ClientDialog.inside(mouseX, mouseY, x + 14, btnY + 26, dialogW - 28, 16)) {
+                    close();
                 }
-                return true;
             }
-
-            int btn1X = x + 14;
-            int btn1Y = y + 154;
-            int btnW = (dialogW - 36) / 2;
-            int btnH = 22;
-
-            // Option 1: Open as New Page
-            if (mouseX >= btn1X && mouseX <= btn1X + btnW && mouseY >= btn1Y && mouseY <= btn1Y + btnH) {
-                applyImport(true);
-                return true;
-            }
-
-            // Option 2: Overwrite Current Page
-            int btn2X = btn1X + btnW + 8;
-            if (mouseX >= btn2X && mouseX <= btn2X + btnW && mouseY >= btn1Y && mouseY <= btn1Y + btnH) {
-                applyImport(false);
-                return true;
-            }
-
-            // Cancel
-            int cancelY = btn1Y + 26;
-            int cancelW = dialogW - 28;
-            int cancelH = 16;
-            if (mouseX >= btn1X && mouseX <= btn1X + cancelW && mouseY >= cancelY && mouseY <= cancelY + cancelH) {
-                close();
-                return true;
-            }
-
-            return true; // Block outside clicks
+            return true;
         }
 
+        @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
-
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            } else if (isEnter(keyCode)) {
                 applyImport(true);
-                return true;
             }
             return true;
         }
@@ -1143,30 +720,25 @@ public final class ClientDialogBlueprints {
                 close();
                 return;
             }
-
-            Minecraft mc = Minecraft.getInstance();
-            ApiStorage bm = ApiStorage.getInstance();
             ApiStorageBlueprints.Metadata meta = currentPackage.getMetadata();
-            String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty()
-                    ? meta.getTitle() : "Imported Factory";
+            String title = meta != null && meta.getTitle() != null && !meta.getTitle().isEmpty() ? meta.getTitle() : "Imported Factory";
 
             if (asNewPage) {
+                ApiStorage storage = ApiStorage.getInstance();
                 ApiStoragePages.Page newPage = new ApiStoragePages.Page(title);
                 newPage.getGraph().copyFrom(currentPackage.getGraph());
                 newPage.setPanX(currentPackage.getPanX());
                 newPage.setPanY(currentPackage.getPanY());
                 newPage.setZoom(currentPackage.getZoom());
-
-                bm.addPage(newPage);
-                bm.setActivePageIndex(bm.getPages().size() - 1);
-                screen.setPanX(currentPackage.getPanX());
-                screen.setPanY(currentPackage.getPanY());
-                screen.setZoom(currentPackage.getZoom());
+                storage.addPage(newPage);
+                storage.setActivePageIndex(storage.getPages().size() - 1);
             } else {
                 screen.getGraph().copyFrom(currentPackage.getGraph());
-                screen.setPanX(currentPackage.getPanX());
-                screen.setPanY(currentPackage.getPanY());
-                screen.setZoom(currentPackage.getZoom());
+            }
+            screen.setPanX(currentPackage.getPanX());
+            screen.setPanY(currentPackage.getPanY());
+            screen.setZoom(currentPackage.getZoom());
+            if (!asNewPage) {
                 ClientGuiScreen.lastPanX = screen.getPanX();
                 ClientGuiScreen.lastPanY = screen.getPanY();
                 ClientGuiScreen.lastZoom = screen.getZoom();
@@ -1174,24 +746,14 @@ public final class ClientDialogBlueprints {
 
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-
-            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.import_success", String.valueOf(currentPackage.getGraph().getNodes().size()))));
-            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.1F));
+            String nodeCount = String.valueOf(currentPackage.getGraph().getNodes().size());
+            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.import_success", nodeCount)));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.1F));
             close();
-        }
-
-        private int getScreenWidth() {
-            return screen != null && screen.width > 0 ? screen.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        }
-
-        private int getScreenHeight() {
-            return screen != null && screen.height > 0 ? screen.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
         }
     }
 
-    public static class ExportFolder implements ClientDialog.Modal {
-        private final ClientGuiScreen screen;
-        private boolean visible = false;
+    public static class ExportFolder extends Base {
         private String folderPath = "";
         private EditBox titleInput;
         private EditBox descInput;
@@ -1200,206 +762,95 @@ public final class ClientDialogBlueprints {
         private double maxScrollY = 0;
 
         public ExportFolder(ClientGuiScreen screen) {
-            this.screen = screen;
+            super(screen, 340, 250);
         }
 
         public void open(String folderPath) {
             this.folderPath = folderPath != null ? folderPath.trim() : "";
-            this.visible = true;
-            this.scrollY = 0;
+            visible = true;
+            scrollY = 0;
+            layout();
+            Font font = Minecraft.getInstance().font;
+            currentPackage = ApiStorageBlueprints.FolderCodec.createFolderPackage(this.folderPath, this.folderPath, "", author());
 
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 250;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
+            titleInput = new EditBox(font, x + 14, y + 30, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
+            titleInput.setMaxLength(64);
+            titleInput.setValue(currentPackage.getRootFolderName());
+            titleInput.setFocused(true);
 
-            String author = mc.player != null ? mc.player.getScoreboardName() : "Player";
-            this.currentPackage = ApiStorageBlueprints.FolderCodec.createFolderPackage(this.folderPath, this.folderPath, "", author);
-
-            this.titleInput = new EditBox(font, x + 14, y + 30, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_title_label"));
-            this.titleInput.setMaxLength(64);
-            this.titleInput.setValue(this.currentPackage.getRootFolderName());
-            this.titleInput.setFocused(true);
-
-            this.descInput = new EditBox(font, x + 14, y + 52, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_desc_label"));
-            this.descInput.setMaxLength(120);
-            this.descInput.setHint(Component.translatable("gui.gtcalcboard.dialog.export_bp_desc_hint"));
-            this.descInput.setFocused(false);
+            descInput = new EditBox(font, x + 14, y + 52, dialogW - 28, 16, Component.translatable("gui.gtcalcboard.dialog.bp_desc_label"));
+            descInput.setMaxLength(120);
+            descInput.setHint(Component.translatable("gui.gtcalcboard.dialog.export_bp_desc_hint"));
+            descInput.setFocused(false);
         }
 
         public void close() {
-            this.visible = false;
-            this.titleInput = null;
-            this.descInput = null;
-            this.currentPackage = null;
-        }
-
-        public boolean isVisible() {
-            return visible;
+            visible = false;
+            titleInput = null;
+            descInput = null;
+            currentPackage = null;
         }
 
         @Override
         public void renderModal(ClientDialog.ModalContext context) {
-            render(context.graphics(), context.mouseX(), context.mouseY(), context.partialTicks());
-        }
+            if (currentPackage == null) return;
+            GuiGraphics graphics = context.graphics();
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
+            Font font = Minecraft.getInstance().font;
+            drawFrame(graphics, font, "» " + dlg("export_folder_title"), mouseX, mouseY);
 
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            if (!visible || currentPackage == null) return;
+            // The inputs stay where open() placed them.
+            if (titleInput != null) titleInput.render(graphics, mouseX, mouseY, context.partialTicks());
+            if (descInput != null) descInput.render(graphics, mouseX, mouseY, context.partialTicks());
 
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 250;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 500.0f);
-
-            graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
-            graphics.fill(x, y, x + dialogW, y + dialogH, 0xF0181A24);
-            graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
-
-            // Header
-            graphics.fill(x, y, x + dialogW, y + 22, 0xFF222634);
-            String header = "» " + Component.translatable("gui.gtcalcboard.dialog.export_folder_title").getString();
-            graphics.drawString(font, header, x + 10, y + 7, 0xFFFFFFFF, false);
-
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            boolean closeHover = mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16;
-            graphics.fill(closeBtnX, closeBtnY, closeBtnX + 14, closeBtnY + 16, closeHover ? 0xFF882222 : 0xFF442222);
-            graphics.drawCenteredString(font, "✕", closeBtnX + 7, closeBtnY + 4, 0xFFFFFFFF);
-
-            // Inputs
-            if (titleInput != null) titleInput.render(graphics, mouseX, mouseY, partialTicks);
-            if (descInput != null) descInput.render(graphics, mouseX, mouseY, partialTicks);
-
-            // Included Pages and Subfolders List View
-            int listX = x + 14;
-            int listY = y + 74;
-            int listW = dialogW - 28;
             int listH = 138;
+            int totalH = drawPageList(graphics, font, currentPackage.getPages(), x + 14, y + 74, dialogW - 28, listH, scrollY, true, mouseX, mouseY);
+            maxScrollY = Math.max(0, totalH - listH);
 
-            graphics.fill(listX, listY, listX + listW, listY + listH, 0xFF10131B);
-            graphics.renderOutline(listX, listY, listW, listH, 0xFF2B3347);
-            ClientGui.Scissor.enableScissor(graphics, listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
-
-            int curY = listY + 3 - (int) scrollY;
-            List<ApiStorageBlueprints.FolderBundle.FolderPageEntry> pages = currentPackage.getPages();
-            for (ApiStorageBlueprints.FolderBundle.FolderPageEntry entry : pages) {
-                boolean itemHover = mouseX >= listX + 2 && mouseX <= listX + listW - 2 && mouseY >= curY && mouseY <= curY + 18;
-                if (itemHover) {
-                    graphics.fill(listX + 2, curY, listX + listW - 2, curY + 18, 0xFF1C2433);
-                }
-
-                ItemStack icon = entry.icon();
-                if (icon != null && !icon.isEmpty()) {
-                    graphics.renderItem(icon, listX + 4, curY + 1);
-                } else {
-                    graphics.drawString(font, "§7▪", listX + 4, curY + 4, 0xFFFFFFFF, false);
-                }
-
-                String pathSuffix = entry.relativeFolderPath().isEmpty() ? "" : " §8(≡ " + entry.relativeFolderPath() + ")";
-                graphics.drawString(font, "§f" + entry.name() + pathSuffix, listX + 24, curY + 5, 0xFFFFFFFF, false);
-
-                int n = entry.graph() != null ? entry.graph().getNodes().size() : 0;
-                int w = entry.graph() != null ? entry.graph().getConnections().size() : 0;
-                String statStr = "§e⚡" + n + " §b〰" + w;
-                int statW = font.width(statStr);
-                graphics.drawString(font, statStr, listX + listW - statW - 6, curY + 5, 0xFFFFFFFF, false);
-
-                curY += 20;
-            }
-
-            int totalH = (curY + (int) scrollY) - listY;
-            this.maxScrollY = Math.max(0, totalH - listH);
-            ClientGui.Scissor.disableScissor(graphics);
-
-            // Buttons
             int btnY = y + dialogH - 28;
-            int btnW = 145;
-            int btnH = 20;
-
-            int clipBtnX = x + 14;
-            boolean clipHover = mouseX >= clipBtnX && mouseX <= clipBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(clipBtnX, btnY, clipBtnX + btnW, btnY + btnH, clipHover ? 0xFF2B5270 : 0xFF1A3347);
-            graphics.renderOutline(clipBtnX, btnY, btnW, btnH, clipHover ? 0xFF4A90E2 : 0xFF2A5A8C);
-            graphics.drawCenteredString(font, "» " + Component.translatable("gui.gtcalcboard.dialog.btn_copy_clipboard").getString(), clipBtnX + btnW / 2, btnY + 6, 0xFFFFFFFF);
-
-            int saveBtnX = x + dialogW - 14 - btnW;
-            boolean saveHover = mouseX >= saveBtnX && mouseX <= saveBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(saveBtnX, btnY, saveBtnX + btnW, btnY + btnH, saveHover ? 0xFF2D6A4F : 0xFF1B4332);
-            graphics.renderOutline(saveBtnX, btnY, btnW, btnH, saveHover ? 0xFF52B788 : 0xFF2D6A4F);
-            graphics.drawCenteredString(font, "✓ " + Component.translatable("gui.gtcalcboard.dialog.btn_save_to_disk").getString(), saveBtnX + btnW / 2, btnY + 6, 0xFFFFFFFF);
-
+            button(graphics, font, "» " + dlg("btn_copy_clipboard"), x + 14, btnY, 145, 20, mouseX, mouseY, SKY);
+            button(graphics, font, "✓ " + dlg("btn_save_to_disk"), x + dialogW - 159, btnY, 145, 20, mouseX, mouseY, EMERALD);
             graphics.pose().popPose();
         }
 
+        @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible || currentPackage == null) return false;
-
-            Minecraft mc = Minecraft.getInstance();
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 250;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            if (mouseX < x || mouseX > x + dialogW || mouseY < y || mouseY > y + dialogH) {
+            if (currentPackage == null) return false;
+            layout();
+            if (outside(mouseX, mouseY)) {
                 close();
                 return true;
             }
-
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            if (mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16) {
+            if (onCloseButton(mouseX, mouseY)) {
                 close();
-                playClickSound();
+                ClientDialog.clickSound(1.0F);
                 return true;
             }
-
             if (titleInput != null && titleInput.mouseClicked(mouseX, mouseY, button)) return true;
             if (descInput != null && descInput.mouseClicked(mouseX, mouseY, button)) return true;
 
             int btnY = y + dialogH - 28;
-            int btnW = 145;
-            int btnH = 20;
-            int clipBtnX = x + 14;
-            int saveBtnX = x + dialogW - 14 - btnW;
-
-            if (button == 0 && mouseX >= clipBtnX && mouseX <= clipBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+            if (button == 0 && ClientDialog.inside(mouseX, mouseY, x + 14, btnY, 145, 20)) {
                 exportToClipboard();
-                return true;
-            }
-
-            if (button == 0 && mouseX >= saveBtnX && mouseX <= saveBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+            } else if (button == 0 && ClientDialog.inside(mouseX, mouseY, x + dialogW - 159, btnY, 145, 20)) {
                 exportToFile();
-                return true;
             }
-
             return true;
         }
 
+        @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!visible || currentPackage == null) return false;
+            if (currentPackage == null) return false;
             scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 15.0));
             return true;
         }
 
         private void exportToClipboard() {
             syncPackageMeta();
-            String code = ApiStorageBlueprints.FolderCodec.exportToString(currentPackage);
-            Minecraft.getInstance().keyboardHandler.setClipboard(code);
+            Minecraft.getInstance().keyboardHandler.setClipboard(ApiStorageBlueprints.FolderCodec.exportToString(currentPackage));
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_export_success"));
-            playClickSound();
+            ClientDialog.clickSound(1.0F);
             close();
         }
 
@@ -1409,78 +860,52 @@ public final class ClientDialogBlueprints {
             if (saved != null) {
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_save_disk_success", saved.getName()));
             }
-            playClickSound();
+            ClientDialog.clickSound(1.0F);
             close();
         }
 
         private void syncPackageMeta() {
-            if (titleInput != null && !titleInput.getValue().trim().isEmpty()) {
-                currentPackage.setRootFolderName(titleInput.getValue().trim());
+            if (!trimmed(titleInput).isEmpty()) {
+                currentPackage.setRootFolderName(trimmed(titleInput));
             }
             if (descInput != null) {
-                currentPackage.setDescription(descInput.getValue().trim());
+                currentPackage.setDescription(trimmed(descInput));
             }
         }
 
+        @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (isEnter(keyCode)) {
                 exportToClipboard();
                 return true;
             }
-            if (titleInput != null && titleInput.isFocused()) {
-                return titleInput.keyPressed(keyCode, scanCode, modifiers);
-            }
-            if (descInput != null && descInput.isFocused()) {
-                return descInput.keyPressed(keyCode, scanCode, modifiers);
-            }
-            return true;
+            EditBox box = focused(titleInput, descInput);
+            return box == null || box.keyPressed(keyCode, scanCode, modifiers);
         }
 
+        @Override
         public boolean charTyped(char codePoint, int modifiers) {
-            if (!visible) return false;
-            if (titleInput != null && titleInput.isFocused()) {
-                return titleInput.charTyped(codePoint, modifiers);
-            }
-            if (descInput != null && descInput.isFocused()) {
-                return descInput.charTyped(codePoint, modifiers);
-            }
-            return false;
-        }
-
-        private void playClickSound() {
-            Minecraft.getInstance().getSoundManager().play(
-                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)
-            );
-        }
-
-        private int getScreenWidth() {
-            return screen != null && screen.width > 0 ? screen.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        }
-
-        private int getScreenHeight() {
-            return screen != null && screen.height > 0 ? screen.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
+            EditBox box = focused(titleInput, descInput);
+            return box != null && box.charTyped(codePoint, modifiers);
         }
     }
 
-    public static class ImportFolder implements ClientDialog.Modal {
-        private final ClientGuiScreen screen;
-        private boolean visible = false;
+    public static class ImportFolder extends Base {
         private ApiStorageBlueprints.FolderBundle currentPackage;
         private double scrollY = 0;
         private double maxScrollY = 0;
 
         public ImportFolder(ClientGuiScreen screen) {
-            this.screen = screen;
+            super(screen, 340, 230);
         }
 
+        /** Opens with the folder blueprint on the clipboard, if there is one. */
         public void open() {
-            Minecraft mc = Minecraft.getInstance();
-            String clipboard = mc.keyboardHandler.getClipboard();
+            String clipboard = Minecraft.getInstance().keyboardHandler.getClipboard();
             ApiStorageBlueprints.FolderBundle pkg = null;
             if (clipboard != null && !clipboard.trim().isEmpty()) {
                 pkg = ApiStorageBlueprints.FolderCodec.importPackageFromString(clipboard.trim());
@@ -1489,218 +914,73 @@ public final class ClientDialogBlueprints {
         }
 
         public void open(ApiStorageBlueprints.FolderBundle pkg) {
-            this.currentPackage = pkg;
-            this.visible = true;
-            this.scrollY = 0;
-            this.maxScrollY = 0;
+            currentPackage = pkg;
+            visible = true;
+            scrollY = 0;
+            maxScrollY = 0;
         }
 
         public void close() {
-            this.visible = false;
-            this.currentPackage = null;
-        }
-
-        public boolean isVisible() {
-            return visible;
+            visible = false;
+            currentPackage = null;
         }
 
         @Override
         public void renderModal(ClientDialog.ModalContext context) {
-            render(context.graphics(), context.mouseX(), context.mouseY(), context.partialTicks());
-        }
-
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-            if (!visible) return;
-
-            Minecraft mc = Minecraft.getInstance();
-            Font font = mc.font;
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 230;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 500.0f);
-
-            graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
-            graphics.fill(x, y, x + dialogW, y + dialogH, 0xF0181A24);
-            graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
-
-            // Header
-            graphics.fill(x, y, x + dialogW, y + 22, 0xFF222634);
-            String header = "« " + Component.translatable("gui.gtcalcboard.dialog.import_folder_title").getString();
-            graphics.drawString(font, header, x + 10, y + 7, 0xFFFFFFFF, false);
-
-            // Browse Disk Files button in title bar
-            int diskBtnX = x + dialogW - 90;
-            int diskBtnY = y + 3;
-            int diskBtnW = 70;
-            int diskBtnH = 16;
-            boolean diskHover = mouseX >= diskBtnX && mouseX <= diskBtnX + diskBtnW && mouseY >= diskBtnY && mouseY <= diskBtnY + diskBtnH;
-            graphics.fill(diskBtnX, diskBtnY, diskBtnX + diskBtnW, diskBtnY + diskBtnH, diskHover ? 0xFF2B4466 : 0xFF1C2C44);
-            graphics.renderOutline(diskBtnX, diskBtnY, diskBtnW, diskBtnH, 0xFF355580);
-            graphics.drawCenteredString(font, "≡ " + Component.translatable("gui.gtcalcboard.dialog.btn_disk_files").getString(), diskBtnX + diskBtnW / 2, diskBtnY + 4, 0xFF66DDFF);
-
-            // Close button
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            boolean closeHover = mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16;
-            graphics.fill(closeBtnX, closeBtnY, closeBtnX + 14, closeBtnY + 16, closeHover ? 0xFF882222 : 0xFF442222);
-            graphics.drawCenteredString(font, "✕", closeBtnX + 7, closeBtnY + 4, 0xFFFFFFFF);
+            GuiGraphics graphics = context.graphics();
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
+            Font font = Minecraft.getInstance().font;
+            drawFrame(graphics, font, "« " + dlg("import_folder_title"), mouseX, mouseY);
+            button(graphics, font, "≡ " + dlg("btn_disk_files"), x + dialogW - 90, y + 3, 70, 16, mouseX, mouseY, BLUE);
 
             if (currentPackage == null) {
-                renderEmptyClipboardState(graphics, font, x, y, dialogW, dialogH, mouseX, mouseY);
+                graphics.drawCenteredString(font, "§c" + Component.translatable("gui.gtcalcboard.quick_switcher.no_results").getString(), x + dialogW / 2, y + 55, 0xFFFFFFFF);
+                graphics.drawCenteredString(font, "§7Copy a folder blueprint (GTFOLDER:...) or browse saved files", x + dialogW / 2, y + 75, 0xFFFFFFFF);
+                int pasteX = x + (dialogW - 292) / 2;
+                button(graphics, font, "» " + dlg("btn_paste_from_clipboard"), pasteX, y + 120, 140, 22, mouseX, mouseY, SKY);
+                button(graphics, font, "≡ " + dlg("btn_disk_files"), pasteX + 152, y + 120, 140, 22, mouseX, mouseY, BLUE_BRIGHT);
             } else {
-                renderPackagePreviewState(graphics, font, x, y, dialogW, dialogH, mouseX, mouseY);
-            }
+                List<ApiStorageBlueprints.FolderBundle.FolderPageEntry> pages = currentPackage.getPages();
+                int totalNodes = pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();
+                int totalWires = pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getConnections().size() : 0).sum();
+                graphics.drawString(font, "§e≡ §l" + currentPackage.getRootFolderName(), x + 14, y + 28, 0xFFFFFFFF, false);
+                String info = "§7" + dlg("bp_author") + ": §f" + currentPackage.getAuthor() + "  §8•  §e⚡ " + totalNodes + " §b~ " + totalWires;
+                graphics.drawString(font, info, x + 14, y + 42, 0xFFFFFFFF, false);
 
+                int listH = 125;
+                int totalH = drawPageList(graphics, font, pages, x + 14, y + 56, dialogW - 28, listH, scrollY, false, mouseX, mouseY);
+                maxScrollY = Math.max(0, totalH - listH);
+                button(graphics, font, "« " + dlg("btn_import_folder"), x + 14, y + dialogH - 28, dialogW - 28, 20, mouseX, mouseY, EMERALD);
+            }
             graphics.pose().popPose();
         }
 
-        private void renderEmptyClipboardState(GuiGraphics graphics, Font font, int x, int y, int dialogW, int dialogH, int mouseX, int mouseY) {
-            graphics.drawCenteredString(font, "§c" + Component.translatable("gui.gtcalcboard.quick_switcher.no_results").getString(), x + dialogW / 2, y + 55, 0xFFFFFFFF);
-            graphics.drawCenteredString(font, "§7Copy a folder blueprint (GTFOLDER:...) or browse saved files", x + dialogW / 2, y + 75, 0xFFFFFFFF);
-
-            int btnW = 140;
-            int btnH = 22;
-            int btnY = y + 120;
-
-            int pasteBtnX = x + (dialogW - (btnW * 2 + 12)) / 2;
-            boolean pasteHover = mouseX >= pasteBtnX && mouseX <= pasteBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(pasteBtnX, btnY, pasteBtnX + btnW, btnY + btnH, pasteHover ? 0xFF2B5270 : 0xFF1A3347);
-            graphics.renderOutline(pasteBtnX, btnY, btnW, btnH, pasteHover ? 0xFF4A90E2 : 0xFF2A5A8C);
-            graphics.drawCenteredString(font, "» " + Component.translatable("gui.gtcalcboard.dialog.btn_paste_from_clipboard").getString(), pasteBtnX + btnW / 2, btnY + 7, 0xFFFFFFFF);
-
-            int diskBrowseBtnX = pasteBtnX + btnW + 12;
-            boolean diskBrowseHover = mouseX >= diskBrowseBtnX && mouseX <= diskBrowseBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(diskBrowseBtnX, btnY, diskBrowseBtnX + btnW, btnY + btnH, diskBrowseHover ? 0xFF2B4466 : 0xFF1C2C44);
-            graphics.renderOutline(diskBrowseBtnX, btnY, btnW, btnH, diskBrowseHover ? 0xFF66DDFF : 0xFF355580);
-            graphics.drawCenteredString(font, "≡ " + Component.translatable("gui.gtcalcboard.dialog.btn_disk_files").getString(), diskBrowseBtnX + btnW / 2, btnY + 7, 0xFF66DDFF);
-        }
-
-        private void renderPackagePreviewState(GuiGraphics graphics, Font font, int x, int y, int dialogW, int dialogH, int mouseX, int mouseY) {
-            String rootFolder = currentPackage.getRootFolderName();
-            int pageCount = currentPackage.getPages().size();
-            int totalNodes = currentPackage.getPages().stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();
-            int totalWires = currentPackage.getPages().stream().mapToInt(p -> p.graph() != null ? p.graph().getConnections().size() : 0).sum();
-
-            graphics.drawString(font, "§e≡ §l" + rootFolder, x + 14, y + 28, 0xFFFFFFFF, false);
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.dialog.bp_author").getString() + ": §f" + currentPackage.getAuthor() + "  §8•  §e⚡ " + totalNodes + " §b~ " + totalWires, x + 14, y + 42, 0xFFFFFFFF, false);
-
-            int listX = x + 14;
-            int listY = y + 56;
-            int listW = dialogW - 28;
-            int listH = 125;
-
-            graphics.fill(listX, listY, listX + listW, listY + listH, 0xFF10131B);
-            graphics.renderOutline(listX, listY, listW, listH, 0xFF2B3347);
-            ClientGui.Scissor.enableScissor(graphics, listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
-
-            int curY = listY + 3 - (int) scrollY;
-            List<ApiStorageBlueprints.FolderBundle.FolderPageEntry> pages = currentPackage.getPages();
-            for (ApiStorageBlueprints.FolderBundle.FolderPageEntry entry : pages) {
-                boolean itemHover = mouseX >= listX + 2 && mouseX <= listX + listW - 2 && mouseY >= curY && mouseY <= curY + 18;
-                if (itemHover) {
-                    graphics.fill(listX + 2, curY, listX + listW - 2, curY + 18, 0xFF1C2433);
-                }
-
-                ItemStack icon = entry.icon();
-                if (icon != null && !icon.isEmpty()) {
-                    graphics.renderItem(icon, listX + 4, curY + 1);
-                } else {
-                    graphics.drawString(font, "§7▪", listX + 4, curY + 4, 0xFFFFFFFF, false);
-                }
-
-                String pathSuffix = entry.relativeFolderPath().isEmpty() ? "" : " §8(" + entry.relativeFolderPath() + ")";
-                graphics.drawString(font, "§f" + entry.name() + pathSuffix, listX + 24, curY + 5, 0xFFFFFFFF, false);
-                curY += 20;
-            }
-
-            int totalH = (curY + (int) scrollY) - listY;
-            this.maxScrollY = Math.max(0, totalH - listH);
-            ClientGui.Scissor.disableScissor(graphics);
-
-            // Import Button
-            int btnY = y + dialogH - 28;
-            int btnW = dialogW - 28;
-            int btnH = 20;
-            boolean impHover = mouseX >= listX && mouseX <= listX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(listX, btnY, listX + btnW, btnY + btnH, impHover ? 0xFF2D6A4F : 0xFF1B4332);
-            graphics.renderOutline(listX, btnY, btnW, btnH, impHover ? 0xFF52B788 : 0xFF2D6A4F);
-            graphics.drawCenteredString(font, "« " + Component.translatable("gui.gtcalcboard.dialog.btn_import_folder").getString(), listX + btnW / 2, btnY + 6, 0xFFFFFFFF);
-        }
-
+        @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible) return false;
-
-            Minecraft mc = Minecraft.getInstance();
-            int screenWidth = getScreenWidth();
-            int screenHeight = getScreenHeight();
-            int dialogW = 340;
-            int dialogH = 230;
-            int x = (screenWidth - dialogW) / 2;
-            int y = (screenHeight - dialogH) / 2;
-
-            if (mouseX < x || mouseX > x + dialogW || mouseY < y || mouseY > y + dialogH) {
+            layout();
+            if (outside(mouseX, mouseY)) {
                 close();
                 return true;
             }
-
-            int closeBtnX = x + dialogW - 18;
-            int closeBtnY = y + 3;
-            if (mouseX >= closeBtnX && mouseX <= closeBtnX + 14 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16) {
+            if (onCloseButton(mouseX, mouseY)) {
                 close();
-                playClickSound();
+                ClientDialog.clickSound(1.0F);
                 return true;
             }
+            if (button != 0) return true;
 
-            int diskBtnX = x + dialogW - 90;
-            int diskBtnY = y + 3;
-            int diskBtnW = 70;
-            int diskBtnH = 16;
-            if (button == 0 && mouseX >= diskBtnX && mouseX <= diskBtnX + diskBtnW && mouseY >= diskBtnY && mouseY <= diskBtnY + diskBtnH) {
-                close();
-                if (screen.getDiskBlueprintsDialog() != null) {
-                    screen.getDiskBlueprintsDialog().open();
-                }
-                playClickSound();
-                return true;
+            int pasteX = x + (dialogW - 292) / 2;
+            if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 90, y + 3, 70, 16)
+                    || (currentPackage == null && ClientDialog.inside(mouseX, mouseY, pasteX + 152, y + 120, 140, 22))) {
+                openDiskDialog();
+                ClientDialog.clickSound(1.0F);
+            } else if (currentPackage == null && ClientDialog.inside(mouseX, mouseY, pasteX, y + 120, 140, 22)) {
+                open();
+                ClientDialog.clickSound(1.0F);
+            } else if (currentPackage != null && ClientDialog.inside(mouseX, mouseY, x + 14, y + dialogH - 28, dialogW - 28, 20)) {
+                executeImport();
             }
-
-            if (currentPackage == null) {
-                int btnW = 140;
-                int btnH = 22;
-                int btnY = y + 120;
-                int pasteBtnX = x + (dialogW - (btnW * 2 + 12)) / 2;
-                int diskBrowseBtnX = pasteBtnX + btnW + 12;
-
-                if (button == 0 && mouseX >= pasteBtnX && mouseX <= pasteBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
-                    open();
-                    playClickSound();
-                    return true;
-                }
-
-                if (button == 0 && mouseX >= diskBrowseBtnX && mouseX <= diskBrowseBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
-                    close();
-                    if (screen.getDiskBlueprintsDialog() != null) {
-                        screen.getDiskBlueprintsDialog().open();
-                    }
-                    playClickSound();
-                    return true;
-                }
-            } else {
-                int listX = x + 14;
-                int btnY = y + dialogH - 28;
-                int btnW = dialogW - 28;
-                int btnH = 20;
-                if (button == 0 && mouseX >= listX && mouseX <= listX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
-                    executeImport();
-                    return true;
-                }
-            }
-
             return true;
         }
 
@@ -1709,52 +989,34 @@ public final class ClientDialogBlueprints {
             int targetIdx = ApiStorageBlueprints.FolderCodec.importFolderToBoardManager(currentPackage, "");
             if (targetIdx >= 0) {
                 ApiStorage.getInstance().switchPage(targetIdx);
-                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_import_success", currentPackage.getRootFolderName(), String.valueOf(currentPackage.getPages().size())));
+                String pageCount = String.valueOf(currentPackage.getPages().size());
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.folder_import_success", currentPackage.getRootFolderName(), pageCount));
                 screen.rebuildWidgets();
             }
-            playClickSound();
+            ClientDialog.clickSound(1.0F);
             close();
         }
 
+        @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!visible || currentPackage == null) return false;
+            if (currentPackage == null) return false;
             scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 15.0));
             return true;
         }
 
+        @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                if (currentPackage != null) {
-                    executeImport();
-                    return true;
-                }
+            } else if (isEnter(keyCode) && currentPackage != null) {
+                executeImport();
             }
             return true;
         }
-
-        private void playClickSound() {
-            Minecraft.getInstance().getSoundManager().play(
-                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)
-            );
-        }
-
-        private int getScreenWidth() {
-            return screen != null && screen.width > 0 ? screen.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        }
-
-        private int getScreenHeight() {
-            return screen != null && screen.height > 0 ? screen.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        }
     }
 
-    public static class TemplateClone implements ClientDialog.Modal {
-        private final ClientGuiScreen screen;
-        private boolean visible = false;
+    public static class TemplateClone extends Base {
+        private static final int RECIPE_ROW_HEIGHT = 22;
 
         private ApiCatalog.Template template;
         private ApiStoragePages.Page basePage;
@@ -1767,341 +1029,220 @@ public final class ClientDialogBlueprints {
         private final List<ApiModelRecipe.Searchable> searchResults = new ArrayList<>();
         private double searchScrollY = 0;
 
-        private static final int DIALOG_WIDTH = 380;
-        private static final int DIALOG_HEIGHT = 270;
-        private static final int RECIPE_ROW_HEIGHT = 22;
-
         public TemplateClone(ClientGuiScreen screen) {
-            this.screen = screen;
+            super(screen, 380, 270);
         }
 
-        public boolean isVisible() {
-            return visible;
-        }
-
-        public void open(ApiStoragePages.Page basePage) {
-            this.basePage = basePage != null ? basePage : ApiStorage.getInstance().getActivePage();
+        /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
+        public void open(ApiStoragePages.Page page) {
+            basePage = page != null ? page : ApiStorage.getInstance().getActivePage();
             ApiModelNode baseNode = null;
-            if (this.basePage != null && this.basePage.getGraph() != null) {
-                baseNode = this.basePage.getGraph().findBaseNode();
-                if (baseNode == null && !this.basePage.getGraph().getNodes().isEmpty()) {
-                    baseNode = this.basePage.getGraph().getNodes().get(0);
+            if (basePage != null && basePage.getGraph() != null) {
+                baseNode = basePage.getGraph().findBaseNode();
+                if (baseNode == null && !basePage.getGraph().getNodes().isEmpty()) {
+                    baseNode = basePage.getGraph().getNodes().get(0);
                 }
             }
-            open(this.basePage, baseNode != null ? ApiCatalog.Template.fromNode(baseNode) : new ApiCatalog.Template(null, "Standard", null, null, null, 1, null, false));
-        }
-
-        public void open(ApiStoragePages.Page basePage, ApiCatalog.Template template) {
-            this.basePage = basePage != null ? basePage : ApiStorage.getInstance().getActivePage();
-            this.template = template != null ? template : new ApiCatalog.Template(null, "Standard", null, null, null, 1, null, false);
-            this.visible = true;
-            this.selectedRecipe = null;
-            this.searchScrollY = 0;
+            ApiCatalog.Template fromNode = baseNode != null ? ApiCatalog.Template.fromNode(baseNode) : null;
+            template = fromNode != null ? fromNode : new ApiCatalog.Template(null, "Standard", null, null, null, 1, null, false);
+            visible = true;
+            selectedRecipe = null;
+            searchScrollY = 0;
 
             Font font = Minecraft.getInstance().font;
-            int x = (screen.width - DIALOG_WIDTH) / 2;
-            int y = (screen.height - DIALOG_HEIGHT) / 2;
+            layout();
+            recipeSearchBox = new EditBox(font, x + 16, y + 54, dialogW - 32, 16, Component.translatable("gui.gtcalcboard.template_clone.search_hint"));
+            recipeSearchBox.setMaxLength(64);
+            recipeSearchBox.setFocused(true);
+            recipeSearchBox.setValue("");
 
-            this.recipeSearchBox = new EditBox(font, x + 16, y + 54, DIALOG_WIDTH - 32, 16, Component.translatable("gui.gtcalcboard.template_clone.search_hint"));
-            this.recipeSearchBox.setMaxLength(64);
-            this.recipeSearchBox.setFocused(true);
-            this.recipeSearchBox.setValue("");
+            folderBox = new EditBox(font, x + 16, y + dialogH - 64, dialogW / 2 - 20, 16, Component.translatable("gui.gtcalcboard.template_clone.folder_hint"));
+            folderBox.setMaxLength(64);
+            folderBox.setValue(basePage != null ? basePage.getFolderPath() : "");
 
-            String initialFolder = this.basePage != null ? this.basePage.getFolderPath() : "";
-            this.folderBox = new EditBox(font, x + 16, y + DIALOG_HEIGHT - 64, DIALOG_WIDTH / 2 - 20, 16, Component.translatable("gui.gtcalcboard.template_clone.folder_hint"));
-            this.folderBox.setMaxLength(64);
-            this.folderBox.setValue(initialFolder);
-
-            this.pageNameBox = new EditBox(font, x + DIALOG_WIDTH / 2 + 4, y + DIALOG_HEIGHT - 64, DIALOG_WIDTH / 2 - 20, 16, Component.translatable("gui.gtcalcboard.template_clone.name_hint"));
-            this.pageNameBox.setMaxLength(64);
-            this.pageNameBox.setValue("");
+            pageNameBox = new EditBox(font, x + dialogW / 2 + 4, y + dialogH - 64, dialogW / 2 - 20, 16, Component.translatable("gui.gtcalcboard.template_clone.name_hint"));
+            pageNameBox.setMaxLength(64);
+            pageNameBox.setValue("");
 
             updateRecipeSearch();
         }
 
         public void close() {
-            this.visible = false;
-            this.recipeSearchBox = null;
-            this.pageNameBox = null;
-            this.folderBox = null;
-            this.selectedRecipe = null;
+            visible = false;
+            recipeSearchBox = null;
+            pageNameBox = null;
+            folderBox = null;
+            selectedRecipe = null;
         }
 
+        /** Up to 100 recipes whose name, category or mod contains the search text. */
         private void updateRecipeSearch() {
             searchResults.clear();
             String query = recipeSearchBox != null ? recipeSearchBox.getValue().trim().toLowerCase() : "";
-            List<ApiModelRecipe.Searchable> global = ClientSearch.Cache.getGlobalRecipes();
+            ClientSearch.Cache.getGlobalRecipes().stream()
+                    .filter(r -> query.isEmpty() || r.displayName().toLowerCase().contains(query)
+                            || (r.categoryName() != null && r.categoryName().toLowerCase().contains(query))
+                            || r.modId().toLowerCase().contains(query))
+                    .limit(100)
+                    .forEach(searchResults::add);
+        }
 
-            int count = 0;
-            for (ApiModelRecipe.Searchable r : global) {
-                if (query.isEmpty() || r.displayName().toLowerCase().contains(query) || (r.categoryName() != null && r.categoryName().toLowerCase().contains(query)) || r.modId().toLowerCase().contains(query)) {
-                    searchResults.add(r);
-                    count++;
-                    if (count >= 100) break;
-                }
-            }
+        private boolean canCreate() {
+            return selectedRecipe != null && pageNameBox != null && !pageNameBox.getValue().trim().isEmpty();
         }
 
         @Override
         public void renderModal(ClientDialog.ModalContext context) {
-            render(context.graphics(), context.mouseX(), context.mouseY(), context.partialTicks());
-        }
-
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            if (!visible) return;
-
+            GuiGraphics graphics = context.graphics();
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
+            float partialTick = context.partialTicks();
             Font font = Minecraft.getInstance().font;
-            int screenWidth = screen.width;
-            int screenHeight = screen.height;
-            int x = (screenWidth - DIALOG_WIDTH) / 2;
-            int y = (screenHeight - DIALOG_HEIGHT) / 2;
+            layout();
 
-            graphics.fill(0, 0, screenWidth, screenHeight, 0x99000000);
-            graphics.fill(x, y, x + DIALOG_WIDTH, y + DIALOG_HEIGHT, 0xF0181C26);
-            graphics.renderOutline(x, y, DIALOG_WIDTH, DIALOG_HEIGHT, 0xFF3D4B66);
-            graphics.renderOutline(x + 1, y + 1, DIALOG_WIDTH - 2, DIALOG_HEIGHT - 2, 0xFF0F131C);
-
+            graphics.fill(0, 0, screenW(), screenH(), 0x99000000);
+            graphics.fill(x, y, x + dialogW, y + dialogH, 0xF0181C26);
+            graphics.renderOutline(x, y, dialogW, dialogH, 0xFF3D4B66);
+            graphics.renderOutline(x + 1, y + 1, dialogW - 2, dialogH - 2, 0xFF0F131C);
             graphics.drawString(font, "§6» " + Component.translatable("gui.gtcalcboard.template_clone.title").getString(), x + 16, y + 10, 0xFFFFFFFF, false);
 
-            renderHardwareSummary(graphics, font, x, y);
-            renderSearchInputs(graphics, mouseX, mouseY, partialTick, x, y);
-            renderSearchResultsList(graphics, font, x, y, mouseX, mouseY);
-            renderTargetFolderAndName(graphics, font, mouseX, mouseY, partialTick, x, y);
-            renderActionButtons(graphics, font, x, y, mouseX, mouseY);
+            graphics.fill(x + 14, y + 24, x + dialogW - 14, y + 46, 0xFF222B3D);
+            graphics.renderOutline(x + 14, y + 24, dialogW - 28, 22, 0xFF354460);
+            graphics.drawString(font, "§b⚙ " + template.getDisplayName() + " §7(" + template.getHardwareSummary() + ")", x + 20, y + 31, 0xFFE0E0E0, false);
+
+            drawInput(recipeSearchBox, x + 16, y + 54, graphics, mouseX, mouseY, partialTick);
+            renderSearchResultsList(graphics, font, mouseX, mouseY);
+
+            int labelY = y + dialogH - 76;
+            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.template_clone.folder_label").getString(), x + 16, labelY, 0xFFAAAAAA, false);
+            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.template_clone.name_label").getString(), x + dialogW / 2 + 4, labelY, 0xFFAAAAAA, false);
+            drawInput(folderBox, x + 16, y + dialogH - 64, graphics, mouseX, mouseY, partialTick);
+            drawInput(pageNameBox, x + dialogW / 2 + 4, y + dialogH - 64, graphics, mouseX, mouseY, partialTick);
+
+            int btnY = y + dialogH - 32;
+            int cancelX = x + dialogW - 204;
+            boolean cancelHover = ClientDialog.inside(mouseX, mouseY, cancelX, btnY, 90, 20);
+            graphics.fill(cancelX, btnY, cancelX + 90, btnY + 20, cancelHover ? 0xFF3D2A2A : 0xFF261D1D);
+            graphics.renderOutline(cancelX, btnY, 90, 20, cancelHover ? 0xFFFF6666 : 0xFF553333);
+            graphics.drawCenteredString(font, dlg("btn_cancel"), cancelX + 45, btnY + 6, cancelHover ? 0xFFFF8888 : 0xFFCC8888);
+
+            int createX = x + dialogW - 106;
+            boolean canCreate = canCreate();
+            boolean createHover = canCreate && ClientDialog.inside(mouseX, mouseY, createX, btnY, 90, 20);
+            graphics.fill(createX, btnY, createX + 90, btnY + 20, canCreate ? (createHover ? 0xFF2A5A38 : 0xFF1C3D26) : 0xFF1D222B);
+            graphics.renderOutline(createX, btnY, 90, 20, canCreate ? (createHover ? 0xFF55FF88 : 0xFF358850) : 0xFF353C4D);
+            graphics.drawCenteredString(font, "§a" + Component.translatable("gui.gtcalcboard.template_clone.create_btn").getString(), createX + 45, btnY + 6, canCreate ? 0xFFFFFFFF : 0xFF666666);
         }
 
-        private void renderHardwareSummary(GuiGraphics graphics, Font font, int x, int y) {
-            String hwName = template != null ? template.getDisplayName() : "Machine";
-            String hwSummary = template != null ? template.getHardwareSummary() : "Standard";
-            graphics.fill(x + 14, y + 24, x + DIALOG_WIDTH - 14, y + 46, 0xFF222B3D);
-            graphics.renderOutline(x + 14, y + 24, DIALOG_WIDTH - 28, 22, 0xFF354460);
-            graphics.drawString(font, "§b⚙ " + hwName + " §7(" + hwSummary + ")", x + 20, y + 31, 0xFFE0E0E0, false);
-        }
-
-        private void renderSearchInputs(GuiGraphics graphics, int mouseX, int mouseY, float partialTick, int x, int y) {
-            if (recipeSearchBox == null) return;
-            recipeSearchBox.setX(x + 16);
-            recipeSearchBox.setY(y + 54);
-            recipeSearchBox.render(graphics, mouseX, mouseY, partialTick);
-        }
-
-        private void renderSearchResultsList(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
+        private void renderSearchResultsList(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
             int listX = x + 16;
             int listY = y + 74;
-            int listW = DIALOG_WIDTH - 32;
+            int listW = dialogW - 32;
             int listH = 88;
-
             graphics.fill(listX, listY, listX + listW, listY + listH, 0xFF10141D);
             graphics.renderOutline(listX, listY, listW, listH, 0xFF2A3447);
 
             int visibleRows = listH / RECIPE_ROW_HEIGHT;
-            int maxScroll = Math.max(0, searchResults.size() - visibleRows);
-            searchScrollY = Math.max(0, Math.min(maxScroll, searchScrollY));
+            searchScrollY = Math.max(0, Math.min(Math.max(0, searchResults.size() - visibleRows), searchScrollY));
 
             ClientGui.Scissor.enableScissor(graphics, listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
-
             if (searchResults.isEmpty()) {
                 graphics.drawCenteredString(font, "§7" + Component.translatable("gui.gtcalcboard.template_clone.no_recipes").getString(), listX + listW / 2, listY + listH / 2 - 4, 0xFF888888);
-                ClientGui.Scissor.disableScissor(graphics);
-                return;
             }
-
             int startIdx = (int) searchScrollY;
-            for (int i = startIdx; i < searchResults.size() && (i - startIdx) < visibleRows + 1; i++) {
-                renderRecipeRow(graphics, font, searchResults.get(i), listX, listY, listW, i - startIdx, mouseX, mouseY);
+            for (int i = startIdx; i < searchResults.size() && i - startIdx < visibleRows + 1; i++) {
+                ApiModelRecipe.Searchable r = searchResults.get(i);
+                int rowY = listY + 2 + (i - startIdx) * RECIPE_ROW_HEIGHT;
+                boolean isSelected = r == selectedRecipe;
+                boolean isHovered = mouseX >= listX + 2 && mouseX <= listX + listW - 2 && mouseY >= rowY && mouseY < rowY + RECIPE_ROW_HEIGHT - 2;
+                if (isSelected || isHovered) {
+                    graphics.fill(listX + 2, rowY, listX + listW - 2, rowY + RECIPE_ROW_HEIGHT - 2, isSelected ? 0xFF2C4A3A : 0xFF1E2838);
+                }
+                if (isSelected) {
+                    graphics.renderOutline(listX + 2, rowY, listW - 4, RECIPE_ROW_HEIGHT - 2, 0xFF55FF88);
+                }
+                if (r.outputIds() != null && r.outputIds().length > 0 && r.outputIds()[0] != null) {
+                    Item item = ForgeRegistries.ITEMS.getValue(r.outputIds()[0]);
+                    if (item != null && item != Items.AIR) {
+                        graphics.renderItem(new ItemStack(item), listX + 4, rowY + 2);
+                    }
+                }
+                graphics.drawString(font, (isSelected ? "§a" : "§f") + r.displayName(), listX + 24, rowY + 3, 0xFFFFFFFF, false);
+                graphics.drawString(font, "§8" + (r.categoryName() != null ? r.categoryName() : r.modId()), listX + 24, rowY + 12, 0xFF888888, false);
             }
-
             ClientGui.Scissor.disableScissor(graphics);
         }
 
-        private void renderRecipeRow(GuiGraphics graphics, Font font, ApiModelRecipe.Searchable r, int listX, int listY, int listW, int rowOffset, int mouseX, int mouseY) {
-            int rowY = listY + 2 + rowOffset * RECIPE_ROW_HEIGHT;
-            boolean isSelected = (r == selectedRecipe);
-            boolean isHovered = mouseX >= listX + 2 && mouseX <= listX + listW - 2 && mouseY >= rowY && mouseY < rowY + RECIPE_ROW_HEIGHT - 2;
-
-            int bg = isSelected ? 0xFF2C4A3A : (isHovered ? 0xFF1E2838 : 0x00000000);
-            int border = isSelected ? 0xFF55FF88 : 0x00000000;
-
-            if (bg != 0) {
-                graphics.fill(listX + 2, rowY, listX + listW - 2, rowY + RECIPE_ROW_HEIGHT - 2, bg);
-            }
-            if (border != 0) {
-                graphics.renderOutline(listX + 2, rowY, listW - 4, RECIPE_ROW_HEIGHT - 2, border);
-            }
-
-            if (r.outputIds() != null && r.outputIds().length > 0 && r.outputIds()[0] != null) {
-                Item item = ForgeRegistries.ITEMS.getValue(r.outputIds()[0]);
-                if (item != null && item != Items.AIR) {
-                    graphics.renderItem(new ItemStack(item), listX + 4, rowY + 2);
-                }
-            }
-
-            String rName = r.displayName();
-            graphics.drawString(font, (isSelected ? "§a" : "§f") + rName, listX + 24, rowY + 3, 0xFFFFFFFF, false);
-            String catDesc = r.categoryName() != null ? r.categoryName() : r.modId();
-            graphics.drawString(font, "§8" + catDesc, listX + 24, rowY + 12, 0xFF888888, false);
-        }
-
-        private void renderTargetFolderAndName(GuiGraphics graphics, Font font, int mouseX, int mouseY, float partialTick, int x, int y) {
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.template_clone.folder_label").getString(), x + 16, y + DIALOG_HEIGHT - 76, 0xFFAAAAAA, false);
-            graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.template_clone.name_label").getString(), x + DIALOG_WIDTH / 2 + 4, y + DIALOG_HEIGHT - 76, 0xFFAAAAAA, false);
-
-            if (folderBox != null) {
-                folderBox.setX(x + 16);
-                folderBox.setY(y + DIALOG_HEIGHT - 64);
-                folderBox.render(graphics, mouseX, mouseY, partialTick);
-            }
-            if (pageNameBox != null) {
-                pageNameBox.setX(x + DIALOG_WIDTH / 2 + 4);
-                pageNameBox.setY(y + DIALOG_HEIGHT - 64);
-                pageNameBox.render(graphics, mouseX, mouseY, partialTick);
-            }
-        }
-
-        private void renderActionButtons(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
-            int btnW = 90;
-            int btnH = 20;
-            int cancelX = x + DIALOG_WIDTH - btnW * 2 - 24;
-            int createX = x + DIALOG_WIDTH - btnW - 16;
-            int btnY = y + DIALOG_HEIGHT - 32;
-
-            boolean cancelHover = mouseX >= cancelX && mouseX <= cancelX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(cancelX, btnY, cancelX + btnW, btnY + btnH, cancelHover ? 0xFF3D2A2A : 0xFF261D1D);
-            graphics.renderOutline(cancelX, btnY, btnW, btnH, cancelHover ? 0xFFFF6666 : 0xFF553333);
-            graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.dialog.btn_cancel").getString(), cancelX + btnW / 2, btnY + 6, cancelHover ? 0xFFFF8888 : 0xFFCC8888);
-
-            boolean canCreate = selectedRecipe != null && pageNameBox != null && !pageNameBox.getValue().trim().isEmpty();
-            boolean createHover = canCreate && mouseX >= createX && mouseX <= createX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(createX, btnY, createX + btnW, btnY + btnH, canCreate ? (createHover ? 0xFF2A5A38 : 0xFF1C3D26) : 0xFF1D222B);
-            graphics.renderOutline(createX, btnY, btnW, btnH, canCreate ? (createHover ? 0xFF55FF88 : 0xFF358850) : 0xFF353C4D);
-            graphics.drawCenteredString(font, "§a" + Component.translatable("gui.gtcalcboard.template_clone.create_btn").getString(), createX + btnW / 2, btnY + 6, canCreate ? 0xFFFFFFFF : 0xFF666666);
-        }
-
+        @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!visible) return false;
-
-            int screenWidth = screen.width;
-            int screenHeight = screen.height;
-            int x = (screenWidth - DIALOG_WIDTH) / 2;
-            int y = (screenHeight - DIALOG_HEIGHT) / 2;
-
-            if (mouseX < x || mouseX > x + DIALOG_WIDTH || mouseY < y || mouseY > y + DIALOG_HEIGHT) {
+            layout();
+            if (outside(mouseX, mouseY)) {
                 close();
                 return true;
             }
 
-            if (handleRecipeListClick(x, y, mouseX, mouseY)) {
+            int listX = x + 16;
+            int listY = y + 74;
+            if (ClientDialog.inside(mouseX, mouseY, listX, listY, dialogW - 32, 88)) {
+                int clickedIdx = (int) searchScrollY + (int) (mouseY - listY - 2) / RECIPE_ROW_HEIGHT;
+                if (clickedIdx >= 0 && clickedIdx < searchResults.size()) {
+                    selectedRecipe = searchResults.get(clickedIdx);
+                    if (pageNameBox != null && pageNameBox.getValue().trim().isEmpty()) {
+                        pageNameBox.setValue(selectedRecipe.displayName() + " Line");
+                    }
+                    ClientDialog.clickSound(1.1F);
+                    return true;
+                }
+            }
+
+            int btnY = y + dialogH - 32;
+            if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 204, btnY, 90, 20)) {
+                close();
                 return true;
             }
-            if (handleActionButtonClicks(x, y, mouseX, mouseY)) {
+            if (ClientDialog.inside(mouseX, mouseY, x + dialogW - 106, btnY, 90, 20)) {
+                performCreatePage();
                 return true;
             }
 
             if (recipeSearchBox != null) recipeSearchBox.mouseClicked(mouseX, mouseY, button);
             if (folderBox != null) folderBox.mouseClicked(mouseX, mouseY, button);
             if (pageNameBox != null) pageNameBox.mouseClicked(mouseX, mouseY, button);
-
             return true;
         }
 
-        private boolean handleRecipeListClick(int x, int y, double mouseX, double mouseY) {
-            int listX = x + 16;
-            int listY = y + 74;
-            int listW = DIALOG_WIDTH - 32;
-            int listH = 88;
-
-            if (mouseX < listX || mouseX > listX + listW || mouseY < listY || mouseY > listY + listH) {
-                return false;
-            }
-
-            int relY = (int) (mouseY - listY - 2);
-            int clickedIdx = (int) searchScrollY + (relY / RECIPE_ROW_HEIGHT);
-            if (clickedIdx >= 0 && clickedIdx < searchResults.size()) {
-                selectedRecipe = searchResults.get(clickedIdx);
-                if (pageNameBox != null && pageNameBox.getValue().trim().isEmpty()) {
-                    pageNameBox.setValue(selectedRecipe.displayName() + " Line");
-                }
-                Minecraft.getInstance().getSoundManager().play(
-                        net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F)
-                );
-                return true;
-            }
-            return false;
-        }
-
-        private boolean handleActionButtonClicks(int x, int y, double mouseX, double mouseY) {
-            int btnW = 90;
-            int btnH = 20;
-            int cancelX = x + DIALOG_WIDTH - btnW * 2 - 24;
-            int createX = x + DIALOG_WIDTH - btnW - 16;
-            int btnY = y + DIALOG_HEIGHT - 32;
-
-            if (mouseX >= cancelX && mouseX <= cancelX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
-                close();
-                return true;
-            }
-
-            if (mouseX >= createX && mouseX <= createX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
-                performCreatePage();
-                return true;
-            }
-            return false;
-        }
-
+        @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            if (!visible) return false;
             searchScrollY = Math.max(0, searchScrollY - delta);
             return true;
         }
 
+        @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!visible) return false;
-
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 close();
                 return true;
             }
-
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                if (selectedRecipe != null && pageNameBox != null && !pageNameBox.getValue().trim().isEmpty()) {
-                    performCreatePage();
-                    return true;
-                }
-            }
-
-            if (recipeSearchBox != null && recipeSearchBox.isFocused()) {
-                recipeSearchBox.keyPressed(keyCode, scanCode, modifiers);
-                updateRecipeSearch();
+            if (isEnter(keyCode) && canCreate()) {
+                performCreatePage();
                 return true;
             }
-            if (folderBox != null && folderBox.isFocused()) {
-                folderBox.keyPressed(keyCode, scanCode, modifiers);
-                return true;
+            EditBox box = focused(recipeSearchBox, folderBox, pageNameBox);
+            if (box != null) {
+                box.keyPressed(keyCode, scanCode, modifiers);
+                if (box == recipeSearchBox) updateRecipeSearch();
             }
-            if (pageNameBox != null && pageNameBox.isFocused()) {
-                pageNameBox.keyPressed(keyCode, scanCode, modifiers);
-                return true;
-            }
-
             return true;
         }
 
+        @Override
         public boolean charTyped(char codePoint, int modifiers) {
-            if (!visible) return false;
-
-            if (recipeSearchBox != null && recipeSearchBox.isFocused()) {
-                if (recipeSearchBox.charTyped(codePoint, modifiers)) {
-                    updateRecipeSearch();
-                    return true;
-                }
+            if (recipeSearchBox != null && recipeSearchBox.isFocused() && recipeSearchBox.charTyped(codePoint, modifiers)) {
+                updateRecipeSearch();
+                return true;
             }
-            if (folderBox != null && folderBox.isFocused()) {
-                return folderBox.charTyped(codePoint, modifiers);
-            }
-            if (pageNameBox != null && pageNameBox.isFocused()) {
-                return pageNameBox.charTyped(codePoint, modifiers);
-            }
-            return true;
+            EditBox box = focused(folderBox, pageNameBox);
+            return box == null || box.charTyped(codePoint, modifiers);
         }
 
         private void performCreatePage() {
@@ -2110,19 +1251,18 @@ public final class ClientDialogBlueprints {
             if (pageName.isEmpty()) {
                 pageName = selectedRecipe.displayName() + " Line";
             }
-            String folderPath = folderBox != null ? folderBox.getValue().trim() : "";
 
-            ApiStorage bm = ApiStorage.getInstance();
-            ApiStoragePages.Page cur = bm.getActivePage();
+            ApiStorage storage = ApiStorage.getInstance();
+            ApiStoragePages.Page cur = storage.getActivePage();
             if (cur != null) {
                 cur.setPanX(screen.getPanX());
                 cur.setPanY(screen.getPanY());
                 cur.setZoom(screen.getZoom());
             }
 
-            ApiStoragePages.Page newPage = bm.addPage(pageName, folderPath);
+            ApiStoragePages.Page newPage = storage.addPage(pageName, trimmed(folderBox));
             ApiModelNode templateNode = Integration.getActiveAdapter().convertToNode(selectedRecipe.recipe());
-            if (newPage != null && template != null && templateNode != null) {
+            if (newPage != null && templateNode != null) {
                 ApiModelNode appliedNode = template.applyToRecipe(templateNode, 40.0, 40.0);
                 if (appliedNode != null) {
                     newPage.getGraph().addNode(appliedNode);
@@ -2136,9 +1276,7 @@ public final class ClientDialogBlueprints {
             }
 
             screen.rebuildWidgets();
-            Minecraft.getInstance().getSoundManager().play(
-                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F)
-            );
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             ClientGuiWidgets.Notice.show(Component.literal("§a✨ ").append(Component.translatable("gui.gtcalcboard.toast.template_cloned", pageName)));
             close();
         }

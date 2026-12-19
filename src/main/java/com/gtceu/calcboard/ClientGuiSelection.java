@@ -5,7 +5,6 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -72,30 +71,20 @@ public class ClientGuiSelection {
     }
 
     public void select(String id, boolean multi) {
-        if (!multi) {
-            clear();
-        }
-        if (id != null) {
-            selectedNodeIds.add(id);
-        }
+        addAfterClear(selectedNodeIds, id, multi);
     }
 
     public void selectNote(String id, boolean multi) {
-        if (!multi) {
-            clear();
-        }
-        if (id != null) {
-            selectedNoteIds.add(id);
-        }
+        addAfterClear(selectedNoteIds, id, multi);
     }
 
     public void selectFrame(String id, boolean multi) {
-        if (!multi) {
-            clear();
-        }
-        if (id != null) {
-            selectedFrameIds.add(id);
-        }
+        addAfterClear(selectedFrameIds, id, multi);
+    }
+
+    private void addAfterClear(Set<String> set, String id, boolean multi) {
+        if (!multi) clear();
+        if (id != null) set.add(id);
     }
 
     public void deselectNode(String id) {
@@ -105,51 +94,34 @@ public class ClientGuiSelection {
     }
 
     public void toggle(String id) {
-        if (id == null) return;
-        if (selectedNodeIds.contains(id)) {
-            selectedNodeIds.remove(id);
-        } else {
-            selectedNodeIds.add(id);
-        }
+        flip(selectedNodeIds, id);
     }
 
     public void toggleNote(String id) {
-        if (id == null) return;
-        if (selectedNoteIds.contains(id)) {
-            selectedNoteIds.remove(id);
-        } else {
-            selectedNoteIds.add(id);
-        }
+        flip(selectedNoteIds, id);
     }
 
     public void toggleFrame(String id) {
-        if (id == null) return;
-        if (selectedFrameIds.contains(id)) {
-            selectedFrameIds.remove(id);
-        } else {
-            selectedFrameIds.add(id);
-        }
+        flip(selectedFrameIds, id);
+    }
+
+    private static void flip(Set<String> set, String id) {
+        if (id != null && !set.remove(id)) set.add(id);
     }
 
     public void selectPort(String nodeId, boolean isInput, int portIndex, boolean multi) {
-        if (!multi) {
-            clear();
-        }
+        if (!multi) clear();
         if (nodeId != null) {
-            ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, isInput, portIndex);
-            selectedPorts.add(ref);
-            lastSelectedPort = ref;
+            lastSelectedPort = ClientGui.PortRef.of(nodeId, isInput, portIndex);
+            selectedPorts.add(lastSelectedPort);
         }
     }
 
     public void togglePort(String nodeId, boolean isInput, int portIndex) {
         if (nodeId == null) return;
         ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, isInput, portIndex);
-        if (selectedPorts.contains(ref)) {
-            selectedPorts.remove(ref);
-            if (Objects.equals(lastSelectedPort, ref)) {
-                lastSelectedPort = null;
-            }
+        if (selectedPorts.remove(ref)) {
+            if (ref.equals(lastSelectedPort)) lastSelectedPort = null;
         } else {
             selectedPorts.add(ref);
             lastSelectedPort = ref;
@@ -187,16 +159,10 @@ public class ClientGuiSelection {
         ApiModelGraph graph = screen.getGraph();
         if (graph != null) {
             for (ApiModelNode n : graph.getNodes()) {
-                if (!graph.isNodeInFoldedOrEmbeddedFrame(n.getId())) {
-                    selectedNodeIds.add(n.getId());
-                }
+                if (!graph.isNodeInFoldedOrEmbeddedFrame(n.getId())) selectedNodeIds.add(n.getId());
             }
-            for (ApiModelBox.Note note : graph.getStickyNotes()) {
-                selectedNoteIds.add(note.getId());
-            }
-            for (ApiModelBox frame : graph.getFrames()) {
-                selectedFrameIds.add(frame.getId());
-            }
+            graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.getId()));
+            graph.getFrames().forEach(frame -> selectedFrameIds.add(frame.getId()));
         }
         ClientTutorial.getInstance().onSelectAll();
     }
@@ -208,17 +174,13 @@ public class ClientGuiSelection {
 
         int count = size();
         ApiHistory.Deleter.Result result = ApiHistory.Deleter.delete(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
-        if (result.command() != null) {
-            screen.recordCommand(result.command());
-        }
+        if (result.command() != null) screen.recordCommand(result.command());
 
         clear();
         screen.rebuildBoardWidgets();
         screen.markSummaryDirty();
 
-        for (ApiModelNode n : result.removedNodes()) {
-            ClientTutorial.getInstance().onNodeRemoved(n);
-        }
+        result.removedNodes().forEach(ClientTutorial.getInstance()::onNodeRemoved);
 
         screen.showToast(Component.literal("§c✖ ").append(Component.translatable("message.gtcalcboard.deleted_components", String.valueOf(count))));
     }
@@ -259,24 +221,12 @@ public class ClientGuiSelection {
             commands.add(new ApiHistoryCommands.AddFrames(res.frames(), "Paste frames"));
         }
 
-        if (!commands.isEmpty()) {
-            if (commands.size() == 1) {
-                screen.recordCommand(commands.get(0));
-            } else {
-                screen.recordCommand(new ApiHistoryCommands.Compound(commands, "Paste " + res.size() + " components"));
-            }
-        }
+        recordAll(screen, commands, "Paste " + res.size() + " components");
 
         clear();
-        for (ApiModelNode n : res.nodes()) {
-            selectedNodeIds.add(n.getId());
-        }
-        for (ApiModelBox.Note note : res.notes()) {
-            selectedNoteIds.add(note.getId());
-        }
-        for (ApiModelBox frame : res.frames()) {
-            selectedFrameIds.add(frame.getId());
-        }
+        res.nodes().forEach(n -> selectedNodeIds.add(n.getId()));
+        res.notes().forEach(note -> selectedNoteIds.add(note.getId()));
+        res.frames().forEach(frame -> selectedFrameIds.add(frame.getId()));
 
         screen.rebuildBoardWidgets();
         screen.markSummaryDirty();
@@ -293,47 +243,24 @@ public class ClientGuiSelection {
         int count = size();
         ApiStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
 
-        List<ApiModelNode> removedNodes = new ArrayList<>();
-        List<ApiModelGraph.ConnectionEdge> removedEdges = new ArrayList<>();
-        List<ApiModelBox.Note> removedNotes = new ArrayList<>();
-        List<ApiModelBox> removedFrames = new ArrayList<>();
-
-        for (ApiModelNode n : graph.getNodes()) {
-            if (selectedNodeIds.contains(n.getId())) {
-                removedNodes.add(n);
-            }
-        }
-        for (ApiModelGraph.ConnectionEdge e : graph.getConnections()) {
-            if (selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())) {
-                removedEdges.add(e);
-            }
-        }
-        for (ApiModelBox.Note note : graph.getStickyNotes()) {
-            if (selectedNoteIds.contains(note.getId())) {
-                removedNotes.add(note);
-            }
-        }
-        for (ApiModelBox frame : graph.getFrames()) {
-            if (selectedFrameIds.contains(frame.getId())) {
-                removedFrames.add(frame);
-            }
-        }
+        List<ApiModelNode> removedNodes = graph.getNodes().stream()
+                .filter(n -> selectedNodeIds.contains(n.getId())).toList();
+        List<ApiModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream()
+                .filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
+        List<ApiModelBox.Note> removedNotes = graph.getStickyNotes().stream()
+                .filter(note -> selectedNoteIds.contains(note.getId())).toList();
+        List<ApiModelBox> removedFrames = graph.getFrames().stream()
+                .filter(frame -> selectedFrameIds.contains(frame.getId())).toList();
 
         for (ApiModelNode n : removedNodes) {
             graph.removeNode(n.getId());
             if (n.isModule() && n.getSubPageId() != null) {
-                com.gtceu.calcboard.ApiSolverModules.removeModuleSubPageSafely(n.getSubPageId());
+                ApiSolverModules.removeModuleSubPageSafely(n.getSubPageId());
             }
         }
-        for (ApiModelGraph.ConnectionEdge e : removedEdges) {
-            graph.removeConnection(e);
-        }
-        for (ApiModelBox.Note note : removedNotes) {
-            graph.removeStickyNote(note);
-        }
-        for (ApiModelBox frame : removedFrames) {
-            graph.removeFrame(frame);
-        }
+        removedEdges.forEach(graph::removeConnection);
+        removedNotes.forEach(graph::removeStickyNote);
+        removedFrames.forEach(graph::removeFrame);
 
         List<ApiHistory.Command> commands = new ArrayList<>();
         if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) {
@@ -346,13 +273,7 @@ public class ClientGuiSelection {
             commands.add(new ApiHistoryCommands.RemoveFrames(removedFrames, "Cut frames"));
         }
 
-        if (!commands.isEmpty()) {
-            if (commands.size() == 1) {
-                screen.recordCommand(commands.get(0));
-            } else {
-                screen.recordCommand(new ApiHistoryCommands.Compound(commands, "Cut " + count + " components"));
-            }
-        }
+        recordAll(screen, commands, "Cut " + count + " components");
 
         clear();
         screen.rebuildBoardWidgets();
@@ -368,11 +289,14 @@ public class ClientGuiSelection {
         if (graph == null) return;
 
         ApiStorageNodes.Clipboard.getInstance().copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
-        double canvasX = screen.toCanvasX(mouseX) + 30.0;
-        double canvasY = screen.toCanvasY(mouseY) + 30.0;
-        pasteSelection(screen, canvasX, canvasY);
+        pasteSelection(screen, screen.toCanvasX(mouseX) + 30.0, screen.toCanvasY(mouseY) + 30.0);
+    }
+
+    private static void recordAll(ClientGui.ScreenContext screen, List<ApiHistory.Command> commands, String label) {
+        if (commands.size() == 1) {
+            screen.recordCommand(commands.get(0));
+        } else if (!commands.isEmpty()) {
+            screen.recordCommand(new ApiHistoryCommands.Compound(commands, label));
+        }
     }
 }
-
-
-

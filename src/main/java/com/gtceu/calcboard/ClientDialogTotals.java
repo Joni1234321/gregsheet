@@ -5,7 +5,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
@@ -15,6 +14,12 @@ import java.util.*;
  * and per-item drill-down source/sink contribution analysis.
  */
 public class ClientDialogTotals implements ClientDialog.Modal {
+    private static final int DIALOG_WIDTH = 580;
+    private static final int DIALOG_HEIGHT = 320;
+    private static final int SIDEBAR_WIDTH = 155;
+    private static final int PAGE_ROW_H = 18;
+    private static final int ITEM_ROW_H = 20;
+
     private final ClientGuiScreen parent;
     private boolean visible = false;
 
@@ -22,18 +27,15 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     private ApiSolverSummary.GlobalSummary cachedSummary = null;
     private boolean dirty = true;
 
-    // Filter & Search
     private int filterTab = 0; // 0: All, 1: Deficits, 2: Surplus, 3: Balanced
-    private EditBox searchBox = null;
+    private final EditBox searchBox;
     private String searchQuery = "";
 
-    // Scrolling
     private double pageScrollY = 0;
     private double maxPageScrollY = 0;
     private double itemScrollY = 0;
     private double maxItemScrollY = 0;
 
-    // Drilldown popup
     private final ClientGuiWidgets.ContributionPopup contributionPopup = new ClientGuiWidgets.ContributionPopup();
 
     // Tooltip tracking
@@ -42,12 +44,17 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     private boolean hoveredPower = false;
     private boolean hoveredMachines = false;
 
-    private static final int DIALOG_WIDTH = 580;
-    private static final int DIALOG_HEIGHT = 320;
-    private static final int SIDEBAR_WIDTH = 155;
+    // Layout, recomputed by layout() before drawing or hit-testing.
+    private int dialogX, dialogY, dialogW, dialogH, sidebarX, sidebarY, sidebarH, mainX, mainW, btnY, btnW, allBtnX, noneBtnX, pageListY, pageListH;
 
     public ClientDialogTotals(ClientGuiScreen parent) {
         this.parent = parent;
+        searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, 85, 14, Component.translatable("gui.gtcalcboard.search"));
+        searchBox.setMaxLength(256);
+        searchBox.setResponder(text -> {
+            searchQuery = text.trim().toLowerCase();
+            itemScrollY = 0;
+        });
     }
 
     public boolean isVisible() {
@@ -55,307 +62,219 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     }
 
     private List<ApiStoragePages.Page> getDisplayPages() {
-        return ApiStorage.getInstance().getPages().stream()
-                .filter(p -> !p.isModuleSubPage())
-                .toList();
+        return ApiStorage.getInstance().getPages().stream().filter(p -> !p.isModuleSubPage()).toList();
     }
 
     public void open() {
-        this.visible = true;
-        this.pageScrollY = 0;
-        this.itemScrollY = 0;
-        this.contributionPopup.close();
-
-        List<ApiStoragePages.Page> pages = getDisplayPages();
+        visible = true;
+        pageScrollY = 0;
+        itemScrollY = 0;
+        contributionPopup.close();
         if (selectedPageIds.isEmpty()) {
-            for (ApiStoragePages.Page page : pages) {
-                selectedPageIds.add(page.getId());
-            }
+            getDisplayPages().forEach(p -> selectedPageIds.add(p.getId()));
         }
-        this.dirty = true;
-
-        if (searchBox == null) {
-            Font font = Minecraft.getInstance().font;
-            searchBox = new EditBox(font, 0, 0, 85, 14, Component.translatable("gui.gtcalcboard.search"));
-            searchBox.setMaxLength(256);
-            searchBox.setResponder(text -> {
-                this.searchQuery = text.trim().toLowerCase();
-                this.itemScrollY = 0;
-            });
-        }
+        dirty = true;
         searchBox.setValue("");
-        this.searchQuery = "";
+        searchQuery = "";
         ClientTutorial.getInstance().onGlobalBalanceOpened();
     }
 
     public void close() {
-        this.visible = false;
-        this.contributionPopup.close();
-        if (searchBox != null) {
-            searchBox.setFocused(false);
-        }
+        visible = false;
+        contributionPopup.close();
+        searchBox.setFocused(false);
     }
 
     public void markDirty() {
-        this.dirty = true;
+        dirty = true;
     }
 
-    private void updateSummaryIfNeeded() {
-        if (dirty || cachedSummary == null) {
-            List<ApiStoragePages.Page> allPages = getDisplayPages();
-            List<ApiStoragePages.Page> selectedPages = new ArrayList<>();
-            for (ApiStoragePages.Page p : allPages) {
-                if (selectedPageIds.contains(p.getId())) {
-                    selectedPages.add(p);
-                }
-            }
-            this.cachedSummary = ApiSolverSummary.Global.compute(selectedPages);
-            this.dirty = false;
-        }
+    private void layout(int screenWidth, int screenHeight) {
+        dialogW = Math.min(DIALOG_WIDTH, screenWidth - 16);
+        dialogH = Math.min(DIALOG_HEIGHT, screenHeight - 16);
+        dialogX = (screenWidth - dialogW) / 2;
+        dialogY = (screenHeight - dialogH) / 2;
+        sidebarX = dialogX + 6;
+        sidebarY = dialogY + 26 + 26 + 4;
+        sidebarH = dialogH - (sidebarY - dialogY) - 6;
+        mainX = dialogX + SIDEBAR_WIDTH + 12;
+        mainW = dialogW - SIDEBAR_WIDTH - 18;
+        btnY = sidebarY + sidebarH - 15 - 3;
+        btnW = (SIDEBAR_WIDTH - 9) / 2;
+        allBtnX = sidebarX + 3;
+        noneBtnX = allBtnX + btnW + 3;
+        pageListY = sidebarY + 18;
+        pageListH = btnY - pageListY - 2;
+    }
+
+    private static String tr(String key) {
+        return Component.translatable("gui.gtcalcboard." + key).getString();
     }
 
     @Override
     public void renderModal(ClientDialog.ModalContext context) {
-        render(context.graphics(), context.screenWidth(), context.screenHeight(), context.mouseX(), context.mouseY());
-    }
-
-    public void render(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY) {
-        if (!visible) return;
-
-        updateSummaryIfNeeded();
+        GuiGraphics graphics = context.graphics();
+        int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        if (dirty || cachedSummary == null) {
+            cachedSummary = ApiSolverSummary.Global.compute(getDisplayPages().stream().filter(p -> selectedPageIds.contains(p.getId())).toList());
+            dirty = false;
+        }
 
         Font font = Minecraft.getInstance().font;
-        int dialogW = Math.min(DIALOG_WIDTH, screenWidth - 16);
-        int dialogH = Math.min(DIALOG_HEIGHT, screenHeight - 16);
-        int dialogX = (screenWidth - dialogW) / 2;
-        int dialogY = (screenHeight - dialogH) / 2;
-
+        layout(screenWidth, screenHeight);
         hoveredStack = null;
-        hoveredPower = false;
-        hoveredMachines = false;
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 600.0f);
-
         graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
-
         graphics.fill(dialogX, dialogY, dialogX + dialogW, dialogY + dialogH, 0xF2121722);
         graphics.renderOutline(dialogX, dialogY, dialogW, dialogH, 0xFF3D4B66);
-
         graphics.fill(dialogX, dialogY, dialogX + dialogW, dialogY + 24, 0xFF1C2433);
-        graphics.drawString(font, "§6∑ " + Component.translatable("gui.gtcalcboard.global_balance.modal_title").getString(), dialogX + 10, dialogY + 8, 0xFFFFFFFF, false);
+        graphics.drawString(font, "§6∑ " + tr("global_balance.modal_title"), dialogX + 10, dialogY + 8, 0xFFFFFFFF, false);
 
-        // Close Button [✕]
         int closeX = dialogX + dialogW - 20;
         int closeY = dialogY + 4;
-        boolean closeHover = mouseX >= closeX && mouseX <= closeX + 16 && mouseY >= closeY && mouseY <= closeY + 16;
+        boolean closeHover = ClientDialog.inside(mouseX, mouseY, closeX, closeY, 16, 16);
         graphics.fill(closeX, closeY, closeX + 16, closeY + 16, closeHover ? 0xFF992222 : 0xFF2A3345);
         graphics.renderOutline(closeX, closeY, 16, 16, closeHover ? 0xFFFF4444 : 0xFF4A5A78);
         graphics.drawCenteredString(font, "✕", closeX + 8, closeY + 4, closeHover ? 0xFFFFFFFF : 0xFFAAAAAA);
 
         int bannerY = dialogY + 26;
-        int bannerH = 26;
-        graphics.fill(dialogX + 6, bannerY, dialogX + dialogW - 6, bannerY + bannerH, 0xDD18202E);
-        graphics.renderOutline(dialogX + 6, bannerY, dialogW - 12, bannerH, 0xFF2A364D);
+        graphics.fill(dialogX + 6, bannerY, dialogX + dialogW - 6, bannerY + 26, 0xDD18202E);
+        graphics.renderOutline(dialogX + 6, bannerY, dialogW - 12, 26, 0xFF2A364D);
 
-        // A. Net Power
+        // Net power
         int pX = dialogX + 12;
         int pY = bannerY + 5;
         double netGen = cachedSummary.totalGeneratedEUt();
         double netDrain = cachedSummary.totalConsumedEUt();
         double netEUt = netGen - netDrain;
-
         String powerText;
         int powerColor;
         if (Math.abs(netEUt) < 0.001) {
-            powerText = "§e⚡ " + Component.translatable("gui.gtcalcboard.global_balance.power_balanced").getString();
+            powerText = "§e⚡ " + tr("global_balance.power_balanced");
             powerColor = 0xFFFFAA00;
         } else if (netEUt > 0) {
-            powerText = "§a⚡ +" + ClientGuiFormat.formatEUt(netEUt) + " (" + Component.translatable("gui.gtcalcboard.global_balance.power_surplus").getString() + " ●)";
+            powerText = "§a⚡ +" + ClientGuiFormat.formatEUt(netEUt) + " (" + tr("global_balance.power_surplus") + " ●)";
             powerColor = 0xFF55FF55;
         } else {
-            powerText = "§c⚡ -" + ClientGuiFormat.formatEUt(-netEUt) + " (" + Component.translatable("gui.gtcalcboard.global_balance.power_deficit").getString() + " ●)";
+            powerText = "§c⚡ -" + ClientGuiFormat.formatEUt(-netEUt) + " (" + tr("global_balance.power_deficit") + " ●)";
             powerColor = 0xFFFF5555;
         }
-
         graphics.drawString(font, powerText, pX, pY, powerColor, false);
         int powerW = font.width(powerText);
-        hoveredPower = mouseX >= pX && mouseX <= pX + powerW && mouseY >= pY && mouseY <= pY + 12;
+        hoveredPower = ClientDialog.inside(mouseX, mouseY, pX, pY, powerW, 12);
+        graphics.drawString(font, String.format("§7(+%s / -%s)", ClientGuiFormat.formatCompactNumber(netGen), ClientGuiFormat.formatCompactNumber(netDrain)), pX + powerW + 6, pY + 1, 0xFF888888, false);
 
-        // Sub-power info
-        String subPowerStr = String.format("§7(+%s / -%s)", ClientGuiFormat.formatCompactNumber(netGen), ClientGuiFormat.formatCompactNumber(netDrain));
-        graphics.drawString(font, subPowerStr, pX + powerW + 6, pY + 1, 0xFF888888, false);
-
-        // B. Total Machines & Pages Count
-        String countFormatted = cachedSummary.totalMachineCount() >= 100_000
-            ? ClientGuiFormat.formatCompactNumber(cachedSummary.totalMachineCount())
-            : String.format(Locale.ROOT, "%,d", cachedSummary.totalMachineCount());
-        String machStr = "§6▦ " + countFormatted + Component.translatable("gui.gtcalcboard.machine_unit").getString();
+        // Machine and page counts
+        int machines = cachedSummary.totalMachineCount();
+        String machStr = "§6▦ " + (machines >= 100_000 ? ClientGuiFormat.formatCompactNumber(machines) : String.format(Locale.ROOT, "%,d", machines)) + tr("machine_unit");
         int machW = font.width(machStr);
         int machX = dialogX + dialogW - 18 - machW;
         graphics.drawString(font, machStr, machX, pY, 0xFFFFFFFF, false);
-        hoveredMachines = mouseX >= machX && mouseX <= machX + machW && mouseY >= pY && mouseY <= pY + 12;
+        hoveredMachines = ClientDialog.inside(mouseX, mouseY, machX, pY, machW, 12);
+        String pageCountStr = "§7(" + cachedSummary.selectedPages().size() + "/" + ApiStorage.getInstance().getPages().size() + " " + tr("global_balance.pages_selected") + ")";
+        graphics.drawString(font, pageCountStr, machX - font.width(pageCountStr) - 8, pY, 0xFFAAAAAA, false);
 
-        String pageCountStr = "§7(" + cachedSummary.selectedPages().size() + "/" + ApiStorage.getInstance().getPages().size() + " " + Component.translatable("gui.gtcalcboard.global_balance.pages_selected").getString() + ")";
-        int pageCountW = font.width(pageCountStr);
-        graphics.drawString(font, pageCountStr, machX - pageCountW - 8, pY, 0xFFAAAAAA, false);
-
-        int sidebarX = dialogX + 6;
-        int sidebarY = bannerY + bannerH + 4;
-        int sidebarH = dialogH - (sidebarY - dialogY) - 6;
-
-        renderSidebar(graphics, font, sidebarX, sidebarY, SIDEBAR_WIDTH, sidebarH, mouseX, mouseY);
-
+        renderSidebar(graphics, font, mouseX, mouseY);
         graphics.fill(dialogX + SIDEBAR_WIDTH + 8, sidebarY, dialogX + SIDEBAR_WIDTH + 9, sidebarY + sidebarH, 0xFF283448);
-
-        int mainX = dialogX + SIDEBAR_WIDTH + 12;
-        int mainY = sidebarY;
-        int mainW = dialogW - SIDEBAR_WIDTH - 18;
-        int mainH = sidebarH;
-
-        renderMainContent(graphics, font, mainX, mainY, mainW, mainH, mouseX, mouseY);
-
+        renderMainContent(graphics, font, mainX, sidebarY, mainW, sidebarH, mouseX, mouseY);
         graphics.pose().popPose();
 
         if (contributionPopup.isVisible()) {
             contributionPopup.render(graphics, screenWidth, screenHeight, mouseX, mouseY);
         } else {
-            // Render Tooltips
             renderTooltips(graphics, font, mouseX, mouseY, screenWidth, screenHeight);
         }
     }
 
-    private void renderSidebar(GuiGraphics graphics, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-        // Container background
+    private void renderSidebar(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+        int x = sidebarX, y = sidebarY, w = SIDEBAR_WIDTH, h = sidebarH;
         graphics.fill(x, y, x + w, y + h, 0x88141C29);
         graphics.renderOutline(x, y, w, h, 0xFF283448);
-
-        // Header Title
         graphics.fill(x, y, x + w, y + 16, 0xCC1C2536);
-        graphics.drawString(font, "§6▪ " + Component.translatable("gui.gtcalcboard.global_balance.included_pages").getString(), x + 6, y + 4, 0xFFFFFFFF, false);
+        graphics.drawString(font, "§6▪ " + tr("global_balance.included_pages"), x + 6, y + 4, 0xFFFFFFFF, false);
 
-        // Bottom Action Buttons ([Select All] / [Deselect All])
-        int btnH = 15;
-        int btnY = y + h - btnH - 3;
-        int btnW = (w - 9) / 2;
-
-        int allBtnX = x + 3;
-        int noneBtnX = allBtnX + btnW + 3;
-
-        boolean allHover = mouseX >= allBtnX && mouseX <= allBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-        boolean noneHover = mouseX >= noneBtnX && mouseX <= noneBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-
-        graphics.fill(allBtnX, btnY, allBtnX + btnW, btnY + btnH, allHover ? 0xFF2B4466 : 0xFF1C2C44);
-        graphics.renderOutline(allBtnX, btnY, btnW, btnH, allHover ? 0xFF55AAFF : 0xFF355580);
-        graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.global_balance.select_all").getString(), allBtnX + btnW / 2, btnY + 4, allHover ? 0xFFFFFFFF : 0xFFAAD4FF);
-
-        graphics.fill(noneBtnX, btnY, noneBtnX + btnW, btnY + btnH, noneHover ? 0xFF442B2B : 0xFF331C1C);
-        graphics.renderOutline(noneBtnX, btnY, btnW, btnH, noneHover ? 0xFFFF5555 : 0xFF663535);
-        graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.global_balance.deselect_all").getString(), noneBtnX + btnW / 2, btnY + 4, noneHover ? 0xFFFFFFFF : 0xFFFF8888);
-
-        // Scrollable Page List
-        int listY = y + 18;
-        int listH = btnY - listY - 2;
+        boolean allHover = ClientDialog.inside(mouseX, mouseY, allBtnX, btnY, btnW, 15);
+        boolean noneHover = ClientDialog.inside(mouseX, mouseY, noneBtnX, btnY, btnW, 15);
+        graphics.fill(allBtnX, btnY, allBtnX + btnW, btnY + 15, allHover ? 0xFF2B4466 : 0xFF1C2C44);
+        graphics.renderOutline(allBtnX, btnY, btnW, 15, allHover ? 0xFF55AAFF : 0xFF355580);
+        graphics.drawCenteredString(font, tr("global_balance.select_all"), allBtnX + btnW / 2, btnY + 4, allHover ? 0xFFFFFFFF : 0xFFAAD4FF);
+        graphics.fill(noneBtnX, btnY, noneBtnX + btnW, btnY + 15, noneHover ? 0xFF442B2B : 0xFF331C1C);
+        graphics.renderOutline(noneBtnX, btnY, btnW, 15, noneHover ? 0xFFFF5555 : 0xFF663535);
+        graphics.drawCenteredString(font, tr("global_balance.deselect_all"), noneBtnX + btnW / 2, btnY + 4, noneHover ? 0xFFFFFFFF : 0xFFFF8888);
 
         List<ApiStoragePages.Page> pages = getDisplayPages();
-        int rowH = 18;
-        int totalH = pages.size() * rowH;
-        maxPageScrollY = Math.max(0, totalH - listH);
+        maxPageScrollY = Math.max(0, pages.size() * PAGE_ROW_H - pageListH);
         pageScrollY = Math.max(0, Math.min(maxPageScrollY, pageScrollY));
 
-        ClientGui.Scissor.enableScissor(graphics, x + 2, listY, x + w - 2, listY + listH);
-
-        int curY = listY - (int) pageScrollY;
-        for (int i = 0; i < pages.size(); i++) {
+        ClientGui.Scissor.enableScissor(graphics, x + 2, pageListY, x + w - 2, pageListY + pageListH);
+        int curY = pageListY - (int) pageScrollY;
+        for (int i = 0; i < pages.size(); i++, curY += PAGE_ROW_H) {
             ApiStoragePages.Page page = pages.get(i);
             boolean isChecked = selectedPageIds.contains(page.getId());
-            boolean rowHover = mouseX >= x + 3 && mouseX <= x + w - 3 && mouseY >= curY && mouseY <= curY + rowH - 1 && mouseY >= listY && mouseY <= listY + listH;
-
+            boolean rowHover = mouseX >= x + 3 && mouseX <= x + w - 3 && mouseY >= curY && mouseY <= curY + PAGE_ROW_H - 1 && mouseY >= pageListY && mouseY <= pageListY + pageListH;
             int rowBg = isChecked ? (rowHover ? 0x99253A55 : 0x771E2D44) : (rowHover ? 0x66222833 : 0x44181E26);
-            graphics.fill(x + 3, curY, x + w - 3, curY + rowH - 1, rowBg);
-
-            // Checkbox indicator
-            String checkMark = isChecked ? "§a[✔]" : "§7[  ]";
-            graphics.drawString(font, checkMark, x + 6, curY + 5, 0xFFFFFFFF, false);
-
-            // Page Name
+            graphics.fill(x + 3, curY, x + w - 3, curY + PAGE_ROW_H - 1, rowBg);
+            graphics.drawString(font, isChecked ? "§a[✔]" : "§7[  ]", x + 6, curY + 5, 0xFFFFFFFF, false);
             String pName = (i + 1) + ". " + page.getName();
-            if (font.width(pName) > w - 42) {
-                pName = font.plainSubstrByWidth(pName, w - 46) + "..";
-            }
-            graphics.drawString(font, isChecked ? "§f" + pName : "§8" + pName, x + 28, curY + 5, 0xFFFFFFFF, false);
-
-            curY += rowH;
+            if (font.width(pName) > w - 42) pName = font.plainSubstrByWidth(pName, w - 46) + "..";
+            graphics.drawString(font, (isChecked ? "§f" : "§8") + pName, x + 28, curY + 5, 0xFFFFFFFF, false);
         }
-
         ClientGui.Scissor.disableScissor(graphics);
     }
 
+    private String[] tabLabels() {
+        return new String[] {
+            tr("addon_cat.all") + " (" + (cachedSummary.rawInputs().size() + cachedSummary.netOutputs().size() + cachedSummary.fullyBalanced().size()) + ")",
+            "§c" + tr("global_balance.tab_deficits") + " (" + cachedSummary.rawInputs().size() + ")",
+            "§a" + tr("global_balance.tab_surplus") + " (" + cachedSummary.netOutputs().size() + ")",
+            "§b" + tr("global_balance.tab_balanced") + " (" + cachedSummary.fullyBalanced().size() + ")"
+        };
+    }
+
     private void renderMainContent(GuiGraphics graphics, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-        // Container background
         graphics.fill(x, y, x + w, y + h, 0x88141C29);
         graphics.renderOutline(x, y, w, h, 0xFF283448);
 
-        // Filter Tabs & Search Box
         int tabY = y + 3;
-        int tabH = 14;
-        String[] tabs = {
-            Component.translatable("gui.gtcalcboard.addon_cat.all").getString() + " (" + countAllStacks() + ")",
-            "§c" + Component.translatable("gui.gtcalcboard.global_balance.tab_deficits").getString() + " (" + cachedSummary.rawInputs().size() + ")",
-            "§a" + Component.translatable("gui.gtcalcboard.global_balance.tab_surplus").getString() + " (" + cachedSummary.netOutputs().size() + ")",
-            "§b" + Component.translatable("gui.gtcalcboard.global_balance.tab_balanced").getString() + " (" + cachedSummary.fullyBalanced().size() + ")"
-        };
-
+        String[] tabs = tabLabels();
         int curTabX = x + 4;
         for (int i = 0; i < tabs.length; i++) {
-            String tabText = tabs[i];
-            int tabW = font.width(tabText) + 8;
-            boolean active = (filterTab == i);
-            boolean tabHover = mouseX >= curTabX && mouseX <= curTabX + tabW && mouseY >= tabY && mouseY <= tabY + tabH;
-
-            graphics.fill(curTabX, tabY, curTabX + tabW, tabY + tabH, active ? 0xFF2B4466 : (tabHover ? 0xFF1C2C44 : 0xFF181F2C));
-            graphics.renderOutline(curTabX, tabY, tabW, tabH, active ? 0xFF00E5FF : (tabHover ? 0xFF4A5F80 : 0xFF2A364D));
-            graphics.drawString(font, tabText, curTabX + 4, tabY + 3, active ? 0xFFFFFFFF : 0xFFAAAAAA, false);
-
+            int tabW = font.width(tabs[i]) + 8;
+            boolean active = filterTab == i;
+            boolean tabHover = ClientDialog.inside(mouseX, mouseY, curTabX, tabY, tabW, 14);
+            graphics.fill(curTabX, tabY, curTabX + tabW, tabY + 14, active ? 0xFF2B4466 : (tabHover ? 0xFF1C2C44 : 0xFF181F2C));
+            graphics.renderOutline(curTabX, tabY, tabW, 14, active ? 0xFF00E5FF : (tabHover ? 0xFF4A5F80 : 0xFF2A364D));
+            graphics.drawString(font, tabs[i], curTabX + 4, tabY + 3, active ? 0xFFFFFFFF : 0xFFAAAAAA, false);
             curTabX += tabW + 3;
         }
 
-        // Search Box (docked to the right)
-        int searchW = 85;
-        int searchX = x + w - searchW - 4;
-        if (searchBox != null) {
-            searchBox.setX(searchX);
-            searchBox.setY(tabY);
-            searchBox.render(graphics, mouseX, mouseY, 0);
-        }
+        searchBox.setX(x + w - 85 - 4);
+        searchBox.setY(tabY);
+        searchBox.render(graphics, mouseX, mouseY, 0);
 
-        // Material Rows List
         int listY = y + 22;
         int listH = h - 26;
-
         List<BalanceRowItem> rows = buildDisplayRows();
-        int rowH = 20;
-        int totalH = rows.size() * rowH;
+        int totalH = rows.size() * ITEM_ROW_H;
         maxItemScrollY = Math.max(0, totalH - listH);
         itemScrollY = Math.max(0, Math.min(maxItemScrollY, itemScrollY));
 
         ClientGui.Scissor.enableScissor(graphics, x + 2, listY, x + w - 2, listY + listH);
-
         int curY = listY - (int) itemScrollY;
         if (rows.isEmpty()) {
-            graphics.drawString(font, "  §8" + Component.translatable("gui.gtcalcboard.none").getString(), x + 10, curY + 8, 0xFF888888, false);
-        } else {
-            for (BalanceRowItem item : rows) {
-                if (curY >= listY - rowH && curY <= listY + listH) {
-                    renderItemRow(graphics, font, x + 3, curY, w - 6, rowH - 1, item, mouseX, mouseY, listY, listH);
-                }
-                curY += rowH;
-            }
+            graphics.drawString(font, "  §8" + tr("none"), x + 10, curY + 8, 0xFF888888, false);
         }
-
+        for (BalanceRowItem item : rows) {
+            if (curY >= listY - ITEM_ROW_H && curY <= listY + listH) {
+                renderItemRow(graphics, font, x + 3, curY, w - 6, ITEM_ROW_H - 1, item, mouseX, mouseY, listY, listH);
+            }
+            curY += ITEM_ROW_H;
+        }
         ClientGui.Scissor.disableScissor(graphics);
 
-        // Render scrollbar
         if (maxItemScrollY > 0) {
             int sbX = x + w - 4;
             graphics.fill(sbX, listY, sbX + 2, listY + listH, 0x55000000);
@@ -365,106 +284,58 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         }
     }
 
-    private static class BalanceRowItem {
-        final ApiModelRecipe.Stack stack;
-        final double netRate;
-        final double producedRate;
-        final double consumedRate;
-        final int statusType; // 0: Deficit (●), 1: Surplus (●), 2: Balanced (●/●)
-
-        BalanceRowItem(ApiModelRecipe.Stack stack, double netRate, double producedRate, double consumedRate, int statusType) {
-            this.stack = stack;
-            this.netRate = netRate;
-            this.producedRate = producedRate;
-            this.consumedRate = consumedRate;
-            this.statusType = statusType;
-        }
-    }
-
-    private int countAllStacks() {
-        return cachedSummary.rawInputs().size() + cachedSummary.netOutputs().size() + cachedSummary.fullyBalanced().size();
-    }
+    /** statusType: 0 deficit, 1 surplus, 2 balanced. */
+    private record BalanceRowItem(ApiModelRecipe.Stack stack, double netRate, double producedRate, double consumedRate, int statusType) {}
 
     private List<BalanceRowItem> buildDisplayRows() {
         List<BalanceRowItem> items = new ArrayList<>();
-
-        // Add Deficits
-        if (filterTab == 0 || filterTab == 1) {
-            for (Map.Entry<ApiModelRecipe.Stack, Double> e : cachedSummary.rawInputs().entrySet()) {
-                if (matchesSearch(e.getKey())) {
-                    double cons = findRate(cachedSummary.totalConsumption(), e.getKey());
-                    double prod = findRate(cachedSummary.totalProduction(), e.getKey());
-                    items.add(new BalanceRowItem(e.getKey(), -e.getValue(), prod, cons, 0));
-                }
-            }
-        }
-
-        // Add Surplus
-        if (filterTab == 0 || filterTab == 2) {
-            for (Map.Entry<ApiModelRecipe.Stack, Double> e : cachedSummary.netOutputs().entrySet()) {
-                if (matchesSearch(e.getKey())) {
-                    double cons = findRate(cachedSummary.totalConsumption(), e.getKey());
-                    double prod = findRate(cachedSummary.totalProduction(), e.getKey());
-                    items.add(new BalanceRowItem(e.getKey(), e.getValue(), prod, cons, 1));
-                }
-            }
-        }
-
-        // Add Balanced
-        if (filterTab == 0 || filterTab == 3) {
-            for (Map.Entry<ApiModelRecipe.Stack, Double> e : cachedSummary.fullyBalanced().entrySet()) {
-                if (matchesSearch(e.getKey())) {
-                    double prod = e.getValue();
-                    items.add(new BalanceRowItem(e.getKey(), 0.0, prod, prod, 2));
-                }
-            }
-        }
-
+        addRows(items, cachedSummary.rawInputs(), 0);
+        addRows(items, cachedSummary.netOutputs(), 1);
+        addRows(items, cachedSummary.fullyBalanced(), 2);
         return items;
     }
 
-    private boolean matchesSearch(ApiModelRecipe.Stack stack) {
-        if (searchQuery.isEmpty()) return true;
-        if (stack == null) return false;
-        return stack.getDisplayName().toLowerCase().contains(searchQuery);
+    private void addRows(List<BalanceRowItem> items, Map<ApiModelRecipe.Stack, Double> map, int status) {
+        if (filterTab != 0 && filterTab != status + 1) return;
+        for (Map.Entry<ApiModelRecipe.Stack, Double> e : map.entrySet()) {
+            ApiModelRecipe.Stack stack = e.getKey();
+            if (!searchQuery.isEmpty() && (stack == null || !stack.getDisplayName().toLowerCase().contains(searchQuery))) continue;
+            if (status == 2) {
+                items.add(new BalanceRowItem(stack, 0.0, e.getValue(), e.getValue(), 2));
+            } else {
+                double prod = findRate(cachedSummary.totalProduction(), stack);
+                double cons = findRate(cachedSummary.totalConsumption(), stack);
+                items.add(new BalanceRowItem(stack, status == 0 ? -e.getValue() : e.getValue(), prod, cons, status));
+            }
+        }
     }
 
     private void renderItemRow(GuiGraphics graphics, Font font, int x, int y, int w, int h, BalanceRowItem item, int mouseX, int mouseY, int listY, int listH) {
-        boolean rowHover = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h && mouseY >= listY && mouseY <= listY + listH;
-
-        int rowBg = rowHover ? 0x8825354D : 0x55192230;
-        int rowBorder = rowHover ? 0xFF00E5FF : 0x44283448;
-        graphics.fill(x, y, x + w, y + h, rowBg);
-        graphics.renderOutline(x, y, w, h, rowBorder);
-
+        boolean rowHover = ClientDialog.inside(mouseX, mouseY, x, y, w, h) && mouseY >= listY && mouseY <= listY + listH;
+        graphics.fill(x, y, x + w, y + h, rowHover ? 0x8825354D : 0x55192230);
+        graphics.renderOutline(x, y, w, h, rowHover ? 0xFF00E5FF : 0x44283448);
         ClientRender.Ingredients.render(graphics, item.stack, x + 4, y + 1);
 
         String tagStr = switch (item.statusType) {
-            case 0 -> "§c[" + Component.translatable("gui.gtcalcboard.tooltip.deficit").getString() + " ●]";
-            case 1 -> "§a[" + Component.translatable("gui.gtcalcboard.tooltip.surplus").getString() + " ●]";
-            default -> "§b[" + Component.translatable("gui.gtcalcboard.global_balance.balanced_tag").getString() + " ●]";
+            case 0 -> "§c[" + tr("tooltip.deficit") + " ●]";
+            case 1 -> "§a[" + tr("tooltip.surplus") + " ●]";
+            default -> "§b[" + tr("global_balance.balanced_tag") + " ●]";
         };
-        int tagW = font.width(tagStr);
-        int tagX = x + w - 6 - tagW;
+        int tagX = x + w - 6 - font.width(tagStr);
         graphics.drawString(font, tagStr, tagX, y + 5, 0xFFFFFFFF, false);
 
-        String sign = item.netRate > 0.0001 ? "+" : "";
-        String rateFormatted = sign + (item.stack.isStressUnit() ? ClientGuiFormat.formatRate(item.netRate, item.stack) : ClientRenderCard.formatRate(item.netRate, item.stack.isFluid()));
+        String rateFormatted = (item.netRate > 0.0001 ? "+" : "") + (item.stack.isStressUnit() ? ClientGuiFormat.formatRate(item.netRate, item.stack) : ClientRenderCard.formatRate(item.netRate, item.stack.isFluid()));
         int rateColor = item.statusType == 0 ? 0xFFFF5555 : (item.statusType == 1 ? 0xFF55FF55 : 0xFF55FFFF);
-        int rateW = font.width(rateFormatted);
-        int rateX = tagX - 6 - rateW;
+        int rateX = tagX - 6 - font.width(rateFormatted);
         graphics.drawString(font, rateFormatted, rateX, y + 5, rateColor, false);
 
         String flowDetails = String.format("§7(+%s -%s)", ClientGuiFormat.formatCompactNumber(item.producedRate), ClientGuiFormat.formatCompactNumber(item.consumedRate));
-        int flowW = font.width(flowDetails);
-        int flowX = rateX - 6 - flowW;
+        int flowX = rateX - 6 - font.width(flowDetails);
         graphics.drawString(font, flowDetails, flowX, y + 5, 0xFF888888, false);
 
         int maxNameW = Math.max(20, (flowX - 6) - (x + 24));
         String name = item.stack.getDisplayName();
-        if (font.width(name) > maxNameW) {
-            name = font.plainSubstrByWidth(name, maxNameW - 6) + "..";
-        }
+        if (font.width(name) > maxNameW) name = font.plainSubstrByWidth(name, maxNameW - 6) + "..";
         graphics.drawString(font, "§f" + name, x + 24, y + 5, 0xFFFFFFFF, false);
 
         if (rowHover) {
@@ -474,9 +345,9 @@ public class ClientDialogTotals implements ClientDialog.Modal {
     }
 
     private void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY, int screenWidth, int screenHeight) {
-        if (hoveredPower && cachedSummary != null) {
-            List<Component> tooltip = new ArrayList<>();
-            tooltip.add(Component.literal("§6⚡ " + Component.translatable("gui.gtcalcboard.global_balance.modal_title").getString()));
+        List<Component> tooltip = new ArrayList<>();
+        if (hoveredPower) {
+            tooltip.add(Component.literal("§6⚡ " + tr("global_balance.modal_title")));
             double netEUt = cachedSummary.totalGeneratedEUt() - cachedSummary.totalConsumedEUt();
             var tier = cachedSummary.highestVoltageTier();
             if (tier == null) tier = ApiModelTypes.Voltage.LV;
@@ -484,265 +355,134 @@ public class ClientDialogTotals implements ClientDialog.Modal {
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§a+Gen: §f%,.2f EU/t", cachedSummary.totalGeneratedEUt())));
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§c-Drain: §f%,.2f EU/t", cachedSummary.totalConsumedEUt())));
             tooltip.add(Component.literal(String.format(Locale.ROOT, "§e= Net: §f%,.2f EU/t (%,.2fA %s)", netEUt, amps, tier.getName())));
-            com.gtceu.calcboard.ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenWidth, screenHeight);
-            return;
-        }
-
-        if (hoveredMachines && cachedSummary != null && !cachedSummary.machineBreakdown().isEmpty()) {
-            List<Component> tooltip = new ArrayList<>();
-            tooltip.add(Component.literal("§6▦ " + Component.translatable("gui.gtcalcboard.total_machines_breakdown").getString()));
-            for (Map.Entry<String, Integer> entry : cachedSummary.machineBreakdown().entrySet()) {
-                tooltip.add(Component.literal("§7• " + entry.getKey() + ": §f" + entry.getValue() + Component.translatable("gui.gtcalcboard.machine_unit").getString()));
-            }
-            com.gtceu.calcboard.ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenWidth, screenHeight);
-            return;
-        }
-
-        if (hoveredStack != null) {
-            List<Component> tooltip = new ArrayList<>();
+        } else if (hoveredMachines && !cachedSummary.machineBreakdown().isEmpty()) {
+            tooltip.add(Component.literal("§6▦ " + tr("total_machines_breakdown")));
+            cachedSummary.machineBreakdown().forEach((name, count) -> tooltip.add(Component.literal("§7• " + name + ": §f" + count + tr("machine_unit"))));
+        } else if (hoveredStack != null) {
             tooltip.add(Component.literal(hoveredStack.getDisplayName()));
-            String exactRateStr = ClientGuiFormat.formatExactRate(hoveredRate, hoveredStack);
-            String ratePrefix = hoveredRate > 0 ? "+" : "";
-            tooltip.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.global_balance.net_rate").getString() + ": §f" + ratePrefix + exactRateStr));
+            tooltip.add(Component.literal("§7" + tr("global_balance.net_rate") + ": §f" + (hoveredRate > 0 ? "+" : "") + ClientGuiFormat.formatExactRate(hoveredRate, hoveredStack)));
             appendRecirculationBreakdown(tooltip, hoveredStack);
-            tooltip.add(Component.literal("§8" + Component.translatable("gui.gtcalcboard.global_balance.click_drilldown_hint").getString()));
-            com.gtceu.calcboard.ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenWidth, screenHeight);
+            tooltip.add(Component.literal("§8" + tr("global_balance.click_drilldown_hint")));
+        } else {
+            return;
         }
+        ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenWidth, screenHeight);
     }
 
     private void appendRecirculationBreakdown(List<Component> tooltip, ApiModelRecipe.Stack stack) {
-        if (stack == null) return;
-        double[] totals = new double[2];
+        double internal = 0, total = 0;
         for (ApiStoragePages.Page page : getDisplayPages()) {
-            if (selectedPageIds.contains(page.getId())) {
-                accumulatePageRecirculation(page, stack, totals);
+            ApiModelGraph graph = page.getGraph();
+            if (!selectedPageIds.contains(page.getId()) || graph == null) continue;
+            for (var meta : ApiSolverEfficiency.precomputeDampedLoopMetas(graph, null)) {
+                if (!meta.resource().matches(stack)) continue;
+                double sExt = meta.computeExternalSupply(graph, null, null);
+                double sSteady = meta.computeSteadyStateSupply(graph, null, null);
+                internal += Math.max(0.0, sSteady - sExt);
+                total += sSteady;
             }
         }
-        if (totals[0] > 0.0001) {
-            String recircStr = ClientGuiFormat.formatExactRate(totals[0], stack);
-            String totalStr = ClientGuiFormat.formatExactRate(totals[1], stack);
-            tooltip.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.tooltip.internal_recirculation").getString() + ": §b" + recircStr));
-            tooltip.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.tooltip.total_recirculation_throughput").getString() + ": §a" + totalStr));
+        if (internal > 0.0001) {
+            tooltip.add(Component.literal("§7" + tr("tooltip.internal_recirculation") + ": §b" + ClientGuiFormat.formatExactRate(internal, stack)));
+            tooltip.add(Component.literal("§7" + tr("tooltip.total_recirculation_throughput") + ": §a" + ClientGuiFormat.formatExactRate(total, stack)));
         }
-    }
-
-    private void accumulatePageRecirculation(ApiStoragePages.Page page, ApiModelRecipe.Stack stack, double[] totals) {
-        if (page.getGraph() == null) return;
-        var metas = com.gtceu.calcboard.ApiSolverEfficiency.precomputeDampedLoopMetas(page.getGraph(), null);
-        for (var meta : metas) {
-            accumulateMetaRecirculation(page.getGraph(), meta, stack, totals);
-        }
-    }
-
-    private void accumulateMetaRecirculation(
-            com.gtceu.calcboard.ApiModelGraph graph,
-            com.gtceu.calcboard.ApiSolverEfficiency.PrecomputedDampedLoopMeta meta,
-            ApiModelRecipe.Stack stack,
-            double[] totals
-    ) {
-        if (!meta.resource().matches(stack)) return;
-        double sExt = meta.computeExternalSupply(graph, null, null);
-        double sSteady = meta.computeSteadyStateSupply(graph, null, null);
-        double internalLoop = Math.max(0.0, sSteady - sExt);
-        totals[0] += internalLoop;
-        totals[1] += sSteady;
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int screenW = parent != null && parent.width > 0 ? parent.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        int screenH = parent != null && parent.height > 0 ? parent.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        return mouseClicked(mouseX, mouseY, button, screenW, screenH);
-    }
-
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        if (!visible) return false;
-
         if (contributionPopup.isVisible()) {
             return contributionPopup.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
         }
+        layout(screenWidth, screenHeight);
+        boolean left = button == 0;
 
-        Font font = Minecraft.getInstance().font;
-        int dialogW = Math.min(DIALOG_WIDTH, screenWidth - 16);
-        int dialogH = Math.min(DIALOG_HEIGHT, screenHeight - 16);
-        int dialogX = (screenWidth - dialogW) / 2;
-        int dialogY = (screenHeight - dialogH) / 2;
-
-        // 1. Close button
-        int closeX = dialogX + dialogW - 20;
-        int closeY = dialogY + 4;
-        if (mouseX >= closeX && mouseX <= closeX + 16 && mouseY >= closeY && mouseY <= closeY + 16 && button == 0) {
+        if (left && ClientDialog.inside(mouseX, mouseY, dialogX + dialogW - 20, dialogY + 4, 16, 16)) {
             close();
             return true;
         }
-
-        int sidebarX = dialogX + 6;
-        int bannerH = 26;
-        int sidebarY = dialogY + 26 + bannerH + 4;
-        int sidebarH = dialogH - (sidebarY - dialogY) - 6;
-
-        int btnH = 15;
-        int btnY = sidebarY + sidebarH - btnH - 3;
-        int btnW = (SIDEBAR_WIDTH - 9) / 2;
-        int allBtnX = sidebarX + 3;
-        int noneBtnX = allBtnX + btnW + 3;
-
-        // [Select All] clicked
-        if (mouseX >= allBtnX && mouseX <= allBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH && button == 0) {
-            for (ApiStoragePages.Page page : getDisplayPages()) {
-                selectedPageIds.add(page.getId());
-            }
-            this.dirty = true;
-            playClickSound();
-            return true;
+        if (left && ClientDialog.inside(mouseX, mouseY, allBtnX, btnY, btnW, 15)) {
+            getDisplayPages().forEach(p -> selectedPageIds.add(p.getId()));
+            return pagesChanged();
         }
-
-        // [Deselect All] clicked
-        if (mouseX >= noneBtnX && mouseX <= noneBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH && button == 0) {
+        if (left && ClientDialog.inside(mouseX, mouseY, noneBtnX, btnY, btnW, 15)) {
             selectedPageIds.clear();
-            this.dirty = true;
-            playClickSound();
-            return true;
+            return pagesChanged();
         }
-
-        int pageListY = sidebarY + 18;
-        int pageListH = btnY - pageListY - 2;
-        if (mouseX >= sidebarX && mouseX <= sidebarX + SIDEBAR_WIDTH && mouseY >= pageListY && mouseY <= pageListY + pageListH && button == 0) {
+        if (left && ClientDialog.inside(mouseX, mouseY, sidebarX, pageListY, SIDEBAR_WIDTH, pageListH)) {
             List<ApiStoragePages.Page> pages = getDisplayPages();
-            int rowH = 18;
-            int clickedIdx = (int) ((mouseY - pageListY + pageScrollY) / rowH);
+            int clickedIdx = (int) ((mouseY - pageListY + pageScrollY) / PAGE_ROW_H);
             if (clickedIdx >= 0 && clickedIdx < pages.size()) {
-                ApiStoragePages.Page p = pages.get(clickedIdx);
-                if (selectedPageIds.contains(p.getId())) {
-                    selectedPageIds.remove(p.getId());
-                } else {
-                    selectedPageIds.add(p.getId());
-                }
-                this.dirty = true;
-                playClickSound();
-                return true;
+                String id = pages.get(clickedIdx).getId();
+                if (!selectedPageIds.remove(id)) selectedPageIds.add(id);
+                return pagesChanged();
             }
         }
 
-        int mainX = dialogX + SIDEBAR_WIDTH + 12;
+        Font font = Minecraft.getInstance().font;
         int tabY = sidebarY + 3;
-        int tabH = 14;
-
-        String[] tabs = {
-            Component.translatable("gui.gtcalcboard.addon_cat.all").getString() + " (" + countAllStacks() + ")",
-            "§c" + Component.translatable("gui.gtcalcboard.global_balance.tab_deficits").getString() + " (" + cachedSummary.rawInputs().size() + ")",
-            "§a" + Component.translatable("gui.gtcalcboard.global_balance.tab_surplus").getString() + " (" + cachedSummary.netOutputs().size() + ")",
-            "§b" + Component.translatable("gui.gtcalcboard.global_balance.tab_balanced").getString() + " (" + cachedSummary.fullyBalanced().size() + ")"
-        };
-
         int curTabX = mainX + 4;
+        String[] tabs = tabLabels();
         for (int i = 0; i < tabs.length; i++) {
             int curW = font.width(tabs[i]) + 8;
-            if (mouseX >= curTabX && mouseX <= curTabX + curW && mouseY >= tabY && mouseY <= tabY + tabH && button == 0) {
-                this.filterTab = i;
-                this.itemScrollY = 0;
-                playClickSound();
+            if (left && ClientDialog.inside(mouseX, mouseY, curTabX, tabY, curW, 14)) {
+                filterTab = i;
+                itemScrollY = 0;
+                ClientDialog.clickSound(1.0F);
                 return true;
             }
             curTabX += curW + 3;
         }
 
-        // Search Box click
-        if (searchBox != null && searchBox.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
+        if (searchBox.mouseClicked(mouseX, mouseY, button)) return true;
 
         int itemListY = sidebarY + 22;
-        int mainW = dialogW - SIDEBAR_WIDTH - 18;
-        int itemListH = sidebarH - 26;
-        if (mouseX >= mainX && mouseX <= mainX + mainW && mouseY >= itemListY && mouseY <= itemListY + itemListH && button == 0) {
+        if (left && ClientDialog.inside(mouseX, mouseY, mainX, itemListY, mainW, sidebarH - 26)) {
             List<BalanceRowItem> rows = buildDisplayRows();
-            int rowH = 20;
-            int clickedIdx = (int) ((mouseY - itemListY + itemScrollY) / rowH);
+            int clickedIdx = (int) ((mouseY - itemListY + itemScrollY) / ITEM_ROW_H);
             if (clickedIdx >= 0 && clickedIdx < rows.size()) {
                 BalanceRowItem item = rows.get(clickedIdx);
-                List<ApiSolverSummary.GlobalSummary.PageContribution> contribs = cachedSummary.getContributionsFor(item.stack);
-                contributionPopup.open(item.stack, contribs, item.netRate);
-                playClickSound();
-                return true;
+                contributionPopup.open(item.stack, cachedSummary.getContributionsFor(item.stack), item.netRate);
+                ClientDialog.clickSound(1.0F);
             }
         }
-
         return true;
     }
 
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!visible) return false;
+    private boolean pagesChanged() {
+        dirty = true;
+        ClientDialog.clickSound(1.0F);
+        return true;
+    }
 
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (contributionPopup.isVisible()) {
             return contributionPopup.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         }
-
-        int dialogW = Math.min(DIALOG_WIDTH, parent.width - 16);
-        int dialogH = Math.min(DIALOG_HEIGHT, parent.height - 16);
-        int dialogX = (parent.width - dialogW) / 2;
-        int dialogY = (parent.height - dialogH) / 2;
-
-        int sidebarX = dialogX + 6;
-        int bannerH = 26;
-        int sidebarY = dialogY + 26 + bannerH + 4;
-        int sidebarH = dialogH - (sidebarY - dialogY) - 6;
-
-        // Sidebar scroll
-        if (mouseX >= sidebarX && mouseX <= sidebarX + SIDEBAR_WIDTH && mouseY >= sidebarY && mouseY <= sidebarY + sidebarH) {
-            if (maxPageScrollY > 0) {
-                pageScrollY = Math.max(0, Math.min(maxPageScrollY, pageScrollY - (delta * 18.0)));
-                return true;
-            }
+        layout(parent.width, parent.height);
+        if (maxPageScrollY > 0 && ClientDialog.inside(mouseX, mouseY, sidebarX, sidebarY, SIDEBAR_WIDTH, sidebarH)) {
+            pageScrollY = Math.max(0, Math.min(maxPageScrollY, pageScrollY - delta * PAGE_ROW_H));
+            return true;
         }
-
-        // Main table scroll
-        int mainX = dialogX + SIDEBAR_WIDTH + 12;
-        int mainW = dialogW - SIDEBAR_WIDTH - 18;
-        if (mouseX >= mainX && mouseX <= mainX + mainW && mouseY >= sidebarY && mouseY <= sidebarY + sidebarH) {
-            if (maxItemScrollY > 0) {
-                itemScrollY = Math.max(0, Math.min(maxItemScrollY, itemScrollY - (delta * 20.0)));
-                return true;
-            }
+        if (maxItemScrollY > 0 && ClientDialog.inside(mouseX, mouseY, mainX, sidebarY, mainW, sidebarH)) {
+            itemScrollY = Math.max(0, Math.min(maxItemScrollY, itemScrollY - delta * ITEM_ROW_H));
+            return true;
         }
-
         return false;
     }
 
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!visible) return false;
-
-        if (contributionPopup.isVisible()) {
-            return contributionPopup.keyPressed(keyCode, scanCode, modifiers);
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            close();
-            return true;
-        }
-
-        if (searchBox != null && searchBox.isFocused()) {
-            searchBox.keyPressed(keyCode, scanCode, modifiers);
-            return true;
-        }
-
+        if (contributionPopup.isVisible()) return contributionPopup.keyPressed(keyCode, scanCode, modifiers);
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
+        else if (searchBox.isFocused()) searchBox.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
 
+    @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        if (!visible) return false;
         if (contributionPopup.isVisible()) return true;
-
-        if (searchBox != null && searchBox.isFocused()) {
-            return searchBox.charTyped(codePoint, modifiers);
-        }
-        return false;
-    }
-
-    private void playClickSound() {
-        Minecraft.getInstance().getSoundManager().play(
-            net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)
-        );
+        return searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers);
     }
 
     private static double findRate(Map<ApiModelRecipe.Stack, Double> map, ApiModelRecipe.Stack stack) {
@@ -755,6 +495,3 @@ public class ClientDialogTotals implements ClientDialog.Modal {
         return 0.0;
     }
 }
-
-
-

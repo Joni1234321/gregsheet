@@ -1,10 +1,12 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.ApiCatalogParts.Summary.BOMItemEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -12,19 +14,38 @@ import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
+/** Parts list (BOM): the blocks needed to build every multiblock on the chosen pages. */
 public class ClientDialogParts implements ClientDialog.Modal {
+    private static final int DIALOG_WIDTH = 520;
+    private static final int DIALOG_HEIGHT = 290;
+    private static final int SIDEBAR_WIDTH = 105;
+    private static final int PAGE_ROW_H = 16;
+    private static final int ITEM_ROW_H = 18;
+    private static final String COPY_KEY = "gui.gtcalcboard.bom.copy_clipboard";
+    private static final String AE2_KEY = "gui.gtcalcboard.bom.export_ae2";
+    private static final String[] CATEGORY_KEYS = {
+        "gui.gtcalcboard.bom.filter.all", "gui.gtcalcboard.bom.filter.casings", "gui.gtcalcboard.bom.filter.coils",
+        "gui.gtcalcboard.bom.filter.hatches", "gui.gtcalcboard.bom.filter.controllers"
+    };
+    /** Category shown by each filter tab; null means all. */
+    private static final ApiCatalogParts.Category[] CATEGORY_FILTERS = {
+        null, ApiCatalogParts.Category.CASING, ApiCatalogParts.Category.COIL,
+        ApiCatalogParts.Category.HATCH_BUS, ApiCatalogParts.Category.CONTROLLER
+    };
+    private static final String TABLE_RULE = "| :--- | :--- | :--- | :--- |\n";
+
     private final ClientGuiScreen parent;
     private boolean visible = false;
 
     private final Set<String> selectedPageIds = new LinkedHashSet<>();
     private final Set<ResourceLocation> preparedItemIds = new HashSet<>();
 
-    private int filterCategoryIndex = 0; // 0: All, 1: Casings, 2: Coils, 3: Hatches/Buses, 4: Controllers
+    private int filterCategoryIndex = 0;
     private boolean dualLowerTierEnergyHatches = false;
     private ApiCatalogParts.HatchTierMode hatchTierMode = ApiCatalogParts.HatchTierMode.MATCH_MACHINE;
 
     private String searchQuery = "";
-    private EditBox searchBox;
+    private final EditBox searchBox;
 
     private double pageScrollY = 0.0;
     private double itemScrollY = 0.0;
@@ -33,17 +54,45 @@ public class ClientDialogParts implements ClientDialog.Modal {
 
     private ApiCatalogParts.Summary cachedSummary;
     private boolean dirty = true;
-    private ApiCatalogParts.Summary.BOMItemEntry hoveredEntry = null;
+    private BOMItemEntry hoveredEntry = null;
     private BOMPageEntry hoveredPageEntry = null;
-
-    private static final int DIALOG_WIDTH = 520;
-    private static final int DIALOG_HEIGHT = 290;
-    private static final int SIDEBAR_WIDTH = 105;
 
     private record BOMPageEntry(String pageId, String displayName) {}
 
+    /** Dialog rectangle and the fixed areas inside it. */
+    private record Layout(int x, int y, int w, int h) {
+        static Layout of(int screenW, int screenH) {
+            int w = Math.min(DIALOG_WIDTH, screenW - 16);
+            int h = Math.min(DIALOG_HEIGHT, screenH - 16);
+            return new Layout((screenW - w) / 2, (screenH - h) / 2, w, h);
+        }
+        int bannerY() { return y + 25; }
+        int sidebarX() { return x + 6; }
+        int bodyY() { return y + 51; }
+        int bodyH() { return h - 57; }
+        int mainX() { return x + SIDEBAR_WIDTH + 14; }
+        int mainW() { return w - SIDEBAR_WIDTH - 22; }
+        int row1Y() { return bodyY() + 1; }
+        int row2Y() { return bodyY() + 18; }
+        int tableY() { return bodyY() + 50; }
+        int tableH() { return bodyH() - 52; }
+        int pageBtnY() { return bodyY() + bodyH() - 17; }
+        int listY() { return bodyY() + 18; }
+        int listH() { return pageBtnY() - listY() - 2; }
+    }
+
+    /** Banner buttons, right to left: Copy, Register in EMI/JEI, AE2 export. Width 0 means hidden. */
+    private record Banner(int copyX, int copyW, int regX, int regW, boolean isEmi, int ae2X, int ae2W) {}
+
     public ClientDialogParts(ClientGuiScreen parent) {
         this.parent = parent;
+        this.searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, 120, 14, Component.literal(""));
+        this.searchBox.setMaxLength(256);
+        this.searchBox.setHint(Component.translatable("gui.gtcalcboard.search.placeholder"));
+        this.searchBox.setResponder(text -> {
+            this.searchQuery = text.toLowerCase(Locale.ROOT).trim();
+            this.itemScrollY = 0.0;
+        });
     }
 
     public boolean isVisible() {
@@ -51,641 +100,443 @@ public class ClientDialogParts implements ClientDialog.Modal {
     }
 
     public void open() {
-        if (!com.gtceu.calcboard.ApiUtil.ModCompat.isBoMSupported()) {
-            return;
-        }
-        this.visible = true;
-        this.selectedPageIds.clear();
-
+        if (!ApiUtil.ModCompat.isBoMSupported()) return;
+        visible = true;
+        selectedPageIds.clear();
         ApiStoragePages.Page curPage = ApiStorage.getInstance().getActivePage();
         if (curPage != null) {
             selectedPageIds.add(curPage.getId());
         } else {
-            for (ApiStoragePages.Page p : ApiStorage.getInstance().getPages()) {
-                selectedPageIds.add(p.getId());
-            }
+            for (ApiStoragePages.Page p : ApiStorage.getInstance().getPages()) selectedPageIds.add(p.getId());
         }
-        this.searchQuery = "";
-        this.filterCategoryIndex = 0;
-        this.pageScrollY = 0.0;
-        this.itemScrollY = 0.0;
-        this.dirty = true;
-        this.hoveredPageEntry = null;
-
-        Font font = Minecraft.getInstance().font;
-        int screenW = parent != null && parent.width > 0 ? parent.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        int screenH = parent != null && parent.height > 0 ? parent.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        int dialogW = Math.min(DIALOG_WIDTH, screenW - 16);
-        int dialogH = Math.min(DIALOG_HEIGHT, screenH - 16);
-        int dialogX = (screenW - dialogW) / 2;
-        int dialogY = (screenH - dialogH) / 2;
-        int bannerY = dialogY + 25;
-        int sidebarY = bannerY + 22 + 4;
-        int mainX = dialogX + SIDEBAR_WIDTH + 14;
-        int row1Y = sidebarY + 1;
-        int row2Y = row1Y + 17;
-
-        this.searchBox = new EditBox(font, mainX, row2Y, 120, 14, Component.literal(""));
-        this.searchBox.setMaxLength(256);
-        this.searchBox.setHint(Component.translatable("gui.gtcalcboard.search.placeholder"));
-        this.searchBox.setResponder(text -> {
-            this.searchQuery = text.toLowerCase(Locale.ROOT).trim();
-            this.itemScrollY = 0.0;
-        });
-        com.gtceu.calcboard.ClientTutorial.getInstance().onBOMOpened();
+        searchBox.setValue("");
+        searchBox.setFocused(false);
+        searchQuery = "";
+        filterCategoryIndex = 0;
+        pageScrollY = 0.0;
+        itemScrollY = 0.0;
+        dirty = true;
+        hoveredPageEntry = null;
+        ClientTutorial.getInstance().onBOMOpened();
     }
 
     public void close() {
-        this.visible = false;
-        this.hoveredPageEntry = null;
-        if (searchBox != null) {
-            searchBox.setFocused(false);
-        }
+        visible = false;
+        hoveredPageEntry = null;
+        searchBox.setFocused(false);
     }
 
     public void markDirty() {
-        this.dirty = true;
+        dirty = true;
     }
 
     private List<BOMPageEntry> collectPageEntries() {
         List<BOMPageEntry> entries = new ArrayList<>();
         for (ApiStoragePages.Page page : ApiStorage.getInstance().getPages()) {
-            entries.add(new BOMPageEntry(page.getId(), getPageDisplayName(page.getName())));
+            String name = page.getName();
+            entries.add(new BOMPageEntry(page.getId(), name != null && !name.isBlank() ? name : "Page"));
         }
         return entries;
     }
 
-    private String getPageDisplayName(String rawName) {
-        return (rawName != null && !rawName.isBlank()) ? rawName : "Page";
+    private void updateSummaryIfNeeded() {
+        if (!dirty && cachedSummary != null) return;
+        List<ApiCatalogParts.Summary> pageSummaries = new ArrayList<>();
+        for (ApiStoragePages.Page page : ApiStorage.getInstance().getPages()) {
+            if (!selectedPageIds.contains(page.getId())) continue;
+            ApiModelGraph graph = ApiStorage.getInstance().getPage(page.getId()).map(ApiStoragePages.Page::getGraph).orElse(null);
+            if (graph != null && !graph.getNodes().isEmpty()) {
+                pageSummaries.add(ApiCatalogParts.calculateBOM(graph, dualLowerTierEnergyHatches, hatchTierMode));
+            }
+        }
+        cachedSummary = ApiCatalogParts.Summary.merge(pageSummaries);
+        dirty = false;
     }
 
-    private void updateSummaryIfNeeded() {
-        if (dirty || cachedSummary == null) {
-            List<BOMPageEntry> entries = collectPageEntries();
-            List<ApiCatalogParts.Summary> pageSummaries = new ArrayList<>();
-
-            for (BOMPageEntry entry : entries) {
-                if (!selectedPageIds.contains(entry.pageId())) {
-                    continue;
-                }
-                ApiModelGraph graph = ApiStorage.getInstance().getPage(entry.pageId()).map(ApiStoragePages.Page::getGraph).orElse(null);
-                if (graph != null && !graph.getNodes().isEmpty()) {
-                    pageSummaries.add(ApiCatalogParts.calculateBOM(graph, dualLowerTierEnergyHatches, hatchTierMode));
-                }
-            }
-            cachedSummary = ApiCatalogParts.Summary.merge(pageSummaries);
-            dirty = false;
+    private Banner banner(Font font, Layout l) {
+        int copyW = font.width(tr(COPY_KEY)) + 14;
+        int copyX = l.x() + l.w() - 10 - copyW;
+        int right = copyX - 6;
+        int regW = 0;
+        boolean isEmi = false;
+        var viewer = Integration.getActiveAdapter();
+        if (viewer.isBoMGoalRegistrationSupported()) {
+            isEmi = "emi".equals(viewer.getViewerId());
+            regW = font.width(tr(isEmi ? "gui.gtcalcboard.bom.register_emi" : "gui.gtcalcboard.bom.register_jei")) + 14;
+            right -= regW + 6;
         }
+        int ae2W = isAe2PatternTerminalActive() ? font.width(tr(AE2_KEY)) + 16 : 0;
+        return new Banner(copyX, copyW, copyX - 6 - regW, regW, isEmi, right - ae2W, ae2W);
+    }
+
+    private String dualLabel() {
+        return tr(dualLowerTierEnergyHatches ? "gui.gtcalcboard.bom.dual_hatch_2x" : "gui.gtcalcboard.bom.dual_hatch_1x");
+    }
+
+    private String hatchTierName() {
+        return tr("gui.gtcalcboard.bom.hatch_tier." + hatchTierMode.name().toLowerCase(Locale.ROOT));
+    }
+
+    private int hatchButtonX(Layout l, int hatchW) {
+        return l.mainX() + l.mainW() - hatchW - 2;
+    }
+
+    private List<BOMItemEntry> filteredItems() {
+        List<BOMItemEntry> filtered = new ArrayList<>();
+        ApiCatalogParts.Category category = CATEGORY_FILTERS[filterCategoryIndex];
+        for (BOMItemEntry entry : cachedSummary.aggregatedItems()) {
+            if (category != null && entry.category() != category) continue;
+            if (!searchQuery.isEmpty()) {
+                String name = entry.displayName().toLowerCase(Locale.ROOT);
+                String id = entry.itemId() != null ? entry.itemId().toString().toLowerCase(Locale.ROOT) : "";
+                if (!name.contains(searchQuery) && !id.contains(searchQuery)) continue;
+            }
+            filtered.add(entry);
+        }
+        return filtered;
     }
 
     @Override
     public void renderModal(ClientDialog.ModalContext context) {
-        render(context.graphics(), context.screenWidth(), context.screenHeight(), context.mouseX(), context.mouseY());
-    }
-
-    public void render(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY) {
         if (!visible) return;
-
         updateSummaryIfNeeded();
 
-        int dialogW = Math.min(DIALOG_WIDTH, screenWidth - 16);
-        int dialogH = Math.min(DIALOG_HEIGHT, screenHeight - 16);
-        int dialogX = (screenWidth - dialogW) / 2;
-        int dialogY = (screenHeight - dialogH) / 2;
-
+        GuiGraphics g = context.graphics();
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        Layout l = Layout.of(context.screenWidth(), context.screenHeight());
+        int dx = l.x(), dy = l.y(), dw = l.w();
         Font font = Minecraft.getInstance().font;
         hoveredEntry = null;
         hoveredPageEntry = null;
 
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 600);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 600);
 
-        // 1. Semi-transparent backdrop overlay
-        graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
+        g.fill(0, 0, context.screenWidth(), context.screenHeight(), 0x88000000);
+        g.fill(dx, dy, dx + dw, dy + l.h(), 0xF510141C);
+        g.renderOutline(dx, dy, dw, l.h(), 0xFF35445E);
 
-        // 2. Dialog container background & border
-        graphics.fill(dialogX, dialogY, dialogX + dialogW, dialogY + dialogH, 0xF510141C);
-        graphics.renderOutline(dialogX, dialogY, dialogW, dialogH, 0xFF35445E);
+        // Title bar and close button
+        g.fill(dx, dy, dx + dw, dy + 24, 0xDD182232);
+        g.fill(dx, dy + 23, dx + dw, dy + 24, 0xFF2A364D);
+        g.drawString(font, "§6» " + tr("gui.gtcalcboard.bom.title"), dx + 8, dy + 8, 0xFFFFFFFF, false);
+        int closeX = dx + dw - 20, closeY = dy + 4;
+        g.fill(closeX, closeY, closeX + 16, closeY + 16, in(mouseX, mouseY, closeX, closeY, 16, 16) ? 0xFF552222 : 0x00000000);
+        g.drawCenteredString(font, "§c✕", closeX + 8, closeY + 4, 0xFFFFFFFF);
 
-        // 3. Top Title Bar
-        graphics.fill(dialogX, dialogY, dialogX + dialogW, dialogY + 24, 0xDD182232);
-        graphics.fill(dialogX, dialogY + 23, dialogX + dialogW, dialogY + 24, 0xFF2A364D);
-        graphics.drawString(font, "§6» " + Component.translatable("gui.gtcalcboard.bom.title").getString(), dialogX + 8, dialogY + 8, 0xFFFFFFFF, false);
-
-        // Close Button [✕]
-        int closeBtnX = dialogX + dialogW - 20;
-        int closeBtnY = dialogY + 4;
-        boolean closeHover = mouseX >= closeBtnX && mouseX <= closeBtnX + 16 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16;
-        graphics.fill(closeBtnX, closeBtnY, closeBtnX + 16, closeBtnY + 16, closeHover ? 0xFF552222 : 0x00000000);
-        graphics.drawCenteredString(font, "§c✕", closeBtnX + 8, closeBtnY + 4, 0xFFFFFFFF);
-
-        // 4. Statistics Banner (Under title bar)
-        int bannerY = dialogY + 25;
-        int bannerH = 22;
-        graphics.fill(dialogX + 1, bannerY, dialogX + dialogW - 1, bannerY + bannerH, 0xAA141C28);
-        graphics.fill(dialogX + 1, bannerY + bannerH - 1, dialogX + dialogW - 1, bannerY + bannerH, 0xFF222E40);
+        // Statistics banner
+        int bannerY = l.bannerY();
+        g.fill(dx + 1, bannerY, dx + dw - 1, bannerY + 22, 0xAA141C28);
+        g.fill(dx + 1, bannerY + 21, dx + dw - 1, bannerY + 22, 0xFF222E40);
 
         String multiCountStr = "§6▦ " + Component.translatable("gui.gtcalcboard.bom.total_multiblocks", cachedSummary.totalMultiblockCount()).getString();
-        graphics.drawString(font, multiCountStr, dialogX + 10, bannerY + 7, 0xFFFFFFFF, false);
-
+        g.drawString(font, multiCountStr, dx + 10, bannerY + 7, 0xFFFFFFFF, false);
         int totalUnique = cachedSummary.totalUniqueItemTypes();
-        int preparedCount = 0;
-        for (ApiCatalogParts.Summary.BOMItemEntry item : cachedSummary.aggregatedItems()) {
-            if (preparedItemIds.contains(item.itemId())) {
-                preparedCount++;
-            }
+        int preparedCount = (int) cachedSummary.aggregatedItems().stream().filter(i -> preparedItemIds.contains(i.itemId())).count();
+        String uniqueBlocksStr = "§b▦ " + (preparedCount > 0
+                ? Component.translatable("gui.gtcalcboard.bom.unique_blocks_remaining", totalUnique - preparedCount, totalUnique, preparedCount).getString()
+                : Component.translatable("gui.gtcalcboard.bom.total_unique_blocks", totalUnique).getString());
+        g.drawString(font, uniqueBlocksStr, dx + 10 + font.width(multiCountStr) + 14, bannerY + 7, 0xFFFFFFFF, false);
+
+        Banner b = banner(font, l);
+        int btnY = bannerY + 3;
+        drawBannerButton(g, font, "§b» " + tr(COPY_KEY), b.copyX(), b.copyW(), btnY, mouseX, mouseY,
+                0xFF2B4466, 0xFF1C2C44, 0xFF55AAFF, 0xFF355580);
+        if (b.regW() > 0) {
+            boolean emi = b.isEmi();
+            String regTxt = (emi ? "§a⭐ " : "§e⭐ ") + tr(emi ? "gui.gtcalcboard.bom.register_emi" : "gui.gtcalcboard.bom.register_jei");
+            drawBannerButton(g, font, regTxt, b.regX(), b.regW(), btnY, mouseX, mouseY,
+                    emi ? 0xFF2B5533 : 0xFF4A3B18, emi ? 0xFF1C3A24 : 0xFF2D240E, emi ? 0xFF55FF77 : 0xFFFDE047, emi ? 0xFF358045 : 0xFF786221);
         }
-        int remainingCount = totalUnique - preparedCount;
-
-        String uniqueBlocksStr = preparedCount > 0
-                ? "§b▦ " + Component.translatable("gui.gtcalcboard.bom.unique_blocks_remaining", remainingCount, totalUnique, preparedCount).getString()
-                : "§b▦ " + Component.translatable("gui.gtcalcboard.bom.total_unique_blocks", totalUnique).getString();
-        graphics.drawString(font, uniqueBlocksStr, dialogX + 10 + font.width(multiCountStr) + 14, bannerY + 7, 0xFFFFFFFF, false);
-
-        // Quick action buttons in Banner: [» Copy List] and [⭐ Register in EMI/JEI]
-        int copyBtnW = font.width(Component.translatable("gui.gtcalcboard.bom.copy_clipboard").getString()) + 14;
-        int copyBtnX = dialogX + dialogW - 10 - copyBtnW;
-        int copyBtnY = bannerY + 3;
-        boolean copyHover = mouseX >= copyBtnX && mouseX <= copyBtnX + copyBtnW && mouseY >= copyBtnY && mouseY <= copyBtnY + 16;
-        graphics.fill(copyBtnX, copyBtnY, copyBtnX + copyBtnW, copyBtnY + 16, copyHover ? 0xFF2B4466 : 0xFF1C2C44);
-        graphics.renderOutline(copyBtnX, copyBtnY, copyBtnW, 16, copyHover ? 0xFF55AAFF : 0xFF355580);
-        graphics.drawCenteredString(font, "§b» " + Component.translatable("gui.gtcalcboard.bom.copy_clipboard").getString(), copyBtnX + copyBtnW / 2, copyBtnY + 4, 0xFFFFFFFF);
-
-        int nextBtnRight = copyBtnX - 6;
-        var activeViewer = com.gtceu.calcboard.Integration.getActiveAdapter();
-        if (activeViewer.isBoMGoalRegistrationSupported()) {
-            boolean isEmi = "emi".equals(activeViewer.getViewerId());
-            String regKey = isEmi ? "gui.gtcalcboard.bom.register_emi" : "gui.gtcalcboard.bom.register_jei";
-            String regTxt = (isEmi ? "§a⭐ " : "§e⭐ ") + Component.translatable(regKey).getString();
-            int regBtnW = font.width(Component.translatable(regKey).getString()) + 14;
-            int regBtnX = nextBtnRight - regBtnW;
-            boolean regHover = mouseX >= regBtnX && mouseX <= regBtnX + regBtnW && mouseY >= copyBtnY && mouseY <= copyBtnY + 16;
-            graphics.fill(regBtnX, copyBtnY, regBtnX + regBtnW, copyBtnY + 16, regHover ? (isEmi ? 0xFF2B5533 : 0xFF4A3B18) : (isEmi ? 0xFF1C3A24 : 0xFF2D240E));
-            graphics.renderOutline(regBtnX, copyBtnY, regBtnW, 16, regHover ? (isEmi ? 0xFF55FF77 : 0xFFFDE047) : (isEmi ? 0xFF358045 : 0xFF786221));
-            graphics.drawCenteredString(font, regTxt, regBtnX + regBtnW / 2, copyBtnY + 4, 0xFFFFFFFF);
-            nextBtnRight = regBtnX - 6;
+        if (b.ae2W() > 0) {
+            drawBannerButton(g, font, "§b⚡ " + tr(AE2_KEY), b.ae2X(), b.ae2W(), btnY, mouseX, mouseY,
+                    0xFF1B3D54, 0xFF122838, 0xFF38BDF8, 0xFF1D5A7A);
         }
 
-        if (isAe2PatternTerminalActive()) {
-            String ae2Key = "gui.gtcalcboard.bom.export_ae2";
-            String ae2Txt = "§b⚡ " + Component.translatable(ae2Key).getString();
-            int ae2BtnW = font.width(Component.translatable(ae2Key).getString()) + 16;
-            int ae2BtnX = nextBtnRight - ae2BtnW;
-            boolean ae2Hover = mouseX >= ae2BtnX && mouseX <= ae2BtnX + ae2BtnW && mouseY >= copyBtnY && mouseY <= copyBtnY + 16;
-            graphics.fill(ae2BtnX, copyBtnY, ae2BtnX + ae2BtnW, copyBtnY + 16, ae2Hover ? 0xFF1B3D54 : 0xFF122838);
-            graphics.renderOutline(ae2BtnX, copyBtnY, ae2BtnW, 16, ae2Hover ? 0xFF38BDF8 : 0xFF1D5A7A);
-            graphics.drawCenteredString(font, ae2Txt, ae2BtnX + ae2BtnW / 2, copyBtnY + 4, 0xFFFFFFFF);
-        }
+        renderSidebar(g, font, l, mouseX, mouseY);
+        g.fill(dx + SIDEBAR_WIDTH + 8, l.bodyY(), dx + SIDEBAR_WIDTH + 9, l.bodyY() + l.bodyH(), 0xFF283448);
+        renderMainContent(g, font, l, mouseX, mouseY);
+        renderTooltips(g, font, l, b, mouseX, mouseY);
 
-        // 5. Left Sidebar (Included Pages)
-        int sidebarX = dialogX + 6;
-        int sidebarY = bannerY + bannerH + 4;
-        int sidebarH = dialogH - (sidebarY - dialogY) - 6;
-
-        renderSidebar(graphics, font, sidebarX, sidebarY, SIDEBAR_WIDTH, sidebarH, mouseX, mouseY);
-
-        // Separator between sidebar and main content
-        graphics.fill(dialogX + SIDEBAR_WIDTH + 8, sidebarY, dialogX + SIDEBAR_WIDTH + 9, sidebarY + sidebarH, 0xFF283448);
-
-        // 6. Right Main Content (Material BOM Table & Filter Controls)
-        int mainX = dialogX + SIDEBAR_WIDTH + 14;
-        int mainY = sidebarY;
-        int mainW = dialogW - (mainX - dialogX) - 8;
-        int mainH = sidebarH;
-
-        renderMainContent(graphics, font, mainX, mainY, mainW, mainH, mouseX, mouseY);
-
-        // 7. Render hovered tooltips
-        renderTooltips(graphics, font, mouseX, mouseY);
-
-        graphics.pose().popPose();
+        g.pose().popPose();
     }
 
-    private void renderSidebar(GuiGraphics graphics, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-        graphics.fill(x, y, x + w, y + h, 0xDD121620);
-        graphics.renderOutline(x, y, w, h, 0xFF253042);
+    private void drawBannerButton(GuiGraphics g, Font font, String text, int bx, int bw, int by, int mouseX, int mouseY,
+                                  int hoverBg, int bg, int hoverBorder, int border) {
+        boolean hover = in(mouseX, mouseY, bx, by, bw, 16);
+        g.fill(bx, by, bx + bw, by + 16, hover ? hoverBg : bg);
+        g.renderOutline(bx, by, bw, 16, hover ? hoverBorder : border);
+        g.drawCenteredString(font, text, bx + bw / 2, by + 4, 0xFFFFFFFF);
+    }
 
-        // Sidebar Header
-        int titleH = 16;
-        graphics.fill(x, y, x + w, y + titleH, 0xFF18202C);
-        graphics.drawString(font, "§6▪ " + Component.translatable("gui.gtcalcboard.global_balance.included_pages").getString(), x + 4, y + 4, 0xFFFFFFFF, false);
+    private static void drawScrollbar(GuiGraphics g, int x, int y, int h, double scroll, double maxScroll, int totalH, int minThumb) {
+        if (maxScroll <= 0) return;
+        int thumbH = Math.max(minThumb, (int) ((double) h / totalH * h));
+        int thumbY = y + (int) (scroll / maxScroll * (h - thumbH));
+        g.fill(x, y, x + 2, y + h, 0x44000000);
+        g.fill(x, thumbY, x + 2, thumbY + thumbH, 0xFF557799);
+    }
 
-        // Bottom Action Buttons: [All] / [None]
-        int btnH = 14;
-        int btnY = y + h - btnH - 3;
+    private void renderSidebar(GuiGraphics g, Font font, Layout l, int mouseX, int mouseY) {
+        int x = l.sidebarX(), y = l.bodyY(), w = SIDEBAR_WIDTH, h = l.bodyH();
+        g.fill(x, y, x + w, y + h, 0xDD121620);
+        g.renderOutline(x, y, w, h, 0xFF253042);
+        g.fill(x, y, x + w, y + 16, 0xFF18202C);
+        g.drawString(font, "§6▪ " + tr("gui.gtcalcboard.global_balance.included_pages"), x + 4, y + 4, 0xFFFFFFFF, false);
+
+        // [All] / [None]
+        int btnY = l.pageBtnY();
         int halfW = (w - 8) / 2;
+        int allX = x + 3;
+        g.fill(allX, btnY, allX + halfW, btnY + 14, in(mouseX, mouseY, allX, btnY, halfW, 14) ? 0xFF2C3E55 : 0xFF1C2736);
+        g.renderOutline(allX, btnY, halfW, 14, 0xFF3D5373);
+        g.drawCenteredString(font, tr("gui.gtcalcboard.global_balance.select_all"), allX + halfW / 2, btnY + 3, 0xFFFFFFFF);
+        int noneX = allX + halfW + 2;
+        g.fill(noneX, btnY, noneX + halfW, btnY + 14, in(mouseX, mouseY, noneX, btnY, halfW, 14) ? 0xFF4A2525 : 0xFF2D1818);
+        g.renderOutline(noneX, btnY, halfW, 14, 0xFF6B3636);
+        g.drawCenteredString(font, tr("gui.gtcalcboard.global_balance.deselect_all"), noneX + halfW / 2, btnY + 3, 0xFFFFFFFF);
 
-        int allBtnX = x + 3;
-        boolean allHover = mouseX >= allBtnX && mouseX <= allBtnX + halfW && mouseY >= btnY && mouseY <= btnY + btnH;
-        graphics.fill(allBtnX, btnY, allBtnX + halfW, btnY + btnH, allHover ? 0xFF2C3E55 : 0xFF1C2736);
-        graphics.renderOutline(allBtnX, btnY, halfW, btnH, 0xFF3D5373);
-        graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.global_balance.select_all").getString(), allBtnX + halfW / 2, btnY + 3, 0xFFFFFFFF);
-
-        int noneBtnX = allBtnX + halfW + 2;
-        boolean noneHover = mouseX >= noneBtnX && mouseX <= noneBtnX + halfW && mouseY >= btnY && mouseY <= btnY + btnH;
-        graphics.fill(noneBtnX, btnY, noneBtnX + halfW, btnY + btnH, noneHover ? 0xFF4A2525 : 0xFF2D1818);
-        graphics.renderOutline(noneBtnX, btnY, halfW, btnH, 0xFF6B3636);
-        graphics.drawCenteredString(font, Component.translatable("gui.gtcalcboard.global_balance.deselect_all").getString(), noneBtnX + halfW / 2, btnY + 3, 0xFFFFFFFF);
-
-        // Scrollable Page List
-        int listY = y + titleH + 2;
-        int listH = btnY - listY - 2;
+        int listY = l.listY(), listH = l.listH();
         List<BOMPageEntry> entries = collectPageEntries();
-        int rowH = 16;
-        int totalListH = entries.size() * rowH;
+        int totalListH = entries.size() * PAGE_ROW_H;
         maxPageScrollY = Math.max(0, totalListH - listH);
 
-        ClientGui.Scissor.enableScissor(graphics, x, listY, x + w, listY + listH);
-
+        ClientGui.Scissor.enableScissor(g, x, listY, x + w, listY + listH);
         int curY = (int) (listY - pageScrollY);
         for (BOMPageEntry entry : entries) {
-            if (curY + rowH >= listY && curY <= listY + listH) {
-                renderSidebarRow(graphics, font, entry, x, curY, w, rowH, mouseX, mouseY);
+            if (curY + PAGE_ROW_H >= listY && curY <= listY + listH) {
+                boolean checked = selectedPageIds.contains(entry.pageId());
+                if (in(mouseX, mouseY, x + 2, curY, w - 4, PAGE_ROW_H)) {
+                    g.fill(x + 2, curY, x + w - 2, curY + PAGE_ROW_H, 0x333A4D6B);
+                    hoveredPageEntry = entry;
+                }
+                int cbX = x + 4, cbY = curY + 3;
+                g.fill(cbX, cbY, cbX + 10, cbY + 10, 0xFF141A24);
+                g.renderOutline(cbX, cbY, 10, 10, checked ? 0xFF55FF55 : 0xFF35445E);
+                if (checked) g.drawString(font, "✔", cbX + 1, cbY + 1, 0xFF55FF55, false);
+                g.drawString(font, (checked ? "§f" : "§7") + font.plainSubstrByWidth(entry.displayName(), w - 24), cbX + 14, curY + 4, 0xFFFFFFFF, false);
             }
-            curY += rowH;
+            curY += PAGE_ROW_H;
         }
-
-        ClientGui.Scissor.disableScissor(graphics);
-
-        // Page Scrollbar
-        if (maxPageScrollY > 0) {
-            int sbX = x + w - 3;
-            int sbH = Math.max(8, (int) ((double) listH / totalListH * listH));
-            int sbY = listY + (int) (pageScrollY / maxPageScrollY * (listH - sbH));
-            graphics.fill(sbX, listY, sbX + 2, listY + listH, 0x44000000);
-            graphics.fill(sbX, sbY, sbX + 2, sbY + sbH, 0xFF557799);
-        }
+        ClientGui.Scissor.disableScissor(g);
+        drawScrollbar(g, x + w - 3, listY, listH, pageScrollY, maxPageScrollY, totalListH, 8);
     }
 
-    private void renderSidebarRow(GuiGraphics graphics, Font font, BOMPageEntry entry, int x, int y, int w, int rowH, int mouseX, int mouseY) {
+    private void renderMainContent(GuiGraphics g, Font font, Layout l, int mouseX, int mouseY) {
+        int x = l.mainX(), w = l.mainW();
 
-        boolean checked = selectedPageIds.contains(entry.pageId());
-        boolean rowHover = mouseX >= x + 2 && mouseX <= x + w - 2 && mouseY >= y && mouseY <= y + rowH;
-
-        if (rowHover) {
-            graphics.fill(x + 2, y, x + w - 2, y + rowH, 0x333A4D6B);
-            hoveredPageEntry = entry;
-        }
-
-        // Checkbox
-        int cbX = x + 4;
-        int cbY = y + 3;
-        graphics.fill(cbX, cbY, cbX + 10, cbY + 10, 0xFF141A24);
-        graphics.renderOutline(cbX, cbY, 10, 10, checked ? 0xFF55FF55 : 0xFF35445E);
-        if (checked) {
-            graphics.drawString(font, "✔", cbX + 1, cbY + 1, 0xFF55FF55, false);
-        }
-
-        // Page Title
-        String colorPrefix = checked ? "§f" : "§7";
-        String clippedTitle = font.plainSubstrByWidth(entry.displayName(), w - 24);
-        graphics.drawString(font, colorPrefix + clippedTitle, cbX + 14, y + 4, 0xFFFFFFFF, false);
-    }
-
-    private void renderMainContent(GuiGraphics graphics, Font font, int x, int y, int w, int h, int mouseX, int mouseY) {
-        // Row 1: Category Filter Tabs (Left) + Dual Hatch Toggle (Right)
-        int row1Y = y + 1;
-        String[] catLabels = {
-            Component.translatable("gui.gtcalcboard.bom.filter.all").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.casings").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.coils").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.hatches").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.controllers").getString()
-        };
-
+        // Row 1: category filter tabs (left) and dual hatch toggle (right)
+        int row1Y = l.row1Y();
         int tabX = x;
-        for (int i = 0; i < catLabels.length; i++) {
-            String label = catLabels[i];
+        for (int i = 0; i < CATEGORY_KEYS.length; i++) {
+            String label = tr(CATEGORY_KEYS[i]);
             int tabW = font.width(label) + 8;
             boolean active = filterCategoryIndex == i;
-            boolean tabHover = mouseX >= tabX && mouseX <= tabX + tabW && mouseY >= row1Y && mouseY <= row1Y + 14;
-
-            graphics.fill(tabX, row1Y, tabX + tabW, row1Y + 14, active ? 0xFF2A4263 : (tabHover ? 0xFF202C3E : 0xFF141C28));
-            graphics.renderOutline(tabX, row1Y, tabW, 14, active ? 0xFF55AAFF : 0xFF35445E);
-            graphics.drawCenteredString(font, (active ? "§e" : (tabHover ? "§f" : "§7")) + label, tabX + tabW / 2, row1Y + 3, 0xFFFFFFFF);
-
+            boolean tabHover = in(mouseX, mouseY, tabX, row1Y, tabW, 14);
+            g.fill(tabX, row1Y, tabX + tabW, row1Y + 14, active ? 0xFF2A4263 : (tabHover ? 0xFF202C3E : 0xFF141C28));
+            g.renderOutline(tabX, row1Y, tabW, 14, active ? 0xFF55AAFF : 0xFF35445E);
+            g.drawCenteredString(font, (active ? "§e" : (tabHover ? "§f" : "§7")) + label, tabX + tabW / 2, row1Y + 3, 0xFFFFFFFF);
             tabX += tabW + 2;
         }
 
-        // Dual Hatch Toggle Button (Right-aligned in Row 1)
-        String dualStr = dualLowerTierEnergyHatches
-            ? Component.translatable("gui.gtcalcboard.bom.dual_hatch_2x").getString()
-            : Component.translatable("gui.gtcalcboard.bom.dual_hatch_1x").getString();
+        String dualStr = dualLabel();
         int dualW = font.width(dualStr) + 8;
         int dualX = x + w - dualW - 2;
-        boolean dualHover = mouseX >= dualX && mouseX <= dualX + dualW && mouseY >= row1Y && mouseY <= row1Y + 14;
+        boolean dualHover = in(mouseX, mouseY, dualX, row1Y, dualW, 14);
+        g.fill(dualX, row1Y, dualX + dualW, row1Y + 14, dualLowerTierEnergyHatches ? 0xFF553820 : (dualHover ? 0xFF283446 : 0xFF182230));
+        g.renderOutline(dualX, row1Y, dualW, 14, dualLowerTierEnergyHatches ? 0xFFFFAA00 : 0xFF3A4B62);
+        g.drawCenteredString(font, (dualLowerTierEnergyHatches ? "§6⚡ " : "§7⚡ ") + dualStr, dualX + dualW / 2, row1Y + 3, 0xFFFFFFFF);
 
-        graphics.fill(dualX, row1Y, dualX + dualW, row1Y + 14, dualLowerTierEnergyHatches ? 0xFF553820 : (dualHover ? 0xFF283446 : 0xFF182230));
-        graphics.renderOutline(dualX, row1Y, dualW, 14, dualLowerTierEnergyHatches ? 0xFFFFAA00 : 0xFF3A4B62);
-        graphics.drawCenteredString(font, (dualLowerTierEnergyHatches ? "§6⚡ " : "§7⚡ ") + dualStr, dualX + dualW / 2, row1Y + 3, 0xFFFFFFFF);
-
-        // Row 2: Search Box + Clear Button + Item Count Info
-        int row2Y = row1Y + 17;
-        if (searchBox != null) {
-            searchBox.setX(x);
-            searchBox.setY(row2Y);
-            searchBox.setWidth(120);
-            searchBox.setHeight(14);
-            searchBox.render(graphics, mouseX, mouseY, 0);
-
-            if (!searchQuery.isEmpty()) {
-                int clearBtnX = x + 106;
-                int clearBtnY = row2Y + 2;
-                boolean clearHover = mouseX >= clearBtnX && mouseX <= clearBtnX + 10 && mouseY >= clearBtnY && mouseY <= clearBtnY + 10;
-                graphics.drawString(font, clearHover ? "§c✕" : "§7✕", clearBtnX, clearBtnY + 1, 0xFFFFFFFF, false);
-            }
+        // Row 2: search box, item count and hatch tier mode
+        int row2Y = l.row2Y();
+        placeSearchBox(l);
+        searchBox.render(g, mouseX, mouseY, 0);
+        if (!searchQuery.isEmpty()) {
+            int clearX = x + 106, clearY = row2Y + 2;
+            g.drawString(font, in(mouseX, mouseY, clearX, clearY, 10, 10) ? "§c✕" : "§7✕", clearX, clearY + 1, 0xFFFFFFFF, false);
         }
 
-        // Filter items
-        List<ApiCatalogParts.Summary.BOMItemEntry> filtered = new ArrayList<>();
-        for (ApiCatalogParts.Summary.BOMItemEntry entry : cachedSummary.aggregatedItems()) {
-            if (filterCategoryIndex == 1 && entry.category() != ApiCatalogParts.Category.CASING) continue;
-            if (filterCategoryIndex == 2 && entry.category() != ApiCatalogParts.Category.COIL) continue;
-            if (filterCategoryIndex == 3 && entry.category() != ApiCatalogParts.Category.HATCH_BUS) continue;
-            if (filterCategoryIndex == 4 && entry.category() != ApiCatalogParts.Category.CONTROLLER) continue;
-
-            if (!searchQuery.isEmpty()) {
-                String name = entry.displayName().toLowerCase(Locale.ROOT);
-                String id = entry.itemId() != null ? entry.itemId().toString().toLowerCase(Locale.ROOT) : "";
-                if (!name.contains(searchQuery) && !id.contains(searchQuery)) {
-                    continue;
-                }
-            }
-            filtered.add(entry);
-        }
-
+        List<BOMItemEntry> filtered = filteredItems();
         String filterCountStr = String.format(Locale.ROOT, "§8(%d / %d items)", filtered.size(), cachedSummary.totalUniqueItemTypes());
-        graphics.drawString(font, filterCountStr, x + 126, row2Y + 3, 0xFF888888, false);
+        g.drawString(font, filterCountStr, x + 126, row2Y + 3, 0xFF888888, false);
 
-        // Bus/Hatch Tier Mode Button (Right-aligned in Row 2)
-        String hatchStr = getHatchTierModeDisplayName(hatchTierMode);
+        String hatchStr = hatchTierName();
         int hatchW = font.width(hatchStr) + 14;
-        int hatchX = x + w - hatchW - 2;
-        boolean hatchHover = mouseX >= hatchX && mouseX <= hatchX + hatchW && mouseY >= row2Y && mouseY <= row2Y + 14;
+        int hatchX = hatchButtonX(l, hatchW);
+        boolean hatchHover = in(mouseX, mouseY, hatchX, row2Y, hatchW, 14);
+        boolean match = hatchTierMode == ApiCatalogParts.HatchTierMode.MATCH_MACHINE;
+        g.fill(hatchX, row2Y, hatchX + hatchW, row2Y + 14,
+                match ? (hatchHover ? 0xFF283446 : 0xFF182230) : (hatchHover ? 0xFF2B4E38 : 0xFF1B3624));
+        g.renderOutline(hatchX, row2Y, hatchW, 14,
+                match ? (hatchHover ? 0xFF55AAFF : 0xFF3A4B62) : (hatchHover ? 0xFF55FF88 : 0xFF35804D));
+        g.drawCenteredString(font, (match ? "§7📦 " : "§a📦 ") + hatchStr, hatchX + hatchW / 2, row2Y + 3, 0xFFFFFFFF);
 
-        int btnBg = hatchTierMode == ApiCatalogParts.HatchTierMode.MATCH_MACHINE ? (hatchHover ? 0xFF283446 : 0xFF182230) : (hatchHover ? 0xFF2B4E38 : 0xFF1B3624);
-        int btnBorder = hatchTierMode == ApiCatalogParts.HatchTierMode.MATCH_MACHINE ? (hatchHover ? 0xFF55AAFF : 0xFF3A4B62) : (hatchHover ? 0xFF55FF88 : 0xFF35804D);
-        graphics.fill(hatchX, row2Y, hatchX + hatchW, row2Y + 14, btnBg);
-        graphics.renderOutline(hatchX, row2Y, hatchW, 14, btnBorder);
-        String iconPrefix = hatchTierMode == ApiCatalogParts.HatchTierMode.MATCH_MACHINE ? "§7📦 " : "§a📦 ";
-        graphics.drawCenteredString(font, iconPrefix + hatchStr, hatchX + hatchW / 2, row2Y + 3, 0xFFFFFFFF);
-
-        // Row 3: Table Header Row
+        // Row 3: table header
         int headerY = row2Y + 17;
-        int headerH = 13;
-        graphics.fill(x, headerY, x + w, headerY + headerH, 0xCC1A2332);
-        graphics.renderOutline(x, headerY, w, headerH, 0xFF2A364D);
+        g.fill(x, headerY, x + w, headerY + 13, 0xCC1A2332);
+        g.renderOutline(x, headerY, w, 13, 0xFF2A364D);
+        g.drawString(font, "§7" + tr("gui.gtcalcboard.bom.col.item"), x + 20, headerY + 3, 0xFFFFFFFF, false);
+        g.drawString(font, "§7" + tr("gui.gtcalcboard.bom.col.required"), x + 165, headerY + 3, 0xFFFFFFFF, false);
+        g.drawString(font, "§7" + tr("gui.gtcalcboard.bom.col.stacks"), x + 215, headerY + 3, 0xFFFFFFFF, false);
+        g.drawString(font, "§7" + tr("gui.gtcalcboard.bom.col.used_in"), x + 300, headerY + 3, 0xFFFFFFFF, false);
 
-        graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.bom.col.item").getString(), x + 20, headerY + 3, 0xFFFFFFFF, false);
-        graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.bom.col.required").getString(), x + 165, headerY + 3, 0xFFFFFFFF, false);
-        graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.bom.col.stacks").getString(), x + 215, headerY + 3, 0xFFFFFFFF, false);
-        graphics.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.bom.col.used_in").getString(), x + 300, headerY + 3, 0xFFFFFFFF, false);
-
-        // Row 4: Scrollable Table Body
-        int tableY = headerY + headerH + 2;
-        int tableH = h - (tableY - y) - 2;
-        int rowH = 18;
-        int totalTableH = filtered.size() * rowH;
+        // Row 4: scrollable table
+        int tableY = l.tableY(), tableH = l.tableH();
+        int totalTableH = filtered.size() * ITEM_ROW_H;
         maxItemScrollY = Math.max(0, totalTableH - tableH);
-
-        ClientGui.Scissor.enableScissor(graphics, x, tableY, x + w, tableY + tableH);
-
+        ClientGui.Scissor.enableScissor(g, x, tableY, x + w, tableY + tableH);
         int curY = (int) (tableY - itemScrollY);
-        for (ApiCatalogParts.Summary.BOMItemEntry entry : filtered) {
-            if (curY + rowH >= tableY && curY <= tableY + tableH) {
-                renderBOMItemRow(graphics, font, entry, x, curY, w, rowH, mouseX, mouseY);
+        for (BOMItemEntry entry : filtered) {
+            if (curY + ITEM_ROW_H >= tableY && curY <= tableY + tableH) {
+                renderBOMItemRow(g, font, entry, x, curY, w, mouseX, mouseY);
             }
-            curY += rowH;
+            curY += ITEM_ROW_H;
         }
-
-        ClientGui.Scissor.disableScissor(graphics);
-
-        // Main Table Scrollbar
-        if (maxItemScrollY > 0) {
-            int sbX = x + w - 3;
-            int sbH = Math.max(10, (int) ((double) tableH / totalTableH * tableH));
-            int sbY = tableY + (int) (itemScrollY / maxItemScrollY * (tableH - sbH));
-            graphics.fill(sbX, tableY, sbX + 2, tableY + tableH, 0x44000000);
-            graphics.fill(sbX, sbY, sbX + 2, sbY + sbH, 0xFF557799);
-        }
+        ClientGui.Scissor.disableScissor(g);
+        drawScrollbar(g, x + w - 3, tableY, tableH, itemScrollY, maxItemScrollY, totalTableH, 10);
     }
 
-    private void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
-        int screenW = parent != null && parent.width > 0 ? parent.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        int screenH = parent != null && parent.height > 0 ? parent.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
+    private void placeSearchBox(Layout l) {
+        searchBox.setX(l.mainX());
+        searchBox.setY(l.row2Y());
+        searchBox.setWidth(120);
+        searchBox.setHeight(14);
+    }
 
-        if (hoveredPageEntry != null) {
-            List<Component> pageTip = new ArrayList<>();
-            pageTip.add(Component.literal(hoveredPageEntry.displayName()));
-            boolean checked = selectedPageIds.contains(hoveredPageEntry.pageId());
-            pageTip.add(Component.literal(checked
-                    ? "§a✔ " + Component.translatable("gui.gtcalcboard.bom.page_included").getString()
-                    : "§7" + Component.translatable("gui.gtcalcboard.bom.page_click_to_include").getString()));
-            ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, pageTip, mouseX, mouseY, screenW, screenH);
-            return;
+    private void renderBOMItemRow(GuiGraphics g, Font font, BOMItemEntry entry, int x, int curY, int w, int mouseX, int mouseY) {
+        int rowH = ITEM_ROW_H;
+        boolean prepared = preparedItemIds.contains(entry.itemId());
+        boolean rowHover = in(mouseX, mouseY, x, curY, w - 4, rowH);
+        g.fill(x, curY, x + w, curY + rowH, prepared ? 0x22114422 : (rowHover ? 0x3335445E : ((curY / rowH) % 2 == 0 ? 0x181A2434 : 0x0A141A26)));
+
+        int chkX = x + 3, chkY = curY + 3;
+        g.fill(chkX, chkY, chkX + 11, chkY + 11, 0xFF141A24);
+        g.renderOutline(chkX, chkY, 11, 11, prepared ? 0xFF55FF55 : 0xFF35445E);
+        if (prepared) g.drawString(font, "✔", chkX + 2, chkY + 2, 0xFF55FF55, false);
+
+        int iconX = x + 17;
+        ItemStack is = entry.resolveItemStack();
+        if (!is.isEmpty()) {
+            g.renderItem(is, iconX, curY + 1);
+            if (is.getCount() > 1) g.renderItemDecorations(font, is, iconX, curY + 1);
         }
 
-        if (hoveredEntry != null) {
-            List<Component> tip = new ArrayList<>();
+        g.drawString(font, (prepared ? "§m" : "") + font.plainSubstrByWidth(entry.displayName(), 125), iconX + 18, curY + 5, prepared ? 0xFF779977 : 0xFFFFFFFF, false);
+        g.drawString(font, (prepared ? "§m" : "§e") + String.format(Locale.ROOT, "%,d", entry.totalAmount()), x + 165, curY + 5, 0xFFFFAA00, false);
+        g.drawString(font, (prepared ? "§m§8" : "§b") + font.plainSubstrByWidth(entry.formatStackCount(), 78), x + 215, curY + 5, 0xFF66DDFF, false);
+        g.drawString(font, (prepared ? "§m§8" : "§7") + font.plainSubstrByWidth(String.join(", ", entry.usedByMachines()), w - 305), x + 300, curY + 5, 0xFFAAAAAA, false);
+
+        if (rowHover) hoveredEntry = entry;
+    }
+
+    private void renderTooltips(GuiGraphics g, Font font, Layout l, Banner b, int mouseX, int mouseY) {
+        List<Component> tip = new ArrayList<>();
+        if (hoveredPageEntry != null) {
+            tip.add(Component.literal(hoveredPageEntry.displayName()));
+            tip.add(Component.literal(selectedPageIds.contains(hoveredPageEntry.pageId())
+                    ? "§a✔ " + tr("gui.gtcalcboard.bom.page_included")
+                    : "§7" + tr("gui.gtcalcboard.bom.page_click_to_include")));
+        } else if (hoveredEntry != null) {
             tip.add(Component.literal("§6" + hoveredEntry.displayName()));
             tip.add(Component.literal(String.format(Locale.ROOT, "§eTotal Required: §f%,d blocks", hoveredEntry.totalAmount())));
             tip.add(Component.literal("§bStack Breakdown: §f" + hoveredEntry.formatStackCount()));
             tip.add(Component.literal("§7Category: §f" + hoveredEntry.category().name()));
             tip.add(Component.empty());
             tip.add(Component.literal("§aUsed by Multiblocks:"));
-            for (String usage : hoveredEntry.usedByMachines()) {
-                tip.add(Component.literal(" • §f" + usage));
-            }
+            for (String usage : hoveredEntry.usedByMachines()) tip.add(Component.literal(" • §f" + usage));
             tip.add(Component.empty());
             if (preparedItemIds.contains(hoveredEntry.itemId())) {
-                tip.add(Component.literal("§a✔ " + Component.translatable("gui.gtcalcboard.bom.status_prepared").getString()));
+                tip.add(Component.literal("§a✔ " + tr("gui.gtcalcboard.bom.status_prepared")));
             }
             tip.add(Component.literal("§8[Click to toggle prepared checklist]"));
-            ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY, screenW, screenH);
-            return;
-        }
-
-        int dialogW = Math.min(DIALOG_WIDTH, screenW - 16);
-        int dialogX = (screenW - dialogW) / 2;
-        int dialogH = Math.min(DIALOG_HEIGHT, screenH - 16);
-        int dialogY = (screenH - dialogH) / 2;
-        int bannerY = dialogY + 25;
-        int sidebarY = bannerY + 22 + 4;
-        int mainX = dialogX + SIDEBAR_WIDTH + 14;
-        int mainW = dialogW - (mainX - dialogX) - 8;
-        int row1Y = sidebarY + 1;
-        int row2Y = row1Y + 17;
-
-        String hatchStr = getHatchTierModeDisplayName(hatchTierMode);
-        int hatchW = font.width(hatchStr) + 14;
-        int hatchX = mainX + mainW - hatchW - 2;
-        if (mouseX >= hatchX && mouseX <= hatchX + hatchW && mouseY >= row2Y && mouseY <= row2Y + 14) {
-            List<Component> hatchTip = new ArrayList<>();
-            hatchTip.add(Component.translatable("gui.gtcalcboard.bom.hatch_tier.title"));
-            hatchTip.add(Component.translatable("gui.gtcalcboard.bom.hatch_tier.current", getHatchTierModeDisplayName(hatchTierMode)));
-            hatchTip.add(Component.empty());
-            hatchTip.add(Component.translatable(getHatchTierModeDescriptionKey(hatchTierMode)));
-            hatchTip.add(Component.empty());
-            hatchTip.add(Component.translatable("gui.gtcalcboard.bom.hatch_tier.cycle_hint"));
-            ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, hatchTip, mouseX, mouseY, screenW, screenH);
-        }
-
-        if (isAe2PatternTerminalActive()) {
-            int copyBtnW = font.width(Component.translatable("gui.gtcalcboard.bom.copy_clipboard").getString()) + 14;
-            int copyBtnX = dialogX + dialogW - 10 - copyBtnW;
-            int copyBtnY = bannerY + 3;
-            int nextBtnRight = copyBtnX - 6;
-            var activeViewer = com.gtceu.calcboard.Integration.getActiveAdapter();
-            if (activeViewer.isBoMGoalRegistrationSupported()) {
-                String regKey = "emi".equals(activeViewer.getViewerId()) ? "gui.gtcalcboard.bom.register_emi" : "gui.gtcalcboard.bom.register_jei";
-                int regBtnW = font.width(Component.translatable(regKey).getString()) + 14;
-                nextBtnRight = nextBtnRight - regBtnW - 6;
+        } else {
+            String hatchStr = hatchTierName();
+            int hatchW = font.width(hatchStr) + 14;
+            if (in(mouseX, mouseY, hatchButtonX(l, hatchW), l.row2Y(), hatchW, 14)) {
+                ClientRenderTooltips.Board.renderComponentTooltip(g, font, List.of(
+                        Component.translatable("gui.gtcalcboard.bom.hatch_tier.title"),
+                        Component.translatable("gui.gtcalcboard.bom.hatch_tier.current", hatchStr),
+                        Component.empty(),
+                        Component.translatable("gui.gtcalcboard.bom.hatch_tier.desc." + hatchTierMode.name().toLowerCase(Locale.ROOT)),
+                        Component.empty(),
+                        Component.translatable("gui.gtcalcboard.bom.hatch_tier.cycle_hint")), mouseX, mouseY, parent.width, parent.height);
             }
-            String ae2Key = "gui.gtcalcboard.bom.export_ae2";
-            int ae2BtnW = font.width(Component.translatable(ae2Key).getString()) + 16;
-            int ae2BtnX = nextBtnRight - ae2BtnW;
-            if (mouseX >= ae2BtnX && mouseX <= ae2BtnX + ae2BtnW && mouseY >= copyBtnY && mouseY <= copyBtnY + 16) {
-                List<Component> tip = List.of(
-                    Component.translatable("gui.gtcalcboard.bom.export_ae2"),
-                    Component.translatable("gui.gtcalcboard.bom.export_ae2.desc")
-                );
-                ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY, screenW, screenH);
+            if (b.ae2W() > 0 && in(mouseX, mouseY, b.ae2X(), l.bannerY() + 3, b.ae2W(), 16)) {
+                tip.add(Component.translatable(AE2_KEY));
+                tip.add(Component.translatable("gui.gtcalcboard.bom.export_ae2.desc"));
             }
+        }
+        if (!tip.isEmpty()) {
+            ClientRenderTooltips.Board.renderComponentTooltip(g, font, tip, mouseX, mouseY, parent.width, parent.height);
         }
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!visible) return false;
+        Layout l = Layout.of(parent.width, parent.height);
+        int dx = l.x(), dy = l.y();
 
-        int dialogW = Math.min(DIALOG_WIDTH, parent.width - 16);
-        int dialogH = Math.min(DIALOG_HEIGHT, parent.height - 16);
-        int dialogX = (parent.width - dialogW) / 2;
-        int dialogY = (parent.height - dialogH) / 2;
-
-        // Close Button [✕]
-        int closeBtnX = dialogX + dialogW - 20;
-        int closeBtnY = dialogY + 4;
-        if (mouseX >= closeBtnX && mouseX <= closeBtnX + 16 && mouseY >= closeBtnY && mouseY <= closeBtnY + 16) {
+        // Close button, or a click outside the dialog
+        if (in(mouseX, mouseY, dx + l.w() - 20, dy + 4, 16, 16) || !in(mouseX, mouseY, dx, dy, l.w(), l.h())) {
             playClickSound();
             close();
             return true;
         }
 
-        // Click outside dialog closes it
-        if (mouseX < dialogX || mouseX > dialogX + dialogW || mouseY < dialogY || mouseY > dialogY + dialogH) {
-            playClickSound();
-            close();
-            return true;
-        }
-
-        // Action Buttons: [» Copy] and [⭐ Register in EMI]
-        int bannerY = dialogY + 25;
         Font font = Minecraft.getInstance().font;
-
-        int copyBtnW = font.width(Component.translatable("gui.gtcalcboard.bom.copy_clipboard").getString()) + 14;
-        int copyBtnX = dialogX + dialogW - 10 - copyBtnW;
-        int copyBtnY = bannerY + 3;
-        if (mouseX >= copyBtnX && mouseX <= copyBtnX + copyBtnW && mouseY >= copyBtnY && mouseY <= copyBtnY + 16) {
+        Banner b = banner(font, l);
+        int btnY = l.bannerY() + 3;
+        if (in(mouseX, mouseY, b.copyX(), btnY, b.copyW(), 16)) {
             playClickSound();
             copyToClipboard();
             return true;
         }
-
-        int nextBtnRight = copyBtnX - 6;
-        var activeViewer = com.gtceu.calcboard.Integration.getActiveAdapter();
-        if (activeViewer.isBoMGoalRegistrationSupported()) {
-            boolean isEmi = "emi".equals(activeViewer.getViewerId());
-            String regKey = isEmi ? "gui.gtcalcboard.bom.register_emi" : "gui.gtcalcboard.bom.register_jei";
-            int regBtnW = font.width(Component.translatable(regKey).getString()) + 14;
-            int regBtnX = nextBtnRight - regBtnW;
-            if (mouseX >= regBtnX && mouseX <= regBtnX + regBtnW && mouseY >= copyBtnY && mouseY <= copyBtnY + 16) {
-                playClickSound();
-                registerToBoMGoal();
-                return true;
-            }
-            nextBtnRight = regBtnX - 6;
+        if (b.regW() > 0 && in(mouseX, mouseY, b.regX(), btnY, b.regW(), 16)) {
+            playClickSound();
+            registerToBoMGoal();
+            return true;
+        }
+        if (b.ae2W() > 0 && in(mouseX, mouseY, b.ae2X(), btnY, b.ae2W(), 16)) {
+            playClickSound();
+            exportToAe2PatternTerminal();
+            return true;
         }
 
-        if (isAe2PatternTerminalActive()) {
-            String ae2Key = "gui.gtcalcboard.bom.export_ae2";
-            int ae2BtnW = font.width(Component.translatable(ae2Key).getString()) + 16;
-            int ae2BtnX = nextBtnRight - ae2BtnW;
-            if (mouseX >= ae2BtnX && mouseX <= ae2BtnX + ae2BtnW && mouseY >= copyBtnY && mouseY <= copyBtnY + 16) {
-                playClickSound();
-                exportToAe2PatternTerminal();
-                return true;
-            }
-        }
-
-        // Sidebar Actions
-        int sidebarX = dialogX + 6;
-        int sidebarY = bannerY + 22 + 4;
-        int sidebarH = dialogH - (sidebarY - dialogY) - 6;
-
-        int btnH = 14;
-        int btnY = sidebarY + sidebarH - btnH - 3;
+        // Sidebar: [All], [None], page toggles
+        int sidebarX = l.sidebarX();
+        int pageBtnY = l.pageBtnY();
         int halfW = (SIDEBAR_WIDTH - 8) / 2;
-
-        // [All]
-        int allBtnX = sidebarX + 3;
-        if (mouseX >= allBtnX && mouseX <= allBtnX + halfW && mouseY >= btnY && mouseY <= btnY + btnH) {
+        if (in(mouseX, mouseY, sidebarX + 3, pageBtnY, halfW, 14)) {
             playClickSound();
             selectedPageIds.clear();
-            for (BOMPageEntry entry : collectPageEntries()) {
-                selectedPageIds.add(entry.pageId());
-            }
+            for (BOMPageEntry entry : collectPageEntries()) selectedPageIds.add(entry.pageId());
             dirty = true;
             return true;
         }
-
-        // [None]
-        int noneBtnX = allBtnX + halfW + 2;
-        if (mouseX >= noneBtnX && mouseX <= noneBtnX + halfW && mouseY >= btnY && mouseY <= btnY + btnH) {
+        if (in(mouseX, mouseY, sidebarX + 5 + halfW, pageBtnY, halfW, 14)) {
             playClickSound();
             selectedPageIds.clear();
             dirty = true;
             return true;
         }
-
-        // Sidebar page toggles
-        int listY = sidebarY + 16 + 2;
-        int listH = btnY - listY - 2;
-        if (mouseX >= sidebarX && mouseX <= sidebarX + SIDEBAR_WIDTH && mouseY >= listY && mouseY <= listY + listH) {
+        if (in(mouseX, mouseY, sidebarX, l.listY(), SIDEBAR_WIDTH, l.listH())) {
             List<BOMPageEntry> entries = collectPageEntries();
-            int rowH = 16;
-            int clickedIdx = (int) ((mouseY - listY + pageScrollY) / rowH);
+            int clickedIdx = (int) ((mouseY - l.listY() + pageScrollY) / PAGE_ROW_H);
             if (clickedIdx >= 0 && clickedIdx < entries.size()) {
-                BOMPageEntry entry = entries.get(clickedIdx);
                 playClickSound();
-                if (selectedPageIds.contains(entry.pageId())) {
-                    selectedPageIds.remove(entry.pageId());
-                } else {
-                    selectedPageIds.add(entry.pageId());
-                }
+                String pageId = entries.get(clickedIdx).pageId();
+                if (!selectedPageIds.remove(pageId)) selectedPageIds.add(pageId);
                 dirty = true;
                 return true;
             }
         }
 
-        // Main Content Row 1: Filter tabs and Dual Hatch Toggle
-        int mainX = dialogX + SIDEBAR_WIDTH + 14;
-        int mainY = sidebarY;
-        int mainW = dialogW - (mainX - dialogX) - 8;
-        int row1Y = mainY + 1;
-
-        String[] catLabels = {
-            Component.translatable("gui.gtcalcboard.bom.filter.all").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.casings").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.coils").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.hatches").getString(),
-            Component.translatable("gui.gtcalcboard.bom.filter.controllers").getString()
-        };
-
+        // Row 1: filter tabs and dual hatch toggle
+        int mainX = l.mainX(), mainW = l.mainW(), row1Y = l.row1Y();
         int tabX = mainX;
-        for (int i = 0; i < catLabels.length; i++) {
-            String label = catLabels[i];
-            int tabW = font.width(label) + 8;
-            if (mouseX >= tabX && mouseX <= tabX + tabW && mouseY >= row1Y && mouseY <= row1Y + 14) {
+        for (int i = 0; i < CATEGORY_KEYS.length; i++) {
+            int tabW = font.width(tr(CATEGORY_KEYS[i])) + 8;
+            if (in(mouseX, mouseY, tabX, row1Y, tabW, 14)) {
                 playClickSound();
                 filterCategoryIndex = i;
                 itemScrollY = 0.0;
@@ -693,118 +544,59 @@ public class ClientDialogParts implements ClientDialog.Modal {
             }
             tabX += tabW + 2;
         }
-
-        // Dual Hatch Toggle Click
-        String dualStr = dualLowerTierEnergyHatches
-            ? Component.translatable("gui.gtcalcboard.bom.dual_hatch_2x").getString()
-            : Component.translatable("gui.gtcalcboard.bom.dual_hatch_1x").getString();
-        int dualW = font.width(dualStr) + 8;
-        int dualX = mainX + mainW - dualW - 2;
-        if (mouseX >= dualX && mouseX <= dualX + dualW && mouseY >= row1Y && mouseY <= row1Y + 14) {
+        int dualW = font.width(dualLabel()) + 8;
+        if (in(mouseX, mouseY, mainX + mainW - dualW - 2, row1Y, dualW, 14)) {
             playClickSound();
             dualLowerTierEnergyHatches = !dualLowerTierEnergyHatches;
             dirty = true;
             return true;
         }
 
-        // Search Box click
-        int row2Y = row1Y + 17;
-
-        // Bus/Hatch Tier Mode Button Click (Left click: next, Right click: previous)
-        String hatchStr = getHatchTierModeDisplayName(hatchTierMode);
-        int hatchW = font.width(hatchStr) + 14;
-        int hatchX = mainX + mainW - hatchW - 2;
-        if (mouseX >= hatchX && mouseX <= hatchX + hatchW && mouseY >= row2Y && mouseY <= row2Y + 14) {
+        // Row 2: hatch tier mode (left click: next, right click: previous), search clear, search box
+        int row2Y = l.row2Y();
+        int hatchW = font.width(hatchTierName()) + 14;
+        if (in(mouseX, mouseY, hatchButtonX(l, hatchW), row2Y, hatchW, 14)) {
             playClickSound();
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                hatchTierMode = hatchTierMode.previous();
-            } else {
-                hatchTierMode = hatchTierMode.next();
-            }
+            hatchTierMode = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT ? hatchTierMode.previous() : hatchTierMode.next();
             dirty = true;
             return true;
         }
-        if (searchBox != null) {
-            searchBox.setX(mainX);
-            searchBox.setY(row2Y);
-            searchBox.setWidth(120);
-            searchBox.setHeight(14);
-
-            // Clear button click [✕]
-            if (!searchQuery.isEmpty()) {
-                int clearBtnX = mainX + 106;
-                int clearBtnY = row2Y + 2;
-                if (mouseX >= clearBtnX && mouseX <= clearBtnX + 10 && mouseY >= clearBtnY && mouseY <= clearBtnY + 10) {
-                    playClickSound();
-                    searchBox.setValue("");
-                    searchBox.setFocused(true);
-                    return true;
-                }
-            }
-
-            boolean inSearchBox = mouseX >= mainX && mouseX <= mainX + 120 && mouseY >= row2Y && mouseY <= row2Y + 14;
-            searchBox.setFocused(inSearchBox);
-            if (inSearchBox) {
-                searchBox.mouseClicked(mouseX, mouseY, button);
-                return true;
-            }
+        placeSearchBox(l);
+        if (!searchQuery.isEmpty() && in(mouseX, mouseY, mainX + 106, row2Y + 2, 10, 10)) {
+            playClickSound();
+            searchBox.setValue("");
+            searchBox.setFocused(true);
+            return true;
         }
-
-        // Table Rows (Prepared Checklist Toggle)
-        int headerY = row2Y + 17;
-        int tableY = headerY + 13 + 2;
-        int tableH = sidebarH - (tableY - mainY) - 2;
-
-        if (mouseX >= mainX && mouseX <= mainX + mainW && mouseY >= tableY && mouseY <= tableY + tableH) {
-            List<ApiCatalogParts.Summary.BOMItemEntry> filtered = new ArrayList<>();
-            for (ApiCatalogParts.Summary.BOMItemEntry entry : cachedSummary.aggregatedItems()) {
-                if (matchesBOMFilter(entry)) {
-                    filtered.add(entry);
-                }
-            }
-
-            int rowH = 18;
-            int clickedIdx = (int) ((mouseY - tableY + itemScrollY) / rowH);
-            if (clickedIdx >= 0 && clickedIdx < filtered.size()) {
-                playClickSound();
-                ResourceLocation itemId = filtered.get(clickedIdx).itemId();
-                if (preparedItemIds.contains(itemId)) {
-                    preparedItemIds.remove(itemId);
-                } else {
-                    preparedItemIds.add(itemId);
-                }
-                return true;
-            }
-        }
-
-        // Consume click inside dialog
-        if (mouseX >= dialogX && mouseX <= dialogX + dialogW && mouseY >= dialogY && mouseY <= dialogY + dialogH) {
+        boolean inSearchBox = in(mouseX, mouseY, mainX, row2Y, 120, 14);
+        searchBox.setFocused(inSearchBox);
+        if (inSearchBox) {
+            searchBox.mouseClicked(mouseX, mouseY, button);
             return true;
         }
 
-        return false;
+        // Table rows toggle the prepared checklist
+        if (in(mouseX, mouseY, mainX, l.tableY(), mainW, l.tableH())) {
+            List<BOMItemEntry> filtered = filteredItems();
+            int clickedIdx = (int) ((mouseY - l.tableY() + itemScrollY) / ITEM_ROW_H);
+            if (clickedIdx >= 0 && clickedIdx < filtered.size()) {
+                playClickSound();
+                ResourceLocation itemId = filtered.get(clickedIdx).itemId();
+                if (!preparedItemIds.remove(itemId)) preparedItemIds.add(itemId);
+                return true;
+            }
+        }
+        return true;
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!visible) return false;
-
-        int dialogW = Math.min(DIALOG_WIDTH, parent.width - 16);
-        int dialogH = Math.min(DIALOG_HEIGHT, parent.height - 16);
-        int dialogX = (parent.width - dialogW) / 2;
-        int dialogY = (parent.height - dialogH) / 2;
-
-        int sidebarX = dialogX + 6;
-        if (mouseX >= sidebarX && mouseX <= sidebarX + SIDEBAR_WIDTH) {
+        Layout l = Layout.of(parent.width, parent.height);
+        if (mouseX >= l.sidebarX() && mouseX <= l.sidebarX() + SIDEBAR_WIDTH) {
             pageScrollY = Math.max(0, Math.min(maxPageScrollY, pageScrollY - delta * 16));
-            return true;
-        }
-
-        int mainX = dialogX + SIDEBAR_WIDTH + 14;
-        if (mouseX >= mainX && mouseX <= dialogX + dialogW) {
+        } else if (mouseX >= l.mainX() && mouseX <= l.x() + l.w()) {
             itemScrollY = Math.max(0, Math.min(maxItemScrollY, itemScrollY - delta * 18));
-            return true;
         }
-
         return true;
     }
 
@@ -812,232 +604,98 @@ public class ClientDialogParts implements ClientDialog.Modal {
         if (!visible) return false;
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             close();
-            return true;
-        }
-        if (searchBox != null && searchBox.isFocused()) {
-            if (searchBox.keyPressed(keyCode, scanCode, modifiers)) {
-                return true;
-            }
+        } else if (searchBox.isFocused()) {
+            searchBox.keyPressed(keyCode, scanCode, modifiers);
         }
         return true;
     }
 
     public boolean charTyped(char codePoint, int modifiers) {
-        if (!visible) return false;
-        if (searchBox != null) {
-            return searchBox.charTyped(codePoint, modifiers);
-        }
-        return false;
+        return visible && searchBox.charTyped(codePoint, modifiers);
     }
 
     private void copyToClipboard() {
         if (cachedSummary == null) return;
-        String markdown = formatClipboardMarkdown(cachedSummary, preparedItemIds);
-        Minecraft.getInstance().keyboardHandler.setClipboard(markdown);
-        if (Minecraft.getInstance().player != null) {
-            Minecraft.getInstance().player.displayClientMessage(
-                Component.translatable("message.gtcalcboard.bom_copied"),
-                true
-            );
-        }
+        Minecraft.getInstance().keyboardHandler.setClipboard(formatClipboardMarkdown(cachedSummary, preparedItemIds));
+        showMessage(Component.translatable("message.gtcalcboard.bom_copied"));
     }
 
-    public static String formatClipboardMarkdown(ApiCatalogParts.Summary summary, Set<ResourceLocation> preparedIds) {
-        if (summary == null) return "";
+    private static String formatClipboardMarkdown(ApiCatalogParts.Summary summary, Set<ResourceLocation> preparedIds) {
         ApiCatalogParts.Summary remaining = summary.filterPrepared(preparedIds);
-        List<ApiCatalogParts.Summary.BOMItemEntry> preparedList = summary.getPreparedItems(preparedIds);
+        List<BOMItemEntry> preparedList = summary.getPreparedItems(preparedIds);
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("# » Multiblock Construction Bill of Materials (BOM)\n");
-
+        StringBuilder sb = new StringBuilder("# » Multiblock Construction Bill of Materials (BOM)\n");
         if (preparedList.isEmpty()) {
             sb.append(String.format(Locale.ROOT, "Total Multiblocks: %d | Unique Blocks: %d\n\n",
                 summary.totalMultiblockCount(), summary.totalUniqueItemTypes()));
-            sb.append("| Block Name | Total Required | Stacks | Used In |\n");
-            sb.append("| :--- | :--- | :--- | :--- |\n");
-            for (ApiCatalogParts.Summary.BOMItemEntry item : summary.aggregatedItems()) {
-                appendItemRow(sb, item.displayName(), item.totalAmount(), item.formatStackCount(), item.usedByMachines());
-            }
+            appendTable(sb, "Total Required", summary.aggregatedItems());
             return sb.toString();
         }
 
         sb.append(String.format(Locale.ROOT, "Total Multiblocks: %d | Unique Blocks: %d (Remaining: %d, Prepared: %d)\n\n",
             summary.totalMultiblockCount(), summary.totalUniqueItemTypes(), remaining.totalUniqueItemTypes(), preparedList.size()));
-
         if (!remaining.aggregatedItems().isEmpty()) {
             sb.append(String.format(Locale.ROOT, "### Remaining Required Materials (%d)\n", remaining.totalUniqueItemTypes()));
-            sb.append("| Block Name | Total Required | Stacks | Used In |\n");
-            sb.append("| :--- | :--- | :--- | :--- |\n");
-            for (ApiCatalogParts.Summary.BOMItemEntry item : remaining.aggregatedItems()) {
-                appendItemRow(sb, item.displayName(), item.totalAmount(), item.formatStackCount(), item.usedByMachines());
-            }
+            appendTable(sb, "Total Required", remaining.aggregatedItems());
             sb.append("\n");
         } else {
             sb.append("> All required materials have been prepared!\n\n");
         }
-
         sb.append(String.format(Locale.ROOT, "### Prepared Materials (%d)\n", preparedList.size()));
-        sb.append("| Block Name | Prepared Amount | Stacks | Used In |\n");
-        sb.append("| :--- | :--- | :--- | :--- |\n");
-        for (ApiCatalogParts.Summary.BOMItemEntry item : preparedList) {
-            appendItemRow(sb, item.displayName(), item.totalAmount(), item.formatStackCount(), item.usedByMachines());
-        }
-
+        appendTable(sb, "Prepared Amount", preparedList);
         return sb.toString();
     }
 
-    private static void appendItemRow(StringBuilder sb, String displayName, int amount, String stacks, List<String> usedBy) {
-        sb.append(String.format(Locale.ROOT, "| %s | %d | %s | %s |\n",
-            displayName,
-            amount,
-            stacks,
-            String.join(", ", usedBy)
-        ));
+    private static void appendTable(StringBuilder sb, String amountHeader, List<BOMItemEntry> items) {
+        sb.append("| Block Name | ").append(amountHeader).append(" | Stacks | Used In |\n").append(TABLE_RULE);
+        for (BOMItemEntry item : items) {
+            sb.append(String.format(Locale.ROOT, "| %s | %d | %s | %s |\n",
+                item.displayName(), item.totalAmount(), item.formatStackCount(), String.join(", ", item.usedByMachines())));
+        }
     }
 
     private void registerToBoMGoal() {
         if (cachedSummary == null) return;
         ApiCatalogParts.Summary targetSummary = cachedSummary.filterPrepared(preparedItemIds);
         if (targetSummary.totalUniqueItemTypes() == 0) {
-            if (Minecraft.getInstance().player != null) {
-                Minecraft.getInstance().player.displayClientMessage(
-                    Component.translatable("message.gtcalcboard.bom_all_prepared"),
-                    true
-                );
-            }
+            showMessage(Component.translatable("message.gtcalcboard.bom_all_prepared"));
             return;
         }
-        com.gtceu.calcboard.Integration.getActiveAdapter().registerBoMGoal(targetSummary);
+        Integration.getActiveAdapter().registerBoMGoal(targetSummary);
     }
 
-    public boolean isAe2PatternTerminalActive() {
-        if (!ApiUtil.ModCompat.isAe2Loaded() || parent == null) return false;
-        Screen prev = parent.getPreviousScreen();
-        return com.gtceu.calcboard.IntegrationAe2Gui.PatternTerm.isPatternEncodingScreen(prev);
+    private boolean isAe2PatternTerminalActive() {
+        return ApiUtil.ModCompat.isAe2Loaded() && IntegrationAe2Gui.PatternTerm.isPatternEncodingScreen(parent.getPreviousScreen());
     }
 
     private void exportToAe2PatternTerminal() {
-        if (parent == null || cachedSummary == null) return;
+        if (cachedSummary == null) return;
         Screen prevScreen = parent.getPreviousScreen();
         if (prevScreen == null) return;
 
-        boolean success = com.gtceu.calcboard.IntegrationAe2Gui.Transfer.transferBoMToPatternTerminal(
-                prevScreen, cachedSummary, preparedItemIds
-        );
-
-        Minecraft mc = Minecraft.getInstance();
-        if (success) {
-            if (mc.player != null) {
-                mc.player.displayClientMessage(
-                    Component.translatable("gui.gtcalcboard.bom.export_ae2_success"),
-                    true
-                );
-            }
+        if (IntegrationAe2Gui.Transfer.transferBoMToPatternTerminal(prevScreen, cachedSummary, preparedItemIds)) {
+            showMessage(Component.translatable("gui.gtcalcboard.bom.export_ae2_success"));
             close();
             parent.onClose();
         } else {
-            if (mc.player != null) {
-                mc.player.displayClientMessage(
-                    Component.translatable("gui.gtcalcboard.bom.export_ae2_empty"),
-                    true
-                );
-            }
+            showMessage(Component.translatable("gui.gtcalcboard.bom.export_ae2_empty"));
         }
+    }
+
+    private static void showMessage(Component message) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.player.displayClientMessage(message, true);
+    }
+
+    private static boolean in(double mouseX, double mouseY, int x, int y, int w, int h) {
+        return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+    }
+
+    private static String tr(String key) {
+        return Component.translatable(key).getString();
     }
 
     private void playClickSound() {
-        Minecraft.getInstance().getSoundManager().play(
-            net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)
-        );
-    }
-
-    private void renderBOMItemRow(GuiGraphics graphics, Font font, ApiCatalogParts.Summary.BOMItemEntry entry, int x, int curY, int w, int rowH, int mouseX, int mouseY) {
-        boolean prepared = preparedItemIds.contains(entry.itemId());
-        boolean rowHover = mouseX >= x && mouseX <= x + w - 4 && mouseY >= curY && mouseY <= curY + rowH;
-
-        int rowBg = prepared ? 0x22114422 : (rowHover ? 0x3335445E : ((curY / rowH) % 2 == 0 ? 0x181A2434 : 0x0A141A26));
-        graphics.fill(x, curY, x + w, curY + rowH, rowBg);
-
-        int chkX = x + 3;
-        int chkY = curY + 3;
-        graphics.fill(chkX, chkY, chkX + 11, chkY + 11, 0xFF141A24);
-        graphics.renderOutline(chkX, chkY, 11, 11, prepared ? 0xFF55FF55 : 0xFF35445E);
-        if (prepared) {
-            graphics.drawString(font, "✔", chkX + 2, chkY + 2, 0xFF55FF55, false);
-        }
-
-        int iconX = x + 17;
-        renderBOMItemIcon(graphics, font, entry, iconX, curY + 1);
-
-        String nameStr = entry.displayName();
-        String clippedName = font.plainSubstrByWidth(nameStr, 125);
-        int nameColor = prepared ? 0xFF779977 : 0xFFFFFFFF;
-        graphics.drawString(font, (prepared ? "§m" : "") + clippedName, iconX + 18, curY + 5, nameColor, false);
-
-        String reqStr = String.format(Locale.ROOT, "%,d", entry.totalAmount());
-        graphics.drawString(font, (prepared ? "§m" : "§e") + reqStr, x + 165, curY + 5, 0xFFFFAA00, false);
-
-        String stackStr = entry.formatStackCount();
-        String clippedStack = font.plainSubstrByWidth(stackStr, 78);
-        graphics.drawString(font, (prepared ? "§m§8" : "§b") + clippedStack, x + 215, curY + 5, 0xFF66DDFF, false);
-
-        String usedStr = String.join(", ", entry.usedByMachines());
-        String clippedUsed = font.plainSubstrByWidth(usedStr, w - 305);
-        graphics.drawString(font, (prepared ? "§m§8" : "§7") + clippedUsed, x + 300, curY + 5, 0xFFAAAAAA, false);
-
-        if (rowHover) {
-            hoveredEntry = entry;
-        }
-    }
-
-    private void renderBOMItemIcon(GuiGraphics graphics, Font font, ApiCatalogParts.Summary.BOMItemEntry entry, int iconX, int iconY) {
-        ItemStack is = entry.resolveItemStack();
-        if (is.isEmpty()) {
-            return;
-        }
-        graphics.renderItem(is, iconX, iconY);
-        if (is.getCount() > 1) {
-            graphics.renderItemDecorations(font, is, iconX, iconY);
-        }
-    }
-
-    private boolean matchesBOMFilter(ApiCatalogParts.Summary.BOMItemEntry entry) {
-        if (filterCategoryIndex == 1 && entry.category() != ApiCatalogParts.Category.CASING) return false;
-        if (filterCategoryIndex == 2 && entry.category() != ApiCatalogParts.Category.COIL) return false;
-        if (filterCategoryIndex == 3 && entry.category() != ApiCatalogParts.Category.HATCH_BUS) return false;
-        if (filterCategoryIndex == 4 && entry.category() != ApiCatalogParts.Category.CONTROLLER) return false;
-
-        if (searchQuery.isEmpty()) {
-            return true;
-        }
-        String name = entry.displayName().toLowerCase(Locale.ROOT);
-        String id = entry.itemId() != null ? entry.itemId().toString().toLowerCase(Locale.ROOT) : "";
-        return name.contains(searchQuery) || id.contains(searchQuery);
-    }
-
-    private String getHatchTierModeDisplayName(ApiCatalogParts.HatchTierMode mode) {
-        if (mode == null) mode = ApiCatalogParts.HatchTierMode.MATCH_MACHINE;
-        return switch (mode) {
-            case MATCH_MACHINE -> Component.translatable("gui.gtcalcboard.bom.hatch_tier.match_machine").getString();
-            case AUTO_MINIMUM -> Component.translatable("gui.gtcalcboard.bom.hatch_tier.auto_minimum").getString();
-            case FORCE_LV -> Component.translatable("gui.gtcalcboard.bom.hatch_tier.force_lv").getString();
-            case FORCE_MV -> Component.translatable("gui.gtcalcboard.bom.hatch_tier.force_mv").getString();
-            case FORCE_HV -> Component.translatable("gui.gtcalcboard.bom.hatch_tier.force_hv").getString();
-        };
-    }
-
-    private String getHatchTierModeDescriptionKey(ApiCatalogParts.HatchTierMode mode) {
-        if (mode == null) mode = ApiCatalogParts.HatchTierMode.MATCH_MACHINE;
-        return switch (mode) {
-            case MATCH_MACHINE -> "gui.gtcalcboard.bom.hatch_tier.desc.match_machine";
-            case AUTO_MINIMUM -> "gui.gtcalcboard.bom.hatch_tier.desc.auto_minimum";
-            case FORCE_LV -> "gui.gtcalcboard.bom.hatch_tier.desc.force_lv";
-            case FORCE_MV -> "gui.gtcalcboard.bom.hatch_tier.desc.force_mv";
-            case FORCE_HV -> "gui.gtcalcboard.bom.hatch_tier.desc.force_hv";
-        };
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 }
-
-
-
-

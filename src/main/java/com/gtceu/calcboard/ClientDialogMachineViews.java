@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.ObjIntConsumer;
+import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,13 +15,42 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
+/** Special lower-body views of the machine settings dialog. */
 public final class ClientDialogMachineViews {
     private ClientDialogMachineViews() {}
 
-    /**
-     * Configuration view for editing Bacterial Hydrocarbon Harvester production and metabolism tiers in ClientDialogMachine.
-     */
+    private static boolean in(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private static String tr(String key) {
+        return Component.translatable(key).getString();
+    }
+
+    private static void playClickSound() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    /** Panel background used by all views. */
+    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, 0xFF14161E);
+        g.renderOutline(x, y, w, h, 0xFF2D3342);
+    }
+
+    /** A small labelled button at an offset from a row's start. */
+    private record Btn(String label, int dx, int w, Runnable action) {}
+
+    /** Star Technology Bacterial Hydrocarbon Harvester: production and metabolism tiers. */
     public static class Bacteria {
+
+        private static final int LEFT_W = 210;
+        private record Preset(String key, int bg, int hoverBg, int prod, int meta) {}
+
+        private static final Preset[] PRESETS = {
+                new Preset("gui.gtcalcboard.bacteria_stats.preset_perfect", 0xFF2A422D, 0xFF3E6643, 5, 1),
+                new Preset("gui.gtcalcboard.bacteria_stats.preset_default", 0xFF252D3D, 0xFF35445E, 5, 5),
+                new Preset("gui.gtcalcboard.bacteria_stats.preset_initial", 0xFF3D2525, 0xFF5E3535, 1, 5),
+        };
 
         private final ClientDialogMachine dialog;
 
@@ -26,198 +58,105 @@ public final class ClientDialogMachineViews {
             this.dialog = dialog;
         }
 
-        public void render(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
-            int leftW = 210;
-            renderLeftPanel(graphics, font, node, startX, startY, leftW, height, mouseX, mouseY);
+        public void render(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+            panel(g, startX, startY, LEFT_W, height);
+            g.drawString(font, "§d✦ " + tr("gui.gtcalcboard.bacteria_stats.title"), startX + 6, startY + 6, 0xFFFFFFFF, false);
 
-            int rightX = startX + leftW + 4;
-            int rightW = width - leftW - 4;
-            renderRightPanel(graphics, font, node, rightX, startY, rightW, height, mouseX, mouseY);
-        }
-
-        private void renderLeftPanel(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int leftW, int height, int mouseX, int mouseY) {
-            graphics.fill(startX, startY, startX + leftW, startY + height, 0xFF14161E);
-            graphics.renderOutline(startX, startY, leftW, height, 0xFF2D3342);
-
-            graphics.drawString(font, "§d✦ " + Component.translatable("gui.gtcalcboard.bacteria_stats.title").getString(), startX + 6, startY + 6, 0xFFFFFFFF, false);
-
+            int x = startX + 6;
+            int w = LEFT_W - 12;
             int prod = CompatStart.Bacteria.getProduction(node);
             int meta = CompatStart.Bacteria.getMetabolism(node);
 
-            renderProductionControl(graphics, font, prod, startX + 6, startY + 22, leftW - 12, mouseX, mouseY);
-            renderMetabolismControl(graphics, font, meta, startX + 6, startY + 64, leftW - 12, mouseX, mouseY);
-
-            graphics.fill(startX + 6, startY + 112, startX + leftW - 6, startY + 113, 0xFF2D3342);
-
-            renderPresetSection(graphics, font, startX + 6, startY + 118, leftW - 12, mouseX, mouseY);
-        }
-
-        private void renderProductionControl(GuiGraphics graphics, Font font, int prod, int x, int y, int w, int mouseX, int mouseY) {
-            String prodTitle = Component.translatable("gui.gtcalcboard.bacteria_stats.production").getString();
-            graphics.drawString(font, "§f" + prodTitle + ": " + formatStatBar(prod, true), x, y, 0xFFFFFFFF, false);
-
-            int btnY = y + 12;
-            renderStepperButton(graphics, font, "-", x, btnY, 20, 14, mouseX, mouseY);
-            graphics.drawString(font, "§e" + prod + " / 5", x + 30, btnY + 3, 0xFFFFFFFF, false);
-            renderStepperButton(graphics, font, "+", x + 68, btnY, 20, 14, mouseX, mouseY);
-
+            renderStatControl(g, font, "gui.gtcalcboard.bacteria_stats.production", prod, true, "§e", x, startY + 22, mouseX, mouseY);
             String multText = String.format(Locale.ROOT, "%,dx", prod);
-            String desc = Component.translatable("gui.gtcalcboard.bacteria_stats.production_desc", multText).getString();
-            graphics.drawString(font, "§7" + desc, x, y + 28, 0xFFAAAAAA, false);
-        }
+            g.drawString(font, "§7" + Component.translatable("gui.gtcalcboard.bacteria_stats.production_desc", multText).getString(), x, startY + 50, 0xFFAAAAAA, false);
 
-        private void renderMetabolismControl(GuiGraphics graphics, Font font, int meta, int x, int y, int w, int mouseX, int mouseY) {
-            String metaTitle = Component.translatable("gui.gtcalcboard.bacteria_stats.metabolism").getString();
-            graphics.drawString(font, "§f" + metaTitle + ": " + formatStatBar(meta, false), x, y, 0xFFFFFFFF, false);
-
-            int btnY = y + 12;
-            renderStepperButton(graphics, font, "-", x, btnY, 20, 14, mouseX, mouseY);
-            graphics.drawString(font, "§b" + meta + " / 5", x + 30, btnY + 3, 0xFFFFFFFF, false);
-            renderStepperButton(graphics, font, "+", x + 68, btnY, 20, 14, mouseX, mouseY);
-
-            int sugar = 1 << meta;
-            long biomass = 100L << meta;
+            renderStatControl(g, font, "gui.gtcalcboard.bacteria_stats.metabolism", meta, false, "§b", x, startY + 64, mouseX, mouseY);
             String saving = meta == 1 ? "§a(-93.8%)" : (meta == 5 ? "§c(100%)" : "§e(2^" + meta + ")");
             String summary = String.format(Locale.ROOT, "§7%s: §e%d §7| §7%s: §a%,d mB %s",
-                    Component.translatable("gui.gtcalcboard.bacteria_stats.sugar").getString(), sugar,
-                    Component.translatable("gui.gtcalcboard.bacteria_stats.biomass").getString(), biomass, saving);
-            graphics.drawString(font, font.plainSubstrByWidth(summary, w), x, y + 28, 0xFF888888, false);
+                    tr("gui.gtcalcboard.bacteria_stats.sugar"), 1 << meta,
+                    tr("gui.gtcalcboard.bacteria_stats.biomass"), 100L << meta, saving);
+            g.drawString(font, font.plainSubstrByWidth(summary, w), x, startY + 92, 0xFF888888, false);
+
+            g.fill(x, startY + 112, startX + LEFT_W - 6, startY + 113, 0xFF2D3342);
+
+            g.drawString(font, "§6★ " + tr("gui.gtcalcboard.bacteria_stats.presets"), x, startY + 118, 0xFFFFFFFF, false);
+            for (int i = 0; i < PRESETS.length; i++) {
+                int by = startY + 130 + i * 17;
+                boolean hov = in(mouseX, mouseY, x, by, w, 14);
+                g.fill(x, by, x + w, by + 14, hov ? PRESETS[i].hoverBg() : PRESETS[i].bg());
+                g.renderOutline(x, by, w, 14, hov ? 0xFF88BBFF : 0xFF3D4C63);
+                g.drawCenteredString(font, font.plainSubstrByWidth(tr(PRESETS[i].key()), w - 4), x + w / 2, by + 3, 0xFFFFFFFF);
+            }
+
+            renderPreview(g, font, node, startX + LEFT_W + 4, startY, width - LEFT_W - 4, height);
         }
 
-        private void renderPresetSection(GuiGraphics graphics, Font font, int x, int y, int w, int mouseX, int mouseY) {
-            graphics.drawString(font, "§6★ " + Component.translatable("gui.gtcalcboard.bacteria_stats.presets").getString(), x, y, 0xFFFFFFFF, false);
-
-            renderButton(graphics, font, "gui.gtcalcboard.bacteria_stats.preset_perfect", x, y + 12, w, 14, 0xFF2A422D, 0xFF3E6643, mouseX, mouseY);
-            renderButton(graphics, font, "gui.gtcalcboard.bacteria_stats.preset_default", x, y + 29, w, 14, 0xFF252D3D, 0xFF35445E, mouseX, mouseY);
-            renderButton(graphics, font, "gui.gtcalcboard.bacteria_stats.preset_initial", x, y + 46, w, 14, 0xFF3D2525, 0xFF5E3535, mouseX, mouseY);
+        /** Title with a bar of filled squares, then [-] value / 5 [+]. */
+        private static void renderStatControl(GuiGraphics g, Font font, String titleKey, int stat, boolean highIsGood, String valueColor, int x, int y, int mouseX, int mouseY) {
+            g.drawString(font, "§f" + tr(titleKey) + ": " + formatStatBar(stat, highIsGood), x, y, 0xFFFFFFFF, false);
+            int btnY = y + 12;
+            renderStepperButton(g, font, "-", x, btnY, mouseX, mouseY);
+            g.drawString(font, valueColor + stat + " / 5", x + 30, btnY + 3, 0xFFFFFFFF, false);
+            renderStepperButton(g, font, "+", x + 68, btnY, mouseX, mouseY);
         }
 
-        private void renderRightPanel(GuiGraphics graphics, Font font, ApiModelNode node, int rightX, int startY, int rightW, int height, int mouseX, int mouseY) {
-            graphics.fill(rightX, startY, rightX + rightW, startY + height, 0xFF14161E);
-            graphics.renderOutline(rightX, startY, rightW, height, 0xFF2D3342);
+        private static void renderStepperButton(GuiGraphics g, Font font, String text, int x, int y, int mouseX, int mouseY) {
+            boolean hov = in(mouseX, mouseY, x, y, 20, 14);
+            g.fill(x, y, x + 20, y + 14, hov ? 0xFF35445E : 0xFF1C273A);
+            g.renderOutline(x, y, 20, 14, hov ? 0xFF5890FF : 0xFF2A3448);
+            g.drawCenteredString(font, text, x + 10, y + 3, 0xFFFFFFFF);
+        }
 
-            graphics.drawString(font, "§b▦ " + Component.translatable("gui.gtcalcboard.bacteria_stats.preview_title").getString(), rightX + 6, startY + 6, 0xFFFFFFFF, false);
-            graphics.drawString(font, "§78.0s (160t) | ZPM 65.5k EU/t", rightX + 6, startY + 18, 0xFF888888, false);
-
-            graphics.fill(rightX + 6, startY + 29, rightX + rightW - 6, startY + 30, 0xFF2D3342);
+        private static void renderPreview(GuiGraphics g, Font font, ApiModelNode node, int rightX, int startY, int rightW, int height) {
+            panel(g, rightX, startY, rightW, height);
+            g.drawString(font, "§b▦ " + tr("gui.gtcalcboard.bacteria_stats.preview_title"), rightX + 6, startY + 6, 0xFFFFFFFF, false);
+            g.drawString(font, "§78.0s (160t) | ZPM 65.5k EU/t", rightX + 6, startY + 18, 0xFF888888, false);
+            g.fill(rightX + 6, startY + 29, rightX + rightW - 6, startY + 30, 0xFF2D3342);
 
             int cy = startY + 34;
-            graphics.drawString(font, "§6↳ " + Component.translatable("gui.gtcalcboard.bacteria_stats.inputs_header").getString() + ":", rightX + 6, cy, 0xFFDDDDDD, false);
+            g.drawString(font, "§6↳ " + tr("gui.gtcalcboard.bacteria_stats.inputs_header") + ":", rightX + 6, cy, 0xFFDDDDDD, false);
             cy += 12;
-
-            List<ApiModelPorts.Projected> inputs = node.getProjectedInputs();
-            for (ApiModelPorts.Projected p : inputs) {
-                String line = String.format(Locale.ROOT, "  §7- §f%s: §e%,.0f%s",
-                        p.stack().getDisplayName(),
-                        p.stack().getAmount(),
-                        p.stack().isFluid() ? " mB" : "x");
-                graphics.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
+            for (ApiModelPorts.Projected p : node.getProjectedInputs()) {
+                String line = String.format(Locale.ROOT, "  §7- §f%s: §e%,.0f%s", p.stack().getDisplayName(), p.stack().getAmount(), p.stack().isFluid() ? " mB" : "x");
+                g.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
                 cy += 11;
             }
 
-            graphics.fill(rightX + 6, cy + 2, rightX + rightW - 6, cy + 3, 0xFF2D3342);
+            g.fill(rightX + 6, cy + 2, rightX + rightW - 6, cy + 3, 0xFF2D3342);
             cy += 7;
-
-            graphics.drawString(font, "§a↳ " + Component.translatable("gui.gtcalcboard.bacteria_stats.outputs_header").getString() + ":", rightX + 6, cy, 0xFFDDDDDD, false);
+            g.drawString(font, "§a↳ " + tr("gui.gtcalcboard.bacteria_stats.outputs_header") + ":", rightX + 6, cy, 0xFFDDDDDD, false);
             cy += 12;
-
-            List<ApiModelPorts.Projected> outputs = node.getProjectedOutputs();
-            for (ApiModelPorts.Projected p : outputs) {
-                String line = String.format(Locale.ROOT, "  §7- §f%s: §a%,.0f mB",
-                        p.stack().getDisplayName(),
-                        p.stack().getAmount());
-                graphics.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
+            for (ApiModelPorts.Projected p : node.getProjectedOutputs()) {
+                String line = String.format(Locale.ROOT, "  §7- §f%s: §a%,.0f mB", p.stack().getDisplayName(), p.stack().getAmount());
+                g.drawString(font, font.plainSubstrByWidth(line, rightW - 12), rightX + 6, cy, 0xFFFFFFFF, false);
                 cy += 11;
             }
         }
 
-        public boolean mouseClicked(int startX, int startY, int width, int height, double mouseX, double mouseY, int button, ApiModelNode node, ClientGuiScreen parent) {
-            if (button != 0 || node == null) return false;
-
-            int leftW = 210;
+        public boolean mouseClicked(int startX, int startY, double mouseX, double mouseY, int button, ApiModelNode node) {
+            if (button != 0) return false;
             int x = startX + 6;
+            int prod = CompatStart.Bacteria.getProduction(node);
+            int meta = CompatStart.Bacteria.getMetabolism(node);
 
-            int prodY = startY + 34;
-            if (isMouseOver(mouseX, mouseY, x, prodY, 20, 14)) {
-                changeStat(node, parent, -1, 0);
-                return true;
+            if (in(mouseX, mouseY, x, startY + 34, 20, 14)) return setStats(node, prod - 1, meta);
+            if (in(mouseX, mouseY, x + 68, startY + 34, 20, 14)) return setStats(node, prod + 1, meta);
+            if (in(mouseX, mouseY, x, startY + 76, 20, 14)) return setStats(node, prod, meta - 1);
+            if (in(mouseX, mouseY, x + 68, startY + 76, 20, 14)) return setStats(node, prod, meta + 1);
+            for (int i = 0; i < PRESETS.length; i++) {
+                if (in(mouseX, mouseY, x, startY + 130 + i * 17, LEFT_W - 12, 14)) return setStats(node, PRESETS[i].prod(), PRESETS[i].meta());
             }
-            if (isMouseOver(mouseX, mouseY, x + 68, prodY, 20, 14)) {
-                changeStat(node, parent, 1, 0);
-                return true;
-            }
-
-            int metaY = startY + 76;
-            if (isMouseOver(mouseX, mouseY, x, metaY, 20, 14)) {
-                changeStat(node, parent, 0, -1);
-                return true;
-            }
-            if (isMouseOver(mouseX, mouseY, x + 68, metaY, 20, 14)) {
-                changeStat(node, parent, 0, 1);
-                return true;
-            }
-
-            int presetY = startY + 130;
-            int btnW = leftW - 12;
-            if (isMouseOver(mouseX, mouseY, x, presetY, btnW, 14)) {
-                applyPreset(node, parent, 5, 1);
-                return true;
-            }
-            if (isMouseOver(mouseX, mouseY, x, presetY + 17, btnW, 14)) {
-                applyPreset(node, parent, 5, 5);
-                return true;
-            }
-            if (isMouseOver(mouseX, mouseY, x, presetY + 34, btnW, 14)) {
-                applyPreset(node, parent, 1, 5);
-                return true;
-            }
-
             return false;
         }
 
-        private void changeStat(ApiModelNode node, ClientGuiScreen parent, int prodDelta, int metaDelta) {
-            playClickSound();
-            int p = CompatStart.Bacteria.getProduction(node) + prodDelta;
-            int m = CompatStart.Bacteria.getMetabolism(node) + metaDelta;
-            CompatStart.Bacteria.setProduction(node, p);
-            CompatStart.Bacteria.setMetabolism(node, m);
-            node.syncProjectedPorts();
-            if (parent != null) {
-                parent.markSummaryDirty();
-            }
-        }
-
-        private void applyPreset(ApiModelNode node, ClientGuiScreen parent, int prod, int meta) {
+        private boolean setStats(ApiModelNode node, int prod, int meta) {
             playClickSound();
             CompatStart.Bacteria.setProduction(node, prod);
             CompatStart.Bacteria.setMetabolism(node, meta);
             node.syncProjectedPorts();
-            if (parent != null) {
-                parent.markSummaryDirty();
-            }
-        }
-
-        private static void playClickSound() {
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        }
-
-        private static boolean isMouseOver(double mouseX, double mouseY, int x, int y, int w, int h) {
-            return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-        }
-
-        private static void renderStepperButton(GuiGraphics graphics, Font font, String text, int x, int y, int w, int h, int mouseX, int mouseY) {
-            boolean hov = isMouseOver(mouseX, mouseY, x, y, w, h);
-            graphics.fill(x, y, x + w, y + h, hov ? 0xFF35445E : 0xFF1C273A);
-            graphics.renderOutline(x, y, w, h, hov ? 0xFF5890FF : 0xFF2A3448);
-            graphics.drawCenteredString(font, text, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
-        }
-
-        private static void renderButton(GuiGraphics graphics, Font font, String transKey, int x, int y, int w, int h, int bg, int hoverBg, int mouseX, int mouseY) {
-            boolean hov = isMouseOver(mouseX, mouseY, x, y, w, h);
-            graphics.fill(x, y, x + w, y + h, hov ? hoverBg : bg);
-            graphics.renderOutline(x, y, w, h, hov ? 0xFF88BBFF : 0xFF3D4C63);
-            String label = Component.translatable(transKey).getString();
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(label, w - 4), x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+            dialog.getParent().markSummaryDirty();
+            return true;
         }
 
         public static String formatStatBar(int stat, boolean highIsGood) {
@@ -236,7 +175,18 @@ public final class ClientDialogMachineViews {
         }
     }
 
+    /** GregTech Modular Combustion Frame: coolant, module slots and presets. */
     public static class Mcf {
+
+        private static final int LEFT_W = 168;
+        private static final String[][] COOLANTS = {
+                {"none", "gui.gtcalcboard.mcf.coolant_none"},
+                {"distilled_water", "gui.gtcalcboard.mcf.coolant_distilled"},
+                {"deionized_water", "gui.gtcalcboard.mcf.coolant_deionized"},
+        };
+        private static final String[] PRESET_KEYS = {"gui.gtcalcboard.mcf.preset_8x_ucm", "gui.gtcalcboard.mcf.preset_8x_scm", "gui.gtcalcboard.mcf.preset_clear"};
+        private static final int[] PRESET_DX = {4, 94, 184};
+        private static final int[] PRESET_W = {86, 86, 64};
 
         private final ClientDialogMachine dialog;
         private double scrollY = 0;
@@ -245,95 +195,75 @@ public final class ClientDialogMachineViews {
             this.dialog = dialog;
         }
 
-        public void render(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
-            int leftW = 168;
-            renderLeftPanel(graphics, font, node, startX, startY, leftW, height, mouseX, mouseY);
-
-            int rightX = startX + leftW + 4;
-            int rightW = width - leftW - 4;
-            renderRightPanel(graphics, font, node, rightX, startY, rightW, height, mouseX, mouseY);
+        public void render(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+            renderLeftPanel(g, font, node, startX, startY, height, mouseX, mouseY);
+            int rightX = startX + LEFT_W + 4;
+            int rightW = width - LEFT_W - 4;
+            panel(g, rightX, startY, rightW, height);
+            for (int i = 0; i < PRESET_KEYS.length; i++) {
+                int bx = rightX + PRESET_DX[i];
+                int by = startY + 3;
+                boolean hover = in(mouseX, mouseY, bx, by, PRESET_W[i], 13);
+                g.fill(bx, by, bx + PRESET_W[i], by + 13, hover ? 0xFF35445C : 0xFF232B3A);
+                g.renderOutline(bx, by, PRESET_W[i], 13, hover ? 0xFF58D3FF : 0xFF3D4C63);
+                g.drawCenteredString(font, tr(PRESET_KEYS[i]), bx + PRESET_W[i] / 2, by + 3, hover ? 0xFF58D3FF : 0xFFB0C0D8);
+            }
+            g.fill(rightX + 4, startY + 18, rightX + rightW - 4, startY + 19, 0xFF2D3342);
+            renderSlotRows(g, font, CompatGregtechCombustion.getMCFConfiguration(node), rightX, startY, rightW, height, mouseX, mouseY);
         }
 
-        private void renderLeftPanel(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int leftW, int height, int mouseX, int mouseY) {
-            graphics.fill(startX, startY, startX + leftW, startY + height, 0xFF14161E);
-            graphics.renderOutline(startX, startY, leftW, height, 0xFF2D3342);
-
-            graphics.drawString(font, "§b✦ " + Component.translatable("gui.gtcalcboard.mcf.cooling_boost").getString(), startX + 4, startY + 4, 0xFFFFFFFF, false);
+        private void renderLeftPanel(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int height, int mouseX, int mouseY) {
+            panel(g, startX, startY, LEFT_W, height);
+            int x = startX + 4;
+            int w = LEFT_W - 8;
+            g.drawString(font, "§b✦ " + tr("gui.gtcalcboard.mcf.cooling_boost"), x, startY + 4, 0xFFFFFFFF, false);
 
             String currentCoolant = CompatGregtechCombustion.getMCFCoolantType(node);
-            renderCoolantOption(graphics, font, "none", "gui.gtcalcboard.mcf.coolant_none", currentCoolant, startX + 4, startY + 16, leftW - 8, 13, mouseX, mouseY);
-            renderCoolantOption(graphics, font, "distilled_water", "gui.gtcalcboard.mcf.coolant_distilled", currentCoolant, startX + 4, startY + 31, leftW - 8, 13, mouseX, mouseY);
-            renderCoolantOption(graphics, font, "deionized_water", "gui.gtcalcboard.mcf.coolant_deionized", currentCoolant, startX + 4, startY + 46, leftW - 8, 13, mouseX, mouseY);
+            for (int i = 0; i < COOLANTS.length; i++) {
+                int oy = startY + 16 + i * 15;
+                boolean selected = COOLANTS[i][0].equalsIgnoreCase(currentCoolant);
+                boolean hover = in(mouseX, mouseY, x, oy, w, 13);
+                g.fill(x, oy, x + w, oy + 13, hover ? 0xFF252D3D : (selected ? 0xFF1C273A : 0xFF1B202B));
+                g.renderOutline(x, oy, w, 13, selected ? 0xFF5890FF : (hover ? 0xFF3D4C63 : 0xFF2A3448));
+                String label = (selected ? "§a● " : "§7○ ") + tr(COOLANTS[i][1]);
+                g.drawString(font, font.plainSubstrByWidth(label, w - 4), x + 4, oy + 3, selected ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+            }
 
-            CompatGregtechMcf.SlotConfig cfg = CompatGregtechCombustion.getMCFConfiguration(node);
-            int activeModules = cfg.getActiveSlotCount();
-            double demandRate = CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node);
-            long demandBPerHr = (long) Math.round(activeModules * 500);
+            int activeModules = CompatGregtechCombustion.getMCFConfiguration(node).getActiveSlotCount();
             String demandText = "none".equalsIgnoreCase(currentCoolant)
                     ? "0 B/hr"
-                    : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", demandBPerHr, demandRate);
-            graphics.drawString(font, font.plainSubstrByWidth("§7" + Component.translatable("gui.gtcalcboard.mcf.coolant_demand", demandText).getString(), leftW - 8), startX + 4, startY + 62, 0xFFFFFFFF, false);
+                    : String.format(Locale.ROOT, "%,d B/hr (%.1f mB/s)", (long) activeModules * 500, CompatGregtechCombustion.getCentralCoolantDemandMbPerSec(node));
+            g.drawString(font, font.plainSubstrByWidth("§7" + Component.translatable("gui.gtcalcboard.mcf.coolant_demand", demandText).getString(), w), x, startY + 62, 0xFFFFFFFF, false);
 
-            graphics.fill(startX + 4, startY + 75, startX + leftW - 4, startY + 76, 0xFF2D3342);
+            g.fill(x, startY + 75, startX + LEFT_W - 4, startY + 76, 0xFF2D3342);
 
             double totalPower = CompatGregtechCombustion.computeMCFTotalPower(node);
-            CompatGregtechCombustion.LaserHatchRecommendation rec = CompatGregtechCombustion.getLaserHatchRecommendation(totalPower);
-            graphics.drawString(font, "§e⚡ " + Component.translatable("gui.gtcalcboard.mcf.net_generation", String.format(Locale.ROOT, "%,d EU/t", (long) totalPower)).getString(), startX + 4, startY + 79, 0xFFFFFFFF, false);
-            graphics.drawString(font, "§d↳ " + rec.label(), startX + 4, startY + 91, 0xFFB0C0D8, false);
+            g.drawString(font, "§e⚡ " + Component.translatable("gui.gtcalcboard.mcf.net_generation", String.format(Locale.ROOT, "%,d EU/t", (long) totalPower)).getString(), x, startY + 79, 0xFFFFFFFF, false);
+            g.drawString(font, "§d↳ " + CompatGregtechCombustion.getLaserHatchRecommendation(totalPower).label(), x, startY + 91, 0xFFB0C0D8, false);
+            g.drawString(font, font.plainSubstrByWidth("§b▦ " + Component.translatable("gui.gtcalcboard.mcf.bom_summary", String.valueOf(activeModules)).getString(), w), x, startY + 103, 0xFFA0C0B0, false);
 
-            String bomText = String.valueOf(activeModules);
-            graphics.drawString(font, font.plainSubstrByWidth("§b▦ " + Component.translatable("gui.gtcalcboard.mcf.bom_summary", bomText).getString(), leftW - 8), startX + 4, startY + 103, 0xFFA0C0B0, false);
-
-            Map<CompatGregtechMcf.Fuel, Double> fuelDemands = CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node);
             int fy = startY + 115;
-            for (Map.Entry<CompatGregtechMcf.Fuel, Double> entry : fuelDemands.entrySet()) {
+            for (Map.Entry<CompatGregtechMcf.Fuel, Double> entry : CompatGregtechCombustion.getMCFFuelDemandMbPerSec(node).entrySet()) {
                 if (fy + 10 > startY + height) break;
-                double rateSec = entry.getValue();
-                double rateTick = rateSec / 20.0;
-                String fuelStr = String.format(Locale.ROOT, "§6⛽ %s: §e%.1f §7mB/t", entry.getKey().getDisplayName(), rateTick);
-                graphics.drawString(font, font.plainSubstrByWidth(fuelStr, leftW - 8), startX + 4, fy, 0xFFFFFFFF, false);
+                String fuelStr = String.format(Locale.ROOT, "§6⛽ %s: §e%.1f §7mB/t", entry.getKey().getDisplayName(), entry.getValue() / 20.0);
+                g.drawString(font, font.plainSubstrByWidth(fuelStr, w), x, fy, 0xFFFFFFFF, false);
                 fy += 11;
             }
         }
 
-        private void renderCoolantOption(GuiGraphics graphics, Font font, String typeId, String transKey, String currentCoolant, int ox, int oy, int ow, int oh, int mouseX, int mouseY) {
-            boolean selected = typeId.equalsIgnoreCase(currentCoolant);
-            boolean hover = mouseX >= ox && mouseX <= ox + ow && mouseY >= oy && mouseY <= oy + oh;
-            graphics.fill(ox, oy, ox + ow, oy + oh, hover ? 0xFF252D3D : (selected ? 0xFF1C273A : 0xFF1B202B));
-            graphics.renderOutline(ox, oy, ow, oh, selected ? 0xFF5890FF : (hover ? 0xFF3D4C63 : 0xFF2A3448));
-            String radio = selected ? "§a● " : "§7○ ";
-            String label = radio + Component.translatable(transKey).getString();
-            graphics.drawString(font, font.plainSubstrByWidth(label, ow - 4), ox + 4, oy + 3, selected ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+        /** x of the module type, fuel and oxidizer buttons, and the oxidizer button width. */
+        private static int[] slotColumns(int rightX, int rightW) {
+            int typeX = rightX + 38;
+            int fuelX = typeX + 71;
+            int oxX = fuelX + 97;
+            return new int[] {typeX, fuelX, oxX, rightW - (oxX - rightX) - 6};
         }
 
-        private void renderRightPanel(GuiGraphics graphics, Font font, ApiModelNode node, int rightX, int startY, int rightW, int height, int mouseX, int mouseY) {
-            graphics.fill(rightX, startY, rightX + rightW, startY + height, 0xFF14161E);
-            graphics.renderOutline(rightX, startY, rightW, height, 0xFF2D3342);
-
-            renderPresetButtons(graphics, font, rightX, startY, rightW, mouseX, mouseY);
-            graphics.fill(rightX + 4, startY + 18, rightX + rightW - 4, startY + 19, 0xFF2D3342);
-
-            CompatGregtechMcf.SlotConfig cfg = CompatGregtechCombustion.getMCFConfiguration(node);
-            renderSlotRows(graphics, font, cfg, rightX, startY, rightW, height, mouseX, mouseY);
-        }
-
-        private void renderPresetButtons(GuiGraphics graphics, Font font, int rightX, int startY, int rightW, int mouseX, int mouseY) {
-            renderMiniBtn(graphics, font, Component.translatable("gui.gtcalcboard.mcf.preset_8x_ucm").getString(), rightX + 4, startY + 3, 86, mouseX, mouseY);
-            renderMiniBtn(graphics, font, Component.translatable("gui.gtcalcboard.mcf.preset_8x_scm").getString(), rightX + 94, startY + 3, 86, mouseX, mouseY);
-            renderMiniBtn(graphics, font, Component.translatable("gui.gtcalcboard.mcf.preset_clear").getString(), rightX + 184, startY + 3, 64, mouseX, mouseY);
-        }
-
-        private void renderSlotRows(GuiGraphics graphics, Font font, CompatGregtechMcf.SlotConfig cfg, int rightX, int startY, int rightW, int height, int mouseX, int mouseY) {
+        private void renderSlotRows(GuiGraphics g, Font font, CompatGregtechMcf.SlotConfig cfg, int rightX, int startY, int rightW, int height, int mouseX, int mouseY) {
             int clipTop = startY + 20;
             int clipBottom = startY + height - 2;
-            dialog.enableScaledScissor(graphics, rightX + 2, clipTop, rightX + rightW - 2, clipBottom);
-
-            int typeBtnW = 68;
-            int fuelBtnW = 94;
-            int typeBtnX = rightX + 38;
-            int fuelBtnX = typeBtnX + typeBtnW + 3;
-            int oxBtnX = fuelBtnX + fuelBtnW + 3;
-            int oxBtnW = rightW - (oxBtnX - rightX) - 6;
+            dialog.enableScaledScissor(g, rightX + 2, clipTop, rightX + rightW - 2, clipBottom);
+            int[] col = slotColumns(rightX, rightW);
 
             for (int i = 0; i < CompatGregtechMcf.SlotConfig.MAX_SLOTS; i++) {
                 CompatGregtechMcf.Slot slot = cfg.getSlot(i);
@@ -341,128 +271,71 @@ public final class ClientDialogMachineViews {
                 if (rowY + 13 < clipTop || rowY > clipBottom) continue;
 
                 boolean enabled = slot.isEnabled();
-                graphics.fill(rightX + 4, rowY, rightX + rightW - 4, rowY + 13, enabled ? 0xFF1C212E : 0xFF161922);
-
+                g.fill(rightX + 4, rowY, rightX + rightW - 4, rowY + 13, enabled ? 0xFF1C212E : 0xFF161922);
                 int cbX = rightX + 6;
-                graphics.fill(cbX, rowY + 1, cbX + 11, rowY + 12, enabled ? 0xFF285038 : 0xFF222632);
-                graphics.renderOutline(cbX, rowY + 1, 11, 11, enabled ? 0xFF45A065 : 0xFF3D4759);
-                graphics.drawCenteredString(font, enabled ? "✔" : "", cbX + 5, rowY + 2, 0xFF55FF55);
+                g.fill(cbX, rowY + 1, cbX + 11, rowY + 12, enabled ? 0xFF285038 : 0xFF222632);
+                g.renderOutline(cbX, rowY + 1, 11, 11, enabled ? 0xFF45A065 : 0xFF3D4759);
+                g.drawCenteredString(font, enabled ? "✔" : "", cbX + 5, rowY + 2, 0xFF55FF55);
+                g.drawString(font, "#" + (i + 1), rightX + 20, rowY + 3, enabled ? 0xFFFFFFFF : 0xFF777777, false);
 
-                graphics.drawString(font, "#" + (i + 1), rightX + 20, rowY + 3, enabled ? 0xFFFFFFFF : 0xFF777777, false);
+                boolean boosted = slot.isOxidizerBoosted();
+                int amps = boosted ? slot.getModuleType().getBoostAmps() : slot.getModuleType().getBaseAmps();
+                renderSlotBtn(g, font, slot.getModuleType().getDisplayName(), col[0], rowY + 1, 68, mouseX, mouseY, enabled, 0xFF58D3FF);
+                renderSlotBtn(g, font, slot.getFuel().getDisplayName(), col[1], rowY + 1, 94, mouseX, mouseY, enabled, 0xFFFFB347);
+                renderSlotBtn(g, font, (boosted ? "⚡ Ox " : "○ Ox ") + amps + "A", col[2], rowY + 1, col[3], mouseX, mouseY, enabled, boosted ? 0xFF55FF55 : 0xFF888888);
 
-                renderSlotBtn(graphics, font, slot.getModuleType().getDisplayName(), typeBtnX, rowY + 1, typeBtnW, 11, mouseX, mouseY, enabled, 0xFF58D3FF);
-                renderSlotBtn(graphics, font, slot.getFuel().getDisplayName(), fuelBtnX, rowY + 1, fuelBtnW, 11, mouseX, mouseY, enabled, 0xFFFFB347);
-
-                int amps = slot.isOxidizerBoosted() ? slot.getModuleType().getBoostAmps() : slot.getModuleType().getBaseAmps();
-                String oxLabel = (slot.isOxidizerBoosted() ? "⚡ Ox " : "○ Ox ") + amps + "A";
-                renderSlotBtn(graphics, font, oxLabel, oxBtnX, rowY + 1, oxBtnW, 11, mouseX, mouseY, enabled, slot.isOxidizerBoosted() ? 0xFF55FF55 : 0xFF888888);
-
-                if (enabled && mouseX >= fuelBtnX && mouseX <= fuelBtnX + fuelBtnW && mouseY >= rowY + 1 && mouseY <= rowY + 12) {
-                    CompatGregtechMcf.ModuleType type = slot.getModuleType();
+                if (enabled && in(mouseX, mouseY, col[1], rowY + 1, 94, 11)) {
                     CompatGregtechMcf.Fuel fuel = slot.getFuel();
-                    double demandPerTick = ((double) type.getTier().getVoltage() * (slot.isOxidizerBoosted() ? 2.0 : 1.0)) / fuel.getEnergyPerMb();
-                    double demandPerSec = demandPerTick * 20.0;
+                    double demandPerTick = ((double) slot.getModuleType().getTier().getVoltage() * (boosted ? 2.0 : 1.0)) / fuel.getEnergyPerMb();
                     dialog.setDeferredTooltip(List.of(
                             Component.literal("§6" + fuel.getDisplayName()),
-                            Component.literal(String.format(Locale.ROOT, "§7Demand: §e%.2f §7mB/t (§e%.1f §7mB/s)", demandPerTick, demandPerSec))
-                    ));
+                            Component.literal(String.format(Locale.ROOT, "§7Demand: §e%.2f §7mB/t (§e%.1f §7mB/s)", demandPerTick, demandPerTick * 20.0))));
+                }
+            }
+            ClientGui.Scissor.disableScissor(g);
+        }
+
+        private static void renderSlotBtn(GuiGraphics g, Font font, String label, int bx, int by, int bw, int mouseX, int mouseY, boolean active, int textColor) {
+            boolean hover = in(mouseX, mouseY, bx, by, bw, 11);
+            g.fill(bx, by, bx + bw, by + 11, hover ? 0xFF35445C : (active ? 0xFF232B3A : 0xFF1A1E29));
+            g.renderOutline(bx, by, bw, 11, hover ? 0xFF58D3FF : (active ? 0xFF3D4C63 : 0xFF2A303F));
+            g.drawCenteredString(font, font.plainSubstrByWidth(label, bw - 2), bx + bw / 2, by + 2, active ? textColor : 0xFF666666);
+        }
+
+        public boolean mouseClicked(int startX, int startY, int width, int height, double mX, double mY, int button, ApiModelNode node) {
+            // Left panel: coolant choice
+            if (mX >= startX + 4 && mX <= startX + LEFT_W - 4) {
+                for (int i = 0; i < COOLANTS.length; i++) {
+                    int oy = startY + 16 + i * 15;
+                    if (mY >= oy && mY <= oy + 13) {
+                        CompatGregtechCombustion.setMCFCoolantType(node, COOLANTS[i][0]);
+                        onConfigChanged(node);
+                        return true;
+                    }
                 }
             }
 
-            ClientGui.Scissor.disableScissor(graphics);
-        }
-
-        private void renderSlotBtn(GuiGraphics graphics, Font font, String label, int bx, int by, int bw, int bh, int mouseX, int mouseY, boolean active, int textColor) {
-            boolean hover = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + bh;
-            graphics.fill(bx, by, bx + bw, by + bh, hover ? 0xFF35445C : (active ? 0xFF232B3A : 0xFF1A1E29));
-            graphics.renderOutline(bx, by, bw, bh, hover ? 0xFF58D3FF : (active ? 0xFF3D4C63 : 0xFF2A303F));
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(label, bw - 2), bx + bw / 2, by + 2, active ? textColor : 0xFF666666);
-        }
-
-        private void renderMiniBtn(GuiGraphics graphics, Font font, String label, int bx, int by, int bw, int mouseX, int mouseY) {
-            boolean hover = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + 13;
-            graphics.fill(bx, by, bx + bw, by + 13, hover ? 0xFF35445C : 0xFF232B3A);
-            graphics.renderOutline(bx, by, bw, 13, hover ? 0xFF58D3FF : 0xFF3D4C63);
-            graphics.drawCenteredString(font, label, bx + bw / 2, by + 3, hover ? 0xFF58D3FF : 0xFFB0C0D8);
-        }
-
-        public boolean mouseClicked(int startX, int startY, int width, int height, double mX, double mY, int button, ApiModelNode node, ClientGuiScreen parent) {
-            int leftW = 168;
-            if (handleLeftPanelClick(startX, startY, leftW, mX, mY, node)) {
-                return true;
-            }
-
-            int rightX = startX + leftW + 4;
-            int rightW = width - leftW - 4;
-            return handleRightPanelClick(rightX, startY, rightW, height, mX, mY, button, node);
-        }
-
-        private boolean handleLeftPanelClick(int startX, int startY, int leftW, double mX, double mY, ApiModelNode node) {
-            if (mX < startX + 4 || mX > startX + leftW - 4) return false;
-
-            if (mY >= startY + 16 && mY <= startY + 29) {
-                CompatGregtechCombustion.setMCFCoolantType(node, "none");
-                onConfigChanged(node);
-                return true;
-            }
-            if (mY >= startY + 31 && mY <= startY + 44) {
-                CompatGregtechCombustion.setMCFCoolantType(node, "distilled_water");
-                onConfigChanged(node);
-                return true;
-            }
-            if (mY >= startY + 46 && mY <= startY + 59) {
-                CompatGregtechCombustion.setMCFCoolantType(node, "deionized_water");
-                onConfigChanged(node);
-                return true;
-            }
-            return false;
-        }
-
-        private boolean handleRightPanelClick(int rightX, int startY, int rightW, int height, double mX, double mY, int button, ApiModelNode node) {
+            int rightX = startX + LEFT_W + 4;
+            int rightW = width - LEFT_W - 4;
             CompatGregtechMcf.SlotConfig cfg = CompatGregtechCombustion.getMCFConfiguration(node);
-            if (handlePresetClick(rightX, startY, mX, mY, cfg, node)) {
-                return true;
+
+            if (mY >= startY + 3 && mY <= startY + 16) {
+                for (int i = 0; i < PRESET_KEYS.length; i++) {
+                    if (mX >= rightX + PRESET_DX[i] && mX <= rightX + PRESET_DX[i] + PRESET_W[i]) {
+                        switch (i) {
+                            case 0 -> cfg.applyPreset8xUCM();
+                            case 1 -> cfg.applyPreset8xSCM();
+                            default -> cfg.clearAll();
+                        }
+                        saveAndNotify(cfg, node);
+                        return true;
+                    }
+                }
+                return false;
             }
 
-            return handleSlotRowsClick(rightX, startY, rightW, height, mX, mY, button, cfg, node);
-        }
-
-        private boolean handlePresetClick(int rightX, int startY, double mX, double mY, CompatGregtechMcf.SlotConfig cfg, ApiModelNode node) {
-            if (mY < startY + 3 || mY > startY + 16) return false;
-
-            if (mX >= rightX + 4 && mX <= rightX + 90) {
-                cfg.applyPreset8xUCM();
-                cfg.saveToNode(node);
-                onConfigChanged(node);
-                return true;
-            }
-            if (mX >= rightX + 94 && mX <= rightX + 180) {
-                cfg.applyPreset8xSCM();
-                cfg.saveToNode(node);
-                onConfigChanged(node);
-                return true;
-            }
-            if (mX >= rightX + 184 && mX <= rightX + 248) {
-                cfg.clearAll();
-                cfg.saveToNode(node);
-                onConfigChanged(node);
-                return true;
-            }
-            return false;
-        }
-
-        private boolean handleSlotRowsClick(int rightX, int startY, int rightW, int height, double mX, double mY, int button, CompatGregtechMcf.SlotConfig cfg, ApiModelNode node) {
-            int clipTop = startY + 20;
-            int clipBottom = startY + height - 2;
-            if (mY < clipTop || mY > clipBottom) return false;
-
-            int typeBtnW = 68;
-            int fuelBtnW = 94;
-            int typeBtnX = rightX + 38;
-            int fuelBtnX = typeBtnX + typeBtnW + 3;
-            int oxBtnX = fuelBtnX + fuelBtnW + 3;
-            int oxBtnW = rightW - (oxBtnX - rightX) - 6;
-
+            if (mY < startY + 20 || mY > startY + height - 2) return false;
+            int[] col = slotColumns(rightX, rightW);
             for (int i = 0; i < CompatGregtechMcf.SlotConfig.MAX_SLOTS; i++) {
                 int rowY = startY + 20 + i * 14 - (int) scrollY;
                 if (mY < rowY || mY > rowY + 13) continue;
@@ -470,41 +343,30 @@ public final class ClientDialogMachineViews {
                 CompatGregtechMcf.Slot slot = cfg.getSlot(i);
                 if (mX >= rightX + 6 && mX <= rightX + 17) {
                     slot.setEnabled(!slot.isEnabled());
-                    saveAndNotify(cfg, node);
-                    return true;
-                }
-                if (mX >= typeBtnX && mX <= typeBtnX + typeBtnW) {
-                    CompatGregtechMcf.ModuleType next = (button == 1) ? previousModuleType(slot.getModuleType()) : slot.getModuleType().next();
-                    slot.setModuleType(next);
+                } else if (mX >= col[0] && mX <= col[0] + 68) {
+                    slot.setModuleType(button == 1 ? previousModuleType(slot.getModuleType()) : slot.getModuleType().next());
                     slot.setEnabled(true);
-                    saveAndNotify(cfg, node);
-                    return true;
-                }
-                if (mX >= fuelBtnX && mX <= fuelBtnX + fuelBtnW) {
-                    CompatGregtechMcf.Fuel next = (button == 1)
-                            ? slot.getModuleType().getPreviousFuel(slot.getFuel())
-                            : slot.getModuleType().getNextFuel(slot.getFuel());
-                    slot.setFuel(next);
+                } else if (mX >= col[1] && mX <= col[1] + 94) {
+                    slot.setFuel(button == 1 ? slot.getModuleType().getPreviousFuel(slot.getFuel()) : slot.getModuleType().getNextFuel(slot.getFuel()));
                     slot.setEnabled(true);
-                    saveAndNotify(cfg, node);
-                    return true;
-                }
-                if (mX >= oxBtnX && mX <= oxBtnX + oxBtnW) {
+                } else if (mX >= col[2] && mX <= col[2] + col[3]) {
                     slot.setOxidizerBoosted(!slot.isOxidizerBoosted());
                     slot.setEnabled(true);
-                    saveAndNotify(cfg, node);
-                    return true;
+                } else {
+                    continue;
                 }
+                saveAndNotify(cfg, node);
+                return true;
             }
             return false;
         }
 
-        private void saveAndNotify(CompatGregtechMcf.SlotConfig cfg, ApiModelNode node) {
+        private static void saveAndNotify(CompatGregtechMcf.SlotConfig cfg, ApiModelNode node) {
             cfg.saveToNode(node);
             onConfigChanged(node);
         }
 
-        private void onConfigChanged(ApiModelNode node) {
+        private static void onConfigChanged(ApiModelNode node) {
             CompatGregtechCombustion.syncCombustionInputs(node);
             playClickSound();
         }
@@ -516,37 +378,29 @@ public final class ClientDialogMachineViews {
         }
 
         public boolean mouseScrolled(double mX, double mY, double delta, int startX, int startY, int width, int height) {
-            int leftW = 168;
-            int rightX = startX + leftW + 4;
-            int rightW = width - leftW - 4;
-            if (mX >= rightX && mX <= rightX + rightW && mY >= startY + 20 && mY <= startY + height) {
-                double maxScroll = Math.max(0, CompatGregtechMcf.SlotConfig.MAX_SLOTS * 14 - (height - 22));
-                scrollY = Math.max(0, Math.min(maxScroll, scrollY - delta * 14.0));
-                return true;
-            }
-            return false;
-        }
-
-        private void playClickSound() {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc != null && mc.getSoundManager() != null) {
-                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-            }
+            int rightX = startX + LEFT_W + 4;
+            if (!in(mX, mY, rightX, startY + 20, width - LEFT_W - 4, height - 20)) return false;
+            double maxScroll = Math.max(0, CompatGregtechMcf.SlotConfig.MAX_SLOTS * 14 - (height - 22));
+            scrollY = Math.max(0, Math.min(maxScroll, scrollY - delta * 14.0));
+            return true;
         }
     }
 
-    /**
-     * Configuration dialog view that allows players to manually override recipe durations,
-     * base power (EU/t), and ingredient quantities on machine nodes.
-     */
+    /** Manual override of recipe duration, base EU/t and ingredient amounts. */
     public static class RecipeOverride {
+
+        private static final int DUR_BOX_W = 34;
+        private static final int PWR_BOX_W = 36;
+        private static final int GEN_W = 44;
+        private static final int AMT_BOX_W = 42;
+        private static final int RESET_W = 104;
 
         private final ClientDialogMachine dialog;
         private ApiModelNode node;
 
-        private EditBox durationBox;
-        private EditBox powerBox;
-        private EditBox amountBox;
+        private final EditBox durationBox;
+        private final EditBox powerBox;
+        private final EditBox amountBox;
 
         private boolean isInputSelected = true;
         private int selectedIngredientIndex = 0;
@@ -554,93 +408,93 @@ public final class ClientDialogMachineViews {
         private int outputScroll = 0;
         private boolean isSyncing = false;
 
+        private final Btn[] durationButtons = {
+                new Btn("-20t", 0, 24, () -> setDuration(Math.max(1.0, node.getBaseDurationTicks() - 20.0))),
+                new Btn("+20t", 26, 24, () -> setDuration(Math.max(1.0, node.getBaseDurationTicks() + 20.0))),
+                new Btn("1s", 52, 18, () -> setDuration(20.0)),
+                new Btn("5s", 72, 18, () -> setDuration(100.0)),
+        };
+        private final Btn[] powerButtons = {
+                new Btn("0", 0, 14, () -> setPower(0.0)),
+                new Btn("32", 16, 18, () -> setPower(32.0)),
+                new Btn("128", 36, 22, () -> setPower(128.0)),
+                new Btn("512", 60, 22, () -> setPower(512.0)),
+        };
+        private final Btn[] amountButtons = {
+                new Btn("-1", 0, 16, () -> stepSelectedAmount(-1.0)),
+                new Btn("+1", 18, 16, () -> stepSelectedAmount(1.0)),
+                new Btn("/2", 36, 16, () -> scaleSelectedAmount(0.5)),
+                new Btn("x2", 54, 16, () -> scaleSelectedAmount(2.0)),
+        };
+
+        /** Positions in the top row: duration box, seconds text, duration buttons, power label/box, generator toggle, power buttons. */
+        private record Header(String durLabel, String secStr, String pwrLabel, int durBoxX, int secX, int durBtnX, int pwrStartX, int pwrBoxX, int genX, int pwrBtnX) {}
+
         public RecipeOverride(ClientDialogMachine dialog) {
             this.dialog = dialog;
+            Font font = Minecraft.getInstance().font;
+            this.durationBox = numberBox(font, DUR_BOX_W, 8, "gui.gtcalcboard.config.override.duration", val -> {
+                if (val > 0.0) {
+                    node.overrideDurationTicks(val);
+                    notifyGraphChanged();
+                }
+            });
+            this.powerBox = numberBox(font, PWR_BOX_W, 10, "gui.gtcalcboard.config.override.power", val -> {
+                if (val >= 0.0) {
+                    node.overrideBaseEUt(val, node.isGenerator());
+                    notifyGraphChanged();
+                }
+            });
+            this.amountBox = numberBox(font, AMT_BOX_W, 10, "gui.gtcalcboard.config.override.amount", val -> {
+                if (val > 0.0) {
+                    if (selectedIngredientIndex >= 0 && !isSelectedAuxiliary()) overrideAmount(isInputSelected, selectedIngredientIndex, val);
+                    notifyGraphChanged();
+                }
+            });
+        }
+
+        private EditBox numberBox(Font font, int w, int maxLength, String key, java.util.function.DoubleConsumer onValue) {
+            EditBox box = new EditBox(font, 0, 0, w, 14, Component.translatable(key));
+            box.setMaxLength(maxLength);
+            box.setResponder(text -> {
+                if (isSyncing || node == null) return;
+                try {
+                    onValue.accept(Double.parseDouble(text.trim()));
+                } catch (NumberFormatException ignored) {}
+            });
+            return box;
         }
 
         public void init(ApiModelNode node) {
             this.node = node;
             this.inputScroll = 0;
             this.outputScroll = 0;
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.font == null) return;
-
-            initDurationBox(mc.font);
-            initPowerBox(mc.font);
-            initAmountBox(mc.font);
-
+            for (EditBox box : boxes()) box.setFocused(false);
             selectDefaultIngredient();
             syncBoxesFromNode();
         }
 
-        private void initDurationBox(Font font) {
-            this.durationBox = new EditBox(font, 0, 0, 34, 14, Component.translatable("gui.gtcalcboard.config.override.duration"));
-            this.durationBox.setMaxLength(8);
-            this.durationBox.setResponder(text -> {
-                if (isSyncing || node == null) return;
-                try {
-                    double val = Double.parseDouble(text.trim());
-                    if (val > 0.0) {
-                        node.overrideDurationTicks(val);
-                        notifyGraphChanged();
-                    }
-                } catch (NumberFormatException ignored) {}
-            });
-        }
-
-        private void initPowerBox(Font font) {
-            this.powerBox = new EditBox(font, 0, 0, 36, 14, Component.translatable("gui.gtcalcboard.config.override.power"));
-            this.powerBox.setMaxLength(10);
-            this.powerBox.setResponder(text -> {
-                if (isSyncing || node == null) return;
-                try {
-                    double val = Double.parseDouble(text.trim());
-                    if (val >= 0.0) {
-                        node.overrideBaseEUt(val, node.isGenerator());
-                        notifyGraphChanged();
-                    }
-                } catch (NumberFormatException ignored) {}
-            });
-        }
-
-        private void initAmountBox(Font font) {
-            this.amountBox = new EditBox(font, 0, 0, 42, 14, Component.translatable("gui.gtcalcboard.config.override.amount"));
-            this.amountBox.setMaxLength(10);
-            this.amountBox.setResponder(text -> {
-                if (isSyncing || node == null) return;
-                try {
-                    double val = Double.parseDouble(text.trim());
-                    if (val > 0.0) {
-                        applySelectedAmount(val);
-                        notifyGraphChanged();
-                    }
-                } catch (NumberFormatException ignored) {}
-            });
+        private EditBox[] boxes() {
+            return new EditBox[] {durationBox, powerBox, amountBox};
         }
 
         private void selectDefaultIngredient() {
-            if (node == null) return;
             if (!node.getInputs().isEmpty()) {
-                this.isInputSelected = true;
-                this.selectedIngredientIndex = 0;
+                isInputSelected = true;
+                selectedIngredientIndex = 0;
             } else if (!node.getOutputs().isEmpty()) {
-                this.isInputSelected = false;
-                this.selectedIngredientIndex = 0;
+                isInputSelected = false;
+                selectedIngredientIndex = 0;
             } else {
-                this.selectedIngredientIndex = -1;
+                selectedIngredientIndex = -1;
             }
         }
 
         private void syncBoxesFromNode() {
-            if (node == null) return;
             isSyncing = true;
             try {
-                if (durationBox != null) {
-                    durationBox.setValue(formatNumber(node.getBaseDurationTicks()));
-                }
-                if (powerBox != null) {
-                    powerBox.setValue(formatNumber(node.getBaseEUt()));
-                }
+                durationBox.setValue(formatNumber(node.getBaseDurationTicks()));
+                powerBox.setValue(formatNumber(node.getBaseEUt()));
                 syncAmountBox();
             } finally {
                 isSyncing = false;
@@ -648,163 +502,157 @@ public final class ClientDialogMachineViews {
         }
 
         private void syncAmountBox() {
-            if (amountBox == null || node == null) return;
             ApiModelRecipe.Stack stack = getSelectedStack();
-            boolean isAux = isSelectedAuxiliary();
-            if (stack != null && !isAux) {
-                amountBox.setValue(formatNumber(stack.getAmount()));
-            } else {
-                amountBox.setValue("");
-            }
+            amountBox.setValue(stack != null && !isSelectedAuxiliary() ? formatNumber(stack.getAmount()) : "");
+        }
+
+        /** Sets a box without firing its responder. */
+        private void setQuietly(EditBox box, double value) {
+            isSyncing = true;
+            box.setValue(formatNumber(value));
+            isSyncing = false;
         }
 
         private ApiModelRecipe.Stack getSelectedStack() {
-            if (node == null || selectedIngredientIndex < 0) return null;
+            if (selectedIngredientIndex < 0) return null;
             List<ApiModelRecipe.Stack> list = isInputSelected ? node.getInputs() : node.getOutputs();
-            if (selectedIngredientIndex < list.size()) {
-                return list.get(selectedIngredientIndex);
-            }
-            return null;
+            return selectedIngredientIndex < list.size() ? list.get(selectedIngredientIndex) : null;
+        }
+
+        private boolean isAux(boolean isInput, int idx) {
+            return isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx);
         }
 
         private boolean isSelectedAuxiliary() {
-            if (node == null || selectedIngredientIndex < 0) return false;
-            return isInputSelected
-                    ? node.isAuxiliaryInputPort(selectedIngredientIndex)
-                    : node.isAuxiliaryOutputPort(selectedIngredientIndex);
+            return selectedIngredientIndex >= 0 && isAux(isInputSelected, selectedIngredientIndex);
         }
 
-        private void applySelectedAmount(double amount) {
-            if (node == null || selectedIngredientIndex < 0 || isSelectedAuxiliary()) return;
-            if (isInputSelected) {
-                node.overrideInputAmount(selectedIngredientIndex, amount);
+        private void overrideAmount(boolean isInput, int idx, double amount) {
+            if (isInput) {
+                node.overrideInputAmount(idx, amount);
             } else {
-                node.overrideOutputAmount(selectedIngredientIndex, amount);
+                node.overrideOutputAmount(idx, amount);
             }
         }
 
         private void notifyGraphChanged() {
-            ClientGuiScreen parent = dialog.getParent();
-            if (parent != null) {
-                parent.markSummaryDirty();
-            }
+            dialog.getParent().markSummaryDirty();
         }
 
-        public void render(GuiGraphics graphics, Font font, int startX, int startY, int width, int height, int mouseX, int mouseY) {
-            if (node == null) return;
-
-            renderHeaderControls(graphics, font, startX, startY, width, mouseX, mouseY);
-            renderIngredientColumns(graphics, font, startX, startY + 24, width, mouseX, mouseY);
-            renderBottomBar(graphics, font, startX, startY + height - 26, width, mouseX, mouseY);
-        }
-
-        private HeaderLayout computeHeaderLayout(Font font, int startX, int width) {
-            String durLabel = "§f⏱ " + Component.translatable("gui.gtcalcboard.config.override.duration").getString();
+        private Header header(Font font, int startX, int width) {
+            String durLabel = "§f⏱ " + tr("gui.gtcalcboard.config.override.duration");
             String secStr = String.format(Locale.ROOT, "§7%.2fs", node.getBaseDurationTicks() / 20.0);
-            String pwrLabel = "§e⚡ " + Component.translatable("gui.gtcalcboard.config.override.power").getString();
-            return new HeaderLayout(font, startX, width, durLabel, secStr, pwrLabel);
+            String pwrLabel = "§e⚡ " + tr("gui.gtcalcboard.config.override.power");
+            int durBoxX = startX + 8 + font.width(durLabel);
+            int secX = durBoxX + DUR_BOX_W + 4;
+            int pwrStartX = startX + (width - 8) / 2 + 8;
+            int pwrBoxX = pwrStartX + 6 + font.width(pwrLabel);
+            int genX = pwrBoxX + PWR_BOX_W + 4;
+            return new Header(durLabel, secStr, pwrLabel, durBoxX, secX, secX + font.width(secStr) + 6, pwrStartX, pwrBoxX, genX, genX + GEN_W + 4);
         }
 
-        private void renderHeaderControls(GuiGraphics graphics, Font font, int startX, int startY, int width, int mouseX, int mouseY) {
-            HeaderLayout layout = computeHeaderLayout(font, startX, width);
+        private static void placeBox(EditBox box, int x, int y, int w) {
+            box.setX(x);
+            box.setY(y);
+            box.setWidth(w);
+        }
 
-            graphics.drawString(font, layout.durLabel, startX + 4, startY + 4, 0xFFFFFFFF, false);
-            if (durationBox != null) {
-                durationBox.setX(layout.durBoxX);
-                durationBox.setY(startY + 2);
-                durationBox.setWidth(layout.durBoxW);
-                durationBox.render(graphics, mouseX, mouseY, 0);
+        private static void renderMiniButton(GuiGraphics g, Font font, String label, int bx, int by, int bw, int mouseX, int mouseY) {
+            boolean h = in(mouseX, mouseY, bx, by, bw, 14);
+            g.fill(bx, by, bx + bw, by + 14, h ? 0xFF3F4E6B : 0xFF283142);
+            g.renderOutline(bx, by, bw, 14, h ? 0xFF58D3FF : 0xFF3E4B63);
+            g.drawCenteredString(font, label, bx + bw / 2, by + 3, h ? 0xFFFFFFFF : 0xFFD0D8E6);
+        }
+
+        private static void renderButtons(GuiGraphics g, Font font, Btn[] btns, int x, int y, int mouseX, int mouseY) {
+            for (Btn b : btns) renderMiniButton(g, font, b.label(), x + b.dx(), y, b.w(), mouseX, mouseY);
+        }
+
+        private static boolean clickButtons(Btn[] btns, int x, int y, double mX, double mY) {
+            for (Btn b : btns) {
+                if (in(mX, mY, x + b.dx(), y, b.w(), 14)) {
+                    b.action().run();
+                    return true;
+                }
             }
-            graphics.drawString(font, layout.secStr, layout.secX, startY + 4, 0xFFB0C0D8, false);
+            return false;
+        }
 
-            renderMiniButton(graphics, font, "-20t", layout.durBtnStartX, startY + 2, 24, mouseX, mouseY);
-            renderMiniButton(graphics, font, "+20t", layout.durBtnStartX + 26, startY + 2, 24, mouseX, mouseY);
-            renderMiniButton(graphics, font, "1s", layout.durBtnStartX + 52, startY + 2, 18, mouseX, mouseY);
-            renderMiniButton(graphics, font, "5s", layout.durBtnStartX + 72, startY + 2, 18, mouseX, mouseY);
+        /** Clicks the box, focusing it only when hit. */
+        private static boolean clickBox(EditBox box, double mX, double mY) {
+            boolean click = box.mouseClicked(mX, mY, 0);
+            box.setFocused(click);
+            return click;
+        }
 
-            graphics.drawString(font, layout.pwrLabel, layout.pwrStartX, startY + 4, 0xFFFFFFFF, false);
-            if (powerBox != null) {
-                powerBox.setX(layout.pwrBoxX);
-                powerBox.setY(startY + 2);
-                powerBox.setWidth(layout.pwrBoxW);
-                powerBox.render(graphics, mouseX, mouseY, 0);
-            }
+        public void render(GuiGraphics g, Font font, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+            if (node == null) return;
+            renderHeaderControls(g, font, startX, startY, width, mouseX, mouseY);
+            int colW = (width - 8) / 2;
+            renderIngredientList(g, font, startX, startY + 24, colW, true, mouseX, mouseY);
+            renderIngredientList(g, font, startX + colW + 8, startY + 24, colW, false, mouseX, mouseY);
+            renderBottomBar(g, font, startX, startY + height - 26, width, mouseX, mouseY);
+        }
+
+        private void renderHeaderControls(GuiGraphics g, Font font, int startX, int startY, int width, int mouseX, int mouseY) {
+            Header h = header(font, startX, width);
+            int by = startY + 2;
+
+            g.drawString(font, h.durLabel(), startX + 4, startY + 4, 0xFFFFFFFF, false);
+            placeBox(durationBox, h.durBoxX(), by, DUR_BOX_W);
+            durationBox.render(g, mouseX, mouseY, 0);
+            g.drawString(font, h.secStr(), h.secX(), startY + 4, 0xFFB0C0D8, false);
+            renderButtons(g, font, durationButtons, h.durBtnX(), by, mouseX, mouseY);
+
+            g.drawString(font, h.pwrLabel(), h.pwrStartX(), startY + 4, 0xFFFFFFFF, false);
+            placeBox(powerBox, h.pwrBoxX(), by, PWR_BOX_W);
+            powerBox.render(g, mouseX, mouseY, 0);
 
             boolean isGen = node.isGenerator();
-            boolean genHover = mouseX >= layout.genX && mouseX <= layout.genX + layout.genW && mouseY >= startY + 2 && mouseY <= startY + 16;
-            graphics.fill(layout.genX, startY + 2, layout.genX + layout.genW, startY + 16, isGen ? (genHover ? 0xFF285078 : 0xFF1C3D60) : (genHover ? 0xFF353C4D : 0xFF252A36));
-            graphics.renderOutline(layout.genX, startY + 2, layout.genW, 14, isGen ? 0xFF58D3FF : 0xFF454E62);
-            String genLabel = isGen ? Component.translatable("gui.gtcalcboard.config.override.generator").getString()
-                    : Component.translatable("gui.gtcalcboard.config.override.consumer").getString();
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(genLabel, layout.genW - 4), layout.genX + layout.genW / 2, startY + 4, isGen ? 0xFF58D3FF : 0xFFB0C0D8);
+            boolean genHover = in(mouseX, mouseY, h.genX(), by, GEN_W, 14);
+            g.fill(h.genX(), by, h.genX() + GEN_W, startY + 16, isGen ? (genHover ? 0xFF285078 : 0xFF1C3D60) : (genHover ? 0xFF353C4D : 0xFF252A36));
+            g.renderOutline(h.genX(), by, GEN_W, 14, isGen ? 0xFF58D3FF : 0xFF454E62);
+            String genLabel = tr(isGen ? "gui.gtcalcboard.config.override.generator" : "gui.gtcalcboard.config.override.consumer");
+            g.drawCenteredString(font, font.plainSubstrByWidth(genLabel, GEN_W - 4), h.genX() + GEN_W / 2, startY + 4, isGen ? 0xFF58D3FF : 0xFFB0C0D8);
 
-            renderMiniButton(graphics, font, "0", layout.pwrBtnStartX, startY + 2, 14, mouseX, mouseY);
-            renderMiniButton(graphics, font, "32", layout.pwrBtnStartX + 16, startY + 2, 18, mouseX, mouseY);
-            renderMiniButton(graphics, font, "128", layout.pwrBtnStartX + 36, startY + 2, 22, mouseX, mouseY);
-            renderMiniButton(graphics, font, "512", layout.pwrBtnStartX + 60, startY + 2, 22, mouseX, mouseY);
+            renderButtons(g, font, powerButtons, h.pwrBtnX(), by, mouseX, mouseY);
         }
 
-        private void renderIngredientColumns(GuiGraphics graphics, Font font, int startX, int startY, int width, int mouseX, int mouseY) {
-            int colW = (width - 8) / 2;
-            renderIngredientList(graphics, font, startX, startY, colW, true, mouseX, mouseY);
-            renderIngredientList(graphics, font, startX + colW + 8, startY, colW, false, mouseX, mouseY);
-        }
-
-        private void renderIngredientList(GuiGraphics graphics, Font font, int x, int y, int width, boolean isInput, int mouseX, int mouseY) {
-            String title = isInput ? ("§b⬇ " + Component.translatable("gui.gtcalcboard.config.override.inputs").getString())
-                    : ("§a⬆ " + Component.translatable("gui.gtcalcboard.config.override.outputs").getString());
-            graphics.drawString(font, title, x + 2, y + 2, 0xFFFFFFFF, false);
+        private void renderIngredientList(GuiGraphics g, Font font, int x, int y, int width, boolean isInput, int mouseX, int mouseY) {
+            String title = isInput ? "§b⬇ " + tr("gui.gtcalcboard.config.override.inputs") : "§a⬆ " + tr("gui.gtcalcboard.config.override.outputs");
+            g.drawString(font, title, x + 2, y + 2, 0xFFFFFFFF, false);
 
             List<ApiModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
-            int scroll = isInput ? inputScroll : outputScroll;
-
             if (list.isEmpty()) {
-                String empty = isInput ? Component.translatable("gui.gtcalcboard.config.override.no_inputs").getString()
-                        : Component.translatable("gui.gtcalcboard.config.override.no_outputs").getString();
-                graphics.drawString(font, "§7" + empty, x + 4, y + 18, 0xFF777777, false);
+                String empty = tr(isInput ? "gui.gtcalcboard.config.override.no_inputs" : "gui.gtcalcboard.config.override.no_outputs");
+                g.drawString(font, "§7" + empty, x + 4, y + 18, 0xFF777777, false);
                 return;
             }
-
-            int rowH = 19;
-            int maxRows = 3;
-            for (int i = 0; i < maxRows; i++) {
-                int idx = scroll + i;
-                if (idx >= list.size()) break;
-                ApiModelRecipe.Stack stack = list.get(idx);
-                int rowY = y + 14 + i * rowH;
-                renderIngredientRow(graphics, font, x, rowY, width, stack, idx, isInput, mouseX, mouseY);
+            int scroll = isInput ? inputScroll : outputScroll;
+            for (int idx = scroll; idx < Math.min(list.size(), scroll + 3); idx++) {
+                renderIngredientRow(g, font, x, y + 14 + (idx - scroll) * 19, width, list.get(idx), idx, isInput, mouseX, mouseY);
             }
         }
 
-        private void renderIngredientRow(GuiGraphics graphics, Font font, int x, int y, int width,
-                                         ApiModelRecipe.Stack stack, int index, boolean isInput, int mouseX, int mouseY) {
-            boolean selected = (this.isInputSelected == isInput && this.selectedIngredientIndex == index);
-            boolean hover = mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + 18;
-            boolean isAux = isInput ? node.isAuxiliaryInputPort(index) : node.isAuxiliaryOutputPort(index);
+        private void renderIngredientRow(GuiGraphics g, Font font, int x, int y, int width, ApiModelRecipe.Stack stack, int index, boolean isInput, int mouseX, int mouseY) {
+            boolean selected = isInputSelected == isInput && selectedIngredientIndex == index;
+            boolean hover = in(mouseX, mouseY, x, y, width, 18);
+            boolean isAux = isAux(isInput, index);
 
-            int bgCol = selected ? 0xFF2A364F : (hover ? 0xFF202634 : 0xFF181C26);
-            int borderCol = selected ? 0xFF58D3FF : (hover ? 0xFF4F5B73 : 0xFF2D3546);
-            graphics.fill(x, y, x + width, y + 18, bgCol);
-            graphics.renderOutline(x, y, width, 18, borderCol);
-
-            ClientRender.Ingredients.render(graphics, stack, x + 1, y + 1);
-
-            String name = stack.getDisplayName();
-            int nameMaxW = width - 96;
-            graphics.drawString(font, font.plainSubstrByWidth(name, nameMaxW), x + 20, y + 5, selected ? 0xFFFFFFFF : 0xFFD0D8E6, false);
-
-            String amtStr = formatStackAmount(stack);
-            graphics.drawString(font, amtStr, x + width - 72, y + 5, 0xFF58D3FF, false);
+            g.fill(x, y, x + width, y + 18, selected ? 0xFF2A364F : (hover ? 0xFF202634 : 0xFF181C26));
+            g.renderOutline(x, y, width, 18, selected ? 0xFF58D3FF : (hover ? 0xFF4F5B73 : 0xFF2D3546));
+            ClientRender.Ingredients.render(g, stack, x + 1, y + 1);
+            g.drawString(font, font.plainSubstrByWidth(stack.getDisplayName(), width - 96), x + 20, y + 5, selected ? 0xFFFFFFFF : 0xFFD0D8E6, false);
+            g.drawString(font, formatStackAmount(stack), x + width - 72, y + 5, 0xFF58D3FF, false);
 
             if (isAux) {
-                int tagW = 32;
-                int tagX = x + width - tagW - 4;
-                graphics.fill(tagX, y + 2, tagX + tagW, y + 16, 0xFF222634);
-                graphics.renderOutline(tagX, y + 2, tagW, 14, 0xFF3D4658);
-                graphics.drawCenteredString(font, "Auto", tagX + tagW / 2, y + 5, 0xFF8E99AC);
+                int tagX = x + width - 36;
+                g.fill(tagX, y + 2, tagX + 32, y + 16, 0xFF222634);
+                g.renderOutline(tagX, y + 2, 32, 14, 0xFF3D4658);
+                g.drawCenteredString(font, "Auto", tagX + 16, y + 5, 0xFF8E99AC);
             } else {
-                renderMiniButton(graphics, font, "-", x + width - 36, y + 2, 14, mouseX, mouseY);
-                renderMiniButton(graphics, font, "+", x + width - 18, y + 2, 14, mouseX, mouseY);
+                renderMiniButton(g, font, "-", x + width - 36, y + 2, 14, mouseX, mouseY);
+                renderMiniButton(g, font, "+", x + width - 18, y + 2, 14, mouseX, mouseY);
             }
 
             if (hover && mouseX <= x + width - 40) {
@@ -812,423 +660,192 @@ public final class ClientDialogMachineViews {
                 tooltip.add(Component.literal("§f" + stack.getDisplayName()));
                 tooltip.add(Component.literal("§7ID: §8" + (stack.getId() != null ? stack.getId().toString() : "unknown")));
                 tooltip.add(Component.literal("§bAmount: §f" + formatNumber(stack.getAmount()) + (stack.isFluid() ? " mB" : "")));
-                if (isAux) {
-                    tooltip.add(Component.literal("§e⚠ ").append(Component.translatable("gui.gtcalcboard.config.override.auxiliary_tooltip")));
-                }
+                if (isAux) tooltip.add(Component.literal("§e⚠ ").append(Component.translatable("gui.gtcalcboard.config.override.auxiliary_tooltip")));
                 dialog.setDeferredTooltip(tooltip);
             }
         }
 
-        private BottomBarLayout computeBottomBarLayout(Font font, int startX, int width) {
-            String prefix = Component.translatable("gui.gtcalcboard.config.override.amount").getString();
-            return new BottomBarLayout(font, startX, width, prefix);
-        }
-
-        private void renderBottomBar(GuiGraphics graphics, Font font, int startX, int startY, int width, int mouseX, int mouseY) {
-            BottomBarLayout layout = computeBottomBarLayout(font, startX, width);
+        private void renderBottomBar(GuiGraphics g, Font font, int startX, int startY, int width, int mouseX, int mouseY) {
+            String prefix = tr("gui.gtcalcboard.config.override.amount");
+            int amtBoxX = startX + 30 + font.width(prefix);
             ApiModelRecipe.Stack selected = getSelectedStack();
-            boolean isAux = isSelectedAuxiliary();
 
             if (selected != null) {
-                ClientRender.Ingredients.render(graphics, selected, startX + 4, startY + 2);
-                if (isAux) {
-                    String auxNotice = Component.translatable("gui.gtcalcboard.config.override.auxiliary_notice").getString();
-                    graphics.drawString(font, "§e⚙ §7" + auxNotice, startX + 24, startY + 6, 0xFFB0C0D8, false);
+                ClientRender.Ingredients.render(g, selected, startX + 4, startY + 2);
+                if (isSelectedAuxiliary()) {
+                    g.drawString(font, "§e⚙ §7" + tr("gui.gtcalcboard.config.override.auxiliary_notice"), startX + 24, startY + 6, 0xFFB0C0D8, false);
                 } else {
-                    graphics.drawString(font, "§f" + layout.prefix, startX + 24, startY + 6, 0xFFFFFFFF, false);
-
-                    if (amountBox != null) {
-                        amountBox.setX(layout.amtBoxX);
-                        amountBox.setY(startY + 3);
-                        amountBox.setWidth(layout.amtBoxW);
-                        amountBox.render(graphics, mouseX, mouseY, 0);
-                    }
-
-                    renderMiniButton(graphics, font, "-1", layout.btnStartX, startY + 3, 16, mouseX, mouseY);
-                    renderMiniButton(graphics, font, "+1", layout.btnStartX + 18, startY + 3, 16, mouseX, mouseY);
-                    renderMiniButton(graphics, font, "/2", layout.btnStartX + 36, startY + 3, 16, mouseX, mouseY);
-                    renderMiniButton(graphics, font, "x2", layout.btnStartX + 54, startY + 3, 16, mouseX, mouseY);
+                    g.drawString(font, "§f" + prefix, startX + 24, startY + 6, 0xFFFFFFFF, false);
+                    placeBox(amountBox, amtBoxX, startY + 3, AMT_BOX_W);
+                    amountBox.render(g, mouseX, mouseY, 0);
+                    renderButtons(g, font, amountButtons, amtBoxX + AMT_BOX_W + 6, startY + 3, mouseX, mouseY);
                 }
             }
 
             boolean overridden = node.isManualOverride();
-            boolean resetHover = mouseX >= layout.resetX && mouseX <= layout.resetX + layout.resetW && mouseY >= startY + 2 && mouseY <= startY + 18;
-
-            graphics.fill(layout.resetX, startY + 2, layout.resetX + layout.resetW, startY + 18, overridden ? (resetHover ? 0xFF6B2A2A : 0xFF4A1E1E) : 0xFF252A36);
-            graphics.renderOutline(layout.resetX, startY + 2, layout.resetW, 16, overridden ? 0xFFE05252 : 0xFF3D4658);
-            String resetText = Component.translatable("gui.gtcalcboard.config.override.reset").getString();
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(resetText, layout.resetW - 6), layout.resetX + layout.resetW / 2, startY + 6, overridden ? 0xFFFFFFFF : 0xFF7A8499);
-
+            int resetX = startX + width - RESET_W - 2;
+            boolean resetHover = in(mouseX, mouseY, resetX, startY + 2, RESET_W, 16);
+            g.fill(resetX, startY + 2, resetX + RESET_W, startY + 18, overridden ? (resetHover ? 0xFF6B2A2A : 0xFF4A1E1E) : 0xFF252A36);
+            g.renderOutline(resetX, startY + 2, RESET_W, 16, overridden ? 0xFFE05252 : 0xFF3D4658);
+            g.drawCenteredString(font, font.plainSubstrByWidth(tr("gui.gtcalcboard.config.override.reset"), RESET_W - 6), resetX + RESET_W / 2, startY + 6, overridden ? 0xFFFFFFFF : 0xFF7A8499);
             if (resetHover) {
                 dialog.setDeferredTooltip(List.of(
                         Component.literal("§c↺ ").append(Component.translatable("gui.gtcalcboard.config.override.reset")),
-                        Component.translatable("gui.gtcalcboard.config.override.reset_tooltip")
-                ));
+                        Component.translatable("gui.gtcalcboard.config.override.reset_tooltip")));
             }
-
-            if (overridden) {
-                int statusX = layout.resetX - 140;
-                if (statusX > startX + 220) {
-                    graphics.drawString(font, Component.translatable("gui.gtcalcboard.config.override.active_status").getString(), statusX, startY + 6, 0xFF38BDF8, false);
-                }
+            if (overridden && resetX - 140 > startX + 220) {
+                g.drawString(font, tr("gui.gtcalcboard.config.override.active_status"), resetX - 140, startY + 6, 0xFF38BDF8, false);
             }
         }
 
-        private void renderMiniButton(GuiGraphics graphics, Font font, String label, int bx, int by, int bw, int mouseX, int mouseY) {
-            boolean h = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + 14;
-            graphics.fill(bx, by, bx + bw, by + 14, h ? 0xFF3F4E6B : 0xFF283142);
-            graphics.renderOutline(bx, by, bw, 14, h ? 0xFF58D3FF : 0xFF3E4B63);
-            graphics.drawCenteredString(font, label, bx + bw / 2, by + 3, h ? 0xFFFFFFFF : 0xFFD0D8E6);
-        }
-
-        public boolean mouseClicked(double mX, double mY, int button, int startX, int startY, int width, int height, ApiModelNode node, ClientGuiScreen parent) {
-            if (this.node == null) return false;
-
-            if (handleHeaderClick(mX, mY, startX, startY, width)) return true;
-            if (handleIngredientColumnsClick(mX, mY, startX, startY + 24, width)) return true;
-            if (handleBottomBarClick(mX, mY, startX, startY + height - 26, width)) return true;
-
-            return false;
-        }
-
-        private boolean handleHeaderClick(double mX, double mY, int startX, int startY, int width) {
+        public boolean mouseClicked(double mX, double mY, int startX, int startY, int width, int height) {
+            if (node == null) return false;
             Font font = Minecraft.getInstance().font;
-            HeaderLayout layout = computeHeaderLayout(font, startX, width);
 
-            if (durationBox != null) {
-                durationBox.setX(layout.durBoxX);
-                durationBox.setY(startY + 2);
-                durationBox.setWidth(layout.durBoxW);
-                boolean click = durationBox.mouseClicked(mX, mY, 0);
-                durationBox.setFocused(click);
-                if (click) return true;
-            }
-
-            if (mX >= layout.durBtnStartX && mX <= layout.durBtnStartX + 24 && mY >= startY + 2 && mY <= startY + 16) {
-                adjustDuration(-20.0);
-                return true;
-            }
-            if (mX >= layout.durBtnStartX + 26 && mX <= layout.durBtnStartX + 50 && mY >= startY + 2 && mY <= startY + 16) {
-                adjustDuration(20.0);
-                return true;
-            }
-            if (mX >= layout.durBtnStartX + 52 && mX <= layout.durBtnStartX + 70 && mY >= startY + 2 && mY <= startY + 16) {
-                setDuration(20.0);
-                return true;
-            }
-            if (mX >= layout.durBtnStartX + 72 && mX <= layout.durBtnStartX + 90 && mY >= startY + 2 && mY <= startY + 16) {
-                setDuration(100.0);
-                return true;
-            }
-
-            if (powerBox != null) {
-                powerBox.setX(layout.pwrBoxX);
-                powerBox.setY(startY + 2);
-                powerBox.setWidth(layout.pwrBoxW);
-                boolean click = powerBox.mouseClicked(mX, mY, 0);
-                powerBox.setFocused(click);
-                if (click) return true;
-            }
-
-            if (mX >= layout.genX && mX <= layout.genX + layout.genW && mY >= startY + 2 && mY <= startY + 16) {
+            // Top row
+            Header h = header(font, startX, width);
+            int by = startY + 2;
+            placeBox(durationBox, h.durBoxX(), by, DUR_BOX_W);
+            if (clickBox(durationBox, mX, mY) || clickButtons(durationButtons, h.durBtnX(), by, mX, mY)) return true;
+            placeBox(powerBox, h.pwrBoxX(), by, PWR_BOX_W);
+            if (clickBox(powerBox, mX, mY)) return true;
+            if (in(mX, mY, h.genX(), by, GEN_W, 14)) {
                 node.overrideBaseEUt(node.getBaseEUt(), !node.isGenerator());
                 notifyGraphChanged();
                 playClickSound();
                 return true;
             }
+            if (clickButtons(powerButtons, h.pwrBtnX(), by, mX, mY)) return true;
 
-            if (mX >= layout.pwrBtnStartX && mX <= layout.pwrBtnStartX + 14 && mY >= startY + 2 && mY <= startY + 16) {
-                setPower(0.0);
-                return true;
-            }
-            if (mX >= layout.pwrBtnStartX + 16 && mX <= layout.pwrBtnStartX + 34 && mY >= startY + 2 && mY <= startY + 16) {
-                setPower(32.0);
-                return true;
-            }
-            if (mX >= layout.pwrBtnStartX + 36 && mX <= layout.pwrBtnStartX + 58 && mY >= startY + 2 && mY <= startY + 16) {
-                setPower(128.0);
-                return true;
-            }
-            if (mX >= layout.pwrBtnStartX + 60 && mX <= layout.pwrBtnStartX + 82 && mY >= startY + 2 && mY <= startY + 16) {
-                setPower(512.0);
-                return true;
-            }
+            // Ingredient columns
+            int colW = (width - 8) / 2;
+            if (clickIngredientList(mX, mY, startX, startY + 24, colW, true)) return true;
+            if (clickIngredientList(mX, mY, startX + colW + 8, startY + 24, colW, false)) return true;
 
+            // Bottom bar
+            int barY = startY + height - 26;
+            if (getSelectedStack() != null && !isSelectedAuxiliary()) {
+                int amtBoxX = startX + 30 + font.width(tr("gui.gtcalcboard.config.override.amount"));
+                placeBox(amountBox, amtBoxX, barY + 3, AMT_BOX_W);
+                if (clickBox(amountBox, mX, mY) || clickButtons(amountButtons, amtBoxX + AMT_BOX_W + 6, barY + 3, mX, mY)) return true;
+            }
+            if (in(mX, mY, startX + width - RESET_W - 2, barY + 2, RESET_W, 16) && node.resetToOriginalRecipe()) {
+                selectDefaultIngredient();
+                syncBoxesFromNode();
+                notifyGraphChanged();
+                playClickSound();
+                return true;
+            }
             return false;
-        }
-
-        private void adjustDuration(double delta) {
-            double next = Math.max(1.0, node.getBaseDurationTicks() + delta);
-            setDuration(next);
         }
 
         private void setDuration(double ticks) {
             node.overrideDurationTicks(ticks);
-            if (durationBox != null) {
-                isSyncing = true;
-                durationBox.setValue(formatNumber(ticks));
-                isSyncing = false;
-            }
+            setQuietly(durationBox, ticks);
             notifyGraphChanged();
             playClickSound();
         }
 
         private void setPower(double eut) {
             node.overrideBaseEUt(eut, node.isGenerator());
-            if (powerBox != null) {
-                isSyncing = true;
-                powerBox.setValue(formatNumber(eut));
-                isSyncing = false;
-            }
+            setQuietly(powerBox, eut);
             notifyGraphChanged();
             playClickSound();
         }
 
-        private boolean handleIngredientColumnsClick(double mX, double mY, int startX, int startY, int width) {
-            int colW = (width - 8) / 2;
-            if (handleIngredientListClick(mX, mY, startX, startY, colW, true)) return true;
-            if (handleIngredientListClick(mX, mY, startX + colW + 8, startY, colW, false)) return true;
-            return false;
-        }
-
-        private boolean handleIngredientListClick(double mX, double mY, int x, int y, int width, boolean isInput) {
+        private boolean clickIngredientList(double mX, double mY, int x, int y, int width, boolean isInput) {
             List<ApiModelRecipe.Stack> list = isInput ? node.getInputs() : node.getOutputs();
-            if (list.isEmpty()) return false;
-
             int scroll = isInput ? inputScroll : outputScroll;
-            int rowH = 19;
-            int maxRows = 3;
-
-            for (int i = 0; i < maxRows; i++) {
-                int idx = scroll + i;
-                if (idx >= list.size()) break;
-                int rowY = y + 14 + i * rowH;
-                if (mX >= x && mX <= x + width && mY >= rowY && mY <= rowY + 18) {
-                    return handleRowClick(mX, x, width, isInput, idx, list.get(idx));
-                }
-            }
-            return false;
-        }
-
-        private boolean handleRowClick(double mX, int x, int width, boolean isInput, int idx, ApiModelRecipe.Stack stack) {
-            boolean isAux = isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx);
-            if (!isAux && mX >= x + width - 36 && mX <= x + width - 22) {
-                adjustIngredientAmount(isInput, idx, stack, -1.0);
-                return true;
-            }
-            if (!isAux && mX >= x + width - 18 && mX <= x + width - 4) {
-                adjustIngredientAmount(isInput, idx, stack, 1.0);
-                return true;
-            }
-            this.isInputSelected = isInput;
-            this.selectedIngredientIndex = idx;
-            syncAmountBox();
-            playClickSound();
-            return true;
-        }
-
-        private void adjustIngredientAmount(boolean isInput, int idx, ApiModelRecipe.Stack stack, double step) {
-            boolean isAux = isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx);
-            if (isAux) return;
-
-            double delta = stack.isFluid() ? step * 100.0 : step;
-            double next = Math.max(stack.isFluid() ? 1.0 : 0.01, stack.getAmount() + delta);
-            if (isInput) {
-                node.overrideInputAmount(idx, next);
-            } else {
-                node.overrideOutputAmount(idx, next);
-            }
-            this.isInputSelected = isInput;
-            this.selectedIngredientIndex = idx;
-            syncAmountBox();
-            notifyGraphChanged();
-            playClickSound();
-        }
-
-        private boolean handleBottomBarClick(double mX, double mY, int startX, int startY, int width) {
-            Font font = Minecraft.getInstance().font;
-            BottomBarLayout layout = computeBottomBarLayout(font, startX, width);
-            ApiModelRecipe.Stack sel = getSelectedStack();
-            boolean isAux = isSelectedAuxiliary();
-
-            if (sel != null && !isAux && amountBox != null) {
-                amountBox.setX(layout.amtBoxX);
-                amountBox.setY(startY + 3);
-                amountBox.setWidth(layout.amtBoxW);
-                boolean click = amountBox.mouseClicked(mX, mY, 0);
-                amountBox.setFocused(click);
-                if (click) return true;
-
-                int btnX = layout.btnStartX;
-                if (mX >= btnX && mX <= btnX + 16 && mY >= startY + 3 && mY <= startY + 17) {
-                    adjustIngredientAmount(isInputSelected, selectedIngredientIndex, sel, -1.0);
-                    return true;
-                }
-                if (mX >= btnX + 18 && mX <= btnX + 34 && mY >= startY + 3 && mY <= startY + 17) {
-                    adjustIngredientAmount(isInputSelected, selectedIngredientIndex, sel, 1.0);
-                    return true;
-                }
-                if (mX >= btnX + 36 && mX <= btnX + 52 && mY >= startY + 3 && mY <= startY + 17) {
-                    scaleIngredientAmount(isInputSelected, selectedIngredientIndex, sel, 0.5);
-                    return true;
-                }
-                if (mX >= btnX + 54 && mX <= btnX + 70 && mY >= startY + 3 && mY <= startY + 17) {
-                    scaleIngredientAmount(isInputSelected, selectedIngredientIndex, sel, 2.0);
-                    return true;
-                }
-            }
-
-            if (mX >= layout.resetX && mX <= layout.resetX + layout.resetW && mY >= startY + 2 && mY <= startY + 18) {
-                if (node.resetToOriginalRecipe()) {
-                    selectDefaultIngredient();
-                    syncBoxesFromNode();
-                    notifyGraphChanged();
+            for (int idx = scroll; idx < Math.min(list.size(), scroll + 3); idx++) {
+                if (!in(mX, mY, x, y + 14 + (idx - scroll) * 19, width, 18)) continue;
+                boolean aux = isAux(isInput, idx);
+                if (!aux && mX >= x + width - 36 && mX <= x + width - 22) {
+                    stepAmount(isInput, idx, list.get(idx), -1.0);
+                } else if (!aux && mX >= x + width - 18 && mX <= x + width - 4) {
+                    stepAmount(isInput, idx, list.get(idx), 1.0);
+                } else {
+                    isInputSelected = isInput;
+                    selectedIngredientIndex = idx;
+                    syncAmountBox();
                     playClickSound();
-                    return true;
                 }
+                return true;
             }
-
             return false;
         }
 
-        private void scaleIngredientAmount(boolean isInput, int idx, ApiModelRecipe.Stack stack, double factor) {
-            boolean isAux = isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx);
-            if (isAux) return;
-
-            double next = Math.max(0.0001, stack.getAmount() * factor);
-            if (isInput) {
-                node.overrideInputAmount(idx, next);
-            } else {
-                node.overrideOutputAmount(idx, next);
-            }
+        /** +/- one item, or 100 mB for fluids; also selects that ingredient. */
+        private void stepAmount(boolean isInput, int idx, ApiModelRecipe.Stack stack, double step) {
+            if (isAux(isInput, idx)) return;
+            double delta = stack.isFluid() ? step * 100.0 : step;
+            overrideAmount(isInput, idx, Math.max(stack.isFluid() ? 1.0 : 0.01, stack.getAmount() + delta));
+            isInputSelected = isInput;
+            selectedIngredientIndex = idx;
             syncAmountBox();
             notifyGraphChanged();
             playClickSound();
         }
 
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta, int startX, int startY, int width, int height) {
+        private void stepSelectedAmount(double step) {
+            stepAmount(isInputSelected, selectedIngredientIndex, getSelectedStack(), step);
+        }
+
+        private void scaleSelectedAmount(double factor) {
+            if (isAux(isInputSelected, selectedIngredientIndex)) return;
+            overrideAmount(isInputSelected, selectedIngredientIndex, Math.max(0.0001, getSelectedStack().getAmount() * factor));
+            syncAmountBox();
+            notifyGraphChanged();
+            playClickSound();
+        }
+
+        public boolean mouseScrolled(double mouseX, double mouseY, double delta, int startX, int startY, int width) {
             int colW = (width - 8) / 2;
             int listY = startY + 24;
-            int listH = 64;
-
-            if (mouseY >= listY && mouseY <= listY + listH) {
-                if (mouseX >= startX && mouseX <= startX + colW) {
-                    int maxScroll = Math.max(0, node.getInputs().size() - 3);
-                    inputScroll = Math.max(0, Math.min(maxScroll, inputScroll - (int) Math.signum(delta)));
-                    return true;
-                }
-                if (mouseX >= startX + colW + 8 && mouseX <= startX + width) {
-                    int maxScroll = Math.max(0, node.getOutputs().size() - 3);
-                    outputScroll = Math.max(0, Math.min(maxScroll, outputScroll - (int) Math.signum(delta)));
-                    return true;
-                }
+            if (mouseY < listY || mouseY > listY + 64) return false;
+            if (mouseX >= startX && mouseX <= startX + colW) {
+                inputScroll = Math.max(0, Math.min(Math.max(0, node.getInputs().size() - 3), inputScroll - (int) Math.signum(delta)));
+                return true;
+            }
+            if (mouseX >= startX + colW + 8 && mouseX <= startX + width) {
+                outputScroll = Math.max(0, Math.min(Math.max(0, node.getOutputs().size() - 3), outputScroll - (int) Math.signum(delta)));
+                return true;
             }
             return false;
         }
 
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (durationBox != null && durationBox.isFocused()) {
-                return durationBox.keyPressed(keyCode, scanCode, modifiers);
-            }
-            if (powerBox != null && powerBox.isFocused()) {
-                return powerBox.keyPressed(keyCode, scanCode, modifiers);
-            }
-            if (amountBox != null && amountBox.isFocused()) {
-                return amountBox.keyPressed(keyCode, scanCode, modifiers);
+            for (EditBox box : boxes()) {
+                if (box.isFocused()) return box.keyPressed(keyCode, scanCode, modifiers);
             }
             return false;
         }
 
         public boolean charTyped(char codePoint, int modifiers) {
-            if (durationBox != null && durationBox.isFocused()) {
-                return durationBox.charTyped(codePoint, modifiers);
-            }
-            if (powerBox != null && powerBox.isFocused()) {
-                return powerBox.charTyped(codePoint, modifiers);
-            }
-            if (amountBox != null && amountBox.isFocused()) {
-                return amountBox.charTyped(codePoint, modifiers);
+            for (EditBox box : boxes()) {
+                if (box.isFocused()) return box.charTyped(codePoint, modifiers);
             }
             return false;
         }
 
-        private String formatStackAmount(ApiModelRecipe.Stack stack) {
-            if (stack.isFluid()) {
-                return String.format(Locale.ROOT, "%.0fmB", stack.getAmount());
-            }
+        private static String formatStackAmount(ApiModelRecipe.Stack stack) {
             double amt = stack.getAmount();
-            return (amt == Math.floor(amt)) ? String.format(Locale.ROOT, "%.0fx", amt) : String.format(Locale.ROOT, "%.2fx", amt);
+            if (stack.isFluid()) return String.format(Locale.ROOT, "%.0fmB", amt);
+            return String.format(Locale.ROOT, amt == Math.floor(amt) ? "%.0fx" : "%.2fx", amt);
         }
 
-        private String formatNumber(double val) {
-            return (val == Math.floor(val)) ? String.format(Locale.ROOT, "%.0f", val) : String.format(Locale.ROOT, "%.2f", val);
-        }
-
-        private void playClickSound() {
-            Minecraft.getInstance().getSoundManager().play(
-                    SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F)
-            );
-        }
-
-        private static final class HeaderLayout {
-            final String durLabel;
-            final int durBoxX;
-            final int durBoxW = 34;
-            final String secStr;
-            final int secX;
-            final int durBtnStartX;
-            final String pwrLabel;
-            final int pwrStartX;
-            final int pwrBoxX;
-            final int pwrBoxW = 36;
-            final int genX;
-            final int genW = 44;
-            final int pwrBtnStartX;
-
-            HeaderLayout(Font font, int startX, int width, String durLabel, String secStr, String pwrLabel) {
-                this.durLabel = durLabel;
-                this.secStr = secStr;
-                this.pwrLabel = pwrLabel;
-
-                int halfW = (width - 8) / 2;
-                int durLabelW = font.width(durLabel);
-                this.durBoxX = startX + 4 + durLabelW + 4;
-                this.secX = durBoxX + durBoxW + 4;
-                int secW = font.width(secStr);
-                this.durBtnStartX = secX + secW + 6;
-
-                this.pwrStartX = startX + halfW + 8;
-                int pwrLabelW = font.width(pwrLabel);
-                this.pwrBoxX = pwrStartX + 2 + pwrLabelW + 4;
-                this.genX = pwrBoxX + pwrBoxW + 4;
-                this.pwrBtnStartX = genX + genW + 4;
-            }
-        }
-
-        private static final class BottomBarLayout {
-            final String prefix;
-            final int amtBoxX;
-            final int amtBoxW = 42;
-            final int btnStartX;
-            final int resetX;
-            final int resetW = 104;
-
-            BottomBarLayout(Font font, int startX, int width, String prefix) {
-                this.prefix = prefix;
-                int prefixW = font.width(prefix);
-                this.amtBoxX = startX + 24 + prefixW + 6;
-                this.btnStartX = amtBoxX + amtBoxW + 6;
-                this.resetX = startX + width - resetW - 2;
-            }
+        private static String formatNumber(double val) {
+            return String.format(Locale.ROOT, val == Math.floor(val) ? "%.0f" : "%.2f", val);
         }
     }
 
+    /** Star Technology threading helixes: helix counts on the left, stat allocation on the right. */
     public static class ThreadingHelix {
 
         private static final int LEFT_PANEL_WIDTH = 212;
         private static final int PANEL_GAP = 6;
         private static final int ROW_HEIGHT = 28;
 
+        private static final String[] TAB_ICONS = {"⚛", "⚡", "⚙", "~"};
         private static final String[] TAB_LABEL_KEYS = {
                 "gui.gtcalcboard.threading.tab.supreme",
                 "gui.gtcalcboard.threading.tab.overdrive",
@@ -1241,6 +858,55 @@ public final class ClientDialogMachineViews {
                 "gui.gtcalcboard.threading.cat.coprocessor",
                 "gui.gtcalcboard.threading.cat.weaving"
         };
+        private static final ApiModelTypes.ThreadingHelix[][] TAB_TIERS = {
+                {ApiModelTypes.ThreadingHelix.UEV_SUPREME, ApiModelTypes.ThreadingHelix.UXV_SUPREME, ApiModelTypes.ThreadingHelix.MAX_SUPREME},
+                {ApiModelTypes.ThreadingHelix.UHV_OVERDRIVE, ApiModelTypes.ThreadingHelix.UIV_OVERDRIVE, ApiModelTypes.ThreadingHelix.OPV_OVERDRIVE},
+                {ApiModelTypes.ThreadingHelix.UHV_COPROCESSOR, ApiModelTypes.ThreadingHelix.UIV_COPROCESSOR, ApiModelTypes.ThreadingHelix.OPV_COPROCESSOR},
+                {ApiModelTypes.ThreadingHelix.UHV_WEAVING, ApiModelTypes.ThreadingHelix.UIV_WEAVING, ApiModelTypes.ThreadingHelix.OPV_WEAVING},
+        };
+
+        /** A helix stat: icon, name key, value. */
+        private record HelixStat(String icon, String key, ToIntFunction<ApiModelTypes.ThreadingHelix> value) {}
+
+        private static final HelixStat[] HELIX_STATS = {
+                new HelixStat("§b⚛", "gui.gtcalcboard.threading.stat.gen", ApiModelTypes.ThreadingHelix::getGeneral),
+                new HelixStat("§a⚡", "gui.gtcalcboard.threading.stat.spd", ApiModelTypes.ThreadingHelix::getSpeed),
+                new HelixStat("§e★", "gui.gtcalcboard.threading.stat.eff", ApiModelTypes.ThreadingHelix::getEfficiency),
+                new HelixStat("§c⚙", "gui.gtcalcboard.threading.stat.par", ApiModelTypes.ThreadingHelix::getParallels),
+                new HelixStat("§9~", "gui.gtcalcboard.threading.stat.thrd", ApiModelTypes.ThreadingHelix::getThreading),
+        };
+
+        /** A stat that general points can be assigned to. */
+        private record Allocation(String labelKey, Function<CompatStart.ThreadingConfig, String> effect,
+                                  ToIntFunction<CompatStart.ThreadingConfig> get, ObjIntConsumer<CompatStart.ThreadingConfig> set) {}
+
+        private static final Allocation[] ALLOCATIONS = {
+                new Allocation("gui.gtcalcboard.threading.stat.velocitas",
+                        c -> Component.translatable("gui.gtcalcboard.threading.effect.speed",
+                                c.calculateDurationMultiplier(), 1.0 / Math.max(0.001, c.calculateDurationMultiplier())).getString(),
+                        CompatStart.ThreadingConfig::getAssignedSpeed, CompatStart.ThreadingConfig::setAssignedSpeed),
+                new Allocation("gui.gtcalcboard.threading.stat.efficienta",
+                        c -> Component.translatable("gui.gtcalcboard.threading.effect.efficiency",
+                                c.calculateEnergyMultiplier(), c.calculateEnergyMultiplier() * 100.0).getString(),
+                        CompatStart.ThreadingConfig::getAssignedEfficiency, CompatStart.ThreadingConfig::setAssignedEfficiency),
+                new Allocation("gui.gtcalcboard.threading.stat.parallelismus",
+                        c -> Component.translatable("gui.gtcalcboard.threading.effect.parallels",
+                                c.getEffectiveParallels(), (Math.sqrt(c.getEffectiveParallels()) - 1.0) * 100.0).getString(),
+                        CompatStart.ThreadingConfig::getAssignedParallels, CompatStart.ThreadingConfig::setAssignedParallels),
+                new Allocation("gui.gtcalcboard.threading.stat.filum",
+                        c -> Component.translatable("gui.gtcalcboard.threading.effect.threads", c.getEffectiveThreads()).getString(),
+                        CompatStart.ThreadingConfig::getAssignedThreading, CompatStart.ThreadingConfig::setAssignedThreading),
+        };
+        private static final String[] ALLOC_LABELS = {"-10", "-1", "+1", "+10"};
+        private static final int[] ALLOC_STEPS = {-10, -1, 1, 10};
+        private static final int[] ALLOC_DX = {0, 18, 34, 50};
+        private static final int[] ALLOC_W = {16, 14, 14, 20};
+
+        /** Bottom buttons: reset, then put all free points into speed, efficiency or parallels. */
+        private static final String[] ACTION_KEYS = {
+                "gui.gtcalcboard.threading.btn.reset", "gui.gtcalcboard.threading.btn.max_spd",
+                "gui.gtcalcboard.threading.btn.max_eff", "gui.gtcalcboard.threading.btn.max_par"
+        };
 
         private final ClientDialogMachine dialog;
         private int selectedHelixTab = 0;
@@ -1249,224 +915,125 @@ public final class ClientDialogMachineViews {
             this.dialog = dialog;
         }
 
-        public void render(GuiGraphics graphics, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
+        private static void renderMiniBtn(GuiGraphics g, Font font, String label, int bx, int by, int bw, int mouseX, int mouseY) {
+            boolean h = in(mouseX, mouseY, bx, by, bw, 14);
+            g.fill(bx, by, bx + bw, by + 14, h ? 0xFF3F4658 : 0xFF2B313E);
+            g.renderOutline(bx, by, bw, 14, 0xFF454E62);
+            g.drawCenteredString(font, label, bx + bw / 2, by + 3, 0xFFE0E6F0);
+        }
+
+        public void render(GuiGraphics g, Font font, ApiModelNode node, int startX, int startY, int width, int height, int mouseX, int mouseY) {
             CompatStart.ThreadingConfig cfg = CompatStart.Threading.getThreadingConfig(node);
             int maxHelix = ApiCatalogMultiblocks.getMaxHelixCount(node);
-            if (maxHelix > 0) {
-                cfg.setMaxHelixCapacity(maxHelix);
-            }
+            if (maxHelix > 0) cfg.setMaxHelixCapacity(maxHelix);
 
             int leftW = LEFT_PANEL_WIDTH;
-            graphics.fill(startX, startY, startX + leftW, startY + height, 0xFF14161E);
-            graphics.renderOutline(startX, startY, leftW, height, 0xFF2D3342);
+            panel(g, startX, startY, leftW, height);
 
             int tabW = leftW / 4;
-            String[] tabIcons = {"⚛", "⚡", "⚙", "~"};
             for (int i = 0; i < 4; i++) {
                 int tx = startX + i * tabW;
-                int currentTabW = (i == 3) ? (leftW - tx + startX) : tabW;
+                int currentTabW = i == 3 ? leftW - tx + startX : tabW;
                 boolean active = selectedHelixTab == i;
                 boolean h = mouseX >= tx && mouseX < tx + currentTabW && mouseY >= startY && mouseY <= startY + 14;
-                graphics.fill(tx, startY, tx + currentTabW, startY + 14, active ? 0xFF2A344A : (h ? 0xFF202636 : 0xFF181C26));
-                if (active) {
-                    graphics.fill(tx, startY + 13, tx + currentTabW, startY + 14, 0xFF5890FF);
-                }
-                String tabLabel = tabIcons[i] + " " + Component.translatable(TAB_LABEL_KEYS[i]).getString();
-                graphics.drawCenteredString(font, tabLabel, tx + currentTabW / 2, startY + 3, active ? 0xFFFFFFFF : 0xFF888888);
-
-                if (h && dialog != null) {
-                    dialog.setDeferredTooltip(List.of(Component.translatable(TAB_TOOLTIP_KEYS[i])));
-                }
-            }
-
-            ApiModelTypes.ThreadingHelix[] currentTiers;
-            if (selectedHelixTab == 0) {
-                currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UEV_SUPREME, ApiModelTypes.ThreadingHelix.UXV_SUPREME, ApiModelTypes.ThreadingHelix.MAX_SUPREME};
-            } else if (selectedHelixTab == 1) {
-                currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UHV_OVERDRIVE, ApiModelTypes.ThreadingHelix.UIV_OVERDRIVE, ApiModelTypes.ThreadingHelix.OPV_OVERDRIVE};
-            } else if (selectedHelixTab == 2) {
-                currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UHV_COPROCESSOR, ApiModelTypes.ThreadingHelix.UIV_COPROCESSOR, ApiModelTypes.ThreadingHelix.OPV_COPROCESSOR};
-            } else {
-                currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UHV_WEAVING, ApiModelTypes.ThreadingHelix.UIV_WEAVING, ApiModelTypes.ThreadingHelix.OPV_WEAVING};
+                g.fill(tx, startY, tx + currentTabW, startY + 14, active ? 0xFF2A344A : (h ? 0xFF202636 : 0xFF181C26));
+                if (active) g.fill(tx, startY + 13, tx + currentTabW, startY + 14, 0xFF5890FF);
+                g.drawCenteredString(font, TAB_ICONS[i] + " " + tr(TAB_LABEL_KEYS[i]), tx + currentTabW / 2, startY + 3, active ? 0xFFFFFFFF : 0xFF888888);
+                if (h) dialog.setDeferredTooltip(List.of(Component.translatable(TAB_TOOLTIP_KEYS[i])));
             }
 
             int totalInstalled = cfg.getTotalHelixCount();
             boolean atMax = maxHelix > 0 && totalInstalled >= maxHelix;
-
+            int maxTextW = leftW - 76;
             int rowY = startY + 18;
-            int btnAreaWidth = 68;
-            int maxTextW = leftW - btnAreaWidth - 8;
-
-            for (ApiModelTypes.ThreadingHelix helix : currentTiers) {
+            for (ApiModelTypes.ThreadingHelix helix : TAB_TIERS[selectedHelixTab]) {
                 int count = cfg.getHelixCount(helix);
-                String hLabel = helix.getTier().getFormatCode() + helix.getDisplayName().getString();
-                graphics.drawString(font, font.plainSubstrByWidth(hLabel, maxTextW), startX + 4, rowY + 3, 0xFFFFFFFF, false);
+                g.drawString(font, font.plainSubstrByWidth(helix.getTier().getFormatCode() + helix.getDisplayName().getString(), maxTextW), startX + 4, rowY + 3, 0xFFFFFFFF, false);
 
                 StringBuilder sb = new StringBuilder();
-                if (helix.getGeneral() > 0) sb.append("§b⚛+").append(helix.getGeneral()).append(" ");
-                if (helix.getSpeed() > 0) sb.append("§a⚡+").append(helix.getSpeed()).append(" ");
-                if (helix.getEfficiency() > 0) sb.append("§e★+").append(helix.getEfficiency()).append(" ");
-                if (helix.getParallels() > 0) sb.append("§c⚙+").append(helix.getParallels()).append(" ");
-                if (helix.getThreading() > 0) sb.append("§9~+").append(helix.getThreading()).append(" ");
-                String statStr = sb.toString().trim();
-                graphics.drawString(font, font.plainSubstrByWidth(statStr, maxTextW), startX + 4, rowY + 15, 0xFFAAAAAA, false);
+                for (HelixStat s : HELIX_STATS) {
+                    int v = s.value().applyAsInt(helix);
+                    if (v > 0) sb.append(s.icon()).append('+').append(v).append(' ');
+                }
+                g.drawString(font, font.plainSubstrByWidth(sb.toString().trim(), maxTextW), startX + 4, rowY + 15, 0xFFAAAAAA, false);
 
-                int btnX = startX + leftW - btnAreaWidth;
+                int btnX = startX + leftW - 68;
                 int btnY = rowY + 6;
-                renderMiniBtn(graphics, font, "-", btnX, btnY, 14, mouseX, mouseY);
-                graphics.drawCenteredString(font, String.valueOf(count), btnX + 22, btnY + 3, count > 0 ? 0xFF55FF55 : 0xFF888888);
-                renderMiniBtn(graphics, font, "+", btnX + 30, btnY, 14, atMax ? 0xFF333333 : mouseX, mouseY);
-                renderMiniBtn(graphics, font, "+10", btnX + 46, btnY, 20, atMax ? 0xFF333333 : mouseX, mouseY);
+                renderMiniBtn(g, font, "-", btnX, btnY, 14, mouseX, mouseY);
+                g.drawCenteredString(font, String.valueOf(count), btnX + 22, btnY + 3, count > 0 ? 0xFF55FF55 : 0xFF888888);
+                // At the helix limit the add buttons get a bogus mouse x so they never look hovered
+                renderMiniBtn(g, font, "+", btnX + 30, btnY, 14, atMax ? 0xFF333333 : mouseX, mouseY);
+                renderMiniBtn(g, font, "+10", btnX + 46, btnY, 20, atMax ? 0xFF333333 : mouseX, mouseY);
 
-                boolean rowHover = mouseX >= startX && mouseX < btnX && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT;
-                if (rowHover && dialog != null) {
+                if (mouseX >= startX && mouseX < btnX && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT) {
                     List<Component> tt = new ArrayList<>();
                     tt.add(helix.getDisplayName().copy().withStyle(net.minecraft.ChatFormatting.GOLD));
-                    if (helix.getGeneral() > 0) {
-                        tt.add(Component.literal("§b⚛ ").append(Component.translatable("gui.gtcalcboard.threading.stat.gen")).append(": +" + helix.getGeneral()));
-                    }
-                    if (helix.getSpeed() > 0) {
-                        tt.add(Component.literal("§a⚡ ").append(Component.translatable("gui.gtcalcboard.threading.stat.spd")).append(": +" + helix.getSpeed()));
-                    }
-                    if (helix.getEfficiency() > 0) {
-                        tt.add(Component.literal("§e★ ").append(Component.translatable("gui.gtcalcboard.threading.stat.eff")).append(": +" + helix.getEfficiency()));
-                    }
-                    if (helix.getParallels() > 0) {
-                        tt.add(Component.literal("§c⚙ ").append(Component.translatable("gui.gtcalcboard.threading.stat.par")).append(": +" + helix.getParallels()));
-                    }
-                    if (helix.getThreading() > 0) {
-                        tt.add(Component.literal("§9~ ").append(Component.translatable("gui.gtcalcboard.threading.stat.thrd")).append(": +" + helix.getThreading()));
+                    for (HelixStat s : HELIX_STATS) {
+                        int v = s.value().applyAsInt(helix);
+                        if (v > 0) tt.add(Component.literal(s.icon() + " ").append(Component.translatable(s.key())).append(": +" + v));
                     }
                     dialog.setDeferredTooltip(tt);
                 }
-
                 rowY += ROW_HEIGHT;
             }
 
             String helixCapStr = maxHelix > 0
                     ? Component.translatable("gui.gtcalcboard.threading.helixes_cap", totalInstalled, maxHelix).getString()
                     : Component.translatable("gui.gtcalcboard.threading.helixes_count", totalInstalled).getString();
-            graphics.drawString(font, font.plainSubstrByWidth(helixCapStr, leftW - 8), startX + 4, startY + height - 22, 0xFFFFFFFF, false);
-
+            g.drawString(font, font.plainSubstrByWidth(helixCapStr, leftW - 8), startX + 4, startY + height - 22, 0xFFFFFFFF, false);
             String baseStatsStr = Component.translatable("gui.gtcalcboard.threading.base_stats",
                     cfg.getBaseSpeed(), cfg.getBaseEfficiency(), cfg.getBaseParallels(), cfg.getBaseThreading()).getString();
-            graphics.drawString(font, font.plainSubstrByWidth(baseStatsStr, leftW - 8), startX + 4, startY + height - 11, 0xFF888888, false);
+            g.drawString(font, font.plainSubstrByWidth(baseStatsStr, leftW - 8), startX + 4, startY + height - 11, 0xFF888888, false);
 
             int rightX = startX + leftW + PANEL_GAP;
             int rightW = width - leftW - PANEL_GAP;
-            graphics.fill(rightX, startY, rightX + rightW, startY + height, 0xFF14161E);
-            graphics.renderOutline(rightX, startY, rightW, height, 0xFF2D3342);
+            panel(g, rightX, startY, rightW, height);
+            String genBadge = Component.translatable("gui.gtcalcboard.threading.stat.generalis", cfg.getRemainingGeneral(), cfg.getBaseGeneral()).getString();
+            g.drawString(font, font.plainSubstrByWidth(genBadge, rightW - 8), rightX + 4, startY + 4, 0xFFFFFFFF, false);
 
-            int remGen = cfg.getRemainingGeneral();
-            int baseGen = cfg.getBaseGeneral();
-            String genBadge = Component.translatable("gui.gtcalcboard.threading.stat.generalis", remGen, baseGen).getString();
-            graphics.drawString(font, font.plainSubstrByWidth(genBadge, rightW - 8), rightX + 4, startY + 4, 0xFFFFFFFF, false);
+            for (int r = 0; r < ALLOCATIONS.length; r++) {
+                Allocation a = ALLOCATIONS[r];
+                int ry = startY + 16 + r * 22;
+                g.drawString(font, tr(a.labelKey()) + " §8(+" + a.get().applyAsInt(cfg) + ")", rightX + 4, ry + 1, 0xFFFFFFFF, false);
+                g.drawString(font, a.effect().apply(cfg), rightX + 4, ry + 10, 0xFFAAAAAA, false);
+                int btnX = rightX + rightW - 72;
+                for (int b = 0; b < ALLOC_LABELS.length; b++) renderMiniBtn(g, font, ALLOC_LABELS[b], btnX + ALLOC_DX[b], ry + 2, ALLOC_W[b], mouseX, mouseY);
+            }
 
-            int statRowY = startY + 16;
-            String vLabel = Component.translatable("gui.gtcalcboard.threading.stat.velocitas").getString();
-            String vEffect = Component.translatable("gui.gtcalcboard.threading.effect.speed",
-                    cfg.calculateDurationMultiplier(), 1.0 / Math.max(0.001, cfg.calculateDurationMultiplier())).getString();
-            renderStatAllocationRow(graphics, font, rightX, statRowY, rightW, vLabel, cfg.getAssignedSpeed(), cfg.getTotalSpeed(),
-                    vEffect, mouseX, mouseY);
-
-            statRowY += 22;
-            String eLabel = Component.translatable("gui.gtcalcboard.threading.stat.efficienta").getString();
-            String eEffect = Component.translatable("gui.gtcalcboard.threading.effect.efficiency",
-                    cfg.calculateEnergyMultiplier(), cfg.calculateEnergyMultiplier() * 100.0).getString();
-            renderStatAllocationRow(graphics, font, rightX, statRowY, rightW, eLabel, cfg.getAssignedEfficiency(), cfg.getTotalEfficiency(),
-                    eEffect, mouseX, mouseY);
-
-            statRowY += 22;
-            int effPar = cfg.getEffectiveParallels();
-            double parPen = Math.sqrt(effPar);
-            String pLabel = Component.translatable("gui.gtcalcboard.threading.stat.parallelismus").getString();
-            String pEffect = Component.translatable("gui.gtcalcboard.threading.effect.parallels",
-                    effPar, (parPen - 1.0) * 100.0).getString();
-            renderStatAllocationRow(graphics, font, rightX, statRowY, rightW, pLabel, cfg.getAssignedParallels(), cfg.getTotalParallels(),
-                    pEffect, mouseX, mouseY);
-
-            statRowY += 22;
-            int effThrd = cfg.getEffectiveThreads();
-            String fLabel = Component.translatable("gui.gtcalcboard.threading.stat.filum").getString();
-            String fEffect = Component.translatable("gui.gtcalcboard.threading.effect.threads", effThrd).getString();
-            renderStatAllocationRow(graphics, font, rightX, statRowY, rightW, fLabel, cfg.getAssignedThreading(), cfg.getTotalThreading(),
-                    fEffect, mouseX, mouseY);
-
-            int actY = startY + height - 15;
-            String rText = Component.translatable("gui.gtcalcboard.threading.btn.reset").getString();
-            String sText = Component.translatable("gui.gtcalcboard.threading.btn.max_spd").getString();
-            String eText = Component.translatable("gui.gtcalcboard.threading.btn.max_eff").getString();
-            String pText = Component.translatable("gui.gtcalcboard.threading.btn.max_par").getString();
-            int btnW1 = font.width(rText) + 8;
-            int btnW2 = font.width(sText) + 8;
-            int btnW3 = font.width(eText) + 8;
-            int btnW4 = font.width(pText) + 8;
             int curBtnX = rightX + 4;
-            renderMiniBtn(graphics, font, rText, curBtnX, actY, btnW1, mouseX, mouseY);
-            curBtnX += btnW1 + 4;
-            renderMiniBtn(graphics, font, sText, curBtnX, actY, btnW2, mouseX, mouseY);
-            curBtnX += btnW2 + 4;
-            renderMiniBtn(graphics, font, eText, curBtnX, actY, btnW3, mouseX, mouseY);
-            curBtnX += btnW3 + 4;
-            renderMiniBtn(graphics, font, pText, curBtnX, actY, btnW4, mouseX, mouseY);
-        }
-
-        private void renderStatAllocationRow(GuiGraphics graphics, Font font, int rx, int ry, int rw, String label, int assigned, int total, String statEffect, int mouseX, int mouseY) {
-            graphics.drawString(font, label + " §8(+" + assigned + ")", rx + 4, ry + 1, 0xFFFFFFFF, false);
-            graphics.drawString(font, statEffect, rx + 4, ry + 10, 0xFFAAAAAA, false);
-
-            int btnX = rx + rw - 72;
-            renderMiniBtn(graphics, font, "-10", btnX, ry + 2, 16, mouseX, mouseY);
-            renderMiniBtn(graphics, font, "-1", btnX + 18, ry + 2, 14, mouseX, mouseY);
-            renderMiniBtn(graphics, font, "+1", btnX + 34, ry + 2, 14, mouseX, mouseY);
-            renderMiniBtn(graphics, font, "+10", btnX + 50, ry + 2, 20, mouseX, mouseY);
-        }
-
-        private void renderMiniBtn(GuiGraphics graphics, Font font, String label, int bx, int by, int bw, int mouseX, int mouseY) {
-            boolean h = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + 14;
-            graphics.fill(bx, by, bx + bw, by + 14, h ? 0xFF3F4658 : 0xFF2B313E);
-            graphics.renderOutline(bx, by, bw, 14, 0xFF454E62);
-            graphics.drawCenteredString(font, label, bx + bw / 2, by + 3, 0xFFE0E6F0);
+            for (String key : ACTION_KEYS) {
+                String text = tr(key);
+                int w = font.width(text) + 8;
+                renderMiniBtn(g, font, text, curBtnX, startY + height - 15, w, mouseX, mouseY);
+                curBtnX += w + 4;
+            }
         }
 
         public boolean mouseClicked(int startX, int startY, int width, int height, double mouseX, double mouseY, ApiModelNode node) {
             CompatStart.ThreadingConfig cfg = CompatStart.Threading.getThreadingConfig(node);
-
             int leftW = LEFT_PANEL_WIDTH;
-            if (mouseX >= startX && mouseX <= startX + leftW && mouseY >= startY && mouseY <= startY + height) {
-                int tabW = leftW / 4;
-                if (mouseY >= startY && mouseY <= startY + 14) {
-                    int clickedTab = (int) ((mouseX - startX) / tabW);
+
+            if (in(mouseX, mouseY, startX, startY, leftW, height)) {
+                if (mouseY <= startY + 14) {
+                    int clickedTab = (int) ((mouseX - startX) / (leftW / 4));
                     if (clickedTab >= 0 && clickedTab < 4) {
                         selectedHelixTab = clickedTab;
                         return true;
                     }
                 }
-
-                ApiModelTypes.ThreadingHelix[] currentTiers;
-                if (selectedHelixTab == 0) {
-                    currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UEV_SUPREME, ApiModelTypes.ThreadingHelix.UXV_SUPREME, ApiModelTypes.ThreadingHelix.MAX_SUPREME};
-                } else if (selectedHelixTab == 1) {
-                    currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UHV_OVERDRIVE, ApiModelTypes.ThreadingHelix.UIV_OVERDRIVE, ApiModelTypes.ThreadingHelix.OPV_OVERDRIVE};
-                } else if (selectedHelixTab == 2) {
-                    currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UHV_COPROCESSOR, ApiModelTypes.ThreadingHelix.UIV_COPROCESSOR, ApiModelTypes.ThreadingHelix.OPV_COPROCESSOR};
-                } else {
-                    currentTiers = new ApiModelTypes.ThreadingHelix[]{ApiModelTypes.ThreadingHelix.UHV_WEAVING, ApiModelTypes.ThreadingHelix.UIV_WEAVING, ApiModelTypes.ThreadingHelix.OPV_WEAVING};
-                }
-
                 int rowY = startY + 18;
-                for (ApiModelTypes.ThreadingHelix helix : currentTiers) {
+                for (ApiModelTypes.ThreadingHelix helix : TAB_TIERS[selectedHelixTab]) {
                     int btnX = startX + leftW - 68;
                     int btnY = rowY + 6;
-                    if (mouseX >= btnX && mouseX <= btnX + 14 && mouseY >= btnY && mouseY <= btnY + 14) {
+                    if (in(mouseX, mouseY, btnX, btnY, 14, 14)) {
                         cfg.addHelixCount(helix, -1);
                         return true;
                     }
-                    if (mouseX >= btnX + 30 && mouseX <= btnX + 44 && mouseY >= btnY && mouseY <= btnY + 14) {
+                    if (in(mouseX, mouseY, btnX + 30, btnY, 14, 14)) {
                         cfg.addHelixCount(helix, 1);
                         return true;
                     }
-                    if (mouseX >= btnX + 46 && mouseX <= btnX + 66 && mouseY >= btnY && mouseY <= btnY + 14) {
+                    if (in(mouseX, mouseY, btnX + 46, btnY, 20, 14)) {
                         cfg.addHelixCount(helix, 10);
                         return true;
                     }
@@ -1476,133 +1043,42 @@ public final class ClientDialogMachineViews {
 
             int rightX = startX + leftW + PANEL_GAP;
             int rightW = width - leftW - PANEL_GAP;
-            if (mouseX >= rightX && mouseX <= rightX + rightW && mouseY >= startY && mouseY <= startY + height) {
-                int btnX = rightX + rightW - 72;
+            if (!in(mouseX, mouseY, rightX, startY, rightW, height)) return false;
 
-                int statRowY = startY + 16;
-                if (mouseY >= statRowY + 2 && mouseY <= statRowY + 16) {
-                    if (mouseX >= btnX && mouseX <= btnX + 16) {
-                        cfg.setAssignedSpeed(Math.max(0, cfg.getAssignedSpeed() - 10));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 18 && mouseX <= btnX + 32) {
-                        cfg.setAssignedSpeed(Math.max(0, cfg.getAssignedSpeed() - 1));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 34 && mouseX <= btnX + 48) {
-                        int add = Math.min(1, cfg.getRemainingGeneral());
-                        cfg.setAssignedSpeed(cfg.getAssignedSpeed() + add);
-                        return true;
-                    }
-                    if (mouseX >= btnX + 50 && mouseX <= btnX + 70) {
-                        int add = Math.min(10, cfg.getRemainingGeneral());
-                        cfg.setAssignedSpeed(cfg.getAssignedSpeed() + add);
-                        return true;
-                    }
-                }
-
-                statRowY += 22;
-                if (mouseY >= statRowY + 2 && mouseY <= statRowY + 16) {
-                    if (mouseX >= btnX && mouseX <= btnX + 16) {
-                        cfg.setAssignedEfficiency(Math.max(0, cfg.getAssignedEfficiency() - 10));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 18 && mouseX <= btnX + 32) {
-                        cfg.setAssignedEfficiency(Math.max(0, cfg.getAssignedEfficiency() - 1));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 34 && mouseX <= btnX + 48) {
-                        int add = Math.min(1, cfg.getRemainingGeneral());
-                        cfg.setAssignedEfficiency(cfg.getAssignedEfficiency() + add);
-                        return true;
-                    }
-                    if (mouseX >= btnX + 50 && mouseX <= btnX + 70) {
-                        int add = Math.min(10, cfg.getRemainingGeneral());
-                        cfg.setAssignedEfficiency(cfg.getAssignedEfficiency() + add);
-                        return true;
-                    }
-                }
-
-                statRowY += 22;
-                if (mouseY >= statRowY + 2 && mouseY <= statRowY + 16) {
-                    if (mouseX >= btnX && mouseX <= btnX + 16) {
-                        cfg.setAssignedParallels(Math.max(0, cfg.getAssignedParallels() - 10));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 18 && mouseX <= btnX + 32) {
-                        cfg.setAssignedParallels(Math.max(0, cfg.getAssignedParallels() - 1));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 34 && mouseX <= btnX + 48) {
-                        int add = Math.min(1, cfg.getRemainingGeneral());
-                        cfg.setAssignedParallels(cfg.getAssignedParallels() + add);
-                        return true;
-                    }
-                    if (mouseX >= btnX + 50 && mouseX <= btnX + 70) {
-                        int add = Math.min(10, cfg.getRemainingGeneral());
-                        cfg.setAssignedParallels(cfg.getAssignedParallels() + add);
-                        return true;
-                    }
-                }
-
-                statRowY += 22;
-                if (mouseY >= statRowY + 2 && mouseY <= statRowY + 16) {
-                    if (mouseX >= btnX && mouseX <= btnX + 16) {
-                        cfg.setAssignedThreading(Math.max(0, cfg.getAssignedThreading() - 10));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 18 && mouseX <= btnX + 32) {
-                        cfg.setAssignedThreading(Math.max(0, cfg.getAssignedThreading() - 1));
-                        return true;
-                    }
-                    if (mouseX >= btnX + 34 && mouseX <= btnX + 48) {
-                        int add = Math.min(1, cfg.getRemainingGeneral());
-                        cfg.setAssignedThreading(cfg.getAssignedThreading() + add);
-                        return true;
-                    }
-                    if (mouseX >= btnX + 50 && mouseX <= btnX + 70) {
-                        int add = Math.min(10, cfg.getRemainingGeneral());
-                        cfg.setAssignedThreading(cfg.getAssignedThreading() + add);
-                        return true;
-                    }
-                }
-
-                int actY = startY + height - 15;
-                if (mouseY >= actY && mouseY <= actY + 14) {
-                    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                    Font font = mc != null ? mc.font : null;
-                    String rText = Component.translatable("gui.gtcalcboard.threading.btn.reset").getString();
-                    String sText = Component.translatable("gui.gtcalcboard.threading.btn.max_spd").getString();
-                    String eText = Component.translatable("gui.gtcalcboard.threading.btn.max_eff").getString();
-                    String pText = Component.translatable("gui.gtcalcboard.threading.btn.max_par").getString();
-                    int btnW1 = (font != null ? font.width(rText) : 32) + 8;
-                    int btnW2 = (font != null ? font.width(sText) : 38) + 8;
-                    int btnW3 = (font != null ? font.width(eText) : 38) + 8;
-                    int btnW4 = (font != null ? font.width(pText) : 34) + 8;
-
-                    int curBtnX = rightX + 4;
-                    if (mouseX >= curBtnX && mouseX <= curBtnX + btnW1) {
-                        cfg.reset();
-                        return true;
-                    }
-                    curBtnX += btnW1 + 4;
-                    if (mouseX >= curBtnX && mouseX <= curBtnX + btnW2) {
-                        cfg.setAssignedSpeed(cfg.getAssignedSpeed() + cfg.getRemainingGeneral());
-                        return true;
-                    }
-                    curBtnX += btnW2 + 4;
-                    if (mouseX >= curBtnX && mouseX <= curBtnX + btnW3) {
-                        cfg.setAssignedEfficiency(cfg.getAssignedEfficiency() + cfg.getRemainingGeneral());
-                        return true;
-                    }
-                    curBtnX += btnW3 + 4;
-                    if (mouseX >= curBtnX && mouseX <= curBtnX + btnW4) {
-                        cfg.setAssignedParallels(cfg.getAssignedParallels() + cfg.getRemainingGeneral());
+            int btnX = rightX + rightW - 72;
+            for (int r = 0; r < ALLOCATIONS.length; r++) {
+                int ry = startY + 16 + r * 22;
+                if (mouseY < ry + 2 || mouseY > ry + 16) continue;
+                for (int b = 0; b < ALLOC_STEPS.length; b++) {
+                    if (mouseX >= btnX + ALLOC_DX[b] && mouseX <= btnX + ALLOC_DX[b] + ALLOC_W[b]) {
+                        Allocation a = ALLOCATIONS[r];
+                        int cur = a.get().applyAsInt(cfg);
+                        int step = ALLOC_STEPS[b];
+                        a.set().accept(cfg, step < 0 ? Math.max(0, cur + step) : cur + Math.min(step, cfg.getRemainingGeneral()));
                         return true;
                     }
                 }
             }
 
+            int actY = startY + height - 15;
+            if (mouseY >= actY && mouseY <= actY + 14) {
+                Font font = Minecraft.getInstance().font;
+                int curBtnX = rightX + 4;
+                for (int i = 0; i < ACTION_KEYS.length; i++) {
+                    int w = font.width(tr(ACTION_KEYS[i])) + 8;
+                    if (mouseX >= curBtnX && mouseX <= curBtnX + w) {
+                        if (i == 0) {
+                            cfg.reset();
+                        } else {
+                            // Max speed / efficiency / parallels: the first three allocations
+                            Allocation a = ALLOCATIONS[i - 1];
+                            a.set().accept(cfg, a.get().applyAsInt(cfg) + cfg.getRemainingGeneral());
+                        }
+                        return true;
+                    }
+                    curBtnX += w + 4;
+                }
+            }
             return false;
         }
     }

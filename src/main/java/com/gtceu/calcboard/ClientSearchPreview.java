@@ -3,6 +3,7 @@ package com.gtceu.calcboard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -11,432 +12,266 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * High-performance hover preview renderer with LRU caching for EMI recipe widgets & fallback custom cards.
- * Safely isolated from EMI bytecode to prevent NoClassDefFoundError when EMI is absent.
+ * Recipe preview card shown when hovering a search result: EMI's own recipe layout when EMI is present,
+ * otherwise a simple card. EMI classes are only touched inside {@link EmiPreviewRendererImpl}, so the game
+ * does not crash without EMI.
  */
 public class ClientSearchPreview {
 
-    public static int[] calculatePreviewBounds(
-            ApiModelRecipe.Searchable sr,
-            int dialogX,
-            int dialogY,
-            int dialogW,
-            int dialogH,
-            int hoveredRowY,
-            int screenW,
-            int screenH
-    ) {
+    /** One ingredient slot of the simple card, with the amount text drawn next to it. */
+    private record Slot(ApiModelRecipe.Stack stack, int x, int y, String text, int textX, int textW) {
+        boolean hovered(int mouseX, int mouseY) {
+            return mouseX >= x && mouseX <= x + 16 && mouseY >= y && mouseY <= y + 16;
+        }
+    }
+
+    private static boolean isEmi(Object recipe) {
+        return ApiUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(recipe);
+    }
+
+    /** The recipe as a board machine, for recipes that are not EMI ones. */
+    private static ApiModelNode nodeOf(Object recipe) {
+        if (recipe instanceof ApiModelNode node) return node;
+        if (recipe instanceof IntegrationJei.Wrapper<?> wrapper) return IntegrationJeiConverter.convert(wrapper);
+        return null;
+    }
+
+    public static int[] calculatePreviewBounds(ApiModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
+                                               int hoveredRowY, int screenW, int screenH) {
         if (sr == null || sr.recipe() == null) return null;
 
         int contentW = 140;
         int contentH = 80;
-
-        if (ApiUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(sr.recipe())) {
+        if (isEmi(sr.recipe())) {
             int[] dim = EmiPreviewRendererImpl.getEmiRecipeDimensions(sr.recipe());
             if (dim != null) {
                 contentW = dim[0];
                 contentH = dim[1];
             }
-        } else if (sr.recipe() instanceof ApiModelNode rn) {
-            int inCount = rn.getInputs().size();
-            int outCount = rn.getOutputs().size();
-            int maxRows = Math.max(1, Math.max(inCount, outCount));
-            contentW = (inCount == 0 || outCount == 0) ? 140 : 190;
-            contentH = maxRows * 18 + 4;
-        } else if (sr.recipe() instanceof com.gtceu.calcboard.IntegrationJei.Wrapper<?> jrw) {
-            ApiModelNode rn = com.gtceu.calcboard.IntegrationJeiConverter.convert(jrw);
+        } else {
+            ApiModelNode rn = nodeOf(sr.recipe());
             if (rn != null) {
                 int inCount = rn.getInputs().size();
                 int outCount = rn.getOutputs().size();
-                int maxRows = Math.max(1, Math.max(inCount, outCount));
-                contentW = (inCount == 0 || outCount == 0) ? 140 : 190;
-                contentH = maxRows * 18 + 4;
+                contentW = inCount == 0 || outCount == 0 ? 140 : 190;
+                contentH = Math.max(1, Math.max(inCount, outCount)) * 18 + 4;
             }
         }
 
-        int extraWarningH = (sr != null && !sr.isSupported()) ? 24 : 0;
         int cardW = Math.max(140, contentW + 16);
-        int cardH = contentH + 34 + extraWarningH;
+        int cardH = contentH + 34 + (sr.isSupported() ? 0 : 24);
 
         int rightSpace = screenW - (dialogX + dialogW + 6);
         int leftSpace = dialogX - 6;
-
         int cardX;
         if (rightSpace >= cardW) {
             cardX = dialogX + dialogW + 6;
         } else if (leftSpace >= cardW) {
             cardX = dialogX - cardW - 6;
+        } else if (rightSpace >= leftSpace) {
+            cardX = Math.min(screenW - cardW - 4, dialogX + dialogW + 6);
         } else {
-            if (rightSpace >= leftSpace) {
-                cardX = Math.min(screenW - cardW - 4, dialogX + dialogW + 6);
-            } else {
-                cardX = Math.max(4, dialogX - cardW - 6);
-            }
+            cardX = Math.max(4, dialogX - cardW - 6);
         }
 
         int cardY = Math.max(4, Math.min(hoveredRowY - 10, screenH - cardH - 4));
         return new int[]{cardX, cardY, cardW, cardH};
     }
 
-    public static Object getHoveredIngredient(
-            ApiModelRecipe.Searchable sr,
-            int dialogX,
-            int dialogY,
-            int dialogW,
-            int dialogH,
-            int hoveredRowY,
-            int mouseX,
-            int mouseY,
-            int screenW,
-            int screenH
-    ) {
+    public static Object getHoveredIngredient(ApiModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
+                                              int hoveredRowY, int mouseX, int mouseY, int screenW, int screenH) {
         if (sr == null || sr.recipe() == null) return null;
-        if (ApiUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(sr.recipe())) {
-            int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
-            if (bounds == null) return null;
-            int originX = bounds[0] + 8;
-            int originY = bounds[1] + 22;
-            return EmiPreviewRendererImpl.getHoveredIngredientFromCache(sr.recipe(), originX, originY, mouseX, mouseY);
-        }
-
-        ApiModelNode rn = null;
-        if (sr.recipe() instanceof ApiModelNode node) {
-            rn = node;
-        } else if (sr.recipe() instanceof com.gtceu.calcboard.IntegrationJei.Wrapper<?> wrapper) {
-            rn = com.gtceu.calcboard.IntegrationJeiConverter.convert(wrapper);
-        }
-
-        if (rn != null) {
-            return findHoveredIngredientInNode(sr, rn, dialogX, dialogY, dialogW, dialogH, hoveredRowY, mouseX, mouseY, screenW, screenH);
-        }
-
-        return null;
-    }
-
-    private static ApiModelRecipe.Stack findHoveredIngredientInNode(
-            ApiModelRecipe.Searchable sr,
-            ApiModelNode rn,
-            int dialogX,
-            int dialogY,
-            int dialogW,
-            int dialogH,
-            int hoveredRowY,
-            int mouseX,
-            int mouseY,
-            int screenW,
-            int screenH
-    ) {
         int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
-        if (bounds == null) return null;
-        int cardX = bounds[0];
-        int cardY = bounds[1];
-        int cardW = bounds[2];
-
-        int inCount = rn.getInputs().size();
-        int outCount = rn.getOutputs().size();
-        int maxRows = Math.max(1, Math.max(inCount, outCount));
-        int contentY = cardY + 22;
-
-        if (inCount == 0 && outCount > 0) {
-            for (int i = 0; i < outCount; i++) {
-                int rowY = contentY + i * 18;
-                int slotX = cardX + 10;
-                if (mouseX >= slotX && mouseX <= slotX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                    return rn.getOutputs().get(i);
-                }
-            }
-        } else if (outCount == 0 && inCount > 0) {
-            for (int i = 0; i < inCount; i++) {
-                int rowY = contentY + i * 18;
-                int slotX = cardX + 10;
-                if (mouseX >= slotX && mouseX <= slotX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                    return rn.getInputs().get(i);
-                }
-            }
-        } else {
-            for (int i = 0; i < maxRows; i++) {
-                int rowY = contentY + i * 18;
-                if (i < inCount) {
-                    int inSlotX = cardX + 8;
-                    if (mouseX >= inSlotX && mouseX <= inSlotX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                        return rn.getInputs().get(i);
-                    }
-                }
-                int arrowX = cardX + (cardW / 2) - 4;
-                if (i < outCount) {
-                    int outStackX = arrowX + 12;
-                    if (mouseX >= outStackX && mouseX <= outStackX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                        return rn.getOutputs().get(i);
-                    }
-                }
-            }
+        if (isEmi(sr.recipe())) {
+            return EmiPreviewRendererImpl.hoveredIngredient(sr.recipe(), bounds[0] + 8, bounds[1] + 22, mouseX, mouseY);
+        }
+        ApiModelNode rn = nodeOf(sr.recipe());
+        if (rn == null) return null;
+        for (Slot slot : slots(rn, bounds)) {
+            if (slot.hovered(mouseX, mouseY)) return slot.stack();
         }
         return null;
     }
 
-    public static void renderPreview(
-            GuiGraphics graphics,
-            ApiModelRecipe.Searchable sr,
-            int dialogX,
-            int dialogY,
-            int dialogW,
-            int dialogH,
-            int hoveredRowY,
-            int mouseX,
-            int mouseY,
-            float partialTick,
-            int screenW,
-            int screenH
-    ) {
+    public static void renderPreview(GuiGraphics graphics, ApiModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH,
+                                     int hoveredRowY, int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
         if (sr == null || sr.recipe() == null) return;
         Font font = Minecraft.getInstance().font;
-
-        if (ApiUtil.ModCompat.isEmiLoaded() && EmiPreviewRendererImpl.isEmiRecipe(sr.recipe())) {
-            EmiPreviewRendererImpl.renderEmiRecipePreview(graphics, font, sr, sr.recipe(), dialogX, dialogY, dialogW, dialogH, hoveredRowY, mouseX, mouseY, partialTick, screenW, screenH);
-        } else if (sr.recipe() instanceof ApiModelNode rn) {
-            renderRecipeNodePreview(graphics, font, sr, rn, dialogX, dialogY, dialogW, dialogH, hoveredRowY, mouseX, mouseY, screenW, screenH);
-        } else if (sr.recipe() instanceof com.gtceu.calcboard.IntegrationJei.Wrapper<?> jrw) {
-            ApiModelNode rn = com.gtceu.calcboard.IntegrationJeiConverter.convert(jrw);
-            if (rn != null) {
-                renderRecipeNodePreview(graphics, font, sr, rn, dialogX, dialogY, dialogW, dialogH, hoveredRowY, mouseX, mouseY, screenW, screenH);
-            }
+        int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
+        if (isEmi(sr.recipe())) {
+            EmiPreviewRendererImpl.renderCard(graphics, font, sr.recipe(), bounds, title(sr, sr.displayName()), !sr.isSupported(),
+                    mouseX, mouseY, partialTick, screenW, screenH);
+            return;
         }
+        ApiModelNode rn = nodeOf(sr.recipe());
+        if (rn != null) renderRecipeNodePreview(graphics, font, sr, rn, bounds, mouseX, mouseY, screenW, screenH);
     }
 
-    public static int[] calculateEmiPreviewBounds(
-            Object emiRecipeObj,
-            int anchorX,
-            int anchorY,
-            int screenW,
-            int screenH
-    ) {
+    public static int[] calculateEmiPreviewBounds(Object emiRecipeObj, int anchorX, int anchorY, int screenW, int screenH) {
         if (!ApiUtil.ModCompat.isEmiLoaded() || emiRecipeObj == null) return null;
         return EmiPreviewRendererImpl.calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH);
     }
 
-    public static Object getEmiHoveredIngredient(
-            Object emiRecipeObj,
-            int anchorX,
-            int anchorY,
-            int mouseX,
-            int mouseY,
-            int screenW,
-            int screenH
-    ) {
-        if (!ApiUtil.ModCompat.isEmiLoaded() || emiRecipeObj == null) return null;
-        return EmiPreviewRendererImpl.getHoveredIngredientFromAnchor(emiRecipeObj, anchorX, anchorY, mouseX, mouseY, screenW, screenH);
+    public static Object getEmiHoveredIngredient(Object emiRecipeObj, int anchorX, int anchorY, int mouseX, int mouseY, int screenW, int screenH) {
+        int[] bounds = calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH);
+        if (bounds == null) return null;
+        return EmiPreviewRendererImpl.hoveredIngredient(emiRecipeObj, bounds[0] + 8, bounds[1] + 22, mouseX, mouseY);
     }
 
-    public static void renderEmiPreviewDirect(
-            GuiGraphics graphics,
-            Object emiRecipeObj,
-            int anchorX,
-            int anchorY,
-            int mouseX,
-            int mouseY,
-            float partialTick,
-            int screenW,
-            int screenH
-    ) {
-        if (!ApiUtil.ModCompat.isEmiLoaded() || emiRecipeObj == null) return;
-        Font font = Minecraft.getInstance().font;
-        EmiPreviewRendererImpl.renderEmiPreviewDirect(graphics, font, emiRecipeObj, anchorX, anchorY, mouseX, mouseY, partialTick, screenW, screenH);
-    }
-
-    public static void renderRecipeNodePreview(
-            GuiGraphics graphics,
-            Font font,
-            ApiModelRecipe.Searchable sr,
-            ApiModelNode rn,
-            int dialogX,
-            int dialogY,
-            int dialogW,
-            int dialogH,
-            int hoveredRowY,
-            int mouseX,
-            int mouseY,
-            int screenW,
-            int screenH
-    ) {
-        int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
+    public static void renderEmiPreviewDirect(GuiGraphics graphics, Object emiRecipeObj, int anchorX, int anchorY,
+                                              int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
+        int[] bounds = calculateEmiPreviewBounds(emiRecipeObj, anchorX, anchorY, screenW, screenH);
         if (bounds == null) return;
-        int cardX = bounds[0];
-        int cardY = bounds[1];
-        int cardW = bounds[2];
-        int cardH = bounds[3];
+        EmiPreviewRendererImpl.renderCard(graphics, Minecraft.getInstance().font, emiRecipeObj, bounds,
+                EmiPreviewRendererImpl.title(emiRecipeObj), false, mouseX, mouseY, partialTick, screenW, screenH);
+    }
 
-        int inCount = rn.getInputs().size();
-        int outCount = rn.getOutputs().size();
-        int maxRows = Math.max(1, Math.max(inCount, outCount));
+    private static String title(ApiModelRecipe.Searchable sr, String name) {
+        String catName = !sr.categoryName().isEmpty() ? sr.categoryName() : sr.categoryId();
+        return title(catName, name);
+    }
 
+    private static String title(String catName, String name) {
+        return (catName.isEmpty() ? "" : "§7[" + catName + "§7] ") + "§f" + name;
+    }
+
+    /** Pushes the pose, then draws the card background and title bar. The caller pops the pose. */
+    private static void drawCard(GuiGraphics graphics, Font font, int[] b, String title) {
+        int cardX = b[0], cardY = b[1], cardW = b[2], cardH = b[3];
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 300);
-
-        // Background
         graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xF00A0F1D);
         graphics.renderOutline(cardX, cardY, cardW, cardH, 0xFF38BDF8);
-
-        // Header
         graphics.fill(cardX, cardY, cardX + cardW, cardY + 18, 0xFF1E293B);
-        String catName = !sr.categoryName().isEmpty() ? sr.categoryName() : sr.categoryId();
-        String title = (catName.isEmpty() ? "" : "§7[" + catName + "§7] ") + "§f" + rn.getName();
         graphics.drawString(font, font.plainSubstrByWidth(title, cardW - 12), cardX + 6, cardY + 5, 0xFFFFFFFF, false);
-
-        // Content
-        ApiModelRecipe.Stack hoveredIngredient = null;
-        int contentY = cardY + 22;
-        if (inCount == 0 && outCount > 0) {
-            for (int i = 0; i < outCount; i++) {
-                int rowY = contentY + i * 18;
-                ApiModelRecipe.Stack out = rn.getOutputs().get(i);
-                int slotX = cardX + 10;
-                ClientRender.Ingredients.render(graphics, out, slotX, rowY);
-                if (mouseX >= slotX && mouseX <= slotX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                    graphics.fill(slotX, rowY, slotX + 16, rowY + 16, 0x55FFFFFF);
-                    hoveredIngredient = out;
-                }
-                String amtStr = out.isFluid() ? String.format("%.0f mB", out.getAmount()) : String.format("%.0f", out.getAmount());
-                if (out.getChance() < 0.999) {
-                    amtStr += String.format(" §d(%.0f%%)", out.getChance() * 100.0);
-                }
-                amtStr += "  §a(Output)";
-                graphics.drawString(font, font.plainSubstrByWidth(amtStr, cardW - 36), cardX + 30, rowY + 5, 0xFFE2E8F0, false);
-            }
-        } else if (outCount == 0 && inCount > 0) {
-            for (int i = 0; i < inCount; i++) {
-                int rowY = contentY + i * 18;
-                ApiModelRecipe.Stack in = rn.getInputs().get(i);
-                int slotX = cardX + 10;
-                ClientRender.Ingredients.render(graphics, in, slotX, rowY);
-                if (mouseX >= slotX && mouseX <= slotX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                    graphics.fill(slotX, rowY, slotX + 16, rowY + 16, 0x55FFFFFF);
-                    hoveredIngredient = in;
-                }
-                String amtStr = in.isFluid() ? String.format("%.0f mB", in.getAmount()) : String.format("%.0f", in.getAmount());
-                amtStr += "  §c(Input)";
-                graphics.drawString(font, font.plainSubstrByWidth(amtStr, cardW - 36), cardX + 30, rowY + 5, 0xFFE2E8F0, false);
-            }
-        } else {
-            for (int i = 0; i < maxRows; i++) {
-                int rowY = contentY + i * 18;
-
-                if (i < inCount) {
-                    ApiModelRecipe.Stack in = rn.getInputs().get(i);
-                    int inSlotX = cardX + 8;
-                    ClientRender.Ingredients.render(graphics, in, inSlotX, rowY);
-                    if (mouseX >= inSlotX && mouseX <= inSlotX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                        graphics.fill(inSlotX, rowY, inSlotX + 16, rowY + 16, 0x55FFFFFF);
-                        hoveredIngredient = in;
-                    }
-                    String amtStr = in.isFluid() ? String.format("%.0f mB", in.getAmount()) : String.format("%.0f", in.getAmount());
-                    graphics.drawString(font, font.plainSubstrByWidth(amtStr, 60), cardX + 26, rowY + 5, 0xFFE2E8F0, false);
-                }
-
-                int arrowX = cardX + (cardW / 2) - 4;
-                graphics.drawString(font, "➔", arrowX, rowY + 5, 0xFF64748B, false);
-
-                if (i < outCount) {
-                    ApiModelRecipe.Stack out = rn.getOutputs().get(i);
-                    int outStackX = arrowX + 12;
-                    ClientRender.Ingredients.render(graphics, out, outStackX, rowY);
-                    if (mouseX >= outStackX && mouseX <= outStackX + 16 && mouseY >= rowY && mouseY <= rowY + 16) {
-                        graphics.fill(outStackX, rowY, outStackX + 16, rowY + 16, 0x55FFFFFF);
-                        hoveredIngredient = out;
-                    }
-                    String amtStr = out.isFluid() ? String.format("%.0f mB", out.getAmount()) : String.format("%.0f", out.getAmount());
-                    if (out.getChance() < 0.999) {
-                        amtStr += String.format(" §d(%.0f%%)", out.getChance() * 100.0);
-                    }
-                    graphics.drawString(font, font.plainSubstrByWidth(amtStr, cardW - (outStackX + 18) - 4), outStackX + 18, rowY + 5, 0xFFE2E8F0, false);
-                }
-            }
-        }
-
-        // Stats Footer (Duration & EU/t / RF/t / Heat)
-        int footerY = cardY + cardH - 16 - ((sr != null && !sr.isSupported()) ? 24 : 0);
-        graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, 0xFF1E293B);
-        ApiMods.Adapter adapter = ApiMods.getAdapterForNode(rn);
-        String statsStr = String.format("§b⏱ %.2fs  %s", rn.getBaseDurationTicks() / 20.0, adapter.formatEnergyStats(rn, com.gtceu.calcboard.ApiStorage.getInstance().getPowerDisplayMode()));
-        graphics.drawString(font, font.plainSubstrByWidth(statsStr, cardW - 8), cardX + 6, footerY + 2, 0xFF94A3B8, false);
-
-        if (sr != null && !sr.isSupported()) {
-            int warnY = cardY + cardH - 24;
-            graphics.fill(cardX + 2, warnY, cardX + cardW - 2, cardY + cardH - 2, 0xEE3D2C1C);
-            graphics.renderOutline(cardX + 2, warnY, cardW - 4, 22, 0xFFFB923C);
-            String wTitle = "§6⚠ " + net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.search.preview.unsupported_title").getString();
-            String wDesc = "§7" + net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.search.preview.unsupported_desc").getString();
-            graphics.drawString(font, font.plainSubstrByWidth(wTitle, cardW - 12), cardX + 6, warnY + 3, 0xFFFB923C, false);
-            graphics.drawString(font, font.plainSubstrByWidth(wDesc, cardW - 12), cardX + 6, warnY + 12, 0xFFAAAAAA, false);
-        }
-
-        graphics.pose().popPose();
-
-        if (hoveredIngredient != null) {
-            renderIngredientTooltip(graphics, font, hoveredIngredient, mouseX, mouseY, screenW, screenH);
-        }
     }
 
-    private static void renderIngredientTooltip(
-            GuiGraphics graphics,
-            Font font,
-            ApiModelRecipe.Stack stack,
-            int mouseX,
-            int mouseY,
-            int screenW,
-            int screenH
-    ) {
-        if (stack == null || stack.getId() == null) return;
-        List<net.minecraft.network.chat.Component> lines = new ArrayList<>();
+    private static void drawUnsupportedWarning(GuiGraphics graphics, Font font, int[] b) {
+        int cardX = b[0], cardW = b[2], bottom = b[1] + b[3];
+        int warnY = bottom - 24;
+        graphics.fill(cardX + 2, warnY, cardX + cardW - 2, bottom - 2, 0xEE3D2C1C);
+        graphics.renderOutline(cardX + 2, warnY, cardW - 4, 22, 0xFFFB923C);
+        String wTitle = "§6⚠ " + Component.translatable("gui.gtcalcboard.search.preview.unsupported_title").getString();
+        String wDesc = "§7" + Component.translatable("gui.gtcalcboard.search.preview.unsupported_desc").getString();
+        graphics.drawString(font, font.plainSubstrByWidth(wTitle, cardW - 12), cardX + 6, warnY + 3, 0xFFFB923C, false);
+        graphics.drawString(font, font.plainSubstrByWidth(wDesc, cardW - 12), cardX + 6, warnY + 12, 0xFFAAAAAA, false);
+    }
+
+    private static boolean twoColumns(ApiModelNode rn) {
+        int in = rn.getInputs().size(), out = rn.getOutputs().size();
+        return !(in == 0 && out > 0) && !(out == 0 && in > 0);
+    }
+
+    private static String amount(ApiModelRecipe.Stack stack, boolean withChance) {
+        String text = stack.isFluid() ? String.format("%.0f mB", stack.getAmount()) : String.format("%.0f", stack.getAmount());
+        if (withChance && stack.getChance() < 0.999) text += String.format(" §d(%.0f%%)", stack.getChance() * 100.0);
+        return text;
+    }
+
+    /**
+     * Where each ingredient goes: one column when the recipe has only inputs or only outputs,
+     * otherwise inputs on the left and outputs right of the arrow.
+     */
+    private static List<Slot> slots(ApiModelNode rn, int[] b) {
+        int cardX = b[0], cardW = b[2], contentY = b[1] + 22;
+        List<ApiModelRecipe.Stack> ins = rn.getInputs(), outs = rn.getOutputs();
+        List<Slot> slots = new ArrayList<>();
+        if (!twoColumns(rn)) {
+            boolean outputs = ins.isEmpty();
+            List<ApiModelRecipe.Stack> list = outputs ? outs : ins;
+            for (int i = 0; i < list.size(); i++) {
+                String text = amount(list.get(i), outputs) + (outputs ? "  §a(Output)" : "  §c(Input)");
+                slots.add(new Slot(list.get(i), cardX + 10, contentY + i * 18, text, cardX + 30, cardW - 36));
+            }
+            return slots;
+        }
+        int outX = cardX + cardW / 2 - 4 + 12;
+        for (int i = 0; i < Math.max(ins.size(), outs.size()); i++) {
+            int rowY = contentY + i * 18;
+            if (i < ins.size()) slots.add(new Slot(ins.get(i), cardX + 8, rowY, amount(ins.get(i), false), cardX + 26, 60));
+            if (i < outs.size()) slots.add(new Slot(outs.get(i), outX, rowY, amount(outs.get(i), true), outX + 18, cardW - (outX + 18) - 4));
+        }
+        return slots;
+    }
+
+    private static void renderRecipeNodePreview(GuiGraphics graphics, Font font, ApiModelRecipe.Searchable sr, ApiModelNode rn, int[] b,
+                                                int mouseX, int mouseY, int screenW, int screenH) {
+        int cardX = b[0], cardY = b[1], cardW = b[2], cardH = b[3];
+        drawCard(graphics, font, b, title(sr, rn.getName()));
+
+        ApiModelRecipe.Stack hoveredIngredient = null;
+        if (twoColumns(rn)) {
+            int rows = Math.max(1, Math.max(rn.getInputs().size(), rn.getOutputs().size()));
+            for (int i = 0; i < rows; i++) {
+                graphics.drawString(font, "➔", cardX + cardW / 2 - 4, cardY + 22 + i * 18 + 5, 0xFF64748B, false);
+            }
+        }
+        for (Slot slot : slots(rn, b)) {
+            ClientRender.Ingredients.render(graphics, slot.stack(), slot.x(), slot.y());
+            if (slot.hovered(mouseX, mouseY)) {
+                graphics.fill(slot.x(), slot.y(), slot.x() + 16, slot.y() + 16, 0x55FFFFFF);
+                hoveredIngredient = slot.stack();
+            }
+            graphics.drawString(font, font.plainSubstrByWidth(slot.text(), slot.textW()), slot.textX(), slot.y() + 5, 0xFFE2E8F0, false);
+        }
+
+        // Footer: duration and energy
+        int footerY = cardY + cardH - 16 - (sr.isSupported() ? 0 : 24);
+        graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, 0xFF1E293B);
+        String stats = String.format("§b⏱ %.2fs  %s", rn.getBaseDurationTicks() / 20.0,
+                ApiMods.getAdapterForNode(rn).formatEnergyStats(rn, ApiStorage.getInstance().getPowerDisplayMode()));
+        graphics.drawString(font, font.plainSubstrByWidth(stats, cardW - 8), cardX + 6, footerY + 2, 0xFF94A3B8, false);
+
+        if (!sr.isSupported()) drawUnsupportedWarning(graphics, font, b);
+        graphics.pose().popPose();
+
+        if (hoveredIngredient != null) renderIngredientTooltip(graphics, font, hoveredIngredient, mouseX, mouseY, screenW, screenH);
+    }
+
+    private static void renderIngredientTooltip(GuiGraphics graphics, Font font, ApiModelRecipe.Stack stack, int mouseX, int mouseY, int screenW, int screenH) {
+        if (stack.getId() == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        List<Component> lines = new ArrayList<>();
 
         if (stack.isFluid()) {
             var fluid = net.minecraftforge.registries.ForgeRegistries.FLUIDS.getValue(stack.getId());
-            if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
-                net.minecraftforge.fluids.FluidStack fs = new net.minecraftforge.fluids.FluidStack(fluid, 1000);
-                lines.add(fs.getDisplayName());
-            } else {
-                lines.add(net.minecraft.network.chat.Component.literal(stack.getDisplayName()));
-            }
-            lines.add(net.minecraft.network.chat.Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f mB", stack.getAmount())));
+            lines.add(fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY
+                    ? new net.minecraftforge.fluids.FluidStack(fluid, 1000).getDisplayName()
+                    : Component.literal(stack.getDisplayName()));
+            lines.add(Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f mB", stack.getAmount())));
         } else {
             var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(stack.getId());
             if (item != null && item != net.minecraft.world.item.Items.AIR) {
-                net.minecraft.world.item.ItemStack is = new net.minecraft.world.item.ItemStack(item);
-                var player = Minecraft.getInstance().player;
-                var flag = Minecraft.getInstance().options.advancedItemTooltips
+                var flag = mc.options.advancedItemTooltips
                         ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED
                         : net.minecraft.world.item.TooltipFlag.Default.NORMAL;
-                lines.addAll(is.getTooltipLines(player, flag));
+                lines.addAll(new net.minecraft.world.item.ItemStack(item).getTooltipLines(mc.player, flag));
             } else {
-                lines.add(net.minecraft.network.chat.Component.literal(stack.getDisplayName()));
+                lines.add(Component.literal(stack.getDisplayName()));
             }
             if (stack.getAmount() > 0) {
-                lines.add(net.minecraft.network.chat.Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f", stack.getAmount())));
+                lines.add(Component.literal(String.format(Locale.ROOT, "§7Amount: §f%.0f", stack.getAmount())));
             }
         }
-
         if (stack.getChance() < 0.999) {
-            lines.add(net.minecraft.network.chat.Component.literal(String.format(Locale.ROOT, "§eChance: §f%.1f%%", stack.getChance() * 100.0)));
+            lines.add(Component.literal(String.format(Locale.ROOT, "§eChance: §f%.1f%%", stack.getChance() * 100.0)));
         }
-
-        if (Minecraft.getInstance().options.advancedItemTooltips && stack.isFluid()) {
-            lines.add(net.minecraft.network.chat.Component.literal("§8" + stack.getId()));
+        if (mc.options.advancedItemTooltips && stack.isFluid()) {
+            lines.add(Component.literal("§8" + stack.getId()));
         }
-
-        lines.add(net.minecraft.network.chat.Component.literal("§8").append(net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.tooltip.recipes_uses")));
+        lines.add(Component.literal("§8").append(Component.translatable("gui.gtcalcboard.tooltip.recipes_uses")));
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, lines, mouseX, mouseY, screenW, screenH);
     }
 
-    // =========================================================================
-    // Static Nested Implementation: Only loaded by JVM when EMI is present
-    // =========================================================================
+    /** Only loaded when EMI is present. */
     private static class EmiPreviewRendererImpl {
 
         private static final int MAX_CACHE_SIZE = 40;
 
-        private static final Map<Object, com.gtceu.calcboard.IntegrationEmi.PreviewWidget> WIDGET_CACHE =
+        private static final Map<Object, IntegrationEmi.PreviewWidget> WIDGET_CACHE =
                 new LinkedHashMap<>(MAX_CACHE_SIZE, 0.75f, true) {
                     @Override
-                    protected boolean removeEldestEntry(Map.Entry<Object, com.gtceu.calcboard.IntegrationEmi.PreviewWidget> eldest) {
+                    protected boolean removeEldestEntry(Map.Entry<Object, IntegrationEmi.PreviewWidget> eldest) {
                         return size() > MAX_CACHE_SIZE;
                     }
                 };
@@ -446,187 +281,67 @@ public class ClientSearchPreview {
         }
 
         private static int[] getEmiRecipeDimensions(Object recipe) {
-            if (recipe instanceof dev.emi.emi.api.recipe.EmiRecipe er) {
-                var holder = getOrCreateHolder(er);
-                return new int[]{holder.getWidth(), holder.getHeight()};
-            }
-            return null;
+            if (!(recipe instanceof dev.emi.emi.api.recipe.EmiRecipe er)) return null;
+            var holder = getOrCreateHolder(er);
+            return new int[]{holder.getWidth(), holder.getHeight()};
         }
 
-        private static com.gtceu.calcboard.IntegrationEmi.PreviewWidget getOrCreateHolder(dev.emi.emi.api.recipe.EmiRecipe er) {
+        private static IntegrationEmi.PreviewWidget getOrCreateHolder(dev.emi.emi.api.recipe.EmiRecipe er) {
             return WIDGET_CACHE.computeIfAbsent(er, r -> {
                 try {
-                    com.gtceu.calcboard.IntegrationEmi.PreviewWidget h =
-                            new com.gtceu.calcboard.IntegrationEmi.PreviewWidget(er.getDisplayWidth(), er.getDisplayHeight());
+                    IntegrationEmi.PreviewWidget h = new IntegrationEmi.PreviewWidget(er.getDisplayWidth(), er.getDisplayHeight());
                     er.addWidgets(h);
                     return h;
                 } catch (Throwable t) {
-                    return new com.gtceu.calcboard.IntegrationEmi.PreviewWidget(
-                            Math.max(120, er.getDisplayWidth()), Math.max(40, er.getDisplayHeight())
-                    );
+                    return new IntegrationEmi.PreviewWidget(Math.max(120, er.getDisplayWidth()), Math.max(40, er.getDisplayHeight()));
                 }
             });
         }
 
-        private static Object getHoveredIngredientFromCache(Object recipe, int originX, int originY, int mouseX, int mouseY) {
-            if (recipe instanceof dev.emi.emi.api.recipe.EmiRecipe er) {
-                var holder = WIDGET_CACHE.get(er);
-                if (holder != null) {
-                    return holder.getHoveredIngredient(originX, originY, mouseX, mouseY);
-                }
-            }
-            return null;
+        private static Object hoveredIngredient(Object recipe, int originX, int originY, int mouseX, int mouseY) {
+            var holder = recipe instanceof dev.emi.emi.api.recipe.EmiRecipe er ? WIDGET_CACHE.get(er) : null;
+            return holder != null ? holder.getHoveredIngredient(originX, originY, mouseX, mouseY) : null;
         }
 
         private static int[] calculateEmiPreviewBounds(Object emiRecipeObj, int anchorX, int anchorY, int screenW, int screenH) {
             if (!(emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe er)) return null;
             var holder = getOrCreateHolder(er);
-
             int cardW = holder.getWidth() + 16;
             int cardH = holder.getHeight() + 28;
-
             int cardX = anchorX + 16;
-            if (cardX + cardW > screenW - 4) {
-                cardX = anchorX - cardW - 6;
-            }
+            if (cardX + cardW > screenW - 4) cardX = anchorX - cardW - 6;
             if (cardX < 4) cardX = 4;
-
             int cardY = Math.max(4, Math.min(anchorY - 10, screenH - cardH - 4));
             return new int[]{cardX, cardY, cardW, cardH};
         }
 
-        private static Object getHoveredIngredientFromAnchor(Object emiRecipeObj, int anchorX, int anchorY, int mouseX, int mouseY, int screenW, int screenH) {
-            if (!(emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe er)) return null;
-            int[] bounds = calculateEmiPreviewBounds(er, anchorX, anchorY, screenW, screenH);
-            if (bounds == null) return null;
-            int cardX = bounds[0];
-            int cardY = bounds[1];
-            int originX = cardX + 8;
-            int originY = cardY + 22;
-
-            var holder = WIDGET_CACHE.get(er);
-            if (holder != null) {
-                return holder.getHoveredIngredient(originX, originY, mouseX, mouseY);
-            }
-            return null;
-        }
-
-        private static void renderEmiRecipePreview(
-                GuiGraphics graphics,
-                Font font,
-                ApiModelRecipe.Searchable sr,
-                Object emiRecipeObj,
-                int dialogX,
-                int dialogY,
-                int dialogW,
-                int dialogH,
-                int hoveredRowY,
-                int mouseX,
-                int mouseY,
-                float partialTick,
-                int screenW,
-                int screenH
-        ) {
+        private static void renderCard(GuiGraphics graphics, Font font, Object emiRecipeObj, int[] b, String title, boolean unsupported,
+                                       int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
             if (!(emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe er)) return;
-            int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
-            if (bounds == null) return;
-            int cardX = bounds[0];
-            int cardY = bounds[1];
-            int cardW = bounds[2];
-            int cardH = bounds[3];
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 300);
-
-            // Background Card
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xF00A0F1D);
-            graphics.renderOutline(cardX, cardY, cardW, cardH, 0xFF38BDF8);
-
-            // Header Banner
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + 18, 0xFF1E293B);
-            String catName = !sr.categoryName().isEmpty() ? sr.categoryName() : sr.categoryId();
-            String title = (catName.isEmpty() ? "" : "§7[" + catName + "§7] ") + "§f" + sr.displayName();
-            graphics.drawString(font, font.plainSubstrByWidth(title, cardW - 12), cardX + 6, cardY + 5, 0xFFFFFFFF, false);
-
-            // Render EMI Recipe Widgets
-            int originX = cardX + 8;
-            int originY = cardY + 22;
+            drawCard(graphics, font, b, title);
+            int originX = b[0] + 8;
+            int originY = b[1] + 22;
             var holder = getOrCreateHolder(er);
             holder.render(graphics, originX, originY, mouseX, mouseY, partialTick);
-
-            if (sr != null && !sr.isSupported()) {
-                int warnY = cardY + cardH - 24;
-                graphics.fill(cardX + 2, warnY, cardX + cardW - 2, cardY + cardH - 2, 0xEE3D2C1C);
-                graphics.renderOutline(cardX + 2, warnY, cardW - 4, 22, 0xFFFB923C);
-                String wTitle = "§6⚠ " + net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.search.preview.unsupported_title").getString();
-                String wDesc = "§7" + net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.search.preview.unsupported_desc").getString();
-                graphics.drawString(font, font.plainSubstrByWidth(wTitle, cardW - 12), cardX + 6, warnY + 3, 0xFFFB923C, false);
-                graphics.drawString(font, font.plainSubstrByWidth(wDesc, cardW - 12), cardX + 6, warnY + 12, 0xFFAAAAAA, false);
-            }
-
+            if (unsupported) drawUnsupportedWarning(graphics, font, b);
             graphics.pose().popPose();
             holder.renderTooltips(graphics, font, originX, originY, mouseX, mouseY, screenW, screenH);
         }
 
-        private static void renderEmiPreviewDirect(
-                GuiGraphics graphics,
-                Font font,
-                Object emiRecipeObj,
-                int anchorX,
-                int anchorY,
-                int mouseX,
-                int mouseY,
-                float partialTick,
-                int screenW,
-                int screenH
-        ) {
-            if (!(emiRecipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe er)) return;
-            int[] bounds = calculateEmiPreviewBounds(er, anchorX, anchorY, screenW, screenH);
-            if (bounds == null) return;
-            int cardX = bounds[0];
-            int cardY = bounds[1];
-            int cardW = bounds[2];
-            int cardH = bounds[3];
-
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 300);
-
-            // Background Card
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xF00A0F1D);
-            graphics.renderOutline(cardX, cardY, cardW, cardH, 0xFF38BDF8);
-
-            // Header Banner
-            graphics.fill(cardX, cardY, cardX + cardW, cardY + 18, 0xFF1E293B);
-            dev.emi.emi.api.recipe.EmiRecipeCategory cat = er.getCategory();
-            String catName = (cat != null && cat.getName() != null) ? cat.getName().getString() : "";
-            String rName = getRecipeDisplayName(er);
-            String title = (catName.isEmpty() ? "" : "§7[" + catName + "§7] ") + "§f" + rName;
-            graphics.drawString(font, font.plainSubstrByWidth(title, cardW - 12), cardX + 6, cardY + 5, 0xFFFFFFFF, false);
-
-            // Render EMI Recipe Widgets
-            int originX = cardX + 8;
-            int originY = cardY + 22;
-            var holder = getOrCreateHolder(er);
-            holder.render(graphics, originX, originY, mouseX, mouseY, partialTick);
-
-            graphics.pose().popPose();
-            holder.renderTooltips(graphics, font, originX, originY, mouseX, mouseY, screenW, screenH);
-        }
-
-        private static String getRecipeDisplayName(dev.emi.emi.api.recipe.EmiRecipe recipe) {
-            if (!recipe.getOutputs().isEmpty()) {
-                var stacks = recipe.getOutputs().get(0).getEmiStacks();
-                if (!stacks.isEmpty()) return stacks.get(0).getName().getString();
+        /** Title for a favourite: category and the first output's name, else the recipe id's last part. */
+        private static String title(Object emiRecipeObj) {
+            dev.emi.emi.api.recipe.EmiRecipe recipe = (dev.emi.emi.api.recipe.EmiRecipe) emiRecipeObj;
+            dev.emi.emi.api.recipe.EmiRecipeCategory cat = recipe.getCategory();
+            String catName = cat != null && cat.getName() != null ? cat.getName().getString() : "";
+            String name = "Recipe";
+            var stacks = recipe.getOutputs().isEmpty() ? null : recipe.getOutputs().get(0).getEmiStacks();
+            if (stacks != null && !stacks.isEmpty()) {
+                name = stacks.get(0).getName().getString();
+            } else if (recipe.getId() != null) {
+                name = recipe.getId().getPath();
+                if (name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
             }
-            if (recipe.getId() != null) {
-                String path = recipe.getId().getPath();
-                if (path.contains("/")) path = path.substring(path.lastIndexOf('/') + 1);
-                return path;
-            }
-            return "Recipe";
+            return ClientSearchPreview.title(catName, name);
         }
     }
 }
-
-
-

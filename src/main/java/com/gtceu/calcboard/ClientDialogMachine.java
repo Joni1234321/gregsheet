@@ -5,8 +5,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
@@ -14,53 +16,70 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Unified Machine Configuration & Addon Modal Dialog.
- * Coordinates modular sub-views:
- * 1. Base Machine Parallel & Header controls
- * 2. Active Addons tray view (ClientDialogAddons.ActiveAddons)
- * 3. Searchable Addon Catalog & Category chip bar (ClientDialogAddons.CatalogView)
- * 4. Custom Addon multiplier tuner (ClientDialogAddons.CustomAddon)
- * 5. Star Technology Helix/Threading configurator (ClientDialogMachineViews.ThreadingHelix)
+ * Machine settings dialog. Top to bottom: title bar buttons, the machine's own header controls (from {@link CompatGui}),
+ * the installed add-ons tray, the category chips, and a lower body that shows the add-on catalog or a special view
+ * (custom add-on, recipe override, threading helix, Create boiler, MCF modules, bacteria stats).
  */
 public class ClientDialogMachine implements ClientDialog.Modal {
+
+    private static final int DIALOG_WIDTH = 500;
+    private static final int DIALOG_HEIGHT = 295;
 
     private final ClientGuiScreen parent;
     private ApiModelNode node;
     private boolean visible = false;
 
-    // Filter state
     private ApiCatalogAddon.Category selectedCategory = null;
     private boolean isCustomBuilderActive = false;
 
-    // Component Views
     private final ClientDialogAddons.ActiveAddons activeAddonsView;
     private final ClientDialogAddons.CatalogView addonCatalogView;
     private final ClientDialogAddons.CustomAddon customAddonBuilderView;
     private final ClientDialogMachineViews.ThreadingHelix threadingHelixView;
-    private final com.gtceu.calcboard.CompatCreateGui.BoilerView createBoilerConfigView;
+    private final CompatCreateGui.BoilerView createBoilerConfigView;
     private final ClientDialogMachineViews.Mcf mcfConfigView;
-    private final com.gtceu.calcboard.ClientDialogMachineViews.Bacteria bacteriaStatsConfigView;
+    private final ClientDialogMachineViews.Bacteria bacteriaStatsConfigView;
     private final ClientDialogMachineViews.RecipeOverride recipeOverrideView;
 
-    // Top Base Parallel EditBox
-    private EditBox parallelBox;
+    private final EditBox parallelBox;
     private boolean isSyncingParallelBox = false;
 
     private boolean wasReady = false;
     private boolean wasExhaustiveComplete = false;
     private long lastObservedCatalogVersion = -1;
     private List<Component> deferredTooltip = null;
+    private Runnable onCloseCallback = null;
 
-    public static final int DIALOG_WIDTH = 500;
-    public static final int DIALOG_HEIGHT = 295;
+    private enum FontScale {
+        MINI(0.75f, "0.75x", "gui.gtcalcboard.font_scale.mini"),
+        COMPACT(0.85f, "0.85x", "gui.gtcalcboard.font_scale.compact"),
+        NORMAL(1.0f, "1.0x", "gui.gtcalcboard.font_scale.normal"),
+        LARGE(1.15f, "1.15x", "gui.gtcalcboard.font_scale.large"),
+        HUGE(1.30f, "1.30x", "gui.gtcalcboard.font_scale.huge");
 
-    public static int getEffectiveDialogWidth(int screenWidth) {
-        return Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24));
+        private final float scale;
+        private final String label;
+        private final String translationKey;
+
+        FontScale(float scale, String label, String translationKey) {
+            this.scale = scale;
+            this.label = label;
+            this.translationKey = translationKey;
+        }
+
+        FontScale step(int by) {
+            FontScale[] vals = values();
+            return vals[(ordinal() + by + vals.length) % vals.length];
+        }
     }
 
-    public static int getEffectiveDialogHeight(int screenHeight) {
-        return Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24));
-    }
+    private static FontScale currentFontScale = FontScale.NORMAL;
+
+    /** Which view fills the lower body of the dialog. */
+    private enum Body { CUSTOM, OVERRIDE, THREADING, BOILER, MCF, BACTERIA, CATALOG }
+
+    /** Mouse position in the scaled dialog space, and the dialog rectangle. */
+    private record Frame(int mX, int mY, int x, int y, int w, int h) {}
 
     public ClientDialogMachine(ClientGuiScreen parent) {
         this.parent = parent;
@@ -68,10 +87,25 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         this.addonCatalogView = new ClientDialogAddons.CatalogView(this);
         this.customAddonBuilderView = new ClientDialogAddons.CustomAddon(this);
         this.threadingHelixView = new ClientDialogMachineViews.ThreadingHelix(this);
-        this.createBoilerConfigView = new com.gtceu.calcboard.CompatCreateGui.BoilerView(this);
+        this.createBoilerConfigView = new CompatCreateGui.BoilerView(this);
         this.mcfConfigView = new ClientDialogMachineViews.Mcf(this);
-        this.bacteriaStatsConfigView = new com.gtceu.calcboard.ClientDialogMachineViews.Bacteria(this);
+        this.bacteriaStatsConfigView = new ClientDialogMachineViews.Bacteria(this);
         this.recipeOverrideView = new ClientDialogMachineViews.RecipeOverride(this);
+
+        this.parallelBox = new EditBox(Minecraft.getInstance().font, 0, 0, 48, 16, Component.translatable("gui.gtcalcboard.config.parallel"));
+        this.parallelBox.setMaxLength(6);
+        this.parallelBox.setResponder(text -> {
+            if (isSyncingParallelBox || node == null || node.isMultiblock() || CompatGregtechCombustion.isCombustionEngine(node)) return;
+            try {
+                int p = Integer.parseInt(text.trim());
+                if (p >= 1 && p <= 100000) {
+                    node.setParallel(p);
+                    node.setCustomParallel(p);
+                    syncCompoundIfApplicable();
+                    parent.markSummaryDirty();
+                }
+            } catch (NumberFormatException ignored) {}
+        });
     }
 
     public ClientGuiScreen getParent() {
@@ -94,42 +128,24 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     }
 
     public void invalidateFilteredCatalog() {
-        this.addonCatalogView.invalidateCache();
+        addonCatalogView.invalidateCache();
     }
 
     public void setDeferredTooltip(List<Component> tooltip) {
         this.deferredTooltip = tooltip;
     }
 
-    private Runnable onCloseCallback = null;
-
-    public void open(ApiModelNode node) {
-        open(node, null, null);
-    }
-
-    public void open(ApiModelNode node, ApiCatalogAddon.Category initialCategory) {
-        open(node, initialCategory, null);
-    }
-
     public void open(ApiModelNode node, ApiCatalogAddon.Category initialCategory, Runnable onCloseCallback) {
         this.node = node;
         this.onCloseCallback = onCloseCallback;
         this.visible = true;
-        if (initialCategory != null) {
-            this.selectedCategory = initialCategory;
-        } else {
-            this.selectedCategory = getDefaultCategoryForNode(node);
-        }
-        this.isCustomBuilderActive = (this.selectedCategory == ApiCatalogAddon.Category.CUSTOM);
+        this.selectedCategory = initialCategory != null ? initialCategory : getDefaultCategoryForNode(node);
+        this.isCustomBuilderActive = (selectedCategory == ApiCatalogAddon.Category.CUSTOM);
 
-        this.lastObservedCatalogVersion = ApiCatalogAddon.Catalog.getInstance().getVersion();
-        this.wasReady = ApiCatalogAddon.Catalog.getInstance().isReady() && ApiCatalogCapabilities.getInstance().isBaked();
-        this.wasExhaustiveComplete = ApiCatalogAddon.Catalog.getInstance().isExhaustiveScanComplete();
-
-        if (this.parallelBox == null) {
-            initParallelBox();
-        }
-
+        ApiCatalogAddon.Catalog catalog = ApiCatalogAddon.Catalog.getInstance();
+        this.lastObservedCatalogVersion = catalog.getVersion();
+        this.wasReady = catalog.isReady() && ApiCatalogCapabilities.getInstance().isBaked();
+        this.wasExhaustiveComplete = catalog.isExhaustiveScanComplete();
         rebind(node);
     }
 
@@ -137,414 +153,287 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         this.node = node;
         if (node == null) return;
 
-        if (this.addonCatalogView != null) {
-            this.addonCatalogView.invalidateCache();
+        addonCatalogView.invalidateCache();
+        // Keep the selected category only if this machine offers it
+        List<ApiCatalogAddon.Category> validCats = addonCatalogView.getAllCategoriesForFilter(node);
+        if (selectedCategory != null && !validCats.contains(selectedCategory)) {
+            selectedCategory = getDefaultCategoryForNode(node);
+            if (selectedCategory != null && !validCats.contains(selectedCategory)) selectedCategory = null;
+            isCustomBuilderActive = (selectedCategory == ApiCatalogAddon.Category.CUSTOM);
         }
-        validateAndAdjustSelectedCategory();
         syncParallelBox();
 
-        this.activeAddonsView.resetScroll();
-        this.addonCatalogView.init();
-        this.addonCatalogView.ensureCategoryVisible(node, this.selectedCategory, DIALOG_WIDTH);
-        this.customAddonBuilderView.init();
-        this.recipeOverrideView.init(node);
+        activeAddonsView.resetScroll();
+        addonCatalogView.init();
+        addonCatalogView.ensureCategoryVisible(node, selectedCategory, DIALOG_WIDTH);
+        customAddonBuilderView.init();
+        recipeOverrideView.init(node);
         invalidateFilteredCatalog();
-
-        syncThreadingAddons(node);
+        CompatStart.syncThreadingAddons(node);
     }
 
-    public static ApiCatalogAddon.Category getDefaultCategoryForNode(ApiModelNode node) {
-        if (node == null) return null;
-        if (Boolean.TRUE.equals(node.getProperties().get(com.gtceu.calcboard.ApiModelProps.IS_GENERIC_UNSUPPORTED))) {
-            return ApiCatalogAddon.Category.MANUAL_OVERRIDE;
-        }
-        if (com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) {
-            return ApiCatalogAddon.Category.HEATER;
-        }
-        if (ApiCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) {
-            return ApiCatalogAddon.Category.ROTOR;
-        }
-        if (com.gtceu.calcboard.CompatGregtechCombustion.isModularCombustionFrame(node)) {
-            return ApiCatalogAddon.Category.MCF_MODULE;
-        }
-        if (com.gtceu.calcboard.CompatStart.Ports.isBacterialHarvester(node)) {
-            return ApiCatalogAddon.Category.BACTERIA_STATS;
-        }
-        if (ApiCatalogAddon.isCombustionMachine(node) && node.isMultiblock()) {
-            return ApiCatalogAddon.Category.MULTIBLOCK_TRAIT;
-        }
+    private static ApiCatalogAddon.Category getDefaultCategoryForNode(ApiModelNode node) {
+        if (Boolean.TRUE.equals(node.getProperties().get(ApiModelProps.IS_GENERIC_UNSUPPORTED))) return ApiCatalogAddon.Category.MANUAL_OVERRIDE;
+        if (CompatCreate.Properties.isCreateBoiler(node)) return ApiCatalogAddon.Category.HEATER;
+        if (ApiCatalogAddon.isTurbineMachine(node) && node.isMultiblock()) return ApiCatalogAddon.Category.ROTOR;
+        if (CompatGregtechCombustion.isModularCombustionFrame(node)) return ApiCatalogAddon.Category.MCF_MODULE;
+        if (CompatStart.Ports.isBacterialHarvester(node)) return ApiCatalogAddon.Category.BACTERIA_STATS;
+        if (ApiCatalogAddon.isCombustionMachine(node) && node.isMultiblock()) return ApiCatalogAddon.Category.MULTIBLOCK_TRAIT;
         return null;
     }
 
-    private void validateAndAdjustSelectedCategory() {
-        if (node == null) return;
-        List<ApiCatalogAddon.Category> validCats = this.addonCatalogView != null
-                ? this.addonCatalogView.getAllCategoriesForFilter(node)
-                : List.of();
-        if (selectedCategory != null && !validCats.contains(selectedCategory)) {
-            this.selectedCategory = getDefaultCategoryForNode(node);
-            if (this.selectedCategory != null && !validCats.contains(this.selectedCategory)) {
-                this.selectedCategory = null;
-            }
-            this.isCustomBuilderActive = (this.selectedCategory == ApiCatalogAddon.Category.CUSTOM);
-        }
-    }
-
     private void syncParallelBox() {
-        if (parallelBox == null || node == null) return;
-        boolean isCombustion = com.gtceu.calcboard.CompatGregtechCombustion.isCombustionEngine(node);
+        boolean isCombustion = CompatGregtechCombustion.isCombustionEngine(node);
         if (isCombustion) {
             node.setParallel(1);
             node.setCustomParallel(0);
         }
-        int effectiveParallel = isCombustion ? 1 : Math.max(1, node.getParallel());
         isSyncingParallelBox = true;
         try {
-            parallelBox.setValue(String.valueOf(effectiveParallel));
+            parallelBox.setValue(String.valueOf(isCombustion ? 1 : Math.max(1, node.getParallel())));
         } finally {
             isSyncingParallelBox = false;
         }
         parallelBox.setEditable(!isCombustion && !node.isMultiblock());
     }
 
-    private void initParallelBox() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.font == null) return;
-        this.parallelBox = new EditBox(mc.font, 0, 0, 48, 16, Component.translatable("gui.gtcalcboard.config.parallel"));
-        this.parallelBox.setMaxLength(6);
-        this.parallelBox.setResponder(text -> {
-            if (this.isSyncingParallelBox || this.node == null) return;
-            if (this.node.isMultiblock()) return;
-            boolean combustionNow = com.gtceu.calcboard.CompatGregtechCombustion.isCombustionEngine(this.node);
-            if (combustionNow) return;
-            try {
-                int p = Integer.parseInt(text.trim());
-                if (p >= 1 && p <= 100000) {
-                    this.node.setParallel(p);
-                    this.node.setCustomParallel(p);
-                    syncCompoundIfApplicable();
-                    if (parent != null) parent.markSummaryDirty();
-                }
-            } catch (NumberFormatException ignored) {}
-        });
-    }
-
-    public static void syncThreadingAddons(ApiModelNode node) {
-        com.gtceu.calcboard.CompatStart.syncThreadingAddons(node);
-    }
-
     public void close() {
         syncCompoundIfApplicable();
         this.visible = false;
         if (onCloseCallback != null) {
-            try {
-                onCloseCallback.run();
-            } catch (Throwable ignored) {}
+            onCloseCallback.run();
             this.onCloseCallback = null;
         }
-        if (parent != null) {
-            parent.markSummaryDirty();
-            parent.rebuildBoardWidgets();
-        }
+        parent.markSummaryDirty();
+        parent.rebuildBoardWidgets();
     }
 
     public boolean isVisible() {
         return visible;
     }
 
-    public enum FontScale {
-        MINI(0.75f, "0.75x", "gui.gtcalcboard.font_scale.mini"),
-        COMPACT(0.85f, "0.85x", "gui.gtcalcboard.font_scale.compact"),
-        NORMAL(1.0f, "1.0x", "gui.gtcalcboard.font_scale.normal"),
-        LARGE(1.15f, "1.15x", "gui.gtcalcboard.font_scale.large"),
-        HUGE(1.30f, "1.30x", "gui.gtcalcboard.font_scale.huge");
-
-        private final float scale;
-        private final String label;
-        private final String translationKey;
-
-        FontScale(float scale, String label, String translationKey) {
-            this.scale = scale;
-            this.label = label;
-            this.translationKey = translationKey;
-        }
-
-        public float getScale() {
-            return scale;
-        }
-
-        public String getLabel() {
-            return label;
-        }
-
-        public String getTranslationKey() {
-            return translationKey;
-        }
-
-        public FontScale next() {
-            FontScale[] vals = values();
-            return vals[(this.ordinal() + 1) % vals.length];
-        }
-
-        public FontScale previous() {
-            FontScale[] vals = values();
-            return vals[(this.ordinal() - 1 + vals.length) % vals.length];
-        }
+    private static Frame frame(double mouseX, double mouseY, int screenWidth, int screenHeight) {
+        float scale = currentFontScale.scale;
+        int cx = screenWidth / 2;
+        int cy = screenHeight / 2;
+        int w = Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24));
+        int h = Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24));
+        return new Frame((int) Math.round((mouseX - cx) / scale + cx), (int) Math.round((mouseY - cy) / scale + cy),
+                (screenWidth - w) / 2, (screenHeight - h) / 2, w, h);
     }
 
-    private static FontScale currentFontScale = FontScale.NORMAL;
-
-    public static FontScale getFontScale() {
-        return currentFontScale;
+    /** x positions of the title bar buttons, right to left: close, font scale, block mode toggle, switch recipe, preset. */
+    private int[] titleButtonsX(Frame f) {
+        int closeX = f.x() + f.w() - 20;
+        int fontX = closeX - 48;
+        int toggleX = fontX - 88;
+        int switchX = (node.hasMultiblockOption() ? toggleX : fontX) - 78;
+        return new int[] {closeX, fontX, toggleX, switchX, switchX - 80};
     }
 
-    public static void setFontScale(FontScale scale) {
-        currentFontScale = (scale != null) ? scale : FontScale.NORMAL;
+    private Body body() {
+        if (isCustomBuilderActive) return Body.CUSTOM;
+        if (selectedCategory == ApiCatalogAddon.Category.MANUAL_OVERRIDE) return Body.OVERRIDE;
+        if (selectedCategory == ApiCatalogAddon.Category.THREADING) return Body.THREADING;
+        if (selectedCategory == ApiCatalogAddon.Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) return Body.BOILER;
+        if (selectedCategory == ApiCatalogAddon.Category.MCF_MODULE && CompatGregtechCombustion.isModularCombustionFrame(node)) return Body.MCF;
+        if (selectedCategory == ApiCatalogAddon.Category.BACTERIA_STATS && CompatStart.Ports.isBacterialHarvester(node)) return Body.BACTERIA;
+        return Body.CATALOG;
     }
 
-    public static void cycleFontScale() {
-        currentFontScale = currentFontScale.next();
-    }
-
-    public static void cycleFontScalePrevious() {
-        currentFontScale = currentFontScale.previous();
+    private static boolean in(int mX, int mY, int x, int y, int w, int h) {
+        return mX >= x && mX <= x + w && mY >= y && mY <= y + h;
     }
 
     @Override
     public void renderModal(ClientDialog.ModalContext context) {
-        render(context.graphics(), context.mouseX(), context.mouseY(), context.partialTicks(), context.screenWidth(), context.screenHeight());
-    }
-
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks, int screenWidth, int screenHeight) {
         if (!visible || node == null) return;
-
+        GuiGraphics g = context.graphics();
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
+        int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
         this.deferredTooltip = null;
+        Font font = Minecraft.getInstance().font;
 
-        Minecraft mc = Minecraft.getInstance();
-        Font font = mc.font;
-
-        long currentVer = ApiCatalogAddon.Catalog.getInstance().getVersion();
+        ApiCatalogAddon.Catalog catalog = ApiCatalogAddon.Catalog.getInstance();
+        long currentVer = catalog.getVersion();
         if (currentVer != lastObservedCatalogVersion) {
             lastObservedCatalogVersion = currentVer;
             invalidateFilteredCatalog();
         }
-
-        boolean isReady = ApiCatalogAddon.Catalog.getInstance().isReady() && ApiCatalogCapabilities.getInstance().isBaked();
-        if (isReady && !wasReady) {
+        if (!wasReady && catalog.isReady() && ApiCatalogCapabilities.getInstance().isBaked()) {
             wasReady = true;
             invalidateFilteredCatalog();
         }
-        boolean isExhaustive = ApiCatalogAddon.Catalog.getInstance().isExhaustiveScanComplete();
-        if (isExhaustive && !wasExhaustiveComplete) {
+        if (!wasExhaustiveComplete && catalog.isExhaustiveScanComplete()) {
             wasExhaustiveComplete = true;
             invalidateFilteredCatalog();
         }
 
-        graphics.fill(0, 0, screenWidth, screenHeight, 0x99000000);
+        g.fill(0, 0, screenWidth, screenHeight, 0x99000000);
 
-        float scale = currentFontScale.getScale();
+        float scale = currentFontScale.scale;
         int cx = screenWidth / 2;
         int cy = screenHeight / 2;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 600);
+        g.pose().translate(cx, cy, 0);
+        g.pose().scale(scale, scale, 1.0f);
+        g.pose().translate(-cx, -cy, 0);
 
-        int virtualMouseX = (int) Math.round((mouseX - cx) / scale + cx);
-        int virtualMouseY = (int) Math.round((mouseY - cy) / scale + cy);
+        Frame f = frame(mouseX, mouseY, screenWidth, screenHeight);
+        int mX = f.mX(), mY = f.mY(), x = f.x(), y = f.y(), dialogW = f.w(), dialogH = f.h();
 
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 600);
-        graphics.pose().translate(cx, cy, 0);
-        graphics.pose().scale(scale, scale, 1.0f);
-        graphics.pose().translate(-cx, -cy, 0);
+        g.fill(x, y, x + dialogW, y + dialogH, 0xFF181A22);
+        g.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
+        g.fill(x + 1, y + 1, x + dialogW - 1, y + 22, 0xFF232734);
 
-        int dialogW = getEffectiveDialogWidth(screenWidth);
-        int dialogH = getEffectiveDialogHeight(screenHeight);
-        int x = (screenWidth - dialogW) / 2;
-        int y = (screenHeight - dialogH) / 2;
+        int[] bx = titleButtonsX(f);
 
-        graphics.fill(x, y, x + dialogW, y + dialogH, 0xFF181A22);
-        graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
+        // Close
+        boolean closeHover = in(mX, mY, bx[0], y + 4, 16, 14);
+        g.fill(bx[0], y + 4, bx[0] + 16, y + 18, closeHover ? 0xFF882222 : 0xFF442222);
+        g.drawCenteredString(font, "✕", bx[0] + 8, y + 6, 0xFFFFFFFF);
 
-        graphics.fill(x + 1, y + 1, x + dialogW - 1, y + 22, 0xFF232734);
-
-        // Close button (Top Right)
-        int closeBtnW = 16;
-        int closeBtnH = 14;
-        int closeBtnX = x + dialogW - 20;
-        int closeBtnY = y + 4;
-        boolean closeHover = virtualMouseX >= closeBtnX && virtualMouseX <= closeBtnX + closeBtnW && virtualMouseY >= closeBtnY && virtualMouseY <= closeBtnY + closeBtnH;
-        graphics.fill(closeBtnX, closeBtnY, closeBtnX + closeBtnW, closeBtnY + closeBtnH, closeHover ? 0xFF882222 : 0xFF442222);
-        graphics.drawCenteredString(font, "✕", closeBtnX + closeBtnW / 2, closeBtnY + 2, 0xFFFFFFFF);
-
-        // Font Scale Toggle Button
-        int fontBtnW = 44;
-        int fontBtnH = 14;
-        int fontBtnX = closeBtnX - fontBtnW - 4;
-        int fontBtnY = y + 4;
-        boolean fontHover = virtualMouseX >= fontBtnX && virtualMouseX <= fontBtnX + fontBtnW && virtualMouseY >= fontBtnY && virtualMouseY <= fontBtnY + fontBtnH;
-        graphics.fill(fontBtnX, fontBtnY, fontBtnX + fontBtnW, fontBtnY + fontBtnH, fontHover ? 0xFF35445C : 0xFF232B3A);
-        graphics.renderOutline(fontBtnX, fontBtnY, fontBtnW, fontBtnH, fontHover ? 0xFF58D3FF : 0xFF3D4C63);
-        graphics.drawCenteredString(font, "Aa " + currentFontScale.getLabel(), fontBtnX + fontBtnW / 2, fontBtnY + 3, fontHover ? 0xFF58D3FF : 0xFFB0C0D8);
+        // Font scale
+        int fontX = bx[1];
+        boolean fontHover = in(mX, mY, fontX, y + 4, 44, 14);
+        g.fill(fontX, y + 4, fontX + 44, y + 18, fontHover ? 0xFF35445C : 0xFF232B3A);
+        g.renderOutline(fontX, y + 4, 44, 14, fontHover ? 0xFF58D3FF : 0xFF3D4C63);
+        g.drawCenteredString(font, "Aa " + currentFontScale.label, fontX + 22, y + 7, fontHover ? 0xFF58D3FF : 0xFFB0C0D8);
         if (fontHover) {
-            String scaleDesc = Component.translatable(currentFontScale.getTranslationKey()).getString();
-            this.deferredTooltip = List.of(
-                    Component.translatable("gui.gtcalcboard.config.font_scale", scaleDesc),
-                    Component.translatable("gui.gtcalcboard.config.font_scale.tooltip")
-            );
+            deferredTooltip = List.of(
+                    Component.translatable("gui.gtcalcboard.config.font_scale", tr(currentFontScale.translationKey)),
+                    Component.translatable("gui.gtcalcboard.config.font_scale.tooltip"));
         }
 
-        // Multiblock / Singleblock Mode Toggle Button
-        int toggleW = 84;
-        int toggleX = fontBtnX - toggleW - 4;
+        // Multiblock / singleblock toggle
         if (node.hasMultiblockOption()) {
-            boolean toggleHover = virtualMouseX >= toggleX && virtualMouseX <= toggleX + toggleW && virtualMouseY >= y + 3 && virtualMouseY <= y + 19;
+            int toggleX = bx[2];
+            boolean toggleHover = in(mX, mY, toggleX, y + 3, 84, 16);
             boolean isMb = node.isMultiblock();
-            graphics.fill(toggleX, y + 3, toggleX + toggleW, y + 19, isMb ? (toggleHover ? 0xFF245038 : 0xFF1B3D2B) : (toggleHover ? 0xFF353C4D : 0xFF252A36));
-            graphics.renderOutline(toggleX, y + 3, toggleW, 16, isMb ? 0xFF45B074 : 0xFF434E62);
-            String toggleText = isMb ? "§a" + Component.translatable("gui.gtcalcboard.config.multiblock_mode").getString()
-                    : "§7" + Component.translatable("gui.gtcalcboard.config.singleblock_mode").getString();
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(toggleText, toggleW - 4), toggleX + toggleW / 2, y + 7, 0xFFFFFFFF);
+            g.fill(toggleX, y + 3, toggleX + 84, y + 19, isMb ? (toggleHover ? 0xFF245038 : 0xFF1B3D2B) : (toggleHover ? 0xFF353C4D : 0xFF252A36));
+            g.renderOutline(toggleX, y + 3, 84, 16, isMb ? 0xFF45B074 : 0xFF434E62);
+            String modeKey = isMb ? "gui.gtcalcboard.config.multiblock_mode" : "gui.gtcalcboard.config.singleblock_mode";
+            g.drawCenteredString(font, font.plainSubstrByWidth((isMb ? "§a" : "§7") + tr(modeKey), 80), toggleX + 42, y + 7, 0xFFFFFFFF);
             if (toggleHover) {
-                this.deferredTooltip = List.of(
-                        Component.literal(isMb ? "§a▦ " : "§7▦ ").append(Component.translatable(isMb ? "gui.gtcalcboard.config.multiblock_mode" : "gui.gtcalcboard.config.singleblock_mode")),
-                        Component.literal("§7[Click]: §f" + Component.translatable(isMb ? "gui.gtcalcboard.tooltip.switch_to_singleblock" : "gui.gtcalcboard.tooltip.switch_to_multiblock").getString()),
-                        Component.literal("§e[Right-Click]: §f" + Component.translatable("gui.gtcalcboard.tooltip.switch_machine_hint").getString())
-                );
+                deferredTooltip = List.of(
+                        Component.literal(isMb ? "§a▦ " : "§7▦ ").append(Component.translatable(modeKey)),
+                        Component.literal("§7[Click]: §f" + tr(isMb ? "gui.gtcalcboard.tooltip.switch_to_singleblock" : "gui.gtcalcboard.tooltip.switch_to_multiblock")),
+                        Component.literal("§e[Right-Click]: §f" + tr("gui.gtcalcboard.tooltip.switch_machine_hint")));
             }
         }
 
-        // Switch Recipe Button
-        int switchBtnW = 74;
-        int switchBtnH = 16;
-        int switchBtnX = node.hasMultiblockOption() ? (toggleX - switchBtnW - 4) : (fontBtnX - switchBtnW - 4);
-        boolean switchHover = virtualMouseX >= switchBtnX && virtualMouseX <= switchBtnX + switchBtnW && virtualMouseY >= y + 3 && virtualMouseY <= y + 3 + switchBtnH;
-        graphics.fill(switchBtnX, y + 3, switchBtnX + switchBtnW, y + 3 + switchBtnH, switchHover ? 0xFF234B6E : 0xFF19344D);
-        graphics.renderOutline(switchBtnX, y + 3, switchBtnW, switchBtnH, switchHover ? 0xFF5B9BD5 : 0xFF35587A);
-        String switchText = "§b⟲ " + Component.translatable("gui.gtcalcboard.switch_recipe.short_btn").getString();
-        graphics.drawCenteredString(font, font.plainSubstrByWidth(switchText, switchBtnW - 4), switchBtnX + switchBtnW / 2, y + 7, 0xFFFFFFFF);
+        // Switch recipe
+        int switchX = bx[3];
+        boolean switchHover = in(mX, mY, switchX, y + 3, 74, 16);
+        g.fill(switchX, y + 3, switchX + 74, y + 19, switchHover ? 0xFF234B6E : 0xFF19344D);
+        g.renderOutline(switchX, y + 3, 74, 16, switchHover ? 0xFF5B9BD5 : 0xFF35587A);
+        g.drawCenteredString(font, font.plainSubstrByWidth("§b⟲ " + tr("gui.gtcalcboard.switch_recipe.short_btn"), 70), switchX + 37, y + 7, 0xFFFFFFFF);
 
-        // Category Machine Default Preset Button
-        ResourceLocation catId = node.getRecipeCategoryId() != null ? node.getRecipeCategoryId() : node.getMachineIcon();
-        boolean hasPreset = (catId != null && ApiModelPresets.getInstance().hasPreset(catId));
-        int presetBtnW = 76;
-        int presetBtnH = 16;
-        int presetBtnX = switchBtnX - presetBtnW - 4;
-        boolean presetHover = virtualMouseX >= presetBtnX && virtualMouseX <= presetBtnX + presetBtnW && virtualMouseY >= y + 3 && virtualMouseY <= y + 3 + presetBtnH;
-
+        // Category default preset
+        ResourceLocation catId = presetCategoryId();
+        boolean hasPreset = catId != null && ApiModelPresets.getInstance().hasPreset(catId);
+        int presetX = bx[4];
+        boolean presetHover = in(mX, mY, presetX, y + 3, 76, 16);
+        Component catLine = Component.translatable("gui.gtcalcboard.config.preset.category", "§b" + (catId != null ? catId.toString() : "Unknown"));
+        Component rule = Component.literal("§8§m------------------------");
         if (hasPreset) {
-            graphics.fill(presetBtnX, y + 3, presetBtnX + presetBtnW, y + 3 + presetBtnH, presetHover ? 0xFF554415 : 0xFF382C0E);
-            graphics.renderOutline(presetBtnX, y + 3, presetBtnW, presetBtnH, presetHover ? 0xFFFFD700 : 0xFFB8860B);
-            String presetText = "§e★ " + Component.translatable("gui.gtcalcboard.config.preset.active").getString();
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(presetText, presetBtnW - 4), presetBtnX + presetBtnW / 2, y + 7, 0xFFFFFFFF);
+            g.fill(presetX, y + 3, presetX + 76, y + 19, presetHover ? 0xFF554415 : 0xFF382C0E);
+            g.renderOutline(presetX, y + 3, 76, 16, presetHover ? 0xFFFFD700 : 0xFFB8860B);
+            g.drawCenteredString(font, font.plainSubstrByWidth("§e★ " + tr("gui.gtcalcboard.config.preset.active"), 72), presetX + 38, y + 7, 0xFFFFFFFF);
             if (presetHover) {
-                this.deferredTooltip = List.of(
+                deferredTooltip = List.of(
                         Component.literal("§6★ ").append(Component.translatable("gui.gtcalcboard.config.preset.tooltip_active_title")),
-                        Component.translatable("gui.gtcalcboard.config.preset.category", "§b" + (catId != null ? catId.toString() : "Unknown")),
-                        Component.literal("§8§m------------------------"),
+                        catLine, rule,
                         Component.translatable("gui.gtcalcboard.config.preset.tooltip_update"),
                         Component.translatable("gui.gtcalcboard.config.preset.tooltip_reapply"),
-                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_clear")
-                );
+                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_clear"));
             }
         } else {
-            graphics.fill(presetBtnX, y + 3, presetBtnX + presetBtnW, y + 3 + presetBtnH, presetHover ? 0xFF2F3746 : 0xFF202632);
-            graphics.renderOutline(presetBtnX, y + 3, presetBtnW, presetBtnH, presetHover ? 0xFF6B7F9E : 0xFF3D4A5E);
-            String presetText = "§7★ " + Component.translatable("gui.gtcalcboard.config.preset.set").getString();
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(presetText, presetBtnW - 4), presetBtnX + presetBtnW / 2, y + 7, 0xFFB0C0D8);
+            g.fill(presetX, y + 3, presetX + 76, y + 19, presetHover ? 0xFF2F3746 : 0xFF202632);
+            g.renderOutline(presetX, y + 3, 76, 16, presetHover ? 0xFF6B7F9E : 0xFF3D4A5E);
+            g.drawCenteredString(font, font.plainSubstrByWidth("§7★ " + tr("gui.gtcalcboard.config.preset.set"), 72), presetX + 38, y + 7, 0xFFB0C0D8);
             if (presetHover) {
-                this.deferredTooltip = List.of(
+                deferredTooltip = List.of(
                         Component.literal("§f★ ").append(Component.translatable("gui.gtcalcboard.config.preset.tooltip_set_title")),
-                        Component.translatable("gui.gtcalcboard.config.preset.category", "§b" + (catId != null ? catId.toString() : "Unknown")),
-                        Component.literal("§8§m------------------------"),
+                        catLine, rule,
                         Component.translatable("gui.gtcalcboard.config.preset.tooltip_set_desc"),
-                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_click_save")
-                );
+                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_click_save"));
             }
         }
 
+        // Title (machine name), with warnings in its tooltip
         String title = "⚙ " + node.getName();
-        int maxTitleW = presetBtnX - (x + 8) - 6;
-        boolean titleHover = virtualMouseX >= x + 8 && virtualMouseX <= presetBtnX - 6 && virtualMouseY >= y + 4 && virtualMouseY <= y + 20;
+        int maxTitleW = presetX - (x + 8) - 6;
         if (font.width(title) > maxTitleW) {
             title = font.plainSubstrByWidth(title, Math.max(16, maxTitleW - font.width("..."))) + "...";
         }
-        graphics.drawString(font, title, x + 8, y + 7, 0xFFE0E6F0, false);
-        if (titleHover) {
+        g.drawString(font, title, x + 8, y + 7, 0xFFE0E6F0, false);
+        if (mX >= x + 8 && mX <= presetX - 6 && mY >= y + 4 && mY <= y + 20) {
             List<Component> tt = new ArrayList<>();
             tt.add(Component.literal("⚙ ").append(Component.translatable("gui.gtcalcboard.config_dialog_title", node.getName())));
-            com.gtceu.calcboard.ApiModelGraph graph = parent != null ? parent.getGraph() : null;
+            ApiModelGraph graph = parent.getGraph();
             if (!node.isOperational(graph)) {
-                tt.add(Component.literal("§c⚠ " + Component.translatable("gui.gtcalcboard.node_warning.inactive").getString()));
-                List<Component> warnings = node.getOperationalWarnings(graph);
-                for (Component w : warnings) {
-                    tt.add(Component.literal("§c❌ ").append(w));
-                }
+                tt.add(Component.literal("§c⚠ " + tr("gui.gtcalcboard.node_warning.inactive")));
+                for (Component w : node.getOperationalWarnings(graph)) tt.add(Component.literal("§c❌ ").append(w));
             }
-            this.deferredTooltip = tt;
+            deferredTooltip = tt;
         }
 
-        // SECTION 1: Base Parallel Header Area
-        graphics.fill(x + 6, y + 26, x + dialogW - 6, y + 66, 0xFF1E222D);
-        graphics.renderOutline(x + 6, y + 26, dialogW - 12, 40, 0xFF353C4D);
-        var guiHandler = CompatGui.getHandlerForNode(node);
-        guiHandler.renderDialogHeader(this, graphics, font, node, x, y, dialogW, virtualMouseX, virtualMouseY, partialTicks, parallelBox, parent);
+        // Section 1: the machine's own header controls
+        g.fill(x + 6, y + 26, x + dialogW - 6, y + 66, 0xFF1E222D);
+        g.renderOutline(x + 6, y + 26, dialogW - 12, 40, 0xFF353C4D);
+        CompatGui.getHandlerForNode(node).renderDialogHeader(this, g, font, node, x, y, dialogW, mX, mY, context.partialTicks(), parallelBox, parent);
 
-        // SECTION 2: Active Addons Tray View
-        activeAddonsView.render(graphics, font, node, x, y, dialogW, virtualMouseX, virtualMouseY, parent);
+        // Section 2: installed add-ons
+        activeAddonsView.render(g, font, node, x, y, dialogW, mX, mY);
 
-        // SECTION 3: Category Filter Chips Bar
-        graphics.fill(x + 6, y + 128, x + dialogW - 6, y + 148, 0xFF1E222D);
-        graphics.renderOutline(x + 6, y + 128, dialogW - 12, 20, 0xFF353C4D);
-        addonCatalogView.renderCategoryFilterChips(graphics, font, node, x + 10, y + 130, dialogW, virtualMouseX, virtualMouseY);
+        // Section 3: category chips
+        g.fill(x + 6, y + 128, x + dialogW - 6, y + 148, 0xFF1E222D);
+        g.renderOutline(x + 6, y + 128, dialogW - 12, 20, 0xFF353C4D);
+        addonCatalogView.renderCategoryFilterChips(g, font, node, x + 10, y + 130, dialogW, mX, mY);
 
-        // SECTION 4: Lower Body (Catalog Grid / Custom Builder / Threading Helix)
-        int catalogStartX = x + 6;
-        int catalogStartY = y + 152;
-        int catalogW = dialogW - 12;
-        int catalogH = dialogH - 158;
-
-        graphics.fill(catalogStartX, catalogStartY, catalogStartX + catalogW, catalogStartY + catalogH, 0xFF161820);
-        graphics.renderOutline(catalogStartX, catalogStartY, catalogW, catalogH, 0xFF353C4D);
-
-        if (isCustomBuilderActive) {
-            customAddonBuilderView.render(graphics, font, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, virtualMouseX, virtualMouseY);
-        } else if (selectedCategory == ApiCatalogAddon.Category.MANUAL_OVERRIDE) {
-            recipeOverrideView.render(graphics, font, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, virtualMouseX, virtualMouseY);
-        } else if (selectedCategory == ApiCatalogAddon.Category.THREADING) {
-            threadingHelixView.render(graphics, font, node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, virtualMouseX, virtualMouseY);
-        } else if (selectedCategory == ApiCatalogAddon.Category.HEATER && com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) {
-            createBoilerConfigView.render(graphics, font, node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, virtualMouseX, virtualMouseY);
-        } else if (selectedCategory == ApiCatalogAddon.Category.MCF_MODULE && com.gtceu.calcboard.CompatGregtechCombustion.isModularCombustionFrame(node)) {
-            mcfConfigView.render(graphics, font, node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, virtualMouseX, virtualMouseY);
-        } else if (selectedCategory == ApiCatalogAddon.Category.BACTERIA_STATS && com.gtceu.calcboard.CompatStart.Ports.isBacterialHarvester(node)) {
-            bacteriaStatsConfigView.render(graphics, font, node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, virtualMouseX, virtualMouseY);
-        } else {
-            addonCatalogView.renderCatalogGrid(graphics, font, node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, virtualMouseX, virtualMouseY);
+        // Section 4: lower body
+        g.fill(x + 6, y + 152, x + dialogW - 6, y + dialogH - 6, 0xFF161820);
+        g.renderOutline(x + 6, y + 152, dialogW - 12, dialogH - 158, 0xFF353C4D);
+        int bodyX = x + 10, bodyY = y + 156, bodyW = dialogW - 20, bodyH = dialogH - 166;
+        switch (body()) {
+            case CUSTOM -> customAddonBuilderView.render(g, font, bodyX, bodyY, bodyW, mX, mY);
+            case OVERRIDE -> recipeOverrideView.render(g, font, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case THREADING -> threadingHelixView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case BOILER -> createBoilerConfigView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case MCF -> mcfConfigView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case BACTERIA -> bacteriaStatsConfigView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case CATALOG -> addonCatalogView.renderCatalogGrid(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
         }
 
-        graphics.pose().popPose();
+        g.pose().popPose();
 
         if (deferredTooltip != null && !deferredTooltip.isEmpty()) {
-            graphics.flush();
+            g.flush();
             com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
             com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 1000);
-            ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, deferredTooltip, mouseX, mouseY, screenWidth, screenHeight);
-            graphics.pose().popPose();
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 1000);
+            ClientRenderTooltips.Board.renderComponentTooltip(g, font, deferredTooltip, mouseX, mouseY, screenWidth, screenHeight);
+            g.pose().popPose();
         }
     }
 
+    private ResourceLocation presetCategoryId() {
+        return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId() : node.getMachineIcon();
+    }
+
     public void enableScaledScissor(GuiGraphics graphics, int x1, int y1, int x2, int y2) {
-        float scale = currentFontScale.getScale();
+        float scale = currentFontScale.scale;
         int screenW = parent.width;
         int screenH = parent.height;
         int cx = screenW / 2;
         int cy = screenH / 2;
-
         int sx1 = (int) Math.floor((x1 - cx) * scale + cx);
         int sy1 = (int) Math.floor((y1 - cy) * scale + cy);
         int sx2 = (int) Math.ceil((x2 - cx) * scale + cx);
         int sy2 = (int) Math.ceil((y2 - cy) * scale + cy);
-
         ClientGui.Scissor.enableScissor(graphics, Math.max(0, sx1), Math.max(0, sy1), Math.min(screenW, sx2), Math.min(screenH, sy2));
     }
 
@@ -554,201 +443,99 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     public static String formatAddonBadge(ApiCatalogAddon addon, ApiModelNode node) {
         if (addon == null) return "";
-        ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
-        String badge = adapter.formatAddonBadge(node, addon);
+        String badge = ApiMods.getAdapterForNode(node).formatAddonBadge(node, addon);
         if (!badge.isEmpty()) return badge;
 
         StringBuilder sb = new StringBuilder();
-        if (addon.getParallelMultiplier() > 1) {
-            sb.append(String.format("§a⚡%dx ", addon.getParallelMultiplier()));
-        }
-        if (addon.getDurationMultiplier() != 1.0) {
-            sb.append("§b⏱").append(ApiUtil.Numbers.formatMultiplier(addon.getDurationMultiplier())).append("x ");
-        }
-        if (addon.getEutMultiplier() != 1.0) {
-            sb.append("§e⚡").append(ApiUtil.Numbers.formatMultiplier(addon.getEutMultiplier())).append("x ");
-        }
+        if (addon.getParallelMultiplier() > 1) sb.append("§a⚡").append(addon.getParallelMultiplier()).append("x ");
+        if (addon.getDurationMultiplier() != 1.0) sb.append("§b⏱").append(ApiUtil.Numbers.formatMultiplier(addon.getDurationMultiplier())).append("x ");
+        if (addon.getEutMultiplier() != 1.0) sb.append("§e⚡").append(ApiUtil.Numbers.formatMultiplier(addon.getEutMultiplier())).append("x ");
         String res = sb.toString().trim();
-        return !res.isEmpty() ? res : "§7" + Component.translatable("gui.gtcalcboard.addon.subtitle.default").getString();
+        return !res.isEmpty() ? res : "§7" + tr("gui.gtcalcboard.addon.subtitle.default");
     }
 
     public static String getAddonSubtitle(ApiCatalogAddon addon, ApiModelNode node) {
         if (addon == null) return "";
-        ApiMods.Adapter adapter = ApiMods.getAdapterForNode(node);
-        String sub = adapter.formatAddonSubtitle(node, addon);
+        String sub = ApiMods.getAdapterForNode(node).formatAddonSubtitle(node, addon);
         if (!sub.isEmpty()) return "§7" + sub;
         String desc = addon.getDescription();
-        if (desc != null && !desc.isEmpty()) {
-            return "§7" + desc;
-        }
-        return "§7" + addon.getName();
-    }
-
-    public static int getMaxHatchSlotsAllowed(ApiModelNode node, ApiCatalogAddon addon) {
-        return ClientDialogAddons.CatalogView.getMaxHatchSlotsAllowed(node, addon);
-    }
-
-    public static int getTotalInstalledHatchesOfSameType(ApiModelNode node, ApiCatalogAddon addon) {
-        return ClientDialogAddons.CatalogView.getTotalInstalledHatchesOfSameType(node, addon);
+        return "§7" + (desc != null && !desc.isEmpty() ? desc : addon.getName());
     }
 
     public static void appendAdvancedTooltipDebugInfo(List<Component> tooltip, ApiCatalogAddon addon) {
-        if (addon == null || tooltip == null) return;
-        if (ApiStorage.getInstance().isShowDebugInfo()) {
-            tooltip.add(Component.literal("§8§m------------------------"));
-            tooltip.add(Component.literal("§7[Debug] §8ID: §7" + addon.getId()));
-            if (addon.getItemIcon() != null) {
-                tooltip.add(Component.literal("§7[Debug] §8Icon: §e" + addon.getItemIcon()));
-            }
-            if (addon.getCategory() != null) {
-                tooltip.add(Component.literal("§7[Debug] §8Category: §d" + addon.getCategory().name()));
-            }
-            if (addon.getDiscoverySource() != null && !addon.getDiscoverySource().isEmpty()) {
-                tooltip.add(Component.literal("§7[Debug] §8Provenance / Origin:"));
-                tooltip.add(Component.literal(" §b↳ " + addon.getDiscoverySource()));
-            }
-            ItemStack sample = addon.getRenderItemStack();
-            if (sample != null && !sample.isEmpty() && sample.hasTag()) {
-                tooltip.add(Component.literal("§7[Debug] §8NBT: §d" + sample.getTag().toString()));
-            }
+        if (!ApiStorage.getInstance().isShowDebugInfo()) return;
+        tooltip.add(Component.literal("§8§m------------------------"));
+        tooltip.add(Component.literal("§7[Debug] §8ID: §7" + addon.getId()));
+        if (addon.getItemIcon() != null) tooltip.add(Component.literal("§7[Debug] §8Icon: §e" + addon.getItemIcon()));
+        if (addon.getCategory() != null) tooltip.add(Component.literal("§7[Debug] §8Category: §d" + addon.getCategory().name()));
+        if (addon.getDiscoverySource() != null && !addon.getDiscoverySource().isEmpty()) {
+            tooltip.add(Component.literal("§7[Debug] §8Provenance / Origin:"));
+            tooltip.add(Component.literal(" §b↳ " + addon.getDiscoverySource()));
+        }
+        ItemStack sample = addon.getRenderItemStack();
+        if (sample != null && !sample.isEmpty() && sample.hasTag()) {
+            tooltip.add(Component.literal("§7[Debug] §8NBT: §d" + sample.getTag().toString()));
         }
     }
 
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return mouseClicked(mouseX, mouseY, button, getScreenWidth(), getScreenHeight());
-    }
-
     private void syncCompoundIfApplicable() {
-        if (node != null && node.isCompoundNode() && parent != null && parent.getGraph() != null) {
+        if (node != null && node.isCompoundNode() && parent.getGraph() != null) {
             parent.getGraph().syncCompoundParameters(node);
         }
     }
 
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        boolean handled = mouseClickedInternal(mouseX, mouseY, button, screenWidth, screenHeight);
+        boolean handled = visible && node != null && click(frame(mouseX, mouseY, screenWidth, screenHeight), button);
         syncCompoundIfApplicable();
         return handled;
     }
 
-    private boolean mouseClickedInternal(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        if (!visible || node == null) return false;
+    private boolean click(Frame f, int button) {
+        int mX = f.mX(), mY = f.mY(), x = f.x(), y = f.y(), dialogW = f.w();
+        int[] bx = titleButtonsX(f);
 
-        Minecraft mc = Minecraft.getInstance();
-        float scale = currentFontScale.getScale();
-        int cx = screenWidth / 2;
-        int cy = screenHeight / 2;
-
-        int mX = (int) Math.round((mouseX - cx) / scale + cx);
-        int mY = (int) Math.round((mouseY - cy) / scale + cy);
-
-        int dialogW = getEffectiveDialogWidth(screenWidth);
-        int dialogH = getEffectiveDialogHeight(screenHeight);
-        int x = (screenWidth - dialogW) / 2;
-        int y = (screenHeight - dialogH) / 2;
-
-        int closeBtnW = 16;
-        int closeBtnH = 14;
-        int closeBtnX = x + dialogW - 20;
-        int closeBtnY = y + 4;
-        if (mX >= closeBtnX && mX <= closeBtnX + closeBtnW && mY >= closeBtnY && mY <= closeBtnY + closeBtnH) {
+        if (in(mX, mY, bx[0], y + 4, 16, 14)) {
             close();
             return true;
         }
-
-        int fontBtnW = 44;
-        int fontBtnH = 14;
-        int fontBtnX = closeBtnX - fontBtnW - 4;
-        int fontBtnY = y + 4;
-        if (mX >= fontBtnX && mX <= fontBtnX + fontBtnW && mY >= fontBtnY && mY <= fontBtnY + fontBtnH) {
+        if (in(mX, mY, bx[1], y + 4, 44, 14)) {
+            currentFontScale = currentFontScale.step(button == 1 ? -1 : 1);
+            return true;
+        }
+        if (node.hasMultiblockOption() && in(mX, mY, bx[2], y + 3, 84, 16)) {
             if (button == 1) {
-                cycleFontScalePrevious();
+                // Right click opens the machine picker
+                parent.openMachineSelectorDialog(node);
+                playSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.1F);
             } else {
-                cycleFontScale();
+                toggleMultiblock();
             }
             return true;
         }
-
-        int toggleW = 84;
-        int toggleX = fontBtnX - toggleW - 4;
-        if (node.hasMultiblockOption() && mX >= toggleX && mX <= toggleX + toggleW && mY >= y + 3 && mY <= y + 19) {
-            if (button == 1) {
-                // Right-Click: Open Machine & Controller Selector Dialog
-                if (parent != null) {
-                    parent.openMachineSelectorDialog(node);
-                    mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
-                }
-                return true;
-            }
-            boolean nextMb = !node.isMultiblock();
-            node.setMultiblock(nextMb);
-            if (nextMb) {
-                if (node.getSteamMode().isSteam()) {
-                    node.setSteamMode(com.gtceu.calcboard.ApiModelTypes.SteamMode.NONE);
-                }
-                var adapter = ApiMods.getAdapterForNode(node);
-                var mbWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
-                if (mbWs != null) {
-                    node.setMachineIcon(mbWs);
-                }
-                int defPar = adapter.getDefaultParallel(node);
-                if (defPar > 1 && node.getParallel() <= 1) {
-                    node.setParallel(defPar);
-                }
-            } else {
-                var adapter = ApiMods.getAdapterForNode(node);
-                var sbWs = adapter.getWorkstationForTier(node, node.getTargetTier());
-                if (sbWs == null) sbWs = node.getSingleblockWorkstation();
-                if (sbWs != null) {
-                    node.setMachineIcon(sbWs);
-                }
-            }
-            com.gtceu.calcboard.ApiModelNodeLogic.HardwareSync.purgeIncompatibleAddons(node);
-            com.gtceu.calcboard.ApiModelNodeLogic.HardwareSync.clampParallel(node);
-            rebind(node);
-            if (parent != null) parent.markSummaryDirty();
+        if (in(mX, mY, bx[3], y + 3, 74, 16)) {
+            parent.openRecipeSwitchDialog(node);
+            return true;
+        }
+        if (in(mX, mY, bx[4], y + 3, 76, 16)) {
+            ResourceLocation catId = presetCategoryId();
+            if (catId != null) handlePresetButtonClick(button, catId);
             return true;
         }
 
-        int switchBtnW = 74;
-        int switchBtnH = 16;
-        int switchBtnX = node.hasMultiblockOption() ? (toggleX - switchBtnW - 4) : (fontBtnX - switchBtnW - 4);
-        if (mX >= switchBtnX && mX <= switchBtnX + switchBtnW && mY >= y + 3 && mY <= y + 3 + switchBtnH) {
-            if (parent != null) {
-                parent.openRecipeSwitchDialog(node);
-            }
-            return true;
-        }
-
-        int presetBtnW = 76;
-        int presetBtnH = 16;
-        int presetBtnX = switchBtnX - presetBtnW - 4;
-        if (mX >= presetBtnX && mX <= presetBtnX + presetBtnW && mY >= y + 3 && mY <= y + 3 + presetBtnH) {
-            ResourceLocation catId = node.getRecipeCategoryId() != null ? node.getRecipeCategoryId() : node.getMachineIcon();
-            if (catId != null) {
-                handlePresetButtonClick(button, catId);
-            }
-            return true;
-        }
-
-        // SECTION 1: Header GUI Handler
-        var guiHandler = CompatGui.getHandlerForNode(node);
-        if (guiHandler.handleDialogHeaderClick(this, node, x, y, dialogW, mX, mY, button, parallelBox, parent)) {
+        if (CompatGui.getHandlerForNode(node).handleDialogHeaderClick(this, node, x, y, dialogW, mX, mY, button, parallelBox, parent)) {
             invalidateFilteredCatalog();
             return true;
         }
+        if (activeAddonsView.mouseClicked(mX, mY, node, x, y, dialogW)) return true;
 
-        // SECTION 2: Active Addons Tray
-        if (activeAddonsView.mouseClicked(mX, mY, button, node, x, y, dialogW, parent)) {
-            return true;
-        }
-
-        // SECTION 3: Category Filter Chips Click
+        // Category chips
         if (mY >= y + 128 && mY <= y + 148 && mX >= x + 10 && mX <= x + dialogW - 10) {
-            List<ApiCatalogAddon.Category> allCats = addonCatalogView.getAllCategoriesForFilter(node);
+            Font font = Minecraft.getInstance().font;
             int chipX = x + 10 - (int) addonCatalogView.getCategoryScrollX();
-            for (ApiCatalogAddon.Category cat : allCats) {
-                int bw = mc.font.width(addonCatalogView.getCategoryLabel(cat)) + 12;
-                if (mX >= chipX && mX <= chipX + bw && mY >= y + 130 && mY <= y + 146) {
+            for (ApiCatalogAddon.Category cat : addonCatalogView.getAllCategoriesForFilter(node)) {
+                int bw = font.width(ClientDialogAddons.categoryLabel(cat)) + 12;
+                if (in(mX, mY, chipX, y + 130, bw, 16)) {
                     setSelectedCategory(cat);
                     return true;
                 }
@@ -756,278 +543,166 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             }
         }
 
-        // SECTION 4: Lower Body
-        int catalogStartX = x + 6;
-        int catalogStartY = y + 152;
-        int catalogW = dialogW - 12;
-        int catalogH = dialogH - 158;
-
-        if (isCustomBuilderActive) {
-            return customAddonBuilderView.mouseClicked(mX, mY, button, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, node, parent);
-        } else if (selectedCategory == ApiCatalogAddon.Category.MANUAL_OVERRIDE) {
-            return recipeOverrideView.mouseClicked(mX, mY, button, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, node, parent);
-        } else if (selectedCategory == ApiCatalogAddon.Category.THREADING) {
-            if (threadingHelixView.mouseClicked(catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, mX, mY, node)) {
-                syncThreadingAddons(node);
-                invalidateFilteredCatalog();
-                if (parent != null) parent.markSummaryDirty();
+        int bodyX = x + 10, bodyY = y + 156, bodyW = dialogW - 20, bodyH = f.h() - 166;
+        switch (body()) {
+            case CUSTOM:
+                return customAddonBuilderView.mouseClicked(mX, mY, button, bodyX, bodyY, bodyW, node);
+            case OVERRIDE:
+                return recipeOverrideView.mouseClicked(mX, mY, bodyX, bodyY, bodyW, bodyH);
+            case THREADING:
+                if (threadingHelixView.mouseClicked(bodyX, bodyY, bodyW, bodyH, mX, mY, node)) {
+                    CompatStart.syncThreadingAddons(node);
+                    invalidateFilteredCatalog();
+                    parent.markSummaryDirty();
+                }
                 return true;
-            }
-        } else if (selectedCategory == ApiCatalogAddon.Category.HEATER && com.gtceu.calcboard.CompatCreate.Properties.isCreateBoiler(node)) {
-            return createBoilerConfigView.mouseClicked(node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, mX, mY, button, parent);
-        } else if (selectedCategory == ApiCatalogAddon.Category.MCF_MODULE && com.gtceu.calcboard.CompatGregtechCombustion.isModularCombustionFrame(node)) {
-            if (mcfConfigView.mouseClicked(catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, mX, mY, button, node, parent)) {
-                if (parent != null) parent.markSummaryDirty();
+            case BOILER:
+                return createBoilerConfigView.mouseClicked(node, bodyX, bodyY, bodyW, bodyH, mX, mY, button, parent);
+            case MCF:
+                if (mcfConfigView.mouseClicked(bodyX, bodyY, bodyW, bodyH, mX, mY, button, node)) parent.markSummaryDirty();
                 return true;
-            }
-            return true;
-        } else if (selectedCategory == ApiCatalogAddon.Category.BACTERIA_STATS && com.gtceu.calcboard.CompatStart.Ports.isBacterialHarvester(node)) {
-            if (bacteriaStatsConfigView.mouseClicked(catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, mX, mY, button, node, parent)) {
-                if (parent != null) parent.markSummaryDirty();
+            case BACTERIA:
+                if (bacteriaStatsConfigView.mouseClicked(bodyX, bodyY, mX, mY, button, node)) parent.markSummaryDirty();
                 return true;
-            }
-            return true;
-        } else {
-            return addonCatalogView.mouseClicked(mX, mY, button, node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8, parent);
+            default:
+                return addonCatalogView.mouseClicked(mX, mY, button, node, bodyX, bodyY, bodyW, bodyH);
         }
-
-        return true;
     }
 
+    private void toggleMultiblock() {
+        boolean nextMb = !node.isMultiblock();
+        node.setMultiblock(nextMb);
+        var adapter = ApiMods.getAdapterForNode(node);
+        if (nextMb) {
+            if (node.getSteamMode().isSteam()) node.setSteamMode(ApiModelTypes.SteamMode.NONE);
+            var mbWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
+            if (mbWs != null) node.setMachineIcon(mbWs);
+            int defPar = adapter.getDefaultParallel(node);
+            if (defPar > 1 && node.getParallel() <= 1) node.setParallel(defPar);
+        } else {
+            var sbWs = adapter.getWorkstationForTier(node, node.getTargetTier());
+            if (sbWs == null) sbWs = node.getSingleblockWorkstation();
+            if (sbWs != null) node.setMachineIcon(sbWs);
+        }
+        ApiModelNodeLogic.HardwareSync.purgeIncompatibleAddons(node);
+        ApiModelNodeLogic.HardwareSync.clampParallel(node);
+        rebind(node);
+        parent.markSummaryDirty();
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        return mouseScrolled(mouseX, mouseY, delta, getScreenWidth(), getScreenHeight());
-    }
-
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta, int screenWidth, int screenHeight) {
-        boolean handled = mouseScrolledInternal(mouseX, mouseY, delta, screenWidth, screenHeight);
+        boolean handled = visible && node != null && scroll(frame(mouseX, mouseY, parent.width, parent.height), delta);
         syncCompoundIfApplicable();
         return handled;
     }
 
-    private boolean mouseScrolledInternal(double mouseX, double mouseY, double delta, int screenWidth, int screenHeight) {
-        if (!visible || node == null) return false;
+    private boolean scroll(Frame f, double delta) {
+        int mX = f.mX(), mY = f.mY(), x = f.x(), y = f.y(), dialogW = f.w();
 
-        float scale = currentFontScale.getScale();
-        int cx = screenWidth / 2;
-        int cy = screenHeight / 2;
-
-        int mX = (int) Math.round((mouseX - cx) / scale + cx);
-        int mY = (int) Math.round((mouseY - cy) / scale + cy);
-
-        int dialogW = getEffectiveDialogWidth(screenWidth);
-        int dialogH = getEffectiveDialogHeight(screenHeight);
-        int x = (screenWidth - dialogW) / 2;
-        int y = (screenHeight - dialogH) / 2;
-
-        // SECTION 1: Header GUI Handler Scroll
-        if (mY >= y + 26 && mY <= y + 68 && mX >= x + 6 && mX <= x + dialogW - 6) {
-            var guiHandler = CompatGui.getHandlerForNode(node);
-            if (guiHandler.handleDialogHeaderScroll(this, node, x, y, dialogW, mX, mY, delta)) {
-                return true;
-            }
+        if (mY >= y + 26 && mY <= y + 68 && mX >= x + 6 && mX <= x + dialogW - 6
+                && CompatGui.getHandlerForNode(node).handleDialogHeaderScroll(this, node, x, y, dialogW, mX, mY, delta)) {
+            return true;
         }
-
-        // Category Filter Chip Scroll
         if (mY >= y + 128 && mY <= y + 148 && mX >= x + 10 && mX <= x + dialogW - 10) {
-            double cur = addonCatalogView.getCategoryScrollX();
-            addonCatalogView.setCategoryScrollX(cur - delta * 24.0);
+            addonCatalogView.scrollCategories(delta);
             return true;
         }
-
-        // Active Addons Tray Scroll
         if (mY >= y + 70 && mY <= y + 124) {
-            int cur = activeAddonsView.getScrollOffset();
-            if (delta < 0) {
-                activeAddonsView.setScrollOffset(cur + 1);
-            } else if (delta > 0 && cur > 0) {
-                activeAddonsView.setScrollOffset(cur - 1);
-            }
+            activeAddonsView.scroll(delta);
             return true;
         }
 
-        // Catalog Grid Scroll
-        int catalogStartX = x + 6;
-        int catalogStartY = y + 152;
-        int catalogW = dialogW - 12;
-        int catalogH = dialogH - 158;
-
-        if (selectedCategory == ApiCatalogAddon.Category.MANUAL_OVERRIDE) {
-            return recipeOverrideView.mouseScrolled(mX, mY, delta, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8);
-        }
-
-        if (!isCustomBuilderActive && selectedCategory != ApiCatalogAddon.Category.THREADING) {
-            if (selectedCategory == ApiCatalogAddon.Category.MCF_MODULE && com.gtceu.calcboard.CompatGregtechCombustion.isModularCombustionFrame(node)) {
-                return mcfConfigView.mouseScrolled(mX, mY, delta, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8);
-            }
-            return addonCatalogView.mouseScrolled(mX, mY, delta, node, catalogStartX + 4, catalogStartY + 4, catalogW - 8, catalogH - 8);
-        }
-
-        return false;
+        int bodyX = x + 10, bodyY = y + 156, bodyW = dialogW - 20, bodyH = f.h() - 166;
+        return switch (body()) {
+            case OVERRIDE -> recipeOverrideView.mouseScrolled(mX, mY, delta, bodyX, bodyY, bodyW);
+            case CUSTOM, THREADING -> false;
+            case MCF -> mcfConfigView.mouseScrolled(mX, mY, delta, bodyX, bodyY, bodyW, bodyH);
+            default -> addonCatalogView.mouseScrolled(delta, node, bodyW, bodyH);
+        };
     }
 
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!visible) return false;
-
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             close();
-            return true;
-        }
-
-        if (parallelBox != null && parallelBox.isFocused()) {
+        } else if (parallelBox.isFocused()) {
             parallelBox.keyPressed(keyCode, scanCode, modifiers);
-            return true;
+        } else {
+            switch (body()) {
+                case CUSTOM -> customAddonBuilderView.keyPressed(keyCode, scanCode, modifiers);
+                case OVERRIDE -> recipeOverrideView.keyPressed(keyCode, scanCode, modifiers);
+                case THREADING -> { }
+                default -> addonCatalogView.keyPressed(keyCode, scanCode, modifiers);
+            }
         }
-
-        if (isCustomBuilderActive) {
-            if (customAddonBuilderView.keyPressed(keyCode, scanCode, modifiers)) return true;
-        } else if (selectedCategory == ApiCatalogAddon.Category.MANUAL_OVERRIDE) {
-            if (recipeOverrideView.keyPressed(keyCode, scanCode, modifiers)) return true;
-        } else if (selectedCategory != ApiCatalogAddon.Category.THREADING) {
-            if (addonCatalogView.keyPressed(keyCode, scanCode, modifiers)) return true;
-        }
-
         return true;
     }
 
     public boolean charTyped(char codePoint, int modifiers) {
         if (!visible) return false;
-
-        if (parallelBox != null && parallelBox.isFocused()) {
-            return parallelBox.charTyped(codePoint, modifiers);
-        }
-
-        if (isCustomBuilderActive) {
-            if (customAddonBuilderView.charTyped(codePoint, modifiers)) return true;
-        } else if (selectedCategory == ApiCatalogAddon.Category.MANUAL_OVERRIDE) {
-            if (recipeOverrideView.charTyped(codePoint, modifiers)) return true;
-        } else if (selectedCategory != ApiCatalogAddon.Category.THREADING) {
-            if (addonCatalogView.charTyped(codePoint, modifiers)) return true;
-        }
-
-        return false;
+        if (parallelBox.isFocused()) return parallelBox.charTyped(codePoint, modifiers);
+        return switch (body()) {
+            case CUSTOM -> customAddonBuilderView.charTyped(codePoint, modifiers);
+            case OVERRIDE -> recipeOverrideView.charTyped(codePoint, modifiers);
+            case THREADING -> false;
+            default -> addonCatalogView.charTyped(codePoint, modifiers);
+        };
     }
 
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return mouseDragged(mouseX, mouseY, button, dragX, dragY, getScreenWidth(), getScreenHeight());
-    }
-
+    @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
         if (!visible || node == null) return false;
-
-        float scale = currentFontScale.getScale();
-        int cx = screenWidth / 2;
-        int cy = screenHeight / 2;
-
-        int mX = (int) Math.round((mouseX - cx) / scale + cx);
-        int mY = (int) Math.round((mouseY - cy) / scale + cy);
-
-        int dialogW = getEffectiveDialogWidth(screenWidth);
-        int dialogH = getEffectiveDialogHeight(screenHeight);
-        int x = (screenWidth - dialogW) / 2;
-        int y = (screenHeight - dialogH) / 2;
-
-        var guiHandler = CompatGui.getHandlerForNode(node);
-        if (guiHandler.handleDialogHeaderDrag(this, node, x, y, dialogW, mX, mY, button, dragX / scale, dragY / scale)) {
-            return true;
-        }
-
-        return visible;
+        Frame f = frame(mouseX, mouseY, screenWidth, screenHeight);
+        float scale = currentFontScale.scale;
+        CompatGui.getHandlerForNode(node).handleDialogHeaderDrag(this, node, f.x(), f.y(), f.w(), f.mX(), f.mY(), button, dragX / scale, dragY / scale);
+        return true;
     }
 
+    @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return mouseReleased(mouseX, mouseY, button, getScreenWidth(), getScreenHeight());
-    }
-
-    public boolean mouseReleased(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        boolean handled = mouseReleasedInternal(mouseX, mouseY, button, screenWidth, screenHeight);
+        boolean handled = false;
+        if (visible && node != null) {
+            Frame f = frame(mouseX, mouseY, parent.width, parent.height);
+            if (CompatGui.getHandlerForNode(node).handleDialogHeaderRelease(this, node, f.x(), f.y(), f.w(), f.mX(), f.mY(), button, parallelBox, parent)) {
+                invalidateFilteredCatalog();
+            }
+            handled = true;
+        }
         syncCompoundIfApplicable();
         return handled;
     }
 
-    private boolean mouseReleasedInternal(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        if (!visible || node == null) return false;
-
-        float scale = currentFontScale.getScale();
-        int cx = screenWidth / 2;
-        int cy = screenHeight / 2;
-
-        int mX = (int) Math.round((mouseX - cx) / scale + cx);
-        int mY = (int) Math.round((mouseY - cy) / scale + cy);
-
-        int dialogW = getEffectiveDialogWidth(screenWidth);
-        int dialogH = getEffectiveDialogHeight(screenHeight);
-        int x = (screenWidth - dialogW) / 2;
-        int y = (screenHeight - dialogH) / 2;
-
-        var guiHandler = CompatGui.getHandlerForNode(node);
-        if (guiHandler.handleDialogHeaderRelease(this, node, x, y, dialogW, mX, mY, button, parallelBox, parent)) {
-            invalidateFilteredCatalog();
-            return true;
-        }
-
-        return visible;
-    }
-
-    private int getScreenWidth() {
-        if (parent != null && parent.width > 0) {
-            return parent.width;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        return mc.getWindow() != null ? mc.getWindow().getGuiScaledWidth() : DIALOG_WIDTH;
-    }
-
-    private int getScreenHeight() {
-        if (parent != null && parent.height > 0) {
-            return parent.height;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        return mc.getWindow() != null ? mc.getWindow().getGuiScaledHeight() : DIALOG_HEIGHT;
-    }
-
     private void handlePresetButtonClick(int button, ResourceLocation catId) {
-        boolean hasPreset = ApiModelPresets.getInstance().hasPreset(catId);
+        ApiModelPresets presets = ApiModelPresets.getInstance();
+        boolean hasPreset = presets.hasPreset(catId);
         String catDisplayName = catId.getPath();
         if (button == 1) {
-            clearPreset(catId, catDisplayName, hasPreset);
-            return;
-        }
-        if (Screen.hasAltDown() || Screen.hasShiftDown()) {
-            reapplyOrSavePreset(catId, catDisplayName, hasPreset);
-            return;
-        }
-        savePreset(catDisplayName);
-    }
-
-    private void clearPreset(ResourceLocation catId, String catDisplayName, boolean hasPreset) {
-        if (!hasPreset) {
-            return;
-        }
-        ApiModelPresets.getInstance().removePreset(catId);
-        ApiStorage.getInstance().saveForCurrentContext();
-        ClientGuiWidgets.Notice.show(Component.literal("§e↺ ").append(Component.translatable("message.gtcalcboard.preset_cleared", catDisplayName)));
-        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
-    }
-
-    private void reapplyOrSavePreset(ResourceLocation catId, String catDisplayName, boolean hasPreset) {
-        if (hasPreset) {
-            ApiModelPresets.getInstance().getPreset(catId).applyTo(node);
+            if (!hasPreset) return;
+            presets.removePreset(catId);
+            ApiStorage.getInstance().saveForCurrentContext();
+            ClientGuiWidgets.Notice.show(Component.literal("§e↺ ").append(Component.translatable("message.gtcalcboard.preset_cleared", catDisplayName)));
+            playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.9F);
+        } else if ((Screen.hasAltDown() || Screen.hasShiftDown()) && hasPreset) {
+            presets.getPreset(catId).applyTo(node);
             syncParallelBox();
             invalidateFilteredCatalog();
-            if (parent != null) {
-                parent.markSummaryDirty();
-            }
+            parent.markSummaryDirty();
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.preset_reapplied", catDisplayName)));
-            Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
-            return;
+            playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
+        } else {
+            presets.setPreset(ApiModelPresets.Preset.fromNode(node));
+            ApiStorage.getInstance().saveForCurrentContext();
+            ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.preset_saved", catDisplayName)));
+            playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
         }
-        savePreset(catDisplayName);
     }
 
-    private void savePreset(String catDisplayName) {
-        ApiModelPresets.Preset preset = ApiModelPresets.Preset.fromNode(node);
-        ApiModelPresets.getInstance().setPreset(preset);
-        ApiStorage.getInstance().saveForCurrentContext();
-        ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.preset_saved", catDisplayName)));
-        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+    private static void playSound(SoundEvent sound, float pitch) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+    }
+
+    private static String tr(String key) {
+        return Component.translatable(key).getString();
     }
 }

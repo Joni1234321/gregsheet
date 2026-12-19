@@ -1,8 +1,6 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.ClientSearch.ParsedQuery;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -13,6 +11,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import org.lwjgl.glfw.GLFW;
 
 public class ClientSearchDialog implements ClientDialog.Modal {
     private final ClientGuiScreen parent;
@@ -57,15 +56,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private long lastObservedGlobalVersion = -1;
     private boolean isDraggingScrollBar = false;
     private double dragGrabOffsetY = 0;
-    private final Runnable favoritesListener;
-
-    public static void registerFavoritesListener(Runnable listener) {
-        ClientSearch.Cache.registerFavoritesListener(listener);
-    }
-
-    public static void unregisterFavoritesListener(Runnable listener) {
-        ClientSearch.Cache.unregisterFavoritesListener(listener);
-    }
+    /** Re-runs the search while open; also the favorites listener and the "recipes loaded" callback. */
+    private final Runnable refreshIfVisible;
 
     public static void notifyFavoritesChanged() {
         ClientSearch.Cache.notifyFavoritesChanged();
@@ -74,24 +66,15 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private static final int BASE_DIALOG_WIDTH = 460;
     private static final int BASE_DIALOG_HEIGHT = 300;
     private static final int ROW_HEIGHT = 32;
+    private static final int SIDE_W = 104;
+    private static final int GAP = 6;
+    private static final int TOP_BTN_W = 20;
+    private static final int TOP_BTN_H = 16;
+    private static final int ROW_BTN_W = 44;
 
-    public static int getDialogWidth(int screenWidth) {
-        return Math.min(BASE_DIALOG_WIDTH, screenWidth - 24);
-    }
+    private record PrefixGuideItem(String prefix, String labelKey, String descKey, int color, int hoverBg) {}
 
-    public static int getDialogHeight(int screenHeight) {
-        return Math.min(BASE_DIALOG_HEIGHT, screenHeight - 24);
-    }
-
-    public record PrefixGuideItem(
-            String prefix,
-            String labelKey,
-            String descKey,
-            int color,
-            int hoverBg
-    ) {}
-
-    public static final List<PrefixGuideItem> PREFIX_ITEMS = List.of(
+    private static final List<PrefixGuideItem> PREFIX_ITEMS = List.of(
             new PrefixGuideItem("m:", "gui.gtcalcboard.search.prefix.machine", "gui.gtcalcboard.search.prefix.machine.desc", 0xFF6EE7B7, 0xFF163E32),
             new PrefixGuideItem("@", "gui.gtcalcboard.search.prefix.mod", "gui.gtcalcboard.search.prefix.mod.desc", 0xFF38BDF8, 0xFF1C2C44),
             new PrefixGuideItem("#", "gui.gtcalcboard.search.prefix.tag", "gui.gtcalcboard.search.prefix.tag.desc", 0xFFFBBF24, 0xFF3D351C),
@@ -103,42 +86,51 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             new PrefixGuideItem("\"", "gui.gtcalcboard.search.prefix.exact", "gui.gtcalcboard.search.prefix.exact.desc", 0xFFE2E8F0, 0xFF282E3B)
     );
 
-    public ClientSearchDialog(ClientGuiScreen parent) {
-        this.parent = parent;
-        Minecraft mc = Minecraft.getInstance();
-        Font font = mc != null ? mc.font : null;
-        if (font != null) {
-            this.searchBox = new EditBox(font, 0, 0, BASE_DIALOG_WIDTH - 48, 16, Component.translatable("gui.gtcalcboard.search"));
-            this.searchBox.setMaxLength(256);
-            this.searchBox.setResponder(this::onSearchQueryChanged);
-            this.searchBox.setHint(Component.translatable("gui.gtcalcboard.search.search_help"));
-        } else {
-            this.searchBox = null;
+    /** Where the dialog and the prefix side panel go on a screen of the given size. */
+    private record Layout(int x, int y, int w, int h, int sideX, boolean hasSide) {
+        static Layout of(int screenWidth, int screenHeight) {
+            int w = Math.min(BASE_DIALOG_WIDTH, screenWidth - 24);
+            int h = Math.min(BASE_DIALOG_HEIGHT, screenHeight - 24);
+            boolean hasSide = screenWidth >= w + SIDE_W + GAP + 16;
+            int startX = (screenWidth - (hasSide ? w + SIDE_W + GAP : w)) / 2;
+            return new Layout(hasSide ? startX + SIDE_W + GAP : startX, (screenHeight - h) / 2, w, h, hasSide ? startX : -1000, hasSide);
         }
 
-        this.filterDialog.setOnFilterChanged(() -> {
-            String query = searchBox != null ? searchBox.getValue() : "";
-            updateSearchResults(query);
-        });
-        this.favoritesListener = () -> {
-            if (this.visible) {
-                String query = searchBox != null ? searchBox.getValue() : "";
-                updateSearchResults(query);
-            }
-        };
-        registerFavoritesListener(this.favoritesListener);
+        int listX() { return x + 12; }
+        int listY() { return y + 52; }
+        int listW() { return w - 24; }
+        int listH() { return h - 60; }
+        int visibleRows() { return Math.max(1, listH() / ROW_HEIGHT); }
+        int filterBtnX() { return x + w - 12 - TOP_BTN_W; }
+        int favBtnX() { return filterBtnX() - TOP_BTN_W - 3; }
+        int helpBtnX() { return favBtnX() - TOP_BTN_W - 3; }
+        int itemSpacing() { return Math.min(28, (h - 32) / PREFIX_ITEMS.size()); }
     }
 
-    public static Set<ResourceLocation> getFavoriteRecipeIds() {
-        return ClientSearch.Cache.getFavoriteRecipeIds();
+    private static boolean hit(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private static void click(float pitch) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), pitch));
+    }
+
+    public ClientSearchDialog(ClientGuiScreen parent) {
+        this.parent = parent;
+        this.searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, BASE_DIALOG_WIDTH - 48, 16, Component.translatable("gui.gtcalcboard.search"));
+        this.searchBox.setMaxLength(256);
+        this.searchBox.setResponder(this::onSearchQueryChanged);
+        this.searchBox.setHint(Component.translatable("gui.gtcalcboard.search.search_help"));
+
+        this.filterDialog.setOnFilterChanged(() -> onSearchQueryChanged(searchBox.getValue()));
+        this.refreshIfVisible = () -> {
+            if (this.visible) onSearchQueryChanged(searchBox.getValue());
+        };
+        ClientSearch.Cache.registerFavoritesListener(refreshIfVisible);
     }
 
     public static boolean isRecipeFavorite(Object recipe) {
         return ClientSearch.Cache.isRecipeFavorite(recipe);
-    }
-
-    public static void toggleFavoriteRecipe(Object recipe) {
-        ClientSearch.Cache.toggleFavoriteRecipe(recipe);
     }
 
     public static void clearGlobalCache() {
@@ -147,22 +139,6 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     public static void invalidateCache() {
         ClientSearch.Cache.invalidateCache();
-    }
-
-    public static boolean isGlobalCached() {
-        return ClientSearch.Cache.isGlobalCached();
-    }
-
-    public static long getGlobalVersion() {
-        return ClientSearch.Cache.getGlobalVersion();
-    }
-
-    public static int getCachedRecipeCount() {
-        return ClientSearch.Cache.getCachedRecipeCount();
-    }
-
-    public static List<ApiModelRecipe.Searchable> getGlobalRecipes() {
-        return ClientSearch.Cache.getGlobalRecipes();
     }
 
     public static ClientSearch.Cache.RecipeLoadingProgress getCachingProgress() {
@@ -179,35 +155,22 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     public void openForContextualWire(ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftAutoRatio) {
         this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, canvasX, canvasY, shiftAutoRatio);
-        this.hasTargetSpawnPos = true;
-        this.targetSpawnCanvasX = canvasX;
-        this.targetSpawnCanvasY = canvasY;
-        com.gtceu.calcboard.CalcBoard.LOGGER.info(
-                "[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).",
-                sourceStack != null ? sourceStack.getDisplayName() : "null", sourceIsInput
-        );
-        setVisible(true, true, canvasX, canvasY);
+        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).",
+                sourceStack != null ? sourceStack.getDisplayName() : "null", sourceIsInput);
+        showAt(canvasX, canvasY);
     }
 
     public void openAt(double canvasX, double canvasY) {
         this.contextualWireTarget = null;
+        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened at canvas pos ({}, {}).", canvasX, canvasY);
+        showAt(canvasX, canvasY);
+    }
+
+    private void showAt(double canvasX, double canvasY) {
         this.hasTargetSpawnPos = true;
         this.targetSpawnCanvasX = canvasX;
         this.targetSpawnCanvasY = canvasY;
-        com.gtceu.calcboard.CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened at canvas pos ({}, {}).", canvasX, canvasY);
-        setVisible(true, true, canvasX, canvasY);
-    }
-
-    public void open() {
-        this.contextualWireTarget = null;
-        this.hasTargetSpawnPos = false;
-        this.switchTargetNode = null;
-        com.gtceu.calcboard.CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened.");
-        setVisible(true, false, 0, 0);
-    }
-
-    public String getSearchQuery() {
-        return searchBox != null ? searchBox.getValue() : "";
+        show("");
     }
 
     public void openForSwitch(ApiModelNode targetNode) {
@@ -215,27 +178,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         this.switchTargetNode = targetNode;
         this.contextualWireTarget = null;
         this.hasTargetSpawnPos = false;
-        this.visible = true;
-        this.scrollOffset = 0;
-        this.stickyHoverRecipe = null;
-        this.lastObservedGlobalVersion = ClientSearch.Cache.getGlobalVersion();
-
         String prefill = "";
         if (targetNode.getMachineIcon() != null) {
             prefill = "m:" + targetNode.getMachineIcon().getPath() + " ";
         } else if (targetNode.getRecipeCategoryId() != null) {
             prefill = "[" + targetNode.getRecipeCategoryId().getPath() + "] ";
         }
-        if (searchBox != null) {
-            searchBox.setValue(prefill);
-            searchBox.setFocused(true);
-        }
-        ensureGlobalRecipesCachedAsync(() -> {
-            if (this.visible) {
-                updateSearchResults(getSearchQuery());
-            }
-        });
-        updateSearchResultsSynchronously(prefill);
+        show(prefill);
     }
 
     public boolean isVisible() {
@@ -249,84 +198,48 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     public void openForSharedFrame(ApiModelBox frame, ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
         if (frame == null) return;
         this.targetSharedFrame = frame;
-        if (sourceNode != null && sourcePortIdx >= 0) {
-            this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, 0, 0, shiftAutoRatio);
-        } else {
-            this.contextualWireTarget = null;
-        }
+        this.contextualWireTarget = sourceNode != null && sourcePortIdx >= 0
+                ? new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, 0, 0, shiftAutoRatio) : null;
         this.switchTargetNode = null;
         this.hasTargetSpawnPos = false;
+
+        String prefill = "";
+        ApiModelGraph graph = parent.getGraph();
+        ResourceLocation icon = frame.getSharedMachineIcon(graph);
+        ResourceLocation catId = icon == null ? frame.getSharedRecipeCategoryId(graph) : null;
+        if (icon != null) {
+            prefill = "m:" + icon.getPath() + " ";
+        } else if (catId != null) {
+            prefill = "[" + catId.getPath() + "] ";
+        } else if (frame.getTitle() != null && !frame.getTitle().isEmpty()) {
+            prefill = "[" + frame.getTitle() + "] ";
+        }
+        show(prefill);
+    }
+
+    private void show(String prefill) {
         this.visible = true;
         this.scrollOffset = 0;
         this.stickyHoverRecipe = null;
         this.lastObservedGlobalVersion = ClientSearch.Cache.getGlobalVersion();
-
-        String prefill = "";
-        ApiModelGraph graph = parent != null ? parent.getGraph() : null;
-        ResourceLocation icon = frame.getSharedMachineIcon(graph);
-        if (icon != null) {
-            prefill = "m:" + icon.getPath() + " ";
-        } else {
-            ResourceLocation catId = frame.getSharedRecipeCategoryId(graph);
-            if (catId != null) {
-                prefill = "[" + catId.getPath() + "] ";
-            } else if (frame.getTitle() != null && !frame.getTitle().isEmpty()) {
-                prefill = "[" + frame.getTitle() + "] ";
-            }
-        }
-
-        if (searchBox != null) {
-            searchBox.setValue(prefill);
-            searchBox.setFocused(true);
-        }
-        ensureGlobalRecipesCachedAsync(() -> {
-            if (this.visible) {
-                updateSearchResults(getSearchQuery());
-            }
-        });
+        searchBox.setValue(prefill);
+        searchBox.setFocused(true);
+        ClientSearch.Cache.ensureGlobalRecipesCachedAsync(refreshIfVisible);
         updateSearchResultsSynchronously(prefill);
     }
 
-    public void setVisible(boolean visible, boolean isLeftClick, double canvasX, double canvasY) {
-        this.visible = visible;
-        if (visible) {
-            this.scrollOffset = 0;
-            this.hasTargetSpawnPos = isLeftClick;
-            this.targetSpawnCanvasX = canvasX;
-            this.targetSpawnCanvasY = canvasY;
-            this.stickyHoverRecipe = null;
-            this.lastObservedGlobalVersion = ClientSearch.Cache.getGlobalVersion();
-            if (searchBox != null) {
-                searchBox.setValue("");
-                searchBox.setFocused(true);
-            }
-            ensureGlobalRecipesCachedAsync(() -> {
-                if (this.visible) {
-                    updateSearchResults(getSearchQuery());
-                }
-            });
-            updateSearchResultsSynchronously("");
-        } else {
-            this.contextualWireTarget = null;
-            this.switchTargetNode = null;
-            this.targetSharedFrame = null;
-            this.stickyHoverRecipe = null;
-            this.isDraggingScrollBar = false;
-        }
-    }
-
-    public void setVisible(boolean visible) {
-        setVisible(visible, false, 0, 0);
+    private void hide() {
+        this.visible = false;
+        this.contextualWireTarget = null;
+        this.switchTargetNode = null;
+        this.targetSharedFrame = null;
+        this.stickyHoverRecipe = null;
+        this.isDraggingScrollBar = false;
     }
 
     @Override
     public void close() {
-        setVisible(false);
-    }
-
-    @Override
-    public void renderModal(ClientDialog.ModalContext context) {
-        render(context.graphics(), context.screenWidth(), context.screenHeight(), context.mouseX(), context.mouseY());
+        hide();
     }
 
     private void onSearchQueryChanged(String query) {
@@ -337,139 +250,35 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         });
     }
 
-    public static List<ApiModelRecipe.Searchable> getTutorialDummyRecipes() {
-        return ClientSearch.Query.getTutorialDummyRecipes();
-    }
-
-    private void updateSearchResults(String query) {
-        onSearchQueryChanged(query);
-    }
-
     private void updateSearchResultsSynchronously(String query) {
         List<ApiModelRecipe.Searchable> results = queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly);
         filteredRecipes.clear();
         filteredRecipes.addAll(results);
     }
 
-    public void render(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY) {
-        if (!visible) return;
-
-        // Auto-retry trigger if EMI was not yet ready when opened
-        if (!ClientSearch.Cache.isGlobalCached() && !ClientSearch.Cache.isCaching()) {
-            ensureGlobalRecipesCachedAsync(() -> {
-                if (this.visible) {
-                    updateSearchResults(getSearchQuery());
-                }
-            });
-        }
-
-        // Auto-refresh when background indexing completes or global recipe cache is updated
-        long currentGlobalVer = ClientSearch.Cache.getGlobalVersion();
-        if (currentGlobalVer != lastObservedGlobalVersion) {
-            lastObservedGlobalVersion = currentGlobalVer;
-            updateSearchResults(getSearchQuery());
-        }
-
-        this.lastMouseX = mouseX;
-        this.lastMouseY = mouseY;
-
-        Renderer.render(this, graphics, screenWidth, screenHeight, mouseX, mouseY);
-    }
-
-    public ClientGuiScreen getParent() {
-        return parent;
-    }
-
-    public EditBox getSearchBox() {
-        return searchBox;
-    }
-
     @Override
     public GuiEventListener getFocusedWidget() {
-        if (filterDialog != null && filterDialog.isVisible()) {
+        if (filterDialog.isVisible()) {
             EditBox fb = filterDialog.getSearchBox();
-            if (fb != null && fb.isFocused() && fb.isVisible()) {
-                return fb;
-            }
+            if (fb != null && fb.isFocused() && fb.isVisible()) return fb;
         }
-        if (searchBox != null && searchBox.isFocused() && searchBox.isVisible()) {
-            return searchBox;
-        }
-        return null;
-    }
-
-    public List<ApiModelRecipe.Searchable> getFilteredRecipes() {
-        return filteredRecipes;
-    }
-
-    public boolean isShowFavoritesOnly() {
-        return showFavoritesOnly;
-    }
-
-    public ClientSearchFilter getFilterDialog() {
-        return filterDialog;
-    }
-
-    public ApiModelNode getSwitchTargetNode() {
-        return switchTargetNode;
-    }
-
-    public ContextualWireTarget getContextualWireTarget() {
-        return contextualWireTarget;
-    }
-
-    public ApiModelRecipe.Searchable getStickyHoverRecipe() {
-        return stickyHoverRecipe;
-    }
-
-    public void setStickyHoverRecipe(ApiModelRecipe.Searchable stickyHoverRecipe) {
-        this.stickyHoverRecipe = stickyHoverRecipe;
-    }
-
-    public int getStickyHoverRowY() {
-        return stickyHoverRowY;
-    }
-
-    public void setStickyHoverRowY(int stickyHoverRowY) {
-        this.stickyHoverRowY = stickyHoverRowY;
-    }
-
-    public ClientSearch.Query getQueryEngine() {
-        return queryEngine;
-    }
-
-    private boolean handlePrefixSidePanelClick(double mouseX, double mouseY, int sideX, int y, int sideW, int dialogH) {
-        if (mouseX < sideX || mouseX > sideX + sideW || mouseY < y || mouseY > y + dialogH) {
-            return false;
-        }
-
-        int itemW = sideW - 12;
-        int itemSpacing = Math.min(28, (dialogH - 32) / Math.max(1, PREFIX_ITEMS.size()));
-        int itemH = Math.min(24, itemSpacing - 2);
-        for (int i = 0; i < PREFIX_ITEMS.size(); i++) {
-            int itemY = y + 28 + i * itemSpacing;
-            if (mouseX >= sideX + 6 && mouseX <= sideX + 6 + itemW && mouseY >= itemY && mouseY <= itemY + itemH) {
-                appendSearchPrefix(PREFIX_ITEMS.get(i).prefix());
-                return true;
-            }
-        }
-        return true;
+        return searchBox.isFocused() && searchBox.isVisible() ? searchBox : null;
     }
 
     private void appendSearchPrefix(String prefix) {
-        if (searchBox != null) {
-            String current = searchBox.getValue();
-            String spacePrefix = (!current.isEmpty() && !current.endsWith(" ")) ? " " : "";
-            searchBox.setValue(current + spacePrefix + prefix);
-            searchBox.setFocused(true);
-            searchBox.setCursorPosition(searchBox.getValue().length());
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getSoundManager() != null) {
-            mc.getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F)
-            );
-        }
+        String current = searchBox.getValue();
+        searchBox.setValue(current + (!current.isEmpty() && !current.endsWith(" ") ? " " : "") + prefix);
+        searchBox.setFocused(true);
+        searchBox.setCursorPosition(searchBox.getValue().length());
+        click(1.2F);
+    }
+
+    private int maxScroll(Layout l) {
+        return Math.max(0, filteredRecipes.size() - l.visibleRows());
+    }
+
+    private int scrollBarHeight(Layout l) {
+        return Math.max(16, (int) ((double) l.visibleRows() / filteredRecipes.size() * (l.listH() - 4)));
     }
 
     @Override
@@ -477,317 +286,258 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return mouseClicked(mouseX, mouseY, button, parent.width, parent.height);
     }
 
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
         if (!visible) return false;
-
         if (filterDialog.isVisible()) {
             return filterDialog.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
         }
 
-        int dialogW = getDialogWidth(screenWidth);
-        int dialogH = getDialogHeight(screenHeight);
-        int sideW = 104;
-        int gap = 6;
-        boolean hasSideSpace = screenWidth >= (dialogW + sideW + gap + 16);
-        int totalW = hasSideSpace ? (dialogW + sideW + gap) : dialogW;
-        int startX = (screenWidth - totalW) / 2;
-        int sideX = hasSideSpace ? startX : -1000;
-        int x = hasSideSpace ? (startX + sideW + gap) : startX;
-        int y = (screenHeight - dialogH) / 2;
+        Layout l = Layout.of(screenWidth, screenHeight);
+        int x = l.x(), y = l.y(), dialogW = l.w(), dialogH = l.h();
 
-        // Side panel click handling
-        if (hasSideSpace && handlePrefixSidePanelClick(mouseX, mouseY, sideX, y, sideW, dialogH)) {
+        // Prefix side panel: a click on an entry adds that prefix to the search
+        if (l.hasSide() && hit(mouseX, mouseY, l.sideX(), y, SIDE_W, dialogH)) {
+            for (int i = 0; i < PREFIX_ITEMS.size(); i++) {
+                if (hit(mouseX, mouseY, l.sideX() + 6, y + 28 + i * l.itemSpacing(), SIDE_W - 12, Math.min(24, l.itemSpacing() - 2))) {
+                    appendSearchPrefix(PREFIX_ITEMS.get(i).prefix());
+                    break;
+                }
+            }
             return true;
         }
 
-        // If mouse is inside the sticky preview card on the right
         if (stickyHoverRecipe != null) {
-            int[] bounds = ClientSearchPreview.calculatePreviewBounds(stickyHoverRecipe, x, y, dialogW, dialogH, stickyHoverRowY, screenWidth, screenHeight);
-            if (bounds != null && mouseX >= bounds[0] && mouseX <= bounds[0] + bounds[2] && mouseY >= bounds[1] && mouseY <= bounds[1] + bounds[3]) {
-                var hoveredIngredient = ClientSearchPreview.getHoveredIngredient(stickyHoverRecipe, x, y, dialogW, dialogH, stickyHoverRowY, (int) mouseX, (int) mouseY, screenWidth, screenHeight);
-                handlePreviewCardClick(hoveredIngredient, button);
+            int[] b = ClientSearchPreview.calculatePreviewBounds(stickyHoverRecipe, x, y, dialogW, dialogH, stickyHoverRowY, screenWidth, screenHeight);
+            if (b != null && hit(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
+                handlePreviewCardClick(ClientSearchPreview.getHoveredIngredient(stickyHoverRecipe, x, y, dialogW, dialogH, stickyHoverRowY, (int) mouseX, (int) mouseY, screenWidth, screenHeight), button);
                 return true;
             }
         }
 
-        // Click outside closes dialog
-        if (mouseX < x || mouseX > x + dialogW || mouseY < y || mouseY > y + dialogH) {
-            setVisible(false);
+        // A click outside, or on [X], closes the dialog
+        if (!hit(mouseX, mouseY, x, y, dialogW, dialogH) || hit(mouseX, mouseY, x + dialogW - 18, y + 6, 12, 12)) {
+            hide();
             return true;
         }
 
-        // Close [X]
-        int closeX = x + dialogW - 18;
-        int closeY = y + 6;
-        if (mouseX >= closeX && mouseX <= closeX + 12 && mouseY >= closeY && mouseY <= closeY + 12) {
-            setVisible(false);
-            return true;
-        }
-
-        // Top action buttons
-        int btnW = 20;
-        int btnH = 16;
-        int filterBtnX = x + dialogW - 12 - btnW;
-        int favBtnX = filterBtnX - btnW - 3;
-        int helpBtnX = favBtnX - btnW - 3;
         int btnY = y + 30;
-
-        // Help button [?] -> Open Chapter 2 of Guidebook
-        if (mouseX >= helpBtnX && mouseX <= helpBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
-            Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F)
-            );
-            setVisible(false);
-            if (parent != null && parent.getGuideDialog() != null) {
+        if (hit(mouseX, mouseY, l.helpBtnX(), btnY, TOP_BTN_W, TOP_BTN_H)) {
+            click(1.0F);
+            hide();
+            if (parent.getGuideDialog() != null) {
                 parent.getGuideDialog().openCategory(ClientTutorialUi.Guide.GuideCategory.SEARCH);
             }
             return true;
         }
-
-        // Favorites toggle button [⭐]
-        if (mouseX >= favBtnX && mouseX <= favBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+        if (hit(mouseX, mouseY, l.favBtnX(), btnY, TOP_BTN_W, TOP_BTN_H)) {
             showFavoritesOnly = !showFavoritesOnly;
-            updateSearchResultsSynchronously(getSearchQuery());
-            Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), showFavoritesOnly ? 1.4F : 1.0F)
-            );
+            updateSearchResultsSynchronously(searchBox.getValue());
+            click(showFavoritesOnly ? 1.4F : 1.0F);
             return true;
         }
-
-        // Filter button [⚙]
-        if (mouseX >= filterBtnX && mouseX <= filterBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+        if (hit(mouseX, mouseY, l.filterBtnX(), btnY, TOP_BTN_W, TOP_BTN_H)) {
             filterDialog.updateCategories(ClientSearch.discoverCategories(ClientSearch.Cache.getGlobalRecipes()));
             filterDialog.setVisible(true);
             return true;
         }
-
-        // Search Box click
-        int topBtnW = 20;
-        int searchBoxW = dialogW - 24 - (topBtnW * 3) - 9;
-        int searchBoxX = x + 12;
-        int searchBoxY = y + 30;
-        int searchBoxH = 16;
-        if (searchBox != null) {
-            if (mouseX >= searchBoxX && mouseX <= searchBoxX + searchBoxW && mouseY >= searchBoxY && mouseY <= searchBoxY + searchBoxH) {
-                searchBox.setFocused(true);
-                searchBox.mouseClicked(mouseX, mouseY, button);
-                return true;
-            }
+        if (hit(mouseX, mouseY, x + 12, y + 30, dialogW - 24 - TOP_BTN_W * 3 - 9, 16)) {
+            searchBox.setFocused(true);
+            searchBox.mouseClicked(mouseX, mouseY, button);
+            return true;
         }
 
-        // Click anywhere on a row in the list to select & add that recipe
-        int listX = x + 12;
-        int listY = y + 52;
-        int listW = dialogW - 24;
-        int listH = dialogH - 60;
-        int visibleRows = Math.max(1, listH / ROW_HEIGHT);
-        int maxScroll = Math.max(0, filteredRecipes.size() - visibleRows);
+        int listX = l.listX(), listY = l.listY(), listW = l.listW();
+        int maxScroll = maxScroll(l);
 
-        // Scrollbar track / thumb click check
         if (maxScroll > 0 && button == 0) {
-            int scrollTrackH = listH - 4;
-            int barH = Math.max(16, (int) ((double) visibleRows / filteredRecipes.size() * scrollTrackH));
+            int scrollTrackH = l.listH() - 4;
+            int barH = scrollBarHeight(l);
             int barY = listY + 2 + (int) ((double) scrollOffset / maxScroll * (scrollTrackH - barH));
             int barX = listX + listW - 4;
-
             if (mouseX >= barX - 4 && mouseX <= barX + 8 && mouseY >= listY + 2 && mouseY <= listY + 2 + scrollTrackH) {
                 if (mouseY >= barY && mouseY <= barY + barH) {
-                    isDraggingScrollBar = true;
                     dragGrabOffsetY = mouseY - barY;
                 } else {
-                    double relativeY = mouseY - (listY + 2) - barH / 2.0;
-                    double ratio = relativeY / Math.max(1.0, scrollTrackH - barH);
+                    double ratio = (mouseY - (listY + 2) - barH / 2.0) / Math.max(1.0, scrollTrackH - barH);
                     scrollOffset = Math.max(0, Math.min(maxScroll, (int) Math.round(ratio * maxScroll)));
-                    isDraggingScrollBar = true;
                     dragGrabOffsetY = barH / 2.0;
                 }
+                isDraggingScrollBar = true;
                 return true;
             }
         }
 
-        for (int i = 0; i < visibleRows; i++) {
-            int index = scrollOffset + i;
-            if (index >= filteredRecipes.size()) break;
-
+        // A click anywhere on a row adds that recipe; the star or a right-click toggles it as a favorite
+        for (int i = 0; i < l.visibleRows() && scrollOffset + i < filteredRecipes.size(); i++) {
             int rowY = listY + i * ROW_HEIGHT;
-            if (mouseX >= listX && mouseX <= listX + listW && mouseY >= rowY && mouseY <= rowY + ROW_HEIGHT) {
-                ApiModelRecipe.Searchable sr = filteredRecipes.get(index);
-                return handleRecipeRowClick(sr, rowY, mouseX, mouseY, button, listX, listW, screenWidth, screenHeight);
+            if (!hit(mouseX, mouseY, listX, rowY, listW, ROW_HEIGHT)) continue;
+            ApiModelRecipe.Searchable sr = filteredRecipes.get(scrollOffset + i);
+            int favStarX = listX + listW - ROW_BTN_W - 6 - 20;
+            if ((button == 0 && hit(mouseX, mouseY, favStarX, rowY + 7, 16, 18)) || button == 1) {
+                return toggleFavorite(sr);
             }
+            return button == 0 && handleRowLeftClick(sr, screenWidth, screenHeight);
         }
-
         return true;
     }
 
-    private boolean handleRecipeRowClick(ApiModelRecipe.Searchable sr, int rowY, double mouseX, double mouseY, int button, int listX, int listW, int screenWidth, int screenHeight) {
-        int rowBtnW = 44;
-        int btnX = listX + listW - rowBtnW - 6;
-        int favStarX = btnX - 20;
-        int favStarW = 16;
-        int favStarY = rowY + 7;
-        int favStarH = 18;
-
-        boolean isStarClicked = button == 0 && mouseX >= favStarX && mouseX <= favStarX + favStarW && mouseY >= favStarY && mouseY <= favStarY + favStarH;
-        if (isStarClicked || button == 1) {
-            return toggleFavorite(sr);
-        }
-
-        if (button == 0) {
-            return handleRowLeftClick(sr, screenWidth, screenHeight);
-        }
-        return false;
-    }
-
     private boolean toggleFavorite(ApiModelRecipe.Searchable sr) {
-        if (sr.recipe() == null) {
-            return false;
-        }
-        toggleFavoriteRecipe(sr.recipe());
-        updateSearchResultsSynchronously(getSearchQuery());
-        Minecraft.getInstance().getSoundManager().play(
-            SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F)
-        );
+        if (sr.recipe() == null) return false;
+        ClientSearch.Cache.toggleFavoriteRecipe(sr.recipe());
+        updateSearchResultsSynchronously(searchBox.getValue());
+        click(1.2F);
         return true;
     }
 
     private boolean handleRowLeftClick(ApiModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
         if (switchTargetNode != null) {
-            ApiModelNode template = com.gtceu.calcboard.Integration.getActiveAdapter().convertToNode(sr.recipe());
-            if (template != null && parent != null) {
+            ApiModelNode template = Integration.getActiveAdapter().convertToNode(sr.recipe());
+            if (template != null) {
                 parent.switchNodeRecipe(switchTargetNode, template);
-                Minecraft.getInstance().getSoundManager().play(
-                    SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F)
-                );
+                click(1.1F);
             }
-            setVisible(false);
+            hide();
             return true;
         }
         if (targetSharedFrame != null) {
-            return addRecipeToSharedFrame(sr);
+            addRecipeToSharedFrame(sr);
+        } else {
+            addRecipeAt(sr, screenWidth, screenHeight);
         }
-        addRecipeAt(sr, screenWidth, screenHeight);
         return true;
     }
 
-    public void addRecipeAt(ApiModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
-        Spawner.spawnRecipeAt(this, sr, screenWidth, screenHeight, parent, contextualWireTarget, hasTargetSpawnPos, targetSpawnCanvasX, targetSpawnCanvasY);
-    }
-
-    private boolean addRecipeToSharedFrame(ApiModelRecipe.Searchable sr) {
-        ApiModelNode template = com.gtceu.calcboard.Integration.getActiveAdapter().convertToNode(sr.recipe());
-        if (template != null && parent != null && parent.getGraph() != null) {
-            ApiModelGraph graph = parent.getGraph();
+    private void addRecipeToSharedFrame(ApiModelRecipe.Searchable sr) {
+        ApiModelNode template = Integration.getActiveAdapter().convertToNode(sr.recipe());
+        ApiModelGraph graph = parent.getGraph();
+        if (template != null && graph != null) {
             graph.addNode(template);
             targetSharedFrame.addRecipeInline(template, graph);
-            double assignedCount = template.getMachineCount();
-            parent.recordCommand(new ApiHistoryCommands.AddRecipeToSharedFrame(targetSharedFrame.getId(), template, assignedCount, "Add Recipe to Shared Frame"));
+            parent.recordCommand(new ApiHistoryCommands.AddRecipeToSharedFrame(targetSharedFrame.getId(), template, template.getMachineCount(), "Add Recipe to Shared Frame"));
             if (contextualWireTarget != null) {
                 Spawner.linkContextualWire(parent, contextualWireTarget, template);
-                clearContextualWireTarget();
+                contextualWireTarget = null;
             }
             parent.rebuildWidgets();
             parent.markSummaryDirty();
-            if (parent.getWireRenderer() != null) {
-                parent.getWireRenderer().markDirty();
-            }
-            Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F)
-            );
+            if (parent.getWireRenderer() != null) parent.getWireRenderer().markDirty();
+            click(1.1F);
         }
-        setVisible(false);
-        return true;
+        hide();
     }
 
-    public void clearContextualWireTarget() {
-        this.contextualWireTarget = null;
+    private void addRecipeAt(ApiModelRecipe.Searchable sr, int screenWidth, int screenHeight) {
+        ContextualWireTarget target = contextualWireTarget;
+        double spawnX, spawnY;
+        if (target != null) {
+            spawnX = target.sourceIsInput ? target.canvasX - 245 : target.canvasX;
+            spawnY = target.canvasY - 30;
+        } else if (hasTargetSpawnPos) {
+            spawnX = targetSpawnCanvasX - 80;
+            spawnY = targetSpawnCanvasY - 30;
+        } else {
+            double[] center = ClientGuiScreen.getNextNodeCenterPosition(screenWidth, screenHeight);
+            spawnX = center[0];
+            spawnY = center[1];
+        }
+
+        ApiModelRecipe.CompoundBuilder.CompoundCluster cluster = ApiUtil.ModCompat.isEmiLoaded()
+                ? IntegrationEmi.StepDetector.tryDetectAndBuild(sr.recipe(), null, spawnX, spawnY) : null;
+        if (cluster != null && !cluster.nodes().isEmpty()) {
+            cluster.nodes().forEach(parent::addNode);
+            if (cluster.frame() != null) parent.getGraph().addFrame(cluster.frame());
+            for (ApiModelGraph.ConnectionEdge edge : cluster.internalEdges()) {
+                parent.getGraph().addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex());
+            }
+            if (target != null) {
+                linkAndRebuild(target, target.sourceIsInput ? cluster.nodes().get(cluster.nodes().size() - 1) : cluster.nodes().get(0));
+            }
+            parent.markSummaryDirty();
+            hide();
+            return;
+        }
+
+        ApiModelNode node = Spawner.convertRecipeToNode(sr.recipe());
+        if (node == null) {
+            CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to ApiModelNode: {}", sr.displayName());
+            hide();
+            return;
+        }
+        node.setPosX(spawnX);
+        node.setPosY(spawnY);
+        parent.addNode(node);
+        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] Added recipe node '{}' to board (Category: {}, Outputs: {}).",
+                node.getName(), node.getRecipeCategoryId(), node.getOutputs().size());
+        if (target != null) linkAndRebuild(target, node);
+        parent.markSummaryDirty();
+        hide();
     }
 
+    private void linkAndRebuild(ContextualWireTarget target, ApiModelNode node) {
+        Spawner.linkContextualWire(parent, target, node);
+        contextualWireTarget = null;
+        parent.rebuildWidgets();
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!visible) return false;
         if (filterDialog.isVisible()) {
             return filterDialog.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         }
-        int dialogH = getDialogHeight(parent.height);
-        int listH = dialogH - 60;
-        int visibleRows = Math.max(1, listH / ROW_HEIGHT);
-        int maxScroll = Math.max(0, filteredRecipes.size() - visibleRows);
+        int maxScroll = maxScroll(Layout.of(parent.width, parent.height));
         if (maxScroll > 0) {
             scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(delta) * 2));
         }
         return true;
     }
 
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!visible) return false;
         if (filterDialog.isVisible()) {
             return filterDialog.keyPressed(keyCode, scanCode, modifiers);
         }
-        if (keyCode == 256) { // Escape closes search dialog
-            setVisible(false);
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            hide();
             return true;
         }
-        if (keyCode == 257 || keyCode == 335) { // Enter or Numpad Enter adds top recipe
-            if (!filteredRecipes.isEmpty()) {
-                addRecipeAt(filteredRecipes.get(0), parent.width, parent.height);
+        // Enter adds the top recipe
+        if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && !filteredRecipes.isEmpty()) {
+            addRecipeAt(filteredRecipes.get(0), parent.width, parent.height);
+            return true;
+        }
+        // R / U look up the recipes or uses of the ingredient hovered in the preview card
+        if ((keyCode == GLFW.GLFW_KEY_R || keyCode == GLFW.GLFW_KEY_U) && stickyHoverRecipe != null) {
+            Layout l = Layout.of(parent.width, parent.height);
+            var hoveredIngredient = ClientSearchPreview.getHoveredIngredient(stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height);
+            if (hoveredIngredient != null && Integration.getActiveAdapter().handleHoveredIngredientLookup(hoveredIngredient, keyCode == GLFW.GLFW_KEY_R)) {
                 return true;
             }
         }
-        // R / U recipe lookup over preview card ingredient
-        if ((keyCode == 82 || keyCode == 85) && stickyHoverRecipe != null) { // R or U
-            int dialogW = getDialogWidth(parent.width);
-            int dialogH = getDialogHeight(parent.height);
-            int sideW = 104;
-            int gap = 6;
-            boolean hasSideSpace = parent.width >= (dialogW + sideW + gap + 16);
-            int totalW = hasSideSpace ? (dialogW + sideW + gap) : dialogW;
-            int startX = (parent.width - totalW) / 2;
-            int x = hasSideSpace ? (startX + sideW + gap) : startX;
-            int y = (parent.height - dialogH) / 2;
-
-            var hoveredIngredient = ClientSearchPreview.getHoveredIngredient(stickyHoverRecipe, x, y, dialogW, dialogH, stickyHoverRowY, lastMouseX, lastMouseY, parent.width, parent.height);
-            if (hoveredIngredient != null) {
-                if (com.gtceu.calcboard.Integration.getActiveAdapter().handleHoveredIngredientLookup(hoveredIngredient, keyCode == 82)) {
-                    return true;
-                }
-            }
-        }
-        if (searchBox != null) {
-            searchBox.keyPressed(keyCode, scanCode, modifiers);
-        }
+        searchBox.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
 
+    @Override
     public boolean charTyped(char codePoint, int modifiers) {
         if (!visible) return false;
         if (filterDialog.isVisible()) {
             return filterDialog.charTyped(codePoint, modifiers);
         }
-        return searchBox != null && searchBox.charTyped(codePoint, modifiers);
+        return searchBox.charTyped(codePoint, modifiers);
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
         if (!visible || !isDraggingScrollBar || button != 0) return false;
-
-        int dialogH = getDialogHeight(screenHeight);
-        int listH = dialogH - 60;
-        int visibleRows = Math.max(1, listH / ROW_HEIGHT);
-        int maxScroll = Math.max(0, filteredRecipes.size() - visibleRows);
+        Layout l = Layout.of(screenWidth, screenHeight);
+        int maxScroll = maxScroll(l);
         if (maxScroll <= 0) return false;
-
-        int y = (screenHeight - dialogH) / 2;
-        int listY = y + 52;
-        int scrollTrackH = listH - 4;
-        int barH = Math.max(16, (int) ((double) visibleRows / filteredRecipes.size() * scrollTrackH));
-
-        double relativeY = mouseY - (listY + 2) - dragGrabOffsetY;
-        double ratio = relativeY / Math.max(1.0, scrollTrackH - barH);
+        double ratio = (mouseY - (l.listY() + 2) - dragGrabOffsetY) / Math.max(1.0, l.listH() - 4 - scrollBarHeight(l));
         scrollOffset = Math.max(0, Math.min(maxScroll, (int) Math.round(ratio * maxScroll)));
         return true;
-    }
-
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return mouseDragged(mouseX, mouseY, button, dragX, dragY, parent != null ? parent.width : 800, parent != null ? parent.height : 600);
     }
 
     @Override
@@ -799,452 +549,330 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         return false;
     }
 
-    public boolean isDraggingScrollBar() {
-        return isDraggingScrollBar;
-    }
-
-    public int getScrollOffset() {
-        return scrollOffset;
-    }
-
-    public void setScrollOffset(int scrollOffset) {
-        this.scrollOffset = scrollOffset;
-    }
-
-    public void setFilteredRecipesForTesting(List<ApiModelRecipe.Searchable> recipes) {
-        this.filteredRecipes.clear();
-        if (recipes != null) {
-            this.filteredRecipes.addAll(recipes);
-        }
-    }
-
     public void destroy() {
-        unregisterFavoritesListener(this.favoritesListener);
+        ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible);
     }
 
-    private boolean handlePreviewCardClick(Object hoveredIngredient, int button) {
-        if (hoveredIngredient == null) return false;
-        var adapter = com.gtceu.calcboard.Integration.getActiveAdapter();
+    private void handlePreviewCardClick(Object hoveredIngredient, int button) {
+        if (hoveredIngredient == null) return;
         if (button == 0) {
-            return adapter.handleHoveredIngredientClick(hoveredIngredient, searchBox);
+            Integration.getActiveAdapter().handleHoveredIngredientClick(hoveredIngredient, searchBox);
+        } else if (button == 1) {
+            Integration.getActiveAdapter().handleHoveredIngredientLookup(hoveredIngredient, false);
         }
-        if (button == 1) {
-            return adapter.handleHoveredIngredientLookup(hoveredIngredient, false);
-        }
-        return false;
     }
 
-    static String resolveGenerationInfo(ApiModelRecipe.Searchable sr) {
-        ApiModelNode rn = null;
-        if (sr.recipe() instanceof ApiModelNode directNode) {
-            rn = directNode;
-        } else if (sr.recipe() instanceof java.util.function.Supplier<?> supp) {
-            Object obj = supp.get();
-            if (obj instanceof ApiModelNode suppliedNode) {
-                rn = suppliedNode;
-            }
-        }
-        if (rn != null && rn.isGenerator()) {
-            String unit = (rn.getEnergyType() != null) ? rn.getEnergyType().getUnitLabel() : "EU";
-            String rate = com.gtceu.calcboard.ClientGuiFormat.formatRate(rn.getBaseEUt(), false);
-            return "§a(+" + rate + " " + unit + ")";
+    private static String resolveGenerationInfo(ApiModelRecipe.Searchable sr) {
+        Object recipe = sr.recipe() instanceof Supplier<?> supp ? supp.get() : sr.recipe();
+        if (recipe instanceof ApiModelNode rn && rn.isGenerator()) {
+            String unit = rn.getEnergyType() != null ? rn.getEnergyType().getUnitLabel() : "EU";
+            return "§a(+" + ClientGuiFormat.formatRate(rn.getBaseEUt(), false) + " " + unit + ")";
         }
         return null;
     }
 
-    public static final class Renderer {
+    // ---- Rendering ----
 
-        public static final int ROW_HEIGHT = 32;
+    @Override
+    public void renderModal(ClientDialog.ModalContext context) {
+        if (!visible) return;
+        GuiGraphics graphics = context.graphics();
+        int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
+        int mouseX = context.mouseX(), mouseY = context.mouseY();
 
-        private Renderer() {}
+        // Retry if the recipe viewer was not ready yet when the dialog opened
+        if (!ClientSearch.Cache.isGlobalCached() && !ClientSearch.Cache.isCaching()) {
+            ClientSearch.Cache.ensureGlobalRecipesCachedAsync(refreshIfVisible);
+        }
+        // Refresh when background indexing finishes or the recipe cache changes
+        long currentGlobalVer = ClientSearch.Cache.getGlobalVersion();
+        if (currentGlobalVer != lastObservedGlobalVersion) {
+            lastObservedGlobalVersion = currentGlobalVer;
+            onSearchQueryChanged(searchBox.getValue());
+        }
+        this.lastMouseX = mouseX;
+        this.lastMouseY = mouseY;
 
-        public static void render(ClientSearchDialog dialog, GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 600);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 600);
+        Font font = Minecraft.getInstance().font;
+        Layout l = Layout.of(screenWidth, screenHeight);
+        int x = l.x(), y = l.y(), dialogW = l.w(), dialogH = l.h();
 
-            Font font = Minecraft.getInstance().font;
-            int dialogW = ClientSearchDialog.getDialogWidth(screenWidth);
-            int dialogH = ClientSearchDialog.getDialogHeight(screenHeight);
-            int sideW = 104;
-            int gap = 6;
-            boolean hasSideSpace = screenWidth >= (dialogW + sideW + gap + 16);
-            int totalW = hasSideSpace ? (dialogW + sideW + gap) : dialogW;
-            int startX = (screenWidth - totalW) / 2;
-            int sideX = hasSideSpace ? startX : -1000;
-            int x = hasSideSpace ? (startX + sideW + gap) : startX;
-            int y = (screenHeight - dialogH) / 2;
+        graphics.fill(0, 0, screenWidth, screenHeight, 0xCC000000);
+        if (l.hasSide()) renderPrefixSidePanel(graphics, font, l, mouseX, mouseY);
 
-            graphics.fill(0, 0, screenWidth, screenHeight, 0xCC000000);
+        graphics.fill(x, y, x + dialogW, y + dialogH, 0xFF1E222B);
+        graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4A90E2);
 
-            if (hasSideSpace) {
-                renderPrefixSidePanel(dialog, graphics, font, sideX, y, sideW, dialogH, mouseX, mouseY);
-            }
+        // Header
+        graphics.fill(x, y, x + dialogW, y + 24, 0xFF282E3B);
+        graphics.drawString(font, font.plainSubstrByWidth(headerTitle(), dialogW - 36), x + 10, y + 8, 0xFFFFFFFF, false);
+        int closeX = x + dialogW - 18;
+        graphics.drawString(font, "✕", closeX, y + 6, hit(mouseX, mouseY, closeX, y + 6, 12, 12) ? 0xFFFF5555 : 0xFFAAAAAA, false);
 
-            graphics.fill(x, y, x + dialogW, y + dialogH, 0xFF1E222B);
-            graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4A90E2);
+        // Search box and the help, favorites and filter buttons
+        searchBox.setX(x + 12);
+        searchBox.setY(y + 30);
+        searchBox.setWidth(dialogW - 24 - TOP_BTN_W * 3 - 9);
+        searchBox.render(graphics, mouseX, mouseY, 0);
+        renderTopButtons(graphics, font, l, mouseX, mouseY, screenWidth, screenHeight);
 
-            renderHeader(dialog, graphics, font, x, y, dialogW, mouseX, mouseY);
-            renderTopControls(dialog, graphics, font, x, y, dialogW, mouseX, mouseY, screenWidth, screenHeight);
-            renderListArea(dialog, graphics, font, x, y, dialogW, dialogH, mouseX, mouseY, screenWidth, screenHeight);
+        renderListArea(graphics, font, l, mouseX, mouseY, screenWidth, screenHeight);
 
-            graphics.pose().popPose();
+        graphics.pose().popPose();
 
-            if (dialog.getFilterDialog().isVisible()) {
-                dialog.getFilterDialog().render(graphics, mouseX, mouseY, screenWidth, screenHeight);
-            }
+        if (filterDialog.isVisible()) {
+            filterDialog.render(graphics, mouseX, mouseY, screenWidth, screenHeight);
+        }
+    }
+
+    private String headerTitle() {
+        if (switchTargetNode != null) {
+            return "§e⟲ " + Component.translatable("gui.gtcalcboard.switch_recipe.title", switchTargetNode.getName()).getString();
+        }
+        ContextualWireTarget target = contextualWireTarget;
+        if (target != null) {
+            String stackName = target.sourceStack != null ? target.sourceStack.getDisplayName() : "Item";
+            return target.sourceIsInput
+                    ? "§a➔ " + Component.translatable("gui.gtcalcboard.search.producers_for", stackName).getString()
+                    : "§6➔ " + Component.translatable("gui.gtcalcboard.search.consumers_for", stackName).getString();
+        }
+        return "§6➕ " + Component.translatable("gui.gtcalcboard.add_recipe").getString();
+    }
+
+    private void renderTopButtons(GuiGraphics graphics, Font font, Layout l, int mouseX, int mouseY, int sw, int sh) {
+        int btnY = l.y() + 30;
+        boolean tooltips = !filterDialog.isVisible();
+
+        int helpX = l.helpBtnX();
+        boolean helpHover = hit(mouseX, mouseY, helpX, btnY, TOP_BTN_W, TOP_BTN_H);
+        graphics.fill(helpX, btnY, helpX + TOP_BTN_W, btnY + TOP_BTN_H, helpHover ? 0xFF334155 : 0xFF1E293B);
+        graphics.renderOutline(helpX, btnY, TOP_BTN_W, TOP_BTN_H, helpHover ? 0xFFF59E0B : 0xFF475569);
+        graphics.drawCenteredString(font, "?", helpX + TOP_BTN_W / 2, btnY + 4, helpHover ? 0xFFFBBF24 : 0xFF94A3B8);
+        if (helpHover && tooltips) renderTooltipKey(graphics, font, "gui.gtcalcboard.search.help_tooltip", mouseX, mouseY, sw, sh);
+
+        int favX = l.favBtnX();
+        boolean favHover = hit(mouseX, mouseY, favX, btnY, TOP_BTN_W, TOP_BTN_H);
+        boolean favOnly = showFavoritesOnly;
+        graphics.fill(favX, btnY, favX + TOP_BTN_W, btnY + TOP_BTN_H, favHover ? 0xFF3D3A20 : (favOnly ? 0xFF353018 : 0xFF1E293B));
+        graphics.renderOutline(favX, btnY, TOP_BTN_W, TOP_BTN_H, favOnly ? 0xFFFFD700 : (favHover ? 0xFF94A3B8 : 0xFF475569));
+        graphics.drawCenteredString(font, favOnly ? "⭐" : "☆", favX + TOP_BTN_W / 2, btnY + 4, favOnly ? 0xFFFFD700 : 0xFF94A3B8);
+        if (favHover && tooltips) {
+            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.filter.favorites_tooltip"), mouseX, mouseY, sw, sh);
         }
 
-        private static void renderHeader(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int x, int y, int dialogW, int mouseX, int mouseY) {
-            graphics.fill(x, y, x + dialogW, y + 24, 0xFF282E3B);
-            String headerTitle = resolveHeaderTitle(dialog);
-            graphics.drawString(font, font.plainSubstrByWidth(headerTitle, dialogW - 36), x + 10, y + 8, 0xFFFFFFFF, false);
+        int filterX = l.filterBtnX();
+        boolean filterHover = hit(mouseX, mouseY, filterX, btnY, TOP_BTN_W, TOP_BTN_H);
+        boolean filterActive = !ClientSearchFilter.Config.getInstance().getExcludedCategories().isEmpty();
+        graphics.fill(filterX, btnY, filterX + TOP_BTN_W, btnY + TOP_BTN_H, filterHover ? 0xFF334155 : (filterActive ? 0xFF2A3649 : 0xFF1E293B));
+        graphics.renderOutline(filterX, btnY, TOP_BTN_W, TOP_BTN_H, filterActive ? 0xFF38BDF8 : 0xFF475569);
+        graphics.drawCenteredString(font, "⚙", filterX + TOP_BTN_W / 2, btnY + 4, filterActive ? 0xFF38BDF8 : 0xFF94A3B8);
+        if (filterHover && tooltips) renderTooltipKey(graphics, font, "gui.gtcalcboard.filter.btn_tooltip", mouseX, mouseY, sw, sh);
+    }
 
-            int closeX = x + dialogW - 18;
-            int closeY = y + 6;
-            boolean closeHover = mouseX >= closeX && mouseX <= closeX + 12 && mouseY >= closeY && mouseY <= closeY + 12;
-            graphics.drawString(font, "✕", closeX, closeY, closeHover ? 0xFFFF5555 : 0xFFAAAAAA, false);
+    /** Tooltip from a lang key, split into lines on "\n". */
+    private static void renderTooltipKey(GuiGraphics graphics, Font font, String key, int mouseX, int mouseY, int sw, int sh) {
+        String raw = Component.translatable(key).getString();
+        if (raw.contains("\n")) {
+            List<Component> lines = Arrays.stream(raw.split("\n")).<Component>map(Component::literal).toList();
+            ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, lines, mouseX, mouseY, sw, sh);
+        } else {
+            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable(key), mouseX, mouseY, sw, sh);
         }
+    }
 
-        private static String resolveHeaderTitle(ClientSearchDialog dialog) {
-            if (dialog.getSwitchTargetNode() != null) {
-                return "§e⟲ " + Component.translatable("gui.gtcalcboard.switch_recipe.title", dialog.getSwitchTargetNode().getName()).getString();
-            }
-            var target = dialog.getContextualWireTarget();
-            if (target != null) {
-                String stackName = target.sourceStack != null ? target.sourceStack.getDisplayName() : "Item";
-                return !target.sourceIsInput
-                        ? "§6➔ " + Component.translatable("gui.gtcalcboard.search.consumers_for", stackName).getString()
-                        : "§a➔ " + Component.translatable("gui.gtcalcboard.search.producers_for", stackName).getString();
-            }
-            return "§6➕ " + Component.translatable("gui.gtcalcboard.add_recipe").getString();
-        }
+    private void renderListArea(GuiGraphics graphics, Font font, Layout l, int mouseX, int mouseY, int sw, int sh) {
+        int listX = l.listX(), listY = l.listY(), listW = l.listW(), listH = l.listH();
+        graphics.fill(listX, listY, listX + listW, listY + listH, 0xFF14171E);
+        graphics.renderOutline(listX, listY, listW, listH, 0xFF3D4455);
 
-        private static void renderTopControls(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int x, int y, int dialogW, int mouseX, int mouseY, int screenWidth, int screenHeight) {
-            int topBtnW = 20;
-            int topBtnH = 16;
-            int filterBtnX = x + dialogW - 12 - topBtnW;
-            int favBtnX = filterBtnX - topBtnW - 3;
-            int helpBtnX = favBtnX - topBtnW - 3;
-            int searchBoxW = dialogW - 24 - (topBtnW * 3) - 9;
+        int visibleRows = l.visibleRows();
+        int maxScroll = maxScroll(l);
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
-            if (dialog.getSearchBox() != null) {
-                dialog.getSearchBox().setX(x + 12);
-                dialog.getSearchBox().setY(y + 30);
-                dialog.getSearchBox().setWidth(searchBoxW);
-                dialog.getSearchBox().render(graphics, mouseX, mouseY, 0);
-            }
-
-            renderHelpButton(dialog, graphics, font, helpBtnX, y + 30, topBtnW, topBtnH, mouseX, mouseY, screenWidth, screenHeight);
-            renderFavoritesButton(dialog, graphics, font, favBtnX, y + 30, topBtnW, topBtnH, mouseX, mouseY, screenWidth, screenHeight);
-            renderFilterButton(dialog, graphics, font, filterBtnX, y + 30, topBtnW, topBtnH, mouseX, mouseY, screenWidth, screenHeight);
-        }
-
-        private static void renderHelpButton(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int btnX, int btnY, int btnW, int btnH, int mouseX, int mouseY, int sw, int sh) {
-            boolean helpHover = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, helpHover ? 0xFF334155 : 0xFF1E293B);
-            graphics.renderOutline(btnX, btnY, btnW, btnH, helpHover ? 0xFFF59E0B : 0xFF475569);
-            graphics.drawCenteredString(font, "?", btnX + btnW / 2, btnY + 4, helpHover ? 0xFFFBBF24 : 0xFF94A3B8);
-
-            if (helpHover && !dialog.getFilterDialog().isVisible()) {
-                String raw = Component.translatable("gui.gtcalcboard.search.help_tooltip").getString();
-                if (raw.contains("\n")) {
-                    List<Component> lines = Arrays.stream(raw.split("\n")).<Component>map(Component::literal).toList();
-                    ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, lines, mouseX, mouseY, sw, sh);
-                } else {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.search.help_tooltip"), mouseX, mouseY, sw, sh);
-                }
-            }
-        }
-
-        private static void renderFavoritesButton(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int btnX, int btnY, int btnW, int btnH, int mouseX, int mouseY, int sw, int sh) {
-            boolean favHover = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            boolean favOnly = dialog.isShowFavoritesOnly();
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, favHover ? 0xFF3D3A20 : (favOnly ? 0xFF353018 : 0xFF1E293B));
-            graphics.renderOutline(btnX, btnY, btnW, btnH, favOnly ? 0xFFFFD700 : (favHover ? 0xFF94A3B8 : 0xFF475569));
-            graphics.drawCenteredString(font, favOnly ? "⭐" : "☆", btnX + btnW / 2, btnY + 4, favOnly ? 0xFFFFD700 : 0xFF94A3B8);
-
-            if (favHover && !dialog.getFilterDialog().isVisible()) {
-                ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.filter.favorites_tooltip"), mouseX, mouseY, sw, sh);
-            }
-        }
-
-        private static void renderFilterButton(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int btnX, int btnY, int btnW, int btnH, int mouseX, int mouseY, int sw, int sh) {
-            boolean filterHover = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-            boolean filterActive = !ClientSearchFilter.Config.getInstance().getExcludedCategories().isEmpty();
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, filterHover ? 0xFF334155 : (filterActive ? 0xFF2A3649 : 0xFF1E293B));
-            graphics.renderOutline(btnX, btnY, btnW, btnH, filterActive ? 0xFF38BDF8 : 0xFF475569);
-            graphics.drawCenteredString(font, "⚙", btnX + btnW / 2, btnY + 4, filterActive ? 0xFF38BDF8 : 0xFF94A3B8);
-
-            if (filterHover && !dialog.getFilterDialog().isVisible()) {
-                String raw = Component.translatable("gui.gtcalcboard.filter.btn_tooltip").getString();
-                if (raw.contains("\n")) {
-                    List<Component> lines = Arrays.stream(raw.split("\n")).<Component>map(Component::literal).toList();
-                    ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, lines, mouseX, mouseY, sw, sh);
-                } else {
-                    ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.filter.btn_tooltip"), mouseX, mouseY, sw, sh);
-                }
-            }
-        }
-
-        private static void renderListArea(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int x, int y, int dialogW, int dialogH, int mouseX, int mouseY, int sw, int sh) {
-            int listX = x + 12;
-            int listY = y + 52;
-            int listW = dialogW - 24;
-            int listH = dialogH - 60;
-
-            graphics.fill(listX, listY, listX + listW, listY + listH, 0xFF14171E);
-            graphics.renderOutline(listX, listY, listW, listH, 0xFF3D4455);
-
-            int visibleRows = Math.max(1, listH / ROW_HEIGHT);
-            List<ApiModelRecipe.Searchable> filteredRecipes = dialog.getFilteredRecipes();
-            int maxScroll = Math.max(0, filteredRecipes.size() - visibleRows);
-            int scrollOffset = Math.max(0, Math.min(dialog.getScrollOffset(), maxScroll));
-            dialog.setScrollOffset(scrollOffset);
-
-            if (filteredRecipes.isEmpty()) {
-                renderEmptyOrLoadingList(graphics, font, listX, listY, listW, listH);
-            } else {
-                renderRecipeRows(dialog, graphics, font, listX, listY, listW, visibleRows, scrollOffset, mouseX, mouseY);
-                if (filteredRecipes.size() > visibleRows) {
-                    renderScrollbar(dialog, graphics, listX, listY, listW, listH, visibleRows, maxScroll, scrollOffset, mouseX, mouseY);
-                }
-            }
-
-            updateStickyHover(dialog, x, y, dialogW, dialogH, mouseX, mouseY, sw, sh);
-            if (dialog.getStickyHoverRecipe() != null && !dialog.getFilterDialog().isVisible()) {
-                ClientSearchPreview.renderPreview(graphics, dialog.getStickyHoverRecipe(), x, y, dialogW, dialogH, dialog.getStickyHoverRowY(), mouseX, mouseY, 0, sw, sh);
-            }
-        }
-
-        private static void renderEmptyOrLoadingList(GuiGraphics graphics, Font font, int listX, int listY, int listW, int listH) {
-            boolean isLoading = ClientSearch.Cache.getCachedRecipeCount() == 0 || !ClientSearch.Cache.isGlobalCached();
-            if (isLoading) {
+        if (filteredRecipes.isEmpty()) {
+            if (ClientSearch.Cache.getCachedRecipeCount() == 0 || !ClientSearch.Cache.isGlobalCached()) {
                 renderLoadingProgressBar(graphics, font, listX, listY, listW, listH);
             } else {
                 String emptyMsg = "§7" + Component.translatable("gui.gtcalcboard.no_matching_recipes").getString();
                 graphics.drawCenteredString(font, emptyMsg, listX + listW / 2, listY + listH / 2 - 4, 0xFF888888);
             }
-        }
-
-        private static void renderLoadingProgressBar(GuiGraphics graphics, Font font, int listX, int listY, int listW, int listH) {
-            long animDots = (System.currentTimeMillis() / 400L) % 4;
-            String dots = ".".repeat((int) animDots);
-            var progress = ClientSearch.Cache.getCachingProgress();
-            String phaseText = Component.translatable(progress.phaseKey()).getString();
-            String phaseTitle = "§e⏳ " + Component.translatable("gui.gtcalcboard.loading_recipes_phase",
-                    progress.currentPhase(), progress.totalPhases(), phaseText).getString() + dots;
-
-            int centerY = listY + (listH / 2);
-            graphics.drawCenteredString(font, phaseTitle, listX + listW / 2, centerY - 20, 0xFFE0C040);
-
-            int barW = Math.min(220, listW - 40);
-            int barH = 6;
-            int barX = (listX + listW / 2) - (barW / 2);
-            int barY = centerY - 4;
-
-            graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF222733);
-            graphics.renderOutline(barX, barY, barW, barH, 0xFF3D4659);
-
-            float fillRatio = Math.max(0.15f, (float) progress.currentPhase() / (float) progress.totalPhases());
-            int fillW = (int) (barW * fillRatio);
-            graphics.fill(barX + 1, barY + 1, barX + fillW - 1, barY + barH - 1, 0xFF4A90E2);
-
-            if (progress.detail() != null && !progress.detail().isEmpty()) {
-                graphics.drawCenteredString(font, "§7" + progress.detail(), listX + listW / 2, centerY + 8, 0xFFAAAAAA);
-            }
-            String hint = "§8" + Component.translatable("gui.gtcalcboard.loading_recipe_phase_hint").getString();
-            graphics.drawCenteredString(font, hint, listX + listW / 2, centerY + 20, 0xFF666666);
-        }
-
-        private static void renderRecipeRows(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int listX, int listY, int listW, int visibleRows, int scrollOffset, int mouseX, int mouseY) {
-            List<ApiModelRecipe.Searchable> filteredRecipes = dialog.getFilteredRecipes();
-            ApiModelRecipe.Searchable newlyHoveredRecipe = null;
-            int newlyHoveredRowY = 0;
-
-            for (int i = 0; i < visibleRows; i++) {
-                int index = scrollOffset + i;
-                if (index >= filteredRecipes.size()) break;
-
-                ApiModelRecipe.Searchable sr = filteredRecipes.get(index);
-                int rowY = listY + i * ROW_HEIGHT;
-                int btnW = 44;
-                int btnH = 18;
-                int btnX = listX + listW - btnW - 6;
-                int btnY = rowY + 7;
-                boolean btnHover = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH;
-
-                boolean mouseOverScrollBar = (filteredRecipes.size() > visibleRows) && (mouseX >= listX + listW - 8);
-                boolean rowHover = !dialog.isDraggingScrollBar() && !mouseOverScrollBar && mouseX >= listX && mouseX <= listX + listW && mouseY >= rowY && mouseY <= rowY + ROW_HEIGHT;
-                if (rowHover) {
-                    newlyHoveredRecipe = sr;
-                    newlyHoveredRowY = rowY;
-                }
-
-                renderSingleRow(dialog, graphics, font, sr, i, listX, rowY, listW, btnX, btnY, btnW, btnH, rowHover, btnHover, mouseX, mouseY);
-            }
-
-            if (newlyHoveredRecipe != null) {
-                dialog.setStickyHoverRecipe(newlyHoveredRecipe);
-                dialog.setStickyHoverRowY(newlyHoveredRowY);
+        } else {
+            renderRecipeRows(graphics, font, l, mouseX, mouseY);
+            if (filteredRecipes.size() > visibleRows) {
+                int scrollTrackH = listH - 4;
+                int barH = scrollBarHeight(l);
+                int barY = listY + 2 + (int) ((double) scrollOffset / maxScroll * (scrollTrackH - barH));
+                int barX = listX + listW - 4;
+                boolean barHover = mouseX >= barX - 4 && mouseX <= barX + 8 && mouseY >= listY + 2 && mouseY <= listY + 2 + scrollTrackH;
+                graphics.fill(barX, listY + 2, barX + 3, listY + 2 + scrollTrackH, 0x44000000);
+                graphics.fill(barX, barY, barX + 3, barY + barH, isDraggingScrollBar || barHover ? 0xFF8EA5C8 : 0xFF657595);
             }
         }
 
-        private static void renderSingleRow(ClientSearchDialog dialog, GuiGraphics graphics, Font font, ApiModelRecipe.Searchable sr, int rowIdx, int listX, int rowY, int listW, int btnX, int btnY, int btnW, int btnH, boolean rowHover, boolean btnHover, int mouseX, int mouseY) {
-            boolean isDefault = false;
-            if (ApiUtil.ModCompat.isEmiLoaded()) {
-                String query = dialog.getSearchBox() != null ? dialog.getSearchBox().getValue().trim() : "";
-                isDefault = IntegrationEmi.Search.isDefaultRecipe(sr.recipe(), dialog.getContextualWireTarget() != null, dialog.getQueryEngine().getCurrentContextualDefaultRecipeId(), !query.isEmpty(), query);
-            }
-
-            boolean isSelectedOrHovered = rowHover || (dialog.getStickyHoverRecipe() == sr);
-            renderRowBackground(graphics, listX, rowY, listW, isSelectedOrHovered, isDefault, rowIdx);
-
-            ClientSearch.MatchedOutputResult matched = ClientSearch.findMatchedOutput(
-                    sr,
-                    dialog.getQueryEngine().getCurrentParsedQuery(),
-                    (dialog.getContextualWireTarget() != null && dialog.getContextualWireTarget().sourceStack != null) ? dialog.getContextualWireTarget().sourceStack.getId() : null,
-                    (dialog.getContextualWireTarget() != null && dialog.getContextualWireTarget().sourceStack != null) ? dialog.getContextualWireTarget().sourceStack.getDisplayName() : null
-            );
-            ResourceLocation matchedId = (matched != null) ? matched.id() : null;
-            String matchedName = (matched != null) ? matched.name() : null;
-
-            int iconW = Integration.getActiveAdapter().renderRowIcon(graphics, font, sr.recipe(), listX, rowY, matchedId, matchedName);
-            renderRowText(dialog, graphics, font, sr, listX, rowY, iconW, btnX, isDefault, matchedName);
-
-            renderRowFavoriteStar(graphics, font, sr, btnX, rowY, mouseX, mouseY, isSelectedOrHovered);
-            renderRowActionButton(dialog, graphics, font, btnX, btnY, btnW, btnH, btnHover);
-        }
-
-        private static void renderRowBackground(GuiGraphics graphics, int listX, int rowY, int listW, boolean isHovered, boolean isDefault, int rowIdx) {
-            if (isHovered) {
-                graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, 0xFF2A3649);
-                graphics.renderOutline(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 2, 0xFFFFD700);
-            } else if (isDefault) {
-                graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, 0xFF1B2436);
-                graphics.renderOutline(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 2, 0xFF38BDF8);
-            } else {
-                graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, (rowIdx % 2 == 0 ? 0xFF1A1E26 : 0xFF161A21));
+        // The preview card stays while the mouse is near the dialog or the card
+        if (stickyHoverRecipe != null) {
+            int[] b = ClientSearchPreview.calculatePreviewBounds(stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, sw, sh);
+            if (b == null
+                    || mouseX < Math.min(l.x(), b[0]) - 16 || mouseX > Math.max(l.x() + l.w(), b[0] + b[2]) + 16
+                    || mouseY < Math.min(l.y(), b[1]) - 16 || mouseY > Math.max(l.y() + l.h(), b[1] + b[3]) + 16) {
+                stickyHoverRecipe = null;
             }
         }
+        if (stickyHoverRecipe != null && !filterDialog.isVisible()) {
+            ClientSearchPreview.renderPreview(graphics, stickyHoverRecipe, l.x(), l.y(), l.w(), l.h(), stickyHoverRowY, mouseX, mouseY, 0, sw, sh);
+        }
+    }
 
-        private static void renderRowText(ClientSearchDialog dialog, GuiGraphics graphics, Font font, ApiModelRecipe.Searchable sr, int listX, int rowY, int iconW, int btnX, boolean isDefault, String matchedName) {
-            String rName = sr.displayName();
-            String catText = !sr.categoryName().isEmpty() ? "§7[" + sr.categoryName() + "§7]" : (!sr.categoryId().isEmpty() ? "§7[" + sr.categoryId() + "§7]" : "");
-            String star = isDefault ? "§6★ " : "";
-            String genericBadge = !sr.isSupported() ? "§6[" + Component.translatable("gui.gtcalcboard.search.badge.unsupported").getString() + "] " : "";
+    private static void renderLoadingProgressBar(GuiGraphics graphics, Font font, int listX, int listY, int listW, int listH) {
+        String dots = ".".repeat((int) ((System.currentTimeMillis() / 400L) % 4));
+        var progress = ClientSearch.Cache.getCachingProgress();
+        String phaseText = Component.translatable(progress.phaseKey()).getString();
+        String phaseTitle = "§e⏳ " + Component.translatable("gui.gtcalcboard.loading_recipes_phase",
+                progress.currentPhase(), progress.totalPhases(), phaseText).getString() + dots;
 
-            String line1 = star + genericBadge + (isDefault ? "§b" : "§f") + rName;
-            String genInfo = dialog.resolveGenerationInfo(sr);
-            String line2;
-            if (genInfo != null) {
-                line2 = catText.isEmpty() ? genInfo : (catText + " " + genInfo);
-            } else if (matchedName != null && !matchedName.isEmpty() && !matchedName.equalsIgnoreCase(rName)) {
-                line2 = catText.isEmpty() ? ("§8➔ §e" + matchedName) : (catText + " §8➔ §e" + matchedName);
-            } else {
-                line2 = catText;
+        int centerX = listX + listW / 2;
+        int centerY = listY + listH / 2;
+        graphics.drawCenteredString(font, phaseTitle, centerX, centerY - 20, 0xFFE0C040);
+
+        int barW = Math.min(220, listW - 40);
+        int barH = 6;
+        int barX = centerX - barW / 2;
+        int barY = centerY - 4;
+        graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF222733);
+        graphics.renderOutline(barX, barY, barW, barH, 0xFF3D4659);
+        float fillRatio = Math.max(0.15f, (float) progress.currentPhase() / progress.totalPhases());
+        graphics.fill(barX + 1, barY + 1, barX + (int) (barW * fillRatio) - 1, barY + barH - 1, 0xFF4A90E2);
+
+        if (progress.detail() != null && !progress.detail().isEmpty()) {
+            graphics.drawCenteredString(font, "§7" + progress.detail(), centerX, centerY + 8, 0xFFAAAAAA);
+        }
+        graphics.drawCenteredString(font, "§8" + Component.translatable("gui.gtcalcboard.loading_recipe_phase_hint").getString(), centerX, centerY + 20, 0xFF666666);
+    }
+
+    private void renderRecipeRows(GuiGraphics graphics, Font font, Layout l, int mouseX, int mouseY) {
+        int listX = l.listX(), listW = l.listW(), visibleRows = l.visibleRows();
+        boolean mouseOverScrollBar = filteredRecipes.size() > visibleRows && mouseX >= listX + listW - 8;
+        ApiModelRecipe.Searchable newlyHovered = null;
+        int newlyHoveredRowY = 0;
+
+        for (int i = 0; i < visibleRows && scrollOffset + i < filteredRecipes.size(); i++) {
+            ApiModelRecipe.Searchable sr = filteredRecipes.get(scrollOffset + i);
+            int rowY = l.listY() + i * ROW_HEIGHT;
+            boolean rowHover = !isDraggingScrollBar && !mouseOverScrollBar && hit(mouseX, mouseY, listX, rowY, listW, ROW_HEIGHT);
+            if (rowHover) {
+                newlyHovered = sr;
+                newlyHoveredRowY = rowY;
             }
-
-            int textStartX = listX + Math.max(58, iconW + 4);
-            int maxTextW = (btnX - 24) - textStartX;
-            if (maxTextW > 20) {
-                graphics.drawString(font, font.plainSubstrByWidth(line1, maxTextW), textStartX, rowY + 6, isDefault ? 0xFF38BDF8 : 0xFFFFFFFF, false);
-                if (!line2.isEmpty()) {
-                    graphics.drawString(font, font.plainSubstrByWidth(line2, maxTextW), textStartX, rowY + 18, 0xFFAAAAAA, false);
-                }
-            }
+            renderRow(graphics, font, sr, i, listX, rowY, listW, rowHover, mouseX, mouseY);
         }
 
-        private static void renderRowFavoriteStar(GuiGraphics graphics, Font font, ApiModelRecipe.Searchable sr, int btnX, int rowY, int mouseX, int mouseY, boolean isHovered) {
-            boolean isFav = ClientSearchDialog.isRecipeFavorite(sr.recipe());
-            int favStarX = btnX - 20;
-            int favStarY = rowY + 7;
-            boolean favStarHover = mouseX >= favStarX && mouseX <= favStarX + 16 && mouseY >= favStarY && mouseY <= favStarY + 18;
+        if (newlyHovered != null) {
+            stickyHoverRecipe = newlyHovered;
+            stickyHoverRowY = newlyHoveredRowY;
+        }
+    }
 
-            if (isFav || favStarHover || isHovered) {
-                graphics.drawString(font, isFav ? "⭐" : "☆", favStarX + 4, favStarY + 5, isFav ? 0xFFFFD700 : (favStarHover ? 0xFFFDE047 : 0xFF64748B), false);
-            }
+    private void renderRow(GuiGraphics graphics, Font font, ApiModelRecipe.Searchable sr, int rowIdx, int listX, int rowY, int listW, boolean rowHover, int mouseX, int mouseY) {
+        int btnX = listX + listW - ROW_BTN_W - 6;
+        int btnY = rowY + 7;
+        int btnH = 18;
+        ContextualWireTarget target = contextualWireTarget;
+
+        boolean isDefault = ApiUtil.ModCompat.isEmiLoaded() && IntegrationEmi.Search.isDefaultRecipe(sr.recipe(), target != null,
+                queryEngine.getCurrentContextualDefaultRecipeId(), !searchBox.getValue().trim().isEmpty(), searchBox.getValue().trim());
+
+        // Background
+        boolean highlighted = rowHover || stickyHoverRecipe == sr;
+        if (highlighted || isDefault) {
+            graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, highlighted ? 0xFF2A3649 : 0xFF1B2436);
+            graphics.renderOutline(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 2, highlighted ? 0xFFFFD700 : 0xFF38BDF8);
+        } else {
+            graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, rowIdx % 2 == 0 ? 0xFF1A1E26 : 0xFF161A21);
         }
 
-        private static void renderRowActionButton(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int btnX, int btnY, int btnW, int btnH, boolean btnHover) {
-            graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, btnHover ? 0xFF2A6840 : 0xFF1E4D2F);
-            graphics.renderOutline(btnX, btnY, btnW, btnH, 0xFF359050);
-            String btnText = (dialog.getSwitchTargetNode() != null)
-                    ? ("⟲ " + Component.translatable("gui.gtcalcboard.switch_recipe.apply").getString())
-                    : ("➕ " + Component.translatable("gui.gtcalcboard.add_btn").getString());
-            graphics.drawCenteredString(font, btnText, btnX + btnW / 2, btnY + 5, 0xFFFFFFFF);
-        }
+        boolean hasStack = target != null && target.sourceStack != null;
+        ClientSearch.MatchedOutputResult matched = ClientSearch.findMatchedOutput(sr, queryEngine.getCurrentParsedQuery(),
+                hasStack ? target.sourceStack.getId() : null, hasStack ? target.sourceStack.getDisplayName() : null);
+        ResourceLocation matchedId = matched != null ? matched.id() : null;
+        String matchedName = matched != null ? matched.name() : null;
+        int iconW = Integration.getActiveAdapter().renderRowIcon(graphics, font, sr.recipe(), listX, rowY, matchedId, matchedName);
 
-        private static void renderScrollbar(ClientSearchDialog dialog, GuiGraphics graphics, int listX, int listY, int listW, int listH, int visibleRows, int maxScroll, int scrollOffset, int mouseX, int mouseY) {
-            int scrollTrackH = listH - 4;
-            int barH = Math.max(16, (int) ((double) visibleRows / dialog.getFilteredRecipes().size() * scrollTrackH));
-            int barY = listY + 2 + (int) ((double) scrollOffset / maxScroll * (scrollTrackH - barH));
-            int barX = listX + listW - 4;
-            boolean barHover = mouseX >= barX - 4 && mouseX <= barX + 8 && mouseY >= listY + 2 && mouseY <= listY + 2 + scrollTrackH;
-            int thumbColor = (dialog.isDraggingScrollBar() || barHover) ? 0xFF8EA5C8 : 0xFF657595;
-            graphics.fill(barX, listY + 2, barX + 3, listY + 2 + scrollTrackH, 0x44000000);
-            graphics.fill(barX, barY, barX + 3, barY + barH, thumbColor);
-        }
+        // Text: name on the first line; category plus power or the matched output on the second
+        String rName = sr.displayName();
+        String catText = !sr.categoryName().isEmpty() ? "§7[" + sr.categoryName() + "§7]" : (!sr.categoryId().isEmpty() ? "§7[" + sr.categoryId() + "§7]" : "");
+        String badge = !sr.isSupported() ? "§6[" + Component.translatable("gui.gtcalcboard.search.badge.unsupported").getString() + "] " : "";
+        String line1 = (isDefault ? "§6★ " : "") + badge + (isDefault ? "§b" : "§f") + rName;
+        String genInfo = resolveGenerationInfo(sr);
+        String extra = genInfo != null ? genInfo
+                : matchedName != null && !matchedName.isEmpty() && !matchedName.equalsIgnoreCase(rName) ? "§8➔ §e" + matchedName : null;
+        String line2 = extra == null ? catText : catText.isEmpty() ? extra : catText + " " + extra;
 
-        private static void updateStickyHover(ClientSearchDialog dialog, int x, int y, int dialogW, int dialogH, int mouseX, int mouseY, int sw, int sh) {
-            ApiModelRecipe.Searchable sticky = dialog.getStickyHoverRecipe();
-            if (sticky == null) return;
-            int[] bounds = ClientSearchPreview.calculatePreviewBounds(sticky, x, y, dialogW, dialogH, dialog.getStickyHoverRowY(), sw, sh);
-            if (bounds != null) {
-                int minX = Math.min(x, bounds[0]) - 16;
-                int maxX = Math.max(x + dialogW, bounds[0] + bounds[2]) + 16;
-                int minY = Math.min(y, bounds[1]) - 16;
-                int maxY = Math.max(y + dialogH, bounds[1] + bounds[3]) + 16;
-                if (mouseX < minX || mouseX > maxX || mouseY < minY || mouseY > maxY) {
-                    dialog.setStickyHoverRecipe(null);
-                }
-            } else {
-                dialog.setStickyHoverRecipe(null);
+        int textStartX = listX + Math.max(58, iconW + 4);
+        int maxTextW = (btnX - 24) - textStartX;
+        if (maxTextW > 20) {
+            graphics.drawString(font, font.plainSubstrByWidth(line1, maxTextW), textStartX, rowY + 6, isDefault ? 0xFF38BDF8 : 0xFFFFFFFF, false);
+            if (!line2.isEmpty()) {
+                graphics.drawString(font, font.plainSubstrByWidth(line2, maxTextW), textStartX, rowY + 18, 0xFFAAAAAA, false);
             }
         }
 
-        private static void renderPrefixSidePanel(ClientSearchDialog dialog, GuiGraphics graphics, Font font, int sideX, int y, int sideW, int dialogH, int mouseX, int mouseY) {
-            graphics.fill(sideX, y, sideX + sideW, y + dialogH, 0xFF1E222B);
-            graphics.renderOutline(sideX, y, sideW, dialogH, 0xFF4A90E2);
+        // Favorite star
+        boolean isFav = ClientSearch.Cache.isRecipeFavorite(sr.recipe());
+        int favStarX = btnX - 20;
+        boolean favStarHover = hit(mouseX, mouseY, favStarX, btnY, 16, 18);
+        if (isFav || favStarHover || highlighted) {
+            graphics.drawString(font, isFav ? "⭐" : "☆", favStarX + 4, btnY + 5, isFav ? 0xFFFFD700 : (favStarHover ? 0xFFFDE047 : 0xFF64748B), false);
+        }
 
-            graphics.fill(sideX, y, sideX + sideW, y + 24, 0xFF282E3B);
-            String headerTitle = "§e⌨ " + Component.translatable("gui.gtcalcboard.search.prefix_guide.title").getString();
-            graphics.drawString(font, font.plainSubstrByWidth(headerTitle, sideW - 10), sideX + 6, y + 8, 0xFFFFFFFF, false);
+        // Add / Switch button
+        boolean btnHover = hit(mouseX, mouseY, btnX, btnY, ROW_BTN_W, btnH);
+        graphics.fill(btnX, btnY, btnX + ROW_BTN_W, btnY + btnH, btnHover ? 0xFF2A6840 : 0xFF1E4D2F);
+        graphics.renderOutline(btnX, btnY, ROW_BTN_W, btnH, 0xFF359050);
+        String btnText = switchTargetNode != null
+                ? "⟲ " + Component.translatable("gui.gtcalcboard.switch_recipe.apply").getString()
+                : "➕ " + Component.translatable("gui.gtcalcboard.add_btn").getString();
+        graphics.drawCenteredString(font, btnText, btnX + ROW_BTN_W / 2, btnY + 5, 0xFFFFFFFF);
+    }
 
-            int itemW = sideW - 12;
-            int itemSpacing = Math.min(28, (dialogH - 32) / Math.max(1, ClientSearchDialog.PREFIX_ITEMS.size()));
-            int itemH = Math.min(24, itemSpacing - 2);
-            int textYOffset = (itemH - 8) / 2;
-            ClientSearchDialog.PrefixGuideItem hoveredItem = null;
+    private void renderPrefixSidePanel(GuiGraphics graphics, Font font, Layout l, int mouseX, int mouseY) {
+        int sideX = l.sideX(), y = l.y(), dialogH = l.h();
+        graphics.fill(sideX, y, sideX + SIDE_W, y + dialogH, 0xFF1E222B);
+        graphics.renderOutline(sideX, y, SIDE_W, dialogH, 0xFF4A90E2);
+        graphics.fill(sideX, y, sideX + SIDE_W, y + 24, 0xFF282E3B);
+        String headerTitle = "§e⌨ " + Component.translatable("gui.gtcalcboard.search.prefix_guide.title").getString();
+        graphics.drawString(font, font.plainSubstrByWidth(headerTitle, SIDE_W - 10), sideX + 6, y + 8, 0xFFFFFFFF, false);
 
-            for (int i = 0; i < ClientSearchDialog.PREFIX_ITEMS.size(); i++) {
-                ClientSearchDialog.PrefixGuideItem item = ClientSearchDialog.PREFIX_ITEMS.get(i);
-                int itemX = sideX + 6;
-                int itemY = y + 28 + i * itemSpacing;
+        int itemW = SIDE_W - 12;
+        int itemH = Math.min(24, l.itemSpacing() - 2);
+        int textYOffset = (itemH - 8) / 2;
+        PrefixGuideItem hoveredItem = null;
 
-                boolean hover = mouseX >= itemX && mouseX <= itemX + itemW && mouseY >= itemY && mouseY <= itemY + itemH;
-                if (hover) hoveredItem = item;
+        for (int i = 0; i < PREFIX_ITEMS.size(); i++) {
+            PrefixGuideItem item = PREFIX_ITEMS.get(i);
+            int itemX = sideX + 6;
+            int itemY = y + 28 + i * l.itemSpacing();
+            boolean hover = hit(mouseX, mouseY, itemX, itemY, itemW, itemH);
+            if (hover) hoveredItem = item;
 
-                graphics.fill(itemX, itemY, itemX + itemW, itemY + itemH, hover ? item.hoverBg() : 0xFF151922);
-                graphics.renderOutline(itemX, itemY, itemW, itemH, hover ? item.color() : 0xFF334155);
+            graphics.fill(itemX, itemY, itemX + itemW, itemY + itemH, hover ? item.hoverBg() : 0xFF151922);
+            graphics.renderOutline(itemX, itemY, itemW, itemH, hover ? item.color() : 0xFF334155);
+            graphics.fill(itemX + 2, itemY + 2, itemX + 18, itemY + itemH - 2, 0xFF0F172A);
+            graphics.drawCenteredString(font, item.prefix(), itemX + 10, itemY + textYOffset, item.color());
 
-                graphics.fill(itemX + 2, itemY + 2, itemX + 18, itemY + itemH - 2, 0xFF0F172A);
-                graphics.drawCenteredString(font, item.prefix(), itemX + 10, itemY + textYOffset, item.color());
+            String label = Component.translatable(item.labelKey()).getString();
+            if (label.startsWith(item.prefix())) label = label.substring(item.prefix().length()).trim();
+            graphics.drawString(font, font.plainSubstrByWidth(label, itemW - 22), itemX + 22, itemY + textYOffset, hover ? 0xFFFFFFFF : 0xFFCCCCCC, false);
+        }
 
-                String label = Component.translatable(item.labelKey()).getString();
-                if (label.startsWith(item.prefix())) {
-                    label = label.substring(item.prefix().length()).trim();
-                }
-                graphics.drawString(font, font.plainSubstrByWidth(label, itemW - 22), itemX + 22, itemY + textYOffset, hover ? 0xFFFFFFFF : 0xFFCCCCCC, false);
-            }
-
-            if (hoveredItem != null && !dialog.getFilterDialog().isVisible()) {
-                List<Component> tooltipLines = new ArrayList<>();
-                tooltipLines.add(Component.literal("§6§l" + Component.translatable(hoveredItem.labelKey()).getString()));
-                tooltipLines.add(Component.literal("§7" + Component.translatable(hoveredItem.descKey()).getString()));
-                tooltipLines.add(Component.literal("§8----------------------"));
-                tooltipLines.add(Component.literal("§e★ " + Component.translatable("gui.gtcalcboard.search.prefix.click_hint").getString()));
-                ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltipLines, mouseX, mouseY, dialog.getParent().width, dialog.getParent().height);
-            }
+        if (hoveredItem != null && !filterDialog.isVisible()) {
+            List<Component> tooltipLines = List.of(
+                    Component.literal("§6§l" + Component.translatable(hoveredItem.labelKey()).getString()),
+                    Component.literal("§7" + Component.translatable(hoveredItem.descKey()).getString()),
+                    Component.literal("§8----------------------"),
+                    Component.literal("§e★ " + Component.translatable("gui.gtcalcboard.search.prefix.click_hint").getString()));
+            ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltipLines, mouseX, mouseY, parent.width, parent.height);
         }
     }
 
@@ -1252,148 +880,56 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
         private Spawner() {}
 
-        public static void spawnRecipeAt(
-                ClientSearchDialog dialog,
-                ApiModelRecipe.Searchable sr,
-                int screenWidth,
-                int screenHeight,
-                ClientGuiScreen parent,
-                ClientSearchDialog.ContextualWireTarget contextualWireTarget,
-                boolean hasTargetSpawnPos,
-                double targetSpawnCanvasX,
-                double targetSpawnCanvasY
-        ) {
-            if (sr == null) return;
-            double[] pos = calculateSpawnPosition(contextualWireTarget, hasTargetSpawnPos, targetSpawnCanvasX, targetSpawnCanvasY, screenWidth, screenHeight);
-            double spawnX = pos[0];
-            double spawnY = pos[1];
+        /** Wires the new node to the slot the search was started from, with Balance when Shift was held. */
+        public static void linkContextualWire(ClientGuiScreen parent, ContextualWireTarget target, ApiModelNode node) {
+            ApiModelNode sourceNode = target.sourceNode;
+            boolean forward = !target.sourceIsInput; // from the source's output into the new node
+            int idx = forward ? findMatchedInputIndex(node, target.sourceStack) : findMatchedOutputIndex(node, target.sourceStack);
+            if (idx < 0) return;
 
-            ApiModelRecipe.CompoundBuilder.CompoundCluster cluster = null;
-            if (ApiUtil.ModCompat.isEmiLoaded()) {
-                cluster = IntegrationEmi.StepDetector.tryDetectAndBuild(sr.recipe(), null, spawnX, spawnY);
-            }
+            ApiModelGraph graph = parent.getGraph();
+            String fromId = forward ? sourceNode.getId() : node.getId();
+            int fromIdx = forward ? target.sourcePortIdx : idx;
+            String toId = forward ? node.getId() : sourceNode.getId();
+            int toIdx = forward ? idx : target.sourcePortIdx;
+            ApiModelGraph.ConnectionEdge newEdge = new ApiModelGraph.ConnectionEdge(fromId, fromIdx, toId, toIdx);
+            graph.addConnection(fromId, fromIdx, toId, toIdx);
 
-            if (cluster != null && !cluster.nodes().isEmpty()) {
-                spawnCompoundCluster(dialog, parent, contextualWireTarget, cluster);
-                return;
-            }
-
-            ApiModelNode node = convertRecipeToNode(sr.recipe());
-            if (node != null) {
-                node.setPosX(spawnX);
-                node.setPosY(spawnY);
-
-                parent.addNode(node);
-                CalcBoard.LOGGER.info(
-                        "[GTCalcBoard] [UI] Added recipe node '{}' to board (Category: {}, Outputs: {}).",
-                        node.getName(), node.getRecipeCategoryId(), node.getOutputs().size()
-                );
-
-                if (contextualWireTarget != null) {
-                    linkContextualWire(parent, contextualWireTarget, node);
-                    dialog.clearContextualWireTarget();
-                    parent.rebuildWidgets();
-                }
-
-                parent.markSummaryDirty();
-                dialog.setVisible(false);
+            Double oldMachineCount = null;
+            Double newMachineCount = null;
+            if (target.shiftAutoRatio) {
+                oldMachineCount = node.getMachineCount();
+                double matched = forward
+                        ? ApiSolver.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx, node, idx)
+                        : ApiSolver.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx);
+                newMachineCount = matched;
+                node.setMachineCount(matched);
+                ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(
+                        Component.translatable("message.gtcalcboard.shift_connect_matched", node.getName(), String.format(Locale.ROOT, "%.0f", matched))));
+                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
             } else {
-                CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to ApiModelNode: {}", sr.displayName());
-                dialog.setVisible(false);
+                ApiModelNode from = forward ? sourceNode : node;
+                ApiModelNode to = forward ? node : sourceNode;
+                ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(
+                        Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", from.getName(), to.getName())));
+                CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
-        }
-
-        private static double[] calculateSpawnPosition(
-                ClientSearchDialog.ContextualWireTarget target,
-                boolean hasTargetSpawnPos,
-                double targetSpawnX,
-                double targetSpawnY,
-                int screenWidth,
-                int screenHeight
-        ) {
-            if (target != null) {
-                double sx = !target.sourceIsInput ? target.canvasX : target.canvasX - 245;
-                return new double[]{sx, target.canvasY - 30};
-            }
-            if (hasTargetSpawnPos) {
-                return new double[]{targetSpawnX - 80, targetSpawnY - 30};
-            }
-            double[] center = ClientGuiScreen.getNextNodeCenterPosition(screenWidth, screenHeight);
-            return new double[]{center[0], center[1]};
-        }
-
-        private static void spawnCompoundCluster(ClientSearchDialog dialog, ClientGuiScreen parent, ClientSearchDialog.ContextualWireTarget target, ApiModelRecipe.CompoundBuilder.CompoundCluster cluster) {
-            for (ApiModelNode n : cluster.nodes()) {
-                parent.addNode(n);
-            }
-            if (cluster.frame() != null) {
-                parent.getGraph().addFrame(cluster.frame());
-            }
-            for (ApiModelGraph.ConnectionEdge edge : cluster.internalEdges()) {
-                parent.getGraph().addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex());
-            }
-            if (target != null) {
-                ApiModelNode targetConnectNode = !target.sourceIsInput ? cluster.nodes().get(0) : cluster.nodes().get(cluster.nodes().size() - 1);
-                linkContextualWire(parent, target, targetConnectNode);
-                dialog.clearContextualWireTarget();
-                parent.rebuildWidgets();
-            }
-            parent.markSummaryDirty();
-            dialog.setVisible(false);
-        }
-
-        public static void linkContextualWire(ClientGuiScreen parent, ClientSearchDialog.ContextualWireTarget target, ApiModelNode node) {
-            if (!target.sourceIsInput) {
-                connectContextualForwardWire(parent, target, node, target.sourceNode, target.sourceStack);
-            } else {
-                connectContextualReverseWire(parent, target, node, target.sourceNode, target.sourceStack);
-            }
+            parent.recordCommand(new ApiHistoryCommands.ConnectWire(newEdge, target.shiftAutoRatio ? node.getId() : null, oldMachineCount, newMachineCount));
+            ClientTutorial.getInstance().onWireConnected(target.shiftAutoRatio);
         }
 
         public static ApiModelNode convertRecipeToNode(Object recipe) {
             if (recipe instanceof Supplier<?> supp) {
-                Object obj = supp.get();
-                if (obj instanceof ApiModelNode rn) return rn;
-            } else if (recipe instanceof ApiModelNode rn) {
+                return supp.get() instanceof ApiModelNode rn ? rn : null;
+            }
+            if (recipe instanceof ApiModelNode rn) {
                 return rn.copy();
-            } else {
-                ApiModelNode node = Integration.getActiveAdapter().convertToNode(recipe);
-                if (node == null && recipe instanceof IntegrationJei.Wrapper<?> jrw) {
-                    return IntegrationJeiConverter.convert(jrw);
-                }
-                return node;
             }
-            return null;
-        }
-
-        private static void connectContextualForwardWire(ClientGuiScreen parent, ClientSearchDialog.ContextualWireTarget target, ApiModelNode node, ApiModelNode sourceNode, ApiModelRecipe.Stack sourceStack) {
-            ApiModelGraph graph = parent.getGraph();
-            int matchedInIdx = findMatchedInputIndex(node, sourceStack);
-
-            if (matchedInIdx >= 0) {
-                ApiModelGraph.ConnectionEdge newEdge = new ApiModelGraph.ConnectionEdge(sourceNode.getId(), target.sourcePortIdx, node.getId(), matchedInIdx);
-                graph.addConnection(sourceNode.getId(), target.sourcePortIdx, node.getId(), matchedInIdx);
-
-                Double oldMachineCount = target.shiftAutoRatio ? node.getMachineCount() : null;
-                Double newMachineCount = null;
-
-                if (target.shiftAutoRatio) {
-                    double matched = ApiSolver.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx, node, matchedInIdx);
-                    newMachineCount = matched;
-                    node.setMachineCount(matched);
-                    ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(
-                            Component.translatable("message.gtcalcboard.shift_connect_matched", node.getName(), String.format(java.util.Locale.ROOT, "%.0f", matched))
-                    ));
-                    CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-                } else {
-                    ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(
-                            Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", sourceNode.getName(), node.getName())
-                    ));
-                    CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
-                }
-                parent.recordCommand(new ApiHistoryCommands.ConnectWire(newEdge, target.shiftAutoRatio ? node.getId() : null, oldMachineCount, newMachineCount));
-                ClientTutorial.getInstance().onWireConnected(target.shiftAutoRatio);
+            ApiModelNode node = Integration.getActiveAdapter().convertToNode(recipe);
+            if (node == null && recipe instanceof IntegrationJei.Wrapper<?> jrw) {
+                return IntegrationJeiConverter.convert(jrw);
             }
+            return node;
         }
 
         private static int findMatchedInputIndex(ApiModelNode node, ApiModelRecipe.Stack sourceStack) {
@@ -1407,36 +943,6 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                 }
             }
             return -1;
-        }
-
-        private static void connectContextualReverseWire(ClientGuiScreen parent, ClientSearchDialog.ContextualWireTarget target, ApiModelNode node, ApiModelNode sourceNode, ApiModelRecipe.Stack sourceStack) {
-            ApiModelGraph graph = parent.getGraph();
-            int matchedOutIdx = findMatchedOutputIndex(node, sourceStack);
-
-            if (matchedOutIdx >= 0) {
-                ApiModelGraph.ConnectionEdge newEdge = new ApiModelGraph.ConnectionEdge(node.getId(), matchedOutIdx, sourceNode.getId(), target.sourcePortIdx);
-                graph.addConnection(node.getId(), matchedOutIdx, sourceNode.getId(), target.sourcePortIdx);
-
-                Double oldMachineCount = target.shiftAutoRatio ? node.getMachineCount() : null;
-                Double newMachineCount = null;
-
-                if (target.shiftAutoRatio) {
-                    double matched = ApiSolver.calculateProducerMatchCount(graph, node, matchedOutIdx, sourceNode, target.sourcePortIdx);
-                    newMachineCount = matched;
-                    node.setMachineCount(matched);
-                    ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(
-                            Component.translatable("message.gtcalcboard.shift_connect_matched", node.getName(), String.format(java.util.Locale.ROOT, "%.0f", matched))
-                    ));
-                    CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));
-                } else {
-                    ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(
-                            Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", node.getName(), sourceNode.getName())
-                    ));
-                    CalcBoardClient.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
-                }
-                parent.recordCommand(new ApiHistoryCommands.ConnectWire(newEdge, target.shiftAutoRatio ? node.getId() : null, oldMachineCount, newMachineCount));
-                ClientTutorial.getInstance().onWireConnected(target.shiftAutoRatio);
-            }
         }
 
         private static int findMatchedOutputIndex(ApiModelNode node, ApiModelRecipe.Stack sourceStack) {

@@ -6,22 +6,18 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.List;
 
-/**
- * Serializes board canvas state, machine nodes, frames, sticky notes, and port connections
- * into JSON payloads consumed by the web dashboard frontend.
- */
+/** Turns a board page into the JSON the web dashboard reads. */
 public final class ClientWebJson {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    public static String serialize(com.gtceu.calcboard.ApiStoragePages.Page page) {
+    public static String serialize(ApiStoragePages.Page page) {
         if (page == null) return "{}";
         return serialize(page.getGraph(), page.getId(), page.getName(), page.getPanX(), page.getPanY(), page.getZoom());
     }
 
     public static String serialize(ApiModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
-        JsonObject root = serializeToJson(graph, pageId, pageTitle, panX, panY, zoom);
-        return GSON.toJson(root);
+        return GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom));
     }
 
     public static JsonObject serializeToJson(ApiModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
@@ -37,411 +33,283 @@ public final class ClientWebJson {
         viewport.addProperty("zoom", zoom);
         root.add("viewport", viewport);
 
+        JsonArray nodes = new JsonArray(), connections = new JsonArray(), frames = new JsonArray(), notes = new JsonArray();
         if (graph != null) {
             for (ApiModelBox frame : graph.getFrames()) {
-                if (frame != null && frame.isSharedMachineFrame() && frame.getViewMode() == com.gtceu.calcboard.ApiModelTypes.PoolView.EMBEDDED_PANEL) {
+                if (frame != null && frame.isSharedMachineFrame() && frame.getViewMode() == ApiModelTypes.PoolView.EMBEDDED_PANEL) {
                     frame.relayoutEmbeddedCards(graph);
                 }
             }
+            for (ApiModelNode node : graph.getNodes()) nodes.add(node(node, graph));
+            for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) connections.add(connection(edge, graph));
+            for (ApiModelBox frame : graph.getFrames()) frames.add(frame(frame, graph));
+            for (ApiModelBox.Note note : graph.getStickyNotes()) {
+                JsonObject o = new JsonObject();
+                o.addProperty("id", note.getId());
+                o.addProperty("title", note.getTitle());
+                o.addProperty("content", note.getContent());
+                o.addProperty("color", note.getColor());
+                o.addProperty("posX", note.getPosX());
+                o.addProperty("posY", note.getPosY());
+                o.addProperty("width", note.getWidth());
+                o.addProperty("height", note.getHeight());
+                notes.add(o);
+            }
         }
-
-        root.add("nodes", serializeNodes(graph));
-        root.add("connections", serializeConnections(graph));
-        root.add("frames", serializeFrames(graph));
-        root.add("stickyNotes", serializeStickyNotes(graph));
-
+        root.add("nodes", nodes);
+        root.add("connections", connections);
+        root.add("frames", frames);
+        root.add("stickyNotes", notes);
         return root;
     }
 
-    private static JsonArray serializeNodes(ApiModelGraph graph) {
-        JsonArray array = new JsonArray();
-        if (graph == null) return array;
+    private static JsonObject node(ApiModelNode node, ApiModelGraph graph) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", node.getId());
+        o.addProperty("type", node.isReroute() ? "JUNCTION" : node.isBoundaryPin() ? "PIN" : node.isModule() ? "COMPOUND"
+                : node.getRole() != null ? node.getRole().getRoleType().name() : "MACHINE");
+        o.addProperty("title", node.getName());
+        o.addProperty("machineId", machineId(node));
+        o.addProperty("tier", node.getTargetTier() != null ? node.getTargetTier().name() : "LV");
+        o.addProperty("posX", node.getPosX());
+        o.addProperty("posY", node.getPosY());
 
-        for (ApiModelNode node : graph.getNodes()) {
-            JsonObject nodeObj = new JsonObject();
-            nodeObj.addProperty("id", node.getId());
-            nodeObj.addProperty("type", resolveNodeType(node));
-            nodeObj.addProperty("title", node.getName());
-            nodeObj.addProperty("machineId", resolveMachineId(node));
-            nodeObj.addProperty("tier", node.getTargetTier() != null ? node.getTargetTier().name() : "LV");
-            nodeObj.addProperty("posX", node.getPosX());
-            nodeObj.addProperty("posY", node.getPosY());
-            nodeObj.addProperty("width", resolveCardWidth(node, graph));
-            nodeObj.addProperty("height", resolveCardHeight(node, graph));
-            nodeObj.addProperty("isFlipped", node.isFlipped());
-
-            ApiModelBox emb = graph.getEmbeddedFrameForNode(node.getId());
-            nodeObj.addProperty("isEmbedded", emb != null);
-            if (emb != null) {
-                nodeObj.addProperty("embeddedFrameId", emb.getId());
-            }
-            ApiModelBox folded = graph.getFoldedFrameForNode(node.getId());
-            nodeObj.addProperty("isFoldedInFrame", folded != null);
-            if (folded != null) {
-                nodeObj.addProperty("foldedFrameId", folded.getId());
-            }
-
-            nodeObj.add("metrics", serializeNodeMetrics(node));
-            nodeObj.add("inputs", serializeInputPorts(node));
-            nodeObj.add("outputs", serializeOutputPorts(node));
-
-            if (node.isReroute()) {
-                serializeJunctionData(node, graph, nodeObj);
-            }
-
-            array.add(nodeObj);
+        boolean small = node.isReroute() || node.isBoundaryPin();
+        boolean inPanel = graph.isNodeInEmbeddedPanel(node.getId());
+        int rows = Math.max(node.getInputs().size(), node.getOutputs().size());
+        double width, height;
+        if (small) {
+            width = height = 32.0;
+        } else if (inPanel) {
+            width = node.getCardWidth() > 0 ? node.getCardWidth() : 245.0;
+            height = Math.max(40.0, 16.0 + (rows > 0 ? rows * 16.0 + 4.0 : 16.0) + 4.0);
+        } else {
+            width = node.getCardWidth();
+            height = Math.max((node.isModule() ? 62 : 80) + Math.max(1, rows) * 18 + 8, (double) node.getCardHeight());
         }
-        return array;
-    }
+        o.addProperty("width", width);
+        o.addProperty("height", height);
+        o.addProperty("isFlipped", node.isFlipped());
 
-    private static void serializeJunctionData(ApiModelNode node, ApiModelGraph graph, JsonObject nodeObj) {
-        nodeObj.addProperty("supplyMode", node.getSupplyMode() != null ? node.getSupplyMode().name() : "NONE");
-        nodeObj.addProperty("allocatedInputRate", roundThreeDecimals(node.getAllocatedInputRate()));
-        nodeObj.addProperty("allocatedExportRate", roundThreeDecimals(node.getAllocatedExportRate()));
+        ApiModelBox emb = graph.getEmbeddedFrameForNode(node.getId());
+        o.addProperty("isEmbedded", emb != null);
+        if (emb != null) o.addProperty("embeddedFrameId", emb.getId());
+        ApiModelBox folded = graph.getFoldedFrameForNode(node.getId());
+        o.addProperty("isFoldedInFrame", folded != null);
+        if (folded != null) o.addProperty("foldedFrameId", folded.getId());
 
-        if (node.isLinkedJunction()) {
-            serializeLinkedSource(node, graph, nodeObj);
-        }
-        if (!node.getExportTargets().isEmpty()) {
-            serializeExportTargets(node, nodeObj);
-        }
-    }
-
-    private static void serializeLinkedSource(ApiModelNode node, ApiModelGraph graph, JsonObject nodeObj) {
-        JsonObject linkObj = new JsonObject();
-        String srcPageId = node.getLinkedSourcePageId();
-        String srcNodeId = node.getLinkedSourceNodeId();
-        linkObj.addProperty("pageId", srcPageId);
-        linkObj.addProperty("nodeId", srcNodeId);
-
-        ApiStoragePages.Page srcPage = (srcPageId != null && !srcPageId.isEmpty())
-                ? ApiStorage.PageRegistry.resolvePage(srcPageId)
-                : null;
-        ApiModelNode srcNode = (srcPage != null && srcNodeId != null)
-                ? srcPage.getGraph().findNodeById(srcNodeId)
-                : null;
-
-        linkObj.addProperty("pageName", resolvePageName(srcPage, srcPageId));
-        linkObj.addProperty("nodeName", resolveNodeName(srcNode, srcNodeId));
-        linkObj.addProperty("isBroken", srcPage == null || srcNode == null);
-
-        ApiSolverWorkspace.WorkspaceFlowResult flowResult = ApiSolverWorkspace.getLastResult();
-        linkObj.addProperty("isCircular", flowResult != null && flowResult.isCircular(node.getId()));
-
-        double demand = graph != null
-                ? ApiSolverLinear.Matrix.calculateTotalConnectedPortDemand(graph, node, 0, null)
-                : 0.0;
-        double alloc = node.getAllocatedInputRate();
-        linkObj.addProperty("demandRate", roundThreeDecimals(demand));
-        linkObj.addProperty("isStarved", demand > 0.0001 && alloc < demand - 0.0001);
-        int reqPri = ApiSolverWorkspace.getOutgoingMaxPriority(graph, node);
-        linkObj.addProperty("priority", reqPri);
-
-        if (srcPage != null && srcNode != null) {
-            ApiSolverWorkspace.SourceJunctionMetrics metrics =
-                    ApiSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode);
-            JsonObject mObj = new JsonObject();
-            mObj.addProperty("totalProduction", roundThreeDecimals(metrics.totalProduction()));
-            mObj.addProperty("totalUsage", roundThreeDecimals(metrics.totalUsage()));
-            mObj.addProperty("availableSurplus", roundThreeDecimals(metrics.availableSurplus()));
-            linkObj.add("metrics", mObj);
-        }
-
-        nodeObj.add("linkedSource", linkObj);
-    }
-
-    private static String resolvePageName(ApiStoragePages.Page page, String fallbackId) {
-        if (page != null && page.getName() != null && !page.getName().isEmpty()) {
-            return page.getName();
-        }
-        return fallbackId != null ? fallbackId : "";
-    }
-
-    private static String resolveNodeName(ApiModelNode node, String fallbackId) {
-        if (node != null && node.getName() != null && !node.getName().isEmpty()) {
-            return node.getName();
-        }
-        return fallbackId != null ? fallbackId : "";
-    }
-
-    private static void serializeExportTargets(ApiModelNode node, JsonObject nodeObj) {
-        JsonArray expArr = new JsonArray();
-        for (ApiModelPorts.CrossPageTarget t : node.getExportTargets()) {
-            JsonObject tObj = new JsonObject();
-            tObj.addProperty("targetPageId", t.targetPageId());
-            ApiStoragePages.Page targetPage = ApiStorage.PageRegistry.resolvePage(t.targetPageId());
-            tObj.addProperty("targetPageName", resolvePageName(targetPage, t.targetPageId()));
-            tObj.addProperty("priority", t.priority());
-            tObj.addProperty("fixedLimit", roundThreeDecimals(t.fixedLimit()));
-            expArr.add(tObj);
-        }
-        nodeObj.add("exportTargets", expArr);
-    }
-
-    private static double resolveCardHeight(ApiModelNode node, ApiModelGraph graph) {
-        if (node.isReroute() || node.isBoundaryPin()) return 32.0;
-        if (graph != null && graph.isNodeInEmbeddedPanel(node.getId())) {
-            int portRows = Math.max(node.getInputs().size(), node.getOutputs().size());
-            double portRowsH = portRows > 0 ? portRows * 16.0 + 4.0 : 16.0;
-            return Math.max(40.0, 16.0 + portRowsH + 4.0);
-        }
-        int maxRows = Math.max(node.getInputs().size(), node.getOutputs().size());
-        int contentStartY = node.isModule() ? 62 : 80;
-        int autoHeight = contentStartY + Math.max(1, maxRows) * 18 + 8;
-        return Math.max(autoHeight, (double) node.getCardHeight());
-    }
-
-    private static double resolveCardWidth(ApiModelNode node, ApiModelGraph graph) {
-        if (node.isReroute() || node.isBoundaryPin()) return 32.0;
-        if (graph != null && graph.isNodeInEmbeddedPanel(node.getId())) {
-            return node.getCardWidth() > 0 ? (double) node.getCardWidth() : 245.0;
-        }
-        return (double) node.getCardWidth();
-    }
-
-    private static String resolveNodeType(ApiModelNode node) {
-        if (node.isReroute()) return "JUNCTION";
-        if (node.isBoundaryPin()) return "PIN";
-        if (node.isModule()) return "COMPOUND";
-        if (node.getRole() != null) return node.getRole().getRoleType().name();
-        return "MACHINE";
-    }
-
-    private static String resolveMachineId(ApiModelNode node) {
-        if (node.getMachineIcon() != null) return node.getMachineIcon().toString();
-        if (node.getAvailableWorkstations() != null && !node.getAvailableWorkstations().isEmpty()) {
-            return node.getAvailableWorkstations().get(0).toString();
-        }
-        if (node.getRecipeCategoryId() != null) return node.getRecipeCategoryId().toString();
-        return "";
-    }
-
-    private static JsonObject serializeNodeMetrics(ApiModelNode node) {
         JsonObject metrics = new JsonObject();
-        double eut = node.isGenerator() ? node.getTotalEUt() : -node.getTotalEUt();
-        metrics.addProperty("eut", roundThreeDecimals(eut));
-        metrics.addProperty("durationSec", roundThreeDecimals(node.getEffectiveDurationSeconds()));
+        metrics.addProperty("eut", round3(node.isGenerator() ? node.getTotalEUt() : -node.getTotalEUt()));
+        metrics.addProperty("durationSec", round3(node.getEffectiveDurationSeconds()));
         metrics.addProperty("parallel", node.getTotalParallel());
         metrics.addProperty("efficiency", node.getEfficiency());
         metrics.addProperty("machineCount", node.getMachineCount());
         metrics.addProperty("overclockMode", node.getOverclockMode() != null ? node.getOverclockMode().name() : "STANDARD");
         metrics.addProperty("isGenerator", node.isGenerator());
-        return metrics;
-    }
+        o.add("metrics", metrics);
 
-    private static JsonArray serializeInputPorts(ApiModelNode node) {
-        JsonArray array = new JsonArray();
+        JsonArray inputs = new JsonArray(), outputs = new JsonArray();
         for (int i = 0; i < node.getInputs().size(); i++) {
-            ApiModelRecipe.Stack stack = node.getInputs().get(i);
-            JsonObject portObj = new JsonObject();
-            portObj.addProperty("portId", "in_" + i);
-            portObj.addProperty("type", stack.isFluid() ? "FLUID" : (stack.isStressUnit() ? "STRESS" : "ITEM"));
-            portObj.addProperty("id", stack.getId() != null ? stack.getId().toString() : "");
-            portObj.addProperty("displayName", stack.getDisplayName() != null ? stack.getDisplayName() : "");
-            portObj.addProperty("amount", stack.getAmount());
-            portObj.addProperty("ratePerSec", roundThreeDecimals(ApiModelNodeLogic.Rates.getInputSlotRate(node, i, true)));
-            array.add(portObj);
+            JsonObject p = stack(node.getInputs().get(i), ApiModelNodeLogic.Rates.getInputSlotRate(node, i, true));
+            p.addProperty("portId", "in_" + i);
+            inputs.add(p);
         }
-        return array;
-    }
-
-    private static JsonArray serializeOutputPorts(ApiModelNode node) {
-        JsonArray array = new JsonArray();
         for (int i = 0; i < node.getOutputs().size(); i++) {
-            ApiModelRecipe.Stack stack = node.getOutputs().get(i);
-            JsonObject portObj = new JsonObject();
-            portObj.addProperty("portId", "out_" + i);
-            portObj.addProperty("type", stack.isFluid() ? "FLUID" : (stack.isStressUnit() ? "STRESS" : "ITEM"));
-            portObj.addProperty("id", stack.getId() != null ? stack.getId().toString() : "");
-            portObj.addProperty("displayName", stack.getDisplayName() != null ? stack.getDisplayName() : "");
-            portObj.addProperty("amount", stack.getAmount());
-            portObj.addProperty("ratePerSec", roundThreeDecimals(ApiModelNodeLogic.Rates.getOutputSlotRate(node, i, true)));
-            array.add(portObj);
+            JsonObject p = stack(node.getOutputs().get(i), ApiModelNodeLogic.Rates.getOutputSlotRate(node, i, true));
+            p.addProperty("portId", "out_" + i);
+            outputs.add(p);
         }
-        return array;
-    }
+        o.add("inputs", inputs);
+        o.add("outputs", outputs);
 
-    private static JsonArray serializeConnections(ApiModelGraph graph) {
-        JsonArray array = new JsonArray();
-        if (graph == null) return array;
-
-        for (ApiModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            JsonObject edgeObj = new JsonObject();
-            edgeObj.addProperty("fromNode", edge.fromNodeId());
-            edgeObj.addProperty("fromPort", "out_" + edge.outputIndex());
-            edgeObj.addProperty("toNode", edge.toNodeId());
-            edgeObj.addProperty("toPort", "in_" + edge.inputIndex());
-
-            ApiModelBox fromFolded = graph.getFoldedFrameForNode(edge.fromNodeId());
-            ApiModelBox toFolded = graph.getFoldedFrameForNode(edge.toNodeId());
-            if (fromFolded != null && toFolded != null && fromFolded.getId().equals(toFolded.getId())) {
-                edgeObj.addProperty("isInternalFolded", true);
-            }
-            if (fromFolded != null) {
-                var summary = com.gtceu.calcboard.ApiSolverTopology.aggregateFoldedPorts(graph, fromFolded);
-                int foldedOutIdx = summary.findOutputIndexForOrigin(edge.fromNodeId(), edge.outputIndex());
-                edgeObj.addProperty("fromFoldedFrame", fromFolded.getId());
-                edgeObj.addProperty("fromFoldedPortIndex", foldedOutIdx >= 0 ? foldedOutIdx : 0);
-            }
-            if (toFolded != null) {
-                var summary = com.gtceu.calcboard.ApiSolverTopology.aggregateFoldedPorts(graph, toFolded);
-                int foldedInIdx = summary.findInputIndexForOrigin(edge.toNodeId(), edge.inputIndex());
-                edgeObj.addProperty("toFoldedFrame", toFolded.getId());
-                edgeObj.addProperty("toFoldedPortIndex", foldedInIdx >= 0 ? foldedInIdx : 0);
-            }
-
-            double flowRate = calculateEdgeFlowRate(graph, edge);
-            edgeObj.addProperty("flowRate", roundThreeDecimals(flowRate));
-            edgeObj.addProperty("unit", resolveEdgeUnit(graph, edge));
-            edgeObj.addProperty("priority", edge.priority());
-            edgeObj.addProperty("weight", edge.weight());
-
-            array.add(edgeObj);
-        }
-        return array;
-    }
-
-    private static double calculateEdgeFlowRate(ApiModelGraph graph, ApiModelGraph.ConnectionEdge edge) {
-        ApiModelNode from = graph.findNodeById(edge.fromNodeId());
-        if (from == null || edge.outputIndex() < 0 || edge.outputIndex() >= from.getOutputs().size()) {
-            return 0.0;
-        }
-
-        double baseRate;
-        if (from.isReroute()) {
-            baseRate = resolveRerouteOutflow(graph, from);
-        } else {
-            baseRate = ApiModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);
-        }
-
-        List<ApiModelGraph.ConnectionEdge> sameOutEdges = graph.getConnections().stream()
-                .filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex())
-                .toList();
-
-        if (sameOutEdges.size() <= 1) {
-            return edge.fixedFlowLimit() > 0 ? Math.min(baseRate, edge.fixedFlowLimit()) : baseRate;
-        }
-
-        double totalWeight = sameOutEdges.stream().mapToDouble(ApiModelGraph.ConnectionEdge::weight).sum();
-        double weightFrac = totalWeight > 0.0001 ? (edge.weight() / totalWeight) : (1.0 / sameOutEdges.size());
-        double splitRate = baseRate * weightFrac;
-
-        return edge.fixedFlowLimit() > 0 ? Math.min(splitRate, edge.fixedFlowLimit()) : splitRate;
-    }
-
-    private static double resolveRerouteOutflow(ApiModelGraph graph, ApiModelNode from) {
-        if (from.isInfiniteSupply()) return 999999.0;
-        if (from.isExternalSupply()) return from.getExternalSupplyRate();
-        boolean hasIncoming = graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.getId()));
-        if (hasIncoming) {
-            return com.gtceu.calcboard.ApiSolverEta.calculateNetInflowRate(graph, from, 0);
-        }
-        return 0.0;
-    }
-
-    private static String resolveEdgeUnit(ApiModelGraph graph, ApiModelGraph.ConnectionEdge edge) {
-        ApiModelNode from = graph.findNodeById(edge.fromNodeId());
-        if (from != null && edge.outputIndex() >= 0 && edge.outputIndex() < from.getOutputs().size()) {
-            ApiModelRecipe.Stack out = from.getOutputs().get(edge.outputIndex());
-            if (out.isFluid()) return "L/s";
-            if (out.isStressUnit()) return "su";
-        }
-        return "items/s";
-    }
-
-    private static JsonArray serializeFrames(ApiModelGraph graph) {
-        JsonArray array = new JsonArray();
-        if (graph == null) return array;
-
-        for (ApiModelBox frame : graph.getFrames()) {
-            JsonObject frameObj = new JsonObject();
-            frameObj.addProperty("id", frame.getId());
-            frameObj.addProperty("title", frame.getTitle());
-            frameObj.addProperty("color", frame.getColor());
-            frameObj.addProperty("posX", frame.getPosX());
-            frameObj.addProperty("posY", frame.getPosY());
-            frameObj.addProperty("width", frame.getWidth());
-            frameObj.addProperty("height", frame.getHeight());
-            frameObj.addProperty("isFolded", frame.isFolded());
-            frameObj.addProperty("isSharedMachine", frame.isSharedMachineFrame());
-            frameObj.addProperty("viewMode", frame.getViewMode().name());
-
-            if (frame.isSharedMachineFrame()) {
-                net.minecraft.resources.ResourceLocation icon = frame.getSharedMachineIcon(graph);
-                frameObj.addProperty("sharedMachineId", icon != null ? icon.toString() : "");
-                frameObj.addProperty("sharedMachineName", frame.getSharedMachineName(graph));
-                var tier = frame.getSharedVoltageTier(graph);
-                frameObj.addProperty("sharedTier", tier != null ? tier.name() : "");
-                frameObj.addProperty("targetCapacity", frame.getTargetPoolCapacity());
-                frameObj.addProperty("totalDuty", roundThreeDecimals(frame.computeTotalMachineDuty(graph)));
-                frameObj.addProperty("requiredMachines", frame.computeRequiredMachines(graph));
-                frameObj.addProperty("totalEUt", roundThreeDecimals(frame.computeSharedTotalEUt(graph)));
-                frameObj.addProperty("isCompatible", frame.isMachineCompatible(graph));
-
-                JsonArray nodeIds = new JsonArray();
-                for (String nid : frame.getContainedNodeIds()) {
-                    nodeIds.add(nid);
+        if (node.isReroute()) {
+            o.addProperty("supplyMode", node.getSupplyMode() != null ? node.getSupplyMode().name() : "NONE");
+            o.addProperty("allocatedInputRate", round3(node.getAllocatedInputRate()));
+            o.addProperty("allocatedExportRate", round3(node.getAllocatedExportRate()));
+            if (node.isLinkedJunction()) o.add("linkedSource", linkedSource(node, graph));
+            if (!node.getExportTargets().isEmpty()) {
+                JsonArray targets = new JsonArray();
+                for (ApiModelPorts.CrossPageTarget t : node.getExportTargets()) {
+                    JsonObject to = new JsonObject();
+                    to.addProperty("targetPageId", t.targetPageId());
+                    ApiStoragePages.Page targetPage = ApiStorage.PageRegistry.resolvePage(t.targetPageId());
+                    to.addProperty("targetPageName", pageName(targetPage, t.targetPageId()));
+                    to.addProperty("priority", t.priority());
+                    to.addProperty("fixedLimit", round3(t.fixedLimit()));
+                    targets.add(to);
                 }
-                frameObj.add("containedNodeIds", nodeIds);
-
-                if (frame.getViewMode() == com.gtceu.calcboard.ApiModelTypes.PoolView.FOLDED_CARD) {
-                    frameObj.add("foldedPorts", serializeFoldedPorts(graph, frame));
-                }
+                o.add("exportTargets", targets);
             }
-
-            array.add(frameObj);
         }
-        return array;
+        return o;
     }
 
-    private static JsonObject serializeFoldedPorts(ApiModelGraph graph, ApiModelBox frame) {
-        var summary = com.gtceu.calcboard.ApiSolverTopology.aggregateFoldedPorts(graph, frame);
-        JsonObject fpObj = new JsonObject();
-        JsonArray fpIn = new JsonArray();
-        for (var port : summary.inputs()) {
-            fpIn.add(serializeFoldedPort(port));
-        }
-        fpObj.add("inputs", fpIn);
+    private static JsonObject linkedSource(ApiModelNode node, ApiModelGraph graph) {
+        JsonObject link = new JsonObject();
+        String srcPageId = node.getLinkedSourcePageId();
+        String srcNodeId = node.getLinkedSourceNodeId();
+        link.addProperty("pageId", srcPageId);
+        link.addProperty("nodeId", srcNodeId);
 
-        JsonArray fpOut = new JsonArray();
-        for (var port : summary.outputs()) {
-            fpOut.add(serializeFoldedPort(port));
+        ApiStoragePages.Page srcPage = srcPageId != null && !srcPageId.isEmpty() ? ApiStorage.PageRegistry.resolvePage(srcPageId) : null;
+        ApiModelNode srcNode = srcPage != null && srcNodeId != null ? srcPage.getGraph().findNodeById(srcNodeId) : null;
+
+        link.addProperty("pageName", pageName(srcPage, srcPageId));
+        link.addProperty("nodeName", srcNode != null && srcNode.getName() != null && !srcNode.getName().isEmpty()
+                ? srcNode.getName() : srcNodeId != null ? srcNodeId : "");
+        link.addProperty("isBroken", srcPage == null || srcNode == null);
+
+        ApiSolverWorkspace.WorkspaceFlowResult flowResult = ApiSolverWorkspace.getLastResult();
+        link.addProperty("isCircular", flowResult != null && flowResult.isCircular(node.getId()));
+
+        double demand = ApiSolverLinear.Matrix.calculateTotalConnectedPortDemand(graph, node, 0, null);
+        link.addProperty("demandRate", round3(demand));
+        link.addProperty("isStarved", demand > 0.0001 && node.getAllocatedInputRate() < demand - 0.0001);
+        link.addProperty("priority", ApiSolverWorkspace.getOutgoingMaxPriority(graph, node));
+
+        if (srcPage != null && srcNode != null) {
+            ApiSolverWorkspace.SourceJunctionMetrics m = ApiSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode);
+            JsonObject mo = new JsonObject();
+            mo.addProperty("totalProduction", round3(m.totalProduction()));
+            mo.addProperty("totalUsage", round3(m.totalUsage()));
+            mo.addProperty("availableSurplus", round3(m.availableSurplus()));
+            link.add("metrics", mo);
         }
-        fpObj.add("outputs", fpOut);
-        return fpObj;
+        return link;
     }
 
-    private static JsonObject serializeFoldedPort(com.gtceu.calcboard.ApiSolverTopology.AggregatedFoldedPort port) {
+    private static String pageName(ApiStoragePages.Page page, String fallbackId) {
+        if (page != null && page.getName() != null && !page.getName().isEmpty()) return page.getName();
+        return fallbackId != null ? fallbackId : "";
+    }
+
+    static String machineId(ApiModelNode node) {
+        if (node.getMachineIcon() != null) return node.getMachineIcon().toString();
+        if (node.getAvailableWorkstations() != null && !node.getAvailableWorkstations().isEmpty()) {
+            return node.getAvailableWorkstations().get(0).toString();
+        }
+        return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId().toString() : "";
+    }
+
+    private static JsonObject stack(ApiModelRecipe.Stack stack, double rate) {
         JsonObject p = new JsonObject();
-        ApiModelRecipe.Stack is = port.ingredient();
-        p.addProperty("type", is.isFluid() ? "FLUID" : (is.isStressUnit() ? "STRESS" : "ITEM"));
-        p.addProperty("id", is.getId() != null ? is.getId().toString() : "");
-        p.addProperty("displayName", is.getDisplayName() != null ? is.getDisplayName() : "");
-        p.addProperty("amount", is.getAmount());
-        p.addProperty("ratePerSec", roundThreeDecimals(port.actualRate()));
+        p.addProperty("type", stack.isFluid() ? "FLUID" : stack.isStressUnit() ? "STRESS" : "ITEM");
+        p.addProperty("id", stack.getId() != null ? stack.getId().toString() : "");
+        p.addProperty("displayName", stack.getDisplayName() != null ? stack.getDisplayName() : "");
+        p.addProperty("amount", stack.getAmount());
+        p.addProperty("ratePerSec", round3(rate));
         return p;
     }
 
-    private static JsonArray serializeStickyNotes(ApiModelGraph graph) {
-        JsonArray array = new JsonArray();
-        if (graph == null) return array;
+    private static JsonObject connection(ApiModelGraph.ConnectionEdge edge, ApiModelGraph graph) {
+        JsonObject o = new JsonObject();
+        o.addProperty("fromNode", edge.fromNodeId());
+        o.addProperty("fromPort", "out_" + edge.outputIndex());
+        o.addProperty("toNode", edge.toNodeId());
+        o.addProperty("toPort", "in_" + edge.inputIndex());
 
-        for (ApiModelBox.Note note : graph.getStickyNotes()) {
-            JsonObject noteObj = new JsonObject();
-            noteObj.addProperty("id", note.getId());
-            noteObj.addProperty("title", note.getTitle());
-            noteObj.addProperty("content", note.getContent());
-            noteObj.addProperty("color", note.getColor());
-            noteObj.addProperty("posX", note.getPosX());
-            noteObj.addProperty("posY", note.getPosY());
-            noteObj.addProperty("width", note.getWidth());
-            noteObj.addProperty("height", note.getHeight());
-            array.add(noteObj);
+        ApiModelBox fromFolded = graph.getFoldedFrameForNode(edge.fromNodeId());
+        ApiModelBox toFolded = graph.getFoldedFrameForNode(edge.toNodeId());
+        if (fromFolded != null && toFolded != null && fromFolded.getId().equals(toFolded.getId())) {
+            o.addProperty("isInternalFolded", true);
         }
-        return array;
+        if (fromFolded != null) {
+            int idx = ApiSolverTopology.aggregateFoldedPorts(graph, fromFolded).findOutputIndexForOrigin(edge.fromNodeId(), edge.outputIndex());
+            o.addProperty("fromFoldedFrame", fromFolded.getId());
+            o.addProperty("fromFoldedPortIndex", Math.max(idx, 0));
+        }
+        if (toFolded != null) {
+            int idx = ApiSolverTopology.aggregateFoldedPorts(graph, toFolded).findInputIndexForOrigin(edge.toNodeId(), edge.inputIndex());
+            o.addProperty("toFoldedFrame", toFolded.getId());
+            o.addProperty("toFoldedPortIndex", Math.max(idx, 0));
+        }
+
+        ApiModelNode from = graph.findNodeById(edge.fromNodeId());
+        boolean validOut = from != null && edge.outputIndex() >= 0 && edge.outputIndex() < from.getOutputs().size();
+        String unit = "items/s";
+        if (validOut) {
+            ApiModelRecipe.Stack out = from.getOutputs().get(edge.outputIndex());
+            if (out.isFluid()) unit = "L/s";
+            else if (out.isStressUnit()) unit = "su";
+        }
+        o.addProperty("flowRate", round3(validOut ? flowRate(graph, edge, from) : 0.0));
+        o.addProperty("unit", unit);
+        o.addProperty("priority", edge.priority());
+        o.addProperty("weight", edge.weight());
+        return o;
     }
 
-    private static double roundThreeDecimals(double val) {
+    private static double flowRate(ApiModelGraph graph, ApiModelGraph.ConnectionEdge edge, ApiModelNode from) {
+        double rate;
+        if (!from.isReroute()) {
+            rate = ApiModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);
+        } else if (from.isInfiniteSupply()) {
+            rate = 999999.0;
+        } else if (from.isExternalSupply()) {
+            rate = from.getExternalSupplyRate();
+        } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.getId()))) {
+            rate = ApiSolverEta.calculateNetInflowRate(graph, from, 0);
+        } else {
+            rate = 0.0;
+        }
+
+        List<ApiModelGraph.ConnectionEdge> siblings = graph.getConnections().stream()
+                .filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex())
+                .toList();
+        if (siblings.size() > 1) {
+            double totalWeight = siblings.stream().mapToDouble(ApiModelGraph.ConnectionEdge::weight).sum();
+            rate *= totalWeight > 0.0001 ? edge.weight() / totalWeight : 1.0 / siblings.size();
+        }
+        return edge.fixedFlowLimit() > 0 ? Math.min(rate, edge.fixedFlowLimit()) : rate;
+    }
+
+    private static JsonObject frame(ApiModelBox frame, ApiModelGraph graph) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", frame.getId());
+        o.addProperty("title", frame.getTitle());
+        o.addProperty("color", frame.getColor());
+        o.addProperty("posX", frame.getPosX());
+        o.addProperty("posY", frame.getPosY());
+        o.addProperty("width", frame.getWidth());
+        o.addProperty("height", frame.getHeight());
+        o.addProperty("isFolded", frame.isFolded());
+        o.addProperty("isSharedMachine", frame.isSharedMachineFrame());
+        o.addProperty("viewMode", frame.getViewMode().name());
+
+        if (frame.isSharedMachineFrame()) {
+            net.minecraft.resources.ResourceLocation icon = frame.getSharedMachineIcon(graph);
+            o.addProperty("sharedMachineId", icon != null ? icon.toString() : "");
+            o.addProperty("sharedMachineName", frame.getSharedMachineName(graph));
+            var tier = frame.getSharedVoltageTier(graph);
+            o.addProperty("sharedTier", tier != null ? tier.name() : "");
+            o.addProperty("targetCapacity", frame.getTargetPoolCapacity());
+            o.addProperty("totalDuty", round3(frame.computeTotalMachineDuty(graph)));
+            o.addProperty("requiredMachines", frame.computeRequiredMachines(graph));
+            o.addProperty("totalEUt", round3(frame.computeSharedTotalEUt(graph)));
+            o.addProperty("isCompatible", frame.isMachineCompatible(graph));
+
+            JsonArray nodeIds = new JsonArray();
+            frame.getContainedNodeIds().forEach(nodeIds::add);
+            o.add("containedNodeIds", nodeIds);
+
+            if (frame.getViewMode() == ApiModelTypes.PoolView.FOLDED_CARD) {
+                var summary = ApiSolverTopology.aggregateFoldedPorts(graph, frame);
+                JsonObject ports = new JsonObject();
+                ports.add("inputs", foldedPorts(summary.inputs()));
+                ports.add("outputs", foldedPorts(summary.outputs()));
+                o.add("foldedPorts", ports);
+            }
+        }
+        return o;
+    }
+
+    private static JsonArray foldedPorts(List<ApiSolverTopology.AggregatedFoldedPort> ports) {
+        JsonArray a = new JsonArray();
+        for (var port : ports) a.add(stack(port.ingredient(), port.actualRate()));
+        return a;
+    }
+
+    private static double round3(double val) {
         return Math.round(val * 1000.0) / 1000.0;
     }
 }

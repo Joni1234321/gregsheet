@@ -9,7 +9,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Top horizontal toolbar widget managing quick access buttons, layout modes, tools, and dropdown menus.
@@ -72,17 +74,13 @@ public class ClientGuiToolbar {
         graphics.pose().popPose();
     }
 
-    private ApiStoragePages.Page getActivePage() {
-        return screen != null ? screen.getActiveBoardPage() : ApiStorage.getInstance().getActivePage();
-    }
-
     private static String text(String key) {
         return Component.translatable(key).getString();
     }
 
     /** Lays out the bar. On a narrow window the rate unit, then Fit View, move into More. */
     private void layoutButtons(Font font) {
-        ApiStoragePages.Page page = getActivePage();
+        ApiStoragePages.Page page = screen.getActiveBoardPage();
         String title = page != null && page.getName() != null && !page.getName().isEmpty() ? page.getName() : "Untitled Page";
         String rate = ClientGuiFormat.getActiveTimeUnit().getSuffix();
         String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
@@ -153,7 +151,7 @@ public class ClientGuiToolbar {
         ApiStorage storage = ApiStorage.getInstance();
         menuItems.add(new MenuItem("↔ " + text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this::performAutoConnect, false));
         menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> performAutoRatio(false, true), false));
-        menuItems.add(new MenuItem("▲ " + text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", this::performMaxThroughputOptimization, false));
+        menuItems.add(new MenuItem("▲ " + text("gui.gtcalcboard.max_flow"), null, "gui.gtcalcboard.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, false));
         menuItems.add(new MenuItem("⏱ " + text("gui.gtcalcboard.dialog.batch_run.title"), null, "gui.gtcalcboard.tooltip.btn_batch_run", () -> screen.openBatchRunCalculator(null, true), false));
         menuItems.add(MenuItem.divider());
         if (fitInMenu) {
@@ -186,7 +184,7 @@ public class ClientGuiToolbar {
         menuItems.add(new MenuItem("« " + text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", this::importBlueprintFromClipboard, false));
         menuItems.add(new MenuItem("🌐 " + text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, false));
         if (ApiUtil.ModCompat.isAe2Loaded()) {
-            ApiStoragePages.Page activePage = getActivePage();
+            ApiStoragePages.Page activePage = screen.getActiveBoardPage();
             menuItems.add(new MenuItem("⚡ " + text("gui.gtcalcboard.ae2.btn_bind"), null, "gui.gtcalcboard.tooltip.btn_ae2_bind", () -> {
                 if (screen.getPatternBindingDialog() != null) screen.getPatternBindingDialog().open(activePage);
             }, false));
@@ -196,26 +194,27 @@ public class ClientGuiToolbar {
             if (screen.getGuideDialog() != null) screen.getGuideDialog().open();
         }, false));
         menuItems.add(new MenuItem("▶ " + text("gui.gtcalcboard.tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen::openTutorialLauncher, false));
-        menuItems.add(new MenuItem("⌨ " + text("gui.gtcalcboard.activity_bar.help"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", () -> {
-            if (screen.getHotkeyHudWidget() != null) screen.getHotkeyHudWidget().toggle();
-        }, false));
+        menuItems.add(new MenuItem("⌨ " + text("gui.gtcalcboard.activity_bar.help"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.getHotkeyHudWidget()::toggle, false));
         menuItems.add(new MenuItem("🐛 " + text("gui.gtcalcboard.community.github_issues"), null, "gui.gtcalcboard.tooltip.btn_report_bug",
-                () -> ClientGui.ConfirmLink.openExternalLink(screen instanceof Screen s ? s : null, CalcBoard.GITHUB_ISSUES_URL), false));
+                () -> openLink(CalcBoard.GITHUB_ISSUES_URL), false));
         menuItems.add(new MenuItem("💬 " + text("gui.gtcalcboard.community.discord"), null, "gui.gtcalcboard.tooltip.btn_discord",
-                () -> ClientGui.ConfirmLink.openExternalLink(screen instanceof Screen s ? s : null, CalcBoard.DISCORD_INVITE_URL), false));
+                () -> openLink(CalcBoard.DISCORD_INVITE_URL), false));
 
         Font font = Minecraft.getInstance().font;
         menuW = 160;
-        int contentH = 4;
         for (MenuItem it : menuItems) {
-            contentH += it.height();
             if (it.label() != null) {
                 menuW = Math.max(menuW, font.width(it.label()) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20);
             }
         }
+        int contentH = contentHeight();
         menuH = Math.min(contentH, Math.max(60, screen.getScreenHeight() - menuTop() - 24));
         menuX = Math.max(tbX, Math.min(moreBtnX, screen.getScreenWidth() - menuW - 8));
         menuScroll = Math.max(0, Math.min(menuScroll, contentH - menuH));
+    }
+
+    private void openLink(String url) {
+        ClientGui.ConfirmLink.openExternalLink(screen instanceof Screen s ? s : null, url);
     }
 
     private int menuTop() {
@@ -228,11 +227,14 @@ public class ClientGuiToolbar {
         return h;
     }
 
+    private boolean overMenu(double mouseX, double mouseY) {
+        return mouseX >= menuX && mouseX <= menuX + menuW && mouseY >= menuTop() && mouseY <= menuTop() + menuH;
+    }
+
     /** The menu row under the mouse, or -1. */
     private int rowAt(double mouseX, double mouseY) {
-        int top = menuTop();
-        if (!menuOpen || mouseX < menuX || mouseX > menuX + menuW || mouseY < top || mouseY > top + menuH) return -1;
-        int y = top + 2 - menuScroll;
+        if (!menuOpen || !overMenu(mouseX, mouseY)) return -1;
+        int y = menuTop() + 2 - menuScroll;
         for (int i = 0; i < menuItems.size(); i++) {
             int h = menuItems.get(i).height();
             if (mouseY >= y && mouseY < y + h) return menuItems.get(i).label() != null ? i : -1;
@@ -300,7 +302,6 @@ public class ClientGuiToolbar {
         if (button != 0) return false;
         if (menuOpen) {
             int row = rowAt(mouseX, mouseY);
-            boolean overMenu = mouseX >= menuX && mouseX <= menuX + menuW && mouseY >= menuTop() && mouseY <= menuTop() + menuH;
             if (row >= 0) {
                 MenuItem it = menuItems.get(row);
                 playClickSound();
@@ -309,7 +310,7 @@ public class ClientGuiToolbar {
                 if (menuOpen) buildMenu();
                 return true;
             }
-            if (overMenu) return true;
+            if (overMenu(mouseX, mouseY)) return true;
             if (!isHovered(mouseX, mouseY, moreBtnX, moreBtnW)) menuOpen = false;
         }
         for (Button b : buttons) {
@@ -323,9 +324,7 @@ public class ClientGuiToolbar {
     }
 
     private void playClickSound() {
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)
-        );
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
@@ -337,13 +336,9 @@ public class ClientGuiToolbar {
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!menuOpen || mouseX < menuX || mouseX > menuX + menuW || mouseY < menuTop() || mouseY > menuTop() + menuH) return false;
+        if (!menuOpen || !overMenu(mouseX, mouseY)) return false;
         menuScroll = Math.max(0, Math.min(contentHeight() - menuH, menuScroll - (int) Math.signum(delta) * ROW_H * 2));
         return true;
-    }
-
-    public ClientGuiActions.Toolbar getActionHandler() {
-        return actionHandler;
     }
 
     public void performAutoConnect() {
@@ -362,18 +357,6 @@ public class ClientGuiToolbar {
         ClientGuiActions.Toolbar.performAutoConnectForSelection(screen, targetNodeIds);
     }
 
-    public static List<ApiModelGraph.ConnectionEdge> autoConnect(ApiModelGraph graph, List<com.gtceu.calcboard.ApiHistory.Command> subCommands) {
-        return ClientGuiActions.Toolbar.autoConnect(graph, subCommands);
-    }
-
-    public static List<ApiModelGraph.ConnectionEdge> autoConnect(ApiModelGraph graph, List<com.gtceu.calcboard.ApiHistory.Command> subCommands, Set<ResourceLocation> allowedItemIds) {
-        return ClientGuiActions.Toolbar.autoConnect(graph, subCommands, allowedItemIds);
-    }
-
-    public static List<ApiModelGraph.ConnectionEdge> autoConnect(ApiModelGraph graph, List<com.gtceu.calcboard.ApiHistory.Command> subCommands, Set<ResourceLocation> allowedItemIds, Set<String> targetNodeIds) {
-        return ClientGuiActions.Toolbar.autoConnect(graph, subCommands, allowedItemIds, targetNodeIds);
-    }
-
     public void performDefaultAutoRatio() {
         actionHandler.performDefaultAutoRatio();
     }
@@ -382,16 +365,8 @@ public class ClientGuiToolbar {
         actionHandler.performAutoRatio();
     }
 
-    public void performAutoRatio(boolean harmonized) {
-        actionHandler.performAutoRatio(harmonized);
-    }
-
     public void performAutoRatio(boolean harmonized, boolean fractional) {
         actionHandler.performAutoRatio(harmonized, fractional);
-    }
-
-    public void performMaxThroughputOptimization() {
-        actionHandler.performMaxThroughputOptimization();
     }
 
     public void performGroupIntoModule() {
@@ -406,7 +381,3 @@ public class ClientGuiToolbar {
         actionHandler.importBlueprintFromClipboard();
     }
 }
-
-
-
-

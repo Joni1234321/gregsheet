@@ -1,8 +1,13 @@
 package com.gtceu.calcboard;
 
 import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -10,7 +15,8 @@ import org.lwjgl.glfw.GLFW;
  */
 public class ClientDialog {
     private final ClientGuiScreen screen;
-    private final ModalStack modalStack = new ModalStack();
+    /** Open modals, top first. */
+    private final Deque<Modal> active = new ArrayDeque<>();
     private final List<Modal> allModals = new ArrayList<>();
 
     private final ClientTutorialUi.Welcome welcomeDialog = new ClientTutorialUi.Welcome();
@@ -47,165 +53,165 @@ public class ClientDialog {
     }
 
     public void init() {
-        if (this.quickPageSwitcherDialog == null) this.quickPageSwitcherDialog = new ClientDialogPages.QuickSwitcher(screen);
-        if (this.templateCloneDialog == null) this.templateCloneDialog = new ClientDialogBlueprints.TemplateClone(screen);
-        if (this.searchDialog == null) this.searchDialog = new ClientSearchDialog(screen);
-        if (this.machineConfigDialog == null) this.machineConfigDialog = new ClientDialogMachine(screen);
-        if (this.guideDialog == null) this.guideDialog = new ClientTutorialUi.Guide(screen);
-        if (this.deletePageDialog == null) this.deletePageDialog = new ClientDialogPages.DeleteConfirm(screen);
-        if (this.tutorialExitDialog == null) this.tutorialExitDialog = new ClientTutorialUi.ExitConfirm(screen);
-        if (this.globalBalanceDialog == null) this.globalBalanceDialog = new ClientDialogTotals(screen);
-        if (this.multiblockBOMDialog == null) this.multiblockBOMDialog = new ClientDialogParts(screen);
-        if (this.exportBlueprintDialog == null) this.exportBlueprintDialog = new ClientDialogBlueprints.Export(screen);
-        if (this.importBlueprintDialog == null) this.importBlueprintDialog = new ClientDialogBlueprints.Import(screen);
-        if (this.exportFolderDialog == null) this.exportFolderDialog = new ClientDialogBlueprints.ExportFolder(screen);
-        if (this.importFolderDialog == null) this.importFolderDialog = new ClientDialogBlueprints.ImportFolder(screen);
-        if (this.diskBlueprintsDialog == null) this.diskBlueprintsDialog = new ClientDialogBlueprints.Disk(screen);
-        if (this.frameEditDialog == null) this.frameEditDialog = new ClientDialogEdit.Box(screen);
-        if (this.noteEditDialog == null) this.noteEditDialog = new ClientDialogEdit.Note(screen);
-        if (this.settingsDialog == null) this.settingsDialog = new ClientDialogSettings(screen);
-        if (this.autoConnectDialog == null) this.autoConnectDialog = new ClientDialogAutoConnectFilter(screen);
-        if (this.patternBindingDialog == null) this.patternBindingDialog = new ClientDialogPages.PatternBinding(screen);
-        if (this.junctionSupplyDialog == null) this.junctionSupplyDialog = new ClientDialogJunction(screen);
-        if (this.crossPageSourceSearchDialog == null) this.crossPageSourceSearchDialog = new ClientDialogPages.SourceSearch(screen);
-        if (this.targetOutputRateDialog == null) this.targetOutputRateDialog = new ClientDialogEdit.TargetRate(screen);
-        if (this.pageSettingsDialog == null) this.pageSettingsDialog = new ClientDialogPages.Settings(screen);
-        if (this.batchRunDialog == null) this.batchRunDialog = new ClientDialogBatchRun(screen);
-        if (this.swapOreDialog == null) this.swapOreDialog = new ClientDialogEdit.SwapOre(screen);
-        this.welcomeDialog.setScreen(screen);
-        this.tutorialLauncherDialog.setScreen(screen);
+        if (quickPageSwitcherDialog == null) quickPageSwitcherDialog = new ClientDialogPages.QuickSwitcher(screen);
+        if (templateCloneDialog == null) templateCloneDialog = new ClientDialogBlueprints.TemplateClone(screen);
+        if (searchDialog == null) searchDialog = new ClientSearchDialog(screen);
+        if (machineConfigDialog == null) machineConfigDialog = new ClientDialogMachine(screen);
+        if (guideDialog == null) guideDialog = new ClientTutorialUi.Guide(screen);
+        if (deletePageDialog == null) deletePageDialog = new ClientDialogPages.DeleteConfirm(screen);
+        if (tutorialExitDialog == null) tutorialExitDialog = new ClientTutorialUi.ExitConfirm(screen);
+        if (globalBalanceDialog == null) globalBalanceDialog = new ClientDialogTotals(screen);
+        if (multiblockBOMDialog == null) multiblockBOMDialog = new ClientDialogParts(screen);
+        if (exportBlueprintDialog == null) exportBlueprintDialog = new ClientDialogBlueprints.Export(screen);
+        if (importBlueprintDialog == null) importBlueprintDialog = new ClientDialogBlueprints.Import(screen);
+        if (exportFolderDialog == null) exportFolderDialog = new ClientDialogBlueprints.ExportFolder(screen);
+        if (importFolderDialog == null) importFolderDialog = new ClientDialogBlueprints.ImportFolder(screen);
+        if (diskBlueprintsDialog == null) diskBlueprintsDialog = new ClientDialogBlueprints.Disk(screen);
+        if (frameEditDialog == null) frameEditDialog = new ClientDialogEdit.Box(screen);
+        if (noteEditDialog == null) noteEditDialog = new ClientDialogEdit.Note(screen);
+        if (settingsDialog == null) settingsDialog = new ClientDialogSettings(screen);
+        if (autoConnectDialog == null) autoConnectDialog = new ClientDialogAutoConnectFilter(screen);
+        if (patternBindingDialog == null) patternBindingDialog = new ClientDialogPages.PatternBinding(screen);
+        if (junctionSupplyDialog == null) junctionSupplyDialog = new ClientDialogJunction(screen);
+        if (crossPageSourceSearchDialog == null) crossPageSourceSearchDialog = new ClientDialogPages.SourceSearch(screen);
+        if (targetOutputRateDialog == null) targetOutputRateDialog = new ClientDialogEdit.TargetRate(screen);
+        if (pageSettingsDialog == null) pageSettingsDialog = new ClientDialogPages.Settings(screen);
+        if (batchRunDialog == null) batchRunDialog = new ClientDialogBatchRun(screen);
+        if (swapOreDialog == null) swapOreDialog = new ClientDialogEdit.SwapOre(screen);
+        welcomeDialog.setScreen(screen);
+        tutorialLauncherDialog.setScreen(screen);
 
-        registerAllModals();
-    }
-
-    private void registerAllModals() {
         allModals.clear();
-        trackModal(quickPageSwitcherDialog);
-        trackModal(templateCloneDialog);
-        trackModal(welcomeDialog);
-        trackModal(tutorialLauncherDialog);
-        trackModal(settingsDialog);
-        trackModal(globalBalanceDialog);
-        trackModal(multiblockBOMDialog);
-        trackModal(guideDialog);
-        trackModal(searchDialog);
-        trackModal(machineSelectorDialog);
-        trackModal(machineConfigDialog);
-        trackModal(deletePageDialog);
-        trackModal(tutorialExitDialog);
-        trackModal(exportBlueprintDialog);
-        trackModal(importBlueprintDialog);
-        trackModal(exportFolderDialog);
-        trackModal(importFolderDialog);
-        trackModal(diskBlueprintsDialog);
-        trackModal(frameEditDialog);
-        trackModal(noteEditDialog);
-        trackModal(autoConnectDialog);
-        trackModal(patternBindingDialog);
-        trackModal(junctionSupplyDialog);
-        trackModal(crossPageSourceSearchDialog);
-        trackModal(targetOutputRateDialog);
-        trackModal(pageSettingsDialog);
-        trackModal(batchRunDialog);
-        trackModal(swapOreDialog);
+        for (Modal modal : new Modal[] {quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog,
+                settingsDialog, globalBalanceDialog, multiblockBOMDialog, guideDialog, searchDialog, machineSelectorDialog,
+                machineConfigDialog, deletePageDialog, tutorialExitDialog, exportBlueprintDialog, importBlueprintDialog,
+                exportFolderDialog, importFolderDialog, diskBlueprintsDialog, frameEditDialog, noteEditDialog, autoConnectDialog,
+                patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog,
+                pageSettingsDialog, batchRunDialog, swapOreDialog}) {
+            trackModal(modal);
+        }
     }
 
     private void trackModal(Modal modal) {
-        if (modal != null && !allModals.contains(modal)) {
-            allModals.add(modal);
-        }
+        if (modal != null && !allModals.contains(modal)) allModals.add(modal);
     }
 
-    private void syncActiveModals() {
-        modalStack.pruneInactiveModals();
-        for (Modal modal : allModals) {
-            if (modal != null && modal.isVisible() && !modalStack.contains(modal)) {
-                modalStack.push(modal);
-            }
+    /** Opens a dialog created in init(); does nothing if init() has not run yet. */
+    private <T extends Modal> void show(T modal, Consumer<T> opener) {
+        if (modal == null) return;
+        opener.accept(modal);
+        push(modal);
+    }
+
+    /** Opens a dialog, creating it first if needed, and returns it so the caller can keep it. */
+    private <T extends Modal> T show(T modal, Supplier<T> factory, Consumer<T> opener) {
+        if (modal == null) {
+            modal = factory.get();
+            trackModal(modal);
         }
+        opener.accept(modal);
+        push(modal);
+        return modal;
+    }
+
+    private void push(Modal modal) {
+        active.remove(modal);
+        active.push(modal);
+    }
+
+    private void prune() {
+        active.removeIf(modal -> !modal.isVisible());
+    }
+
+    /** Adds dialogs that opened themselves, and returns the top one. */
+    private Modal syncActiveModals() {
+        prune();
+        for (Modal modal : allModals) {
+            if (modal.isVisible() && !active.contains(modal)) push(modal);
+        }
+        return active.peekFirst();
     }
 
     public void markDirty() {
-        if (globalBalanceDialog != null) {
-            globalBalanceDialog.markDirty();
-        }
-        if (multiblockBOMDialog != null) {
-            multiblockBOMDialog.markDirty();
-        }
+        if (globalBalanceDialog != null) globalBalanceDialog.markDirty();
+        if (multiblockBOMDialog != null) multiblockBOMDialog.markDirty();
     }
 
     public boolean isAnyModalOpen() {
-        syncActiveModals();
-        return modalStack.hasActiveModal();
+        return syncActiveModals() != null;
     }
 
     public GuiEventListener getActiveFocusedWidget() {
-        syncActiveModals();
-        Modal top = modalStack.getTopModal();
-        if (top != null) {
-            return top.getFocusedWidget();
-        }
-        return null;
+        Modal top = syncActiveModals();
+        return top != null ? top.getFocusedWidget() : null;
     }
 
     public void renderModals(GuiGraphics graphics, int width, int height, int mouseX, int mouseY, float partialTicks) {
         syncActiveModals();
-        modalStack.render(graphics, width, height, mouseX, mouseY, partialTicks);
+        if (active.isEmpty()) return;
+        if (active.stream().anyMatch(Modal::requiresBackdropDim)) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 500.0f);
+            graphics.fill(0, 0, width, height, 0x88000000);
+            graphics.pose().popPose();
+        }
+        ModalContext context = new ModalContext(graphics, width, height, mouseX, mouseY, partialTicks);
+        Iterator<Modal> it = active.descendingIterator();
+        while (it.hasNext()) {
+            Modal modal = it.next();
+            if (modal.isVisible()) modal.renderModal(context);
+        }
     }
 
     public boolean handleMouseClicked(double mouseX, double mouseY, int button, int width, int height) {
-        syncActiveModals();
-        return modalStack.dispatchMouseClicked(mouseX, mouseY, button, width, height);
+        Modal top = syncActiveModals();
+        if (top == null) return false;
+        if (!top.mouseClicked(mouseX, mouseY, button, width, height) && top.closesOnOutsideClick()) {
+            active.pop().close();
+        }
+        return true;
     }
 
     public boolean handleMouseReleased(double mouseX, double mouseY, int button) {
-        syncActiveModals();
-        return modalStack.dispatchMouseReleased(mouseX, mouseY, button);
+        Modal top = syncActiveModals();
+        return top != null && top.mouseReleased(mouseX, mouseY, button);
     }
 
     public boolean handleMouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int width, int height) {
-        syncActiveModals();
-        return modalStack.dispatchMouseDragged(mouseX, mouseY, button, dragX, dragY, width, height);
+        Modal top = syncActiveModals();
+        return top != null && top.mouseDragged(mouseX, mouseY, button, dragX, dragY, width, height);
     }
 
     public boolean handleMouseScrolled(double mouseX, double mouseY, double delta) {
-        syncActiveModals();
-        return modalStack.dispatchMouseScrolled(mouseX, mouseY, delta);
+        Modal top = syncActiveModals();
+        return top != null && top.mouseScrolled(mouseX, mouseY, delta);
     }
 
     public boolean handleKeyPressed(int keyCode, int scanCode, int modifiers) {
-        syncActiveModals();
-        return modalStack.dispatchKeyPressed(keyCode, scanCode, modifiers);
+        Modal top = syncActiveModals();
+        return top != null && top.keyPressed(keyCode, scanCode, modifiers);
     }
 
     public boolean handleCharTyped(char codePoint, int modifiers) {
-        syncActiveModals();
-        return modalStack.dispatchCharTyped(codePoint, modifiers);
+        Modal top = syncActiveModals();
+        return top != null && top.charTyped(codePoint, modifiers);
     }
 
     public void tick() {
         syncActiveModals();
-        modalStack.tick();
+        for (Modal modal : active) modal.tick();
     }
 
     public void closeAllDialogs() {
-        modalStack.closeAll();
+        while (!active.isEmpty()) active.pop().close();
         for (Modal modal : allModals) {
-            if (modal != null && modal.isVisible()) {
-                modal.close();
-            }
+            if (modal.isVisible()) modal.close();
         }
     }
 
     public void destroy() {
         closeAllDialogs();
-        if (this.searchDialog != null) {
-            this.searchDialog.destroy();
-        }
-    }
-
-    public ModalStack getModalStack() {
-        return modalStack;
+        if (searchDialog != null) searchDialog.destroy();
     }
 
     public void openSettingsDialog() {
@@ -213,133 +219,72 @@ public class ClientDialog {
     }
 
     public void openSettingsDialog(ClientDialogSettings.SettingsTab tab) {
-        if (settingsDialog != null) {
-            settingsDialog.openTab(tab);
-            modalStack.push(settingsDialog);
-        }
+        show(settingsDialog, d -> d.openTab(tab));
     }
 
     public void openExportFolderDialog(String folderPath) {
-        if (exportFolderDialog != null) {
-            exportFolderDialog.open(folderPath);
-            modalStack.push(exportFolderDialog);
-        }
+        show(exportFolderDialog, d -> d.open(folderPath));
     }
 
     public void openImportFolderDialog() {
-        if (importFolderDialog != null) {
-            importFolderDialog.open();
-            modalStack.push(importFolderDialog);
-        }
+        show(importFolderDialog, d -> d.open());
     }
 
     public void openImportFolderDialog(ApiStorageBlueprints.FolderBundle pkg) {
-        if (importFolderDialog != null) {
-            importFolderDialog.open(pkg);
-            modalStack.push(importFolderDialog);
-        }
+        show(importFolderDialog, d -> d.open(pkg));
     }
 
     public void openDeletePageDialog(int pageIndex, String pageName) {
-        if (deletePageDialog != null) {
-            deletePageDialog.open(pageIndex, pageName);
-            modalStack.push(deletePageDialog);
-        }
+        show(deletePageDialog, d -> d.open(pageIndex, pageName));
     }
 
     public void openDeleteMultiplePagesDialog(List<String> pageIds) {
-        if (deletePageDialog != null) {
-            deletePageDialog.openMultiple(pageIds);
-            modalStack.push(deletePageDialog);
-        }
+        show(deletePageDialog, d -> d.openMultiple(pageIds));
     }
 
     public void openJunctionSupplyDialog(ApiModelNode node) {
-        if (node == null) return;
-        if (junctionSupplyDialog != null) {
-            junctionSupplyDialog.open(node);
-            modalStack.push(junctionSupplyDialog);
-        }
+        if (node != null) show(junctionSupplyDialog, d -> d.open(node));
     }
 
     public void openTutorialExitDialog(int targetPageIndex) {
-        if (tutorialExitDialog != null) {
-            tutorialExitDialog.openForSwitch(targetPageIndex);
-            modalStack.push(tutorialExitDialog);
-        }
+        show(tutorialExitDialog, d -> d.openForSwitch(targetPageIndex));
     }
 
     public void openTutorialExitDialogForNewPage() {
-        if (tutorialExitDialog != null) {
-            tutorialExitDialog.openForCreateNewPage();
-            modalStack.push(tutorialExitDialog);
-        }
+        show(tutorialExitDialog, ClientTutorialUi.ExitConfirm::openForCreateNewPage);
     }
 
     public void openQuickPageSwitcher() {
-        if (quickPageSwitcherDialog == null) {
-            quickPageSwitcherDialog = new ClientDialogPages.QuickSwitcher(screen);
-            trackModal(quickPageSwitcherDialog);
-        }
-        quickPageSwitcherDialog.open();
-        modalStack.push(quickPageSwitcherDialog);
+        quickPageSwitcherDialog = show(quickPageSwitcherDialog, () -> new ClientDialogPages.QuickSwitcher(screen), ClientDialogPages.QuickSwitcher::open);
     }
 
     public void openTemplateCloneDialog(ApiStoragePages.Page page) {
-        if (templateCloneDialog == null) {
-            templateCloneDialog = new ClientDialogBlueprints.TemplateClone(screen);
-            trackModal(templateCloneDialog);
-        }
-        templateCloneDialog.open(page);
-        modalStack.push(templateCloneDialog);
+        templateCloneDialog = show(templateCloneDialog, () -> new ClientDialogBlueprints.TemplateClone(screen), d -> d.open(page));
     }
 
     public void openMachineSelectorDialog(ApiModelNode node) {
         if (node == null) return;
-        if (machineSelectorDialog == null) {
-            machineSelectorDialog = new ClientDialogMachinePicker(screen);
-            trackModal(machineSelectorDialog);
-        }
-        machineSelectorDialog.open(node);
-        modalStack.push(machineSelectorDialog);
+        machineSelectorDialog = show(machineSelectorDialog, () -> new ClientDialogMachinePicker(screen), d -> d.open(node));
     }
 
     public void openAutoConnectDialog() {
-        if (autoConnectDialog == null) {
-            autoConnectDialog = new ClientDialogAutoConnectFilter(screen);
-            trackModal(autoConnectDialog);
-        }
-        autoConnectDialog.open();
-        modalStack.push(autoConnectDialog);
+        autoConnectDialog = show(autoConnectDialog, () -> new ClientDialogAutoConnectFilter(screen), ClientDialogAutoConnectFilter::open);
     }
 
     public void openRecipeSwitchDialog(ApiModelNode node) {
-        if (searchDialog != null) {
-            searchDialog.openForSwitch(node);
-            modalStack.push(searchDialog);
-        }
+        show(searchDialog, d -> d.openForSwitch(node));
     }
 
-    public void openSwapOreDialog(com.gtceu.calcboard.ApiSolverOres.OreSlot slot) {
-        if (swapOreDialog == null) return;
-        swapOreDialog.open(slot);
-        modalStack.push(swapOreDialog);
+    public void openSwapOreDialog(ApiSolverOres.OreSlot slot) {
+        show(swapOreDialog, d -> d.open(slot));
     }
 
     public void openRecipeSearchForSharedFrame(ApiModelBox frame) {
-        if (frame == null) return;
-        if (searchDialog != null) {
-            searchDialog.openForSharedFrame(frame);
-            modalStack.push(searchDialog);
-        }
+        if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame));
     }
 
-    public void openRecipeSearchForSharedFrameWithWireContext(ApiModelBox frame, ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, com.gtceu.calcboard.ApiModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
-        if (frame == null) return;
-        if (searchDialog != null) {
-            searchDialog.openForSharedFrame(frame, sourceNode, sourcePortIdx, sourceIsInput, sourceStack, shiftAutoRatio);
-            modalStack.push(searchDialog);
-        }
+    public void openRecipeSearchForSharedFrameWithWireContext(ApiModelBox frame, ApiModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, ApiModelRecipe.Stack sourceStack, boolean shiftAutoRatio) {
+        if (frame != null) show(searchDialog, d -> d.openForSharedFrame(frame, sourceNode, sourcePortIdx, sourceIsInput, sourceStack, shiftAutoRatio));
     }
 
     public void openMachineConfigDialog(ApiModelNode node) {
@@ -359,18 +304,13 @@ public class ClientDialog {
         ClientTutorial.getInstance().onMachineConfigOpened();
         ApiModelGraph graph = screen.getGraph();
         ApiModelBox frame = graph != null ? graph.findFrameEnclosingNode(node) : null;
-        Runnable chainedCallback = () -> {
-            if (frame != null && frame.isSharedMachineFrame()) {
-                frame.syncHardwareConfig(node, graph);
-            }
+        machineConfigDialog.open(node, initialCategory, () -> {
+            if (frame != null && frame.isSharedMachineFrame()) frame.syncHardwareConfig(node, graph);
             screen.markSummaryDirty();
             screen.rebuildBoardWidgets();
-            if (onCloseCallback != null) {
-                onCloseCallback.run();
-            }
-        };
-        machineConfigDialog.open(node, initialCategory, chainedCallback);
-        modalStack.push(machineConfigDialog);
+            if (onCloseCallback != null) onCloseCallback.run();
+        });
+        push(machineConfigDialog);
     }
 
     public void openSharedFrameConfigDialog(ApiModelBox frame) {
@@ -388,22 +328,34 @@ public class ClientDialog {
 
     public void openFrameEditDialog(ApiModelBox frame) {
         if (frame == null) return;
-        if (frameEditDialog == null) {
-            frameEditDialog = new ClientDialogEdit.Box(screen);
-            trackModal(frameEditDialog);
-        }
-        frameEditDialog.open(frame);
-        modalStack.push(frameEditDialog);
+        frameEditDialog = show(frameEditDialog, () -> new ClientDialogEdit.Box(screen), d -> d.open(frame));
     }
 
     public void openNoteEditDialog(ApiModelBox.Note note) {
         if (note == null) return;
-        if (noteEditDialog == null) {
-            noteEditDialog = new ClientDialogEdit.Note(screen);
-            trackModal(noteEditDialog);
-        }
-        noteEditDialog.open(note);
-        modalStack.push(noteEditDialog);
+        noteEditDialog = show(noteEditDialog, () -> new ClientDialogEdit.Note(screen), d -> d.open(note));
+    }
+
+    public void openTargetOutputRateDialog(ApiModelNode node, int outputIndex) {
+        if (node == null) return;
+        targetOutputRateDialog = show(targetOutputRateDialog, () -> new ClientDialogEdit.TargetRate(screen), d -> d.open(node, outputIndex));
+    }
+
+    public void openTutorialLauncher() {
+        show(tutorialLauncherDialog, ClientTutorialUi.Launcher::open);
+    }
+
+    public void openPageSettingsDialog(ApiStoragePages.Page page) {
+        if (page == null) return;
+        pageSettingsDialog = show(pageSettingsDialog, () -> new ClientDialogPages.Settings(screen), d -> d.open(page));
+    }
+
+    public void openBatchRunCalculator(ApiModelRecipe.Stack preselected, boolean isInput) {
+        batchRunDialog = show(batchRunDialog, () -> new ClientDialogBatchRun(screen), d -> d.open(preselected, isInput));
+    }
+
+    public void openCrossPageSourceSearchDialog(ApiModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
+        crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, () -> new ClientDialogPages.SourceSearch(screen), d -> d.open(consumerNode, initialPageId, initialNodeId, onSelect));
     }
 
     public ClientTutorialUi.Welcome getWelcomeDialog() { return welcomeDialog; }
@@ -425,316 +377,64 @@ public class ClientDialog {
     public ClientDialogEdit.Box getFrameEditDialog() { return frameEditDialog; }
     public ClientDialogEdit.Note getNoteEditDialog() { return noteEditDialog; }
     public ClientDialogSettings getSettingsDialog() { return settingsDialog; }
-    public void openTargetOutputRateDialog(ApiModelNode node, int outputIndex) {
-        if (node == null) return;
-        if (targetOutputRateDialog == null) {
-            targetOutputRateDialog = new ClientDialogEdit.TargetRate(screen);
-            trackModal(targetOutputRateDialog);
-        }
-        targetOutputRateDialog.open(node, outputIndex);
-        modalStack.push(targetOutputRateDialog);
-    }
-
     public ClientDialogAutoConnectFilter getAutoConnectDialog() { return autoConnectDialog; }
     public ClientDialogPages.PatternBinding getPatternBindingDialog() { return patternBindingDialog; }
     public ClientDialogJunction getJunctionSupplyDialog() { return junctionSupplyDialog; }
     public ClientDialogPages.Settings getPageSettingsDialog() { return pageSettingsDialog; }
+    public ClientDialogBatchRun getBatchRunDialog() { return batchRunDialog; }
 
-    public void openTutorialLauncher() {
-        tutorialLauncherDialog.open();
-        modalStack.push(tutorialLauncherDialog);
+    /** True if the point is inside the box, edges included. */
+    static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
-    public void openPageSettingsDialog(ApiStoragePages.Page page) {
-        if (page == null) return;
-        if (pageSettingsDialog == null) {
-            pageSettingsDialog = new ClientDialogPages.Settings(screen);
-            trackModal(pageSettingsDialog);
-        }
-        pageSettingsDialog.open(page);
-        modalStack.push(pageSettingsDialog);
-    }
-
-    public ClientDialogBatchRun getBatchRunDialog() {
-        return batchRunDialog;
-    }
-
-    public void openBatchRunCalculator(com.gtceu.calcboard.ApiModelRecipe.Stack preselected, boolean isInput) {
-        if (batchRunDialog == null) {
-            batchRunDialog = new ClientDialogBatchRun(screen);
-            trackModal(batchRunDialog);
-        }
-        batchRunDialog.open(preselected, isInput);
-        modalStack.push(batchRunDialog);
-    }
-
-    public void openCrossPageSourceSearchDialog(ApiModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
-        if (crossPageSourceSearchDialog == null) {
-            crossPageSourceSearchDialog = new ClientDialogPages.SourceSearch(screen);
-            trackModal(crossPageSourceSearchDialog);
-        }
-        crossPageSourceSearchDialog.open(consumerNode, initialPageId, initialNodeId, onSelect);
-        modalStack.push(crossPageSourceSearchDialog);
+    static void clickSound(float pitch) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
     }
 
     /**
      * Standard contract for all interactive modal dialogs on the board canvas.
      */
     public interface Modal {
-
         boolean isVisible();
 
         void close();
 
-        default GuiEventListener getFocusedWidget() {
-            return null;
-        }
-
-        default void onOpen() {}
-
-        default void onClose() {}
-
         void renderModal(ModalContext context);
 
-        default boolean mouseClicked(double mouseX, double mouseY, int button) {
-            return false;
-        }
+        default GuiEventListener getFocusedWidget() { return null; }
+
+        default boolean mouseClicked(double mouseX, double mouseY, int button) { return false; }
 
         default boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
             return mouseClicked(mouseX, mouseY, button);
         }
 
-        default boolean mouseReleased(double mouseX, double mouseY, int button) {
-            return false;
-        }
+        default boolean mouseReleased(double mouseX, double mouseY, int button) { return false; }
 
         default boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
             return false;
         }
 
-        default boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            return false;
-        }
+        default boolean mouseScrolled(double mouseX, double mouseY, double delta) { return false; }
 
         default boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                close();
-                return true;
-            }
-            return false;
+            if (keyCode != GLFW.GLFW_KEY_ESCAPE) return false;
+            close();
+            return true;
         }
 
-        default boolean charTyped(char codePoint, int modifiers) {
-            return false;
-        }
+        default boolean charTyped(char codePoint, int modifiers) { return false; }
 
         default void tick() {}
 
-        default boolean requiresBackdropDim() {
-            return false;
-        }
+        default boolean requiresBackdropDim() { return false; }
 
-        default boolean closesOnOutsideClick() {
-            return false;
-        }
-    }
-
-    /**
-     * Type-safe identifier for modal dialogs.
-     */
-    public static final class ModalId<T extends Modal> {
-
-        private final String id;
-        private final Class<T> modalClass;
-
-        private ModalId(String id, Class<T> modalClass) {
-            this.id = Objects.requireNonNull(id);
-            this.modalClass = Objects.requireNonNull(modalClass);
-        }
-
-        public static <T extends Modal> ModalId<T> of(String id, Class<T> modalClass) {
-            return new ModalId<>(id, modalClass);
-        }
-
-        public String getId() {
-            return id;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (!(o instanceof ModalId<?> other)) return false;
-            return id.equals(other.id);
-        }
-
-        @Override
-        public int hashCode() {
-            return id.hashCode();
-        }
-
-        @Override
-        public String toString() {
-            return "ModalId[" + id + "]";
-        }
+        default boolean closesOnOutsideClick() { return false; }
     }
 
     /**
      * Immutable rendering context passed to modal dialogs.
      */
-    public record ModalContext(
-            GuiGraphics graphics,
-            int screenWidth,
-            int screenHeight,
-            int mouseX,
-            int mouseY,
-            float partialTicks
-    ) {}
-
-    /**
-     * LIFO modal dialog stack managing active dialogs, input event priority, and single-pass background dimming.
-     */
-    public static class ModalStack {
-
-        private final Deque<Modal> activeModals = new ArrayDeque<>();
-
-        public synchronized void push(Modal modal) {
-            if (modal == null) return;
-            activeModals.remove(modal);
-            activeModals.push(modal);
-            modal.onOpen();
-        }
-
-        public synchronized Modal pop() {
-            if (activeModals.isEmpty()) return null;
-            Modal top = activeModals.pop();
-            top.close();
-            top.onClose();
-            return top;
-        }
-
-        public synchronized boolean remove(Modal modal) {
-            if (modal == null) return false;
-            boolean removed = activeModals.remove(modal);
-            if (removed) {
-                modal.close();
-                modal.onClose();
-            }
-            return removed;
-        }
-
-        public synchronized Modal getTopModal() {
-            return activeModals.peekFirst();
-        }
-
-        public synchronized boolean contains(Modal modal) {
-            return modal != null && activeModals.contains(modal);
-        }
-
-        public synchronized boolean hasActiveModal() {
-            pruneInactiveModals();
-            return !activeModals.isEmpty();
-        }
-
-        public synchronized int size() {
-            pruneInactiveModals();
-            return activeModals.size();
-        }
-
-        public synchronized void closeAll() {
-            while (!activeModals.isEmpty()) {
-                pop();
-            }
-        }
-
-        public synchronized void pruneInactiveModals() {
-            activeModals.removeIf(modal -> modal == null || !modal.isVisible());
-        }
-
-        public synchronized void render(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY, float partialTicks) {
-            pruneInactiveModals();
-            if (activeModals.isEmpty()) return;
-
-            boolean needsBackdrop = false;
-            for (Modal modal : activeModals) {
-                if (modal.requiresBackdropDim()) {
-                    needsBackdrop = true;
-                    break;
-                }
-            }
-
-            if (needsBackdrop) {
-                graphics.pose().pushPose();
-                graphics.pose().translate(0, 0, 500.0f);
-                graphics.fill(0, 0, screenWidth, screenHeight, 0x88000000);
-                graphics.pose().popPose();
-            }
-
-            ModalContext context = new ModalContext(graphics, screenWidth, screenHeight, mouseX, mouseY, partialTicks);
-            Iterator<Modal> it = activeModals.descendingIterator();
-            while (it.hasNext()) {
-                Modal modal = it.next();
-                if (modal.isVisible()) {
-                    modal.renderModal(context);
-                }
-            }
-        }
-
-        public synchronized boolean dispatchMouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-            pruneInactiveModals();
-            Modal top = getTopModal();
-            if (top == null) return false;
-
-            boolean consumed = top.mouseClicked(mouseX, mouseY, button, screenWidth, screenHeight);
-            if (consumed) return true;
-
-            if (top.closesOnOutsideClick()) {
-                pop();
-                return true;
-            }
-
-            return true;
-        }
-
-        public synchronized boolean dispatchMouseReleased(double mouseX, double mouseY, int button) {
-            pruneInactiveModals();
-            Modal top = getTopModal();
-            if (top == null) return false;
-            return top.mouseReleased(mouseX, mouseY, button);
-        }
-
-        public synchronized boolean dispatchMouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
-            pruneInactiveModals();
-            Modal top = getTopModal();
-            if (top == null) return false;
-            return top.mouseDragged(mouseX, mouseY, button, dragX, dragY, screenWidth, screenHeight);
-        }
-
-        public synchronized boolean dispatchMouseScrolled(double mouseX, double mouseY, double delta) {
-            pruneInactiveModals();
-            Modal top = getTopModal();
-            if (top == null) return false;
-            return top.mouseScrolled(mouseX, mouseY, delta);
-        }
-
-        public synchronized boolean dispatchKeyPressed(int keyCode, int scanCode, int modifiers) {
-            pruneInactiveModals();
-            Modal top = getTopModal();
-            if (top == null) return false;
-            return top.keyPressed(keyCode, scanCode, modifiers);
-        }
-
-        public synchronized boolean dispatchCharTyped(char codePoint, int modifiers) {
-            pruneInactiveModals();
-            Modal top = getTopModal();
-            if (top == null) return false;
-            return top.charTyped(codePoint, modifiers);
-        }
-
-        public synchronized void tick() {
-            pruneInactiveModals();
-            for (Modal modal : activeModals) {
-                modal.tick();
-            }
-        }
-    }
+    public record ModalContext(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY, float partialTicks) {}
 }
