@@ -1,7 +1,7 @@
 # Our version of GregTech Calculator Board
 
 A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credit) used in the Monifactory modpack.
-`main` is the author's untouched 2.4.4. Our work is on `our-calcboard`.
+Two branches only, never add others or extra worktrees: work on `dev`. `stable` is the last version the user confirmed in the game, and moves only when they say so. Make one commit per change, with no merge commits. The author's untouched 2.4.4 is `author/main`.
 
 ## Working with the user
 - They play Monifactory on this PC and test changes in the game. Keep answers short and in plain words, and use the button names shown in the game.
