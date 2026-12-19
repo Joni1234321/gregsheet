@@ -262,21 +262,55 @@ function drawStickyNotes() {
 
 // ---- Wires ----
 
-/** The wire as a list of points, in the board's Wire Style. Null if either end is missing. */
-function wirePath(c) {
+/** The wire's two slot positions and the sides they face. Null if either end is missing. */
+function wireEnds(c) {
     const from = findNode(c.fromNode);
     const to = findNode(c.toNode);
     if (!from || !to) return null;
-    const p1 = getNodeOutputPortPos(from, parsePortIndex(c.fromPort));
-    const fromDirX = from.isFlipped ? -1 : 1;
-    const p2 = getNodeInputPortPos(to, parsePortIndex(c.toPort));
-    const toDirX = to.isFlipped ? 1 : -1;
-
-    return wirePoints(p1, p2, fromDirX, toDirX);
+    return { p1: getNodeOutputPortPos(from, parsePortIndex(c.fromPort)), p2: getNodeInputPortPos(to, parsePortIndex(c.toPort)), d1: from.isFlipped ? -1 : 1, d2: to.isFlipped ? 1 : -1 };
 }
 
-/** A sampled curve, or straight pieces with 90 (RIGHT_ANGLES) or 45 degree (CIRCUIT) bends, like ClientRender.Connections.path. */
-function wirePoints(p1, p2, d1, d2) {
+/** The wire as a list of points, in the board's Wire Style, on the lane the last drawing gave it. Null if either end is missing. */
+function wirePath(c) {
+    const e = wireEnds(c);
+    return e && wirePoints(e.p1, e.p2, e.d1, e.d2, c._lane);
+}
+
+const STUB = 12, LANE_GAP = 6;
+
+/** Wires from the same output share a source. */
+function wireSource(c) { return c.fromNode + "#" + c.fromPort; }
+
+/**
+ * Gives each wire the x where it runs up or down (c._lane), so wires from different outputs never share a line:
+ * halfway if that is free, else the nearest free spot to either side within the stubs. Like ClientRender.Connections.lanes.
+ */
+function assignLanes(conns) {
+    const items = [];
+    for (const c of conns) {
+        c._lane = undefined;
+        const e = (boardData.wireStyle || "CURVED") === "CURVED" ? null : wireEnds(c);
+        if (!e) continue;
+        const a = e.p1.x + STUB * e.d1, b = e.p2.x + STUB * e.d2;
+        if (!(e.d1 === -e.d2 && (b - a) * e.d1 >= 0) || Math.abs(e.p2.y - e.p1.y) < 0.5) continue;
+        items.push({ c, a, b, m: (e.p1.x + e.p2.x) / 2, y0: Math.min(e.p1.y, e.p2.y), y1: Math.max(e.p1.y, e.p2.y) });
+    }
+    items.sort((u, v) => u.m - v.m);
+    const placed = [];
+    for (const it of items) {
+        const src = wireSource(it.c), lo = Math.min(it.a, it.b), hi = Math.max(it.a, it.b);
+        it.c._lane = it.m;
+        for (let k = 0; k <= 16; k++) {
+            const x = it.m + Math.floor((k + 1) / 2) * LANE_GAP * (k % 2 ? 1 : -1);
+            if (x < lo || x > hi) continue;
+            if (placed.every(p => p.src === src || Math.abs(p.x - x) >= LANE_GAP || p.y0 >= it.y1 + 2 || p.y1 <= it.y0 - 2)) { it.c._lane = x; break; }
+        }
+        placed.push({ src, x: it.c._lane, y0: it.y0, y1: it.y1 });
+    }
+}
+
+/** A sampled curve, or straight pieces with 90 (RIGHT_ANGLES) or 45 degree (CIRCUIT) bends, like ClientRender.Connections.path. lane is where it runs up or down. */
+function wirePoints(p1, p2, d1, d2, lane) {
     const style = boardData.wireStyle || "CURVED";
     if (style === "CURVED") {
         const dx = Math.max(40, Math.abs(p2.x - p1.x) * 0.5);
@@ -289,17 +323,16 @@ function wirePoints(p1, p2, d1, d2) {
         }
         return pts;
     }
-    const STUB = 12, a = p1.x + STUB * d1, b = p2.x + STUB * d2;
+    const a = p1.x + STUB * d1, b = p2.x + STUB * d2;
     const pts = [p1];
     if (d1 === -d2 && (b - a) * d1 >= 0) {
-        const m = (p1.x + p2.x) / 2, dy = Math.abs(p2.y - p1.y), span = (p2.x - p1.x) * d1;
+        const m = lane ?? (p1.x + p2.x) / 2;
         if (style !== "CIRCUIT") {
             pts.push({ x: m, y: p1.y }, { x: m, y: p2.y });
-        } else if (dy <= span) {
-            pts.push({ x: m - d1 * dy / 2, y: p1.y }, { x: m + d1 * dy / 2, y: p2.y });
         } else {
-            const h = (b - a) * d1 / 2, s = Math.sign(p2.y - p1.y);
-            pts.push({ x: a, y: p1.y }, { x: m, y: p1.y + s * h }, { x: m, y: p2.y - s * h }, { x: b, y: p2.y });
+            // 45 degree slants into and out of the lane while there is room before the stubs, straight up or down between them.
+            const s = Math.sign(p2.y - p1.y), h = Math.min(Math.abs(p2.y - p1.y) / 2, (m - a) * d1, (b - m) * d1);
+            pts.push({ x: m - d1 * h, y: p1.y }, { x: m, y: p1.y + s * h }, { x: m, y: p2.y - s * h }, { x: m + d1 * h, y: p2.y });
         }
     } else if (d1 === d2) {
         const x = d1 > 0 ? Math.max(a, b) : Math.min(a, b);
@@ -331,23 +364,120 @@ function wireType(c) {
     return "ITEM";
 }
 
+/** Thicker with more flow, in five steps like GregTech's tiny to huge pipes, against the biggest flow of the same kind. Like ClientRender.Wires.thicknessFor. */
+function wireThickness(rate, max) { return max <= 0 ? 1.5 : 1 + 0.5 * Math.round(4 * Math.sqrt(Math.min(1, Math.max(0, rate) / max))); }
+
 function drawConnections() {
-    for (const c of boardData.connections || []) {
+    const conns = boardData.connections || [];
+    assignLanes(conns);
+    const max = {};
+    // An endless supply would make every other wire thin.
+    for (const c of conns) if (c.flowRate < 999999) max[wireType(c) === "FLUID"] = Math.max(max[wireType(c) === "FLUID"] || 0, c.flowRate || 0);
+    const drawn = [];
+    for (const c of conns) {
         const pts = wirePath(c);
         if (!pts) continue;
         const selected = isWireSelected(c);
         const type = wireType(c);
-
+        const base = wireThickness(c.flowRate, max[type === "FLUID"] || 0);
+        const color = selected ? SELECTED_COLOR : portColor({ type });
+        const width = selected ? Math.max(2.5, base + 0.5) : base;
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
         for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y);
-        ctx.strokeStyle = selected ? SELECTED_COLOR : portColor({ type });
-        ctx.lineWidth = selected ? 2.5 : 1.5;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
         ctx.stroke();
+        drawn.push({ c, pts, color, width, selected, type, src: wireSource(c) });
+    }
+    if ((boardData.wireStyle || "CURVED") !== "CURVED") drawCrossingGaps(drawn);
+    drawSplitDots(drawn);
+    for (const w of drawn) {
+        if (zoom >= WIRE_LABEL_ZOOM || w.selected) {
+            const mid = pointAlong(w.pts, 0.5);
+            drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, w.type), w.selected);
+        }
+    }
+}
 
-        if (zoom >= WIRE_LABEL_ZOOM || selected) {
-            const mid = pointAlong(pts, 0.5);
-            drawWireLabel(mid.x, mid.y, formatRate(c.flowRate, type), selected);
+/** Where pieces a-b and c-d cross away from their ends, or null. */
+function crossing(a, b, c, d) {
+    const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y, den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-4) return null;
+    const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / den, u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den;
+    const lr = Math.hypot(rx, ry), ls = Math.hypot(sx, sy);
+    if (t * lr < 3 || (1 - t) * lr < 3 || u * ls < 3 || (1 - u) * ls < 3) return null;
+    return { x: a.x + rx * t, y: a.y + ry * t };
+}
+
+/** A short stroke along piece a-b, centred on c, reaching half each way. */
+function strokeAlong(c, a, b, half, color, width) {
+    const len = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / len * half, uy = (b.y - a.y) / len * half;
+    ctx.beginPath();
+    ctx.moveTo(c.x - ux, c.y - uy);
+    ctx.lineTo(c.x + ux, c.y + uy);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+}
+
+/** Where wires from different outputs cross, the more upright one bridges a gap in the other. Like ClientRender.Connections.addCrossingGaps. */
+function drawCrossingGaps(drawn) {
+    ctx.save();
+    ctx.lineCap = "square";
+    for (let i = 0; i < drawn.length; i++) {
+        for (let j = i + 1; j < drawn.length; j++) {
+            const p = drawn[i], q = drawn[j];
+            if (p.src === q.src) continue;
+            for (let a = 1; a < p.pts.length; a++) {
+                for (let b = 1; b < q.pts.length; b++) {
+                    const pa = p.pts[a - 1], pb = p.pts[a], qa = q.pts[b - 1], qb = q.pts[b];
+                    const hit = crossing(pa, pb, qa, qb);
+                    if (!hit) continue;
+                    const pOver = Math.abs(pb.y - pa.y) * Math.hypot(qb.x - qa.x, qb.y - qa.y) > Math.abs(qb.y - qa.y) * Math.hypot(pb.x - pa.x, pb.y - pa.y);
+                    const over = pOver ? p : q, under = pOver ? q : p;
+                    const gap = over.width / 2 + 2.5;
+                    strokeAlong(hit, pOver ? qa : pa, pOver ? qb : pb, gap, C.canvas, under.width + 1.5);
+                    strokeAlong(hit, pOver ? pa : qa, pOver ? pb : qb, gap + 1, over.color, over.width);
+                }
+            }
+        }
+    }
+    ctx.restore();
+}
+
+/** Where two paths that leave the same slot stop running along the same line. */
+function partWays(p, q) {
+    let cx = p[0].x, cy = p[0].y, i = 1, j = 1;
+    while (i < p.length && j < q.length) {
+        const pdx = p[i].x - cx, pdy = p[i].y - cy, qdx = q[j].x - cx, qdy = q[j].y - cy;
+        const pl = Math.hypot(pdx, pdy), ql = Math.hypot(qdx, qdy);
+        if (pl < 0.01) { i++; continue; }
+        if (ql < 0.01) { j++; continue; }
+        if (Math.abs(pdx / pl - qdx / ql) > 0.01 || Math.abs(pdy / pl - qdy / ql) > 0.01) break;
+        const step = Math.min(pl, ql);
+        cx += pdx / pl * step;
+        cy += pdy / pl * step;
+        if (pl - step < 0.01) i++;
+        if (ql - step < 0.01) j++;
+    }
+    return { x: cx, y: cy };
+}
+
+/** A dot where wires from the same output part ways, so a split never looks like a crossing. Like ClientRender.Connections.addSplitDots. */
+function drawSplitDots(drawn) {
+    const dots = [];
+    for (let i = 0; i < drawn.length; i++) {
+        for (let j = i + 1; j < drawn.length; j++) {
+            const p = drawn[i], q = drawn[j];
+            if (p.src !== q.src) continue;
+            const at = partWays(p.pts, q.pts), start = p.pts[0], end = p.pts[p.pts.length - 1];
+            if (Math.hypot(at.x - start.x, at.y - start.y) < 1 || Math.hypot(at.x - end.x, at.y - end.y) < 1) continue;
+            if (dots.some(d => Math.abs(d.x - at.x) < 1 && Math.abs(d.y - at.y) < 1)) continue;
+            dots.push(at);
+            const r = Math.max(p.width, q.width) / 2 + 1.5;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(at.x - r, at.y - r, 2 * r, 2 * r);
         }
     }
 }

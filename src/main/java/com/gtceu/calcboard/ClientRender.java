@@ -171,16 +171,16 @@ public final class ClientRender {
     /** Uniform grid over the wires so hover tests only check nearby ones. */
     public static final class WireIndex {
         private static final int CELL_SIZE = 128;
-        record IndexedWire(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX) {}
+        record IndexedWire(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX, float lane) {}
         private final Map<Long, List<IndexedWire>> grid = new HashMap<>();
         private final float[] path = new float[Connections.PATH_SIZE];
         private final float[] box = new float[4];
         private static long key(int cx, int cy) { return (((long) cx) << 32) | (cy & 0xFFFFFFFFL); }
         private static int cell(double v) { return (int) Math.floor(v / CELL_SIZE); }
         void clear() { grid.clear(); }
-        void insert(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX) {
-            Connections.bounds(path, Connections.path(x1, y1, x2, y2, fromDirX, toDirX, path), 8.0f, box);
-            IndexedWire indexed = new IndexedWire(edge, x1, y1, x2, y2, fromDirX, toDirX);
+        void insert(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX, float lane) {
+            Connections.bounds(path, Connections.path(x1, y1, x2, y2, fromDirX, toDirX, lane, path), 8.0f, box);
+            IndexedWire indexed = new IndexedWire(edge, x1, y1, x2, y2, fromDirX, toDirX, lane);
             for (int cx = cell(box[0]); cx <= cell(box[2]); cx++) {
                 for (int cy = cell(box[1]); cy <= cell(box[3]); cy++) { grid.computeIfAbsent(key(cx, cy), k -> new ArrayList<>()).add(indexed); }
             }
@@ -575,7 +575,7 @@ public final class ClientRender {
         }
         public CoreModelGraph.ConnectionEdge findHoveredWire(double canvasMouseX, double canvasMouseY, double maxDist) {
             for (WireIndex.IndexedWire iw : wireSpatialIndex.queryCandidates(canvasMouseX, canvasMouseY, maxDist)) {
-                if (Connections.isPointNearWire(iw.x1(), iw.y1(), iw.x2(), iw.y2(), iw.fromDirX(), iw.toDirX(), canvasMouseX, canvasMouseY, maxDist)) { return iw.edge(); }
+                if (Connections.isPointNearWire(iw.x1(), iw.y1(), iw.x2(), iw.y2(), iw.fromDirX(), iw.toDirX(), iw.lane(), canvasMouseX, canvasMouseY, maxDist)) { return iw.edge(); }
             }
             return null;
         }
@@ -605,55 +605,81 @@ public final class ClientRender {
             PortAnchor to = resolvePortAnchor(graph, widgets, toNode, edge.inputIndex(), true);
             return new ResolvedWireEndpoints(from.x(), from.y(), to.x(), to.y(), from.dirX(), to.dirX());
         }
-        private void updateSpatialIndex(ClientGuiScreen screen, CoreModelGraph graph) {
+        private void updateSpatialIndex(ClientGuiScreen screen, CoreModelGraph graph, Map<CoreModelGraph.ConnectionEdge, Float> lanes) {
             if (!spatialDirty) return;
             wireSpatialIndex.clear();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
                 ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, screen::findWidgetForNode, edge);
                 if (pts == null) continue;
-                wireSpatialIndex.insert(edge, pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX());
+                wireSpatialIndex.insert(edge, pts.x1(), pts.y1(), pts.x2(), pts.y2(), pts.fromDirX(), pts.toDirX(), lanes.getOrDefault(edge, Float.NaN));
             }
             spatialDirty = false;
         }
+        /** One wire for this frame: its ends, what it carries, and from where. Wires from the same output share a source. */
+        private record Resolved(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, CoreModelRecipe.Stack carried, String source, double rate) {}
+        /** A wire as drawn, for the gaps where wires cross and the dots where an output splits. */
+        private record Drawn(float[] path, int n, float[] box, int color, float thickness, String source) {}
+        /** Thicker with more flow, in five steps like GregTech's tiny to huge pipes, against the biggest flow of the same kind on the page. */
+        private static float thicknessFor(double rate, double max) { return max <= 0 ? 1.5f : 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max))); }
         public void renderWires(GuiGraphics graphics, ClientGuiScreen screen, CoreModelGraph graph,
                                 double canvasMouseX, double canvasMouseY,
                                 double screenLeft, double screenRight, double screenTop, double screenBottom,
                                 double zoom, Function<CoreModelNode, ClientGuiCard> widgets) {
             boolean exporting = ExportScope.isActive();
-            if (!exporting) updateSpatialIndex(screen, graph);
+            List<Resolved> all = new ArrayList<>();
+            Map<String, Integer> wiresPerOutput = new HashMap<>();
+            double maxItem = 0, maxFluid = 0;
+            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
+                ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, widgets, edge);
+                if (pts == null) continue;
+                CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
+                CoreModelRecipe.Stack carried = edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.outputs.size() ? fromNode.outputs.get(edge.outputIndex()) : null;
+                double rate = carried == null ? 0 : ClientWebJson.flowRate(graph, edge, fromNode);
+                String source = edge.fromNodeId() + "#" + edge.outputIndex();
+                wiresPerOutput.merge(source, 1, Integer::sum);
+                all.add(new Resolved(edge, pts, fromNode, graph.findNodeById(edge.toNodeId()), carried, source, rate));
+                // An endless supply would make every other wire thin.
+                if (fromNode.isInfiniteSupply()) continue;
+                if (carried != null && carried.isFluid()) { maxFluid = Math.max(maxFluid, rate); } else { maxItem = Math.max(maxItem, rate); }
+            }
+            float[] laneOf = Connections.lanes(all.stream().map(Resolved::pts).toList(), all.stream().map(Resolved::source).toList());
+            Map<CoreModelGraph.ConnectionEdge, Float> lanes = new HashMap<>();
+            for (int i = 0; i < all.size(); i++) lanes.put(all.get(i).edge(), laneOf[i]);
+            if (!exporting) updateSpatialIndex(screen, graph, lanes);
             CoreModelGraph.ConnectionEdge hoveredEdge = exporting ? null : findHoveredWire(canvasMouseX, canvasMouseY, 6.0);
             boolean showRates = !exporting && zoom >= 0.6;
             List<WireLabel> labels = new ArrayList<>();
             Connections.beginBatch(graphics);
             visibleWiresBuffer.clear();
             List<WirePriorityBadge> priorityBadges = new ArrayList<>();
-            // Priority only means something where one output feeds several wires.
-            Map<String, Integer> wiresPerOutput = new HashMap<>();
-            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) { wiresPerOutput.merge(edge.fromNodeId() + "#" + edge.outputIndex(), 1, Integer::sum); }
-            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                boolean showPriority = edge.priority() > 0 && wiresPerOutput.get(edge.fromNodeId() + "#" + edge.outputIndex()) > 1;
-                ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, widgets, edge);
-                if (pts == null) continue;
+            List<Drawn> drawn = new ArrayList<>();
+            for (int w = 0; w < all.size(); w++) {
+                Resolved wire = all.get(w);
+                CoreModelGraph.ConnectionEdge edge = wire.edge();
+                ResolvedWireEndpoints pts = wire.pts();
+                // Priority only means something where one output feeds several wires.
+                boolean showPriority = edge.priority() > 0 && wiresPerOutput.get(wire.source()) > 1;
+                float lane = laneOf[w];
                 float x1 = pts.x1();
                 float y1 = pts.y1();
                 float x2 = pts.x2();
                 float y2 = pts.y2();
-                CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
-                CoreModelNode toNode = graph.findNodeById(edge.toNodeId());
-                int n = Connections.path(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), path);
+                CoreModelNode fromNode = wire.from();
+                CoreModelNode toNode = wire.to();
+                int n = Connections.path(x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), lane, path);
                 Connections.bounds(path, n, 16.0f, box);
                 if (box[2] < screenLeft || box[0] > screenRight || box[3] < screenTop || box[1] > screenBottom) { continue; }
                 Connections.pointAt(path, n, 0.5f, mid);
                 if (showPriority) { priorityBadges.add(new WirePriorityBadge(mid[0], mid[1], edge.priority())); }
                 float satRatio = calculateSaturationRatio(graph, toNode, edge.inputIndex());
-                CoreModelRecipe.Stack carried = edge.outputIndex() >= 0 && edge.outputIndex() < fromNode.outputs.size() ? fromNode.outputs.get(edge.outputIndex()) : null;
+                CoreModelRecipe.Stack carried = wire.carried();
                 int base = carried != null && carried.isFluid() ? Theme.WIRE_FLUID : Theme.WIRE_ITEM;
                 boolean hovered = edge.equals(hoveredEdge);
                 int color;
-                float thickness = 1.5f;
+                float thickness = thicknessFor(wire.rate(), carried != null && carried.isFluid() ? maxFluid : maxItem);
                 if (hovered) {
                     color = Theme.TEXT;
-                    thickness = 2.0f;
+                    thickness = Math.max(2.0f, thickness + 0.5f);
                 } else if (!exporting && ClientTutorial.INSTANCE.isWireGlowing(fromNode.id, toNode.id)) {
                     color = ClientTutorial.getGlowBorderColor(Theme.POWER);
                     thickness = 3.0f;
@@ -662,9 +688,10 @@ public final class ClientRender {
                     color = ClientGui.Colors.getInterpolatedWireColor(Theme.PROBLEM, base, satRatio);
                 }
                 Connections.addPathToBatch(path, n, color, thickness);
+                drawn.add(new Drawn(Arrays.copyOf(path, 2 * n), n, box.clone(), color, thickness, wire.source()));
                 if ((showRates || hovered) && carried != null) {
                     float mx = mid[0], my = mid[1];
-                    String rate = ClientGuiFormat.formatRate(ClientWebJson.flowRate(graph, edge, fromNode), carried);
+                    String rate = ClientGuiFormat.formatRate(wire.rate(), carried);
                     // With a priority badge at the midpoint, the rate sits just right of it.
                     float lx = showPriority ? mx + 9 + Minecraft.getInstance().font.width(rate) / 2.0f : mx;
                     labels.add(new WireLabel(lx, my, rate, hovered));
@@ -680,8 +707,10 @@ public final class ClientRender {
                     int mult = Particles.getBatchMultiplier(fromNode);
                     if (mult > 1) badgeCode = mult;
                 }
-                visibleWiresBuffer.addElements(visibleWiresBuffer.size(), new float[] {x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), satRatio, fromEff, badgeCode});
+                visibleWiresBuffer.addElements(visibleWiresBuffer.size(), new float[] {x1, y1, x2, y2, pts.fromDirX(), pts.toDirX(), satRatio, fromEff, badgeCode, lane});
             }
+            if (CoreStorage.getInstance().getWireStyle() != CoreModelTypes.WireStyle.CURVED) { Connections.addCrossingGaps(drawn); }
+            Connections.addSplitDots(drawn);
             ClientGuiCard wireStart = exporting ? null : screen.canvasHandler.ctx.wires.wireStartNode;
             if (wireStart != null) { renderActiveWireDragging(screen, graph, wireStart, canvasMouseX, canvasMouseY); }
             Connections.endBatch();
@@ -764,11 +793,11 @@ public final class ClientRender {
         private static float controlOffset(float proj) { return proj >= 0.0f ? Math.max(30.0f, proj * 0.5f) : Math.min(65.0f, Math.max(30.0f, 20.0f + (float) Math.sqrt(-proj) * 2.2f)); }
         /**
          * Writes the wire from (x1, y1) to (x2, y2) into out as x, y pairs, in the Wire Style setting, and returns the number of points.
-         * dir1X and dir2X are the sides the two slots face: 1 right, -1 left.
+         * dir1X and dir2X are the sides the two slots face: 1 right, -1 left. lane is where the wire runs up or down (from lanes), NaN for halfway.
          */
-        public static int path(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float[] out) {
+        public static int path(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float lane, float[] out) {
             var style = CoreStorage.getInstance().getWireStyle();
-            if (style != CoreModelTypes.WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, style == CoreModelTypes.WireStyle.CIRCUIT, out); }
+            if (style != CoreModelTypes.WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, lane, style == CoreModelTypes.WireStyle.CIRCUIT, out); }
             float cx1 = x1 + controlOffset((x2 - x1) * dir1X) * dir1X;
             float cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X;
             // Rough length: the average of the chord and the control polygon.
@@ -783,25 +812,22 @@ public final class ClientRender {
             return pieces + 1;
         }
         /** Straight pieces: across, then up or down at 90 degrees (Right Angles) or 45 (Circuit), then across into the slot. */
-        private static int corners(float x1, float y1, float x2, float y2, float d1, float d2, boolean circuit, float[] o) {
+        private static int corners(float x1, float y1, float x2, float y2, float d1, float d2, float lane, boolean circuit, float[] o) {
             float a = x1 + STUB * d1, b = x2 + STUB * d2;
             int n = put(o, 0, x1, y1);
-            if (d1 == -d2 && (b - a) * d1 >= 0) {
-                // The input lies ahead of the output.
-                float m = (x1 + x2) * 0.5f, dy = Math.abs(y2 - y1), span = (x2 - x1) * d1;
+            if (forward(a, b, d1, d2)) {
+                // The input lies ahead of the output: across, up or down at the lane, across.
+                float m = Float.isNaN(lane) ? (x1 + x2) * 0.5f : lane;
                 if (!circuit) {
                     n = put(o, n, m, y1);
                     n = put(o, n, m, y2);
-                } else if (dy <= span) {
-                    n = put(o, n, m - d1 * dy * 0.5f, y1);
-                    n = put(o, n, m + d1 * dy * 0.5f, y2);
                 } else {
-                    // Too steep for one slant: slant, straight down or up, slant.
-                    float h = (b - a) * d1 * 0.5f, sy = Math.signum(y2 - y1);
-                    n = put(o, n, a, y1);
+                    // 45 degree slants into and out of the lane, as long as there is room before the stubs; straight up or down between them.
+                    float sy = Math.signum(y2 - y1), h = Math.min(Math.abs(y2 - y1) * 0.5f, Math.min((m - a) * d1, (b - m) * d1));
+                    n = put(o, n, m - d1 * h, y1);
                     n = put(o, n, m, y1 + sy * h);
                     n = put(o, n, m, y2 - sy * h);
-                    n = put(o, n, b, y2);
+                    n = put(o, n, m + d1 * h, y2);
                 }
             } else if (d1 == d2) {
                 // Both slots face the same way: go round the outer one.
@@ -817,6 +843,119 @@ public final class ClientRender {
                 n = put(o, n, b, y2);
             }
             return put(o, n, x2, y2) / 2;
+        }
+        private static boolean forward(float a, float b, float d1, float d2) { return d1 == -d2 && (b - a) * d1 >= 0; }
+        /** Space between two wires from different outputs that run up or down side by side. */
+        private static final float LANE_GAP = 6.0f;
+        /**
+         * For each wire, the x where it runs up or down, so wires from different outputs never share a line: halfway if that is free,
+         * else the nearest free spot a few pixels to either side, within the straight stubs. NaN where there is no such run (curves, backwards wires).
+         */
+        static float[] lanes(List<Wires.ResolvedWireEndpoints> ends, List<String> sources) {
+            float[] lane = new float[ends.size()];
+            Arrays.fill(lane, Float.NaN);
+            if (CoreStorage.getInstance().getWireStyle() == CoreModelTypes.WireStyle.CURVED) return lane;
+            Integer[] order = new Integer[ends.size()];
+            for (int i = 0; i < order.length; i++) order[i] = i;
+            Arrays.sort(order, Comparator.comparingDouble(i -> ends.get(i).x1() + ends.get(i).x2()));
+            List<Integer> placed = new ArrayList<>();
+            for (int i : order) {
+                var e = ends.get(i);
+                float a = e.x1() + STUB * e.fromDirX(), b = e.x2() + STUB * e.toDirX();
+                if (!forward(a, b, e.fromDirX(), e.toDirX()) || Math.abs(e.y2() - e.y1()) < 0.5f) continue;
+                float m = (e.x1() + e.x2()) * 0.5f, lo = Math.min(a, b), hi = Math.max(a, b);
+                float yLo = Math.min(e.y1(), e.y2()) - 2, yHi = Math.max(e.y1(), e.y2()) + 2;
+                lane[i] = m;
+                for (int k = 0; k <= 16; k++) {
+                    float x = m + (k + 1) / 2 * LANE_GAP * (k % 2 == 1 ? 1 : -1);
+                    if (x < lo || x > hi) continue;
+                    boolean free = true;
+                    for (int p : placed) {
+                        var q = ends.get(p);
+                        if (sources.get(p).equals(sources.get(i)) || Math.abs(lane[p] - x) >= LANE_GAP) continue;
+                        if (Math.min(q.y1(), q.y2()) < yHi && Math.max(q.y1(), q.y2()) > yLo) { free = false; break; }
+                    }
+                    if (free) { lane[i] = x; break; }
+                }
+                placed.add(i);
+            }
+            return lane;
+        }
+        /** Where two wires from different outputs cross, the more upright one bridges a gap in the other, as on a wiring diagram. */
+        static void addCrossingGaps(List<Wires.Drawn> drawn) {
+            float[] hit = new float[2];
+            for (int i = 0; i < drawn.size(); i++) {
+                for (int j = i + 1; j < drawn.size(); j++) {
+                    Wires.Drawn p = drawn.get(i), q = drawn.get(j);
+                    if (p.source().equals(q.source()) || p.box()[0] > q.box()[2] || q.box()[0] > p.box()[2] || p.box()[1] > q.box()[3] || q.box()[1] > p.box()[3]) continue;
+                    for (int a = 1; a < p.n(); a++) {
+                        for (int b = 1; b < q.n(); b++) {
+                            float[] pp = p.path(), qp = q.path();
+                            if (!crossing(pp[2 * a - 2], pp[2 * a - 1], pp[2 * a], pp[2 * a + 1], qp[2 * b - 2], qp[2 * b - 1], qp[2 * b], qp[2 * b + 1], hit)) continue;
+                            boolean pOver = Math.abs(pp[2 * a + 1] - pp[2 * a - 1]) * pieceLength(qp, b) > Math.abs(qp[2 * b + 1] - qp[2 * b - 1]) * pieceLength(pp, a);
+                            Wires.Drawn over = pOver ? p : q, under = pOver ? q : p;
+                            float[] op = pOver ? pp : qp, up = pOver ? qp : pp;
+                            int oi = pOver ? a : b, ui = pOver ? b : a;
+                            float gap = over.thickness() * 0.5f + 2.5f;
+                            segment(hit, up, ui, gap, Theme.CANVAS, under.thickness() + 1.5f);
+                            segment(hit, op, oi, gap + 1.0f, over.color(), over.thickness());
+                        }
+                    }
+                }
+            }
+        }
+        /** A short piece of a wire's piece i, centred on c, reaching half each way. */
+        private static void segment(float[] c, float[] p, int i, float half, int color, float thickness) {
+            float len = pieceLength(p, i), ux = (p[2 * i] - p[2 * i - 2]) / len * half, uy = (p[2 * i + 1] - p[2 * i - 1]) / len * half;
+            addPathToBatch(new float[] {c[0] - ux, c[1] - uy, c[0] + ux, c[1] + uy}, 2, color, thickness);
+        }
+        /** Whether pieces a-b and c-d cross away from their ends, with the point into out. */
+        private static boolean crossing(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, float[] out) {
+            float rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy, den = rx * sy - ry * sx;
+            if (Math.abs(den) < 1e-4f) return false;
+            float t = ((cx - ax) * sy - (cy - ay) * sx) / den, u = ((cx - ax) * ry - (cy - ay) * rx) / den;
+            float lr = (float) Math.hypot(rx, ry), ls = (float) Math.hypot(sx, sy);
+            if (t * lr < 3 || (1 - t) * lr < 3 || u * ls < 3 || (1 - u) * ls < 3) return false;
+            out[0] = ax + rx * t;
+            out[1] = ay + ry * t;
+            return true;
+        }
+        /** A dot where wires from the same output part ways, so a split never looks like a crossing. */
+        static void addSplitDots(List<Wires.Drawn> drawn) {
+            float[] at = new float[2];
+            List<float[]> dots = new ArrayList<>();
+            for (int i = 0; i < drawn.size(); i++) {
+                for (int j = i + 1; j < drawn.size(); j++) {
+                    Wires.Drawn p = drawn.get(i), q = drawn.get(j);
+                    if (!p.source().equals(q.source())) continue;
+                    partWays(p.path(), p.n(), q.path(), q.n(), at);
+                    float[] pp = p.path();
+                    if (Math.hypot(at[0] - pp[0], at[1] - pp[1]) < 1 || Math.hypot(at[0] - pp[2 * p.n() - 2], at[1] - pp[2 * p.n() - 1]) < 1) continue;
+                    if (dots.stream().anyMatch(d -> Math.abs(d[0] - at[0]) < 1 && Math.abs(d[1] - at[1]) < 1)) continue;
+                    dots.add(at.clone());
+                    float r = Math.max(p.thickness(), q.thickness()) * 0.5f + 1.5f, a = ((p.color() >> 24) & 0xFF) / 255.0f;
+                    quad(activeBatch, activePose, at[0] - r, at[1] - r, at[0] + r, at[1] + r, ((p.color() >> 16) & 0xFF) / 255.0f, ((p.color() >> 8) & 0xFF) / 255.0f, (p.color() & 0xFF) / 255.0f, a);
+                }
+            }
+        }
+        /** Walks two paths that leave the same slot together, and writes where they stop running along the same line into out. */
+        private static void partWays(float[] p, int pn, float[] q, int qn, float[] out) {
+            float cx = p[0], cy = p[1];
+            int i = 1, j = 1;
+            while (i < pn && j < qn) {
+                float pdx = p[2 * i] - cx, pdy = p[2 * i + 1] - cy, qdx = q[2 * j] - cx, qdy = q[2 * j + 1] - cy;
+                float pl = (float) Math.hypot(pdx, pdy), ql = (float) Math.hypot(qdx, qdy);
+                if (pl < 0.01f) { i++; continue; }
+                if (ql < 0.01f) { j++; continue; }
+                if (Math.abs(pdx / pl - qdx / ql) > 0.01f || Math.abs(pdy / pl - qdy / ql) > 0.01f) break;
+                float step = Math.min(pl, ql);
+                cx += pdx / pl * step;
+                cy += pdy / pl * step;
+                if (pl - step < 0.01f) i++;
+                if (ql - step < 0.01f) j++;
+            }
+            out[0] = cx;
+            out[1] = cy;
         }
         private static int put(float[] o, int n, float x, float y) {
             o[n] = x;
@@ -851,7 +990,7 @@ public final class ClientRender {
             out4[3] += pad;
         }
         public static void addWireToBatch(float x1, float y1, float x2, float y2, float dir1X, float dir2X, int color, float thickness) {
-            addPathToBatch(SCRATCH_PATH, path(x1, y1, x2, y2, dir1X, dir2X, SCRATCH_PATH), color, thickness);
+            addPathToBatch(SCRATCH_PATH, path(x1, y1, x2, y2, dir1X, dir2X, Float.NaN, SCRATCH_PATH), color, thickness);
         }
         /** One quad per piece, each stretched by half the thickness at both ends so corners close. */
         public static void addPathToBatch(float[] p, int n, int color, float thickness) {
@@ -879,17 +1018,17 @@ public final class ClientRender {
                 activePose = null;
             }
         }
-        /** Pulse dots for up to 80 wires; wires holds 9 floats per wire as written by Wires.renderWires. */
+        /** Pulse dots for up to 80 wires; wires holds 10 floats per wire as written by Wires.renderWires. */
         static void renderPulseDotsBatch(GuiGraphics graphics, it.unimi.dsi.fastutil.floats.FloatList wires, CoreModelTypes.WireAnimation mode) {
             if (wires.isEmpty() || mode == CoreModelTypes.WireAnimation.DISABLED) return;
             Matrix4f pose = graphics.pose().last().pose();
             BufferBuilder buffer = beginQuads(graphics);
             long now = System.currentTimeMillis();
-            int count = Math.min(wires.size() / 9, 80);
+            int count = Math.min(wires.size() / 10, 80);
             List<float[]> badgePositions = new ArrayList<>();
             List<String> badgeTexts = new ArrayList<>();
             for (int w = 0; w < count; w++) {
-                int o = w * 9;
+                int o = w * 10;
                 float x1 = wires.getFloat(o);
                 float y1 = wires.getFloat(o + 1);
                 float x2 = wires.getFloat(o + 2);
@@ -904,7 +1043,7 @@ public final class ClientRender {
                 float wirePulseTime = (now % (long) periodMs) / periodMs;
                 float pulseTime = computeEffectivePulseTime(wirePulseTime, ratio, mode);
                 if (pulseTime < 0.0f) continue;
-                pointAt(SCRATCH_PATH, path(x1, y1, x2, y2, wires.getFloat(o + 4), wires.getFloat(o + 5), SCRATCH_PATH), pulseTime, SCRATCH_POINT);
+                pointAt(SCRATCH_PATH, path(x1, y1, x2, y2, wires.getFloat(o + 4), wires.getFloat(o + 5), wires.getFloat(o + 9), SCRATCH_PATH), pulseTime, SCRATCH_POINT);
                 float dotX = SCRATCH_POINT[0];
                 float dotY = SCRATCH_POINT[1];
                 computePulseRgb(ratio, mode, SCRATCH_RGB);
@@ -943,8 +1082,8 @@ public final class ClientRender {
                 outRgb[i] = (((Theme.PROBLEM >> shift) & 0xFF) * (1.0f - t) + ((full >> shift) & 0xFF) * t) / 255.0f;
             }
         }
-        public static boolean isPointNearWire(float x1, float y1, float x2, float y2, float dir1X, float dir2X, double px, double py, double maxDist) {
-            int n = path(x1, y1, x2, y2, dir1X, dir2X, SCRATCH_PATH);
+        public static boolean isPointNearWire(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float lane, double px, double py, double maxDist) {
+            int n = path(x1, y1, x2, y2, dir1X, dir2X, lane, SCRATCH_PATH);
             float[] p = SCRATCH_PATH;
             for (int i = 1; i < n; i++) { if (distanceToSegmentSquared(px, py, p[2 * i - 2], p[2 * i - 1], p[2 * i], p[2 * i + 1]) <= maxDist * maxDist) return true; }
             return false;

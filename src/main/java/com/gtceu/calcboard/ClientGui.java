@@ -543,7 +543,7 @@ public final class ClientGui {
                 for (var edge : graph.getConnections()) {
                     var p = ClientRender.Wires.resolveWireEndpointsForWidgets(graph, n -> widgets.get(n.id), edge);
                     if (p == null) continue;
-                    int points = ClientRender.Connections.path(p.x1(), p.y1(), p.x2(), p.y2(), p.fromDirX(), p.toDirX(), path);
+                    int points = ClientRender.Connections.path(p.x1(), p.y1(), p.x2(), p.y2(), p.fromDirX(), p.toDirX(), Float.NaN, path);
                     for (int i = 0; i < points; i++) bounds.include(path[2 * i], path[2 * i + 1], 0, 0);
                 }
                 var plan = bounds.plan(RenderSystem.maxSupportedTextureSize());
