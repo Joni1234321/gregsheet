@@ -355,7 +355,7 @@ public final class ClientWebIcons {
             if (fluidId == null || fluidId.isBlank()) return null;
             ResourceLocation id = ResourceLocation.tryParse(fluidId);
             if (id == null) return null;
-            return renderOffscreen(mc, "fluid: " + fluidId, false, g -> ClientRender.Ingredients.renderFluid(g, id, 0, 0));
+            return renderOffscreen(mc, "fluid: " + fluidId, false, g -> ClientRender.Ingredients.renderFluid(g, id, 0, 0, 16));
         }
 
         /** Draws at 2x into the shared 32x32 buffer, then puts every bit of GL state back as it was. */

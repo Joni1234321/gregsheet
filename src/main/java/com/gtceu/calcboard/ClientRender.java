@@ -288,7 +288,8 @@ public final class ClientRender {
         public static void render(GuiGraphics graphics, CoreModelRecipe.Stack stack, int x, int y) {
             if (stack == null) return;
             try {
-                if (stack.isFluid() ? renderFluid(graphics, stack.id, x, y) : renderItem(graphics, stack.id, x, y)) {
+                // A fluid is a solid square, so it sits 1px in to leave the slot frame showing, as an item's transparent edge does.
+                if (stack.isFluid() ? renderFluid(graphics, stack.id, x + 1, y + 1, 14) : renderItem(graphics, stack.id, x, y)) {
                     return;
                 }
                 if (CoreUtil.ModCompat.isEmiLoaded()) {
@@ -298,7 +299,8 @@ public final class ClientRender {
                         }
                     } catch (Throwable ignored) {}
                 }
-                graphics.fill(x, y, x + 16, y + 16, stack.isFluid() ? Theme.WIRE_FLUID : Theme.WIRE_ITEM);
+                if (stack.isFluid()) graphics.fill(x + 1, y + 1, x + 15, y + 15, Theme.WIRE_FLUID);
+                else graphics.fill(x, y, x + 16, y + 16, Theme.WIRE_ITEM);
             } catch (Throwable ignored) {}
         }
 
@@ -366,11 +368,11 @@ public final class ClientRender {
             return false;
         }
 
-        public static boolean renderFluid(GuiGraphics graphics, ResourceLocation id, int x, int y) {
+        public static boolean renderFluid(GuiGraphics graphics, ResourceLocation id, int x, int y, int size) {
             if (id == null) return false;
             CachedFluid cached = FLUID_RENDER_CACHE.computeIfAbsent(id, Ingredients::computeFluid);
             if (cached == null) return false;
-            graphics.blit(x, y, 0, 16, 16, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a());
+            graphics.blit(x, y, 0, size, size, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a());
             return true;
         }
 
