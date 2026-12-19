@@ -51,6 +51,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 - Inputs and outputs can be added to a module after grouping (`ApiSolverModules.BoundaryPins`). Parent wires follow their pin when ports move.
 - Right-clicking a slot opens a menu instead of hiding the slot.
 - Dropping a wire on empty board opens recipe search, and the pick comes in wired; Ctrl on release gives the old popup (`ClientGuiWires.Single`). The slot menu starts with **Find What Makes This** / **Find What Uses This**.
+- The summary panel is called **Overview**: Inputs, Outputs, Used inside, Voided and Machines, each folding on click (`ClientGuiSummary`). Used inside is the smaller of made and used (`ApiSolverSummary.Balance.usedInside`).
 - **Swap Ore...** in that menu moves a whole ore line to another ore (`ApiSolverOres`). Ores are recognised by item name (`ApiSolverOres.Items`), because GregTech is not on the compile path.
 - Plainer English button names, and no Copy button on the selection bar. Words used on screen: Balance (auto ratio), Box (frame), Slot (port), Details (inspector), All-Page Totals (global balance), parts list (BOM).
 - Alt+R and the Balance menu items follow the Default Ratio Mode setting (`performDefaultAutoRatio`). The no-argument `performAutoRatio` reads held keys, so Alt would force the exact mode.

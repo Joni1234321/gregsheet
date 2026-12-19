@@ -25,14 +25,13 @@ public class ClientGuiSummary {
 
     private ApiModelRecipe.Stack hoveredStack = null;
     private double hoveredRate = 0.0;
-    private boolean hoveredMachines = false;
     private boolean hoveredPower = false;
     private boolean hoveredStress = false;
     private boolean hoveredFusion = false;
-    private boolean voidedCollapsed = false;
+    private final java.util.Set<String> foldedSections = new java.util.HashSet<>(java.util.Set.of("inside"));
     private ApiModelRecipe.Stack hoveredActionStack = null;
     private boolean hoveredActionIsRestore = false;
-    private boolean hoveredVoidHeader = false;
+    private String hoveredSection = null;
     private boolean hoveredStackIsInput = false;
     private boolean hoveredStackIsVoid = false;
     private ApiSolverSummary.Balance lastSummary = null;
@@ -112,7 +111,6 @@ public class ClientGuiSummary {
         int y = 66;
         int height = screenHeight - 74;
         hoveredStack = null;
-        hoveredMachines = false;
 
         if (collapsed) {
             int tabW = 24;
@@ -131,7 +129,7 @@ public class ClientGuiSummary {
         hoveredRate = 0.0;
         hoveredActionStack = null;
         hoveredActionIsRestore = false;
-        hoveredVoidHeader = false;
+        hoveredSection = null;
 
         // Panel Background
         graphics.fill(x, y, x + effectiveW, y + height, 0xEE1A1E26);
@@ -191,89 +189,41 @@ public class ClientGuiSummary {
             curHeaderY += 13;
         }
 
-        int machinesY = curHeaderY;
-        String mLabel = "§6" + Component.translatable("gui.gtcalcboard.total_machines").getString();
-        String mCountStr = String.format("§f%d%s §7(%s)", summary.totalMachineCount(), Component.translatable("gui.gtcalcboard.machine_unit").getString(), Component.translatable("gui.gtcalcboard.hover_details").getString());
-        int mLabelW = font.width(mLabel) + 6;
-        graphics.drawString(font, mLabel, x + 8, machinesY, 0xFFFFFFFF, false);
-        graphics.drawString(font, mCountStr, x + 8 + mLabelW, machinesY, 0xFFFFFFFF, false);
-
-        hoveredMachines = mouseX >= x + 8 && mouseX <= x + effectiveW - 8 && mouseY >= machinesY - 2 && mouseY <= machinesY + 12;
         hoveredPower = showEU && mouseX >= x + 8 && mouseX <= x + effectiveW - 8 && mouseY >= powerY - 2 && mouseY <= powerY + powerH;
         hoveredStress = showSU && mouseX >= x + 8 && mouseX <= x + effectiveW - 8 && mouseY >= stressY - 2 && mouseY <= stressY + 12;
         hoveredFusion = showFusion && mouseX >= x + 8 && mouseX <= x + effectiveW - 8 && mouseY >= fusionY - 2 && mouseY <= fusionY + 12;
 
-        // Top separator below power & machines
-        int headerBottom = machinesY + 14;
+        int headerBottom = curHeaderY + 1;
         graphics.fill(x + 8, headerBottom, x + effectiveW - 8, headerBottom + 1, 0xFF353C4D);
 
-        // 3. Scrollable Content Area (Raw Inputs + Net Outputs + Voided Outputs)
-        int contentY = headerBottom + 4;
-        int contentH = (y + height) - contentY - 4;
-
-        // Calculate total content height
-        int rawCount = summary.rawInputs().isEmpty() ? 1 : summary.rawInputs().size();
-        int netCount = summary.netOutputs().isEmpty() ? 1 : summary.netOutputs().size();
-        int voidCount = summary.hasVoidedOutputs() ? (voidedCollapsed ? 0 : summary.voidedOutputs().size()) : 0;
-        int voidHeaderH = summary.hasVoidedOutputs() ? 22 : 0;
-        int totalContentH = 16 + (rawCount * 16) + 12 + 16 + (netCount * 16) + voidHeaderH + (voidCount * 16) + 8;
-
-        maxScrollY = Math.max(0, totalContentH - contentH);
+        // Scrolling sections. Their height is measured while drawing, so scrolling uses last frame's height.
+        Area area = new Area(graphics, font, x, effectiveW, headerBottom + 4, (y + height) - headerBottom - 8, mouseX, mouseY);
         scrollY = Math.max(0, Math.min(maxScrollY, scrollY));
+        ClientGui.Scissor.enableScissor(graphics, x + 1, area.top, x + effectiveW - 1, area.top + area.height);
 
-        ClientGui.Scissor.enableScissor(graphics, x + 1, contentY, x + effectiveW - 1, contentY + contentH);
-
-        int curY = contentY - (int) scrollY;
-
-        // Section A: Raw Inputs
-        graphics.drawString(font, "§c« " + Component.translatable("gui.gtcalcboard.raw_inputs").getString(), x + 8, curY, 0xFFFFFFFF, false);
-        curY += 14;
-
-        if (summary.rawInputs().isEmpty()) {
-            graphics.drawString(font, "  §7" + Component.translatable("gui.gtcalcboard.none").getString(), x + 8, curY, 0xFF888888, false);
-            curY += 16;
-        } else {
-            for (Map.Entry<ApiModelRecipe.Stack, Double> entry : summary.rawInputs().entrySet()) {
-                if (curY >= contentY - 16 && curY <= contentY + contentH) {
-                    renderSummaryRow(graphics, font, x, curY, entry.getKey(), -entry.getValue(), 0xFFFF5555, mouseX, mouseY, contentY, contentH, effectiveW, false, false, true);
-                }
-                curY += 16;
-            }
-        }
-
-        // Section B: Net Outputs
-        curY += 8;
-        graphics.drawString(font, "§a» " + Component.translatable("gui.gtcalcboard.net_outputs").getString(), x + 8, curY, 0xFFFFFFFF, false);
-        curY += 14;
-
-        if (summary.netOutputs().isEmpty()) {
-            graphics.drawString(font, "  §7" + Component.translatable("gui.gtcalcboard.none").getString(), x + 8, curY, 0xFF888888, false);
-            curY += 16;
-        } else {
-            for (Map.Entry<ApiModelRecipe.Stack, Double> entry : summary.netOutputs().entrySet()) {
-                if (curY >= contentY - 16 && curY <= contentY + contentH) {
-                    renderSummaryRow(graphics, font, x, curY, entry.getKey(), entry.getValue(), 0xFF55FF55, mouseX, mouseY, contentY, contentH, effectiveW, false, true, false);
-                }
-                curY += 16;
-            }
-        }
-
-        // Section C: Voided Byproducts
+        int curY = area.top - (int) scrollY;
+        curY = renderStackSection(area, curY, "inputs", "§c«", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs",
+                summary.rawInputs(), -1, 0xFFFF5555, false, false, true);
+        curY = renderStackSection(area, curY, "outputs", "§a»", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs",
+                summary.netOutputs(), 1, 0xFF55FF55, false, true, false);
+        // Rows here can't open the batch calculator: nothing enters or leaves the page.
+        curY = renderStackSection(area, curY, "inside", "§b⟳", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside",
+                summary.usedInside(), 1, 0xFF7DD3FC, true, false, false);
         if (summary.hasVoidedOutputs()) {
-            curY = renderVoidedOutputsSection(graphics, font, summary, x, curY, mouseX, mouseY, contentY, contentH, effectiveW);
+            curY = renderStackSection(area, curY, "voided", "§d\uD83D\uDDD1", "gui.gtcalcboard.voided_outputs", null,
+                    summary.voidedOutputs(), 1, 0xFFC084FC, true, true, false);
         }
+        curY = renderMachinesSection(area, curY, summary);
 
         ClientGui.Scissor.disableScissor(graphics);
 
-        // 4. Render Scrollbar if needed
+        int totalContentH = curY + (int) scrollY - area.top;
+        maxScrollY = Math.max(0, totalContentH - area.height);
         if (maxScrollY > 0) {
             int sbX = x + effectiveW - 5;
-            int sbTrackY = contentY;
-            int sbTrackH = contentH;
-            graphics.fill(sbX, sbTrackY, sbX + 3, sbTrackY + sbTrackH, 0x55000000);
-
-            int thumbH = Math.max(16, (int) ((double) contentH / totalContentH * sbTrackH));
-            int thumbY = sbTrackY + (int) ((scrollY / maxScrollY) * (sbTrackH - thumbH));
+            graphics.fill(sbX, area.top, sbX + 3, area.top + area.height, 0x55000000);
+            int thumbH = Math.max(16, (int) ((double) area.height / totalContentH * area.height));
+            int thumbY = area.top + (int) ((Math.min(scrollY, maxScrollY) / maxScrollY) * (area.height - thumbH));
             graphics.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, 0xFFAAAAAA);
         }
 
@@ -394,20 +344,6 @@ public class ClientGuiSummary {
             return;
         }
 
-        if (hoveredMachines && lastSummary != null && !lastSummary.machineBreakdown().isEmpty()) {
-            List<Component> tooltip = new ArrayList<>();
-            tooltip.add(Component.literal("§6▦ " + Component.translatable("gui.gtcalcboard.total_machines_breakdown").getString()));
-            int selCount = (screen != null) ? screen.getSelectedNodeIds().size() : 0;
-            if (selCount > 0) {
-                tooltip.add(Component.literal("§bℹ " + Component.translatable("gui.gtcalcboard.tooltip.selection_summary_hint", selCount).getString()));
-            }
-            for (Map.Entry<String, Integer> entry : lastSummary.machineBreakdown().entrySet()) {
-                tooltip.add(Component.literal("§7• " + entry.getKey() + ": §f" + entry.getValue() + Component.translatable("gui.gtcalcboard.machine_unit").getString()));
-            }
-            ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY);
-            return;
-        }
-
         if (hoveredActionStack != null) {
             String actKey = hoveredActionIsRestore ? "gui.gtcalcboard.tooltip.unmark_void" : "gui.gtcalcboard.tooltip.mark_as_void";
             ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, List.of(Component.translatable(actKey)), mouseX, mouseY);
@@ -469,9 +405,8 @@ public class ClientGuiSummary {
         int x = getPanelX(screenWidth);
         int y = 66;
 
-        // Void Section Header Click -> collapse/expand void section
-        if (hoveredVoidHeader && button == 0) {
-            voidedCollapsed = !voidedCollapsed;
+        if (hoveredSection != null && button == 0) {
+            if (!foldedSections.remove(hoveredSection)) foldedSections.add(hoveredSection);
             Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
             return true;
         }
@@ -609,30 +544,60 @@ public class ClientGuiSummary {
         return changed;
     }
 
-    private int renderVoidedOutputsSection(GuiGraphics graphics, Font font, ApiSolverSummary.Balance summary, int x, int curY, int mouseX, int mouseY, int contentY, int contentH, int effectiveW) {
-        curY += 8;
-        String voidSymbol = voidedCollapsed ? "▶ " : "▼ ";
-        String voidHeader = "§d\uD83D\uDDD1 " + Component.translatable("gui.gtcalcboard.voided_outputs").getString() + " §7" + voidSymbol;
-        graphics.drawString(font, voidHeader, x + 8, curY, 0xFFFFFFFF, false);
-        if (mouseX >= x + 8 && mouseX <= x + effectiveW - 8 && mouseY >= curY - 2 && mouseY <= curY + 12 && mouseY >= contentY && mouseY <= contentY + contentH) {
-            hoveredVoidHeader = true;
-        }
-        curY += 14;
-
-        if (voidedCollapsed) {
-            return curY;
+    /** What the scrolling part of the panel needs to draw a row. */
+    private record Area(GuiGraphics graphics, Font font, int x, int width, int top, int height, int mouseX, int mouseY) {
+        boolean shows(int rowY) {
+            return rowY >= top - 16 && rowY <= top + height;
         }
 
-        for (Map.Entry<ApiModelRecipe.Stack, Double> entry : summary.voidedOutputs().entrySet()) {
-            if (curY >= contentY - 16 && curY <= contentY + contentH) {
-                renderSummaryRow(graphics, font, x, curY, entry.getKey(), entry.getValue(), 0xFFC084FC, mouseX, mouseY, contentY, contentH, effectiveW, true, true, false);
+        boolean hovers(int rowY, int rowH) {
+            return mouseX >= x + 8 && mouseX <= x + width - 8 && mouseY >= rowY - 2 && mouseY <= rowY + rowH
+                    && mouseY >= top && mouseY <= top + height;
+        }
+    }
+
+    /** Draws a heading with its count and fold arrow. Returns where the rows start, or -1 when folded. */
+    private int renderSectionHeader(Area area, int curY, String key, String icon, String labelKey, int count) {
+        boolean folded = foldedSections.contains(key);
+        String text = icon + " §f" + Component.translatable(labelKey).getString() + " §7(" + count + ") " + (folded ? "▶" : "▼");
+        area.graphics().drawString(area.font(), text, area.x() + 8, curY, 0xFFFFFFFF, false);
+        if (area.hovers(curY, 12)) hoveredSection = key;
+        return curY + 14;
+    }
+
+    private int renderStackSection(Area area, int curY, String key, String icon, String labelKey, String emptyKey,
+                                   Map<ApiModelRecipe.Stack, Double> stacks, double sign, int rateColor,
+                                   boolean noBatchRun, boolean hasActionButton, boolean isInput) {
+        curY = renderSectionHeader(area, curY, key, icon, labelKey, stacks.size());
+        if (foldedSections.contains(key)) return curY + 4;
+        if (stacks.isEmpty() && emptyKey != null) {
+            area.graphics().drawString(area.font(), "  §7" + Component.translatable(emptyKey).getString(), area.x() + 8, curY, 0xFF888888, false);
+            curY += 14;
+        }
+        for (Map.Entry<ApiModelRecipe.Stack, Double> entry : stacks.entrySet()) {
+            if (area.shows(curY)) {
+                renderSummaryRow(area.graphics(), area.font(), area.x(), curY, entry.getKey(), sign * entry.getValue(), rateColor,
+                        area.mouseX(), area.mouseY(), area.top(), area.height(), area.width(), noBatchRun, hasActionButton, isInput);
             }
             curY += 16;
         }
-        return curY;
+        return curY + 6;
+    }
+
+    private int renderMachinesSection(Area area, int curY, ApiSolverSummary.Balance summary) {
+        curY = renderSectionHeader(area, curY, "machines", "§6▦", "gui.gtcalcboard.summary.machines", summary.totalMachineCount());
+        if (foldedSections.contains("machines")) return curY + 4;
+        Font font = area.font();
+        for (Map.Entry<String, Integer> entry : summary.machineBreakdown().entrySet()) {
+            if (area.shows(curY)) {
+                String count = "§f×" + entry.getValue();
+                int countW = font.width(count);
+                String name = font.plainSubstrByWidth(entry.getKey(), area.width() - countW - 28);
+                area.graphics().drawString(font, "§7" + name, area.x() + 12, curY, 0xFFFFFFFF, false);
+                area.graphics().drawString(font, count, area.x() + area.width() - 10 - countW, curY, 0xFFFFFFFF, false);
+            }
+            curY += 12;
+        }
+        return curY + 6;
     }
 }
-
-
-
-

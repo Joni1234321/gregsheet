@@ -961,6 +961,17 @@ public final class ApiSolverSummary {
         public boolean hasVoidedOutputs() {
             return voidedOutputs != null && !voidedOutputs.isEmpty();
         }
+
+        /** Items both made and used here, at the rate that never leaves: the smaller of the two. */
+        public Map<ApiModelRecipe.Stack, Double> usedInside() {
+            Map<ApiModelRecipe.Stack, Double> result = new java.util.LinkedHashMap<>();
+            if (totalProduction == null || totalConsumption == null) return result;
+            for (Map.Entry<ApiModelRecipe.Stack, Double> made : totalProduction.entrySet()) {
+                double inside = Math.min(made.getValue(), totalConsumption.getOrDefault(made.getKey(), 0.0));
+                if (inside > 0.0001) result.put(made.getKey(), inside);
+            }
+            return result;
+        }
     }
 
     /**
