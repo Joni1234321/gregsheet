@@ -45,31 +45,6 @@ class TwoStageLinearFlowSolverTest {
     }
 
     @Test
-    @DisplayName("Solves a continuous drain junction anchor in a single pass")
-    void testContinuousDrainJunctionAnchorSinglePass() {
-        CoreModelGraph graph = new CoreModelGraph();
-
-        CoreModelNode compressor = CoreModelNode.create("Implosion Compressor", 200.0, 30.0, CoreModelTypes.Voltage.HV);
-        compressor.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:nether_star"), "Nether Star", 1.0, 1.0));
-        compressor.setMachineCount(1.0);
-        graph.addNode(compressor);
-
-        CoreModelNode junction = CoreModelNode.createReroute(100.0, 100.0);
-        junction.bindRerouteIngredient(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:nether_star"), "Nether Star", 1.0, 1.0));
-        junction.setSupplyMode(CoreModelTypes.Supply.FIXED_DRAIN);
-        junction.setExternalDrainRate(2.0);
-        graph.addNode(junction);
-
-        graph.addConnection(compressor.getId(), 0, junction.getId(), 0);
-
-        CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, junction, true);
-
-        assertTrue(result.successful());
-        Map<String, Double> counts = result.machineCounts();
-        assertEquals(20.0, counts.get(compressor.getId()), 1e-4);
-    }
-
-    @Test
     @DisplayName("Solves closed-loop recirculation balance deterministically")
     void testClosedLoopRecirculationBalance() {
         CoreModelGraph graph = new CoreModelGraph();
@@ -97,71 +72,6 @@ class TwoStageLinearFlowSolverTest {
         Map<String, Double> counts = result.machineCounts();
         assertEquals(2.0, counts.get(nodeA.getId()), 1e-4);
         assertEquals(2.0, counts.get(nodeB.getId()), 1e-4);
-    }
-
-    @Test
-    @DisplayName("Solves complex multi-branch Nether Star recirculation with drain junction in 1 pass")
-    void testNetherStarRecirculationWithDrainJunction() {
-        CoreModelGraph graph = new CoreModelGraph();
-
-        // 1. 4 Autoclaves producing 4 dusts
-        CoreModelNode auto1 = CoreModelNode.create("Autoclave 1", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        auto1.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:polarized_star"), "Polarized Star", 1.0, 1.0));
-        auto1.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_1"), "Dust 1", 1.0, 1.0));
-        graph.addNode(auto1);
-
-        CoreModelNode auto2 = CoreModelNode.create("Autoclave 2", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        auto2.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:polarized_star"), "Polarized Star", 1.0, 1.0));
-        auto2.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_2"), "Dust 2", 1.0, 1.0));
-        graph.addNode(auto2);
-
-        // 2. Forming Press: Consumes Dust 1 & Dust 2, Produces Raw Star 1.0/s
-        CoreModelNode press = CoreModelNode.create("Forming Press", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        press.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_1"), "Dust 1", 1.0, 1.0));
-        press.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:dust_2"), "Dust 2", 1.0, 1.0));
-        press.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:raw_star"), "Raw Star", 1.0, 1.0));
-        graph.addNode(press);
-
-        // 3. Compressor: Consumes Raw Star 1.0/s, Produces Nether Star 2.0/s (1 nether star for drain, 1 for recycle)
-        CoreModelNode comp = CoreModelNode.create("Compressor", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        comp.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:raw_star"), "Raw Star", 1.0, 1.0));
-        comp.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:nether_star"), "Nether Star", 2.0, 1.0));
-        graph.addNode(comp);
-
-        // 4. Polarizer (Recycling): Consumes Nether Star 1.0/s, Produces Polarized Star 2.0/s
-        CoreModelNode polarizer = CoreModelNode.create("Polarizer", 20.0, 30.0, CoreModelTypes.Voltage.LV);
-        polarizer.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:nether_star"), "Nether Star", 1.0, 1.0));
-        polarizer.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:polarized_star"), "Polarized Star", 2.0, 1.0));
-        graph.addNode(polarizer);
-
-        // 5. Junction Node (Fixed Drain: 2.0 Nether Star/s)
-        CoreModelNode drainJunction = CoreModelNode.createReroute(100.0, 100.0);
-        drainJunction.bindRerouteIngredient(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:nether_star"), "Nether Star", 1.0, 1.0));
-        drainJunction.setSupplyMode(CoreModelTypes.Supply.FIXED_DRAIN);
-        drainJunction.setExternalDrainRate(2.0);
-        graph.addNode(drainJunction);
-
-        // Wiring
-        graph.addConnection(auto1.getId(), 0, press.getId(), 0);
-        graph.addConnection(auto2.getId(), 0, press.getId(), 1);
-        graph.addConnection(press.getId(), 0, comp.getId(), 0);
-        graph.addConnection(comp.getId(), 0, drainJunction.getId(), 0); // Drain 2.0/s
-        graph.addConnection(comp.getId(), 0, polarizer.getId(), 0);     // Recycle
-        graph.addConnection(polarizer.getId(), 0, auto1.getId(), 0);
-        graph.addConnection(polarizer.getId(), 0, auto2.getId(), 0);
-
-        // Solve with drainJunction anchor (Fixed Drain = 2.0 /s)
-        CoreSolverLinear.TwoStage.SolveResult result = CoreSolverLinear.TwoStage.solve(graph, drainJunction, true);
-
-        if (!result.successful()) {
-            System.err.println("TEST FAILURE REASON: " + result.infeasibleResourceLabel());
-        }
-        assertTrue(result.successful(), "Expected solve to succeed, but failed with reason: " + result.infeasibleResourceLabel());
-        Map<String, Double> counts = result.machineCounts();
-        assertNotNull(counts);
-        // All nodes are computed deterministically in a single pass without divergence warnings!
-        assertTrue(counts.get(comp.getId()) >= 1.0);
-        assertTrue(counts.get(press.getId()) >= 1.0);
     }
 
     @Test

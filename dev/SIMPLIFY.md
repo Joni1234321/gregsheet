@@ -12,7 +12,7 @@ We are going our own way from the author's version, so later author updates are 
 | Team sharing | `client/team`, `server`, `network`, `api/team`, the team dialogs, and the team half of every screen |
 | Step 4: long functions | The parts list builder (`CompatGregtechParts.resolveMachineParts`), the EMI recipe converter and the badge setup (`CompatGregtech.Badges.registerAll`) are now short named steps. |
 | Step 3 leftovers | 165 functions and values nothing used, 121 unused button texts in each language, and 15 helper functions that were copied word for word between files |
-| Tests | Only the Balance math, overclock math, saving and lang-file tests are left: 22 files, about 7,500 lines (was about 51,000) |
+| Tests | Two cuts. Left: two or three tests per kind of Balance and overclock math, saving, and the lang check: 71 tests in 19 files, about 3,300 lines (was 195 tests and about 7,500 lines; before that about 51,000 lines) |
 | One folder | About 100 folders and 564 files became one folder of 136 files (`dev/RENAMES.md` has the old names). Also removed: the copy of every undo command inside `BoardCommand`, the `MachineAddon.Category` copy of `AddonCategory`, and the two old `compat/IModAdapter` and `compat/ModAdapterRegistry` aliases |
 
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.

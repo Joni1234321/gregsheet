@@ -217,17 +217,6 @@ public final class ClientGuiFormat {
         return formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), " mB", "");
     }
 
-    public static String formatBatchConnectedInput(double suppliedBatch, double reqBatch, CoreModelRecipe.Stack stack, boolean isDeficit, boolean isSteadyRecirculating) {
-        String supStr = formatRecipeBatchAmount(suppliedBatch, stack);
-        String reqStr = formatRecipeBatchAmount(reqBatch, stack);
-        if (isSteadyRecirculating) {
-            return "§b+" + supStr + " §7-" + reqStr + " §b🔄";
-        } else if (isDeficit) {
-            return "§6+" + supStr + " §c-" + reqStr + " §c⚠";
-        }
-        return "§b+" + supStr + " §7-" + reqStr + " §b+";
-    }
-
     public static String formatBatchConnectedOutput(double prodBatch, double demBatch, CoreModelRecipe.Stack stack, boolean isDeficit) {
         String prodStr = formatRecipeBatchAmount(prodBatch, stack);
         String demStr = formatRecipeBatchAmount(demBatch, stack);

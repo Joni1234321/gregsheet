@@ -92,7 +92,6 @@ public class CoreStorage {
 
     // Settings
     public CoreModelTypes.PowerDisplay getPowerDisplayMode() { return settings.powerDisplayMode; }
-    public void setPowerDisplayMode(CoreModelTypes.PowerDisplay mode) { settings.powerDisplayMode = mode != null ? mode : CoreModelTypes.PowerDisplay.EUT; }
     public CoreModelTypes.PowerDisplay cyclePowerDisplayMode() { return settings.powerDisplayMode = settings.powerDisplayMode.next(); }
 
     public CoreModelTypes.FluidUnit getFluidUnitMode() { return settings.fluidUnitMode; }

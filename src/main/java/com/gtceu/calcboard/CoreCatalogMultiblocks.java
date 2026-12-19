@@ -194,10 +194,6 @@ public class CoreCatalogMultiblocks {
         if (controllerId != null) PERFECT_OVERCLOCK_MACHINES.add(controllerId);
     }
 
-    public static void unregisterPerfectOverclockMachine(ResourceLocation controllerId) {
-        if (controllerId != null) PERFECT_OVERCLOCK_MACHINES.remove(controllerId);
-    }
-
     public static boolean isPerfectOverclockMachine(ResourceLocation id) {
         if (id == null) return false;
         ensureInitialized();

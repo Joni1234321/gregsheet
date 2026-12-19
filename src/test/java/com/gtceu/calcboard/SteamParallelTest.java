@@ -16,31 +16,6 @@ public class SteamParallelTest {
     }
 
     @Test
-    public void testInnateSteamMultiblockParallelDetection() {
-        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_grinder")));
-        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_oven")));
-        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_compressor")));
-        Assertions.assertEquals(6, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_ore_factory")));
-        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_hammer")));
-        Assertions.assertEquals(8, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:steam_alloy_smelter")));
-        Assertions.assertEquals(1, CoreCatalogMultiblocks.getDefaultParallel(ResourceLocation.tryParse("gtceu:lv_macerator")));
-    }
-
-    @Test
-    public void testNodeAutoParallelInitializationForSteamMultiblock() {
-        CoreModelNode node = CoreModelNode.create("Macerate Gravel", 100.0, 32.0, CoreModelTypes.Voltage.LV);
-        node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
-        node.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_grinder"));
-
-        // When machineIcon is set to steam_grinder, parallel should automatically become 8
-        Assertions.assertEquals(8, node.getParallel());
-
-        // When machineIcon is changed to steam_ore_factory, parallel should automatically become 6
-        node.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_ore_factory"));
-        Assertions.assertEquals(6, node.getParallel());
-    }
-
-    @Test
     public void testSteamParallelsCalculationExactRate() {
         CoreModelNode node = CoreModelNode.create("Crushed Ore Processing", 100.0, 30.0, CoreModelTypes.Voltage.LV);
         node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
@@ -83,61 +58,6 @@ public class SteamParallelTest {
                 Assertions.assertEquals(640.0, entry.getValue(), 0.01, "Steam multiblock must consume flat 32 mB/t (640 mB/s) in LP mode");
             }
         }
-    }
-
-    @Test
-    public void testSteamMultiblockAutoConfigAndValidation() {
-        CoreModelNode node = CoreModelNode.create("Tin Dust", 72.2 * 20.0, 2.0, CoreModelTypes.Voltage.ULV);
-        node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
-        node.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:huge_restrictive_tin_item_pipe"), "Pipe", 1.0));
-        node.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:tin_dust"), "Tin Dust", 1.0));
-
-        // Set machine icon to steam_grinder
-        node.setMachineIcon(ResourceLocation.tryParse("gtceu:steam_grinder"));
-
-        Assertions.assertTrue(node.isMultiblock(), "Steam grinder must be multiblock");
-        Assertions.assertEquals(CoreModelTypes.SteamMode.HIGH_PRESSURE, node.getSteamMode(), "Steam grinder must auto-set HP steam mode");
-        Assertions.assertEquals(8, node.getParallel(), "Steam grinder must have 8x default parallel");
-        Assertions.assertEquals(0.0, node.getTotalEUt(), "Steam grinder consumes steam instead of EU");
-        Assertions.assertTrue(node.isOperational(), "Steam grinder must be operational without energy hatch");
-
-        // Verify steam fluid input was injected
-        Assertions.assertTrue(node.getInputs().stream().anyMatch(in -> in.isFluid() && in.getId().equals(ResourceLocation.tryParse("gtceu:steam"))));
-    }
-
-    @Test
-    public void testZeroChanceByproductSlotRequirement() {
-        CoreModelNode node = CoreModelNode.create("Macerate Pipe", 100.0, 2.0, CoreModelTypes.Voltage.ULV);
-        node.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:macerator"));
-        node.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:huge_restrictive_tin_item_pipe"), "Pipe", 1.0));
-
-        CoreModelRecipe.Stack mainOut = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:tin_dust"), "Tin Dust", 12.0);
-        CoreModelRecipe.Stack byprod = CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:zinc_dust"), "Zinc Dust", 2.0, 0.15);
-        byprod.setTierChanceBoost(0.1); // +10% per tier above HV
-
-        node.getOutputs().add(mainOut);
-        node.getOutputs().add(byprod);
-
-        // Equip 1-slot ULV Item Output Bus
-        com.gtceu.calcboard.CompatGregtechAddons.Hatch outBus = new com.gtceu.calcboard.CompatGregtechAddons.Hatch(
-                "gtceu:ulv_item_output_bus", "ULV Output Bus", "", null,
-                com.gtceu.calcboard.CompatGregtechAddons.Hatch.HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 1, 0L, false);
-        node.getAddons().add(outBus);
-
-        CompatGregtech adapter = (CompatGregtech) CoreMods.getAdapterForNode(node);
-        java.util.List<net.minecraft.network.chat.Component> warnings = new java.util.ArrayList<>();
-
-        // 1. At ULV (tierDelta = 0), byproduct chance is 0.0 -> reqItemOut = 1, equipped = 1 -> VALID!
-        boolean validAtUlv = adapter.validateNode(node, warnings);
-        Assertions.assertTrue(validAtUlv, "At ULV, 0% byproduct should not trigger item slot deficit");
-        Assertions.assertTrue(warnings.isEmpty());
-
-        // 2. Overclock to HV (tierDelta = 3), byproduct chance is 0.3 (30%) -> reqItemOut = 2, equipped = 1 -> DEFICIT!
-        node.setTargetTier(CoreModelTypes.Voltage.HV);
-        warnings.clear();
-        boolean validAtHv = adapter.validateNode(node, warnings);
-        Assertions.assertFalse(validAtHv, "At HV, active 30% byproduct must trigger item slot deficit for 1-slot bus");
-        Assertions.assertFalse(warnings.isEmpty());
     }
 
     @Test

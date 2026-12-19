@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Set;
 
 /**
  * Unit tests for Graph NBT Serialization, Blueprints, Modules, Multi-Page Presets, and Global Balance Aggregation.
@@ -95,33 +94,6 @@ public class GraphSerializationTest {
     }
 
     @Test
-    public void testPetrochemNitrobenzeneBlueprint() {
-        String blueprint = "GTBOARD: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";
-
-        double[] viewport = new double[3];
-        CoreModelGraph graph = CoreStorageBlueprints.Codec.importFromString(blueprint, viewport);
-        Assertions.assertNotNull(graph);
-
-        CoreModelNode nitrobenzene = null;
-        for (CoreModelNode n : graph.getNodes()) {
-            if (n.getName().toLowerCase().contains("nitrobenzene")) {
-                nitrobenzene = n;
-                break;
-            }
-        }
-        Assertions.assertNotNull(nitrobenzene);
-        nitrobenzene.setMachineCount(1.0);
-        nitrobenzene.setBaseNode(true);
-
-        graph.autoRatioFromAnchor(nitrobenzene);
-
-        for (CoreModelNode n : graph.getNodes()) {
-            Assertions.assertTrue(n.getMachineCount() < 50.0, "Node " + n.getName() + " exploded to " + n.getMachineCount());
-            Assertions.assertEquals(Math.floor(n.getMachineCount()), n.getMachineCount(), 0.001, "Node " + n.getName() + " is not integer: " + n.getMachineCount());
-        }
-    }
-
-    @Test
     public void testGroupIntoModuleAndExpand() {
         CoreModelGraph graph = new CoreModelGraph();
 
@@ -157,72 +129,6 @@ public class GraphSerializationTest {
         Assertions.assertTrue(expanded);
         Assertions.assertEquals(2, graph.getNodes().size());
         Assertions.assertEquals(1, graph.getConnections().size());
-    }
-
-    @Test
-    public void testNodeClipboardCopyAndPaste() {
-        CoreModelGraph graph = new CoreModelGraph();
-        CoreModelNode nodeA = CoreModelNode.create("Node A", 100.0, 30.0, CoreModelTypes.Voltage.LV);
-        nodeA.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000, 1.0));
-        graph.addNode(nodeA);
-
-        CoreModelNode nodeB = CoreModelNode.create("Node B", 100.0, 30.0, CoreModelTypes.Voltage.LV);
-        nodeB.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000, 1.0));
-        graph.addNode(nodeB);
-
-        graph.addConnection(nodeA.getId(), 0, nodeB.getId(), 0);
-
-        Set<String> sel = Set.of(nodeA.getId(), nodeB.getId());
-        CoreStorageNodes.Clipboard.getInstance().copy(graph, sel);
-        Assertions.assertTrue(CoreStorageNodes.Clipboard.getInstance().hasContent());
-
-        List<CoreModelNode> pasted = CoreStorageNodes.Clipboard.getInstance().paste(graph, 200.0, 200.0).nodes();
-        Assertions.assertEquals(2, pasted.size());
-        Assertions.assertEquals(4, graph.getNodes().size());
-        Assertions.assertEquals(2, graph.getConnections().size());
-
-        CoreModelNode pastedA = pasted.get(0);
-        CoreModelNode pastedB = pasted.get(1);
-        Assertions.assertNotEquals(nodeA.getId(), pastedA.getId());
-        Assertions.assertNotEquals(nodeB.getId(), pastedB.getId());
-
-        boolean hasPastedEdge = false;
-        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (edge.fromNodeId().equals(pastedA.getId()) && edge.toNodeId().equals(pastedB.getId())) {
-                hasPastedEdge = true;
-                break;
-            }
-        }
-        Assertions.assertTrue(hasPastedEdge);
-    }
-
-    @Test
-    public void testSelectiveGroupIntoModuleAndStats() {
-        CoreModelGraph graph = new CoreModelGraph();
-
-        CoreModelNode n1 = CoreModelNode.create("Machine 1", 100.0, 30.0, CoreModelTypes.Voltage.LV);
-        n1.setMachineCount(2.0);
-        graph.addNode(n1);
-
-        CoreModelNode n2 = CoreModelNode.create("Machine 2", 100.0, 30.0, CoreModelTypes.Voltage.LV);
-        n2.setMachineCount(3.0);
-        graph.addNode(n2);
-
-        CoreModelNode n3 = CoreModelNode.create("Machine 3", 100.0, 30.0, CoreModelTypes.Voltage.LV);
-        n3.setMachineCount(5.0);
-        graph.addNode(n3);
-
-        Set<String> sel = Set.of(n1.getId(), n2.getId());
-        CoreModelNode module = graph.groupIntoModule(sel, "Sub Module");
-        Assertions.assertNotNull(module);
-        Assertions.assertEquals(2, graph.getNodes().size());
-        Assertions.assertEquals(5, module.getContainedMachineCount());
-
-        CoreSolverSummary.Balance summary = graph.computeSummary();
-        Assertions.assertEquals(10, summary.totalMachineCount());
-        Assertions.assertEquals(2, summary.machineBreakdown().get("Machine 1"));
-        Assertions.assertEquals(3, summary.machineBreakdown().get("Machine 2"));
-        Assertions.assertEquals(5, summary.machineBreakdown().get("Machine 3"));
     }
 
     @Test
@@ -296,72 +202,6 @@ public class GraphSerializationTest {
 
         List<CoreSolverSummary.GlobalSummary.PageContribution> ethyleneContribs = summary.getContributionsFor(ethylene);
         Assertions.assertEquals(2, ethyleneContribs.size());
-    }
-
-    @Test
-    public void testGlobalBalanceSelectiveExclusion() {
-        CoreStoragePages.Page page1 = CoreStoragePages.Page.createDefault("Page 1");
-        CoreModelNode n1 = CoreModelNode.create("Producer", 20.0, 1000.0, CoreModelTypes.Voltage.LV);
-        n1.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:oxygen"), "Oxygen", 100.0, 1.0));
-        page1.getGraph().addNode(n1);
-
-        CoreStoragePages.Page page2 = CoreStoragePages.Page.createDefault("Page 2");
-        CoreModelNode n2 = CoreModelNode.create("Consumer", 20.0, 2000.0, CoreModelTypes.Voltage.LV);
-        n2.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:oxygen"), "Oxygen", 250.0, 1.0));
-        page2.getGraph().addNode(n2);
-
-        CoreModelRecipe.Stack oxygen = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:oxygen"), "Oxygen", 100.0, 1.0);
-
-        CoreSolverSummary.GlobalSummary fullSummary = CoreSolverSummary.Global.compute(List.of(page1, page2));
-        Assertions.assertTrue(fullSummary.rawInputs().containsKey(oxygen));
-        Assertions.assertEquals(150.0, fullSummary.rawInputs().get(oxygen), 0.001);
-        Assertions.assertEquals(3000.0, fullSummary.totalConsumedEUt(), 0.001);
-
-        CoreSolverSummary.GlobalSummary p1Summary = CoreSolverSummary.Global.compute(List.of(page1));
-        Assertions.assertTrue(p1Summary.netOutputs().containsKey(oxygen));
-        Assertions.assertEquals(100.0, p1Summary.netOutputs().get(oxygen), 0.001);
-        Assertions.assertEquals(1000.0, p1Summary.totalConsumedEUt(), 0.001);
-
-        CoreSolverSummary.GlobalSummary p2Summary = CoreSolverSummary.Global.compute(List.of(page2));
-        Assertions.assertTrue(p2Summary.rawInputs().containsKey(oxygen));
-        Assertions.assertEquals(250.0, p2Summary.rawInputs().get(oxygen), 0.001);
-        Assertions.assertEquals(2000.0, p2Summary.totalConsumedEUt(), 0.001);
-    }
-
-    @Test
-    public void testBoardManagerUiStatePersistence() throws Exception {
-        java.io.File tempFile = java.io.File.createTempFile("gtcalcboard_test_uistate", ".dat");
-        tempFile.deleteOnExit();
-
-        CoreStorage manager = CoreStorage.getInstance();
-        manager.resetToDefault();
-
-        // Default state
-        Assertions.assertFalse(manager.isSummaryOverlayCollapsed());
-        Assertions.assertTrue(manager.isHotkeyHudExpanded());
-        Assertions.assertTrue(manager.isFavoritesDockExpanded());
-
-        // Modify state
-        manager.setSummaryOverlayCollapsed(true);
-        manager.setHotkeyHudExpanded(false);
-        manager.setFavoritesDockExpanded(false);
-        manager.setPowerDisplayMode(CoreModelTypes.PowerDisplay.AMPS);
-
-        boolean saved = manager.saveToFile(tempFile);
-        Assertions.assertTrue(saved);
-
-        // Reset and reload
-        manager.resetToDefault();
-        Assertions.assertFalse(manager.isSummaryOverlayCollapsed());
-        Assertions.assertTrue(manager.isHotkeyHudExpanded());
-        Assertions.assertTrue(manager.isFavoritesDockExpanded());
-
-        boolean loaded = manager.loadFromFile(tempFile);
-        Assertions.assertTrue(loaded);
-        Assertions.assertTrue(manager.isSummaryOverlayCollapsed());
-        Assertions.assertFalse(manager.isHotkeyHudExpanded());
-        Assertions.assertFalse(manager.isFavoritesDockExpanded());
-        Assertions.assertEquals(CoreModelTypes.PowerDisplay.AMPS, manager.getPowerDisplayMode());
     }
 
     @Test

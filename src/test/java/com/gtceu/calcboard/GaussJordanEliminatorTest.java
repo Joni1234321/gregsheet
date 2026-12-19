@@ -8,25 +8,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class GaussJordanEliminatorTest {
 
     @Test
-    @DisplayName("Solves a 2x2 independent linear system deterministically")
-    void testSolveSimple2x2() {
-        // 2x + y = 5
-        // x + 3y = 5
-        // Solution: x = 2, y = 1
-        double[][] a = {
-                {2.0, 1.0},
-                {1.0, 3.0}
-        };
-        double[] b = {5.0, 5.0};
-
-        CoreSolverLinear.GaussJordan.Solution sol = CoreSolverLinear.GaussJordan.solve(a, b);
-        assertEquals(CoreSolverLinear.GaussJordan.ResultStatus.SOLVED, sol.status());
-        assertNotNull(sol.values());
-        assertEquals(2.0, sol.values()[0], 1e-6);
-        assertEquals(1.0, sol.values()[1], 1e-6);
-    }
-
-    @Test
     @DisplayName("Solves a 3x3 material balance conservation system")
     void testSolve3x3Conservation() {
         // Node 0 produces 4.0 A
@@ -63,21 +44,5 @@ class GaussJordanEliminatorTest {
 
         CoreSolverLinear.GaussJordan.Solution sol = CoreSolverLinear.GaussJordan.solve(a, b);
         assertEquals(CoreSolverLinear.GaussJordan.ResultStatus.INFEASIBLE, sol.status());
-    }
-
-    @Test
-    @DisplayName("Detects underdetermined systems when free variables exist")
-    void testDetectUnderDeterminedSystem() {
-        // x + y + z = 10
-        // x + 2y + z = 15
-        // 2 equations, 3 variables
-        double[][] a = {
-                {1.0, 1.0, 1.0},
-                {1.0, 2.0, 1.0}
-        };
-        double[] b = {10.0, 15.0};
-
-        CoreSolverLinear.GaussJordan.Solution sol = CoreSolverLinear.GaussJordan.solve(a, b);
-        assertEquals(CoreSolverLinear.GaussJordan.ResultStatus.UNDER_DETERMINED, sol.status());
     }
 }

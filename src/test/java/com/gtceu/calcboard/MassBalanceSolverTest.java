@@ -5,37 +5,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.Map;
 
 /**
  * Verifies RFC-005: Closed-Loop Mass-Conservative Linear Solver, Cycle Detection, and Multi-port ETA.
  */
 public class MassBalanceSolverTest {
-
-    @Test
-    @DisplayName("RFC-005: CoreSolverTopology.Cycles accurately identifies DAG vs Cyclic feedback graphs")
-    void testCycleDetector() {
-        CoreModelGraph graph = new CoreModelGraph();
-        CoreModelNode nodeA = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Reactor A", 100, 30, null);
-        CoreModelNode nodeB = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Reactor B", 100, 30, null);
-        CoreModelNode nodeC = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Reactor C", 100, 30, null);
-
-        graph.addNode(nodeA);
-        graph.addNode(nodeB);
-        graph.addNode(nodeC);
-
-        // DAG: A -> B -> C
-        graph.addConnection(new CoreModelGraph.ConnectionEdge(nodeA.getId(), 0, nodeB.getId(), 0));
-        graph.addConnection(new CoreModelGraph.ConnectionEdge(nodeB.getId(), 0, nodeC.getId(), 0));
-
-        Assertions.assertFalse(CoreSolverTopology.Cycles.hasCycle(graph), "Linear chain A->B->C should be DAG (false)");
-
-        // Add feedback: C -> A
-        CoreModelGraph.ConnectionEdge feedback = new CoreModelGraph.ConnectionEdge(nodeC.getId(), 0, nodeA.getId(), 0);
-        graph.addConnection(feedback);
-
-        Assertions.assertTrue(CoreSolverTopology.Cycles.hasCycle(graph), "Cycle A->B->C->A should be detected as Cyclic (true)");
-    }
 
     @Test
     @DisplayName("RFC-005: Closed-loop sulfuric acid feedback cycle solves exact stoichiometric ratios")
@@ -74,34 +48,5 @@ public class MassBalanceSolverTest {
         // Node A produces 2000 SO3/s per machine -> Node A should be 2.0 machines
         Assertions.assertEquals(2.0, nodeB.getMachineCount(), 0.01);
         Assertions.assertEquals(2.0, nodeA.getMachineCount(), 0.01);
-    }
-
-    @Test
-    @DisplayName("RFC-005: CoreSolverEta supports multi-port target index")
-    void testProductionETAMultiPort() {
-        CoreModelGraph graph = new CoreModelGraph();
-
-        // Producer: Output 0: Iron (10/s), Output 1: Slag (5/s)
-        CoreModelNode producer = CoreModelNode.create(ResourceLocation.tryParse("gtceu:arc_furnace"), "Arc Furnace", 20, 30, null);
-        producer.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron", 10.0));
-        producer.getOutputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:slag"), "Slag", 5.0));
-        producer.setMachineCount(2.0); // 20 Iron/s, 10 Slag/s
-
-        // Consumer: Input 0: Slag (from Producer Output 1)
-        CoreModelNode consumer = CoreModelNode.create(ResourceLocation.tryParse("gtceu:centrifuge"), "Slag Centrifuge", 20, 30, null);
-        consumer.getInputs().add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:slag"), "Slag", 10.0));
-        consumer.setMachineCount(1.0);
-
-        graph.addNode(producer);
-        graph.addNode(consumer);
-
-        graph.addConnection(new CoreModelGraph.ConnectionEdge(producer.getId(), 1, consumer.getId(), 0));
-
-        // Batch of 100 Slag via Port 1
-        double etaSecPort1 = CoreSolverEta.calculateETA(100.0, 10.0);
-        Assertions.assertEquals(10.0, etaSecPort1, 0.01); // 100 / 10 = 10s
-
-        double energyPort1 = CoreSolverEta.calculateTotalEnergyForBatch(graph, consumer, 0, 100.0);
-        Assertions.assertTrue(energyPort1 > 0.0);
     }
 }
