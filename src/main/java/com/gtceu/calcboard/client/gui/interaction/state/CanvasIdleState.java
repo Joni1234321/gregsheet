@@ -12,7 +12,6 @@ import com.gtceu.calcboard.client.gui.widget.BoardToast;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import com.gtceu.calcboard.client.util.ClientSafetyHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -124,7 +123,6 @@ public final class CanvasIdleState implements CanvasInteractionState {
         var hit = com.gtceu.calcboard.client.gui.render.CanvasGroupFrameRenderer.findHoveredFoldedPort(graph, canvasX, canvasY);
         if (hit == null || hit.port().internalOrigins().isEmpty()) return false;
 
-        if (!screen.ensureEditPermission()) return true;
 
         if (button == 0) {
             return startFoldedPortWireDrag(ctx, screen, graph, hit);
@@ -203,7 +201,6 @@ public final class CanvasIdleState implements CanvasInteractionState {
         var hit = com.gtceu.calcboard.client.gui.render.EmbeddedPanelRenderer.findHoveredEmbeddedPort(graph, canvasX, canvasY);
         if (hit == null || hit.subNode() == null) return false;
 
-        if (!screen.ensureEditPermission()) return true;
 
         if (button == 0) {
             return startEmbeddedPortWireDrag(ctx, screen, hit);
@@ -333,7 +330,7 @@ public final class CanvasIdleState implements CanvasInteractionState {
             }
 
             if (button == 0 && widget.checkHeaderDoubleClick(canvasX, canvasY)) {
-                return screen.ensureEditPermission();
+                return true;
             }
 
             if (widget.mouseClicked(canvasX, canvasY, button)) {
@@ -357,7 +354,6 @@ public final class CanvasIdleState implements CanvasInteractionState {
 
     private boolean startNodeResize(CanvasInteractionContext ctx, NodeWidget widget, double canvasX, double canvasY) {
         BoardScreen screen = ctx.getScreen();
-        if (screen != null && !screen.ensureEditPermission()) return true;
         ctx.setResizingNode(widget);
         ctx.setResizeStartCanvasX(canvasX);
         ctx.setResizeStartCanvasY(canvasY);
@@ -371,7 +367,7 @@ public final class CanvasIdleState implements CanvasInteractionState {
 
     private void handleNodeSelectionClick(CanvasInteractionContext ctx, NodeWidget widget) {
         BoardScreen screen = ctx.getScreen();
-        if (screen == null || !screen.ensureEditPermission()) return;
+        if (screen == null) return;
         boolean shift = isShiftDown();
         if (shift) {
             screen.toggleSelectNode(widget.getNode().getId());
@@ -579,7 +575,7 @@ public final class CanvasIdleState implements CanvasInteractionState {
             boolean isInput
     ) {
         BoardScreen screen = ctx.getScreen();
-        if (screen == null || !screen.ensureEditPermission()) return;
+        if (screen == null) return;
         var markerHandler = ctx.getQuickAddMarkerHandler();
 
         RecipeNode reroute = RecipeNode.createReroute(markerX - 16, markerY - 16);
@@ -631,25 +627,23 @@ public final class CanvasIdleState implements CanvasInteractionState {
         BoardScreen screen = ctx.getScreen();
         if (screen == null) return;
         var markerHandler = ctx.getQuickAddMarkerHandler();
-        if (screen.ensureEditPermission()) {
-            if (markerHandler.hasQuickAddWireContext()) {
-                RecipeNode reroute = RecipeNode.createReroute(markerX - 16, markerY - 16);
-                if (markerHandler.getQuickAddWireStack() != null) {
-                    reroute.bindRerouteIngredient(markerHandler.getQuickAddWireStack());
-                }
-                screen.getGraph().addNode(reroute);
-                if (markerHandler.isQuickAddWireInput()) {
-                    screen.getGraph().addConnection(reroute.getId(), 0, markerHandler.getQuickAddWireSourceNode().getId(), markerHandler.getQuickAddWirePortIdx());
-                } else {
-                    screen.getGraph().addConnection(markerHandler.getQuickAddWireSourceNode().getId(), markerHandler.getQuickAddWirePortIdx(), reroute.getId(), 0);
-                }
-                screen.recordCommand(new BoardCommand.AddNodesCommand(List.of(reroute), List.of(), "Add Junction Node"));
-                screen.rebuildWidgets();
-                screen.markSummaryDirty();
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new com.gtceu.calcboard.api.event.FlowGraphEvent.JunctionInserted(screen.getGraph(), null, reroute));
-            } else {
-                screen.addRerouteNodeAt(markerX, markerY);
+        if (markerHandler.hasQuickAddWireContext()) {
+            RecipeNode reroute = RecipeNode.createReroute(markerX - 16, markerY - 16);
+            if (markerHandler.getQuickAddWireStack() != null) {
+                reroute.bindRerouteIngredient(markerHandler.getQuickAddWireStack());
             }
+            screen.getGraph().addNode(reroute);
+            if (markerHandler.isQuickAddWireInput()) {
+                screen.getGraph().addConnection(reroute.getId(), 0, markerHandler.getQuickAddWireSourceNode().getId(), markerHandler.getQuickAddWirePortIdx());
+            } else {
+                screen.getGraph().addConnection(markerHandler.getQuickAddWireSourceNode().getId(), markerHandler.getQuickAddWirePortIdx(), reroute.getId(), 0);
+            }
+            screen.recordCommand(new BoardCommand.AddNodesCommand(List.of(reroute), List.of(), "Add Junction Node"));
+            screen.rebuildWidgets();
+            screen.markSummaryDirty();
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new com.gtceu.calcboard.api.event.FlowGraphEvent.JunctionInserted(screen.getGraph(), null, reroute));
+        } else {
+            screen.addRerouteNodeAt(markerX, markerY);
         }
         markerHandler.clearQuickAddMarker();
     }

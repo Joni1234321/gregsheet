@@ -2,7 +2,6 @@ package com.gtceu.calcboard.client.gui;
 
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.widget.LeftActivityBarWidget;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 
@@ -25,15 +24,15 @@ public final class BoardScreenLayoutHelper {
     }
 
     public static int getPageTabY() {
-        return ClientWorkspaceState.getInstance().isCollaborationEnabled() ? 22 : 2;
+        return 2;
     }
 
     public static int getToolbarY() {
-        return ClientWorkspaceState.getInstance().isCollaborationEnabled() ? 42 : 22;
+        return 22;
     }
 
     public static int getHeaderBottomY() {
-        return ClientWorkspaceState.getInstance().isCollaborationEnabled() ? 64 : 44;
+        return 44;
     }
 
     public static int getFavoritesDockY(BoardScreen screen) {

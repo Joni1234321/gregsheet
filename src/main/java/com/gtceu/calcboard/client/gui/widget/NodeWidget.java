@@ -1,7 +1,6 @@
 package com.gtceu.calcboard.client.gui.widget;
 
 import com.gtceu.calcboard.api.history.BoardCommand;
-import com.gtceu.calcboard.api.type.GTBoilerTier;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.editor.NodeCountEditor;
 import com.gtceu.calcboard.client.gui.editor.NodeNameEditor;
@@ -9,20 +8,13 @@ import com.gtceu.calcboard.client.gui.editor.NodeParallelEditor;
 import com.gtceu.calcboard.client.gui.editor.NodeTargetBatchEditor;
 import com.gtceu.calcboard.client.gui.render.NodeCardRenderer;
 import com.gtceu.calcboard.client.gui.tutorial.TutorialManager;
-import com.gtceu.calcboard.api.spi.IModAdapter;
-import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 
 import com.gtceu.calcboard.api.model.FlowGraph;
-import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.api.model.IngredientStack;
-import com.gtceu.calcboard.api.type.OverclockMode;
 import com.gtceu.calcboard.api.model.RecipeNode;
-import com.gtceu.calcboard.api.type.SteamMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
 
@@ -346,7 +338,6 @@ public class NodeWidget {
     }
 
     public void hidePortAndDisconnectWires(boolean isInput, int portIndex) {
-        if (parent != null && !parent.ensureEditPermission()) return;
         if (parent != null && parent.getGraph() != null) {
             disconnectPortWires(parent.getGraph(), isInput, portIndex);
         }
@@ -380,7 +371,7 @@ public class NodeWidget {
      * Cuts the wires of one slot as a single undo step and keeps the slot visible.
      */
     public void cutPortWires(boolean isInput, int portIndex) {
-        if (parent == null || parent.getGraph() == null || !parent.ensureEditPermission()) return;
+        if (parent == null || parent.getGraph() == null) return;
         List<BoardCommand> cuts = new ArrayList<>();
         for (com.gtceu.calcboard.api.model.FlowGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), isInput, portIndex)) {
             cuts.add(new BoardCommand.DisconnectWireCommand(edge));
@@ -417,7 +408,6 @@ public class NodeWidget {
     }
 
     public void toggleOutputPortVoid(int portIndex) {
-        if (parent != null && !parent.ensureEditPermission()) return;
         if (portIndex < 0 || portIndex >= node.getOutputs().size()) return;
         boolean currentlyVoided = node.isOutputPortVoided(portIndex);
         node.setOutputPortVoided(portIndex, !currentlyVoided);

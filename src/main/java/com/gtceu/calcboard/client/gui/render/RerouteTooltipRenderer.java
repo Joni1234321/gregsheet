@@ -10,9 +10,8 @@ import com.gtceu.calcboard.client.gui.util.FormatUtil;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import com.gtceu.calcboard.api.model.CrossPageExportTarget;
 import com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator;
-import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.BoardPage;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
+import com.gtceu.calcboard.api.storage.WorkspacePageRegistry;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -209,7 +208,7 @@ public final class RerouteTooltipRenderer {
     private static void appendLinkedSourceDetails(RecipeNode rNode, FlowGraph graph, List<Component> tooltipLines) {
         String srcPageId = rNode.getLinkedSourcePageId();
         String srcNodeId = rNode.getLinkedSourceNodeId();
-        BoardPage srcPage = (srcPageId != null && !srcPageId.isEmpty()) ? ClientWorkspaceState.resolveActiveWorkspacePage(srcPageId) : null;
+        BoardPage srcPage = (srcPageId != null && !srcPageId.isEmpty()) ? WorkspacePageRegistry.resolvePage(srcPageId) : null;
         RecipeNode srcNode = (srcPage != null && srcNodeId != null) ? srcPage.getGraph().findNodeById(srcNodeId) : null;
 
         if (srcPage == null || srcNode == null) {
@@ -259,7 +258,7 @@ public final class RerouteTooltipRenderer {
     private static void appendExportTargetsDetails(RecipeNode rNode, List<Component> tooltipLines) {
         tooltipLines.add(Component.literal("§6── " + Component.translatable("gui.gtcalcboard.junction.export_targets_header").getString() + " ──"));
         for (CrossPageExportTarget target : rNode.getExportTargets()) {
-            BoardPage targetPage = ClientWorkspaceState.resolveActiveWorkspacePage(target.targetPageId());
+            BoardPage targetPage = WorkspacePageRegistry.resolvePage(target.targetPageId());
             String pName = targetPage != null && targetPage.getName() != null ? targetPage.getName() : target.targetPageId();
             String capStr = target.fixedLimit() > 0 ? String.format(java.util.Locale.ROOT, " (Cap: %.1f)", target.fixedLimit()) : "";
             tooltipLines.add(Component.literal("§7→ §f" + pName + " §e[P" + target.priority() + "]" + capStr));

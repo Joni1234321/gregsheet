@@ -1,13 +1,7 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.network.NetworkHandler;
-import com.gtceu.calcboard.server.storage.WorkspaceLockManager;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.IExtensionPoint;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 @Mod(GregTechCalcBoard.MOD_ID)
@@ -29,35 +23,11 @@ public class GregTechCalcBoard {
 
         var modBus = context.getModEventBus();
         com.gtceu.calcboard.integration.emi.ModMenus.MENUS.register(modBus);
-        modBus.addListener(this::commonSetup);
 
         context.registerConfig(
                 net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
                 com.gtceu.calcboard.config.CalcBoardClientConfig.SPEC,
                 "gtcalcboard-client.toml"
         );
-
-        MinecraftForge.EVENT_BUS.register(this);
-    }
-
-    private void commonSetup(final FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            NetworkHandler.init();
-            WorkspaceLockManager.getInstance();
-        });
-    }
-
-    @SubscribeEvent
-    public void onRegisterCommands(net.minecraftforge.event.RegisterCommandsEvent event) {
-        com.gtceu.calcboard.server.command.CalcBoardServerCommands.register(event.getDispatcher());
-    }
-
-    @SubscribeEvent
-    public void onServerStopping(ServerStoppingEvent event) {
-        try {
-            WorkspaceLockManager.getInstance().clearAll();
-        } catch (Throwable t) {
-            LOGGER.warn("[GTCalcBoard] Failed to clear workspace locks on server stopping", t);
-        }
     }
 }

@@ -19,7 +19,6 @@ public final class NodeTierChangeHandler {
     private NodeTierChangeHandler() {}
 
     public static boolean changeTier(NodeWidget widget, RecipeNode node, IBoardScreenContext parent, int direction) {
-        if (parent != null && !parent.ensureEditPermission()) return false;
         if (com.gtceu.calcboard.compat.gtceu.handler.GTAddonCompatibilityHandler.hasEnergyHatch(node)) {
             return false;
         }

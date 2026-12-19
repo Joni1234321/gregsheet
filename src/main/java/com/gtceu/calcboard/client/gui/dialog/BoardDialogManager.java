@@ -38,14 +38,11 @@ public class BoardDialogManager {
     private TutorialExitConfirmDialog tutorialExitDialog;
     private GlobalBalanceDashboardDialog globalBalanceDialog;
     private MultiblockBOMDialog multiblockBOMDialog;
-    private SaveToTeamDialog saveToTeamDialog;
-    private ExportToTeamDialog exportToTeamDialog;
     private ExportBlueprintDialog exportBlueprintDialog;
     private ImportBlueprintDialog importBlueprintDialog;
     private ExportFolderDialog exportFolderDialog;
     private ImportFolderDialog importFolderDialog;
     private DiskBlueprintsDialog diskBlueprintsDialog;
-    private RecentSavesDialog recentSavesDialog;
     private FrameEditDialog frameEditDialog;
     private NoteEditDialog noteEditDialog;
     private BoardSettingsDialog settingsDialog;
@@ -72,14 +69,11 @@ public class BoardDialogManager {
         if (this.tutorialExitDialog == null) this.tutorialExitDialog = new TutorialExitConfirmDialog(screen);
         if (this.globalBalanceDialog == null) this.globalBalanceDialog = new GlobalBalanceDashboardDialog(screen);
         if (this.multiblockBOMDialog == null) this.multiblockBOMDialog = new MultiblockBOMDialog(screen);
-        if (this.saveToTeamDialog == null) this.saveToTeamDialog = new SaveToTeamDialog(screen);
-        if (this.exportToTeamDialog == null) this.exportToTeamDialog = new ExportToTeamDialog(screen);
         if (this.exportBlueprintDialog == null) this.exportBlueprintDialog = new ExportBlueprintDialog(screen);
         if (this.importBlueprintDialog == null) this.importBlueprintDialog = new ImportBlueprintDialog(screen);
         if (this.exportFolderDialog == null) this.exportFolderDialog = new ExportFolderDialog(screen);
         if (this.importFolderDialog == null) this.importFolderDialog = new ImportFolderDialog(screen);
         if (this.diskBlueprintsDialog == null) this.diskBlueprintsDialog = new DiskBlueprintsDialog(screen);
-        if (this.recentSavesDialog == null) this.recentSavesDialog = new RecentSavesDialog(screen);
         if (this.frameEditDialog == null) this.frameEditDialog = new FrameEditDialog(screen);
         if (this.noteEditDialog == null) this.noteEditDialog = new NoteEditDialog(screen);
         if (this.settingsDialog == null) this.settingsDialog = new BoardSettingsDialog(screen);
@@ -112,14 +106,11 @@ public class BoardDialogManager {
         trackModal(machineConfigDialog);
         trackModal(deletePageDialog);
         trackModal(tutorialExitDialog);
-        trackModal(saveToTeamDialog);
-        trackModal(exportToTeamDialog);
         trackModal(exportBlueprintDialog);
         trackModal(importBlueprintDialog);
         trackModal(exportFolderDialog);
         trackModal(importFolderDialog);
         trackModal(diskBlueprintsDialog);
-        trackModal(recentSavesDialog);
         trackModal(frameEditDialog);
         trackModal(noteEditDialog);
         trackModal(autoConnectDialog);
@@ -276,15 +267,8 @@ public class BoardDialogManager {
         }
     }
 
-    public void openDeleteTeamPageDialog(String pageId, String pageName) {
-        if (deletePageDialog != null) {
-            deletePageDialog.openTeamPage(pageId, pageName);
-            modalStack.push(deletePageDialog);
-        }
-    }
-
     public void openJunctionSupplyDialog(RecipeNode node) {
-        if (!screen.ensureEditPermission() || node == null) return;
+        if (node == null) return;
         if (junctionSupplyDialog != null) {
             junctionSupplyDialog.open(node);
             modalStack.push(junctionSupplyDialog);
@@ -305,13 +289,6 @@ public class BoardDialogManager {
         }
     }
 
-    public void openTutorialExitDialogForTeamPage(String teamPageId) {
-        if (tutorialExitDialog != null) {
-            tutorialExitDialog.openForTeamPage(teamPageId);
-            modalStack.push(tutorialExitDialog);
-        }
-    }
-
     public void openQuickPageSwitcher() {
         if (quickPageSwitcherDialog == null) {
             quickPageSwitcherDialog = new QuickPageSwitcherDialog(screen);
@@ -322,7 +299,6 @@ public class BoardDialogManager {
     }
 
     public void openTemplateCloneDialog(BoardPage page) {
-        if (!screen.ensureEditPermission()) return;
         if (templateCloneDialog == null) {
             templateCloneDialog = new TemplateCloneDialog(screen);
             trackModal(templateCloneDialog);
@@ -332,7 +308,7 @@ public class BoardDialogManager {
     }
 
     public void openMachineSelectorDialog(RecipeNode node) {
-        if (!screen.ensureEditPermission() || node == null) return;
+        if (node == null) return;
         if (machineSelectorDialog == null) {
             machineSelectorDialog = new MachineSelectorDialog(screen);
             trackModal(machineSelectorDialog);
@@ -342,7 +318,6 @@ public class BoardDialogManager {
     }
 
     public void openAutoConnectDialog() {
-        if (!screen.ensureEditPermission()) return;
         if (autoConnectDialog == null) {
             autoConnectDialog = new AutoConnectFilterDialog(screen);
             trackModal(autoConnectDialog);
@@ -352,7 +327,6 @@ public class BoardDialogManager {
     }
 
     public void openRecipeSwitchDialog(RecipeNode node) {
-        if (!screen.ensureEditPermission()) return;
         if (searchDialog != null) {
             searchDialog.openForSwitch(node);
             modalStack.push(searchDialog);
@@ -360,13 +334,13 @@ public class BoardDialogManager {
     }
 
     public void openSwapOreDialog(com.gtceu.calcboard.api.solver.OreLineSwapper.OreSlot slot) {
-        if (!screen.ensureEditPermission() || swapOreDialog == null) return;
+        if (swapOreDialog == null) return;
         swapOreDialog.open(slot);
         modalStack.push(swapOreDialog);
     }
 
     public void openRecipeSearchForSharedFrame(CanvasGroupFrame frame) {
-        if (!screen.ensureEditPermission() || frame == null) return;
+        if (frame == null) return;
         if (searchDialog != null) {
             searchDialog.openForSharedFrame(frame);
             modalStack.push(searchDialog);
@@ -374,7 +348,7 @@ public class BoardDialogManager {
     }
 
     public void openRecipeSearchForSharedFrameWithWireContext(CanvasGroupFrame frame, RecipeNode sourceNode, int sourcePortIdx, boolean sourceIsInput, com.gtceu.calcboard.api.model.IngredientStack sourceStack, boolean shiftAutoRatio) {
-        if (!screen.ensureEditPermission() || frame == null) return;
+        if (frame == null) return;
         if (searchDialog != null) {
             searchDialog.openForSharedFrame(frame, sourceNode, sourcePortIdx, sourceIsInput, sourceStack, shiftAutoRatio);
             modalStack.push(searchDialog);
@@ -390,7 +364,7 @@ public class BoardDialogManager {
     }
 
     public void openMachineConfigDialog(RecipeNode node, AddonCategory initialCategory, Runnable onCloseCallback) {
-        if (!screen.ensureEditPermission() || node == null) return;
+        if (node == null) return;
         if (machineConfigDialog == null) {
             machineConfigDialog = new MachineConfigDialog(screen);
             trackModal(machineConfigDialog);
@@ -413,7 +387,7 @@ public class BoardDialogManager {
     }
 
     public void openSharedFrameConfigDialog(CanvasGroupFrame frame) {
-        if (!screen.ensureEditPermission() || frame == null) return;
+        if (frame == null) return;
         FlowGraph graph = screen.getGraph();
         RecipeNode master = frame.getFirstOperationalNode(graph);
         if (master != null) {
@@ -426,7 +400,7 @@ public class BoardDialogManager {
     }
 
     public void openFrameEditDialog(CanvasGroupFrame frame) {
-        if (!screen.ensureEditPermission() || frame == null) return;
+        if (frame == null) return;
         if (frameEditDialog == null) {
             frameEditDialog = new FrameEditDialog(screen);
             trackModal(frameEditDialog);
@@ -436,7 +410,7 @@ public class BoardDialogManager {
     }
 
     public void openNoteEditDialog(CanvasStickyNote note) {
-        if (!screen.ensureEditPermission() || note == null) return;
+        if (note == null) return;
         if (noteEditDialog == null) {
             noteEditDialog = new NoteEditDialog(screen);
             trackModal(noteEditDialog);
@@ -456,19 +430,16 @@ public class BoardDialogManager {
     public TutorialExitConfirmDialog getTutorialExitDialog() { return tutorialExitDialog; }
     public GlobalBalanceDashboardDialog getGlobalBalanceDialog() { return globalBalanceDialog; }
     public MultiblockBOMDialog getMultiblockBOMDialog() { return multiblockBOMDialog; }
-    public SaveToTeamDialog getSaveToTeamDialog() { return saveToTeamDialog; }
-    public ExportToTeamDialog getExportToTeamDialog() { return exportToTeamDialog; }
     public ExportBlueprintDialog getExportBlueprintDialog() { return exportBlueprintDialog; }
     public ImportBlueprintDialog getImportBlueprintDialog() { return importBlueprintDialog; }
     public ExportFolderDialog getExportFolderDialog() { return exportFolderDialog; }
     public ImportFolderDialog getImportFolderDialog() { return importFolderDialog; }
     public DiskBlueprintsDialog getDiskBlueprintsDialog() { return diskBlueprintsDialog; }
-    public RecentSavesDialog getRecentSavesDialog() { return recentSavesDialog; }
     public FrameEditDialog getFrameEditDialog() { return frameEditDialog; }
     public NoteEditDialog getNoteEditDialog() { return noteEditDialog; }
     public BoardSettingsDialog getSettingsDialog() { return settingsDialog; }
     public void openTargetOutputRateDialog(RecipeNode node, int outputIndex) {
-        if (!screen.ensureEditPermission() || node == null) return;
+        if (node == null) return;
         if (targetOutputRateDialog == null) {
             targetOutputRateDialog = new TargetOutputRateDialog(screen);
             trackModal(targetOutputRateDialog);
@@ -491,7 +462,7 @@ public class BoardDialogManager {
     }
 
     public void openPageSettingsDialog(BoardPage page) {
-        if (!screen.ensureEditPermission() || page == null) return;
+        if (page == null) return;
         if (pageSettingsDialog == null) {
             pageSettingsDialog = new PageSettingsDialog(screen);
             trackModal(pageSettingsDialog);
@@ -518,7 +489,6 @@ public class BoardDialogManager {
     }
 
     public void openCrossPageSourceSearchDialog(RecipeNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
-        if (!screen.ensureEditPermission()) return;
         if (crossPageSourceSearchDialog == null) {
             crossPageSourceSearchDialog = new CrossPageSourceSearchDialog(screen);
             trackModal(crossPageSourceSearchDialog);

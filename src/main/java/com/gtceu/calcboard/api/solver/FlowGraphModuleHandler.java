@@ -8,9 +8,7 @@ import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.ModuleInputPin;
 import com.gtceu.calcboard.api.model.ModuleOutputPin;
 import com.gtceu.calcboard.api.model.RecipeNode;
-import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.BoardPage;
-import com.gtceu.calcboard.api.storage.PageType;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 
 import java.util.*;
@@ -39,10 +37,6 @@ public final class FlowGraphModuleHandler {
             }
         }
         return depth;
-    }
-
-    public static boolean isTeamContext(FlowGraph graph) {
-        return !(com.gtceu.calcboard.api.storage.WorkspacePageRegistry.getHandler(graph) instanceof com.gtceu.calcboard.api.storage.DefaultLocalPageHandler);
     }
 
     public static BoardPage findPageForGraph(FlowGraph graph) {
@@ -102,7 +96,7 @@ public final class FlowGraphModuleHandler {
         String parentId = parentPage != null ? parentPage.getId() : "";
 
         moduleNode.setSubPageId(subPageId);
-        com.gtceu.calcboard.api.storage.WorkspacePageRegistry.addModuleSubPage(graph, subPageId, subPageTitle, subGraph, parentId, moduleNode.getId());
+        com.gtceu.calcboard.api.storage.WorkspacePageRegistry.addModuleSubPage(subPageId, subPageTitle, subGraph, parentId, moduleNode.getId());
 
         updateGraphWithModule(graph, selectedNodes, moduleNode, externalEdges);
         return moduleNode;

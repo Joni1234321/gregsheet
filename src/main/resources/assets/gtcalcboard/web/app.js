@@ -19,15 +19,8 @@
     const zoomLevelElem = document.getElementById("zoomLevel");
     const lastUpdatedElem = document.getElementById("lastUpdated");
     const btnUnitMode = document.getElementById("btnUnitMode");
-    const tabPersonal = document.getElementById("tabPersonal");
-    const tabTeam = document.getElementById("tabTeam");
-    const teamTabLabel = document.getElementById("teamTabLabel");
 
     let currentPageId = "";
-    let currentWorkspace = "LOCAL";
-    let hasTeam = false;
-    let localPages = [];
-    let teamPages = [];
     let liveFollow = true;
     let availablePages = [];
     let currentUnitMode = localStorage.getItem("gtcalcboard_unit_mode") || "auto";
@@ -1727,63 +1720,16 @@
             .replace(/'/g, "&#039;");
     }
 
-    function updateWorkspaceTabsUI() {
-        if (!tabPersonal || !tabTeam) return;
-        tabPersonal.classList.toggle("active", currentWorkspace === "LOCAL");
-        tabTeam.classList.toggle("active", currentWorkspace === "TEAM");
-        if (hasTeam) {
-            tabTeam.style.display = "inline-flex";
-        } else {
-            tabTeam.style.display = "none";
-        }
-    }
-
-    function switchWorkspace(target) {
-        if (currentWorkspace === target) return;
-        currentWorkspace = target;
-        updateWorkspaceTabsUI();
-        currentPageId = "";
-        fetchPagesList().then(() => {
-            return fetchBoardData("");
-        }).then(() => {
-            fitView();
-        });
-    }
-
-    if (tabPersonal) {
-        tabPersonal.addEventListener("click", () => {
-            switchWorkspace("LOCAL");
-        });
-    }
-
-    if (tabTeam) {
-        tabTeam.addEventListener("click", () => {
-            switchWorkspace("TEAM");
-        });
-    }
-
     async function fetchBoardData(pageId) {
         try {
             const targetId = pageId || (liveFollow ? "" : currentPageId);
             const params = new URLSearchParams();
             if (targetId) params.set("pageId", targetId);
-            if (currentWorkspace) params.set("workspace", currentWorkspace.toLowerCase());
-            const query = params.toString() ? ("?" + params.toString()) : "";
-            const resp = await fetch("/api/board" + query, { cache: "no-store" });
+            else params.set("live", "true");
+            const resp = await fetch("/api/board?" + params.toString(), { cache: "no-store" });
             if (!resp.ok) throw new Error("HTTP " + resp.status);
             boardData = await resp.json();
             if (boardData.pageId) currentPageId = boardData.pageId;
-            if (boardData.workspace) {
-                currentWorkspace = boardData.workspace;
-                updateWorkspaceTabsUI();
-            }
-            if (boardData.hasTeam !== undefined) {
-                hasTeam = boardData.hasTeam;
-                if (boardData.teamName && teamTabLabel) {
-                    teamTabLabel.textContent = "Team: " + boardData.teamName;
-                }
-                updateWorkspaceTabsUI();
-            }
             updateBoardUI();
             requestRender();
         } catch (err) {
@@ -1792,10 +1738,7 @@
     }
 
     function updateBoardUI() {
-        let titleText = boardData.pageTitle || "Untitled Page";
-        if (currentWorkspace === "TEAM") {
-            titleText = "[Team] " + titleText;
-        }
+        const titleText = boardData.pageTitle || "Untitled Page";
         if (pageTitleText) {
             pageTitleText.textContent = titleText;
         } else if (pageTitleBadge) {
@@ -1819,18 +1762,10 @@
 
     async function fetchPagesList() {
         try {
-            const wsParam = currentWorkspace ? ("?workspace=" + currentWorkspace.toLowerCase()) : "";
-            const resp = await fetch("/api/pages" + wsParam, { cache: "no-store" });
+            const resp = await fetch("/api/pages", { cache: "no-store" });
             if (!resp.ok) return;
             const data = await resp.json();
-            hasTeam = !!data.hasTeam;
-            if (data.teamName && teamTabLabel) {
-                teamTabLabel.textContent = "Team: " + data.teamName;
-            }
-            localPages = data.localPages || [];
-            teamPages = data.teamPages || [];
-            availablePages = (currentWorkspace === "TEAM") ? teamPages : (data.pages || localPages);
-            updateWorkspaceTabsUI();
+            availablePages = data.pages || [];
             renderPageList(pageSearchInput ? pageSearchInput.value : "");
         } catch (e) {
             console.warn("Failed to fetch pages:", e);
@@ -2016,11 +1951,6 @@
                 try {
                     const data = evt.data ? JSON.parse(evt.data) : null;
                     const updatedId = data ? data.pageId : null;
-                    const eventWs = data ? data.workspace : null;
-                    if (eventWs && liveFollow && currentWorkspace !== eventWs) {
-                        currentWorkspace = eventWs;
-                        updateWorkspaceTabsUI();
-                    }
                     if (liveFollow || (updatedId && updatedId === currentPageId)) {
                         fetchBoardData(liveFollow ? "" : currentPageId);
                     }
@@ -2045,7 +1975,6 @@
 
     // Initialize
     resizeCanvas();
-    updateWorkspaceTabsUI();
     fetchPagesList();
     fetchBoardData().then(() => {
         fitView();

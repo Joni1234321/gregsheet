@@ -22,7 +22,6 @@ public class BoardWidgetLayerRenderer {
     }
 
     public void renderWidgets(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        screen.getWorkspaceTabBar().render(graphics, mouseX, mouseY, partialTicks);
         screen.getPageTabBar().render(graphics, mouseX, mouseY, partialTicks);
         screen.getToolbarWidget().render(graphics, mouseX, mouseY);
         screen.getLeftActivityBar().render(graphics, mouseX, mouseY, partialTicks);
@@ -57,7 +56,6 @@ public class BoardWidgetLayerRenderer {
             screen.getToolbarWidget().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getStatusBar().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getFavoritesDockWidget().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
-            screen.getWorkspaceTabBar().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getPageTabBar().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getLeftActivityBar().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);
             screen.getSelectionToolbarWidget().renderTooltips(graphics, screen.getMinecraftFont(), mouseX, mouseY);

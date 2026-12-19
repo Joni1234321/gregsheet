@@ -13,9 +13,8 @@ import com.gtceu.calcboard.api.model.NodeRateCalculator;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.solver.FlowBalanceMatrixSolver;
 import com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator;
-import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.BoardPage;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
+import com.gtceu.calcboard.api.storage.WorkspacePageRegistry;
 
 import java.util.List;
 
@@ -43,18 +42,6 @@ public final class BoardJsonSerializer {
         root.addProperty("pageId", pageId != null ? pageId : "default");
         root.addProperty("pageTitle", pageTitle != null ? pageTitle : "Untitled Page");
         root.addProperty("timestamp", System.currentTimeMillis());
-
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        boolean isTeamPage = teamState.getRemotePage(pageId) != null
-                || (teamState.isTeamMode() && pageId != null && pageId.equals(teamState.getActiveTeamPageId()));
-        root.addProperty("workspace", isTeamPage ? "TEAM" : "LOCAL");
-        root.addProperty("hasTeam", teamState.isCollaborationEnabled());
-        root.addProperty("teamName", teamState.getCurrentTeamName());
-        if (isTeamPage) {
-            var rp = teamState.getRemotePage(pageId);
-            root.addProperty("isLocked", rp != null && rp.isLocked());
-            root.addProperty("lockHolder", rp != null && rp.getLockHolderName() != null ? rp.getLockHolderName() : "");
-        }
 
         JsonObject viewport = new JsonObject();
         viewport.addProperty("panX", panX);
@@ -140,7 +127,7 @@ public final class BoardJsonSerializer {
         linkObj.addProperty("nodeId", srcNodeId);
 
         BoardPage srcPage = (srcPageId != null && !srcPageId.isEmpty())
-                ? ClientWorkspaceState.resolveActiveWorkspacePage(srcPageId)
+                ? WorkspacePageRegistry.resolvePage(srcPageId)
                 : null;
         RecipeNode srcNode = (srcPage != null && srcNodeId != null)
                 ? srcPage.getGraph().findNodeById(srcNodeId)
@@ -194,7 +181,7 @@ public final class BoardJsonSerializer {
         for (CrossPageExportTarget t : node.getExportTargets()) {
             JsonObject tObj = new JsonObject();
             tObj.addProperty("targetPageId", t.targetPageId());
-            BoardPage targetPage = ClientWorkspaceState.resolveActiveWorkspacePage(t.targetPageId());
+            BoardPage targetPage = WorkspacePageRegistry.resolvePage(t.targetPageId());
             tObj.addProperty("targetPageName", resolvePageName(targetPage, t.targetPageId()));
             tObj.addProperty("priority", t.priority());
             tObj.addProperty("fixedLimit", roundThreeDecimals(t.fixedLimit()));

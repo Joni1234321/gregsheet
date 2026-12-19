@@ -36,11 +36,7 @@ public final class PageBrowserTreeModel {
     }
 
     public static FolderTreeNode buildFolderTree(String query) {
-        com.gtceu.calcboard.client.team.ClientWorkspaceState teamState = com.gtceu.calcboard.client.team.ClientWorkspaceState.getInstance();
-        List<BoardPage> pages = teamState.isTeamMode()
-                ? teamState.getTeamPagesAsBoardPages()
-                : BoardManager.getInstance().getPages();
-        return buildFolderTree(pages, query);
+        return buildFolderTree(BoardManager.getInstance().getPages(), query);
     }
 
     public static FolderTreeNode buildFolderTree(List<BoardPage> pages, String query) {

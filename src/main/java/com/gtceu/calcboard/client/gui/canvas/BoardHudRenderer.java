@@ -1,6 +1,5 @@
 package com.gtceu.calcboard.client.gui.canvas;
 
-import com.gtceu.calcboard.client.gui.BoardScreen;
 import com.gtceu.calcboard.client.gui.dialog.RecipeSearchDialog;
 import com.gtceu.calcboard.client.gui.widget.FavoritesDockWidget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -269,17 +268,6 @@ public class BoardHudRenderer {
                     false,
                     pct + "%",
                     Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()
-            ));
-        }
-
-        var teamState = com.gtceu.calcboard.client.team.ClientWorkspaceState.getInstance();
-        if (teamState.isCollaborationEnabled() && teamState.isTeamMode() && teamState.isPageLoading(teamState.getActiveTeamPageId())) {
-            tasks.add(new BackgroundLoadingTask(
-                    Component.translatable("gui.gtcalcboard.status.task_page_sync").getString(),
-                    50,
-                    true,
-                    Component.translatable("gui.gtcalcboard.status.in_progress").getString(),
-                    Component.translatable("gui.gtcalcboard.status.syncing_page_data").getString()
             ));
         }
 

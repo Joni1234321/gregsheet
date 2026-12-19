@@ -2,18 +2,15 @@ package com.gtceu.calcboard.client.gui.widget;
 
 import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.BoardPage;
+import com.gtceu.calcboard.api.storage.WorkspacePageRegistry;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.tutorial.TutorialManager;
 import com.gtceu.calcboard.client.gui.util.BoardScissorHelper;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
-import com.gtceu.calcboard.api.team.TeamWorkspacePage;
-import com.gtceu.calcboard.api.storage.BlueprintCodec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
@@ -52,18 +49,14 @@ public class PageTabBarWidget {
     }
 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        boolean isTeam = teamState.isTeamMode();
         Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
         if (font == null) return;
         int tabY = screen.getPageTabY();
 
-        BoardPage activePage = isTeam
-                ? teamState.getTeamPageAsBoardPage(teamState.getActiveTeamPageId())
-                : BoardManager.getInstance().getActivePage();
+        BoardPage activePage = BoardManager.getInstance().getActivePage();
         if (activePage != null && activePage.isModuleSubPage()) {
-            if (activePage.getParentPageId().isEmpty() || ClientWorkspaceState.resolveActiveWorkspacePage(activePage.getParentPageId()) == null) {
-                if (!isTeam) BoardManager.getInstance().cleanupOrphanSubpages();
+            if (activePage.getParentPageId().isEmpty() || WorkspacePageRegistry.resolvePage(activePage.getParentPageId()) == null) {
+                BoardManager.getInstance().cleanupOrphanSubpages();
                 screen.rebuildBoardWidgets();
                 return;
             }
@@ -71,11 +64,11 @@ public class PageTabBarWidget {
             return;
         }
 
-        List<String> pageTitles = getPageTitles(teamState, isTeam);
-        int activeIdx = getActivePageIndex(teamState, isTeam);
+        List<String> pageTitles = getPageTitles();
+        int activeIdx = getActivePageIndex();
 
         int leftMargin = screen.getDynamicLeftMargin();
-        int totalWidth = calculateTotalWidth(pageTitles, font, activeIdx, isTeam);
+        int totalWidth = calculateTotalWidth(pageTitles, font, activeIdx);
         int navBtnW = 16;
         int rightPadding = 16;
         this.maxScrollX = Math.max(0, (totalWidth + rightPadding) - (screen.getScreenWidth() - leftMargin));
@@ -95,7 +88,7 @@ public class PageTabBarWidget {
         graphics.pose().pushPose();
         graphics.pose().translate((float) -scrollX, 0, 0);
 
-        int curX = renderTabList(graphics, font, pageTitles, activeIdx, isTeam, leftMargin, tabY, mouseX, mouseY, partialTicks);
+        int curX = renderTabList(graphics, font, pageTitles, activeIdx, leftMargin, tabY, mouseX, mouseY, partialTicks);
         renderAddTabButton(graphics, font, curX, tabY, mouseX);
 
         graphics.pose().popPose();
@@ -105,20 +98,20 @@ public class PageTabBarWidget {
         graphics.pose().popPose();
     }
 
-    private int renderTabList(GuiGraphics graphics, Font font, List<String> pageTitles, int activeIdx, boolean isTeam, int leftMargin, int tabY, int mouseX, int mouseY, float partialTicks) {
+    private int renderTabList(GuiGraphics graphics, Font font, List<String> pageTitles, int activeIdx, int leftMargin, int tabY, int mouseX, int mouseY, float partialTicks) {
         int curX = leftMargin;
 
         for (int i = 0; i < pageTitles.size(); i++) {
             String pageName = pageTitles.get(i);
             boolean isActive = (i == activeIdx);
-            String prefix = resolveTabPrefix(i, isActive, isTeam);
-            GTVoltageTier vTier = resolveTabVoltageTier(i, isTeam);
-            int tabW = computeTabWidth(font, pageName, prefix, pageTitles.size(), vTier, !isTeam);
+            String prefix = resolveTabPrefix(i, isActive);
+            GTVoltageTier vTier = resolveTabVoltageTier(i);
+            int tabW = computeTabWidth(font, pageName, prefix, pageTitles.size(), vTier);
 
             double virtualMouseX = mouseX + scrollX;
             boolean hover = virtualMouseX >= curX && virtualMouseX <= curX + tabW && mouseY >= tabY && mouseY <= tabY + TAB_HEIGHT;
 
-            int bg = isActive ? (isTeam ? 0xFF1C4232 : 0xFF2A623A) : (hover ? 0xFF353C4D : 0xFF222630);
+            int bg = isActive ? 0xFF2A623A : (hover ? 0xFF353C4D : 0xFF222630);
             int border = isActive ? 0xFF55FF88 : (hover ? 0xFF5577AA : 0xFF3D4455);
             graphics.fill(curX, tabY, curX + tabW, tabY + TAB_HEIGHT, bg);
             graphics.renderOutline(curX, tabY, tabW, TAB_HEIGHT, border);
@@ -131,7 +124,7 @@ public class PageTabBarWidget {
                 graphics.drawString(font, prefix + pageName, curX + 4, tabY + 5, isActive ? 0xFFFFFFFF : 0xFFAAAAAA, false);
             }
 
-            if (!isTeam && editingPageIndex != i) {
+            if (editingPageIndex != i) {
                 int badgeW = getBadgeWidth(font, vTier);
                 boolean hasClose = pageTitles.size() > 1;
                 int badgeX = hasClose ? (curX + tabW - 14 - badgeW) : (curX + tabW - 4 - badgeW);
@@ -193,15 +186,10 @@ public class PageTabBarWidget {
             return false;
         }
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        boolean isTeam = teamState.isTeamMode();
-
-        BoardPage activePage = isTeam
-                ? teamState.getTeamPageAsBoardPage(teamState.getActiveTeamPageId())
-                : BoardManager.getInstance().getActivePage();
+        BoardPage activePage = BoardManager.getInstance().getActivePage();
         if (activePage != null && activePage.isModuleSubPage()) {
-            if (activePage.getParentPageId().isEmpty() || ClientWorkspaceState.resolveActiveWorkspacePage(activePage.getParentPageId()) == null) {
-                if (!isTeam) BoardManager.getInstance().cleanupOrphanSubpages();
+            if (activePage.getParentPageId().isEmpty() || WorkspacePageRegistry.resolvePage(activePage.getParentPageId()) == null) {
+                BoardManager.getInstance().cleanupOrphanSubpages();
                 screen.rebuildBoardWidgets();
                 return true;
             }
@@ -209,11 +197,11 @@ public class PageTabBarWidget {
         }
 
         Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
-        List<String> pageTitles = getPageTitles(teamState, isTeam);
-        int activeIdx = getActivePageIndex(teamState, isTeam);
+        List<String> pageTitles = getPageTitles();
+        int activeIdx = getActivePageIndex();
 
         int leftMargin = screen.getDynamicLeftMargin();
-        int totalWidth = calculateTotalWidth(pageTitles, font, activeIdx, isTeam);
+        int totalWidth = calculateTotalWidth(pageTitles, font, activeIdx);
         int navBtnW = 16;
         int rightPadding = 16;
         this.maxScrollX = Math.max(0, (totalWidth + rightPadding) - (screen.getScreenWidth() - leftMargin));
@@ -229,20 +217,20 @@ public class PageTabBarWidget {
         for (int i = 0; i < pageTitles.size(); i++) {
             String pageName = pageTitles.get(i);
             boolean isActive = (i == activeIdx);
-            String prefix = resolveTabPrefix(i, isActive, isTeam);
-            GTVoltageTier vTier = resolveTabVoltageTier(i, isTeam);
+            String prefix = resolveTabPrefix(i, isActive);
+            GTVoltageTier vTier = resolveTabVoltageTier(i);
             int textW = ClientSafetyHelper.getStringWidth(font, prefix + pageName);
-            int tabW = computeTabWidth(font, pageName, prefix, pageTitles.size(), vTier, !isTeam);
+            int tabW = computeTabWidth(font, pageName, prefix, pageTitles.size(), vTier);
 
             if (virtualMouseX >= curX && virtualMouseX <= curX + tabW) {
-                return handleTabItemClick(i, pageName, activeIdx, isTeam, teamState, button, virtualMouseX, mouseY, curX, tabW, textW, tabY, vTier);
+                return handleTabItemClick(i, pageName, activeIdx, button, virtualMouseX, mouseY, curX, tabW, textW, tabY, vTier);
             }
             curX += tabW + 3;
         }
 
         int addW = 18;
         if (virtualMouseX >= curX && virtualMouseX <= curX + addW && button == 0) {
-            return handleAddPageClick(isTeam, pageTitles.size());
+            return handleAddPageClick();
         }
 
         if (maxScrollX > 0 && mouseX <= (curX + addW + 20) && (button == 0 || button == 2)) {
@@ -259,16 +247,10 @@ public class PageTabBarWidget {
         return false;
     }
 
-    private List<String> getPageTitles(ClientWorkspaceState teamState, boolean isTeam) {
+    private List<String> getPageTitles() {
         List<String> titles = new ArrayList<>();
-        if (isTeam) {
-            for (TeamWorkspacePage tp : teamState.getRemotePages()) {
-                titles.add(tp.getTitle());
-            }
-        } else {
-            for (BoardPage p : BoardManager.getInstance().getOpenPages()) {
-                titles.add(p.getName());
-            }
+        for (BoardPage p : BoardManager.getInstance().getOpenPages()) {
+            titles.add(p.getName());
         }
         if (titles.isEmpty()) {
             titles.add("Page 1");
@@ -276,24 +258,14 @@ public class PageTabBarWidget {
         return titles;
     }
 
-    private int getActivePageIndex(ClientWorkspaceState teamState, boolean isTeam) {
-        if (!isTeam) {
-            BoardManager bm = BoardManager.getInstance();
-            BoardPage activePage = bm.getActivePage();
-            String activeId = (activePage != null) ? activePage.getId() : null;
-            if (activeId == null) return 0;
-            List<BoardPage> openPages = bm.getOpenPages();
-            for (int i = 0; i < openPages.size(); i++) {
-                if (openPages.get(i).getId().equals(activeId)) {
-                    return i;
-                }
-            }
-            return 0;
-        }
-        String activePageId = teamState.getActiveTeamPageId();
-        List<TeamWorkspacePage> teamPages = new ArrayList<>(teamState.getRemotePages());
-        for (int i = 0; i < teamPages.size(); i++) {
-            if (teamPages.get(i).getPageId().equals(activePageId)) {
+    private int getActivePageIndex() {
+        BoardManager bm = BoardManager.getInstance();
+        BoardPage activePage = bm.getActivePage();
+        String activeId = (activePage != null) ? activePage.getId() : null;
+        if (activeId == null) return 0;
+        List<BoardPage> openPages = bm.getOpenPages();
+        for (int i = 0; i < openPages.size(); i++) {
+            if (openPages.get(i).getId().equals(activeId)) {
                 return i;
             }
         }
@@ -320,15 +292,15 @@ public class PageTabBarWidget {
         return false;
     }
 
-    private boolean handleTabItemClick(int index, String pageName, int activeIdx, boolean isTeam, ClientWorkspaceState teamState, int button, double virtualMouseX, double mouseY, int curX, int tabW, int textW, int tabY, GTVoltageTier vTier) {
-        int pageCount = isTeam ? teamState.getRemotePages().size() : BoardManager.getInstance().getOpenPages().size();
+    private boolean handleTabItemClick(int index, String pageName, int activeIdx, int button, double virtualMouseX, double mouseY, int curX, int tabW, int textW, int tabY, GTVoltageTier vTier) {
+        int pageCount = BoardManager.getInstance().getOpenPages().size();
         boolean isCloseIconClicked = pageCount > 1 && virtualMouseX >= curX + tabW - 14 && virtualMouseX <= curX + tabW - 2 && button == 0;
         boolean isMiddleClicked = (button == 2);
         if (isCloseIconClicked || isMiddleClicked) {
-            return handleCloseTabClick(index, pageName, isTeam, teamState);
+            return handleCloseTabClick(index, pageName);
         }
 
-        if (!isTeam && editingPageIndex != index) {
+        if (editingPageIndex != index) {
             Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
             int badgeW = getBadgeWidth(font, vTier);
             boolean hasClose = pageCount > 1;
@@ -337,7 +309,7 @@ public class PageTabBarWidget {
             int badgeH = 12;
 
             if (virtualMouseX >= badgeX && virtualMouseX <= badgeX + badgeW && mouseY >= badgeY && mouseY <= badgeY + badgeH) {
-                return handleBadgeClick(index, activeIdx, button, isTeam, teamState);
+                return handleBadgeClick(index, activeIdx, button);
             }
         }
 
@@ -345,7 +317,7 @@ public class PageTabBarWidget {
         boolean isDoubleClick = (now - lastClickTime < 350 && lastClickedTabIdx == index && button == 0);
         boolean isRightClick = (button == 1);
 
-        if (!isTeam && isRightClick && ClientSafetyHelper.isShiftDown()) {
+        if (isRightClick && ClientSafetyHelper.isShiftDown()) {
             BoardManager bm = BoardManager.getInstance();
             List<BoardPage> openPages = bm.getOpenPages();
             if (index < openPages.size()) {
@@ -354,26 +326,18 @@ public class PageTabBarWidget {
             }
         }
 
-        if (!isTeam && isRightClick) {
+        if (isRightClick) {
             BoardManager bm = BoardManager.getInstance();
             List<BoardPage> openPages = bm.getOpenPages();
             if (index < openPages.size()) {
-                performTabSwitch(index, activeIdx, isTeam, teamState);
+                performTabSwitch(index, activeIdx);
                 screen.openPageSettingsDialog(openPages.get(index));
                 playClickSound();
                 return true;
             }
         }
 
-        if (isTeam && isRightClick) {
-            if (!screen.ensureEditPermission()) return true;
-            startRename(index, pageName, curX + 16, tabY + 1, textW + 10);
-            playClickSound();
-            return true;
-        }
-
         if (isDoubleClick) {
-            if (isTeam && !screen.ensureEditPermission()) return true;
             startRename(index, pageName, curX + 16, tabY + 1, textW + 10);
             lastClickTime = 0;
             lastClickedTabIdx = -1;
@@ -384,13 +348,13 @@ public class PageTabBarWidget {
             lastClickTime = now;
             lastClickedTabIdx = index;
             commitRename();
-            return performTabSwitch(index, activeIdx, isTeam, teamState);
+            return performTabSwitch(index, activeIdx);
         }
 
         return true;
     }
 
-    private boolean handleBadgeClick(int index, int activeIdx, int button, boolean isTeam, ClientWorkspaceState teamState) {
+    private boolean handleBadgeClick(int index, int activeIdx, int button) {
         BoardManager bm = BoardManager.getInstance();
         List<BoardPage> openPages = bm.getOpenPages();
         if (index >= openPages.size()) return false;
@@ -401,7 +365,7 @@ public class PageTabBarWidget {
             playClickSound();
             return true;
         } else if (button == 1) {
-            performTabSwitch(index, activeIdx, isTeam, teamState);
+            performTabSwitch(index, activeIdx);
             screen.openPageSettingsDialog(page);
             playClickSound();
             return true;
@@ -409,16 +373,8 @@ public class PageTabBarWidget {
         return false;
     }
 
-    private boolean handleCloseTabClick(int index, String pageName, boolean isTeam, ClientWorkspaceState teamState) {
+    private boolean handleCloseTabClick(int index, String pageName) {
         commitRename();
-        if (isTeam) {
-            List<TeamWorkspacePage> teamPages = new ArrayList<>(teamState.getRemotePages());
-            if (index < teamPages.size()) {
-                TeamWorkspacePage tp = teamPages.get(index);
-                screen.openDeleteTeamPageDialog(tp.getPageId(), tp.getTitle());
-            }
-            return true;
-        }
 
         BoardManager bm = BoardManager.getInstance();
         List<BoardPage> openPages = bm.getOpenPages();
@@ -454,30 +410,11 @@ public class PageTabBarWidget {
         }
     }
 
-    private boolean performTabSwitch(int index, int activeIdx, boolean isTeam, ClientWorkspaceState teamState) {
+    private boolean performTabSwitch(int index, int activeIdx) {
         resetCanvasInteraction();
 
         if (TutorialManager.getInstance().isActive() && index != activeIdx) {
-            if (isTeam) {
-                List<TeamWorkspacePage> teamPages = new ArrayList<>(teamState.getRemotePages());
-                if (index < teamPages.size()) {
-                    screen.openTutorialExitDialogForTeamPage(teamPages.get(index).getPageId());
-                }
-            } else {
-                screen.openTutorialExitDialog(index);
-            }
-            return true;
-        }
-
-        if (isTeam) {
-            List<TeamWorkspacePage> teamPages = new ArrayList<>(teamState.getRemotePages());
-            if (index >= teamPages.size()) return true;
-            String newPageId = teamPages.get(index).getPageId();
-            if (!newPageId.equals(teamState.getActiveTeamPageId())) {
-                resetCanvasInteraction();
-                screen.openPage(newPageId);
-                playClickSound();
-            }
+            screen.openTutorialExitDialog(index);
             return true;
         }
 
@@ -495,20 +432,8 @@ public class PageTabBarWidget {
         return true;
     }
 
-    private boolean handleAddPageClick(boolean isTeam, int currentCount) {
+    private boolean handleAddPageClick() {
         commitRename();
-        if (isTeam) {
-            ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-            String newTitle = "Page " + (currentCount + 1);
-            String newPageId = "page_" + System.currentTimeMillis();
-            com.gtceu.calcboard.network.NetworkHandler.sendToServer(
-                new com.gtceu.calcboard.network.packet.c2s.C2SCommitWorkspacePacket(
-                    teamState.getCurrentTeamId(), newPageId, newTitle, 0, "Created " + newTitle, new byte[0], 0, 0, 0
-                )
-            );
-            playClickSound();
-            return true;
-        }
 
         resetCanvasInteraction();
 
@@ -558,19 +483,15 @@ public class PageTabBarWidget {
             return false;
         }
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        boolean isTeam = teamState.isTeamMode();
-        if (!isTeam) {
-            int hoveredBadgeTabIdx = findHoveredBadgeTabIndex(mouseX, mouseY);
-            if (hoveredBadgeTabIdx >= 0) {
-                BoardManager bm = BoardManager.getInstance();
-                List<BoardPage> openPages = bm.getOpenPages();
-                if (hoveredBadgeTabIdx < openPages.size()) {
-                    BoardPage page = openPages.get(hoveredBadgeTabIdx);
-                    cyclePageVoltageTier(page, delta > 0);
-                    playClickSound();
-                    return true;
-                }
+        int hoveredBadgeTabIdx = findHoveredBadgeTabIndex(mouseX, mouseY);
+        if (hoveredBadgeTabIdx >= 0) {
+            BoardManager bm = BoardManager.getInstance();
+            List<BoardPage> openPages = bm.getOpenPages();
+            if (hoveredBadgeTabIdx < openPages.size()) {
+                BoardPage page = openPages.get(hoveredBadgeTabIdx);
+                cyclePageVoltageTier(page, delta > 0);
+                playClickSound();
+                return true;
             }
         }
 
@@ -645,37 +566,8 @@ public class PageTabBarWidget {
             return;
         }
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            commitTeamPageRename(teamState, pageIdx, newName);
-        } else {
-            commitLocalPageRename(pageIdx, newName);
-        }
+        commitLocalPageRename(pageIdx, newName);
         screen.rebuildBoardWidgets();
-    }
-
-    private void commitTeamPageRename(ClientWorkspaceState teamState, int pageIndex, String newName) {
-        List<TeamWorkspacePage> teamPages = new ArrayList<>(teamState.getRemotePages());
-        if (pageIndex < 0 || pageIndex >= teamPages.size()) return;
-
-        TeamWorkspacePage tp = teamPages.get(pageIndex);
-        tp.setTitle(newName);
-        byte[] data = resolvePageCompressedData(teamState, tp);
-
-        com.gtceu.calcboard.network.NetworkHandler.sendToServer(
-                new com.gtceu.calcboard.network.packet.c2s.C2SCommitWorkspacePacket(
-                        teamState.getCurrentTeamId(), tp.getPageId(), newName, tp.getFolderPath(), tp.getPageRevision(), "Renamed page to " + newName, data, 0, 0, 0
-                )
-        );
-    }
-
-    private byte[] resolvePageCompressedData(ClientWorkspaceState teamState, TeamWorkspacePage tp) {
-        byte[] data = tp.getCompressedGraphData();
-        if (data != null && !tp.getPageId().equals(teamState.getActiveTeamPageId())) {
-            return data;
-        }
-        CompoundTag tag = (teamState.getActiveTeamGraph() != null) ? teamState.getActiveTeamGraph().serializeNBT() : new CompoundTag();
-        return BlueprintCodec.compressTag(tag);
     }
 
     private void commitLocalPageRename(int pageIndex, String newName) {
@@ -690,18 +582,17 @@ public class PageTabBarWidget {
         }
     }
 
-    private int calculateTotalWidth(List<String> titles, Font font, int activeIdx, boolean isTeam) {
+    private int calculateTotalWidth(List<String> titles, Font font, int activeIdx) {
         int width = 0;
         for (int i = 0; i < titles.size(); i++) {
-            String prefix = resolveTabPrefix(i, i == activeIdx, isTeam);
-            GTVoltageTier vTier = resolveTabVoltageTier(i, isTeam);
-            width += computeTabWidth(font, titles.get(i), prefix, titles.size(), vTier, !isTeam) + 3;
+            String prefix = resolveTabPrefix(i, i == activeIdx);
+            GTVoltageTier vTier = resolveTabVoltageTier(i);
+            width += computeTabWidth(font, titles.get(i), prefix, titles.size(), vTier) + 3;
         }
         return width;
     }
 
-    private String resolveTabPrefix(int index, boolean isActive, boolean isTeam) {
-        if (isTeam) return "";
+    private String resolveTabPrefix(int index, boolean isActive) {
         BoardManager bm = BoardManager.getInstance();
         List<BoardPage> openPages = bm.getOpenPages();
         if (index >= openPages.size()) return "";
@@ -711,9 +602,9 @@ public class PageTabBarWidget {
         return getTabPrefix(isAe2, isPinned, isActive);
     }
 
-    private int computeTabWidth(Font font, String pageName, String prefix, int totalTabCount, GTVoltageTier vTier, boolean showBadge) {
+    private int computeTabWidth(Font font, String pageName, String prefix, int totalTabCount, GTVoltageTier vTier) {
         int textW = ClientSafetyHelper.getStringWidth(font, prefix + pageName);
-        int badgeW = showBadge ? getBadgeWidth(font, vTier) + 4 : 0;
+        int badgeW = getBadgeWidth(font, vTier) + 4;
         return textW + badgeW + (totalTabCount > 1 ? 26 : 16);
     }
 
@@ -722,8 +613,7 @@ public class PageTabBarWidget {
         return ClientSafetyHelper.getStringWidth(font, text) + 4;
     }
 
-    private GTVoltageTier resolveTabVoltageTier(int index, boolean isTeam) {
-        if (isTeam) return null;
+    private GTVoltageTier resolveTabVoltageTier(int index) {
         BoardManager bm = BoardManager.getInstance();
         List<BoardPage> openPages = bm.getOpenPages();
         if (index >= openPages.size()) return null;
@@ -764,7 +654,7 @@ public class PageTabBarWidget {
         curX += backW + 8;
         String parentName = "";
         if (!activePage.getParentPageId().isEmpty()) {
-            BoardPage parent = ClientWorkspaceState.resolveActiveWorkspacePage(activePage.getParentPageId());
+            BoardPage parent = WorkspacePageRegistry.resolvePage(activePage.getParentPageId());
             parentName = parent != null ? parent.getName() : "";
         }
         if (parentName.isEmpty()) parentName = "Main";
@@ -817,7 +707,7 @@ public class PageTabBarWidget {
         curX += backW + 8;
         String parentName = "";
         if (!activePage.getParentPageId().isEmpty()) {
-            BoardPage parent = ClientWorkspaceState.resolveActiveWorkspacePage(activePage.getParentPageId());
+            BoardPage parent = WorkspacePageRegistry.resolvePage(activePage.getParentPageId());
             parentName = parent != null ? parent.getName() : "";
         }
         if (parentName.isEmpty()) parentName = "Main";
@@ -836,13 +726,9 @@ public class PageTabBarWidget {
         int tabY = screen.getPageTabY();
         if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return -1;
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        boolean isTeam = teamState.isTeamMode();
-        if (isTeam) return -1;
-
         Font font = Minecraft.getInstance() != null ? Minecraft.getInstance().font : null;
-        List<String> pageTitles = getPageTitles(teamState, isTeam);
-        int activeIdx = getActivePageIndex(teamState, isTeam);
+        List<String> pageTitles = getPageTitles();
+        int activeIdx = getActivePageIndex();
         int leftMargin = screen.getDynamicLeftMargin();
         double virtualMouseX = mouseX + scrollX;
         int curX = leftMargin;
@@ -850,9 +736,9 @@ public class PageTabBarWidget {
         for (int i = 0; i < pageTitles.size(); i++) {
             String pageName = pageTitles.get(i);
             boolean isActive = (i == activeIdx);
-            String prefix = resolveTabPrefix(i, isActive, isTeam);
-            GTVoltageTier vTier = resolveTabVoltageTier(i, isTeam);
-            int tabW = computeTabWidth(font, pageName, prefix, pageTitles.size(), vTier, !isTeam);
+            String prefix = resolveTabPrefix(i, isActive);
+            GTVoltageTier vTier = resolveTabVoltageTier(i);
+            int tabW = computeTabWidth(font, pageName, prefix, pageTitles.size(), vTier);
 
             if (editingPageIndex != i) {
                 int badgeW = getBadgeWidth(font, vTier);

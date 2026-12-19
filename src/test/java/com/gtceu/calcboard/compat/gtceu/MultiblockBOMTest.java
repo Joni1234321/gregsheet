@@ -1375,40 +1375,6 @@ public class MultiblockBOMTest {
     }
 
     @Test
-    @DisplayName("BOM Calculation from Shared Team Workspace Page")
-    public void testSharedWorkspacePageBOMCalculation() {
-        com.gtceu.calcboard.client.team.ClientWorkspaceState teamState = com.gtceu.calcboard.client.team.ClientWorkspaceState.getInstance();
-        teamState.clear();
-        teamState.setCurrentTeamId(java.util.UUID.randomUUID());
-        teamState.setCurrentTeamName("Engineers Guild");
-
-        String teamPageId = "page_team_processing";
-        com.gtceu.calcboard.api.team.TeamWorkspacePage teamPage = new com.gtceu.calcboard.api.team.TeamWorkspacePage(teamPageId, "Ore Processing");
-        teamState.updateRemotePages(List.of(teamPage));
-
-        com.gtceu.calcboard.api.model.FlowGraph teamGraph = teamState.getTeamGraph(teamPageId);
-        Assertions.assertNotNull(teamGraph);
-
-        ResourceLocation controllerId = ResourceLocation.tryParse("gtceu:electric_blast_furnace");
-        RecipeNode ebfNode = new RecipeNode("team_ebf_node", "Electric Blast Furnace", 100, 100, GTVoltageTier.EV);
-        ebfNode.setMachineIcon(controllerId);
-        ebfNode.setMultiblock(true);
-        ebfNode.setMachineCount(1.0);
-        teamGraph.addNode(ebfNode);
-
-        MultiblockBOMSummary summary = MultiblockBOMCalculator.calculateBOM(teamGraph, false);
-        Assertions.assertNotNull(summary);
-        Assertions.assertEquals(1, summary.totalMultiblockCount());
-        Assertions.assertTrue(summary.totalUniqueItemTypes() > 0);
-
-        boolean hasController = summary.aggregatedItems().stream()
-                .anyMatch(item -> controllerId.equals(item.itemId()) && item.category() == PartCategory.CONTROLLER);
-        Assertions.assertTrue(hasController);
-
-        teamState.clear();
-    }
-
-    @Test
     @DisplayName("Filter Prepared BOM Items and Clipboard Formatting")
     public void testBOMFilterPreparedAndClipboardFormatting() {
         ResourceLocation casingId = ResourceLocation.tryParse("gtceu:heatproof_machine_casing");

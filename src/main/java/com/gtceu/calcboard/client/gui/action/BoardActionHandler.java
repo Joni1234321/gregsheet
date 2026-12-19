@@ -46,7 +46,6 @@ public class BoardActionHandler {
     }
 
     public void addNode(RecipeNode node) {
-        if (!screen.ensureEditPermission()) return;
         BoardPage activePage = BoardManager.getInstance().getActivePage();
         NodeProvisioningPipeline.provision(node, activePage);
         screen.getGraph().addNode(node);
@@ -56,7 +55,6 @@ public class BoardActionHandler {
     }
 
     public void batchApplyPageTargetVoltage() {
-        if (!screen.ensureEditPermission()) return;
         BoardPage activePage = BoardManager.getInstance().getActivePage();
         if (activePage == null || activePage.getDefaultVoltageTier() == null) return;
         GTVoltageTier targetTier = activePage.getDefaultVoltageTier();
@@ -259,7 +257,6 @@ public class BoardActionHandler {
     }
 
     public void flipSelectedNodes(double lastMouseX, double lastMouseY) {
-        if (!screen.ensureEditPermission()) return;
         List<String> nodeIds = new ArrayList<>(screen.getSelectedNodeIds());
         if (nodeIds.isEmpty()) {
             nodeIds = findHoveredNodeIdList(lastMouseX, lastMouseY);
@@ -334,7 +331,7 @@ public class BoardActionHandler {
     }
 
     public void switchMachineWorkstation(RecipeNode node, ResourceLocation newWs, String newMachineDisplayName) {
-        if (!screen.ensureEditPermission() || node == null || newWs == null) return;
+        if (node == null || newWs == null) return;
         if (Objects.equals(node.getMachineIcon(), newWs)) return;
 
         ResourceLocation oldIcon = node.getMachineIcon();
@@ -398,7 +395,7 @@ public class BoardActionHandler {
     }
 
     public void switchNodeRecipe(RecipeNode targetNode, RecipeNode newRecipeTemplate) {
-        if (!screen.ensureEditPermission() || targetNode == null || newRecipeTemplate == null) return;
+        if (targetNode == null || newRecipeTemplate == null) return;
 
         BoardCommand cmd = screen.getGraph().switchNodeRecipe(targetNode, newRecipeTemplate);
         if (cmd == null) return;
@@ -417,7 +414,6 @@ public class BoardActionHandler {
     }
 
     public void swapOre(OreLineSwapper.OreSlot slot, OreLineSwapper.OreChoice ore, String oreName) {
-        if (!screen.ensureEditPermission()) return;
         OreLineSwapper.Result result = new OreLineSwapper(screen.getGraph(), new IndexedRecipeSource()).swap(slot, ore.material());
         if (result == null) {
             BoardToast.show(Component.literal("§c").append(Component.translatable("message.gtcalcboard.ore_swap_failed", oreName)));
@@ -439,7 +435,6 @@ public class BoardActionHandler {
     }
 
     public void createFrameFromSelection() {
-        if (!screen.ensureEditPermission()) return;
         FlowGraph graph = screen.getGraph();
         List<RecipeNode> selectedNodes = getSelectedNodesList();
         List<CanvasStickyNote> selectedNotes = getSelectedNotesList();
@@ -466,7 +461,6 @@ public class BoardActionHandler {
     }
 
     public void createSharedMachineFrameFromSelection() {
-        if (!screen.ensureEditPermission()) return;
         FlowGraph graph = screen.getGraph();
         List<RecipeNode> selectedNodes = getSelectedNodesList();
 
@@ -493,7 +487,6 @@ public class BoardActionHandler {
     }
 
     public void createFrameAt(double canvasX, double canvasY) {
-        if (!screen.ensureEditPermission()) return;
         if (!screen.getSelectedNodeIds().isEmpty() || !screen.getSelectedNoteIds().isEmpty()) {
             createFrameFromSelection();
             return;
@@ -512,7 +505,6 @@ public class BoardActionHandler {
     }
 
     public void createNoteAt(double canvasX, double canvasY) {
-        if (!screen.ensureEditPermission()) return;
         String defaultTitle = Component.translatable("gui.gtcalcboard.default_note_name").getString();
         CanvasStickyNote note = CanvasStickyNote.create(
                 defaultTitle,
@@ -530,7 +522,6 @@ public class BoardActionHandler {
     }
 
     public void addRerouteNodeAt(double canvasX, double canvasY) {
-        if (!screen.ensureEditPermission()) return;
         RecipeNode reroute = RecipeNode.createReroute(canvasX - 16, canvasY - 16);
         screen.getGraph().addNode(reroute);
         screen.recordCommand(new BoardCommand.AddNodesCommand(List.of(reroute), Collections.emptyList(), "Add Junction Node"));
@@ -540,7 +531,7 @@ public class BoardActionHandler {
     }
 
     public void groupNodesIntoModule(Set<String> targetNodeIds, String moduleName, CanvasGroupFrame primaryFrame) {
-        if (!screen.ensureEditPermission() || targetNodeIds == null || targetNodeIds.isEmpty()) return;
+        if (targetNodeIds == null || targetNodeIds.isEmpty()) return;
         FlowGraph graph = screen.getGraph();
 
         List<RecipeNode> origNodes = new ArrayList<>(graph.getNodes());
@@ -570,7 +561,7 @@ public class BoardActionHandler {
     }
 
     public void collapseFrameIntoModule(CanvasGroupFrame frame) {
-        if (!screen.ensureEditPermission() || frame == null) return;
+        if (frame == null) return;
         FlowGraph graph = screen.getGraph();
 
         Set<String> nodeIds = new HashSet<>();
@@ -591,12 +582,12 @@ public class BoardActionHandler {
     }
 
     public void addMissingModulePins() {
-        if (!isModuleSubPage() || !screen.ensureEditPermission()) return;
+        if (!isModuleSubPage()) return;
         recordAddedPins(ModuleBoundaryPins.addMissing(screen.getGraph()));
     }
 
     public void addModulePin(RecipeNode node, boolean isInput, int portIndex) {
-        if (!isModuleSubPage() || !screen.ensureEditPermission()) return;
+        if (!isModuleSubPage()) return;
         recordAddedPins(ModuleBoundaryPins.addForPort(screen.getGraph(), node, isInput, portIndex));
     }
 
@@ -783,7 +774,7 @@ public class BoardActionHandler {
     }
 
     public boolean scaleLoopToSteadyState(String targetNodeId) {
-        if (!screen.ensureEditPermission() || screen.getGraph() == null || targetNodeId == null) return false;
+        if (screen.getGraph() == null || targetNodeId == null) return false;
         RecipeNode targetNode = screen.getGraph().findNodeById(targetNodeId);
         if (targetNode == null) return false;
 

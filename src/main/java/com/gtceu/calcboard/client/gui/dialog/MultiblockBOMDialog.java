@@ -8,7 +8,6 @@ import com.gtceu.calcboard.integration.spi.RecipeViewerRegistry;
 import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.client.gui.render.BoardTooltipRenderer;
 import com.gtceu.calcboard.api.storage.BoardPage;
-import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.bom.BOMHatchTierMode;
 import com.gtceu.calcboard.api.bom.MultiblockBOMCalculator;
 import com.gtceu.calcboard.api.bom.MultiblockBOMSummary;
@@ -28,8 +27,6 @@ import com.gtceu.calcboard.client.gui.dialog.modal.IBoardModal;
 import com.gtceu.calcboard.client.gui.dialog.modal.ModalRenderContext;
 
 import com.gtceu.calcboard.api.model.FlowGraph;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
-import com.gtceu.calcboard.api.team.TeamWorkspacePage;
 
 import java.util.*;
 
@@ -37,7 +34,7 @@ public class MultiblockBOMDialog implements IBoardModal {
     private final BoardScreen parent;
     private boolean visible = false;
 
-    private final Set<String> selectedPageKeys = new LinkedHashSet<>();
+    private final Set<String> selectedPageIds = new LinkedHashSet<>();
     private final Set<ResourceLocation> preparedItemIds = new HashSet<>();
 
     private int filterCategoryIndex = 0; // 0: All, 1: Casings, 2: Coils, 3: Hatches/Buses, 4: Controllers
@@ -61,21 +58,7 @@ public class MultiblockBOMDialog implements IBoardModal {
     private static final int DIALOG_HEIGHT = 290;
     private static final int SIDEBAR_WIDTH = 105;
 
-    private record BOMPageEntry(
-            String key,
-            String pageId,
-            String displayName,
-            boolean isTeam,
-            boolean isHeader
-    ) {
-        static BOMPageEntry page(String key, String pageId, String displayName, boolean isTeam) {
-            return new BOMPageEntry(key, pageId, displayName, isTeam, false);
-        }
-
-        static BOMPageEntry header(String title, boolean isTeam) {
-            return new BOMPageEntry(null, null, title, isTeam, true);
-        }
-    }
+    private record BOMPageEntry(String pageId, String displayName) {}
 
     public MultiblockBOMDialog(BoardScreen parent) {
         this.parent = parent;
@@ -90,23 +73,14 @@ public class MultiblockBOMDialog implements IBoardModal {
             return;
         }
         this.visible = true;
-        this.selectedPageKeys.clear();
+        this.selectedPageIds.clear();
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        boolean isTeam = teamState.isCollaborationEnabled() && teamState.isTeamMode();
-
-        if (isTeam) {
-            String activeTeamId = teamState.getActiveTeamPageId();
-            selectedPageKeys.add("team:" + activeTeamId);
-            teamState.requestPageDataIfNeeded(activeTeamId);
+        BoardPage curPage = BoardManager.getInstance().getActivePage();
+        if (curPage != null) {
+            selectedPageIds.add(curPage.getId());
         } else {
-            BoardPage curPage = BoardManager.getInstance().getActivePage();
-            if (curPage != null) {
-                selectedPageKeys.add("local:" + curPage.getId());
-            } else {
-                for (BoardPage p : BoardManager.getInstance().getPages()) {
-                    selectedPageKeys.add("local:" + p.getId());
-                }
+            for (BoardPage p : BoardManager.getInstance().getPages()) {
+                selectedPageIds.add(p.getId());
             }
         }
         this.searchQuery = "";
@@ -152,48 +126,11 @@ public class MultiblockBOMDialog implements IBoardModal {
     }
 
     private List<BOMPageEntry> collectPageEntries() {
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
         List<BOMPageEntry> entries = new ArrayList<>();
-
-        if (!teamState.isCollaborationEnabled()) {
-            for (BoardPage page : BoardManager.getInstance().getPages()) {
-                String title = getPageDisplayName(page.getName());
-                entries.add(BOMPageEntry.page("local:" + page.getId(), page.getId(), title, false));
-            }
-            return entries;
-        }
-
-        if (teamState.isTeamMode()) {
-            appendTeamPageEntries(entries, teamState);
-            appendLocalPageEntries(entries);
-        } else {
-            appendLocalPageEntries(entries);
-            appendTeamPageEntries(entries, teamState);
+        for (BoardPage page : BoardManager.getInstance().getPages()) {
+            entries.add(new BOMPageEntry(page.getId(), getPageDisplayName(page.getName())));
         }
         return entries;
-    }
-
-    private void appendTeamPageEntries(List<BOMPageEntry> entries, ClientWorkspaceState teamState) {
-        String teamName = teamState.getCurrentTeamName();
-        String headerTitle = teamState.getCurrentTeamId() != null
-                ? Component.translatable("gui.gtcalcboard.workspace.team", teamName).getString()
-                : Component.translatable("gui.gtcalcboard.workspace.team_no_party").getString();
-        entries.add(BOMPageEntry.header(headerTitle, true));
-
-        for (TeamWorkspacePage page : teamState.getRemotePages()) {
-            String title = getPageDisplayName(page.getTitle());
-            entries.add(BOMPageEntry.page("team:" + page.getPageId(), page.getPageId(), title, true));
-        }
-    }
-
-    private void appendLocalPageEntries(List<BOMPageEntry> entries) {
-        String headerTitle = Component.translatable("gui.gtcalcboard.workspace.personal").getString();
-        entries.add(BOMPageEntry.header(headerTitle, false));
-
-        for (BoardPage page : BoardManager.getInstance().getPages()) {
-            String title = getPageDisplayName(page.getName());
-            entries.add(BOMPageEntry.page("local:" + page.getId(), page.getId(), title, false));
-        }
     }
 
     private String getPageDisplayName(String rawName) {
@@ -204,13 +141,12 @@ public class MultiblockBOMDialog implements IBoardModal {
         if (dirty || cachedSummary == null) {
             List<BOMPageEntry> entries = collectPageEntries();
             List<MultiblockBOMSummary> pageSummaries = new ArrayList<>();
-            ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
 
             for (BOMPageEntry entry : entries) {
-                if (entry.isHeader() || !selectedPageKeys.contains(entry.key())) {
+                if (!selectedPageIds.contains(entry.pageId())) {
                     continue;
                 }
-                FlowGraph graph = resolveGraphForEntry(entry, teamState);
+                FlowGraph graph = BoardManager.getInstance().getPage(entry.pageId()).map(BoardPage::getGraph).orElse(null);
                 if (graph != null && !graph.getNodes().isEmpty()) {
                     pageSummaries.add(MultiblockBOMCalculator.calculateBOM(graph, dualLowerTierEnergyHatches, hatchTierMode));
                 }
@@ -218,16 +154,6 @@ public class MultiblockBOMDialog implements IBoardModal {
             cachedSummary = MultiblockBOMSummary.merge(pageSummaries);
             dirty = false;
         }
-    }
-
-    private FlowGraph resolveGraphForEntry(BOMPageEntry entry, ClientWorkspaceState teamState) {
-        if (entry.isTeam()) {
-            teamState.requestPageDataIfNeeded(entry.pageId());
-            return teamState.getTeamGraph(entry.pageId());
-        }
-        return BoardManager.getInstance().getPage(entry.pageId())
-                .map(BoardPage::getGraph)
-                .orElse(null);
     }
 
     @Override
@@ -410,18 +336,8 @@ public class MultiblockBOMDialog implements IBoardModal {
     }
 
     private void renderSidebarRow(GuiGraphics graphics, Font font, BOMPageEntry entry, int x, int y, int w, int rowH, int mouseX, int mouseY) {
-        if (entry.isHeader()) {
-            int bg = entry.isTeam() ? 0xFF172820 : 0xFF1B2332;
-            int border = entry.isTeam() ? 0xFF2A5538 : 0xFF2D3C52;
-            graphics.fill(x + 2, y + 1, x + w - 2, y + rowH - 1, bg);
-            graphics.renderOutline(x + 2, y + 1, w - 4, rowH - 2, border);
-            String icon = entry.isTeam() ? "§a■ " : "§b● ";
-            String title = font.plainSubstrByWidth(icon + entry.displayName(), w - 8);
-            graphics.drawString(font, title, x + 5, y + 4, 0xFFFFFFFF, false);
-            return;
-        }
 
-        boolean checked = selectedPageKeys.contains(entry.key());
+        boolean checked = selectedPageIds.contains(entry.pageId());
         boolean rowHover = mouseX >= x + 2 && mouseX <= x + w - 2 && mouseY >= y && mouseY <= y + rowH;
 
         if (rowHover) {
@@ -439,7 +355,7 @@ public class MultiblockBOMDialog implements IBoardModal {
         }
 
         // Page Title
-        String colorPrefix = checked ? (entry.isTeam() ? "§a" : "§f") : "§7";
+        String colorPrefix = checked ? "§f" : "§7";
         String clippedTitle = font.plainSubstrByWidth(entry.displayName(), w - 24);
         graphics.drawString(font, colorPrefix + clippedTitle, cbX + 14, y + 4, 0xFFFFFFFF, false);
     }
@@ -576,11 +492,10 @@ public class MultiblockBOMDialog implements IBoardModal {
         int screenW = parent != null && parent.width > 0 ? parent.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
         int screenH = parent != null && parent.height > 0 ? parent.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
 
-        if (hoveredPageEntry != null && !hoveredPageEntry.isHeader()) {
+        if (hoveredPageEntry != null) {
             List<Component> pageTip = new ArrayList<>();
-            String typePrefix = hoveredPageEntry.isTeam() ? "§a[Team] §f" : "§b[Personal] §f";
-            pageTip.add(Component.literal(typePrefix + hoveredPageEntry.displayName()));
-            boolean checked = selectedPageKeys.contains(hoveredPageEntry.key());
+            pageTip.add(Component.literal(hoveredPageEntry.displayName()));
+            boolean checked = selectedPageIds.contains(hoveredPageEntry.pageId());
             pageTip.add(Component.literal(checked
                     ? "§a✔ " + Component.translatable("gui.gtcalcboard.bom.page_included").getString()
                     : "§7" + Component.translatable("gui.gtcalcboard.bom.page_click_to_include").getString()));
@@ -733,11 +648,9 @@ public class MultiblockBOMDialog implements IBoardModal {
         int allBtnX = sidebarX + 3;
         if (mouseX >= allBtnX && mouseX <= allBtnX + halfW && mouseY >= btnY && mouseY <= btnY + btnH) {
             playClickSound();
-            selectedPageKeys.clear();
+            selectedPageIds.clear();
             for (BOMPageEntry entry : collectPageEntries()) {
-                if (!entry.isHeader()) {
-                    selectedPageKeys.add(entry.key());
-                }
+                selectedPageIds.add(entry.pageId());
             }
             dirty = true;
             return true;
@@ -747,7 +660,7 @@ public class MultiblockBOMDialog implements IBoardModal {
         int noneBtnX = allBtnX + halfW + 2;
         if (mouseX >= noneBtnX && mouseX <= noneBtnX + halfW && mouseY >= btnY && mouseY <= btnY + btnH) {
             playClickSound();
-            selectedPageKeys.clear();
+            selectedPageIds.clear();
             dirty = true;
             return true;
         }
@@ -761,17 +674,11 @@ public class MultiblockBOMDialog implements IBoardModal {
             int clickedIdx = (int) ((mouseY - listY + pageScrollY) / rowH);
             if (clickedIdx >= 0 && clickedIdx < entries.size()) {
                 BOMPageEntry entry = entries.get(clickedIdx);
-                if (entry.isHeader()) {
-                    playClickSound();
-                    toggleSectionPages(entry.isTeam(), entries);
-                    dirty = true;
-                    return true;
-                }
                 playClickSound();
-                if (selectedPageKeys.contains(entry.key())) {
-                    selectedPageKeys.remove(entry.key());
+                if (selectedPageIds.contains(entry.pageId())) {
+                    selectedPageIds.remove(entry.pageId());
                 } else {
-                    selectedPageKeys.add(entry.key());
+                    selectedPageIds.add(entry.pageId());
                 }
                 dirty = true;
                 return true;
@@ -1060,20 +967,6 @@ public class MultiblockBOMDialog implements IBoardModal {
         Minecraft.getInstance().getSoundManager().play(
             net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)
         );
-    }
-
-    private void toggleSectionPages(boolean isTeam, List<BOMPageEntry> entries) {
-        List<BOMPageEntry> sectionEntries = entries.stream()
-                .filter(e -> !e.isHeader() && e.isTeam() == isTeam)
-                .toList();
-        boolean allSelected = sectionEntries.stream().allMatch(e -> selectedPageKeys.contains(e.key()));
-        for (BOMPageEntry e : sectionEntries) {
-            if (allSelected) {
-                selectedPageKeys.remove(e.key());
-            } else {
-                selectedPageKeys.add(e.key());
-            }
-        }
     }
 
     private void renderBOMItemRow(GuiGraphics graphics, Font font, MultiblockBOMSummary.BOMItemEntry entry, int x, int curY, int w, int rowH, int mouseX, int mouseY) {

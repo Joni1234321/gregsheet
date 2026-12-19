@@ -112,7 +112,6 @@ public class CanvasFrameInteractionHandler {
             int button,
             BoardScreen screen
     ) {
-        if (!screen.ensureEditPermission()) return true;
 
         if (action == CanvasGroupFrameRenderer.FrameAction.RESIZE && button == 0) {
             return startFrameResize(frame, canvasMouseX, canvasMouseY);
@@ -209,7 +208,6 @@ public class CanvasFrameInteractionHandler {
     public boolean syncSharedPoolDemand(CanvasGroupFrame frame, BoardScreen screen) {
         FlowGraph graph = screen.getGraph();
         if (graph == null || frame == null || !frame.isSharedMachineFrame()) return false;
-        if (!screen.ensureEditPermission()) return true;
 
         List<RecipeNode> enclosed = frame.getEnclosedNodes(graph);
         Map<String, Double> oldCounts = new HashMap<>();
@@ -842,7 +840,6 @@ public class CanvasFrameInteractionHandler {
 
         FlowGraph graph = screen.getGraph();
         if (graph == null) return false;
-        if (!screen.ensureEditPermission()) return true;
 
         int countMinusX = x + 38;
         int countBoxX = countMinusX + 16;

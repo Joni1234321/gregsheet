@@ -2,7 +2,6 @@ package com.gtceu.calcboard.client.gui.widget;
 
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.render.BoardTooltipRenderer;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -23,7 +22,6 @@ public class LeftActivityBarWidget {
     private int blueprintsBtnY;
     private int bomBtnY;
     private int balanceBtnY;
-    private int teamBtnY;
     private int settingsBtnY;
 
     public LeftActivityBarWidget(IBoardScreenContext screen) {
@@ -81,17 +79,6 @@ public class LeftActivityBarWidget {
         this.balanceBtnY = curY;
         boolean balanceActive = screen.getGlobalBalanceDialog() != null && screen.getGlobalBalanceDialog().isVisible();
         renderButton(graphics, font, 2, balanceBtnY, "📊", balanceActive, mouseX, mouseY, 0xFF38BDF8);
-        curY += BTN_SIZE + BTN_SPACING;
-
-        boolean showTeam = ClientWorkspaceState.getInstance().isCollaborationEnabled();
-        if (showTeam) {
-            this.teamBtnY = curY;
-            boolean teamActive = ClientWorkspaceState.getInstance().isTeamMode();
-            renderButton(graphics, font, 2, teamBtnY, "👥", teamActive, mouseX, mouseY, 0xFFA855F7);
-            curY += BTN_SIZE + BTN_SPACING;
-        } else {
-            this.teamBtnY = -100;
-        }
 
         this.settingsBtnY = bottomY - BTN_SIZE - 4;
         renderButton(graphics, font, 2, settingsBtnY, "⚙", false, mouseX, mouseY, 0xFFF59E0B);
@@ -145,11 +132,6 @@ public class LeftActivityBarWidget {
         if (isHovered(mouseX, mouseY, 2, balanceBtnY)) {
             playClickSound();
             toggleGlobalBalance();
-            return true;
-        }
-        if (ClientWorkspaceState.getInstance().isCollaborationEnabled() && isHovered(mouseX, mouseY, 2, teamBtnY)) {
-            playClickSound();
-            toggleTeamMode();
             return true;
         }
         if (isHovered(mouseX, mouseY, 2, settingsBtnY)) {
@@ -209,16 +191,6 @@ public class LeftActivityBarWidget {
         }
     }
 
-    private void toggleTeamMode() {
-        ClientWorkspaceState state = ClientWorkspaceState.getInstance();
-        if (!state.isCollaborationEnabled()) return;
-
-        ClientWorkspaceState.WorkspaceMode target = state.isTeamMode()
-                ? ClientWorkspaceState.WorkspaceMode.LOCAL
-                : ClientWorkspaceState.WorkspaceMode.TEAM;
-        screen.switchToWorkspaceMode(target);
-    }
-
     public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (mouseX < 0 || mouseX > BAR_WIDTH) return;
 
@@ -240,10 +212,6 @@ public class LeftActivityBarWidget {
         }
         if (isHovered(mouseX, mouseY, 2, balanceBtnY)) {
             BoardTooltipRenderer.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.activity_bar.balance"), mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
-            return;
-        }
-        if (ClientWorkspaceState.getInstance().isCollaborationEnabled() && isHovered(mouseX, mouseY, 2, teamBtnY)) {
-            BoardTooltipRenderer.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.activity_bar.team"), mouseX, mouseY, screen.getScreenWidth(), screen.getScreenHeight());
             return;
         }
         if (isHovered(mouseX, mouseY, 2, settingsBtnY)) {

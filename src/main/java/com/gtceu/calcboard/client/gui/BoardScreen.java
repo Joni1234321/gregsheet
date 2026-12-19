@@ -30,7 +30,6 @@ import com.gtceu.calcboard.client.gui.tutorial.TutorialManager;
 import com.gtceu.calcboard.client.gui.tutorial.WelcomeTutorialDialog;
 import com.gtceu.calcboard.client.gui.util.BoardViewportTransform;
 import com.gtceu.calcboard.client.gui.widget.*;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
 import com.gtceu.calcboard.client.web.IconPrewarmer;
 import com.gtceu.calcboard.integration.emi.BoardMenu;
 import com.gtceu.calcboard.integration.spi.RecipeViewerRegistry;
@@ -78,7 +77,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
 
     private final BoardSelectionModel selectionModel = new BoardSelectionModel();
     private final BoardViewportTransform viewportTransform = new BoardViewportTransform();
-    private final WorkspaceTabBarWidget workspaceTabBar = new WorkspaceTabBarWidget(this);
     private final PageTabBarWidget pageTabBar = new PageTabBarWidget(this);
     private final SummaryOverlay summaryOverlay = new SummaryOverlay(this);
     private final ToolbarWidget toolbarWidget = new ToolbarWidget(this);
@@ -98,7 +96,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     private final BoardNavigationHandler navigationHandler = new BoardNavigationHandler(this);
     private final BoardInputRouter inputRouter = new BoardInputRouter(this);
     private final BoardWidgetLayerRenderer widgetLayerRenderer = new BoardWidgetLayerRenderer(this);
-    private final BoardTeamSyncCoordinator teamSyncCoordinator = new BoardTeamSyncCoordinator(this);
 
     private BalanceSummary cachedSummary = null;
     private BalanceSummary cachedSelectionSummary = null;
@@ -128,16 +125,11 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
         this.previousScreen = previousScreen;
         this.imageWidth = 0;
         this.imageHeight = 0;
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            restoreTeamViewport(teamState, teamState.getActiveTeamPageId());
-        } else {
-            BoardPage activePage = BoardManager.getInstance().getActivePage();
-            if (activePage != null) {
-                this.panX = activePage.getPanX();
-                this.panY = activePage.getPanY();
-                this.zoom = activePage.getZoom();
-            }
+        BoardPage activePage = BoardManager.getInstance().getActivePage();
+        if (activePage != null) {
+            this.panX = activePage.getPanX();
+            this.panY = activePage.getPanY();
+            this.zoom = activePage.getZoom();
         }
         lastPanX = this.panX;
         lastPanY = this.panY;
@@ -177,8 +169,7 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {}
 
     public FlowGraph getGraph() {
-        ClientWorkspaceState state = ClientWorkspaceState.getInstance();
-        return state.isTeamMode() ? state.getActiveTeamGraph() : BoardManager.getInstance().getActiveGraph();
+        return BoardManager.getInstance().getActiveGraph();
     }
 
     @Override
@@ -206,7 +197,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
         rebuildWidgets();
         IconPrewarmer.getInstance().enqueue(getGraph());
 
-        teamSyncCoordinator.initNetworkPresence();
         RecipeSearchDialog.ensureGlobalRecipesCachedAsync(null);
 
         this.summaryOverlay.setCollapsed(BoardManager.getInstance().isSummaryOverlayCollapsed() || this.width < 640);
@@ -216,9 +206,9 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
         checkWelcomePrompt();
         clearForeignWidgets();
         InventoryProfilesNextCompat.ensureIntegrationHintInstalled();
-        GregTechCalcBoard.LOGGER.info("[GTCalcBoard] [UI] BoardScreen opened. (Active Page: '{}', Nodes: {}, Wires: {}, TeamMode: {})",
+        GregTechCalcBoard.LOGGER.info("[GTCalcBoard] [UI] BoardScreen opened. (Active Page: '{}', Nodes: {}, Wires: {})",
                 BoardManager.getInstance().getActivePage() != null ? BoardManager.getInstance().getActivePage().getName() : "Main",
-                getGraph().getNodes().size(), getGraph().getConnections().size(), ClientWorkspaceState.getInstance().isTeamMode());
+                getGraph().getNodes().size(), getGraph().getConnections().size());
     }
 
     @Override
@@ -226,7 +216,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
         if (this.dialogManager != null) {
             this.dialogManager.destroy();
         }
-        teamSyncCoordinator.onScreenRemoved();
         if (!this.returningToPreviousScreen) {
             super.removed();
         }
@@ -291,14 +280,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
         }
     }
 
-    public void markTeamDirty() {
-        teamSyncCoordinator.markTeamDirty();
-    }
-
-    public boolean ensureEditPermission() {
-        return teamSyncCoordinator.ensureEditPermission();
-    }
-
     @Override
     public void containerTick() {
         if (this.minecraft == null || this.minecraft.player == null) {
@@ -310,7 +291,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
             return;
         }
         super.containerTick();
-        teamSyncCoordinator.tick();
         dialogManager.tick();
         if (pageBrowserDrawer != null) {
             pageBrowserDrawer.tick();
@@ -390,14 +370,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     }
 
     private void coordinateActiveWorkspaceFlow() {
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            List<BoardPage> teamPages = teamState.getTeamPagesAsBoardPages();
-            if (!teamPages.isEmpty()) {
-                com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator.coordinate(teamPages);
-            }
-            return;
-        }
         BoardManager bm = BoardManager.getInstance();
         if (bm != null && bm.getPages() != null && !bm.getPages().isEmpty()) {
             com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator.coordinate(bm.getPages());
@@ -718,12 +690,10 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public BoardNavigationHandler getNavigationHandler() { return navigationHandler; }
     public BoardInputRouter getInputRouter() { return inputRouter; }
     public BoardWidgetLayerRenderer getWidgetLayerRenderer() { return widgetLayerRenderer; }
-    public BoardTeamSyncCoordinator getTeamSyncCoordinator() { return teamSyncCoordinator; }
     public CanvasInteractionHandler getCanvasHandler() { return canvasHandler; }
     public CanvasFrameInteractionHandler getFrameInteractionHandler() {
         return canvasHandler != null ? canvasHandler.getFrameHandler() : null;
     }
-    public WorkspaceTabBarWidget getWorkspaceTabBar() { return workspaceTabBar; }
     public PageTabBarWidget getPageTabBar() { return pageTabBar; }
     public ToolbarWidget getToolbarWidget() { return toolbarWidget; }
     public SummaryOverlay getSummaryOverlay() { return summaryOverlay; }
@@ -771,14 +741,11 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public TutorialExitConfirmDialog getTutorialExitDialog() { return dialogManager.getTutorialExitDialog(); }
     public GlobalBalanceDashboardDialog getGlobalBalanceDialog() { return dialogManager.getGlobalBalanceDialog(); }
     public MultiblockBOMDialog getMultiblockBOMDialog() { return dialogManager.getMultiblockBOMDialog(); }
-    public SaveToTeamDialog getSaveToTeamDialog() { return dialogManager.getSaveToTeamDialog(); }
-    public ExportToTeamDialog getExportToTeamDialog() { return dialogManager.getExportToTeamDialog(); }
     public ExportBlueprintDialog getExportBlueprintDialog() { return dialogManager.getExportBlueprintDialog(); }
     public ImportBlueprintDialog getImportBlueprintDialog() { return dialogManager.getImportBlueprintDialog(); }
     public ExportFolderDialog getExportFolderDialog() { return dialogManager.getExportFolderDialog(); }
     public ImportFolderDialog getImportFolderDialog() { return dialogManager.getImportFolderDialog(); }
     public DiskBlueprintsDialog getDiskBlueprintsDialog() { return dialogManager.getDiskBlueprintsDialog(); }
-    public RecentSavesDialog getRecentSavesDialog() { return dialogManager.getRecentSavesDialog(); }
     public FrameEditDialog getFrameEditDialog() { return dialogManager.getFrameEditDialog(); }
     public NoteEditDialog getNoteEditDialog() { return dialogManager.getNoteEditDialog(); }
     public BoardSettingsDialog getSettingsDialog() { return dialogManager.getSettingsDialog(); }
@@ -795,7 +762,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public void openImportFolderDialog(FolderBlueprintPackage pkg) { dialogManager.openImportFolderDialog(pkg); }
     public void openDeletePageDialog(int pageIndex, String pageName) { dialogManager.openDeletePageDialog(pageIndex, pageName); }
     public void openDeleteMultiplePagesDialog(List<String> pageIds) { dialogManager.openDeleteMultiplePagesDialog(pageIds); }
-    public void openDeleteTeamPageDialog(String pageId, String pageName) { dialogManager.openDeleteTeamPageDialog(pageId, pageName); }
     public void openJunctionSupplyDialog(RecipeNode node) { dialogManager.openJunctionSupplyDialog(node); }
     @Override
     public void openCrossPageSourceSearchDialog(RecipeNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) {
@@ -803,7 +769,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     }
     public void openTutorialExitDialog(int targetPageIndex) { dialogManager.openTutorialExitDialog(targetPageIndex); }
     public void openTutorialExitDialogForNewPage() { dialogManager.openTutorialExitDialogForNewPage(); }
-    public void openTutorialExitDialogForTeamPage(String teamPageId) { dialogManager.openTutorialExitDialogForTeamPage(teamPageId); }
     public void openQuickPageSwitcher() { dialogManager.openQuickPageSwitcher(); }
     public void openTemplateCloneDialog(BoardPage page) { dialogManager.openTemplateCloneDialog(page); }
     public void openMachineSelectorDialog(RecipeNode node) { dialogManager.openMachineSelectorDialog(node); }
@@ -827,14 +792,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public void openPageSettingsDialog(BoardPage page) { dialogManager.openPageSettingsDialog(page); }
     @Override
     public void openPageSettingsDialog() { dialogManager.openPageSettingsDialog(getActiveBoardPage()); }
-    @Override
-    public void refreshPageSettings(String pageId) {
-        if (dialogManager != null && dialogManager.getPageSettingsDialog() != null) {
-            dialogManager.getPageSettingsDialog().refreshPageSettings(pageId);
-        }
-        rebuildWidgets();
-        markSummaryDirty();
-    }
     public PageSettingsDialog getPageSettingsDialog() { return dialogManager.getPageSettingsDialog(); }
     @Override
     public void openTutorialLauncher() { dialogManager.openTutorialLauncher(); }
@@ -848,27 +805,7 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
             this.canvasHandler.getStateMachine().returnToIdle();
             this.canvasHandler.getWireHandler().cancelWireDrag();
         }
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            openTeamPage(teamState, pageId);
-            return;
-        }
         openLocalPage(pageId);
-    }
-
-    private void openTeamPage(ClientWorkspaceState teamState, String pageId) {
-        if (teamState.getRemotePage(pageId) == null) return;
-        if (pageId.equals(teamState.getActiveTeamPageId())) return;
-
-        teamState.setPageViewport(teamState.getActiveTeamPageId(), this.panX, this.panY, this.zoom);
-        teamState.autoCommitAndRelease(this, teamState.getActiveTeamPageId());
-        teamState.setActiveTeamPageId(pageId);
-        restoreTeamViewport(teamState, pageId);
-        com.gtceu.calcboard.network.NetworkHandler.sendToServer(
-            new com.gtceu.calcboard.network.packet.c2s.C2SPingPresencePacket(teamState.getCurrentTeamId(), pageId, true)
-        );
-        rebuildBoardWidgets();
-        markSummaryDirty();
     }
 
     private void openLocalPage(String pageId) {
@@ -893,22 +830,6 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
         markSummaryDirty();
     }
 
-    public void restoreTeamViewport(ClientWorkspaceState teamState, String pageId) {
-        ClientWorkspaceState.TeamPageViewport vp = teamState.getPageViewport(pageId);
-        if (vp != null) {
-            this.panX = vp.panX();
-            this.panY = vp.panY();
-            this.zoom = vp.zoom();
-        } else {
-            this.panX = 40.0;
-            this.panY = 40.0;
-            this.zoom = 1.0;
-        }
-        lastPanX = this.panX;
-        lastPanY = this.panY;
-        lastZoom = this.zoom;
-    }
-
     public void openPage(UUID pageId) {
         if (pageId != null) {
             openPage(pageId.toString());
@@ -929,114 +850,38 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
         }
     }
 
-    public void switchToWorkspaceMode(ClientWorkspaceState.WorkspaceMode targetMode) {
-        ClientWorkspaceState state = ClientWorkspaceState.getInstance();
-        if (state.getCurrentMode() == targetMode) return;
-
-        if (state.isTeamMode()) {
-            state.setPageViewport(state.getActiveTeamPageId(), this.panX, this.panY, this.zoom);
-            state.autoCommitAndRelease(this, state.getActiveTeamPageId());
-            state.setCurrentMode(ClientWorkspaceState.WorkspaceMode.LOCAL);
-            com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator.invalidate();
-            com.gtceu.calcboard.network.NetworkHandler.sendToServer(
-                new com.gtceu.calcboard.network.packet.c2s.C2SPingPresencePacket(state.getCurrentTeamId(), state.getActiveTeamPageId(), false)
-            );
-
-            BoardPage activeLocal = BoardManager.getInstance().getActivePage();
-            if (activeLocal != null) {
-                this.panX = activeLocal.getPanX();
-                this.panY = activeLocal.getPanY();
-                this.zoom = activeLocal.getZoom();
-            } else {
-                this.panX = 40.0;
-                this.panY = 40.0;
-                this.zoom = 1.0;
-            }
-        } else {
-            if (state.getCurrentTeamId() == null) {
-                com.gtceu.calcboard.network.NetworkHandler.sendToServer(
-                    new com.gtceu.calcboard.network.packet.c2s.C2SRequestWorkspacePacket(new java.util.UUID(0L, 0L), "page_main")
-                );
-                com.gtceu.calcboard.client.gui.widget.BoardToast.show("gui.gtcalcboard.toast.team_no_party");
-                return;
-            }
-            BoardPage activeLocal = BoardManager.getInstance().getActivePage();
-            if (activeLocal != null) {
-                activeLocal.setPanX(this.panX);
-                activeLocal.setPanY(this.panY);
-                activeLocal.setZoom(this.zoom);
-            }
-            state.setCurrentMode(ClientWorkspaceState.WorkspaceMode.TEAM);
-            com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator.invalidate();
-            java.util.UUID teamId = state.getCurrentTeamId();
-            String activePageId = state.getActiveTeamPageId() != null ? state.getActiveTeamPageId() : "page_main";
-            com.gtceu.calcboard.network.NetworkHandler.sendToServer(
-                new com.gtceu.calcboard.network.packet.c2s.C2SRequestWorkspacePacket(teamId, activePageId)
-            );
-            com.gtceu.calcboard.network.NetworkHandler.sendToServer(
-                new com.gtceu.calcboard.network.packet.c2s.C2SPingPresencePacket(teamId, activePageId, true)
-            );
-
-            restoreTeamViewport(state, activePageId);
-        }
-        rebuildBoardWidgets();
-        markSummaryDirty();
-    }
-
     public double getPanX() { return panX; }
     public void setPanX(double panX) {
         this.panX = panX;
         lastPanX = panX;
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            teamState.setPageViewport(teamState.getActiveTeamPageId(), panX, this.panY, this.zoom);
-        } else {
-            BoardPage active = BoardManager.getInstance().getActivePage();
-            if (active != null) active.setPanX(panX);
-        }
+        BoardPage active = BoardManager.getInstance().getActivePage();
+        if (active != null) active.setPanX(panX);
     }
     public double getPanY() { return panY; }
     public void setPanY(double panY) {
         this.panY = panY;
         lastPanY = panY;
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            teamState.setPageViewport(teamState.getActiveTeamPageId(), this.panX, panY, this.zoom);
-        } else {
-            BoardPage active = BoardManager.getInstance().getActivePage();
-            if (active != null) active.setPanY(panY);
-        }
+        BoardPage active = BoardManager.getInstance().getActivePage();
+        if (active != null) active.setPanY(panY);
     }
     public double getZoom() { return zoom; }
     public void setZoom(double zoom) {
         this.zoom = zoom;
         lastZoom = zoom;
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            teamState.setPageViewport(teamState.getActiveTeamPageId(), this.panX, this.panY, zoom);
-        } else {
-            BoardPage active = BoardManager.getInstance().getActivePage();
-            if (active != null) active.setZoom(zoom);
-        }
+        BoardPage active = BoardManager.getInstance().getActivePage();
+        if (active != null) active.setZoom(zoom);
     }
 
     @Override
     public void onClose() {
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            teamState.setPageViewport(teamState.getActiveTeamPageId(), this.panX, this.panY, this.zoom);
-        }
-        teamSyncCoordinator.onScreenClosed();
         lastPanX = this.panX;
         lastPanY = this.panY;
         lastZoom = this.zoom;
-        if (!teamState.isTeamMode()) {
-            BoardPage active = BoardManager.getInstance().getActivePage();
-            if (active != null) {
-                active.setPanX(this.panX);
-                active.setPanY(this.panY);
-                active.setZoom(this.zoom);
-            }
+        BoardPage active = BoardManager.getInstance().getActivePage();
+        if (active != null) {
+            active.setPanX(this.panX);
+            active.setPanY(this.panY);
+            active.setZoom(this.zoom);
         }
         BoardManager.getInstance().setSummaryOverlayCollapsed(this.summaryOverlay.isCollapsed());
         BoardManager.getInstance().setHotkeyHudExpanded(this.hotkeyHudWidget.isExpanded());

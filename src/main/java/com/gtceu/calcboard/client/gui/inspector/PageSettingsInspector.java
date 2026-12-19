@@ -7,7 +7,6 @@ import com.gtceu.calcboard.client.gui.action.BoardActionHandler;
 import com.gtceu.calcboard.client.gui.api.IBoardScreenContext;
 import com.gtceu.calcboard.client.gui.widget.NodeInspectorPanel;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -43,7 +42,7 @@ public class PageSettingsInspector implements INodeSubInspector {
     }
 
     private BoardPage getActivePage() {
-        return screen != null ? screen.getActiveBoardPage() : (ClientWorkspaceState.getInstance().isTeamMode() ? ClientWorkspaceState.getInstance().getTeamPageAsBoardPage(ClientWorkspaceState.getInstance().getActiveTeamPageId()) : BoardManager.getInstance().getActivePage());
+        return screen != null ? screen.getActiveBoardPage() : BoardManager.getInstance().getActivePage();
     }
 
     @Override
@@ -198,13 +197,10 @@ public class PageSettingsInspector implements INodeSubInspector {
                 } else {
                     page.setDefaultVoltageTier(GTVoltageTier.getByIndex(i - 1));
                 }
-                if (!ClientWorkspaceState.getInstance().isTeamMode()) {
-                    BoardManager.getInstance().saveForCurrentContext();
-                }
+                BoardManager.getInstance().saveForCurrentContext();
                 if (screen != null) {
                     screen.rebuildBoardWidgets();
                 }
-                ClientWorkspaceState.getInstance().syncPageSettingsIfTeamMode(page);
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 return true;
             }
@@ -213,10 +209,7 @@ public class PageSettingsInspector implements INodeSubInspector {
 
         if (mouseX >= x && mouseX <= x + contentW && mouseY >= curY && mouseY <= curY + 16) {
             page.setAutoEquipEnergyHatches(!page.isAutoEquipEnergyHatches());
-            if (!ClientWorkspaceState.getInstance().isTeamMode()) {
-                BoardManager.getInstance().saveForCurrentContext();
-            }
-            ClientWorkspaceState.getInstance().syncPageSettingsIfTeamMode(page);
+            BoardManager.getInstance().saveForCurrentContext();
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
             return true;
         }

@@ -11,7 +11,6 @@ import com.gtceu.calcboard.client.gui.dialog.modal.ModalRenderContext;
 import com.gtceu.calcboard.client.gui.render.IngredientRenderer;
 import com.gtceu.calcboard.client.gui.util.BoardScissorHelper;
 import com.gtceu.calcboard.client.gui.util.FormatUtil;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -104,10 +103,8 @@ public class CrossPageSourceSearchDialog implements IBoardModal {
 
     private void collectCandidates() {
         allCandidates.clear();
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        boolean isTeam = teamState.isTeamMode();
-        List<BoardPage> pages = isTeam ? teamState.getTeamPagesAsBoardPages() : (BoardManager.getInstance() != null ? BoardManager.getInstance().getPages() : List.of());
-        String activeId = isTeam ? teamState.getActiveTeamPageId() : (BoardManager.getInstance() != null && BoardManager.getInstance().getActivePage() != null ? BoardManager.getInstance().getActivePage().getId() : "");
+        List<BoardPage> pages = BoardManager.getInstance() != null ? BoardManager.getInstance().getPages() : List.of();
+        String activeId = BoardManager.getInstance() != null && BoardManager.getInstance().getActivePage() != null ? BoardManager.getInstance().getActivePage().getId() : "";
         IngredientStack targetResource = consumerNode != null ? consumerNode.getRerouteIngredient() : null;
 
         for (BoardPage page : pages) {

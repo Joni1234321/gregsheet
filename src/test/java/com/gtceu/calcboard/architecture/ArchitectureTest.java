@@ -52,25 +52,7 @@ public class ArchitectureTest {
         .because("RecipeNode and FlowGraph are pure domain entities and must delegate mod-specific physics via SPI.");
 
     /**
-     * Rule 3: Dedicated Server Layer must NOT depend on Client classes (Server Crash Prevention).
-     */
-    @ArchTest
-    public static final ArchRule server_layer_should_not_depend_on_client =
-        noClasses().that().resideInAPackage("com.gtceu.calcboard.server..")
-            .should().dependOnClassesThat().resideInAPackage("com.gtceu.calcboard.client..")
-            .because("Server-side saved data and lock managers must never load client classes to prevent dedicated server crashes.");
-
-    /**
-     * Rule 4: Client-to-Server (C2S) network packet handlers must NOT depend on Client classes.
-     */
-    @ArchTest
-    public static final ArchRule c2s_packets_should_not_depend_on_client =
-        noClasses().that().resideInAPackage("com.gtceu.calcboard.network.packet.c2s..")
-            .should().dependOnClassesThat().resideInAPackage("com.gtceu.calcboard.client..")
-            .because("C2S packets are executed on the logical/dedicated server and must not reference client classes.");
-
-    /**
-     * Rule 5: Mod compatibility physics engines must NOT depend on Client GUI classes.
+     * Rule 3: Mod compatibility physics engines must NOT depend on Client GUI classes.
      */
     @ArchTest
     public static final ArchRule compat_physics_should_not_depend_on_client_gui =
@@ -81,13 +63,4 @@ public class ArchitectureTest {
         )
         .should().dependOnClassesThat().resideInAPackage("com.gtceu.calcboard.client.gui..")
         .because("Physics simulation and multiblock calculation submodules must run headlessly on both dedicated server and client.");
-
-    /**
-     * Rule 6: Client UI & State Layer must NOT depend on Server Layer (RFC-051 Clean Layer Separation).
-     */
-    @ArchTest
-    public static final ArchRule client_layer_should_not_depend_on_server =
-        noClasses().that().resideInAPackage("com.gtceu.calcboard.client..")
-            .should().dependOnClassesThat().resideInAPackage("com.gtceu.calcboard.server..")
-            .because("Client UI and state layer must only depend on common API/DTOs and must not directly reference server storage or managers.");
 }

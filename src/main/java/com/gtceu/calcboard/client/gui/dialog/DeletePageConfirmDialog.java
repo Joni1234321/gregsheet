@@ -14,7 +14,6 @@ import com.gtceu.calcboard.client.gui.dialog.modal.IBoardModal;
 import com.gtceu.calcboard.client.gui.dialog.modal.ModalRenderContext;
 
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Confirmation dialog shown before deleting a board page tab.
@@ -24,10 +23,8 @@ public class DeletePageConfirmDialog implements IBoardModal {
     private final BoardScreen parent;
     private boolean visible = false;
     private int targetPageIndex = -1;
-    private String targetPageId = null;
     private String targetPageName = "";
     private List<String> targetMultiplePageIds = null;
-    private boolean isTeamPage = false;
 
     public DeletePageConfirmDialog(BoardScreen parent) {
         this.parent = parent;
@@ -35,38 +32,23 @@ public class DeletePageConfirmDialog implements IBoardModal {
 
     public void open(int pageIndex, String pageName) {
         this.targetPageIndex = pageIndex;
-        this.targetPageId = null;
         this.targetPageName = pageName != null ? pageName : "Page " + (pageIndex + 1);
         this.targetMultiplePageIds = null;
-        this.isTeamPage = false;
         this.visible = true;
     }
 
     public void openMultiple(List<String> pageIds) {
         this.targetPageIndex = -1;
-        this.targetPageId = null;
         this.targetPageName = "";
         this.targetMultiplePageIds = pageIds != null ? new java.util.ArrayList<>(pageIds) : null;
-        this.isTeamPage = false;
-        this.visible = true;
-    }
-
-    public void openTeamPage(String pageId, String pageName) {
-        this.targetPageIndex = -1;
-        this.targetPageId = pageId;
-        this.targetPageName = pageName != null ? pageName : "Team Page";
-        this.targetMultiplePageIds = null;
-        this.isTeamPage = true;
         this.visible = true;
     }
 
     public void close() {
         this.visible = false;
         this.targetPageIndex = -1;
-        this.targetPageId = null;
         this.targetPageName = "";
         this.targetMultiplePageIds = null;
-        this.isTeamPage = false;
     }
 
     public boolean isVisible() {
@@ -183,13 +165,7 @@ public class DeletePageConfirmDialog implements IBoardModal {
     }
 
     private void executeDelete() {
-        if (isTeamPage && targetPageId != null) {
-            UUID teamId = com.gtceu.calcboard.client.team.ClientWorkspaceState.getInstance().getCurrentTeamId();
-            com.gtceu.calcboard.network.NetworkHandler.sendToServer(new com.gtceu.calcboard.network.packet.c2s.C2SDeleteTeamPagePacket(teamId, targetPageId));
-            if (parent.getPageBrowserDrawer() != null) {
-                parent.getPageBrowserDrawer().onPageDeleted(targetPageId);
-            }
-        } else if (targetMultiplePageIds != null && !targetMultiplePageIds.isEmpty()) {
+        if (targetMultiplePageIds != null && !targetMultiplePageIds.isEmpty()) {
             for (String pid : targetMultiplePageIds) {
                 BoardManager.getInstance().removePage(pid);
             }

@@ -35,7 +35,6 @@ public class GuideDialog implements IBoardModal {
         WIRING("gui.gtcalcboard.guide.cat_wiring", "gui.gtcalcboard.guide.wiring_title", "gui.gtcalcboard.guide.wiring_desc"),
         MASTER("gui.gtcalcboard.guide.cat_master", "gui.gtcalcboard.guide.master_title", "gui.gtcalcboard.guide.master_desc"),
         MODULE("gui.gtcalcboard.guide.cat_module", "gui.gtcalcboard.guide.module_title", "gui.gtcalcboard.guide.module_desc"),
-        TEAM("gui.gtcalcboard.guide.cat_team", "gui.gtcalcboard.guide.team_title", "gui.gtcalcboard.guide.team_desc"),
         PAGES("gui.gtcalcboard.guide.cat_pages", "gui.gtcalcboard.guide.pages_title", "gui.gtcalcboard.guide.pages_desc"),
         SHORTCUTS("gui.gtcalcboard.guide.cat_shortcuts", "gui.gtcalcboard.guide.shortcuts_title", "gui.gtcalcboard.guide.shortcuts_desc");
 

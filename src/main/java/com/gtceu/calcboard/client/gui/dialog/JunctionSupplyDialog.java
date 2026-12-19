@@ -23,12 +23,12 @@ import org.lwjgl.glfw.GLFW;
 
 import com.gtceu.calcboard.client.gui.dialog.modal.IBoardModal;
 import com.gtceu.calcboard.client.gui.dialog.modal.ModalRenderContext;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
 
 import com.gtceu.calcboard.api.model.CrossPageExportTarget;
 import com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator;
 import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.BoardPage;
+import com.gtceu.calcboard.api.storage.WorkspacePageRegistry;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -506,25 +506,6 @@ public class JunctionSupplyDialog implements IBoardModal {
     }
 
     private List<BoardPage> getCandidatePages() {
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            return collectTeamCandidatePages(teamState);
-        }
-        return collectPersonalCandidatePages();
-    }
-
-    private List<BoardPage> collectTeamCandidatePages(ClientWorkspaceState teamState) {
-        String activeId = teamState.getActiveTeamPageId();
-        List<BoardPage> list = new ArrayList<>();
-        for (BoardPage page : teamState.getTeamPagesAsBoardPages()) {
-            if (!page.getId().equals(activeId)) {
-                list.add(page);
-            }
-        }
-        return list;
-    }
-
-    private List<BoardPage> collectPersonalCandidatePages() {
         BoardManager bm = BoardManager.getInstance();
         if (bm == null || bm.getPages() == null) return Collections.emptyList();
         BoardPage active = bm.getActivePage();
@@ -857,7 +838,7 @@ public class JunctionSupplyDialog implements IBoardModal {
     }
 
     private void renderExportTargetRow(GuiGraphics graphics, Font font, int x, int rowY, CrossPageExportTarget target, int mouseX, int mouseY) {
-        BoardPage targetPage = ClientWorkspaceState.resolveActiveWorkspacePage(target.targetPageId());
+        BoardPage targetPage = WorkspacePageRegistry.resolvePage(target.targetPageId());
         String pageName = targetPage != null && targetPage.getName() != null && !targetPage.getName().isEmpty() ? targetPage.getName() : target.targetPageId();
         String label = "\uD83D\uDD17 " + pageName;
         boolean labelHover = mouseX >= x + 14 && mouseX <= x + 99 && mouseY >= rowY && mouseY <= rowY + 14;
@@ -1404,17 +1385,9 @@ public class JunctionSupplyDialog implements IBoardModal {
             );
         }
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        if (teamState.isTeamMode()) {
-            List<BoardPage> teamPages = teamState.getTeamPagesAsBoardPages();
-            if (!teamPages.isEmpty()) {
-                WorkspaceFlowCoordinator.coordinate(teamPages);
-            }
-        } else {
-            BoardManager bm = BoardManager.getInstance();
-            if (bm != null && bm.getPages() != null && !bm.getPages().isEmpty()) {
-                WorkspaceFlowCoordinator.coordinate(bm.getPages());
-            }
+        BoardManager bm = BoardManager.getInstance();
+        if (bm != null && bm.getPages() != null && !bm.getPages().isEmpty()) {
+            WorkspaceFlowCoordinator.coordinate(bm.getPages());
         }
 
         if (parent != null) {

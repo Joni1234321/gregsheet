@@ -13,8 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import com.gtceu.calcboard.api.solver.WorkspaceFlowCoordinator;
 import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.api.storage.BoardPage;
-import com.gtceu.calcboard.api.team.TeamWorkspacePage;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
+import com.gtceu.calcboard.api.storage.WorkspacePageRegistry;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -275,8 +274,8 @@ public class JunctionSupplyDialogTest {
     }
 
     @Test
-    @DisplayName("Candidate pages and junctions are strictly isolated between personal and team workspaces")
-    void testWorkspaceCandidatePagesIsolation() throws Exception {
+    @DisplayName("Candidate pages leave out the page that is open")
+    void testCandidatePagesExcludeActivePage() throws Exception {
         BoardManager bm = BoardManager.getInstance();
         List<BoardPage> personalPages = bm.getPages();
         personalPages.clear();
@@ -294,24 +293,6 @@ public class JunctionSupplyDialogTest {
         localJuncB.setReroute(true);
         localB.getGraph().addNode(localJuncB);
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        teamState.clear();
-        teamState.setCurrentTeamId(java.util.UUID.randomUUID());
-        teamState.setCurrentTeamName("Test Team");
-
-        TeamWorkspacePage teamP1 = new TeamWorkspacePage("team_page_1", "Team Page 1");
-        TeamWorkspacePage teamP2 = new TeamWorkspacePage("team_page_2", "Team Page 2");
-        teamState.updateRemotePages(List.of(teamP1, teamP2));
-        teamState.setActiveTeamPageId("team_page_1");
-
-        RecipeNode teamJunc1 = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Team Junction 1", 0, 0, GTVoltageTier.LV);
-        teamJunc1.setReroute(true);
-        teamState.getTeamGraph("team_page_1").addNode(teamJunc1);
-
-        RecipeNode teamJunc2 = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Team Junction 2", 0, 0, GTVoltageTier.LV);
-        teamJunc2.setReroute(true);
-        teamState.getTeamGraph("team_page_2").addNode(teamJunc2);
-
         BoardScreen screen = new BoardScreen();
         screen.width = 800;
         screen.height = 600;
@@ -320,37 +301,19 @@ public class JunctionSupplyDialogTest {
         Method getCandidatePagesMethod = JunctionSupplyDialog.class.getDeclaredMethod("getCandidatePages");
         getCandidatePagesMethod.setAccessible(true);
 
-        try {
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.LOCAL);
-            dialog.open(localJuncA);
-            @SuppressWarnings("unchecked")
-            List<BoardPage> localCandidates = (List<BoardPage>) getCandidatePagesMethod.invoke(dialog);
-            Assertions.assertEquals(1, localCandidates.size());
-            Assertions.assertEquals("local_page_b", localCandidates.get(0).getId());
+        dialog.open(localJuncA);
+        @SuppressWarnings("unchecked")
+        List<BoardPage> localCandidates = (List<BoardPage>) getCandidatePagesMethod.invoke(dialog);
+        Assertions.assertEquals(1, localCandidates.size());
+        Assertions.assertEquals("local_page_b", localCandidates.get(0).getId());
 
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.TEAM);
-            dialog.open(teamJunc1);
-            @SuppressWarnings("unchecked")
-            List<BoardPage> teamCandidates = (List<BoardPage>) getCandidatePagesMethod.invoke(dialog);
-            Assertions.assertEquals(1, teamCandidates.size());
-            Assertions.assertEquals("team_page_2", teamCandidates.get(0).getId());
-
-            BoardPage resolvedTeamP2 = ClientWorkspaceState.resolveActiveWorkspacePage("team_page_2");
-            Assertions.assertNotNull(resolvedTeamP2);
-            Assertions.assertEquals("Team Page 2", resolvedTeamP2.getName());
-
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.LOCAL);
-            BoardPage resolvedLocalB = ClientWorkspaceState.resolveActiveWorkspacePage("local_page_b");
-            Assertions.assertNotNull(resolvedLocalB);
-            Assertions.assertEquals("Local Page B", resolvedLocalB.getName());
-        } finally {
-            teamState.clear();
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.LOCAL);
-        }
+        BoardPage resolvedLocalB = WorkspacePageRegistry.resolvePage("local_page_b");
+        Assertions.assertNotNull(resolvedLocalB);
+        Assertions.assertEquals("Local Page B", resolvedLocalB.getName());
     }
 
     @Test
-    @DisplayName("CrossPageSourceSearchDialog respects active workspace mode and isolates candidate junctions")
+    @DisplayName("CrossPageSourceSearchDialog lists junctions from other pages only")
     void testCrossPageSourceSearchDialogIsolation() throws Exception {
         BoardManager bm = BoardManager.getInstance();
         List<BoardPage> personalPages = bm.getPages();
@@ -369,24 +332,6 @@ public class JunctionSupplyDialogTest {
         localSrc.setReroute(true);
         localB.getGraph().addNode(localSrc);
 
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        teamState.clear();
-        teamState.setCurrentTeamId(java.util.UUID.randomUUID());
-        teamState.setCurrentTeamName("Test Team");
-
-        TeamWorkspacePage teamP1 = new TeamWorkspacePage("team_search_1", "Team 1");
-        TeamWorkspacePage teamP2 = new TeamWorkspacePage("team_search_2", "Team 2");
-        teamState.updateRemotePages(List.of(teamP1, teamP2));
-        teamState.setActiveTeamPageId("team_search_1");
-
-        RecipeNode teamConsumer = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Team Consumer", 0, 0, GTVoltageTier.LV);
-        teamConsumer.setReroute(true);
-        teamState.getTeamGraph("team_search_1").addNode(teamConsumer);
-
-        RecipeNode teamSrc = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Team Source", 0, 0, GTVoltageTier.LV);
-        teamSrc.setReroute(true);
-        teamState.getTeamGraph("team_search_2").addNode(teamSrc);
-
         BoardScreen screen = new BoardScreen();
         screen.width = 800;
         screen.height = 600;
@@ -395,47 +340,25 @@ public class JunctionSupplyDialogTest {
         Field allCandidatesField = CrossPageSourceSearchDialog.class.getDeclaredField("allCandidates");
         allCandidatesField.setAccessible(true);
 
-        try {
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.LOCAL);
-            searchDialog.open(localConsumer, null, null, (p, n) -> {});
-            @SuppressWarnings("unchecked")
-            List<CrossPageSourceSearchDialog.SourceCandidate> localList =
-                    (List<CrossPageSourceSearchDialog.SourceCandidate>) allCandidatesField.get(searchDialog);
-            Assertions.assertEquals(1, localList.size());
-            Assertions.assertEquals("local_search_b", localList.get(0).page().getId());
-            searchDialog.close();
-
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.TEAM);
-            searchDialog.open(teamConsumer, null, null, (p, n) -> {});
-            @SuppressWarnings("unchecked")
-            List<CrossPageSourceSearchDialog.SourceCandidate> teamList =
-                    (List<CrossPageSourceSearchDialog.SourceCandidate>) allCandidatesField.get(searchDialog);
-            Assertions.assertEquals(1, teamList.size());
-            Assertions.assertEquals("team_search_2", teamList.get(0).page().getId());
-            searchDialog.close();
-        } finally {
-            teamState.clear();
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.LOCAL);
-        }
+        searchDialog.open(localConsumer, null, null, (p, n) -> {});
+        @SuppressWarnings("unchecked")
+        List<CrossPageSourceSearchDialog.SourceCandidate> localList =
+                (List<CrossPageSourceSearchDialog.SourceCandidate>) allCandidatesField.get(searchDialog);
+        Assertions.assertEquals(1, localList.size());
+        Assertions.assertEquals("local_search_b", localList.get(0).page().getId());
+        searchDialog.close();
     }
 
     @Test
-    @DisplayName("Cross-page junction flow coordination works seamlessly in team workspace")
-    void testCrossPageFlowCoordinationInTeamWorkspace() {
-        ClientWorkspaceState teamState = ClientWorkspaceState.getInstance();
-        teamState.clear();
-        teamState.setCurrentTeamId(java.util.UUID.randomUUID());
-        teamState.setCurrentTeamName("Engineering Team");
+    @DisplayName("A junction can be supplied from a junction on another page")
+    void testCrossPageFlowCoordination() {
+        FlowGraph prodGraph = new FlowGraph();
+        FlowGraph consGraph = new FlowGraph();
+        List<BoardPage> pages = List.of(
+                new BoardPage("page_prod", "Producer Page", prodGraph),
+                new BoardPage("page_cons", "Consumer Page", consGraph));
 
-        TeamWorkspacePage producerPage = new TeamWorkspacePage("team_prod", "Producer Page");
-        TeamWorkspacePage consumerPage = new TeamWorkspacePage("team_cons", "Consumer Page");
-        teamState.updateRemotePages(List.of(producerPage, consumerPage));
-        teamState.setActiveTeamPageId("team_prod");
-
-        FlowGraph prodGraph = teamState.getTeamGraph("team_prod");
-        FlowGraph consGraph = teamState.getTeamGraph("team_cons");
-
-        RecipeNode prodJunction = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Team Sulfuric Acid Producer", 0, 0, GTVoltageTier.LV);
+        RecipeNode prodJunction = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Sulfuric Acid Producer", 0, 0, GTVoltageTier.LV);
         prodJunction.setReroute(true);
         IngredientStack acid = IngredientStack.fluid(ResourceLocation.tryParse("gtceu:sulfuric_acid"), "Sulfuric Acid", 1000);
         prodJunction.bindRerouteIngredient(acid);
@@ -443,11 +366,11 @@ public class JunctionSupplyDialogTest {
         prodJunction.setExternalSupplyRate(500.0);
         prodGraph.addNode(prodJunction);
 
-        RecipeNode consJunction = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Team Sulfuric Acid Consumer", 0, 0, GTVoltageTier.LV);
+        RecipeNode consJunction = RecipeNode.create(ResourceLocation.tryParse("gtceu:junction"), "Sulfuric Acid Consumer", 0, 0, GTVoltageTier.LV);
         consJunction.setReroute(true);
         consJunction.bindRerouteIngredient(acid);
         consJunction.setSupplyMode(SupplyMode.LINKED_JUNCTION);
-        consJunction.asJunction().setLinkedSource("team_prod", prodJunction.getId());
+        consJunction.asJunction().setLinkedSource("page_prod", prodJunction.getId());
         consGraph.addNode(consJunction);
 
         RecipeNode consumerMachine = RecipeNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Reactor", 20, 0, GTVoltageTier.LV);
@@ -455,24 +378,19 @@ public class JunctionSupplyDialogTest {
         consGraph.addNode(consumerMachine);
         consGraph.addConnection(new FlowGraph.ConnectionEdge(consJunction.getId(), 0, consumerMachine.getId(), 0, 200.0));
 
-        teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.TEAM);
-
         try {
-            List<BoardPage> teamBoardPages = teamState.getTeamPagesAsBoardPages();
-            WorkspaceFlowCoordinator.WorkspaceFlowResult result = WorkspaceFlowCoordinator.coordinate(teamBoardPages);
+            WorkspaceFlowCoordinator.WorkspaceFlowResult result = WorkspaceFlowCoordinator.coordinate(pages);
 
             Assertions.assertFalse(result.hasCycles());
             Assertions.assertEquals(200.0, consJunction.getAllocatedInputRate(), 0.001);
             Assertions.assertEquals(200.0, prodJunction.getAllocatedExportRate(), 0.001);
 
             WorkspaceFlowCoordinator.SourceJunctionMetrics metrics =
-                    WorkspaceFlowCoordinator.calculateSourceJunctionMetrics(teamBoardPages.get(0), prodJunction);
+                    WorkspaceFlowCoordinator.calculateSourceJunctionMetrics(pages.get(0), prodJunction);
             Assertions.assertEquals(500.0, metrics.totalProduction(), 0.001);
             Assertions.assertEquals(200.0, metrics.remoteExport(), 0.001);
             Assertions.assertEquals(300.0, metrics.availableSurplus(), 0.001);
         } finally {
-            teamState.clear();
-            teamState.setCurrentMode(ClientWorkspaceState.WorkspaceMode.LOCAL);
             WorkspaceFlowCoordinator.invalidate();
         }
     }

@@ -2,7 +2,6 @@ package com.gtceu.calcboard.client.gui;
 
 import com.gtceu.calcboard.api.storage.BoardManager;
 import com.gtceu.calcboard.client.gui.tutorial.TutorialOverlay;
-import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 
 /**
  * Handles cascading mouse event dispatching for BoardScreen widgets, dialogs, and canvas interactions.
@@ -22,7 +21,6 @@ public class BoardInputRouter {
         if (com.gtceu.calcboard.client.gui.tutorial.ContextualNudgeToast.mouseClicked(screen, screen.width, screen.height, vx, vy, button)) return true;
         if (screen.getPageBrowserDrawer() != null && screen.getPageBrowserDrawer().isOpen() && screen.getPageBrowserDrawer().mouseClicked(vx, vy, button)) return true;
         if (screen.getLeftActivityBar().mouseClicked(vx, vy, button)) return true;
-        if (screen.getWorkspaceTabBar().mouseClicked(vx, vy, button)) return true;
         if (screen.getPageTabBar().mouseClicked(vx, vy, button)) return true;
         if (screen.getFavoritesDockWidget().mouseClicked(vx, vy, button)) return true;
         if (BoardManager.getInstance().isShowHotkeyHud() && screen.getHotkeyHudWidget().mouseClicked(vx, vy, button)) return true;

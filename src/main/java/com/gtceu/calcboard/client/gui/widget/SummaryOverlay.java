@@ -577,7 +577,7 @@ public class SummaryOverlay {
         if (ctx == null && Minecraft.getInstance().screen instanceof IBoardScreenContext bs) {
             ctx = bs;
         }
-        if (ctx == null || !ctx.ensureEditPermission()) {
+        if (ctx == null) {
             return;
         }
         FlowGraph graph = ctx.getGraph();

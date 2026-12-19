@@ -12,7 +12,6 @@ import com.gtceu.calcboard.api.event.CatalogLifecycleEvent;
 import com.gtceu.calcboard.client.gui.BoardScreen;
 import com.gtceu.calcboard.client.gui.dialog.RecipeSearchDialog;
 import com.gtceu.calcboard.client.key.KeyBindings;
-import com.gtceu.calcboard.client.team.ClientWorkspaceState;
 import com.gtceu.calcboard.client.web.IconPrewarmer;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
@@ -122,7 +121,6 @@ public class ClientForgeEvents {
         GregTechCalcBoard.LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged out. Saving local context and retaining catalogs.");
         try { BoardManager.getInstance().saveForCurrentContext(); } catch (Throwable t) { GregTechCalcBoard.LOGGER.warn("[GTCalcBoard] Error saving board on logout: {}", t.getMessage()); }
         try { BoardManager.getInstance().resetToDefault(); } catch (Throwable ignored) {}
-        try { ClientWorkspaceState.getInstance().clear(); } catch (Throwable ignored) {}
         if (com.gtceu.calcboard.api.util.ModCompatHelper.isEmiLoaded()) {
             try { com.gtceu.calcboard.integration.emi.EmiLifecycleHook.reset(); } catch (Throwable ignored) {}
         }

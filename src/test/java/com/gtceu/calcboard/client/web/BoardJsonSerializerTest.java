@@ -292,15 +292,4 @@ class BoardJsonSerializerTest {
             assertTrue(nObj.get("height").getAsDouble() <= 60.0);
         }
     }
-
-    @Test
-    void testTeamWorkspaceMetadataSerialization() {
-        FlowGraph graph = new FlowGraph();
-        String json = BoardJsonSerializer.serialize(graph, "team_page_1", "Team Circuit Board", 0, 0, 1);
-        JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-
-        assertTrue(root.has("workspace"));
-        assertTrue(root.has("hasTeam"));
-        assertNotNull(root.get("workspace").getAsString());
-    }
 }

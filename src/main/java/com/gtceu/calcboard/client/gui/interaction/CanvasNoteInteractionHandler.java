@@ -12,7 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -77,7 +76,6 @@ public class CanvasNoteInteractionHandler {
             int button,
             BoardScreen screen
     ) {
-        if (!screen.ensureEditPermission()) return true;
 
         if (action == CanvasStickyNoteRenderer.NoteAction.RESIZE && button == 0) {
             resizingNote = note;

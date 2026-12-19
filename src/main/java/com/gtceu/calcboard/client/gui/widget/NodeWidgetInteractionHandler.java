@@ -403,7 +403,6 @@ public final class NodeWidgetInteractionHandler {
     public static boolean handleInputPortScroll(NodeWidget widget, int inIdx, double delta) {
         RecipeNode node = widget.getNode();
         IBoardScreenContext parent = widget.getParent();
-        if (parent != null && !parent.ensureEditPermission()) return true;
 
         IngredientStack in = node.getInputs().get(inIdx);
         if (in.isFluid() && SysteamsRecipeHandler.isDynamoToBoilerConvertible(node)) {

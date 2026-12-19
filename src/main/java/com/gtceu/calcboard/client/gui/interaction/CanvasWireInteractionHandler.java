@@ -10,7 +10,6 @@ import com.gtceu.calcboard.client.gui.widget.BoardToast;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -97,7 +96,6 @@ public class CanvasWireInteractionHandler {
     }
 
     private boolean handleOutputPortClick(NodeWidget widget, int outPortIdx, int button, BoardScreen screen) {
-        if (!screen.ensureEditPermission()) return true;
 
         if (button == 1) {
             if (NodeWidget.isVoidToggleModifier()) {
@@ -135,7 +133,6 @@ public class CanvasWireInteractionHandler {
     }
 
     private boolean handleInputPortClick(NodeWidget widget, int inPortIdx, int button, BoardScreen screen) {
-        if (!screen.ensureEditPermission()) return true;
 
         if (button == 1) {
             if (ClientSafetyHelper.isShiftDown()) {
@@ -204,12 +201,10 @@ public class CanvasWireInteractionHandler {
 
         long now = System.currentTimeMillis();
         if (now - lastWireClickTime < 350 && clickedEdge.equals(lastClickedEdge)) {
-            if (screen.ensureEditPermission()) {
-                insertJunctionNode(clickedEdge, fromNode, toNode, canvasMouseX, canvasMouseY, screen);
-                lastWireClickTime = 0;
-                lastClickedEdge = null;
-                return true;
-            }
+            insertJunctionNode(clickedEdge, fromNode, toNode, canvasMouseX, canvasMouseY, screen);
+            lastWireClickTime = 0;
+            lastClickedEdge = null;
+            return true;
         }
         lastWireClickTime = now;
         lastClickedEdge = clickedEdge;
@@ -243,7 +238,6 @@ public class CanvasWireInteractionHandler {
     }
 
     private boolean handleWireCut(FlowGraph.ConnectionEdge cutEdge, BoardScreen screen) {
-        if (!screen.ensureEditPermission()) return true;
 
         FlowGraph graph = screen.getGraph();
         if (graph == null) return false;
@@ -274,7 +268,6 @@ public class CanvasWireInteractionHandler {
         FlowGraph.ConnectionEdge hoveredEdge = screen.findHoveredWire(canvasMouseX, canvasMouseY, 8.0);
         if (hoveredEdge == null) return false;
 
-        if (!screen.ensureEditPermission()) return true;
         FlowGraph graph = screen.getGraph();
         if (graph == null) return true;
 

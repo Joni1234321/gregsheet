@@ -33,7 +33,7 @@ An in-game node graph calculator and flowchart editor for GregTech CEu Modern, E
 ### 2. Deep GregTech & Multi-Mod Calculation Engine
 - **GregTech CEu Modern**: Full ULV~MAX voltage tiers, Standard/Perfect/Lossless overclocking, subtick CPS batching, and dual energy hatch support.
 - **Hardware Addons & Multiblocks**: Deductive calculation for heating coils (temperature & duration bonuses), parallel hatches, configurable maintenance hatches, and turbine rotors.
-- **Multi-Mod Energy Systems**: Kinetic calculations for **Create** & **Create: New Age** (SU, RPM, generator coils), RF/t dynamos & tier kits for **Thermal Series**, steam consumption modeling for **Systeams** / Boilers, and **TerraFirmaGreg (TFG)** Large Bronze and Steel Boilers with 9 booster fluids and dual-fuel Super Boiler mode.
+- **Multi-Mod Energy Systems**: Kinetic calculations for **Create** & **Create: New Age** (SU, RPM, generator coils), RF/t dynamos & tier kits for **Thermal Series**, steam consumption modeling for **Systeams** / Boilers.
 - **Master Anchor & Auto-Ratio Sizing**: Designate bottleneck machines as Base Anchors to automatically scale all upstream production chains backwards using integer ceiling, with full support for expanded group frames and steady-state recirculation balancing.
 - **Recipe Manual Override & Circuit Display**: Manually customize base duration, power consumption/generation, and input/output quantities in machine settings, with programmed circuit number badges displayed directly on machine cards.
 
@@ -49,12 +49,7 @@ An in-game node graph calculator and flowchart editor for GregTech CEu Modern, E
 - **Batch Run Calculator**: Calculate total processing duration, required raw materials, projected output yields, and energy consumption based on finite input batches or target production goals via the Optimize menu or Process Summary panel.
 - **Target Batch Quantity & Real-Time ETA**: Define batch goals (e.g. `100x`, `1,000x`, `10 B`) on goal and reroute nodes to compute remaining completion time, total energy (EU), and raw material requirements.
 
-### 5. Real-Time Multiplayer Team Workspaces
-- **Live Team Collaboration**: Design factory blueprints concurrently with teammates on dedicated servers with sub-second synchronization.
-- **Team System Integration**: Native support for **FTB Teams**, **Phoenix Guilds**, and **Vanilla Scoreboard Teams**.
-- **Edit Concurrency Control**: Automatic per-page edit locks and live teammate presence indicators prevent concurrent overwrite collisions, backed by automated background saving and revision history forks.
-
-### 6. Advanced Flow Analytics & Responsive UX
+### 5. Advanced Flow Analytics & Responsive UX
 - **Local Web Dashboard**: Real-time read-only board viewer and page browser for secondary monitors or web browsers (`/gtcalcboard web`), powered by an embedded local daemon with background prewarming and authentic Minecraft slot styling.
 - **Flow Saturation Wire Modulation**: Dynamically modulates wire pulse animation speeds, stalls (duty cycle stutter), and RGB colors (Cyan -> Amber -> Crimson) based on real-time supply saturation ratios ($R = \text{Supply} / \text{Demand}$), with pulsing glow outlines indicating starved bottleneck machines.
 - **Full-Flow PNG Clipboard Export**: One-click clipboard copy (`Share / I/O` menu) of the active canvas page as a clear, high-resolution image regardless of viewport position or zoom level.
@@ -137,7 +132,6 @@ GregTech Calculator Board is completely optional on both client and server sides
 
 - **Client Only (Vanilla / Non-Modded Server)**: You can install the mod on your client and join any multiplayer server, even if the server does not have the mod installed. Personal calculation boards remain fully functional.
 - **Server Only (Vanilla Clients)**: Server owners can install the mod on dedicated servers without requiring connecting clients to have the mod installed.
-- **Both Client & Server**: When installed on both client and server, real-time multiplayer team workspace synchronization and live collaboration features are enabled.
 
 ---
 
@@ -155,12 +149,8 @@ GregTech Calculator Board is completely optional on both client and server sides
   - [Applied Energistics 2 (AE2)](https://curseforge.com/minecraft/mc-mods/applied-energistics-2) (Autocrafting pattern binding & DAG ETA evaluation)
   - [Create](https://curseforge.com/minecraft/mc-mods/create) (0.5.1 / 6.0+)
   - [Create: New Age](https://curseforge.com/minecraft/mc-mods/create-new-age)
-  - [Greate](https://curseforge.com/minecraft/mc-mods/greate) (Tiered kinetic machine & shaft integration)
   - [Thermal Series](https://curseforge.com/minecraft/mc-mods/thermal-expansion) (Expansion, Foundation, Cultivation)
   - [Systeams](https://curseforge.com/minecraft/mc-mods/systeams)
-- **Optional Team Synchronization**:
-  - [FTB Teams](https://curseforge.com/minecraft/mc-mods/ftb-teams-forge) (For dedicated server multiplayer team workspaces)
-  - [Phoenix Guilds](https://curseforge.com/minecraft/mc-mods/phoenix-guilds) (Teams & Guilds integration)
 
 ---
 
@@ -169,7 +159,6 @@ GregTech Calculator Board is completely optional on both client and server sides
 GregTech Calculator Board is an ideal companion for modern GregTech ecosystems. While **not officially affiliated with or bundled in these packs**, players and server administrators can freely add this mod to their **client or dedicated server** to enable both personal factory planning and real-time multiplayer team collaboration:
 
 - **[Star Technology](https://www.curseforge.com/minecraft/modpacks/star-technology)**: Tested & Compatible (Supports GTCEu Modern, Create, and Thermal production lines)
-- **[TerraFirmaGreg](https://www.curseforge.com/minecraft/modpacks/terrafirmagreg)**: Tested & Compatible (Large Bronze and Steel Boiler support)
 
 > *Disclaimer: These modpacks do not officially endorse, bundle, or maintain this mod. It is an optional third-party addition supported on both client and server sides. If you encounter any calculation issues or conflicts while playing, please report them directly to our GitHub Issues tracker, not to the modpack authors.*
 

@@ -22,7 +22,6 @@ public class TutorialExitConfirmDialog implements IBoardModal {
     private boolean visible = false;
     private int targetPageIndex = -1;
     private boolean isCreateNewPage = false;
-    private String targetTeamPageId = null;
 
     public TutorialExitConfirmDialog(BoardScreen parent) {
         this.parent = parent;
@@ -31,21 +30,12 @@ public class TutorialExitConfirmDialog implements IBoardModal {
     public void openForSwitch(int targetPageIndex) {
         this.targetPageIndex = targetPageIndex;
         this.isCreateNewPage = false;
-        this.targetTeamPageId = null;
         this.visible = true;
     }
 
     public void openForCreateNewPage() {
         this.targetPageIndex = -1;
         this.isCreateNewPage = true;
-        this.targetTeamPageId = null;
-        this.visible = true;
-    }
-
-    public void openForTeamPage(String teamPageId) {
-        this.targetPageIndex = -1;
-        this.isCreateNewPage = false;
-        this.targetTeamPageId = teamPageId;
         this.visible = true;
     }
 
@@ -53,7 +43,6 @@ public class TutorialExitConfirmDialog implements IBoardModal {
         this.visible = false;
         this.targetPageIndex = -1;
         this.isCreateNewPage = false;
-        this.targetTeamPageId = null;
     }
 
     public boolean isVisible() {
@@ -171,8 +160,6 @@ public class TutorialExitConfirmDialog implements IBoardModal {
             BoardManager bm = BoardManager.getInstance();
             bm.addPage("Page " + (bm.getPages().size() + 1));
             parent.rebuildWidgets();
-        } else if (targetTeamPageId != null) {
-            parent.openPage(targetTeamPageId);
         } else if (targetPageIndex >= 0) {
             BoardManager bm = BoardManager.getInstance();
             List<BoardPage> openPages = bm.getOpenPages();

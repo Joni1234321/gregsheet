@@ -58,7 +58,6 @@ public class ToolbarActionHandler {
     }
 
     public void performAutoConnect() {
-        if (!screen.ensureEditPermission()) return;
         if (isShiftDownSafe()) {
             performAutoConnectWithFilter(screen, null);
         } else {
@@ -67,7 +66,7 @@ public class ToolbarActionHandler {
     }
 
     public static void performAutoConnectWithFilter(IBoardScreenContext screen, Set<ResourceLocation> allowedItemIds) {
-        if (screen == null || !screen.ensureEditPermission()) return;
+        if (screen == null) return;
         FlowGraph graph = screen.getGraph();
         List<BoardCommand> subCommands = new ArrayList<>();
         List<FlowGraph.ConnectionEdge> addedEdges = autoConnect(graph, subCommands, allowedItemIds);
@@ -102,7 +101,7 @@ public class ToolbarActionHandler {
     }
 
     public static void performAutoConnectForSelection(IBoardScreenContext screen, Set<String> targetNodeIds) {
-        if (screen == null || !screen.ensureEditPermission()) return;
+        if (screen == null) return;
         if (targetNodeIds == null || targetNodeIds.size() < 2) return;
         FlowGraph graph = screen.getGraph();
         if (graph == null) return;
@@ -367,7 +366,6 @@ public class ToolbarActionHandler {
     }
 
     public void performAutoRatio(boolean harmonized, boolean fractional) {
-        if (!screen.ensureEditPermission()) return;
         FlowGraph graph = screen.getGraph();
         RecipeNode baseNode = findAnchorNode(graph);
 
@@ -463,7 +461,6 @@ public class ToolbarActionHandler {
     }
 
     public void performMaxThroughputOptimization() {
-        if (!screen.ensureEditPermission()) return;
         runMaxFlow();
         BoardToast.show(Component.literal("§6▲ ").append(Component.translatable("message.gtcalcboard.max_flow_optimized", "MAX")));
         playUiSound(SoundEvents.PLAYER_LEVELUP, 1.2F);

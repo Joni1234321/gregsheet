@@ -151,9 +151,7 @@ public class BoardScreenContextDecouplingTest {
         @Override public void recordCommand(BoardCommand cmd) { recordedCommands.add(cmd); }
         @Override public void rebuildBoardWidgets() { rebuildBoardWidgetsCalled = true; }
         @Override public void markSummaryDirty() { markSummaryDirtyCalled = true; }
-        @Override public void markTeamDirty() {}
         @Override public void showToast(Component message) { dispatchedToasts.add(message); }
-        @Override public boolean ensureEditPermission() { return true; }
         @Override public boolean isAnyModalOpen() { return false; }
         @Override public void closeScreen() {}
         @Override public void addNode(RecipeNode node) {}
@@ -184,10 +182,8 @@ public class BoardScreenContextDecouplingTest {
         @Override public void openTemplateCloneDialog(BoardPage page) {}
         @Override public void openDeletePageDialog(int pageIndex, String pageName) {}
         @Override public void openDeleteMultiplePagesDialog(List<String> pageIds) {}
-        @Override public void openDeleteTeamPageDialog(String pageId, String pageName) {}
         @Override public void openTutorialExitDialog(int targetPageIndex) {}
         @Override public void openTutorialExitDialogForNewPage() {}
-        @Override public void openTutorialExitDialogForTeamPage(String teamPageId) {}
         @Override public void openTutorialLauncher() {}
         @Override public void openExportFolderDialog(String folderPath) {}
         @Override public void openImportFolderDialog() {}
@@ -222,7 +218,6 @@ public class BoardScreenContextDecouplingTest {
         @Override public SummaryOverlay getSummaryOverlay() { return null; }
         @Override public ToolbarWidget getToolbarWidget() { return null; }
         @Override public PageTabBarWidget getPageTabBar() { return null; }
-        @Override public WorkspaceTabBarWidget getWorkspaceTabBar() { return null; }
         @Override public LeftActivityBarWidget getLeftActivityBar() { return null; }
         @Override public AdaptiveStatusBar getStatusBar() { return null; }
         @Override public SelectionFloatingToolbarWidget getSelectionToolbarWidget() { return null; }
@@ -234,7 +229,6 @@ public class BoardScreenContextDecouplingTest {
         @Override public DiskBlueprintsDialog getDiskBlueprintsDialog() { return null; }
         @Override public GlobalBalanceDashboardDialog getGlobalBalanceDialog() { return null; }
         @Override public MultiblockBOMDialog getMultiblockBOMDialog() { return null; }
-        @Override public ExportToTeamDialog getExportToTeamDialog() { return null; }
         @Override public ExportBlueprintDialog getExportBlueprintDialog() { return null; }
         @Override public ImportBlueprintDialog getImportBlueprintDialog() { return null; }
         @Override public PatternBindingDialog getPatternBindingDialog() { return null; }

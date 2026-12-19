@@ -30,11 +30,7 @@ public interface IBoardActionDispatcher {
 
     void markSummaryDirty();
 
-    void markTeamDirty();
-
     void showToast(Component message);
-
-    boolean ensureEditPermission();
 
     boolean isAnyModalOpen();
 
@@ -112,13 +108,9 @@ public interface IBoardActionDispatcher {
 
     void openDeleteMultiplePagesDialog(List<String> pageIds);
 
-    void openDeleteTeamPageDialog(String pageId, String pageName);
-
     void openTutorialExitDialog(int targetPageIndex);
 
     void openTutorialExitDialogForNewPage();
-
-    void openTutorialExitDialogForTeamPage(String teamPageId);
 
     void openExportFolderDialog(String folderPath);
 

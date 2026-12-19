@@ -46,8 +46,6 @@ public interface IBoardScreenContext extends IBoardViewportAccessor, IBoardSelec
 
     PageTabBarWidget getPageTabBar();
 
-    WorkspaceTabBarWidget getWorkspaceTabBar();
-
     LeftActivityBarWidget getLeftActivityBar();
 
     AdaptiveStatusBar getStatusBar();
@@ -70,8 +68,6 @@ public interface IBoardScreenContext extends IBoardViewportAccessor, IBoardSelec
 
     MultiblockBOMDialog getMultiblockBOMDialog();
 
-    ExportToTeamDialog getExportToTeamDialog();
-
     ExportBlueprintDialog getExportBlueprintDialog();
 
     ImportBlueprintDialog getImportBlueprintDialog();
@@ -85,17 +81,12 @@ public interface IBoardScreenContext extends IBoardViewportAccessor, IBoardSelec
     PageSettingsDialog getPageSettingsDialog();
 
     default BoardPage getActiveBoardPage() {
-        com.gtceu.calcboard.client.team.ClientWorkspaceState state = com.gtceu.calcboard.client.team.ClientWorkspaceState.getInstance();
-        return state.isTeamMode()
-                ? state.getTeamPageAsBoardPage(state.getActiveTeamPageId())
-                : com.gtceu.calcboard.api.storage.BoardManager.getInstance().getActivePage();
+        return com.gtceu.calcboard.api.storage.BoardManager.getInstance().getActivePage();
     }
 
     void openPageSettingsDialog(BoardPage page);
 
     void openPageSettingsDialog();
-
-    default void refreshPageSettings(String pageId) {}
 
     default BatchRunCalculatorDialog getBatchRunDialog() { return null; }
 
@@ -110,8 +101,6 @@ public interface IBoardScreenContext extends IBoardViewportAccessor, IBoardSelec
     default void openPage(java.util.UUID pageId) {}
 
     default void openPageAndFocusNode(String pageId, String nodeId) {}
-
-    default void switchToWorkspaceMode(com.gtceu.calcboard.client.team.ClientWorkspaceState.WorkspaceMode targetMode) {}
 
     void openTutorialLauncher();
 
