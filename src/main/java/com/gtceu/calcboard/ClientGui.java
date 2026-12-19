@@ -527,7 +527,7 @@ public final class ClientGui {
         }
 
         public void render(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, int bottomOffset) {
-            int panelW = 160;
+            int panelW = 184;
             int rowH = 11;
             int headerH = 16;
             int panelH = headerH + (timers.size() + 3) * rowH + 6;
@@ -539,7 +539,9 @@ public final class ClientGui {
             graphics.renderOutline(x, y, panelW, panelH, 0xFF334155);
             graphics.fill(x + 1, y + 1, x + panelW - 1, y + 15, 0xEE1E293B);
             String title = "⚙ " + Component.translatable("gui.gtcalcboard.debug.profiler_title").getString();
-            String fpsStr = fps + " FPS";
+            // The game's Max Framerate (260 means unlimited); at the cap, Rest of Game is mostly waiting.
+            int maxFps = Minecraft.getInstance().options.framerateLimit().get();
+            String fpsStr = fps + (maxFps < 260 ? " / " + maxFps : "") + " FPS";
             graphics.drawString(font, title, x + 6, y + 4, 0xFF38BDF8, false);
             graphics.drawString(font, fpsStr, x + panelW - font.width(fpsStr) - 6, y + 4, 0xFF94A3B8, false);
 
