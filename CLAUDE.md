@@ -27,6 +27,7 @@ A personal fork of Amvermain's Minecraft mod (MIT license, keep the author credi
 - Undoing a shared machine frame restores machine positions (`FrameLayoutSnapshot`, `RestoreLayoutOnUndoCommand`). The panel restacks machines while drawing, so the old layout has to be captured first.
 - Inputs and outputs can be added to a module after grouping (`ModuleBoundaryPins`). Parent wires follow their pin when ports move.
 - Right-clicking a slot opens a menu instead of hiding the slot.
+- **Swap Ore...** in that menu moves a whole ore line to another ore (`OreLineSwapper`). Ores are recognised by item name (`OreItems`), because GregTech is not on the compile path.
 - Plainer English button names, and no Copy button on the selection bar. Words used on screen: Balance (auto ratio), Box (frame), Slot (port), Details (inspector), All-Page Totals (global balance), parts list (BOM).
 - Alt+R and the Balance menu items follow the Default Ratio Mode setting (`performDefaultAutoRatio`). The no-argument `performAutoRatio` reads held keys, so Alt would force the exact mode.
 - Clicking a machine only selects it. The Details panel opens from the right-click menu, follows the selection while open, and still opens on click with Slim Cards.

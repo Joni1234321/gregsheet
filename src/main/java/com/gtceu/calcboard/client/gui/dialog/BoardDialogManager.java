@@ -56,6 +56,7 @@ public class BoardDialogManager {
     private TargetOutputRateDialog targetOutputRateDialog;
     private PageSettingsDialog pageSettingsDialog;
     private BatchRunCalculatorDialog batchRunDialog;
+    private SwapOreDialog swapOreDialog;
 
     public BoardDialogManager(BoardScreen screen) {
         this.screen = screen;
@@ -89,6 +90,7 @@ public class BoardDialogManager {
         if (this.targetOutputRateDialog == null) this.targetOutputRateDialog = new TargetOutputRateDialog(screen);
         if (this.pageSettingsDialog == null) this.pageSettingsDialog = new PageSettingsDialog(screen);
         if (this.batchRunDialog == null) this.batchRunDialog = new BatchRunCalculatorDialog(screen);
+        if (this.swapOreDialog == null) this.swapOreDialog = new SwapOreDialog(screen);
         this.welcomeDialog.setScreen(screen);
         this.tutorialLauncherDialog.setScreen(screen);
 
@@ -127,6 +129,7 @@ public class BoardDialogManager {
         trackModal(targetOutputRateDialog);
         trackModal(pageSettingsDialog);
         trackModal(batchRunDialog);
+        trackModal(swapOreDialog);
     }
 
     private void trackModal(IBoardModal modal) {
@@ -354,6 +357,12 @@ public class BoardDialogManager {
             searchDialog.openForSwitch(node);
             modalStack.push(searchDialog);
         }
+    }
+
+    public void openSwapOreDialog(com.gtceu.calcboard.api.solver.OreLineSwapper.OreSlot slot) {
+        if (!screen.ensureEditPermission() || swapOreDialog == null) return;
+        swapOreDialog.open(slot);
+        modalStack.push(swapOreDialog);
     }
 
     public void openRecipeSearchForSharedFrame(CanvasGroupFrame frame) {

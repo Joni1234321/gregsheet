@@ -15,11 +15,13 @@ import com.gtceu.calcboard.compat.gtceu.helper.EnergyHatchHelper;
 import com.gtceu.calcboard.api.solver.FixedPointEfficiencySolver;
 import com.gtceu.calcboard.api.solver.FlowGraphModuleHandler;
 import com.gtceu.calcboard.api.solver.ModuleBoundaryPins;
+import com.gtceu.calcboard.api.solver.OreLineSwapper;
 import com.gtceu.calcboard.api.spi.IModAdapter;
 import com.gtceu.calcboard.api.spi.ModAdapterRegistry;
 import com.gtceu.calcboard.api.type.GTVoltageTier;
 import com.gtceu.calcboard.api.type.SteamMode;
 import com.gtceu.calcboard.client.gui.BoardScreen;
+import com.gtceu.calcboard.client.gui.search.IndexedRecipeSource;
 import com.gtceu.calcboard.client.gui.tutorial.TutorialManager;
 import com.gtceu.calcboard.client.gui.util.FormatUtil;
 import com.gtceu.calcboard.client.gui.widget.BoardToast;
@@ -412,6 +414,28 @@ public class BoardActionHandler {
             screen.getMachineConfigDialog().rebind(targetNode);
         }
         BoardToast.show(Component.literal("§e⟲ ").append(Component.translatable("message.gtcalcboard.recipe_switched", targetNode.getName())));
+    }
+
+    public void swapOre(OreLineSwapper.OreSlot slot, OreLineSwapper.OreChoice ore, String oreName) {
+        if (!screen.ensureEditPermission()) return;
+        OreLineSwapper.Result result = new OreLineSwapper(screen.getGraph(), new IndexedRecipeSource()).swap(slot, ore.material());
+        if (result == null) {
+            BoardToast.show(Component.literal("§c").append(Component.translatable("message.gtcalcboard.ore_swap_failed", oreName)));
+            return;
+        }
+        screen.recordCommand(result.command());
+        if (isModuleSubPage()) {
+            FlowGraphModuleHandler.syncParentModule(WorkspacePageRegistry.findPageForGraph(screen.getGraph()));
+        }
+        screen.rebuildWidgets();
+        screen.markSummaryDirty();
+        if (result.leftBehind().isEmpty()) {
+            BoardToast.show(Component.literal("§a⟲ ").append(Component.translatable("message.gtcalcboard.ore_swapped", oreName, result.changedMachines())));
+            return;
+        }
+        screen.clearSelection();
+        result.leftBehind().forEach(id -> screen.selectNode(id, true));
+        BoardToast.show(Component.literal("§e⟲ ").append(Component.translatable("message.gtcalcboard.ore_swapped_partly", oreName, result.changedMachines(), result.leftBehind().size())));
     }
 
     public void createFrameFromSelection() {

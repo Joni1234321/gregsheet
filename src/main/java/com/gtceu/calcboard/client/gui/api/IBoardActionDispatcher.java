@@ -5,6 +5,7 @@ import com.gtceu.calcboard.api.history.BoardCommand;
 import com.gtceu.calcboard.api.model.CanvasGroupFrame;
 import com.gtceu.calcboard.api.model.CanvasStickyNote;
 import com.gtceu.calcboard.api.model.RecipeNode;
+import com.gtceu.calcboard.api.solver.OreLineSwapper;
 import com.gtceu.calcboard.api.storage.BoardPage;
 import com.gtceu.calcboard.api.storage.FolderBlueprintPackage;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
@@ -50,6 +51,8 @@ public interface IBoardActionDispatcher {
     void switchMachineWorkstation(RecipeNode node, ResourceLocation newWs, String newMachineDisplayName);
 
     void switchNodeRecipe(RecipeNode targetNode, RecipeNode newRecipeTemplate);
+
+    default void swapOre(OreLineSwapper.OreSlot slot, OreLineSwapper.OreChoice ore, String oreName) {}
 
     void createFrameFromSelection();
 
@@ -138,6 +141,8 @@ public interface IBoardActionDispatcher {
     void openAutoConnectDialog();
 
     void openRecipeSwitchDialog(RecipeNode node);
+
+    default void openSwapOreDialog(OreLineSwapper.OreSlot slot) {}
 
     void openSharedFrameConfigDialog(CanvasGroupFrame frame);
 

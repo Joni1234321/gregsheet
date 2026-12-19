@@ -8,6 +8,7 @@ import com.gtceu.calcboard.api.model.CanvasStickyNote;
 import com.gtceu.calcboard.api.model.FlowGraph;
 import com.gtceu.calcboard.api.model.IngredientStack;
 import com.gtceu.calcboard.api.model.RecipeNode;
+import com.gtceu.calcboard.api.solver.OreLineSwapper;
 import com.gtceu.calcboard.api.solver.BalanceSummary;
 import com.gtceu.calcboard.api.solver.FlowGraphSolver;
 import com.gtceu.calcboard.api.storage.BoardManager;
@@ -640,6 +641,8 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public void switchMachineWorkstation(RecipeNode node, ResourceLocation newWs) { actionHandler.switchMachineWorkstation(node, newWs); }
     public void switchMachineWorkstation(RecipeNode node, ResourceLocation newWs, String newMachineDisplayName) { actionHandler.switchMachineWorkstation(node, newWs, newMachineDisplayName); }
     public void switchNodeRecipe(RecipeNode targetNode, RecipeNode newRecipeTemplate) { actionHandler.switchNodeRecipe(targetNode, newRecipeTemplate); }
+    @Override
+    public void swapOre(OreLineSwapper.OreSlot slot, OreLineSwapper.OreChoice ore, String oreName) { actionHandler.swapOre(slot, ore, oreName); }
     public void createFrameFromSelection() { actionHandler.createFrameFromSelection(); }
     public void createSharedMachineFrameFromSelection() { actionHandler.createSharedMachineFrameFromSelection(); }
     public void createFrameAt(double canvasX, double canvasY) { actionHandler.createFrameAt(canvasX, canvasY); }
@@ -806,6 +809,8 @@ public class BoardScreen extends AbstractContainerScreen<BoardMenu> implements I
     public void openMachineSelectorDialog(RecipeNode node) { dialogManager.openMachineSelectorDialog(node); }
     public void openAutoConnectDialog() { dialogManager.openAutoConnectDialog(); }
     public void openRecipeSwitchDialog(RecipeNode node) { dialogManager.openRecipeSwitchDialog(node); }
+    @Override
+    public void openSwapOreDialog(OreLineSwapper.OreSlot slot) { dialogManager.openSwapOreDialog(slot); }
     public void openMachineConfigDialog(RecipeNode node) { dialogManager.openMachineConfigDialog(node); }
     public void openMachineConfigDialog(RecipeNode node, AddonCategory initialCategory) { dialogManager.openMachineConfigDialog(node, initialCategory); }
     public void openMachineConfigDialog(RecipeNode node, AddonCategory initialCategory, Runnable onCloseCallback) { dialogManager.openMachineConfigDialog(node, initialCategory, onCloseCallback); }

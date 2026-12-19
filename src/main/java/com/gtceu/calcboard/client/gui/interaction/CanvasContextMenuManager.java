@@ -5,6 +5,7 @@ import com.gtceu.calcboard.api.model.FlowGraph;
 import com.gtceu.calcboard.api.model.RecipeNode;
 import com.gtceu.calcboard.api.solver.FlowGraphSolver;
 import com.gtceu.calcboard.api.solver.ModuleBoundaryPins;
+import com.gtceu.calcboard.api.solver.OreLineSwapper;
 import com.gtceu.calcboard.client.gui.BoardScreen;
 import com.gtceu.calcboard.client.gui.widget.NodeWidget;
 import com.gtceu.calcboard.client.gui.widget.NodeWidgetInteractionHandler;
@@ -311,6 +312,12 @@ public class CanvasContextMenuManager {
                 && widget.getNode().getInputs().get(portIndex).hasAlternatives()) {
             this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.cycle_alternative", "🔄", "Wheel", () -> {
                 NodeWidgetInteractionHandler.handleInputPortScroll(widget, portIndex, -1);
+            }));
+        }
+        OreLineSwapper.OreSlot oreSlot = OreLineSwapper.findOreSlot(screen != null ? screen.getGraph() : null, widget.getNode(), isInput, portIndex);
+        if (oreSlot != null) {
+            this.items.add(ContextMenuItem.item("gui.gtcalcboard.menu.swap_ore", "⟲", null, () -> {
+                if (screen != null) screen.openSwapOreDialog(oreSlot);
             }));
         }
         if (widget.isPortWired(isInput, portIndex)) {

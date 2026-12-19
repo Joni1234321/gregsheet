@@ -106,8 +106,8 @@ public class CanvasContextMenuManagerTest {
         NodeWidget widget = new NodeWidget(createMachineWithPorts());
 
         menuManager.openForPort(100, 100, widget, true, 0);
-        Assertions.assertEquals(List.of("gui.gtcalcboard.menu.hide_port"), labelKeys(menuManager),
-                "A plain input has no alternatives to cycle and is not on a module page");
+        Assertions.assertEquals(List.of("gui.gtcalcboard.menu.swap_ore", "gui.gtcalcboard.menu.hide_port"), labelKeys(menuManager),
+                "An ore input can be swapped, but has no alternatives to cycle and is not on a module page");
 
         menuManager.openForPort(100, 100, widget, false, 0);
         Assertions.assertEquals(List.of(
