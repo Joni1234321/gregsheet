@@ -25,7 +25,7 @@ Like GitHub's "squash and merge, then delete branch", done locally because there
 ## Where the code is
 - All Java is in one folder, `src/main/java/com/gtceu/calcboard/`, in one package. Tests are in one folder too.
 - The start of a file name says its area: `Core` (graph, rate math, undo, saving, catalogs; no screen code and no optional mod), `Client` (screen, drawing, pop-ups, search, tutorial, web board), `Compat` (one mod each, AE2 included; `...Gui` files are its screen parts), `Viewer` (the recipe viewers EMI and JEI), `CalcBoard` (mod start, events).
-- Small classes sit inside a bigger file as nested classes: `CoreHistoryCommands.MoveNodes` is in `CoreHistoryCommands.java`. Keep new code this way: add to the matching file, and start a new file only for a big new part.
+- Small classes sit inside a bigger file as nested classes: `CoreHistoryCommands.AddNodes` is in `CoreHistoryCommands.java`. Keep new code this way: add to the matching file, and start a new file only for a big new part.
 - Keep these as their own top-level files, because they are found by name at run time: `Compat`, `ViewerEmiBridge`, `ViewerJeiBridge`, `ViewerEmiAdapter`, `ViewerJeiAdapter`, `ClientGuiScreen`, `ViewerEmiMenu`, and the `@Mod`, EMI and JEI entry classes.
 - Code that uses an optional mod (EMI, JEI, AE2, Create, Thermal...) stays in that mod's files, never mixed into `Api` or `Client` files.
 - `dev/RENAMES.md` lists every old class name and where it went, for notes and author updates that use the old names.

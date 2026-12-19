@@ -3,9 +3,14 @@ package com.gtceu.calcboard;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import com.gtceu.calcboard.CompatGregtechRecipes.Handler;
+import com.gtceu.calcboard.CoreUtil.RecipeConversion;
+import com.gtceu.calcboard.ViewerEmi.Chances;
 import com.gtceu.calcboard.ViewerEmi.Chances.SlotChance;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -14,224 +19,204 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
+/** Turns an EMI recipe into a board node. */
 public class ViewerEmiConverter {
 
     public static CoreModelNode convert(EmiRecipe recipe) {
-        return convert(recipe, null);
-    }
-
-    public static CoreModelNode convert(EmiRecipe recipe, ResourceLocation preferredWorkstation) {
-        String name = buildRecipeName(recipe, preferredWorkstation);
-        RecipeDetails details = extractRecipeDetails(recipe, preferredWorkstation);
+        CoreModelRecipe.Details details = ViewerEmi.Details.extractRecipeDetails(recipe);
         ResourceLocation catId = recipe.getCategory() != null ? recipe.getCategory().getId() : null;
 
-        CoreModelNode node = createNode(name, details, catId);
-        assignWorkstationsAndIcon(node, recipe, preferredWorkstation, details);
-        Object backing = unwrapBackingRecipe(recipe);
-        applyRecipeProperties(node, recipe, details, backing, catId);
-        addIngredients(node, recipe, details, backing);
-        chooseMachineKind(node, recipe, catId);
-        applyDefaultEquipment(node, preferredWorkstation);
-        finishTierAndSpec(node);
-        return node;
-    }
-
-    /** "Machine (First Input)", falling back to the category, the recipe ID or the first input. */
-    private static String buildRecipeName(EmiRecipe recipe, ResourceLocation preferredWorkstation) {
-        String catName = null;
-        if (recipe.getCategory() != null && recipe.getCategory().getId() != null) {
-            String catPath = recipe.getCategory().getId().getPath();
-            if (!catPath.equals("default") && !catPath.isEmpty()) {
-                catName = CoreUtil.RecipeConversion.formatName(catPath);
-            }
-        }
-
-        String inputItemName = null;
-        if (!recipe.getInputs().isEmpty() && !recipe.getInputs().get(0).getEmiStacks().isEmpty()) {
-            inputItemName = recipe.getInputs().get(0).getEmiStacks().get(0).getName().getString();
-        }
-
-        String rawIdPath = recipe.getId() != null ? recipe.getId().getPath() : "";
-        if (rawIdPath.contains("/")) {
-            rawIdPath = rawIdPath.substring(rawIdPath.lastIndexOf('/') + 1);
-        }
-
-        boolean isHash = rawIdPath.length() > 16 && !rawIdPath.contains("_") && rawIdPath.matches("^[a-zA-Z0-9]+$");
-
-        String name;
-        if (preferredWorkstation != null) {
-            String wsName = CoreUtil.RecipeConversion.formatName(preferredWorkstation.getPath());
-            if (inputItemName != null && !inputItemName.isEmpty()) {
-                name = wsName + " (" + inputItemName + ")";
-            } else {
-                name = wsName;
-            }
-        } else if (catName != null && !catName.isEmpty()) {
-            if (inputItemName != null && !inputItemName.isEmpty()) {
-                name = catName + " (" + inputItemName + ")";
-            } else {
-                name = catName;
-            }
-        } else if (!isHash && !rawIdPath.isEmpty()) {
-            name = CoreUtil.RecipeConversion.formatName(rawIdPath);
-        } else if (inputItemName != null && !inputItemName.isEmpty()) {
-            name = inputItemName + " Recipe";
-        } else {
-            name = "Recipe";
-        }
-        return name;
-    }
-
-    private static CoreModelNode createNode(String name, RecipeDetails details, ResourceLocation catId) {
-        CoreModelNode node = CoreModelNode.create(name, details.durationTicks, details.eut, details.tier);
+        CoreModelNode node = CoreModelNode.create(recipeName(recipe), details.durationTicks, details.eut, details.tier);
         node.setGenerator(details.isGenerator);
         if (details.energyType != null && details.energyType != CoreModelTypes.Energy.ELECTRIC_EU) {
             node.setEnergyType(details.energyType);
         }
         if (catId != null) {
             node.setRecipeCategoryId(catId);
-            var cap = com.gtceu.calcboard.CoreCatalogCapabilities.getInstance().getCapability(catId);
-            if (cap != null && cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
-                node.setMultiblock(true);
-            }
+            var cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
+            if (cap != null && cap.hasMultiblockOption() && !cap.hasSingleblockOption()) node.setMultiblock(true);
         }
+        assignWorkstationsAndIcon(node, recipe, details);
+        Object backing = ViewerEmi.Details.unwrapBackingRecipe(recipe);
+        applyRecipeProperties(node, recipe, details, backing, catId);
+        addIngredients(node, recipe, details, backing);
+        chooseMachineKind(node, recipe, catId);
+        applyDefaultEquipment(node);
+        finishTierAndSpec(node);
         return node;
     }
 
+    /** "Category (First Input)", falling back to the recipe ID or the first input. */
+    private static String recipeName(EmiRecipe recipe) {
+        String catName = null;
+        if (recipe.getCategory() != null && recipe.getCategory().getId() != null) {
+            String catPath = recipe.getCategory().getId().getPath();
+            if (!catPath.equals("default") && !catPath.isEmpty()) catName = RecipeConversion.formatName(catPath);
+        }
+        String inputName = null;
+        if (!recipe.getInputs().isEmpty() && !recipe.getInputs().get(0).getEmiStacks().isEmpty()) {
+            inputName = recipe.getInputs().get(0).getEmiStacks().get(0).getName().getString();
+        }
+        boolean hasInputName = inputName != null && !inputName.isEmpty();
+        if (catName != null && !catName.isEmpty()) return hasInputName ? catName + " (" + inputName + ")" : catName;
+
+        String idPath = recipe.getId() != null ? recipe.getId().getPath() : "";
+        idPath = idPath.substring(idPath.lastIndexOf('/') + 1);
+        boolean isHash = idPath.length() > 16 && !idPath.contains("_") && idPath.matches("^[a-zA-Z0-9]+$");
+        if (!isHash && !idPath.isEmpty()) return RecipeConversion.formatName(idPath);
+        return hasInputName ? inputName + " Recipe" : "Recipe";
+    }
+
     /** Lists the machines that can run the recipe and picks the one shown on the card. */
-    private static void assignWorkstationsAndIcon(CoreModelNode node, EmiRecipe recipe, ResourceLocation preferredWorkstation, RecipeDetails details) {
-        List<ResourceLocation> allWs = findAllWorkstations(recipe);
-        node.getAvailableWorkstations().clear();
-        for (ResourceLocation ws : allWs) {
-            if (ws != null && !isIgnoredWorkstation(ws)) {
-                node.getAvailableWorkstations().add(ws);
-            }
+    private static void assignWorkstationsAndIcon(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details) {
+        List<ResourceLocation> workstations = node.getAvailableWorkstations();
+        workstations.clear();
+        for (ResourceLocation ws : findAllWorkstations(recipe)) {
+            if (ws != null && !RecipeConversion.isIgnoredWorkstation(ws)) workstations.add(ws);
         }
-        ResourceLocation icon = preferredWorkstation;
-        if (icon == null) {
-            var adapter = CoreMods.getAdapterForNode(node);
-            CoreModelTypes.Voltage initialTier = details.tier != null ? details.tier : CoreModelTypes.Voltage.LV;
-            if (adapter != null) {
-                initialTier = adapter.sanitizeTargetTier(node, initialTier);
-            }
-            ResourceLocation tieredWs = node.getWorkstationForTier(initialTier);
-            if (tieredWs != null && (node.getAvailableWorkstations().contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))) {
-                icon = tieredWs;
-            } else {
-                icon = findMachineIcon(recipe);
-            }
-        }
-        if (icon != null && !isIgnoredWorkstation(icon)) {
+        var adapter = CoreMods.getAdapterForNode(node);
+        CoreModelTypes.Voltage initialTier = details.tier != null ? details.tier : CoreModelTypes.Voltage.LV;
+        if (adapter != null) initialTier = adapter.sanitizeTargetTier(node, initialTier);
+        ResourceLocation tieredWs = node.getWorkstationForTier(initialTier);
+        ResourceLocation icon = tieredWs != null && (workstations.contains(tieredWs) || ForgeRegistries.ITEMS.containsKey(tieredWs))
+                ? tieredWs : findMachineIcon(recipe);
+        if (icon != null && !RecipeConversion.isIgnoredWorkstation(icon)) {
             node.setMachineIcon(icon);
-            if (!node.getAvailableWorkstations().contains(icon)) {
-                node.getAvailableWorkstations().add(0, icon);
-            }
-        } else if (!node.getAvailableWorkstations().isEmpty()) {
-            node.setMachineIcon(node.getAvailableWorkstations().get(0));
+            if (!workstations.contains(icon)) workstations.add(0, icon);
+        } else if (!workstations.isEmpty()) {
+            node.setMachineIcon(workstations.get(0));
         }
     }
 
     /** Recipe properties: mod-specific values, temperature, RF energy and circuit number. */
-    private static void applyRecipeProperties(CoreModelNode node, EmiRecipe recipe, RecipeDetails details, Object backing, ResourceLocation catId) {
-        CompoundTag recipeDataTag = com.gtceu.calcboard.CompatGregtechRecipes.Handler.extractRecipeDataTag(backing);
-        com.gtceu.calcboard.CoreModelProps.Extractors.extractAll(backing, recipeDataTag, catId, node.getProperties());
+    private static void applyRecipeProperties(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details, Object backing, ResourceLocation catId) {
+        CoreModelProps.Extractors.extractAll(backing, Handler.extractRecipeDataTag(backing), catId, node.getProperties());
 
-        boolean isSupported = CoreMods.isCategorySupported(catId);
-        String rModId = (recipe.getId() != null) ? recipe.getId().getNamespace() : null;
-        if (!isSupported && rModId != null) {
-            isSupported = CoreMods.isRecipeSupported(rModId, catId);
-        }
-        if (!isSupported) {
-            node.getProperties().set(com.gtceu.calcboard.CoreModelProps.IS_GENERIC_UNSUPPORTED, true);
-        }
+        boolean isSupported = CoreMods.isCategorySupported(catId)
+                || (recipe.getId() != null && CoreMods.isRecipeSupported(recipe.getId().getNamespace(), catId));
+        if (!isSupported) node.getProperties().set(CoreModelProps.IS_GENERIC_UNSUPPORTED, true);
 
-        if (details.backingRecipeTemp > 0) {
-            node.setRecipeTemperature(details.backingRecipeTemp);
-        }
+        if (details.backingRecipeTemp > 0) node.setRecipeTemperature(details.backingRecipeTemp);
 
         if (details.energyType == CoreModelTypes.Energy.ELECTRIC_FE || (catId != null && (catId.getNamespace().equals("thermal") || catId.getNamespace().equals("systeams")))) {
-            long energyRF = com.gtceu.calcboard.CompatThermal.extractEnergyRF(backing);
+            long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF > 0) {
-                node.getProperties().set(com.gtceu.calcboard.CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF);
+                node.getProperties().set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF);
             } else if (details.durationTicks > 0 && details.eut > 0) {
-                node.getProperties().set(com.gtceu.calcboard.CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut);
+                node.getProperties().set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut);
             }
         }
 
-        if (details.circuitNumber >= 0) {
-            node.setCircuitNumber(details.circuitNumber);
-        }
+        if (details.circuitNumber >= 0) node.setCircuitNumber(details.circuitNumber);
     }
 
     /** Inputs and outputs, including per-tick GregTech ingredients and extras added by mod adapters. */
-    private static void addIngredients(CoreModelNode node, EmiRecipe recipe, RecipeDetails details, Object backing) {
-        List<CoreModelRecipe.Stack> gtTickInputs = null;
-        List<CoreModelRecipe.Stack> gtTickOutputs = null;
-        if (backing != null && com.gtceu.calcboard.CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
-            gtTickInputs = com.gtceu.calcboard.CompatGregtechRecipes.Handler.extractTickIngredients(backing, "tickInputs", details.durationTicks);
-            gtTickOutputs = com.gtceu.calcboard.CompatGregtechRecipes.Handler.extractTickIngredients(backing, "tickOutputs", details.durationTicks);
+    private static void addIngredients(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details, Object backing) {
+        List<CoreModelRecipe.Stack> tickInputs = null;
+        List<CoreModelRecipe.Stack> tickOutputs = null;
+        if (backing != null && Handler.isGTRecipe(backing)) {
+            tickInputs = Handler.extractTickIngredients(backing, "tickInputs", details.durationTicks);
+            tickOutputs = Handler.extractTickIngredients(backing, "tickOutputs", details.durationTicks);
         }
 
-        List<SlotChance> extractedInputChances = extractSlotChances(recipe, true);
-        boolean[] usedInputChances = new boolean[extractedInputChances.size()];
-
-        for (int inIdx = 0; inIdx < recipe.getInputs().size(); inIdx++) {
-            processRecipeInput(node, recipe.getInputs().get(inIdx), inIdx, gtTickInputs, extractedInputChances, usedInputChances);
+        List<SlotChance> inputChances = Chances.extractSlotChances(recipe, true);
+        boolean[] usedInputChances = new boolean[inputChances.size()];
+        for (int i = 0; i < recipe.getInputs().size(); i++) {
+            CoreModelRecipe.Stack in = convertInput(node, recipe.getInputs().get(i), tickInputs);
+            if (in == null) continue;
+            Chances.applySlotChance(in, i, inputChances, usedInputChances);
+            node.addInput(in);
         }
+        addMissingTickIngredients(tickInputs, node.getInputs(), node::addInput);
 
-        if (gtTickInputs != null) {
-            for (CoreModelRecipe.Stack tickIn : gtTickInputs) {
-                if (tickIn != null && tickIn.getId() != null && !containsIngredient(node.getInputs(), tickIn)) {
-                    node.addInput(tickIn.copy());
-                }
-            }
-        }
-
-        List<SlotChance> extractedChances = extractSlotChances(recipe, false);
-        boolean[] usedChances = new boolean[extractedChances.size()];
-
+        List<SlotChance> outputChances = Chances.extractSlotChances(recipe, false);
+        boolean[] usedOutputChances = new boolean[outputChances.size()];
         for (int i = 0; i < recipe.getOutputs().size(); i++) {
             EmiStack outStack = recipe.getOutputs().get(i);
-            if (outStack == null || outStack.isEmpty()) continue;
-            if (isDummyConditionMarker(outStack.getId())) continue;
-
+            if (outStack == null || outStack.isEmpty() || RecipeConversion.isDummyConditionMarker(outStack.getId())) continue;
             CoreModelRecipe.Stack os = convertEmiStack(outStack, outStack.getAmount(), outStack.getChance());
-            if (os != null && !isDummyConditionMarker(os.getId())) {
-                os = applyTickIngredientScaling(os, gtTickOutputs);
-                applySlotChance(os, i, extractedChances, usedChances);
+            if (os != null && !RecipeConversion.isDummyConditionMarker(os.getId())) {
+                os = scaleToTickIngredient(os, tickOutputs);
+                Chances.applySlotChance(os, i, outputChances, usedOutputChances);
                 node.addOutput(os);
             }
         }
+        addMissingTickIngredients(tickOutputs, node.getOutputs(), node::addOutput);
 
-        if (gtTickOutputs != null) {
-            for (CoreModelRecipe.Stack tickOut : gtTickOutputs) {
-                if (tickOut != null && tickOut.getId() != null && !containsIngredient(node.getOutputs(), tickOut)) {
-                    node.addOutput(tickOut.copy());
-                }
-            }
-        }
-
-        // Apply Composite Recipe Overrides / Additions from Adapters (e.g. Systeams Water + Fuel -> Steam)
+        // Composite recipes from mod adapters (e.g. Systeams water + fuel -> steam)
         if (details.overrideOutputs && !details.customOutputs.isEmpty()) {
             node.getOutputs().clear();
-            for (CoreModelRecipe.Stack cos : details.customOutputs) {
-                node.addOutput(cos.copy());
+            details.customOutputs.forEach(s -> node.addOutput(s.copy()));
+        }
+        details.extraInputs.forEach(s -> node.addInput(s.copy()));
+        details.extraOutputs.forEach(s -> node.addOutput(s.copy()));
+    }
+
+    private static void addMissingTickIngredients(List<CoreModelRecipe.Stack> tick, List<CoreModelRecipe.Stack> existing, Consumer<CoreModelRecipe.Stack> add) {
+        if (tick == null) return;
+        for (CoreModelRecipe.Stack t : tick) {
+            if (t == null || t.getId() == null) continue;
+            boolean present = existing.stream().anyMatch(s -> s != null && Objects.equals(s.getId(), t.getId()) && s.isFluid() == t.isFluid());
+            if (!present) add.accept(t.copy());
+        }
+    }
+
+    /**
+     * One input slot: the first usable stack, scaled to its per-tick GregTech amount, with every usable stack
+     * (and fluid tag member) as an alternative. Also picks up the programmed circuit number.
+     */
+    private static CoreModelRecipe.Stack convertInput(CoreModelNode node, EmiIngredient input, List<CoreModelRecipe.Stack> tickInputs) {
+        long reqAmount = input.getAmount();
+        float reqChance = input.getChance();
+        CoreModelRecipe.Stack primary = null;
+        List<ResourceLocation> altIds = new ArrayList<>();
+        for (EmiStack stack : input.getEmiStacks()) {
+            if (stack == null || stack.isEmpty()) continue;
+            if (RecipeConversion.isProgrammedCircuit(stack.getId()) && node.getCircuitNumber() < 0) {
+                int circuit = circuitNumber(stack);
+                if (circuit >= 0) node.setCircuitNumber(circuit);
             }
+            if (RecipeConversion.isIgnoredInput(stack.getId(), reqChance > 0 ? reqChance : stack.getChance())) continue;
+            long amount = reqAmount > 0 ? reqAmount : Math.max(1, stack.getAmount());
+            float chance = reqChance > 0 ? reqChance : (stack.getChance() > 0 ? stack.getChance() : 1.0f);
+            CoreModelRecipe.Stack is = convertEmiStack(stack, amount, chance);
+            if (is == null || is.getId() == null || RecipeConversion.isIgnoredInput(is.getId(), is.getChance())) continue;
+            if (!altIds.contains(is.getId())) altIds.add(is.getId());
+            if (primary == null) primary = is;
         }
-        for (CoreModelRecipe.Stack ein : details.extraInputs) {
-            node.addInput(ein.copy());
+        if (primary == null) return null;
+
+        if (primary.isFluid()) {
+            try {
+                var tagKey = TagKey.create(Registries.FLUID, primary.getId());
+                if (ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) {
+                    for (Fluid fluid : ForgeRegistries.FLUIDS.tags().getTag(tagKey)) {
+                        ResourceLocation fId = ForgeRegistries.FLUIDS.getKey(fluid);
+                        if (fId != null && !altIds.contains(fId)) altIds.add(fId);
+                    }
+                }
+            } catch (Throwable ignored) {}
         }
-        for (CoreModelRecipe.Stack eout : details.extraOutputs) {
-            node.addOutput(eout.copy());
-        }
+        primary = scaleToTickIngredient(primary, tickInputs);
+        primary.setAlternatives(altIds);
+        return primary;
+    }
+
+    private static int circuitNumber(EmiStack stack) {
+        CompoundTag nbt = stack.getNbt();
+        if (nbt != null && nbt.contains("Configuration")) return nbt.getInt("Configuration");
+        ItemStack is = stack.getItemStack();
+        if (is != null && is.hasTag() && is.getTag().contains("Configuration")) return is.getTag().getInt("Configuration");
+        return -1;
     }
 
     /** Decides between single-block and multiblock machines, and handles fusion reactors. */
     private static void chooseMachineKind(CoreModelNode node, EmiRecipe recipe, ResourceLocation catId) {
         if (catId != null) {
             node.setRecipeCategoryId(catId);
-            com.gtceu.calcboard.CoreCatalogCapabilities.Capability cap = com.gtceu.calcboard.CoreCatalogCapabilities.getInstance().getCapability(catId);
+            CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
             if (cap != null && !cap.availableWorkstations().isEmpty()) {
                 node.setAvailableWorkstations(new ArrayList<>(cap.availableWorkstations()));
                 if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
@@ -240,407 +225,161 @@ public class ViewerEmiConverter {
                 }
             }
         }
-
-        if (node.getAvailableWorkstations().isEmpty()) {
-            node.setAvailableWorkstations(findAllWorkstations(recipe));
-        }
+        if (node.getAvailableWorkstations().isEmpty()) node.setAvailableWorkstations(findAllWorkstations(recipe));
 
         boolean hasAnySingle = false;
         boolean hasAnyMulti = false;
         for (ResourceLocation ws : node.getAvailableWorkstations()) {
-            if (CoreCatalogMultiblocks.isMultiblock(ws) || CoreModelNode.isMultiblockWorkstation(ws)) {
-                hasAnyMulti = true;
-            } else {
-                hasAnySingle = true;
-            }
+            if (CoreCatalogMultiblocks.isMultiblock(ws) || CoreModelNode.isMultiblockWorkstation(ws)) hasAnyMulti = true;
+            else hasAnySingle = true;
         }
         if (hasAnyMulti && !hasAnySingle) {
             node.setMultiblock(true);
-            var adapter = CoreMods.getAdapterForNode(node);
-            if (adapter != null) {
-                var preferredWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
-                if (preferredWs != null) {
-                    node.setMachineIcon(preferredWs);
-                }
-            }
+            usePreferredMultiblockIcon(node);
         }
-
         if (node.isFusion()) {
             node.setMultiblock(true);
-            CoreModelTypes.Voltage minTier = node.getMinFusionVoltageTier();
-            node.setTargetTier(minTier);
-            var adapter = CoreMods.getAdapterForNode(node);
-            if (adapter != null) {
-                var preferredWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
-                if (preferredWs != null) {
-                    node.setMachineIcon(preferredWs);
-                }
-            }
+            node.setTargetTier(node.getMinFusionVoltageTier());
+            usePreferredMultiblockIcon(node);
         }
     }
 
-    /** Installs the coil, reflector, turbine parallel and default traits the recipe needs. */
-    private static void applyDefaultEquipment(CoreModelNode node, ResourceLocation preferredWorkstation) {
-        // Auto-provision Heating Coil if temperature is required
-        int reqTemp = node.getProperties().get(com.gtceu.calcboard.CompatGregtech.Properties.EBF_TEMPERATURE);
+    private static void usePreferredMultiblockIcon(CoreModelNode node) {
+        var adapter = CoreMods.getAdapterForNode(node);
+        if (adapter == null) return;
+        var preferredWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
+        if (preferredWs != null) node.setMachineIcon(preferredWs);
+    }
+
+    /** Installs the coil, reflector, turbine parallel, default traits and saved preset the recipe needs. */
+    private static void applyDefaultEquipment(CoreModelNode node) {
+        int reqTemp = node.getProperties().get(CompatGregtech.Properties.EBF_TEMPERATURE);
         if (reqTemp <= 0) reqTemp = node.getRecipeTemperature();
         if (reqTemp > 0) {
-            var coil = com.gtceu.calcboard.CompatGregtechHardware.Coils.getCoilForTemperature(reqTemp);
-            if (coil != null) {
-                com.gtceu.calcboard.CompatGregtechHardware.Coils.installCoil(node, coil);
-            }
+            var coil = CompatGregtechHardware.Coils.getCoilForTemperature(reqTemp);
+            if (coil != null) CompatGregtechHardware.Coils.installCoil(node, coil);
         }
-
-        // Auto-provision Fusion Reflector if required
-        int reqReflector = node.getProperties().get(com.gtceu.calcboard.CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
-        if (reqReflector > 0) {
-            com.gtceu.calcboard.CompatGregtechHardware.Reflectors.installReflector(node, reqReflector);
-        }
+        int reqReflector = node.getProperties().get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER);
+        if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector);
 
         node.autoCalculateTurbineParallel();
-        com.gtceu.calcboard.CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.getMachineIcon());
-        if (preferredWorkstation == null) {
-            com.gtceu.calcboard.CoreModelPresets.getInstance().applyPresetIfPresent(node);
-        }
+        CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.getMachineIcon());
+        CoreModelPresets.getInstance().applyPresetIfPresent(node);
     }
 
     private static void finishTierAndSpec(CoreModelNode node) {
         var adapter = CoreMods.getAdapterForNode(node);
-        CoreModelTypes.Voltage effectiveTier = node.getTargetTier() != null ? node.getTargetTier() : (node.getRecipeTier() != null ? node.getRecipeTier() : CoreModelTypes.Voltage.LV);
-        if (adapter != null) {
-            effectiveTier = adapter.sanitizeTargetTier(node, effectiveTier);
-        }
-        node.setTargetTier(effectiveTier);
+        CoreModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier()
+                : node.getRecipeTier() != null ? node.getRecipeTier() : CoreModelTypes.Voltage.LV;
+        if (adapter != null) tier = adapter.sanitizeTargetTier(node, tier);
+        node.setTargetTier(tier);
         List<CoreModelRecipe.Stack> pureInputs = node.getInputs();
-        var projectionProvider = CoreMods.findExtension(node, com.gtceu.calcboard.CoreMods.PortProjection.class).orElse(null);
-        if (projectionProvider != null) {
-            pureInputs = projectionProvider.sanitizeLegacyCoreInputs(node, pureInputs);
-        }
-        node.setBaseSpec(CoreModelRecipe.Spec.of(
-                node.getId(),
-                node.getRecipeCategoryId(),
-                node.getBaseDurationTicks(),
-                node.getBaseEUt(),
-                pureInputs,
-                node.getOutputs()
-        ));
-        com.gtceu.calcboard.CompatGregtechCombustion.ensureCombustionInputs(node);
+        var projection = CoreMods.findExtension(node, CoreMods.PortProjection.class).orElse(null);
+        if (projection != null) pureInputs = projection.sanitizeLegacyCoreInputs(node, pureInputs);
+        node.setBaseSpec(CoreModelRecipe.Spec.of(node.getId(), node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), pureInputs, node.getOutputs()));
+        CompatGregtechCombustion.ensureCombustionInputs(node);
     }
 
+    /** Machines EMI lists for the recipe: the recipe's own, its category's, and the recipe manager's, without repeats. */
     public static List<ResourceLocation> findAllWorkstations(EmiRecipe recipe) {
         List<ResourceLocation> list = new ArrayList<>();
         if (recipe == null) return list;
-
         try {
-            Method m = recipe.getClass().getMethod("getWorkstations");
-            Object res = m.invoke(recipe);
-            if (res instanceof List<?> workstations && !workstations.isEmpty()) {
-                for (Object ws : workstations) {
-                    addEmiIngredientToWorkstations(ws, list);
-                }
-            }
+            addWorkstations(recipe.getClass().getMethod("getWorkstations").invoke(recipe), list);
         } catch (Throwable ignored) {}
-
-        try {
-            if (recipe.getCategory() != null) {
-                addCategoryDeclaredWorkstations(recipe, list);
-                addCategoryManagerWorkstations(recipe, list);
-            }
-        } catch (Throwable ignored) {}
-
+        if (recipe.getCategory() != null) {
+            try {
+                addWorkstations(recipe.getCategory().getClass().getMethod("getWorkstations").invoke(recipe.getCategory()), list);
+            } catch (Throwable ignored) {}
+            try {
+                var rm = dev.emi.emi.api.EmiApi.getRecipeManager();
+                if (rm != null) addWorkstations(rm.getWorkstations(recipe.getCategory()), list);
+            } catch (Throwable ignored) {}
+        }
         return list;
     }
 
-    private static void addCategoryDeclaredWorkstations(EmiRecipe recipe, List<ResourceLocation> list) {
-        try {
-            Method mCat = recipe.getCategory().getClass().getMethod("getWorkstations");
-            Object catRes = mCat.invoke(recipe.getCategory());
-            if (catRes instanceof List<?> catWorkstations) {
-                for (Object ws : catWorkstations) {
-                    addEmiIngredientToWorkstations(ws, list);
-                }
+    private static void addWorkstations(Object workstations, List<ResourceLocation> list) {
+        if (!(workstations instanceof List<?> wsList)) return;
+        for (Object ws : wsList) {
+            if (!(ws instanceof EmiIngredient ei)) continue;
+            for (EmiStack es : ei.getEmiStacks()) {
+                if (es != null && !es.isEmpty() && es.getId() != null && !list.contains(es.getId())) list.add(es.getId());
             }
-        } catch (Throwable ignored) {}
-    }
-
-    private static void addCategoryManagerWorkstations(EmiRecipe recipe, List<ResourceLocation> list) {
-        try {
-            var rm = dev.emi.emi.api.EmiApi.getRecipeManager();
-            if (rm == null) return;
-            var catWs = rm.getWorkstations(recipe.getCategory());
-            if (catWs == null) return;
-            for (Object ws : catWs) {
-                addEmiIngredientToWorkstations(ws, list);
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private static void addEmiIngredientToWorkstations(Object ws, List<ResourceLocation> list) {
-        if (!(ws instanceof EmiIngredient ei)) return;
-        for (EmiStack es : ei.getEmiStacks()) {
-            addSingleEmiStackToWorkstations(es, list);
         }
     }
 
-    private static void addSingleEmiStackToWorkstations(EmiStack es, List<ResourceLocation> list) {
-        if (es == null || es.isEmpty() || es.getId() == null) return;
-        if (!list.contains(es.getId())) {
-            list.add(es.getId());
-        }
-    }
-
-    public static boolean isIgnoredInput(ResourceLocation id, double chance) {
-        return CoreUtil.RecipeConversion.isIgnoredInput(id, chance);
-    }
-
-    public static boolean isProgrammedCircuit(ResourceLocation id) {
-        return CoreUtil.RecipeConversion.isProgrammedCircuit(id);
-    }
-
-    public static int extractCircuitFromEmiStack(EmiStack stack) {
-        if (stack == null) return -1;
-        CompoundTag nbt = stack.getNbt();
-        if (nbt != null && nbt.contains("Configuration")) {
-            return nbt.getInt("Configuration");
-        }
-        ItemStack is = stack.getItemStack();
-        if (is != null && is.hasTag() && is.getTag().contains("Configuration")) {
-            return is.getTag().getInt("Configuration");
-        }
-        return -1;
-    }
-
-    private static void checkAndApplyCircuitInput(CoreModelNode node, EmiStack stack) {
-        if (node == null || stack == null) return;
-        if (!isProgrammedCircuit(stack.getId())) return;
-        if (node.getCircuitNumber() >= 0) return;
-        int circuit = extractCircuitFromEmiStack(stack);
-        if (circuit >= 0) {
-            node.setCircuitNumber(circuit);
-        }
-    }
-
-    public static boolean isDummyConditionMarker(ResourceLocation id) {
-        return CoreUtil.RecipeConversion.isDummyConditionMarker(id);
-    }
-
-    public static boolean isIgnoredWorkstation(ResourceLocation id) {
-        return CoreUtil.RecipeConversion.isIgnoredWorkstation(id);
-    }
-
+    /** The machine to show: a listed single-block, else any listed machine, else an item named like the category. */
     public static ResourceLocation findMachineIcon(EmiRecipe recipe) {
         if (recipe == null) return null;
-
         List<ResourceLocation> allWs = findAllWorkstations(recipe);
+        allWs.removeIf(ws -> ws == null || RecipeConversion.isDummyConditionMarker(ws) || RecipeConversion.isIgnoredWorkstation(ws));
         for (ResourceLocation ws : allWs) {
-            if (ws != null && !isDummyConditionMarker(ws) && !isIgnoredWorkstation(ws) && !CoreCatalogMultiblocks.isMultiblock(ws)) {
-                return ws;
-            }
+            if (!CoreCatalogMultiblocks.isMultiblock(ws)) return ws;
         }
-        for (ResourceLocation ws : allWs) {
-            if (ws != null && !isDummyConditionMarker(ws) && !isIgnoredWorkstation(ws)) {
-                return ws;
-            }
+        if (!allWs.isEmpty()) return allWs.get(0);
+
+        if (recipe.getCategory() == null || recipe.getCategory().getId() == null) return null;
+        ResourceLocation catId = recipe.getCategory().getId();
+        String ns = catId.getNamespace();
+        String path = catId.getPath();
+        if (ForgeRegistries.ITEMS.containsKey(catId)) return catId;
+        for (String candidate : new String[]{ns + ":lv_" + path, ns + ":" + path + "_lv", "gtceu:lv_" + path, "gtceu:" + path}) {
+            ResourceLocation id = ResourceLocation.tryParse(candidate);
+            if (id != null && ForgeRegistries.ITEMS.containsKey(id)) return id;
         }
-
-        // 2. Try Category ID matching in ForgeRegistries.ITEMS
-        if (recipe.getCategory() != null && recipe.getCategory().getId() != null) {
-            ResourceLocation catId = recipe.getCategory().getId();
-            String ns = catId.getNamespace();
-            String path = catId.getPath();
-
-            if (ForgeRegistries.ITEMS.containsKey(catId)) {
-                return catId;
-            }
-
-            ResourceLocation lvId = ResourceLocation.tryParse(ns + ":lv_" + path);
-            if (lvId != null && ForgeRegistries.ITEMS.containsKey(lvId)) {
-                return lvId;
-            }
-
-            ResourceLocation lvId2 = ResourceLocation.tryParse(ns + ":" + path + "_lv");
-            if (lvId2 != null && ForgeRegistries.ITEMS.containsKey(lvId2)) {
-                return lvId2;
-            }
-
-            ResourceLocation gtLvId = ResourceLocation.tryParse("gtceu:lv_" + path);
-            if (gtLvId != null && ForgeRegistries.ITEMS.containsKey(gtLvId)) {
-                return gtLvId;
-            }
-
-            ResourceLocation gtId = ResourceLocation.tryParse("gtceu:" + path);
-            if (gtId != null && ForgeRegistries.ITEMS.containsKey(gtId)) {
-                return gtId;
-            }
-        }
-
         return null;
     }
 
-    public static CoreModelRecipe.Stack convertEmiStack(EmiStack stack, long amount, float chance) {
+    private static CoreModelRecipe.Stack convertEmiStack(EmiStack stack, long amount, float chance) {
         if (stack.isEmpty()) return null;
-
         ResourceLocation id = stack.getId();
         String displayName = stack.getName().getString();
-
         Object key = stack.getKey();
         if (key instanceof Fluid fluid && fluid != Fluids.EMPTY) {
             ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fluid);
             return CoreModelRecipe.Stack.fluid(fluidId != null ? fluidId : id, displayName, amount, chance);
-        } else if (key != null && key.getClass().getName().contains("FluidStack")) {
+        }
+        if (key != null && key.getClass().getName().contains("FluidStack")) {
             try {
                 Method getFluidMethod = key.getClass().getMethod("getFluid");
-                Object fl = getFluidMethod.invoke(key);
-                if (fl instanceof Fluid fluid && fluid != Fluids.EMPTY) {
+                if (getFluidMethod.invoke(key) instanceof Fluid fluid && fluid != Fluids.EMPTY) {
                     ResourceLocation fluidId = ForgeRegistries.FLUIDS.getKey(fluid);
                     return CoreModelRecipe.Stack.fluid(fluidId != null ? fluidId : id, displayName, amount, chance);
                 }
             } catch (Throwable ignored) {}
             return CoreModelRecipe.Stack.fluid(id, displayName, amount, chance);
-        } else if (id != null) {
-            if (ForgeRegistries.FLUIDS.containsKey(id)) {
-                return CoreModelRecipe.Stack.fluid(id, displayName, amount, chance);
-            }
-            ResourceLocation tagFluid = findFirstFluidInTag(id);
-            if (tagFluid != null) {
-                return CoreModelRecipe.Stack.fluid(tagFluid, displayName, amount, chance);
-            }
-            return CoreModelRecipe.Stack.item(id, displayName, amount, chance);
-        } else {
-            return CoreModelRecipe.Stack.item(id, displayName, amount, chance);
         }
+        if (id != null) {
+            if (ForgeRegistries.FLUIDS.containsKey(id)) return CoreModelRecipe.Stack.fluid(id, displayName, amount, chance);
+            ResourceLocation tagFluid = firstFluidInTag(id);
+            if (tagFluid != null) return CoreModelRecipe.Stack.fluid(tagFluid, displayName, amount, chance);
+        }
+        return CoreModelRecipe.Stack.item(id, displayName, amount, chance);
     }
 
-    private static ResourceLocation findFirstFluidInTag(ResourceLocation tagId) {
+    private static ResourceLocation firstFluidInTag(ResourceLocation tagId) {
         try {
-            var tagKey = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, tagId);
+            var tagKey = TagKey.create(Registries.FLUID, tagId);
             if (!ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) return null;
             var it = ForgeRegistries.FLUIDS.tags().getTag(tagKey).iterator();
             if (!it.hasNext()) return null;
             Fluid firstFluid = it.next();
-            if (firstFluid != null && firstFluid != Fluids.EMPTY) {
-                return ForgeRegistries.FLUIDS.getKey(firstFluid);
-            }
-            return tagId;
+            return firstFluid != null && firstFluid != Fluids.EMPTY ? ForgeRegistries.FLUIDS.getKey(firstFluid) : tagId;
         } catch (Throwable ignored) {
             return null;
         }
     }
 
-    private static void processRecipeInput(
-            CoreModelNode node,
-            EmiIngredient input,
-            int inIdx,
-            List<CoreModelRecipe.Stack> gtTickInputs,
-            List<SlotChance> extractedInputChances,
-            boolean[] usedInputChances
-    ) {
-        long reqAmount = input.getAmount();
-        float reqChance = input.getChance();
-        CoreModelRecipe.Stack primaryStack = null;
-        List<ResourceLocation> altIds = new ArrayList<>();
-
-        for (EmiStack stack : input.getEmiStacks()) {
-            primaryStack = collectEmiInputStack(node, stack, reqAmount, reqChance, primaryStack, altIds);
-        }
-
-        if (primaryStack == null) return;
-
-        collectFluidTagAlternatives(primaryStack, altIds);
-        primaryStack = applyTickIngredientScaling(primaryStack, gtTickInputs);
-        applySlotChance(primaryStack, inIdx, extractedInputChances, usedInputChances);
-        primaryStack.setAlternatives(altIds);
-        node.addInput(primaryStack);
-    }
-
-    private static CoreModelRecipe.Stack collectEmiInputStack(
-            CoreModelNode node,
-            EmiStack stack,
-            long reqAmount,
-            float reqChance,
-            CoreModelRecipe.Stack currentPrimary,
-            List<ResourceLocation> altIds
-    ) {
-        if (stack == null || stack.isEmpty()) return currentPrimary;
-        checkAndApplyCircuitInput(node, stack);
-        float effectiveChance = reqChance > 0 ? reqChance : stack.getChance();
-        if (isIgnoredInput(stack.getId(), effectiveChance)) return currentPrimary;
-
-        long finalAmount = reqAmount > 0 ? reqAmount : Math.max(1, stack.getAmount());
-        float finalChance = reqChance > 0 ? reqChance : (stack.getChance() > 0 ? stack.getChance() : 1.0f);
-        CoreModelRecipe.Stack is = convertEmiStack(stack, finalAmount, finalChance);
-        if (is == null || is.getId() == null || isIgnoredInput(is.getId(), is.getChance())) {
-            return currentPrimary;
-        }
-
-        if (!altIds.contains(is.getId())) {
-            altIds.add(is.getId());
-        }
-        return currentPrimary != null ? currentPrimary : is;
-    }
-
-    private static void collectFluidTagAlternatives(CoreModelRecipe.Stack primaryStack, List<ResourceLocation> altIds) {
-        if (!primaryStack.isFluid() || primaryStack.getId() == null) return;
-        try {
-            var tagKey = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, primaryStack.getId());
-            if (!ForgeRegistries.FLUIDS.tags().isKnownTagName(tagKey)) return;
-            for (Fluid fluid : ForgeRegistries.FLUIDS.tags().getTag(tagKey)) {
-                addFluidAlternative(altIds, fluid);
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private static void addFluidAlternative(List<ResourceLocation> altIds, Fluid fluid) {
-        ResourceLocation fId = ForgeRegistries.FLUIDS.getKey(fluid);
-        if (fId != null && !altIds.contains(fId)) {
-            altIds.add(fId);
-        }
-    }
-
-    private static void applySlotChance(CoreModelRecipe.Stack stack, int index, List<SlotChance> chances, boolean[] used) {
-        ViewerEmi.Chances.applySlotChance(stack, index, chances, used);
-    }
-
-    private static List<SlotChance> extractSlotChances(EmiRecipe recipe, boolean isInput) {
-        return ViewerEmi.Chances.extractSlotChances(recipe, isInput);
-    }
-
-    public static Object unwrapBackingRecipe(EmiRecipe recipe) {
-        return ViewerEmi.Details.unwrapBackingRecipe(recipe);
-    }
-
-    public static class RecipeDetails extends com.gtceu.calcboard.CoreModelRecipe.Details {
-    }
-
-    public static RecipeDetails extractRecipeDetails(EmiRecipe recipe, ResourceLocation preferredWorkstation) {
-        return ViewerEmi.Details.extractRecipeDetails(recipe, preferredWorkstation);
-    }
-
-    private static CoreModelRecipe.Stack applyTickIngredientScaling(CoreModelRecipe.Stack stack, List<CoreModelRecipe.Stack> tickList) {
-        if (stack == null || tickList == null || tickList.isEmpty()) {
-            return stack;
-        }
-        CoreModelRecipe.Stack matchingTick = com.gtceu.calcboard.CompatGregtechRecipes.Handler.findMatchingTickIngredient(tickList, stack);
-        if (matchingTick == null) {
-            return stack;
-        }
+    private static CoreModelRecipe.Stack scaleToTickIngredient(CoreModelRecipe.Stack stack, List<CoreModelRecipe.Stack> tickList) {
+        if (tickList == null || tickList.isEmpty()) return stack;
+        CoreModelRecipe.Stack matchingTick = Handler.findMatchingTickIngredient(tickList, stack);
+        if (matchingTick == null) return stack;
         CoreModelRecipe.Stack scaled = stack.withAmount(matchingTick.getAmount());
         if (matchingTick.getChance() > 0) {
             scaled.setChance(matchingTick.getChance());
             scaled.setTierChanceBoost(matchingTick.getTierChanceBoost());
         }
         return scaled;
-    }
-
-    private static boolean containsIngredient(List<CoreModelRecipe.Stack> list, CoreModelRecipe.Stack target) {
-        if (list == null || target == null || target.getId() == null) {
-            return false;
-        }
-        for (CoreModelRecipe.Stack s : list) {
-            if (s != null && Objects.equals(s.getId(), target.getId()) && s.isFluid() == target.isFluid()) {
-                return true;
-            }
-        }
-        return false;
     }
 }

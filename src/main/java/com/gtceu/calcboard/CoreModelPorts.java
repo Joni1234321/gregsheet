@@ -1,11 +1,11 @@
 package com.gtceu.calcboard;
 
 import java.util.Objects;
-import java.util.UUID;
 
 public final class CoreModelPorts {
     private CoreModelPorts() {}
 
+    /** A module's boundary pin node; its pin role is fixed-size (32x32) and always operational. */
     public abstract static class BoundaryPin extends CoreModelNode {
 
         public enum PinDirection {
@@ -13,36 +13,19 @@ public final class CoreModelPorts {
             OUTPUT
         }
 
-        public BoundaryPin(String id, String name, PinDirection direction) {
+        BoundaryPin(String id, String name, PinDirection direction, CoreModelRecipe.Stack ingredient) {
             super(id, name, 20.0, 0.0, CoreModelTypes.Voltage.LV);
-            CoreModelRoles.BoundaryPin pinRole = new CoreModelRoles.BoundaryPin(direction, name != null ? name : "", 0, null);
-            setRole(pinRole);
-            this.setCardWidth(32);
-            this.setCardHeight(32);
-        }
-
-        @Override
-        public int getCardWidth() {
-            return 32;
-        }
-
-        @Override
-        public int getCardHeight() {
-            return 32;
+            setRole(new CoreModelRoles.BoundaryPin(direction, name, 0, ingredient));
         }
 
         public PinDirection getDirection() {
             return asBoundaryPin().getDirection();
         }
 
-        public void setDirection(PinDirection direction) {
-            asBoundaryPin().setDirection(direction);
-        }
-
         @Override
         public void setName(String name) {
             super.setName(name);
-            if (isBoundaryPin() && !Objects.equals(asBoundaryPin().getPinLabel(), name)) {
+            if (!Objects.equals(asBoundaryPin().getPinLabel(), name)) {
                 asBoundaryPin().setPinLabel(name != null ? name : "");
             }
         }
@@ -51,20 +34,8 @@ public final class CoreModelPorts {
             return asBoundaryPin().getPinLabel();
         }
 
-        public void setPinLabel(String pinLabel) {
-            asBoundaryPin().setPinLabel(pinLabel);
-        }
-
         public CoreModelRecipe.Stack getBoundIngredient() {
             return asBoundaryPin().getBoundIngredient();
-        }
-
-        public void setBoundIngredient(CoreModelRecipe.Stack boundIngredient) {
-            asBoundaryPin().setBoundIngredient(boundIngredient);
-        }
-
-        public int getTargetPortIndex() {
-            return asBoundaryPin().getTargetPortIndex();
         }
 
         public void setTargetPortIndex(int targetPortIndex) {
@@ -75,52 +46,26 @@ public final class CoreModelPorts {
         public boolean isBoundaryPin() {
             return true;
         }
-
-        @Override
-        public boolean isOperational(CoreModelGraph graph) {
-            return true;
-        }
     }
 
-    /**
-     * Represents an input boundary pin inside a compound module sub-page.
-     * Supplies ingredients entering the module to downstream internal nodes.
-     */
+    /** Input pin inside a module page: supplies what enters the module to the nodes inside. */
     public static class ModuleInput extends BoundaryPin {
-
         public ModuleInput(String id, String name, CoreModelRecipe.Stack ingredient) {
-            super(id != null ? id : UUID.randomUUID().toString(), name != null ? name : "Input Pin", PinDirection.INPUT);
-            setBoundIngredient(ingredient);
-            if (ingredient != null) {
-                addOutput(ingredient.copy());
-            }
+            super(id, name != null ? name : "Input Pin", PinDirection.INPUT, ingredient);
+            if (ingredient != null) addOutput(ingredient.copy());
         }
     }
 
-    /**
-     * Represents an output boundary pin inside a compound module sub-page.
-     * Collects ingredients produced inside the module to be exposed to outer parent pages.
-     */
+    /** Output pin inside a module page: collects what the module hands to the parent page. */
     public static class ModuleOutput extends BoundaryPin {
-
         public ModuleOutput(String id, String name, CoreModelRecipe.Stack ingredient) {
-            super(id != null ? id : UUID.randomUUID().toString(), name != null ? name : "Output Pin", PinDirection.OUTPUT);
-            setBoundIngredient(ingredient);
-            if (ingredient != null) {
-                addInput(ingredient.copy());
-            }
+            super(id, name != null ? name : "Output Pin", PinDirection.OUTPUT, ingredient);
+            if (ingredient != null) addInput(ingredient.copy());
         }
     }
 
-    /**
-     * Projected port descriptor synthesized dynamically from a base recipe and current hardware configuration.
-     */
-    public record Projected(
-            CoreModelRecipe.Stack stack,
-            Role role,
-            int coreIndex,
-            String sourceAddonId
-    ) {
+    /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */
+    public record Projected(CoreModelRecipe.Stack stack, Role role, int coreIndex, String sourceAddonId) {
         public Projected {
             Objects.requireNonNull(stack, "stack cannot be null");
             if (role == null) role = Role.CORE_RECIPE;
@@ -139,33 +84,18 @@ public final class CoreModelPorts {
         }
 
         public boolean isAuxiliary() {
-            return role == Role.AUXILIARY_INPUT || role == Role.AUXILIARY_OUTPUT;
+            return role != Role.CORE_RECIPE;
         }
     }
 
-    /**
-     * Immutable record specifying a cross-page flow export target for a junction node.
-     * Defines target page identifier, allocation priority, and optional flow cap.
-     */
-    public record CrossPageTarget(
-        String targetPageId,
-        int priority,
-        double fixedLimit
-    ) {
+    /** Where a junction exports to on another page, with a priority (0-99) and an optional flow cap. */
+    public record CrossPageTarget(String targetPageId, int priority, double fixedLimit) {
         public CrossPageTarget {
             if (targetPageId == null || targetPageId.isBlank()) {
                 throw new IllegalArgumentException("targetPageId cannot be blank");
             }
             priority = Math.max(0, Math.min(99, priority));
             fixedLimit = Double.isFinite(fixedLimit) ? Math.max(0.0, fixedLimit) : 0.0;
-        }
-
-        public CrossPageTarget(String targetPageId) {
-            this(targetPageId, 0, 0.0);
-        }
-
-        public CrossPageTarget(String targetPageId, int priority) {
-            this(targetPageId, priority, 0.0);
         }
 
         public boolean hasFixedLimit() {
@@ -175,35 +105,12 @@ public final class CoreModelPorts {
         public boolean hasLimit() {
             return hasFixedLimit();
         }
-
-        public CrossPageTarget withPriority(int newPriority) {
-            return new CrossPageTarget(targetPageId, newPriority, fixedLimit);
-        }
-
-        public CrossPageTarget withFixedLimit(double newLimit) {
-            return new CrossPageTarget(targetPageId, priority, newLimit);
-        }
     }
 
-    /**
-     * Functional classification of a projected port.
-     * Distinguishes core recipe inputs/outputs from dynamic hardware-injected sidecar ports.
-     */
+    /** Base-recipe slots keep stable 0-based indices; auxiliary ones are added by hardware settings. */
     public enum Role {
-        /**
-         * Core ingredient defined by the base recipe specification.
-         * Guaranteed to maintain stable 0-based ordering and indices.
-         */
         CORE_RECIPE,
-
-        /**
-         * Auxiliary input injected by hardware configuration (e.g., steam, coolant, lubricant, oxidizer).
-         */
         AUXILIARY_INPUT,
-
-        /**
-         * Auxiliary byproduct output injected by hardware configuration (e.g., condensate, ash).
-         */
         AUXILIARY_OUTPUT
     }
 }

@@ -1,22 +1,19 @@
 package com.gtceu.calcboard;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.storage.LevelResource;
 
-/**
- * Client-only helper for accessing client level, recipe manager, and language manager safely.
- */
-public final class CalcBoardClient implements com.gtceu.calcboard.CoreCatalog.LevelRecipes {
+/** Client-only access to the level's recipes, the language and the save file. */
+public final class CalcBoardClient implements CoreCatalog.LevelRecipes {
 
     public static final CalcBoardClient INSTANCE = new CalcBoardClient();
 
@@ -24,56 +21,31 @@ public final class CalcBoardClient implements com.gtceu.calcboard.CoreCatalog.Le
 
     @Override
     public boolean isRecipeBakingComplete() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.level == null) return false;
-        return com.gtceu.calcboard.Viewer.getActiveAdapter().isRecipeBakingComplete();
+        return Minecraft.getInstance().level != null && Viewer.getActiveAdapter().isRecipeBakingComplete();
     }
 
     @Override
     public void collectClientRecipes(Consumer<ItemStack> collector) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.level == null) return;
-        RecipeManager recipeManager = mc.level.getRecipeManager();
-        if (recipeManager == null) return;
-
-        RegistryAccess access = mc.level.registryAccess();
-        for (Recipe<?> r : recipeManager.getRecipes()) {
-            collectRecipeOutputs(r, access, collector);
-        }
-    }
-
-    private void collectRecipeOutputs(Recipe<?> r, RegistryAccess access, Consumer<ItemStack> collector) {
-        try {
-            List<ItemStack> temp = new java.util.ArrayList<>();
-            com.gtceu.calcboard.CoreCatalogCrawler.extractRecipeOutputs(r, temp);
-            if (temp.isEmpty()) {
-                addFallbackRecipeResult(r, access, temp);
-            }
-            for (ItemStack is : temp) {
-                acceptIfValid(is, collector);
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private void addFallbackRecipeResult(Recipe<?> r, RegistryAccess access, List<ItemStack> temp) {
-        ItemStack res = r.getResultItem(access);
-        if (res != null && !res.isEmpty()) {
-            temp.add(res);
-        }
-    }
-
-    private void acceptIfValid(ItemStack is, Consumer<ItemStack> collector) {
-        if (is != null && !is.isEmpty()) {
-            collector.accept(is);
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        RegistryAccess access = level.registryAccess();
+        for (Recipe<?> r : level.getRecipeManager().getRecipes()) {
+            try {
+                List<ItemStack> outputs = new ArrayList<>();
+                CoreCatalogCrawler.extractRecipeOutputs(r, outputs);
+                if (outputs.isEmpty()) outputs.add(r.getResultItem(access));
+                for (ItemStack is : outputs) {
+                    if (is != null && !is.isEmpty()) collector.accept(is);
+                }
+            } catch (Throwable ignored) {}
         }
     }
 
     @Override
     public ItemStack getRecipeResultItem(Recipe<?> r) {
-        if (r == null) return ItemStack.EMPTY;
-        Minecraft mc = Minecraft.getInstance();
+        var level = Minecraft.getInstance().level;
         try {
-            return mc != null && mc.level != null ? r.getResultItem(mc.level.registryAccess()) : r.getResultItem(RegistryAccess.EMPTY);
+            return r.getResultItem(level != null ? level.registryAccess() : RegistryAccess.EMPTY);
         } catch (Throwable ignored) {
             try {
                 return r.getResultItem(RegistryAccess.EMPTY);
@@ -85,65 +57,40 @@ public final class CalcBoardClient implements com.gtceu.calcboard.CoreCatalog.Le
 
     @Override
     public String getSelectedLanguage() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getLanguageManager() != null) {
-            return mc.getLanguageManager().getSelected();
-        }
-        return null;
+        return Minecraft.getInstance().getLanguageManager().getSelected();
     }
 
     @Override
     public RegistryAccess getRegistryAccess() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.level != null) {
-            return mc.level.registryAccess();
-        }
-        return null;
+        var level = Minecraft.getInstance().level;
+        return level != null ? level.registryAccess() : null;
     }
 
-    /**
-     * Client-only helper for resolving singleplayer and multiplayer save file paths.
-     */
     public static final class Saves {
-
-        private Saves() {}
-
         public static File getClientSaveFile(File defaultSaveDir) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc != null) {
-                // Case 1: Singleplayer world
-                if (mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null) {
-                    try {
-                        File worldRoot = mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toFile();
-                        File dir = new File(worldRoot, "gtcalcboard");
-                        if (!dir.exists()) dir.mkdirs();
-                        return new File(dir, "personal_board.nbt");
-                    } catch (Throwable ignored) {}
-                }
-
-                // Case 2: Dedicated multiplayer server connection
-                if (mc.getCurrentServer() != null && mc.getCurrentServer().ip != null && !mc.getCurrentServer().ip.isEmpty()) {
-                    String safeIp = mc.getCurrentServer().ip.replaceAll("[^a-zA-Z0-9.-]", "_");
-                    File dir = new File(defaultSaveDir, "servers/" + safeIp);
-                    if (!dir.exists()) dir.mkdirs();
-                    return new File(dir, "personal_board.nbt");
-                }
+            var server = mc.getSingleplayerServer();
+            if (server != null) {
+                try {
+                    return boardFile(new File(server.getWorldPath(LevelResource.ROOT).toFile(), "gtcalcboard"));
+                } catch (Throwable ignored) {}
+            }
+            var current = mc.getCurrentServer();
+            if (current != null && current.ip != null && !current.ip.isEmpty()) {
+                return boardFile(new File(defaultSaveDir, "servers/" + current.ip.replaceAll("[^a-zA-Z0-9.-]", "_")));
             }
             return null;
         }
+
+        private static File boardFile(File dir) {
+            if (!dir.exists()) dir.mkdirs();
+            return new File(dir, "personal_board.nbt");
+        }
     }
 
-    /**
-     * Centralized defensive helpers for client-side Minecraft resources,
-     * ensuring safe execution across window resizing, focus shifts, and headless environments.
-     */
+    /** Key and sound helpers that stay quiet when there is no game window (tests). */
     public static final class Safety {
-
-        private Safety() {}
-
         public static boolean isShiftDown() {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) return false;
             try {
                 return Screen.hasShiftDown();
             } catch (Throwable ignored) {
@@ -152,8 +99,6 @@ public final class CalcBoardClient implements com.gtceu.calcboard.CoreCatalog.Le
         }
 
         public static boolean isControlDown() {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) return false;
             try {
                 return Screen.hasControlDown();
             } catch (Throwable ignored) {
@@ -162,10 +107,8 @@ public final class CalcBoardClient implements com.gtceu.calcboard.CoreCatalog.Le
         }
 
         public static long getWindowHandleSafely() {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.getWindow() == null) return 0L;
             try {
-                return mc.getWindow().getWindow();
+                return Minecraft.getInstance().getWindow().getWindow();
             } catch (Throwable ignored) {
                 return 0L;
             }
@@ -173,20 +116,7 @@ public final class CalcBoardClient implements com.gtceu.calcboard.CoreCatalog.Le
 
         public static void playSoundSafely(SoundInstance sound) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.getSoundManager() == null || sound == null) return;
-            mc.getSoundManager().play(sound);
-        }
-
-        public static int getStringWidth(Font font, String text) {
-            if (text == null || text.isEmpty()) return 0;
-            if (font != null) {
-                try {
-                    return font.width(text);
-                } catch (Throwable ignored) {
-                    return text.length() * 6;
-                }
-            }
-            return text.length() * 6;
+            if (mc != null) mc.getSoundManager().play(sound);
         }
     }
 }

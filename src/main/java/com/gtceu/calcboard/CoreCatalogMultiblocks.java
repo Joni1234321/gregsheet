@@ -4,11 +4,13 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Universal Registry and Query Facade for Multiblock Structures and Capabilities.
- * Mod-specific multiblock discovery is delegated to each respective CoreMods.Adapter.
+ * What is known about multiblock controllers: coils, turbines, parallel and laser hatches, batch mode, steam,
+ * threading and more. Mod adapters fill it in; the multiblock shapes fill in the rest when asked.
  */
 public class CoreCatalogMultiblocks {
 
@@ -29,69 +31,73 @@ public class CoreCatalogMultiblocks {
     private static final Map<ResourceLocation, Double> STEAM_MULTIBLOCK_CONSUMPTIONS = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Integer> THREADING_MAX_HELIX_CAPACITY = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Integer> DEFAULT_MULTIBLOCK_PARALLELS = new ConcurrentHashMap<>();
+    private static final ResourceLocation COMBUSTION_GENERATOR = ResourceLocation.tryParse("gtceu:combustion_generator");
+    private static final Set<ResourceLocation> STEAM_ORE_FACTORIES = Set.of(
+            ResourceLocation.tryParse("gtceu:steam_ore_factory"),
+            ResourceLocation.tryParse("gtceu:bronze_steam_ore_factory"),
+            ResourceLocation.tryParse("gtceu:steel_steam_ore_factory")
+    );
     private static volatile boolean initialized = false;
     private static volatile boolean initializing = false;
 
-    static {
-        registerBaselineTurbines();
-        registerBaselineSteamMultiblocks();
+    /** Adds the controller to the set and marks it as a multiblock. */
+    private static void addController(Set<ResourceLocation> set, ResourceLocation controllerId) {
+        if (controllerId == null) return;
+        set.add(controllerId);
+        MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
+    }
+
+    /** Known from the registry, or learned from the multiblock's shape (and then remembered through {@code register}). */
+    private static boolean knownOrShapeHas(ResourceLocation id, Set<ResourceLocation> known, String ability, Consumer<ResourceLocation> register) {
+        if (known.contains(id)) return true;
+        var def = CoreCatalogParts.Structures.getStructure(id);
+        if (def == null || !def.supportsAbility(ability)) return false;
+        register.accept(id);
+        return true;
+    }
+
+    /** True if the machine icon or any workstation passes the test. */
+    private static boolean anyMachine(ResourceLocation icon, List<ResourceLocation> workstations, Predicate<ResourceLocation> test) {
+        if (icon != null && test.test(icon)) return true;
+        if (workstations == null) return false;
+        for (ResourceLocation ws : workstations) {
+            if (ws != null && test.test(ws)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isCombustionEngine(ResourceLocation id) {
+        CoreMods.Adapter adapter = CoreMods.getAdapterForMod(id.getNamespace());
+        return adapter != null && adapter.isCombustionEngine(id);
     }
 
     public static void registerMultiblock(ResourceLocation id) {
-        if (id != null) {
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(id);
-        }
+        if (id != null) MULTIBLOCK_RECIPE_CONTROLLERS.add(id);
     }
 
     public static void registerCoilMultiblock(ResourceLocation controllerId, ResourceLocation recipeCategoryId) {
-        if (controllerId != null) {
-            COIL_MULTIBLOCK_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
-        if (recipeCategoryId != null) {
-            COIL_RECIPE_CATEGORIES.add(recipeCategoryId);
-        }
+        addController(COIL_MULTIBLOCK_CONTROLLERS, controllerId);
+        if (recipeCategoryId != null) COIL_RECIPE_CATEGORIES.add(recipeCategoryId);
     }
 
+    /** Registers the controller (and its large_/_large alias) and the recipe type. Combustion engines are not turbines. */
     public static void registerTurbine(ResourceLocation controllerId, ResourceLocation recipeCategoryId, CoreModelTypes.Voltage baseTier, double baseProduction) {
         if (controllerId != null) {
-            CoreMods.Adapter adapter = CoreMods.getAdapterForMod(controllerId.getNamespace());
-            if (adapter != null && adapter.isCombustionEngine(controllerId)) {
-                return;
-            }
-            TURBINE_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-            CoreCatalog.Turbines.registerTurbineTierAndProduction(controllerId, baseTier, baseProduction);
-
-            ResourceLocation alias = getTurbineAlias(controllerId);
-            if (alias != null && !alias.equals(controllerId)) {
-                TURBINE_CONTROLLERS.add(alias);
-                MULTIBLOCK_RECIPE_CONTROLLERS.add(alias);
-                CoreCatalog.Turbines.registerTurbineTierAndProduction(alias, baseTier, baseProduction);
+            if (isCombustionEngine(controllerId)) return;
+            ResourceLocation alias = CoreCatalog.Turbines.getTurbineAlias(controllerId);
+            for (ResourceLocation id : alias != null && !alias.equals(controllerId) ? List.of(controllerId, alias) : List.of(controllerId)) {
+                addController(TURBINE_CONTROLLERS, id);
+                CoreCatalog.Turbines.registerTurbineTierAndProduction(id, baseTier, baseProduction);
             }
         }
-        if (recipeCategoryId != null) {
-            if (ResourceLocation.tryParse("gtceu:combustion_generator").equals(recipeCategoryId)) {
-                return;
-            }
+        if (recipeCategoryId != null && !COMBUSTION_GENERATOR.equals(recipeCategoryId)) {
             TURBINE_RECIPE_CATEGORIES.add(recipeCategoryId);
             CoreCatalog.Turbines.registerTurbineTierAndProduction(recipeCategoryId, baseTier, baseProduction);
         }
     }
 
-    public static void registerBaselineTurbines() {
-        CoreCatalog.Turbines.registerBaselineTurbines();
-    }
-
-    public static ResourceLocation getTurbineAlias(ResourceLocation id) {
-        return CoreCatalog.Turbines.getTurbineAlias(id);
-    }
-
     public static void registerBatchModeMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            BATCH_MODE_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
+        addController(BATCH_MODE_CONTROLLERS, controllerId);
     }
 
     public static void registerBatchModeController(ResourceLocation controllerId) {
@@ -103,109 +109,55 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerThroughputBoostingMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            THROUGHPUT_BOOSTING_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
+        addController(THROUGHPUT_BOOSTING_CONTROLLERS, controllerId);
     }
 
     public static boolean supportsThroughputBoosting(ResourceLocation controllerId) {
         if (controllerId == null) return false;
         ensureInitialized();
-        if (THROUGHPUT_BOOSTING_CONTROLLERS.contains(controllerId)) return true;
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(controllerId);
-        if (defStruct != null && defStruct.supportsAbility("THROUGHPUT_BOOSTING")) {
-            registerThroughputBoostingMultiblock(controllerId);
-            return true;
-        }
-        return false;
+        return knownOrShapeHas(controllerId, THROUGHPUT_BOOSTING_CONTROLLERS, "THROUGHPUT_BOOSTING", CoreCatalogMultiblocks::registerThroughputBoostingMultiblock);
     }
 
     public static void registerBulkProcessingMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            BULK_PROCESSING_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
+        addController(BULK_PROCESSING_CONTROLLERS, controllerId);
     }
 
     public static boolean supportsBulkProcessing(ResourceLocation controllerId) {
         if (controllerId == null) return false;
         ensureInitialized();
-        if (BULK_PROCESSING_CONTROLLERS.contains(controllerId)) return true;
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(controllerId);
-        if (defStruct != null && defStruct.supportsAbility("BULK_PROCESSING")) {
-            registerBulkProcessingMultiblock(controllerId);
-            return true;
-        }
-        return false;
+        return knownOrShapeHas(controllerId, BULK_PROCESSING_CONTROLLERS, "BULK_PROCESSING", CoreCatalogMultiblocks::registerBulkProcessingMultiblock);
     }
 
     public static void registerOverpressureMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            OVERPRESSURE_CONTROLLERS.add(controllerId);
-        }
+        if (controllerId != null) OVERPRESSURE_CONTROLLERS.add(controllerId);
     }
 
     public static boolean supportsOverpressure(ResourceLocation controllerId) {
         if (controllerId == null) return false;
         ensureInitialized();
-        if (OVERPRESSURE_CONTROLLERS.contains(controllerId)) return true;
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(controllerId);
-        if (defStruct != null && defStruct.supportsAbility("OVERPRESSURE")) {
-            registerOverpressureMultiblock(controllerId);
-            return true;
-        }
-        return false;
+        return knownOrShapeHas(controllerId, OVERPRESSURE_CONTROLLERS, "OVERPRESSURE", CoreCatalogMultiblocks::registerOverpressureMultiblock);
     }
 
     public static void registerCoilParallelMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            COIL_PARALLEL_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
+        addController(COIL_PARALLEL_CONTROLLERS, controllerId);
     }
 
     public static boolean isCoilParallelMultiblock(ResourceLocation controllerId) {
         if (controllerId == null) return false;
         ensureInitialized();
-        if (COIL_PARALLEL_CONTROLLERS.contains(controllerId)) return true;
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(controllerId);
-        if (defStruct != null && defStruct.supportsAbility("COIL_PARALLEL")) {
-            registerCoilParallelMultiblock(controllerId);
-            return true;
-        }
-        return false;
+        return knownOrShapeHas(controllerId, COIL_PARALLEL_CONTROLLERS, "COIL_PARALLEL", CoreCatalogMultiblocks::registerCoilParallelMultiblock);
     }
 
     public static boolean isCoilParallelMultiblock(CoreModelNode node) {
-        if (node == null) return false;
-        if (node.getMachineIcon() != null && isCoilParallelMultiblock(node.getMachineIcon())) return true;
-        for (ResourceLocation ws : node.getAvailableWorkstations()) {
-            if (ws != null && isCoilParallelMultiblock(ws)) return true;
-        }
-        return false;
+        return node != null && anyMachine(node.getMachineIcon(), node.getAvailableWorkstations(), CoreCatalogMultiblocks::isCoilParallelMultiblock);
     }
 
-    private static final Set<ResourceLocation> STEAM_ORE_FACTORIES = Set.of(
-            ResourceLocation.tryParse("gtceu:steam_ore_factory"),
-            ResourceLocation.tryParse("gtceu:bronze_steam_ore_factory"),
-            ResourceLocation.tryParse("gtceu:steel_steam_ore_factory")
-    );
-
     public static boolean isSteamOreFactory(CoreModelNode node) {
-        if (node == null) return false;
-        if (node.getMachineIcon() != null && STEAM_ORE_FACTORIES.contains(node.getMachineIcon())) return true;
-        for (ResourceLocation ws : node.getAvailableWorkstations()) {
-            if (ws != null && STEAM_ORE_FACTORIES.contains(ws)) return true;
-        }
-        return false;
+        return node != null && anyMachine(node.getMachineIcon(), node.getAvailableWorkstations(), STEAM_ORE_FACTORIES::contains);
     }
 
     public static void registerParallelHatchMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            PARALLEL_HATCH_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
+        addController(PARALLEL_HATCH_CONTROLLERS, controllerId);
     }
 
     public static void registerParallelHatchController(ResourceLocation controllerId) {
@@ -213,10 +165,7 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerLaserHatchMultiblock(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            LASER_HATCH_CONTROLLERS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-        }
+        addController(LASER_HATCH_CONTROLLERS, controllerId);
     }
 
     public static void registerLaserHatchController(ResourceLocation controllerId) {
@@ -228,14 +177,10 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerSteamMultiblock(ResourceLocation controllerId, int defaultParallel, double steamDrainRate) {
-        if (controllerId != null) {
-            STEAM_MULTIBLOCKS.add(controllerId);
-            MULTIBLOCK_RECIPE_CONTROLLERS.add(controllerId);
-            DEFAULT_MULTIBLOCK_PARALLELS.put(controllerId, defaultParallel);
-            if (steamDrainRate > 0) {
-                STEAM_MULTIBLOCK_CONSUMPTIONS.put(controllerId, steamDrainRate);
-            }
-        }
+        if (controllerId == null) return;
+        addController(STEAM_MULTIBLOCKS, controllerId);
+        DEFAULT_MULTIBLOCK_PARALLELS.put(controllerId, defaultParallel);
+        if (steamDrainRate > 0) STEAM_MULTIBLOCK_CONSUMPTIONS.put(controllerId, steamDrainRate);
     }
 
     public static void registerThreadingMultiblock(ResourceLocation controllerId, int maxHelixCount) {
@@ -246,15 +191,11 @@ public class CoreCatalogMultiblocks {
     }
 
     public static void registerPerfectOverclockMachine(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            PERFECT_OVERCLOCK_MACHINES.add(controllerId);
-        }
+        if (controllerId != null) PERFECT_OVERCLOCK_MACHINES.add(controllerId);
     }
 
     public static void unregisterPerfectOverclockMachine(ResourceLocation controllerId) {
-        if (controllerId != null) {
-            PERFECT_OVERCLOCK_MACHINES.remove(controllerId);
-        }
+        if (controllerId != null) PERFECT_OVERCLOCK_MACHINES.remove(controllerId);
     }
 
     public static boolean isPerfectOverclockMachine(ResourceLocation id) {
@@ -265,98 +206,71 @@ public class CoreCatalogMultiblocks {
         return adapter != null && adapter.hasNativePerfectOverclock(id);
     }
 
-    public static void registerBaselinePerfectOverclockMachines() {
-        CoreMods.Adapter adapter = CoreMods.getAdapterForMod("gtceu");
-        if (adapter != null) {
-            ResourceLocation lcr = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
-            if (lcr != null && adapter.hasNativePerfectOverclock(lcr)) {
-                registerPerfectOverclockMachine(lcr);
-            }
+    private static void registerBaselineSteamMultiblocks() {
+        for (String id : List.of("steam_grinder", "steam_oven", "steam_compressor", "steam_hammer", "steam_alloy_smelter",
+                "steam_purifier", "steam_rock_breaker", "steam_kiln")) {
+            registerSteamMultiblock(ResourceLocation.tryParse("gtceu:" + id), 8);
         }
-    }
-
-    public static void registerBaselineSteamMultiblocks() {
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_grinder"), 8);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_oven"), 8);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_compressor"), 8);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_ore_factory"), 6);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:bronze_steam_ore_factory"), 6);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steel_steam_ore_factory"), 6);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_hammer"), 8);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_alloy_smelter"), 8);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_purifier"), 8);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_rock_breaker"), 8);
-        registerSteamMultiblock(ResourceLocation.tryParse("gtceu:steam_kiln"), 8);
+        for (ResourceLocation id : STEAM_ORE_FACTORIES) registerSteamMultiblock(id, 6);
     }
 
     public static void registerDefaultParallel(ResourceLocation controllerId, int defaultParallel) {
-        if (controllerId != null && defaultParallel > 1) {
-            DEFAULT_MULTIBLOCK_PARALLELS.put(controllerId, defaultParallel);
-        }
+        if (controllerId != null && defaultParallel > 1) DEFAULT_MULTIBLOCK_PARALLELS.put(controllerId, defaultParallel);
     }
 
     public static boolean isSteamMultiblock(ResourceLocation id) {
-        if (id == null) return false;
-        return STEAM_MULTIBLOCKS.contains(id);
+        return id != null && STEAM_MULTIBLOCKS.contains(id);
     }
 
+    /** A multiblock with an energy hatch added runs on EU, not steam. */
     public static boolean isSteamMultiblock(CoreModelNode node) {
         if (node == null || !node.isMultiblock()) return false;
-        if (hasEnergyHatchAddon(node)) return false;
-        if (node.getMachineIcon() != null) {
-            return isSteamMultiblock(node.getMachineIcon());
-        }
-        if (node.getSteamMode() != null && node.getSteamMode().isSteam()) return true;
-        if (node.getMultiblockWorkstation() != null && isSteamMultiblock(node.getMultiblockWorkstation())) {
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean hasEnergyHatchAddon(CoreModelNode node) {
-        if (node.getAddons() == null) return false;
-        for (CoreCatalogAddon addon : node.getAddons()) {
-            if (addon != null && addon.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) {
-                return true;
+        if (node.getAddons() != null) {
+            for (CoreCatalogAddon addon : node.getAddons()) {
+                if (addon != null && addon.getCategory() == CoreCatalogAddon.Category.ENERGY_HATCH) return false;
             }
         }
-        return false;
+        if (node.getMachineIcon() != null) return isSteamMultiblock(node.getMachineIcon());
+        if (node.getSteamMode() != null && node.getSteamMode().isSteam()) return true;
+        return isSteamMultiblock(node.getMultiblockWorkstation());
     }
 
-    public static double getSteamConsumption(ResourceLocation id, CoreModelTypes.SteamMode mode) {
+    /** Steam use per tick; low pressure uses half. */
+    public static double getSteamMultiblockConsumption(ResourceLocation id, CoreModelTypes.SteamMode mode) {
+        boolean low = mode == CoreModelTypes.SteamMode.LOW_PRESSURE;
         if (id == null) return 32.0;
         Double customRate = STEAM_MULTIBLOCK_CONSUMPTIONS.get(id);
-        if (customRate != null && customRate > 0) {
-            return (mode == CoreModelTypes.SteamMode.LOW_PRESSURE) ? customRate / 2.0 : customRate;
-        }
-        return (mode == CoreModelTypes.SteamMode.LOW_PRESSURE) ? 32.0 : 64.0;
-    }
-
-    public static double getSteamMultiblockConsumption(ResourceLocation id, CoreModelTypes.SteamMode mode) {
-        return getSteamConsumption(id, mode);
-    }
-
-    public static void initialize() {
-        initialize(null);
+        if (customRate != null && customRate > 0) return low ? customRate / 2.0 : customRate;
+        return low ? 32.0 : 64.0;
     }
 
     public static java.util.concurrent.CompletableFuture<Void> initializeAsync() {
         if (initialized || initializing) return java.util.concurrent.CompletableFuture.completedFuture(null);
-        return java.util.concurrent.CompletableFuture.runAsync(CoreCatalogMultiblocks::initialize, net.minecraft.Util.backgroundExecutor());
+        return java.util.concurrent.CompletableFuture.runAsync(() -> initialize(null), net.minecraft.Util.backgroundExecutor());
     }
 
-    public static void initialize(Object rmObj) {
+    private static void initialize(Object rmObj) {
         if (initialized || initializing) return;
         synchronized (CoreCatalogMultiblocks.class) {
             if (initialized || initializing) return;
             initializing = true;
             try {
-                registerBaselineTurbines();
-                registerBaselinePerfectOverclockMachines();
+                CoreCatalog.Turbines.registerBaselineTurbines();
+                CoreMods.Adapter gt = CoreMods.getAdapterForMod("gtceu");
+                ResourceLocation lcr = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
+                if (gt != null && gt.hasNativePerfectOverclock(lcr)) registerPerfectOverclockMachine(lcr);
                 registerBaselineSteamMultiblocks();
-                initializeStructureCatalog();
-                scanEmiMultiblockRecipes(rmObj);
-                scanAdapterMultiblocks(rmObj);
+                try {
+                    CoreCatalogParts.Structures.initialize();
+                } catch (Throwable ignored) {}
+                CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockControllers(MULTIBLOCK_RECIPE_CONTROLLERS::add));
+                for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
+                    try {
+                        adapter.scanMultiblocks(rmObj);
+                    } catch (Throwable t) {
+                        CalcBoard.LOGGER.warn("[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}", adapter.getModId(), t.getMessage());
+                    }
+                }
             } finally {
                 initialized = true;
                 initializing = false;
@@ -364,98 +278,43 @@ public class CoreCatalogMultiblocks {
         }
     }
 
-    private static void initializeStructureCatalog() {
-        try {
-            com.gtceu.calcboard.CoreCatalogParts.Structures.initialize();
-        } catch (Throwable ignored) {}
-    }
-
-    private static void scanAdapterMultiblocks(Object rmObj) {
-        for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
-            try {
-                adapter.scanMultiblocks(rmObj);
-            } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.warn(
-                        "[GTCalcBoard] [CoreCatalogMultiblocks] Adapter '{}' scanMultiblocks failed: {}",
-                        adapter.getModId(), t.getMessage()
-                );
-            }
-        }
-    }
-
-    private static void scanEmiMultiblockRecipes(Object rmObj) {
-        CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverMultiblockControllers(MULTIBLOCK_RECIPE_CONTROLLERS::add));
-    }
-
     public static void reinitialize() {
         reinitialize(null);
     }
 
+    /** Forgets everything and scans again; rmObj is the recipe viewer's recipe manager, if any. */
     public static void reinitialize(Object rmObj) {
         initialized = false;
-        MULTIBLOCK_RECIPE_CONTROLLERS.clear();
-        COIL_MULTIBLOCK_CONTROLLERS.clear();
-        COIL_RECIPE_CATEGORIES.clear();
-        TURBINE_CONTROLLERS.clear();
-        TURBINE_RECIPE_CATEGORIES.clear();
+        for (Collection<?> c : List.of(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, COIL_RECIPE_CATEGORIES, TURBINE_CONTROLLERS,
+                TURBINE_RECIPE_CATEGORIES, BATCH_MODE_CONTROLLERS, THROUGHPUT_BOOSTING_CONTROLLERS, BULK_PROCESSING_CONTROLLERS,
+                OVERPRESSURE_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS, LASER_HATCH_CONTROLLERS, PERFECT_OVERCLOCK_MACHINES, STEAM_MULTIBLOCKS)) {
+            c.clear();
+        }
         CoreCatalog.Turbines.clear();
         DEFAULT_MULTIBLOCK_PARALLELS.clear();
-        BATCH_MODE_CONTROLLERS.clear();
-        THROUGHPUT_BOOSTING_CONTROLLERS.clear();
-        BULK_PROCESSING_CONTROLLERS.clear();
-        OVERPRESSURE_CONTROLLERS.clear();
-        PARALLEL_HATCH_CONTROLLERS.clear();
-        LASER_HATCH_CONTROLLERS.clear();
-        PERFECT_OVERCLOCK_MACHINES.clear();
-        STEAM_MULTIBLOCKS.clear();
         STEAM_MULTIBLOCK_CONSUMPTIONS.clear();
         THREADING_MAX_HELIX_CAPACITY.clear();
         initialize(rmObj);
     }
 
-    public static boolean isInitialized() {
-        return initialized;
+    private static void ensureInitialized() {
+        if (!initialized || MULTIBLOCK_RECIPE_CONTROLLERS.isEmpty()) initialize(null);
     }
 
-    private static void ensureInitialized() {
-        if (!initialized || MULTIBLOCK_RECIPE_CONTROLLERS.isEmpty()) {
-            initialize();
-        }
+    /** Starts the scan unless it is done or running. */
+    private static void initIfNeeded() {
+        if (!initialized && !initializing) initialize(null);
     }
 
     public static boolean supportsLaserHatch(ResourceLocation machineIcon, List<ResourceLocation> availableWorkstations) {
         ensureInitialized();
-        if (machineIcon != null && LASER_HATCH_CONTROLLERS.contains(machineIcon)) {
-            return true;
-        }
-        if (availableWorkstations == null) return false;
-        for (ResourceLocation ws : availableWorkstations) {
-            if (ws != null && LASER_HATCH_CONTROLLERS.contains(ws)) {
-                return true;
-            }
-        }
-        return false;
+        return anyMachine(machineIcon, availableWorkstations, LASER_HATCH_CONTROLLERS::contains);
     }
 
+    /** A combustion engine as the machine never takes a rotor. */
     public static boolean supportsTurbineRotor(ResourceLocation machineIcon, List<ResourceLocation> availableWorkstations) {
-        if (machineIcon != null) {
-            CoreMods.Adapter adapter = CoreMods.getAdapterForMod(machineIcon.getNamespace());
-            if (adapter != null && adapter.isCombustionEngine(machineIcon)) {
-                return false;
-            }
-        }
-        if (isTurbineMachine(machineIcon)) return true;
-        if (availableWorkstations == null) return false;
-        for (ResourceLocation ws : availableWorkstations) {
-            if (ws != null) {
-                CoreMods.Adapter adapter = CoreMods.getAdapterForMod(ws.getNamespace());
-                if (adapter != null && adapter.isCombustionEngine(ws)) {
-                    continue;
-                }
-                if (isTurbineMachine(ws)) return true;
-            }
-        }
-        return false;
+        if (machineIcon != null && isCombustionEngine(machineIcon)) return false;
+        return anyMachine(machineIcon, availableWorkstations, CoreCatalogMultiblocks::isTurbineMachine);
     }
 
     public static boolean supportsParallelHatch(ResourceLocation controllerId) {
@@ -466,78 +325,39 @@ public class CoreCatalogMultiblocks {
         return supportsParallelHatch(machineIcon, availableWorkstations, null);
     }
 
+    /** Checks the machine icon alone if there is one, else the workstations, then the recipe type. Turbines never do. */
     public static boolean supportsParallelHatch(ResourceLocation machineIcon, List<ResourceLocation> availableWorkstations, ResourceLocation categoryId) {
         ensureInitialized();
-        if (machineIcon != null) {
-            return checkParallelHatch(machineIcon);
-        }
+        Predicate<ResourceLocation> check = id -> id != null && !isTurbineMachine(id)
+                && knownOrShapeHas(id, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH", CoreCatalogMultiblocks::registerParallelHatchController);
+        if (machineIcon != null) return check.test(machineIcon);
         if (availableWorkstations != null) {
             for (ResourceLocation ws : availableWorkstations) {
-                if (checkParallelHatch(ws)) return true;
+                if (check.test(ws)) return true;
             }
         }
-        return checkParallelHatchCategory(categoryId);
+        return categoryId != null && !isTurbineRecipeCategory(categoryId)
+                && knownOrShapeHas(categoryId, PARALLEL_HATCH_CONTROLLERS, "PARALLEL_HATCH", CoreCatalogMultiblocks::registerParallelHatchController);
     }
 
-    private static boolean checkParallelHatch(ResourceLocation id) {
-        if (id == null || isTurbineMachine(id)) return false;
-        if (PARALLEL_HATCH_CONTROLLERS.contains(id)) return true;
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(id);
-        if (defStruct != null && defStruct.supportsAbility("PARALLEL_HATCH")) {
-            registerParallelHatchController(id);
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean checkParallelHatchCategory(ResourceLocation categoryId) {
-        if (categoryId == null || isTurbineRecipeCategory(categoryId)) return false;
-        if (PARALLEL_HATCH_CONTROLLERS.contains(categoryId)) return true;
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(categoryId);
-        if (defStruct != null && defStruct.supportsAbility("PARALLEL_HATCH")) {
-            registerParallelHatchController(categoryId);
-            return true;
-        }
-        return false;
-    }
-
+    /** Checks the machine icon alone if there is one, else the workstations. */
     public static boolean supportsBatchMode(ResourceLocation machineIcon, List<ResourceLocation> availableWorkstations) {
         ensureInitialized();
-        if (machineIcon != null) {
-            return checkBatchMode(machineIcon);
-        }
-        if (availableWorkstations != null) {
-            for (ResourceLocation ws : availableWorkstations) {
-                if (checkBatchMode(ws)) return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean checkBatchMode(ResourceLocation id) {
-        if (id == null) return false;
-        if (BATCH_MODE_CONTROLLERS.contains(id)) return true;
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(id);
-        if (defStruct != null && defStruct.supportsAbility("BATCH_MODE")) {
-            registerBatchModeMultiblock(id);
-            return true;
-        }
-        return false;
+        Predicate<ResourceLocation> check = id -> id != null
+                && knownOrShapeHas(id, BATCH_MODE_CONTROLLERS, "BATCH_MODE", CoreCatalogMultiblocks::registerBatchModeMultiblock);
+        if (machineIcon != null) return check.test(machineIcon);
+        return availableWorkstations != null && availableWorkstations.stream().anyMatch(check);
     }
 
     public static int getDefaultParallel(ResourceLocation id) {
         if (id == null) return 1;
-        if (!initialized && !initializing) {
-            initialize();
-        }
+        initIfNeeded();
         return DEFAULT_MULTIBLOCK_PARALLELS.getOrDefault(id, 1);
     }
 
     public static int getDefaultParallel(CoreModelNode node) {
         if (node == null) return 1;
-        if (node.getMachineIcon() != null) {
-            return getDefaultParallel(node.getMachineIcon());
-        }
+        if (node.getMachineIcon() != null) return getDefaultParallel(node.getMachineIcon());
         for (ResourceLocation ws : node.getAvailableWorkstations()) {
             int p = getDefaultParallel(ws);
             if (p > 1) return p;
@@ -569,15 +389,11 @@ public class CoreCatalogMultiblocks {
 
     public static boolean isMultiblock(ResourceLocation workstationId) {
         if (workstationId == null) return false;
-        if (!initialized && !initializing) {
-            initialize();
+        initIfNeeded();
+        for (Set<ResourceLocation> set : List.of(MULTIBLOCK_RECIPE_CONTROLLERS, COIL_MULTIBLOCK_CONTROLLERS, PARALLEL_HATCH_CONTROLLERS,
+                THROUGHPUT_BOOSTING_CONTROLLERS, BATCH_MODE_CONTROLLERS, STEAM_MULTIBLOCKS)) {
+            if (set.contains(workstationId)) return true;
         }
-        if (MULTIBLOCK_RECIPE_CONTROLLERS.contains(workstationId)) return true;
-        if (COIL_MULTIBLOCK_CONTROLLERS.contains(workstationId)) return true;
-        if (PARALLEL_HATCH_CONTROLLERS.contains(workstationId)) return true;
-        if (THROUGHPUT_BOOSTING_CONTROLLERS.contains(workstationId)) return true;
-        if (BATCH_MODE_CONTROLLERS.contains(workstationId)) return true;
-        if (STEAM_MULTIBLOCKS.contains(workstationId)) return true;
         if (THREADING_MAX_HELIX_CAPACITY.containsKey(workstationId)) return true;
         if (CoreCatalogParts.Structures.getStructure(workstationId) != null) return true;
         CoreMods.Adapter adapter = CoreMods.getAdapterForMod(workstationId.getNamespace());
@@ -588,575 +404,322 @@ public class CoreCatalogMultiblocks {
 
     public static boolean isCoilMultiblock(ResourceLocation workstationId) {
         if (workstationId == null) return false;
-        if (!initialized && !initializing) {
-            initialize();
-        }
+        initIfNeeded();
         if (COIL_MULTIBLOCK_CONTROLLERS.contains(workstationId)) return true;
-
-        var defStruct = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(workstationId);
-        if (defStruct != null && defStruct.supportsAbility("HEATING_COILS") && defStruct.coilSlotCount() > 0) {
-            COIL_MULTIBLOCK_CONTROLLERS.add(workstationId);
-            return true;
-        }
-
         CoreMods.Adapter adapter = CoreMods.getAdapterForMod(workstationId.getNamespace());
-        if (adapter != null && adapter.isCoilMultiblock(workstationId)) {
+        if (hasCoilsInShape(workstationId) || (adapter != null && adapter.isCoilMultiblock(workstationId))) {
             COIL_MULTIBLOCK_CONTROLLERS.add(workstationId);
             return true;
         }
-
         return false;
     }
 
+    private static boolean hasCoilsInShape(ResourceLocation id) {
+        var def = CoreCatalogParts.Structures.getStructure(id);
+        return def != null && def.supportsAbility("HEATING_COILS") && def.coilSlotCount() > 0;
+    }
+
     public static void registerCoilCategory(ResourceLocation categoryId) {
-        if (categoryId != null) {
-            COIL_RECIPE_CATEGORIES.add(categoryId);
-        }
+        if (categoryId != null) COIL_RECIPE_CATEGORIES.add(categoryId);
     }
 
     public static boolean isCoilRecipeCategory(ResourceLocation categoryId) {
         if (categoryId == null) return false;
-        if (!initialized && !initializing) {
-            initialize();
-        }
+        initIfNeeded();
         return COIL_RECIPE_CATEGORIES.contains(categoryId);
     }
 
+    /** Registered turbines, their alias, or a shape with a rotor holder that the mod adapter confirms. */
     public static boolean isTurbineMachine(ResourceLocation workstationId) {
         if (workstationId == null) return false;
         CoreMods.Adapter adapter = CoreMods.getAdapterForMod(workstationId.getNamespace());
-        if (adapter != null && adapter.isCombustionEngine(workstationId)) {
-            return false;
-        }
-        if (!initialized && !initializing) {
-            initialize();
-        }
+        if (adapter != null && adapter.isCombustionEngine(workstationId)) return false;
+        initIfNeeded();
         if (TURBINE_CONTROLLERS.contains(workstationId)) return true;
 
-        ResourceLocation alias = getTurbineAlias(workstationId);
+        ResourceLocation alias = CoreCatalog.Turbines.getTurbineAlias(workstationId);
         if (alias != null && TURBINE_CONTROLLERS.contains(alias)) {
             registerTurbine(workstationId, null, null, 0.0);
             return true;
         }
-
-        var def = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(workstationId);
-        if (def == null && alias != null) {
-            def = com.gtceu.calcboard.CoreCatalogParts.Structures.getStructure(alias);
+        var def = CoreCatalogParts.Structures.getStructure(workstationId);
+        if (def == null && alias != null) def = CoreCatalogParts.Structures.getStructure(alias);
+        if (def != null && def.supportsAbility("ROTOR_HOLDER") && !isCoilMultiblock(workstationId)
+                && adapter != null && adapter.hasTurbineSignature(workstationId, alias)) {
+            registerTurbine(workstationId, null, null, 0.0);
+            return true;
         }
-        if (def != null && def.supportsAbility("ROTOR_HOLDER")) {
-            if (!isCoilMultiblock(workstationId)) {
-                if (adapter != null && adapter.hasTurbineSignature(workstationId, alias)) {
-                    registerTurbine(workstationId, null, null, 0.0);
-                    return true;
-                }
-            }
-        }
-
         return false;
     }
 
     public static boolean isTurbineRecipeCategory(ResourceLocation categoryId) {
-        if (categoryId == null) return false;
-        if (ResourceLocation.tryParse("gtceu:combustion_generator").equals(categoryId)) {
-            return false;
-        }
-        if (!initialized && !initializing) {
-            initialize();
-        }
+        if (categoryId == null || COMBUSTION_GENERATOR.equals(categoryId)) return false;
+        initIfNeeded();
         return TURBINE_RECIPE_CATEGORIES.contains(categoryId);
     }
 
     public static Set<ResourceLocation> getAllCoilCategories() {
-        return java.util.Collections.unmodifiableSet(COIL_RECIPE_CATEGORIES);
+        return Collections.unmodifiableSet(COIL_RECIPE_CATEGORIES);
     }
 
     public static Set<ResourceLocation> getAllTurbineControllers() {
-        return java.util.Collections.unmodifiableSet(TURBINE_CONTROLLERS);
+        return Collections.unmodifiableSet(TURBINE_CONTROLLERS);
     }
 
     public static Set<ResourceLocation> getAllTurbineCategories() {
-        return java.util.Collections.unmodifiableSet(TURBINE_RECIPE_CATEGORIES);
+        return Collections.unmodifiableSet(TURBINE_RECIPE_CATEGORIES);
     }
 
     public static int getMaxHelixCount(ResourceLocation id) {
         if (id == null) return 0;
-        if (!initialized && !initializing) {
-            initialize();
-        }
+        initIfNeeded();
         return THREADING_MAX_HELIX_CAPACITY.getOrDefault(id, 0);
     }
 
     public static int getMaxHelixCount(CoreModelNode node) {
         if (node == null) return 0;
-        if (!initialized && !initializing) {
-            initialize();
-        }
-        if (node.getMachineIcon() != null) {
-            return THREADING_MAX_HELIX_CAPACITY.getOrDefault(node.getMachineIcon(), 0);
-        }
-        return 0;
-    }
-
-    public static boolean isTurbine(ResourceLocation workstationId) {
-        return isTurbineMachine(workstationId);
+        initIfNeeded();
+        return node.getMachineIcon() != null ? THREADING_MAX_HELIX_CAPACITY.getOrDefault(node.getMachineIcon(), 0) : 0;
     }
 
     public static boolean isThreadingMultiblock(ResourceLocation id) {
         return getMaxHelixCount(id) > 0;
     }
 
-    public static boolean inspectAndRegisterMachine(ResourceLocation id, Object def, ResourceLocation recipeCategoryId) {
-        return Inspector.inspectAndRegisterMachine(id, def, recipeCategoryId);
+    // ---- Reading GregTech machine definitions by reflection (GregTech and Star Technology are optional) ----
+
+    private static final Class<?> COIL_WORKABLE_CLS = findClass(
+            "com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine",
+            "com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine");
+    private static final Class<?> THREADING_CAPABLE_CLS = findClass("com.startechnology.start_core.machine.threading.StarTThreadingCapableMachine");
+    private static final Class<?> THREADING_MODIFIER_CLS = findClass("com.startechnology.start_core.recipe.modifier.ThreadingMachineRecipeModifier");
+    private static final Class<?> START_THREADING_MOD_CLS = findClass("com.startechnology.start_core.recipe.modifier.StartRecipeModifiers$Threading");
+    private static final Class<?> GT_MODIFIERS_CLS = findClass("com.gregtechceu.gtceu.api.recipe.modifier.GTRecipeModifiers");
+    private static final Field RECIPE_TYPES_FIELD;
+
+    static {
+        Field rtField = null;
+        try {
+            Class<?> gtRegs = findClass("com.gregtechceu.gtceu.api.registry.GTRegistries");
+            if (gtRegs != null) rtField = gtRegs.getField("RECIPE_TYPES");
+        } catch (ReflectiveOperationException | LinkageError ignored) {}
+        RECIPE_TYPES_FIELD = rtField;
     }
 
-    public static ResourceLocation extractRecipeTypeId(Object rt) {
-        return Inspector.extractRecipeTypeId(rt);
+    // Last, so every static field above is set before the built-in machines are registered.
+    static {
+        CoreCatalog.Turbines.registerBaselineTurbines();
+        registerBaselineSteamMultiblocks();
     }
 
-    public static Iterable<?> getRegistryIterable(Object registry) {
-        return Inspector.getRegistryIterable(registry);
+    /** The first of these classes that exists, without loading it; null if none. */
+    private static Class<?> findClass(String... names) {
+        for (String name : names) {
+            try {
+                return Class.forName(name, false, CoreCatalogMultiblocks.class.getClassLoader());
+            } catch (ReflectiveOperationException | LinkageError ignored) {}
+        }
+        return null;
+    }
+
+    /** Calls a public no-argument method; null when it is missing or fails. */
+    private static Object call(Object obj, String methodName) {
+        try {
+            Method m = obj.getClass().getMethod(methodName);
+            m.setAccessible(true);
+            return m.invoke(obj);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
+        }
     }
 
     /**
-     * Low-level machine reflection inspector and modifier analyzer for multiblock detection.
+     * Works out from a machine definition (GregTech's, read by reflection) whether it is a multiblock and which
+     * options it has, and registers them. Without a definition the known lists and shapes decide.
      */
-    public static final class Inspector {
-
-        private static final Class<?> COIL_WORKABLE_CLS;
-        private static final Class<?> THREADING_CAPABLE_CLS;
-        private static final Class<?> THREADING_MODIFIER_CLS;
-        private static final Class<?> START_THREADING_MOD_CLS;
-        private static final Class<?> GT_MODIFIERS_CLS;
-        private static final Class<?> GT_REGISTRIES_CLS;
-        private static final Field RECIPE_TYPES_FIELD;
-
-        static {
-            ClassLoader cl = Inspector.class.getClassLoader();
-            Class<?> coilCls = null;
-            try {
-                coilCls = Class.forName("com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine", false, cl);
-            } catch (ReflectiveOperationException | LinkageError ignored) {
-                try {
-                    coilCls = Class.forName("com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine", false, cl);
-                } catch (ReflectiveOperationException | LinkageError ignored2) {}
-            }
-            COIL_WORKABLE_CLS = coilCls;
-
-            Class<?> threadCls = null;
-            try {
-                threadCls = Class.forName("com.startechnology.start_core.machine.threading.StarTThreadingCapableMachine", false, cl);
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            THREADING_CAPABLE_CLS = threadCls;
-
-            Class<?> threadModCls = null;
-            try {
-                threadModCls = Class.forName("com.startechnology.start_core.recipe.modifier.ThreadingMachineRecipeModifier", false, cl);
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            THREADING_MODIFIER_CLS = threadModCls;
-
-            Class<?> startThreadModCls = null;
-            try {
-                startThreadModCls = Class.forName("com.startechnology.start_core.recipe.modifier.StartRecipeModifiers$Threading", false, cl);
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            START_THREADING_MOD_CLS = startThreadModCls;
-
-            Class<?> modCls = null;
-            try {
-                modCls = Class.forName("com.gregtechceu.gtceu.api.recipe.modifier.GTRecipeModifiers", false, cl);
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            GT_MODIFIERS_CLS = modCls;
-
-            Class<?> gtRegs = null;
-            Field rtField = null;
-            try {
-                gtRegs = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries", false, cl);
-                rtField = gtRegs.getField("RECIPE_TYPES");
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            GT_REGISTRIES_CLS = gtRegs;
-            RECIPE_TYPES_FIELD = rtField;
-        }
-
-        private Inspector() {}
-
-        public static boolean inspectAndRegisterMachine(ResourceLocation id, Object def, ResourceLocation recipeCategoryId) {
-            if (id == null) return false;
-            if (def == null) {
-                return registerFallbackFromCatalog(id);
-            }
-
-            Class<?> cls = def.getClass();
-            Class<?> mCls = extractMachineClass(cls, def);
-            boolean isMb = isMultiblockDefinition(cls, def, mCls, id);
-
-            if (isMb) {
-                CoreCatalogMultiblocks.registerMultiblock(id);
-                detectAndRegisterCoilMultiblock(id, mCls, recipeCategoryId);
-                detectAndRegisterParallelAndBatch(id, def, cls);
-                detectAndRegisterLaserHatch(id);
-                detectAndRegisterThreading(id, def, cls, mCls);
-            }
-
-            return isMb;
-        }
-
-        private static boolean registerFallbackFromCatalog(ResourceLocation id) {
-            if (!CoreCatalogMultiblocks.isMultiblock(id) && CoreCatalogParts.Structures.getStructure(id) == null) {
-                return false;
-            }
-            CoreCatalogMultiblocks.registerMultiblock(id);
+    public static boolean inspectAndRegisterMachine(ResourceLocation id, Object def, ResourceLocation recipeCategoryId) {
+        if (id == null) return false;
+        if (def == null) {
+            if (!isMultiblock(id) && CoreCatalogParts.Structures.getStructure(id) == null) return false;
+            registerMultiblock(id);
             var defStruct = CoreCatalogParts.Structures.getStructure(id);
-            if (defStruct != null && defStruct.supportsAbility("PARALLEL_HATCH")) {
-                CoreCatalogMultiblocks.registerParallelHatchController(id);
-            }
+            if (defStruct != null && defStruct.supportsAbility("PARALLEL_HATCH")) registerParallelHatchController(id);
             return true;
         }
 
-        public static Class<?> extractMachineClass(Class<?> cls, Object def) {
-            try {
-                Method mGetMachineClass = cls.getMethod("getMachineClass");
-                mGetMachineClass.setAccessible(true);
-                return (Class<?>) mGetMachineClass.invoke(def);
-            } catch (ReflectiveOperationException | LinkageError ignored) {
-                return null;
-            }
+        Class<?> cls = def.getClass();
+        Class<?> mCls = call(def, "getMachineClass") instanceof Class<?> c ? c : null;
+        if (!isMultiblockDefinition(cls, def, mCls, id)) return false;
+
+        registerMultiblock(id);
+        CoreMods.Adapter adapter = CoreMods.getAdapterForMod(id.getNamespace());
+        boolean adapterCoil = adapter != null && adapter.isCoilMultiblock(id);
+        if ((mCls != null && COIL_WORKABLE_CLS != null && COIL_WORKABLE_CLS.isAssignableFrom(mCls)) || hasCoilsInShape(id) || adapterCoil) {
+            registerCoilMultiblock(id, recipeCategoryId);
         }
+        if (!isTurbineMachine(id)) {
+            var shape = CoreCatalogParts.Structures.getStructure(id);
+            boolean parallel = hasRecipeModifier(cls, def, "PARALLEL_HATCH") || (shape != null && shape.supportsAbility("PARALLEL_HATCH"));
+            boolean batch = hasRecipeModifier(cls, def, "BATCH_MODE");
+            if (parallel) registerParallelHatchController(id);
+            if (batch) registerBatchModeController(id);
+        }
+        var shape = CoreCatalogParts.Structures.getStructure(id);
+        if (shape != null && (shape.supportsAbility("INPUT_LASER") || shape.supportsAbility("LASER_TARGET_HATCH") || shape.supportsAbility("LASER_SOURCE_HATCH"))) {
+            registerLaserHatchController(id);
+        }
+        if (isThreadingMachineClass(mCls) || hasThreadingModifier(def) || isThreadingFromCatalog(id)) {
+            int helixes = detectHelixCountFromCatalog(id);
+            registerThreadingMultiblock(id, helixes > 0 ? helixes : 8);
+        }
+        return true;
+    }
 
-        public static boolean isMultiblockDefinition(Class<?> cls, Object def, Class<?> mCls, ResourceLocation id) {
-            String clsName = cls.getName().toLowerCase(Locale.ROOT);
-            String simpleName = cls.getSimpleName().toLowerCase(Locale.ROOT);
-            if (simpleName.contains("multiblock") || clsName.contains("multiblock")) {
-                return true;
-            }
+    private static boolean isMultiblockDefinition(Class<?> cls, Object def, Class<?> mCls, ResourceLocation id) {
+        if (cls.getSimpleName().toLowerCase(Locale.ROOT).contains("multiblock") || cls.getName().toLowerCase(Locale.ROOT).contains("multiblock")) return true;
+        if (call(def, "isMultiblock") instanceof Boolean b && b) return true;
+        if (mCls != null) {
+            String mClsName = mCls.getName().toLowerCase(Locale.ROOT);
+            if (mClsName.contains("multiblock") || mClsName.contains("controller")) return true;
+        }
+        return CoreCatalogParts.Structures.getStructure(id) != null;
+    }
 
+    /** Looks for GTRecipeModifiers.{targetName} among the definition's recipe modifiers. */
+    private static boolean hasRecipeModifier(Class<?> cls, Object def, String targetName) {
+        for (Method m : cls.getMethods()) {
+            String name = m.getName();
+            if (m.getParameterCount() != 0 || !(name.equals("getRecipeModifiers") || name.equals("getRecipeModifier") || name.equals("recipeModifiers"))) continue;
             try {
-                Method mIsMb = cls.getMethod("isMultiblock");
-                mIsMb.setAccessible(true);
-                Object res = mIsMb.invoke(def);
-                if (res instanceof Boolean b && b) return true;
+                m.setAccessible(true);
+                Object modifiers = m.invoke(def);
+                if (modifiers != null && containsRecipeModifier(modifiers, targetName)) return true;
             } catch (ReflectiveOperationException | LinkageError ignored) {}
-
-            if (mCls != null) {
-                String mClsName = mCls.getName().toLowerCase(Locale.ROOT);
-                if (mClsName.contains("multiblock") || mClsName.contains("controller")) {
-                    return true;
-                }
-            }
-
-            return CoreCatalogParts.Structures.getStructure(id) != null;
         }
+        return false;
+    }
 
-        public static void detectAndRegisterCoilMultiblock(ResourceLocation id, Class<?> mCls, ResourceLocation recipeCategoryId) {
-            CoreMods.Adapter adapter = id != null ? CoreMods.getAdapterForMod(id.getNamespace()) : null;
-            boolean adapterCoil = adapter != null && adapter.isCoilMultiblock(id);
-            if (isCoilMachineClass(mCls)
-                    || isCoilFromCatalog(id)
-                    || adapterCoil) {
-                CoreCatalogMultiblocks.registerCoilMultiblock(id, recipeCategoryId);
-            }
-        }
+    private static boolean isThreadingMachineClass(Class<?> mCls) {
+        if (mCls == null) return false;
+        if (THREADING_CAPABLE_CLS != null && THREADING_CAPABLE_CLS.isAssignableFrom(mCls)) return true;
+        String simpleName = mCls.getSimpleName();
+        return "StarTThreadingCapableMachine".equals(simpleName) || "ThreadingCapableMachine".equals(simpleName);
+    }
 
-        public static boolean isCoilMachineClass(Class<?> mCls) {
-            if (mCls == null || COIL_WORKABLE_CLS == null) return false;
-            return COIL_WORKABLE_CLS.isAssignableFrom(mCls);
-        }
-
-        public static boolean isCoilFromCatalog(ResourceLocation id) {
-            var defStruct = CoreCatalogParts.Structures.getStructure(id);
-            return defStruct != null && defStruct.supportsAbility("HEATING_COILS") && defStruct.coilSlotCount() > 0;
-        }
-
-        public static void detectAndRegisterParallelAndBatch(ResourceLocation id, Object def, Class<?> cls) {
-            if (CoreCatalogMultiblocks.isTurbineMachine(id)) return;
-
-            boolean supportsParallel = hasParallelModifier(cls, def) || hasParallelFromCatalog(id);
-            boolean supportsBatch = hasBatchModifier(cls, def);
-
-            if (supportsParallel) CoreCatalogMultiblocks.registerParallelHatchController(id);
-            if (supportsBatch) CoreCatalogMultiblocks.registerBatchModeController(id);
-        }
-
-        public static boolean hasParallelModifier(Class<?> cls, Object def) {
-            return hasRecipeModifier(cls, def, "PARALLEL_HATCH");
-        }
-
-        public static boolean hasBatchModifier(Class<?> cls, Object def) {
-            return hasRecipeModifier(cls, def, "BATCH_MODE");
-        }
-
-        public static boolean hasRecipeModifier(Class<?> cls, Object def, String targetName) {
-            for (Method m : cls.getMethods()) {
-                if (m.getParameterCount() != 0 || !isRecipeModifierGetter(m.getName())) continue;
-                try {
-                    m.setAccessible(true);
-                    Object modifiers = m.invoke(def);
-                    if (modifiers != null && containsRecipeModifier(modifiers, targetName)) {
-                        return true;
-                    }
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
-            }
-            return false;
-        }
-
-        private static boolean isRecipeModifierGetter(String name) {
-            return name.equals("getRecipeModifiers") || name.equals("getRecipeModifier") || name.equals("recipeModifiers");
-        }
-
-        public static boolean hasParallelFromCatalog(ResourceLocation id) {
-            var defStruct = CoreCatalogParts.Structures.getStructure(id);
-            return defStruct != null && defStruct.supportsAbility("PARALLEL_HATCH");
-        }
-
-        public static void detectAndRegisterLaserHatch(ResourceLocation id) {
-            var defStruct = CoreCatalogParts.Structures.getStructure(id);
-            if (defStruct != null && (defStruct.supportsAbility("INPUT_LASER") || defStruct.supportsAbility("LASER_TARGET_HATCH") || defStruct.supportsAbility("LASER_SOURCE_HATCH"))) {
-                CoreCatalogMultiblocks.registerLaserHatchController(id);
-            }
-        }
-
-        public static void detectAndRegisterThreading(ResourceLocation id, Object def, Class<?> cls, Class<?> mCls) {
-            boolean isThreading = isThreadingMachineClass(mCls) || hasThreadingModifier(cls, def) || isThreadingFromCatalog(id);
-            if (!isThreading) return;
-
-            int detectedHelixCount = detectHelixCountFromCatalog(id);
-            CoreCatalogMultiblocks.registerThreadingMultiblock(id, detectedHelixCount > 0 ? detectedHelixCount : 8);
-        }
-
-        public static boolean isThreadingMachineClass(Class<?> mCls) {
-            if (mCls == null) return false;
-            if (THREADING_CAPABLE_CLS != null && THREADING_CAPABLE_CLS.isAssignableFrom(mCls)) {
-                return true;
-            }
-            String simpleName = mCls.getSimpleName();
-            return "StarTThreadingCapableMachine".equals(simpleName) || "ThreadingCapableMachine".equals(simpleName);
-        }
-
-        public static boolean hasThreadingModifier(Class<?> cls, Object def) {
-            try {
-                Method mGetModifiers = cls.getMethod("getRecipeModifiers");
-                mGetModifiers.setAccessible(true);
-                Object modifiers = mGetModifiers.invoke(def);
-                if (modifiers != null) {
-                    return containsThreadingModifier(modifiers);
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            return false;
-        }
-
-        private static boolean containsThreadingModifier(Object modifiers) {
-            if (modifiers instanceof Iterable<?> iterable) {
-                return containsInIterable(iterable);
-            }
-            if (modifiers instanceof Object[] array) {
-                return containsInArray(array);
-            }
-            return isThreadingModifier(modifiers);
-        }
-
-        private static boolean containsInIterable(Iterable<?> iterable) {
+    private static boolean hasThreadingModifier(Object def) {
+        Object modifiers = call(def, "getRecipeModifiers");
+        if (modifiers == null) return false;
+        if (modifiers instanceof Iterable<?> iterable) {
             for (Object item : iterable) {
                 if (isThreadingModifier(item)) return true;
             }
             return false;
         }
+        if (modifiers instanceof Object[] array) return Arrays.stream(array).anyMatch(CoreCatalogMultiblocks::isThreadingModifier);
+        return isThreadingModifier(modifiers);
+    }
 
-        private static boolean containsInArray(Object[] array) {
-            for (Object item : array) {
-                if (isThreadingModifier(item)) return true;
-            }
-            return false;
+    private static boolean isThreadingModifier(Object modifier) {
+        if (modifier == null) return false;
+        Class<?> clazz = modifier.getClass();
+        if (THREADING_MODIFIER_CLS != null && THREADING_MODIFIER_CLS.isAssignableFrom(clazz)) return true;
+        if (START_THREADING_MOD_CLS != null && START_THREADING_MOD_CLS.isAssignableFrom(clazz)) return true;
+        String simpleName = clazz.getSimpleName();
+        return "ThreadingMachineRecipeModifier".equals(simpleName) || "Threading".equals(simpleName) || clazz.getName().endsWith("$Threading");
+    }
+
+    private static boolean isThreadingFromCatalog(ResourceLocation id) {
+        var defStruct = CoreCatalogParts.Structures.getStructure(id);
+        if (defStruct == null) return false;
+        if (defStruct.supportsAbility("THREADING") || defStruct.supportsAbility("THREADING_HELIX")) return true;
+        return defStruct.candidateBlocks().stream().anyMatch(b ->
+                isHelixPart(b) || (b != null && "start_core".equals(b.getNamespace()) && "threading_controller".equals(b.getPath())));
+    }
+
+    private static int detectHelixCountFromCatalog(ResourceLocation id) {
+        var defStruct = CoreCatalogParts.Structures.getStructure(id);
+        if (defStruct == null) return 0;
+        int count = 0;
+        for (var part : defStruct.parts()) {
+            if (part != null && part.itemId() != null && isHelixPart(part.itemId())) count = Math.max(count, part.amount());
         }
+        return count;
+    }
 
-        private static boolean isThreadingModifier(Object modifier) {
-            if (modifier == null) return false;
-            Class<?> clazz = modifier.getClass();
-            if (THREADING_MODIFIER_CLS != null && THREADING_MODIFIER_CLS.isAssignableFrom(clazz)) {
-                return true;
-            }
-            if (START_THREADING_MOD_CLS != null && START_THREADING_MOD_CLS.isAssignableFrom(clazz)) {
-                return true;
-            }
-            String simpleName = clazz.getSimpleName();
-            String fullName = clazz.getName();
-            return "ThreadingMachineRecipeModifier".equals(simpleName)
-                    || "Threading".equals(simpleName)
-                    || fullName.endsWith("StartRecipeModifiers$Threading")
-                    || fullName.endsWith("$Threading");
+    private static boolean isHelixPart(ResourceLocation itemId) {
+        return itemId != null && (CoreModelTypes.ThreadingHelix.fromId(itemId) != null || CoreModelTypes.ThreadingHelix.fromId(itemId.toString()) != null);
+    }
+
+    /** The id of a recipe type object from any mod: Forge registry, registryName field, getRegistryName/getId, GT registry, then toString. */
+    public static ResourceLocation extractRecipeTypeId(Object rt) {
+        if (rt == null) return null;
+        if (rt instanceof ResourceLocation rl) return rl;
+        if (rt instanceof net.minecraft.world.item.crafting.RecipeType<?> rType && net.minecraftforge.registries.ForgeRegistries.RECIPE_TYPES != null) {
+            ResourceLocation loc = net.minecraftforge.registries.ForgeRegistries.RECIPE_TYPES.getKey(rType);
+            if (loc != null && !loc.getPath().equals("air")) return loc;
         }
-
-        public static boolean isThreadingFromCatalog(ResourceLocation id) {
-            var defStruct = CoreCatalogParts.Structures.getStructure(id);
-            if (defStruct == null) return false;
-
-            if (defStruct.supportsAbility("THREADING") || defStruct.supportsAbility("THREADING_HELIX")) {
-                return true;
-            }
-            return defStruct.candidateBlocks().stream().anyMatch(b ->
-                    isHelixPart(b) || (b != null && "start_core".equals(b.getNamespace()) && "threading_controller".equals(b.getPath())));
+        try {
+            Field f = rt.getClass().getField("registryName");
+            f.setAccessible(true);
+            if (f.get(rt) instanceof ResourceLocation rl) return rl;
+        } catch (ReflectiveOperationException | LinkageError ignored) {}
+        for (String mName : new String[]{"getRegistryName", "getId"}) {
+            if (call(rt, mName) instanceof ResourceLocation rl) return rl;
         }
-
-        public static int detectHelixCountFromCatalog(ResourceLocation id) {
-            var defStruct = CoreCatalogParts.Structures.getStructure(id);
-            if (defStruct == null) return 0;
-
-            int count = 0;
-            for (var part : defStruct.parts()) {
-                if (part != null && part.itemId() != null && isHelixPart(part.itemId())) {
-                    count = Math.max(count, part.amount());
-                }
-            }
-            return count;
-        }
-
-        public static boolean isHelixPart(ResourceLocation itemId) {
-            if (itemId == null) return false;
-            return CoreModelTypes.ThreadingHelix.fromId(itemId) != null
-                    || CoreModelTypes.ThreadingHelix.fromId(itemId.toString()) != null;
-        }
-
-        public static ResourceLocation extractRecipeTypeId(Object rt) {
-            if (rt == null) return null;
-            if (rt instanceof ResourceLocation rl) return rl;
-
-            ResourceLocation loc = extractFromForgeRecipeTypes(rt);
-            if (loc != null) return loc;
-
-            ResourceLocation refLoc = extractRecipeTypeIdViaReflection(rt);
-            if (refLoc != null) return refLoc;
-
-            String str = rt.toString();
-            if (str != null && str.contains(":")) {
-                return ResourceLocation.tryParse(str);
-            }
-            return null;
-        }
-
-        private static ResourceLocation extractFromForgeRecipeTypes(Object rt) {
-            if (rt instanceof net.minecraft.world.item.crafting.RecipeType<?> rType && net.minecraftforge.registries.ForgeRegistries.RECIPE_TYPES != null) {
-                ResourceLocation loc = net.minecraftforge.registries.ForgeRegistries.RECIPE_TYPES.getKey(rType);
-                if (loc != null && !loc.getPath().equals("air")) return loc;
-            }
-            return null;
-        }
-
-        private static ResourceLocation extractRecipeTypeIdViaReflection(Object rt) {
-            ResourceLocation fromField = extractRegistryNameFromField(rt);
-            if (fromField != null) return fromField;
-
-            ResourceLocation fromMethod = extractRegistryNameFromMethod(rt);
-            if (fromMethod != null) return fromMethod;
-
-            return extractRegistryNameFromGTRegistry(rt);
-        }
-
-        private static ResourceLocation extractRegistryNameFromField(Object rt) {
-            try {
-                Field f = rt.getClass().getField("registryName");
-                f.setAccessible(true);
-                Object val = f.get(rt);
-                if (val instanceof ResourceLocation rl) return rl;
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            return null;
-        }
-
-        private static ResourceLocation extractRegistryNameFromMethod(Object rt) {
-            for (String mName : new String[]{"getRegistryName", "getId"}) {
-                try {
-                    Method m = rt.getClass().getMethod(mName);
-                    m.setAccessible(true);
-                    Object idVal = m.invoke(rt);
-                    if (idVal instanceof ResourceLocation rl) return rl;
-                } catch (ReflectiveOperationException | LinkageError ignored) {}
-            }
-            return null;
-        }
-
-        private static ResourceLocation extractRegistryNameFromGTRegistry(Object rt) {
-            if (RECIPE_TYPES_FIELD == null) return null;
+        if (RECIPE_TYPES_FIELD != null) {
             try {
                 Object recipeTypesReg = RECIPE_TYPES_FIELD.get(null);
                 if (recipeTypesReg != null) {
                     Method mGetKey = recipeTypesReg.getClass().getMethod("getKey", Object.class);
                     mGetKey.setAccessible(true);
-                    Object k = mGetKey.invoke(recipeTypesReg, rt);
-                    if (k instanceof ResourceLocation rl) return rl;
+                    if (mGetKey.invoke(recipeTypesReg, rt) instanceof ResourceLocation rl) return rl;
                 }
             } catch (ReflectiveOperationException | LinkageError ignored) {}
-            return null;
         }
+        String str = rt.toString();
+        return str != null && str.contains(":") ? ResourceLocation.tryParse(str) : null;
+    }
 
-        public static Iterable<?> getRegistryIterable(Object registry) {
-            if (registry == null) return null;
-            if (registry instanceof Iterable<?> iterable) {
-                return iterable;
-            }
-            try {
-                Method valuesMethod = registry.getClass().getMethod("values");
-                valuesMethod.setAccessible(true);
-                Object result = valuesMethod.invoke(registry);
-                if (result instanceof Iterable<?> iterable) {
-                    return iterable;
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            return null;
-        }
+    /** The registry itself if it is iterable, else its values(). */
+    public static Iterable<?> getRegistryIterable(Object registry) {
+        if (registry == null) return null;
+        if (registry instanceof Iterable<?> iterable) return iterable;
+        return call(registry, "values") instanceof Iterable<?> iterable ? iterable : null;
+    }
 
-        public static boolean containsRecipeModifier(Object modifiersObj, String targetName) {
-            if (modifiersObj == null || targetName == null || GT_MODIFIERS_CLS == null) return false;
-            try {
-                Field f = GT_MODIFIERS_CLS.getField(targetName);
-                f.setAccessible(true);
-                Object targetModifier = f.get(null);
-                if (targetModifier != null) {
-                    return containsModifierObject(modifiersObj, targetModifier);
-                }
-            } catch (ReflectiveOperationException | LinkageError ignored) {}
-            return false;
-        }
+    private static boolean containsRecipeModifier(Object modifiersObj, String targetName) {
+        if (GT_MODIFIERS_CLS == null) return false;
+        try {
+            Field f = GT_MODIFIERS_CLS.getField(targetName);
+            f.setAccessible(true);
+            Object targetModifier = f.get(null);
+            if (targetModifier != null) return containsModifierObject(modifiersObj, targetModifier);
+        } catch (ReflectiveOperationException | LinkageError ignored) {}
+        return false;
+    }
 
-        private static boolean containsModifierObject(Object obj, Object target) {
-            if (obj == null || target == null) return false;
-            if (obj == target || obj.equals(target)) return true;
-
-            if (obj instanceof Object[] arr) {
-                for (Object item : arr) {
-                    if (containsModifierObject(item, target)) return true;
-                }
-                return false;
-            }
-
-            if (obj instanceof Iterable<?> it) {
-                for (Object item : it) {
-                    if (containsModifierObject(item, target)) return true;
-                }
-                return false;
-            }
-
-            return inspectModifierFields(obj, target);
-        }
-
-        private static boolean inspectModifierFields(Object obj, Object target) {
-            Class<?> cls = obj.getClass();
-            while (cls != null && cls != Object.class) {
-                for (Field f : cls.getDeclaredFields()) {
-                    try {
-                        f.setAccessible(true);
-                        Object val = f.get(obj);
-                        if (val != null && val != obj && isMatchingModifierValue(val, target)) {
-                            return true;
-                        }
-                    } catch (ReflectiveOperationException | LinkageError ignored) {}
-                }
-                cls = cls.getSuperclass();
+    /** Searches arrays, iterables and the fields of wrapper objects for the target modifier. */
+    private static boolean containsModifierObject(Object obj, Object target) {
+        if (obj == null) return false;
+        if (obj == target || obj.equals(target)) return true;
+        if (obj instanceof Object[] arr) return Arrays.stream(arr).anyMatch(item -> containsModifierObject(item, target));
+        if (obj instanceof Iterable<?> it) {
+            for (Object item : it) {
+                if (containsModifierObject(item, target)) return true;
             }
             return false;
         }
-
-        private static boolean isMatchingModifierValue(Object val, Object target) {
-            if (val == target || val.equals(target)) return true;
-            if (val instanceof Object[] || val instanceof Iterable<?>) {
-                return containsModifierObject(val, target);
+        for (Class<?> cls = obj.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+            for (Field f : cls.getDeclaredFields()) {
+                try {
+                    f.setAccessible(true);
+                    Object val = f.get(obj);
+                    if (val == null || val == obj) continue;
+                    if (val == target || val.equals(target)) return true;
+                    if ((val instanceof Object[] || val instanceof Iterable<?>) && containsModifierObject(val, target)) return true;
+                } catch (ReflectiveOperationException | LinkageError ignored) {}
             }
-            return false;
         }
+        return false;
     }
 }

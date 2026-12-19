@@ -7,16 +7,20 @@ import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
 import com.gregtechceu.gtceu.api.pattern.predicates.PredicateBlocks;
 import com.gregtechceu.gtceu.api.pattern.predicates.PredicateStates;
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
+import com.gtceu.calcboard.CoreCatalogParts.Category;
+import com.gtceu.calcboard.CoreCatalogParts.StructureDef;
+import com.gtceu.calcboard.CoreCatalogParts.StructurePart;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -27,30 +31,23 @@ public final class CompatGregtechMultiblocks {
     public static class Scanner {
 
         public static void scan(Object emiRecipeManager) {
-            if (!CoreUtil.ModCompat.isGTLoaded()) {
-                return;
-            }
-
-            scanGTCEuRegistries();
-            scanGTCEuEmiRecipes(emiRecipeManager);
-        }
-
-        private static void scanGTCEuRegistries() {
+            if (!CoreUtil.ModCompat.isGTLoaded()) return;
             try {
                 Iterable<?> iterable = CompatGregtechReflection.getMachinesRegistryIterable();
-                if (iterable == null) return;
-
-                for (Object def : iterable) {
-                    if (def == null) continue;
-                    try {
-                        processScannedMachineDefinition(def);
-                    } catch (Throwable t) {
-                        CalcBoard.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.getMessage());
+                if (iterable != null) {
+                    for (Object def : iterable) {
+                        if (def == null) continue;
+                        try {
+                            processScannedMachineDefinition(def);
+                        } catch (Throwable t) {
+                            CalcBoard.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.getMessage());
+                        }
                     }
                 }
             } catch (Throwable t) {
                 CalcBoard.LOGGER.warn("[GTCalcBoard] [Scanner] GTCEu Registry scan failed: {}", t.getMessage());
             }
+            if (CoreUtil.ModCompat.isEmiLoaded()) EmiGTCEuScanner.scan(emiRecipeManager);
         }
 
         private static void processScannedMachineDefinition(Object def) {
@@ -58,87 +55,41 @@ public final class CompatGregtechMultiblocks {
             if (id == null) return;
 
             CompatGregtechMachines.Analyzer.MachineCapabilities caps = CompatGregtechMachines.Analyzer.analyze(id, def);
-            if (caps != null) {
-                if (caps.isMultiblock()) {
-                    CoreCatalogMultiblocks.registerMultiblock(id);
-                }
-                if (caps.isCoilWorkable()) {
-                    CoreCatalogMultiblocks.registerCoilMultiblock(id, null);
-                }
-                if (caps.isTurbine()) {
-                    CoreCatalogMultiblocks.registerTurbine(id, null, caps.turbineTier(), caps.turbineBaseEnergy());
-                }
-                if (caps.isSteam()) {
-                    CoreCatalogMultiblocks.registerSteamMultiblock(id, caps.defaultParallel(), caps.steamDrainRate());
-                } else if (caps.defaultParallel() > 1) {
-                    CoreCatalogMultiblocks.registerDefaultParallel(id, caps.defaultParallel());
-                }
-                if (caps.supportsParallelHatch()) {
-                    CoreCatalogMultiblocks.registerParallelHatchMultiblock(id);
-                }
-                if (caps.supportsBatchMode()) {
-                    CoreCatalogMultiblocks.registerBatchModeMultiblock(id);
-                }
-                if (caps.supportsThroughputBoosting()) {
-                    CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(id);
-                }
-                if (caps.supportsBulkProcessing()) {
-                    CoreCatalogMultiblocks.registerBulkProcessingMultiblock(id);
-                }
-                if (caps.supportsOverpressure()) {
-                    CoreCatalogMultiblocks.registerOverpressureMultiblock(id);
-                }
-                if (caps.supportsLaserHatch()) {
-                    CoreCatalogMultiblocks.registerLaserHatchMultiblock(id);
-                }
-                if (caps.hasNativePerfectOverclock()) {
-                    CoreCatalogMultiblocks.registerPerfectOverclockMachine(id);
-                }
+            if (caps == null) return;
+            if (caps.isMultiblock()) CoreCatalogMultiblocks.registerMultiblock(id);
+            if (caps.isCoilWorkable()) CoreCatalogMultiblocks.registerCoilMultiblock(id, null);
+            if (caps.isTurbine()) CoreCatalogMultiblocks.registerTurbine(id, null, caps.turbineTier(), caps.turbineBaseEnergy());
+            if (caps.isSteam()) {
+                CoreCatalogMultiblocks.registerSteamMultiblock(id, caps.defaultParallel(), caps.steamDrainRate());
+            } else if (caps.defaultParallel() > 1) {
+                CoreCatalogMultiblocks.registerDefaultParallel(id, caps.defaultParallel());
             }
+            if (caps.supportsParallelHatch()) CoreCatalogMultiblocks.registerParallelHatchMultiblock(id);
+            if (caps.supportsBatchMode()) CoreCatalogMultiblocks.registerBatchModeMultiblock(id);
+            if (caps.supportsThroughputBoosting()) CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(id);
+            if (caps.supportsBulkProcessing()) CoreCatalogMultiblocks.registerBulkProcessingMultiblock(id);
+            if (caps.supportsOverpressure()) CoreCatalogMultiblocks.registerOverpressureMultiblock(id);
+            if (caps.supportsLaserHatch()) CoreCatalogMultiblocks.registerLaserHatchMultiblock(id);
+            if (caps.hasNativePerfectOverclock()) CoreCatalogMultiblocks.registerPerfectOverclockMachine(id);
 
-            registerMachineRecipeCategories(id, def, caps);
-        }
-
-        private static void registerMachineRecipeCategories(ResourceLocation id, Object def, CompatGregtechMachines.Analyzer.MachineCapabilities caps) {
-            if (caps.isTurbine()) {
-                CoreCatalogMultiblocks.registerTurbine(id, null, caps.turbineTier(), caps.turbineBaseEnergy());
-            }
-
-            List<Object> recipeTypesList = CompatGregtechReflection.getRecipeTypes(def);
-            for (Object rt : recipeTypesList) {
+            // Register the machine for each of its recipe types, and for the related category of each.
+            for (Object rt : CompatGregtechReflection.getRecipeTypes(def)) {
                 ResourceLocation rl = CoreCatalogMultiblocks.extractRecipeTypeId(rt);
                 if (rl == null) continue;
-
-                CoreCatalogMultiblocks.inspectAndRegisterMachine(id, def, rl);
-                if (caps.isCoilWorkable()) {
-                    CoreCatalogMultiblocks.registerCoilMultiblock(id, rl);
-                }
-                if (caps.isTurbine()) {
-                    CoreCatalogMultiblocks.registerTurbine(id, rl, caps.turbineTier(), caps.turbineBaseEnergy());
-                }
-
                 ResourceLocation relRl = CompatGregtechMachines.Capabilities.getRelatedRecipeCategory(rl);
-                if (relRl != null && !relRl.equals(rl)) {
-                    CoreCatalogMultiblocks.inspectAndRegisterMachine(id, def, relRl);
-                    if (caps.isCoilWorkable()) {
-                        CoreCatalogMultiblocks.registerCoilMultiblock(id, relRl);
-                    }
-                    if (caps.isTurbine()) {
-                        CoreCatalogMultiblocks.registerTurbine(id, relRl, caps.turbineTier(), caps.turbineBaseEnergy());
-                    }
+                for (ResourceLocation cat : relRl != null && !relRl.equals(rl) ? List.of(rl, relRl) : List.of(rl)) {
+                    CoreCatalogMultiblocks.inspectAndRegisterMachine(id, def, cat);
+                    if (caps.isCoilWorkable()) CoreCatalogMultiblocks.registerCoilMultiblock(id, cat);
+                    if (caps.isTurbine()) CoreCatalogMultiblocks.registerTurbine(id, cat, caps.turbineTier(), caps.turbineBaseEnergy());
                 }
             }
         }
 
-        private static void scanGTCEuEmiRecipes(Object rmObj) {
-            if (!com.gtceu.calcboard.CoreUtil.ModCompat.isEmiLoaded()) return;
-            EmiGTCEuScanner.scan(rmObj);
-        }
-
+        /** Reads the threading helix count of StarT multiblocks from EMI's multiblock preview recipes. */
         private static class EmiGTCEuScanner {
             private static void scan(Object rmObj) {
                 try {
-                    if (rmObj == null && com.gtceu.calcboard.ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()) {
+                    if (rmObj == null && ViewerEmi.Lifecycle.isEmiRecipeBakingComplete()) {
                         try {
                             rmObj = dev.emi.emi.api.EmiApi.getRecipeManager();
                         } catch (Throwable ignored) {}
@@ -146,158 +97,67 @@ public final class CompatGregtechMultiblocks {
                     if (rmObj == null) return;
 
                     if (rmObj instanceof dev.emi.emi.api.recipe.EmiRecipeManager emiManager) {
-                        scanEmiManager(emiManager);
+                        if (emiManager.getCategories() == null) return;
+                        for (dev.emi.emi.api.recipe.EmiRecipeCategory cat : emiManager.getCategories()) {
+                            if (cat == null || cat.getId() == null || !isMultiblockCategoryPath(cat.getId().getPath())) continue;
+                            List<dev.emi.emi.api.recipe.EmiRecipe> mbRecipes = emiManager.getRecipes(cat);
+                            if (mbRecipes != null) mbRecipes.forEach(EmiGTCEuScanner::processGTCEuEmiMultiblockRecipe);
+                        }
                         return;
                     }
 
-                    Iterable<?> recipes = null;
-                    if (rmObj instanceof Iterable<?> it) {
-                        recipes = it;
-                    } else {
+                    Object recipes = rmObj;
+                    if (!(rmObj instanceof Iterable<?>)) {
                         try {
-                            Method mGetRecipes = rmObj.getClass().getMethod("getRecipes");
-                            Object res = mGetRecipes.invoke(rmObj);
-                            if (res instanceof Iterable<?> it) recipes = it;
+                            recipes = rmObj.getClass().getMethod("getRecipes").invoke(rmObj);
                         } catch (Throwable ignored) {}
                     }
-
-                    if (recipes != null) {
-                        scanGenericRecipeList(recipes);
+                    if (!(recipes instanceof Iterable<?> list)) return;
+                    for (Object recipeObj : list) {
+                        if (recipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe recipe && recipe.getCategory() != null
+                                && recipe.getCategory().getId() != null && isMultiblockCategoryPath(recipe.getCategory().getId().getPath())) {
+                            processGTCEuEmiMultiblockRecipe(recipe);
+                        }
                     }
                 } catch (Throwable ignored) {}
             }
 
-            private static void scanEmiManager(dev.emi.emi.api.recipe.EmiRecipeManager emiManager) {
-                if (emiManager.getCategories() == null) return;
-                for (dev.emi.emi.api.recipe.EmiRecipeCategory cat : emiManager.getCategories()) {
-                    if (cat == null || cat.getId() == null) continue;
-                    if (!isMultiblockCategoryPath(cat.getId().getPath())) continue;
-                    List<dev.emi.emi.api.recipe.EmiRecipe> mbRecipes = emiManager.getRecipes(cat);
-                    if (mbRecipes == null) continue;
-                    for (dev.emi.emi.api.recipe.EmiRecipe recipe : mbRecipes) {
-                        processGTCEuEmiMultiblockRecipe(recipe);
-                    }
-                }
-            }
-
-            private static void scanGenericRecipeList(Iterable<?> recipes) {
-                for (Object recipeObj : recipes) {
-                    if (!(recipeObj instanceof dev.emi.emi.api.recipe.EmiRecipe recipe)) continue;
-                    if (recipe.getCategory() == null || recipe.getCategory().getId() == null) continue;
-                    if (isMultiblockCategoryPath(recipe.getCategory().getId().getPath())) {
-                        processGTCEuEmiMultiblockRecipe(recipe);
-                    }
-                }
-            }
-
-            private static final java.util.Set<String> MULTIBLOCK_CATEGORY_NAMES = java.util.Set.of(
-                    "multiblock_info", "multiblock"
-            );
-
             private static boolean isMultiblockCategoryPath(String catPath) {
-                if (catPath == null) return false;
-                return MULTIBLOCK_CATEGORY_NAMES.contains(catPath)
-                        || catPath.startsWith("multiblock_")
-                        || catPath.endsWith("_multiblock");
+                return catPath != null && (catPath.equals("multiblock_info") || catPath.equals("multiblock")
+                        || catPath.startsWith("multiblock_") || catPath.endsWith("_multiblock"));
             }
 
             private static void processGTCEuEmiMultiblockRecipe(dev.emi.emi.api.recipe.EmiRecipe recipe) {
                 if (recipe == null) return;
                 ResourceLocation controllerId = null;
-
                 if (recipe.getId() != null) {
                     String rPath = recipe.getId().getPath();
-                    if (rPath.contains("/")) {
-                        String machineName = rPath.substring(rPath.lastIndexOf('/') + 1);
-                        controllerId = ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + machineName);
-                    } else {
-                        controllerId = recipe.getId();
-                    }
+                    controllerId = rPath.contains("/")
+                            ? ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + rPath.substring(rPath.lastIndexOf('/') + 1))
+                            : recipe.getId();
                 }
-
                 if (controllerId == null && recipe.getOutputs() != null) {
-                    for (var es : recipe.getOutputs()) {
-                        if (es != null && es.getId() != null) {
-                            controllerId = es.getId();
-                            break;
+                    controllerId = recipe.getOutputs().stream().filter(es -> es != null && es.getId() != null)
+                            .map(dev.emi.emi.api.stack.EmiStack::getId).findFirst().orElse(null);
+                }
+                if (controllerId == null || recipe.getInputs() == null) return;
+
+                int helixCount = 0;
+                for (var ei : recipe.getInputs()) {
+                    if (ei == null || ei.getEmiStacks() == null) continue;
+                    for (var es : ei.getEmiStacks()) {
+                        if (es == null) continue;
+                        ItemStack stack = es.getItemStack();
+                        if (stack == null || stack.isEmpty()) continue;
+                        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+                        if (itemId != null && (CoreModelTypes.ThreadingHelix.fromId(itemId) != null
+                                || CoreModelTypes.ThreadingHelix.fromId(itemId.toString()) != null)) {
+                            helixCount = Math.max(helixCount, (int) es.getAmount());
                         }
                     }
                 }
-
-                if (controllerId == null) return;
-
-                int helixCount = calculateThreadingHelixCount(recipe.getInputs());
-                if (helixCount > 0) {
-                    CoreCatalogMultiblocks.registerThreadingMultiblock(controllerId, helixCount);
-                }
+                if (helixCount > 0) CoreCatalogMultiblocks.registerThreadingMultiblock(controllerId, helixCount);
             }
-
-            private static int calculateThreadingHelixCount(java.util.List<dev.emi.emi.api.stack.EmiIngredient> inputs) {
-                if (inputs == null) return 0;
-                int helixCount = 0;
-                for (var ei : inputs) {
-                    helixCount = Math.max(helixCount, extractHelixCountFromInput(ei));
-                }
-                return helixCount;
-            }
-
-            private static int extractHelixCountFromInput(dev.emi.emi.api.stack.EmiIngredient ei) {
-                if (ei == null || ei.getEmiStacks() == null) return 0;
-                int max = 0;
-                for (var es : ei.getEmiStacks()) {
-                    max = Math.max(max, extractHelixAmountFromStack(es));
-                }
-                return max;
-            }
-
-            private static int extractHelixAmountFromStack(dev.emi.emi.api.stack.EmiStack es) {
-                if (es == null) return 0;
-                ItemStack stack = es.getItemStack();
-                if (stack == null || stack.isEmpty()) return 0;
-
-                ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
-                if (itemId == null) return 0;
-
-                boolean isHelix = CoreModelTypes.ThreadingHelix.fromId(itemId) != null || CoreModelTypes.ThreadingHelix.fromId(itemId.toString()) != null;
-                return isHelix ? (int) es.getAmount() : 0;
-            }
-        }
-
-        private static ResourceLocation extractRecipeTypeId(Object rt) {
-            if (rt == null) return null;
-            if (rt instanceof ResourceLocation rl) return rl;
-            try {
-                if (rt instanceof RecipeType<?> rType) {
-                    ResourceLocation loc = ForgeRegistries.RECIPE_TYPES.getKey(rType);
-                    if (loc != null && !loc.getPath().equals("air")) return loc;
-                }
-            } catch (Throwable ignored) {}
-            try {
-                Method mGetId = rt.getClass().getMethod("getId");
-                Object idVal = mGetId.invoke(rt);
-                if (idVal instanceof ResourceLocation rl) return rl;
-            } catch (Throwable ignored) {}
-            try {
-                Method mRegistryName = rt.getClass().getMethod("getRegistryName");
-                Object idVal = mRegistryName.invoke(rt);
-                if (idVal instanceof ResourceLocation rl) return rl;
-            } catch (Throwable ignored) {}
-            return null;
-        }
-
-        private static Iterable<?> getRegistryIterable(Object registry) {
-            if (registry == null) return null;
-            if (registry instanceof Iterable<?> iterable) {
-                return iterable;
-            }
-            try {
-                Method valuesMethod = registry.getClass().getMethod("values");
-                Object result = valuesMethod.invoke(registry);
-                if (result instanceof Iterable<?> iterable) {
-                    return iterable;
-                }
-            } catch (Throwable ignored) {}
-            return null;
         }
     }
 
@@ -308,102 +168,40 @@ public final class CompatGregtechMultiblocks {
         private static final Map<Item, ResourceLocation> ITEM_ID_CACHE = new ConcurrentHashMap<>();
         private static final Map<Block, ResourceLocation> BLOCK_ID_CACHE = new ConcurrentHashMap<>();
 
+        // The block info class is the same for every shape, so its getters are looked up once.
         private static volatile Method mGetItemStackCached = null;
         private static volatile Method mGetBlockStateCached = null;
         private static volatile boolean reflectionMethodsInitialized = false;
 
-        public static CoreCatalogParts.StructureDef scanSingle(ResourceLocation controllerId) {
-            if (!CoreUtil.ModCompat.isGTLoaded() || controllerId == null) {
+        private static Object machinesRegistry() throws ReflectiveOperationException {
+            return Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries").getField("MACHINES").get(null);
+        }
+
+        public static StructureDef scanSingle(ResourceLocation controllerId) {
+            if (!CoreUtil.ModCompat.isGTLoaded() || controllerId == null) return null;
+            StructureDef existing = CoreCatalogParts.Structures.getStructureCached(controllerId);
+            if (existing != null) return existing;
+            try {
+                Object registry = machinesRegistry();
+                Object def = registry.getClass().getMethod("get", ResourceLocation.class).invoke(registry, controllerId);
+                return def == null ? null : scanDefinition(controllerId, def);
+            } catch (Throwable ignored) {
                 return null;
             }
-
-            CoreCatalogParts.StructureDef existing = CoreCatalogParts.Structures.getStructureCached(controllerId);
-            if (existing != null) {
-                return existing;
-            }
-
-            try {
-                Class<?> gtRegistriesCls = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries");
-                Object machinesRegistry = gtRegistriesCls.getField("MACHINES").get(null);
-                Method mGet = machinesRegistry.getClass().getMethod("get", ResourceLocation.class);
-                Object def = mGet.invoke(machinesRegistry, controllerId);
-                if (def == null) return null;
-                String defClsName = def.getClass().getName();
-                if (!defClsName.contains("MultiblockMachineDefinition")) return null;
-
-                Method mGetMatchingShapes = def.getClass().getMethod("getMatchingShapes");
-                List<?> shapes = (List<?>) mGetMatchingShapes.invoke(def);
-                if (shapes == null || shapes.isEmpty()) return null;
-
-                List<CoreCatalogParts.StructureDef> variants = new ArrayList<>();
-                Method mGetBlocks = null;
-                for (Object shape : shapes) {
-                    if (shape == null) continue;
-                    if (mGetBlocks == null) mGetBlocks = shape.getClass().getMethod("getBlocks");
-                    Object[][][] blockGrid = (Object[][][]) mGetBlocks.invoke(shape);
-                    if (blockGrid == null) continue;
-
-                    CoreCatalogParts.StructureDef sDef = parseShapeToDef(controllerId, blockGrid);
-                    if (sDef != null) {
-                        variants.add(sDef);
-                    }
-                }
-
-                if (variants.isEmpty()) return null;
-                return finalizeAndRegisterStructure(controllerId, def, variants);
-            } catch (Throwable ignored) {}
-            return null;
         }
 
         public static void scan() {
-            if (!CoreUtil.ModCompat.isGTLoaded()) {
-                return;
-            }
-
+            if (!CoreUtil.ModCompat.isGTLoaded()) return;
             try {
-                Class<?> gtRegistriesCls = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries");
-                Object machinesRegistry = gtRegistriesCls.getField("MACHINES").get(null);
-                Method mIterator = machinesRegistry.getClass().getMethod("iterator");
-                Iterator<?> it = (Iterator<?>) mIterator.invoke(machinesRegistry);
-
-                Method mGetId = null;
-                Method mGetMatchingShapes = null;
-                Method mGetBlocks = null;
+                Object registry = machinesRegistry();
+                Iterator<?> it = (Iterator<?>) registry.getClass().getMethod("iterator").invoke(registry);
                 int count = 0;
-
                 while (it.hasNext()) {
                     Object def = it.next();
                     if (def == null) continue;
-                    String defClsName = def.getClass().getName();
-                    if (!defClsName.contains("MultiblockMachineDefinition")) continue;
-
                     try {
-                        if (mGetId == null) mGetId = def.getClass().getMethod("getId");
-                        ResourceLocation controllerId = (ResourceLocation) mGetId.invoke(def);
-                        if (controllerId == null) continue;
-
-                        if (mGetMatchingShapes == null) mGetMatchingShapes = def.getClass().getMethod("getMatchingShapes");
-                        List<?> shapes = (List<?>) mGetMatchingShapes.invoke(def);
-                        if (shapes == null || shapes.isEmpty()) continue;
-
-                        List<CoreCatalogParts.StructureDef> variants = new ArrayList<>();
-                        for (Object shape : shapes) {
-                            if (shape == null) continue;
-                            if (mGetBlocks == null) mGetBlocks = shape.getClass().getMethod("getBlocks");
-                            Object[][][] blockGrid = (Object[][][]) mGetBlocks.invoke(shape);
-                            if (blockGrid == null) continue;
-
-                            CoreCatalogParts.StructureDef sDef = parseShapeToDef(controllerId, blockGrid);
-                            if (sDef != null) {
-                                variants.add(sDef);
-                            }
-                        }
-
-                        if (variants.isEmpty()) continue;
-
-                        finalizeAndRegisterStructure(controllerId, def, variants);
-
-                        if ((++count % 3) == 0) {
+                        ResourceLocation controllerId = CompatGregtechReflection.getMachineId(def);
+                        if (controllerId != null && scanDefinition(controllerId, def) != null && (++count % 3) == 0) {
                             Thread.yield();
                         }
                     } catch (Throwable ignored) {}
@@ -411,142 +209,104 @@ public final class CompatGregtechMultiblocks {
             } catch (Throwable ignored) {}
         }
 
-        private record ScannedPart(ResourceLocation id, String name) {}
+        /** Builds and registers the structure of a multiblock definition from its preview shapes; null if it has none. */
+        private static StructureDef scanDefinition(ResourceLocation controllerId, Object def) throws ReflectiveOperationException {
+            if (!def.getClass().getName().contains("MultiblockMachineDefinition")) return null;
+            List<?> shapes = (List<?>) def.getClass().getMethod("getMatchingShapes").invoke(def);
+            if (shapes == null) return null;
+            List<StructureDef> variants = new ArrayList<>();
+            for (Object shape : shapes) {
+                if (shape == null) continue;
+                Object[][][] blockGrid = (Object[][][]) shape.getClass().getMethod("getBlocks").invoke(shape);
+                StructureDef sDef = blockGrid != null ? parseShapeToDef(controllerId, blockGrid) : null;
+                if (sDef != null) variants.add(sDef);
+            }
+            return variants.isEmpty() ? null : finalizeAndRegisterStructure(controllerId, def, variants);
+        }
 
-        private static CoreCatalogParts.StructureDef parseShapeToDef(ResourceLocation controllerId, Object[][][] blockGrid) {
+        private static StructureDef parseShapeToDef(ResourceLocation controllerId, Object[][][] blockGrid) {
             try {
                 Map<ResourceLocation, Integer> partCounts = new LinkedHashMap<>();
                 Map<ResourceLocation, String> partNames = new HashMap<>();
-
                 for (Object[][] plane : blockGrid) {
-                    scanGridPlane(plane, partCounts, partNames);
+                    if (plane == null) continue;
+                    for (Object[] row : plane) {
+                        if (row == null) continue;
+                        for (Object bInfo : row) {
+                            if (bInfo != null) countBlockInfo(bInfo, partCounts, partNames);
+                        }
+                    }
                 }
-
                 if (partCounts.isEmpty()) return null;
 
-                List<CoreCatalogParts.StructurePart> parts = new ArrayList<>();
-                int coilSlots = 0;
-                int energyHatchSlots = 0;
-                int inputBusSlots = 0;
-                int outputBusSlots = 0;
-                int inputHatchSlots = 0;
-                int outputHatchSlots = 0;
-                int maintenanceSlots = 0;
-
+                List<StructurePart> parts = new ArrayList<>();
+                CoreCatalogParts.Structures.StructureSlotCounts slots = new CoreCatalogParts.Structures.StructureSlotCounts();
                 for (Map.Entry<ResourceLocation, Integer> entry : partCounts.entrySet()) {
                     ResourceLocation pId = entry.getKey();
-                    int amount = entry.getValue();
-                    String pName = partNames.getOrDefault(pId, CoreCatalogParts.Structures.formatMachineName(pId.getPath()));
-                    if (!isValidDisplayName(pName)) {
-                        pName = CoreCatalogParts.Structures.formatMachineName(pId.getPath());
-                    }
-                    CoreCatalogParts.Category category = CoreCatalogParts.Structures.classifyPart(pId);
-
-                    String path = pId.getPath().toLowerCase(Locale.ROOT);
-                    if (category == CoreCatalogParts.Category.COIL) {
-                        coilSlots = Math.max(coilSlots, amount);
-                    } else if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch")) || path.contains("laser_target") || path.contains("laser_source")) {
-                        energyHatchSlots = Math.max(energyHatchSlots, amount);
-                    } else if (path.contains("input_bus") || path.contains("import_bus")) {
-                        inputBusSlots = Math.max(inputBusSlots, amount);
-                    } else if (path.contains("output_bus") || path.contains("export_bus")) {
-                        outputBusSlots = Math.max(outputBusSlots, amount);
-                    } else if (path.contains("input_hatch") || path.contains("fluid_import")) {
-                        inputHatchSlots = Math.max(inputHatchSlots, amount);
-                    } else if (path.contains("output_hatch") || path.contains("fluid_export")) {
-                        outputHatchSlots = Math.max(outputHatchSlots, amount);
-                    } else if (path.contains("maintenance")) {
-                        maintenanceSlots = Math.max(maintenanceSlots, amount);
-                    }
-
-                    if (!pId.equals(controllerId)) {
-                        parts.add(new CoreCatalogParts.StructurePart(pId, pName, amount, category));
-                    }
+                    String pName = partNames.get(pId);
+                    if (!isValidDisplayName(pName)) pName = CoreCatalogParts.Structures.formatMachineName(pId.getPath());
+                    Category category = CoreCatalogParts.Structures.classifyPart(pId);
+                    PartsResolver.accumulateStructureSlots(pId, category, entry.getValue(), slots);
+                    if (!pId.equals(controllerId)) parts.add(new StructurePart(pId, pName, entry.getValue(), category));
                 }
 
                 String controllerName = CoreCatalogParts.Structures.formatMachineName(controllerId.getPath());
-                parts.add(0, new CoreCatalogParts.StructurePart(controllerId, controllerName, 1, CoreCatalogParts.Category.CONTROLLER));
-
-                return new CoreCatalogParts.StructureDef(
-                        controllerId,
-                        controllerName,
-                        parts,
-                        coilSlots,
-                        energyHatchSlots,
-                        inputBusSlots,
-                        outputBusSlots,
-                        inputHatchSlots,
-                        outputHatchSlots,
-                        maintenanceSlots
-                );
+                parts.add(0, new StructurePart(controllerId, controllerName, 1, Category.CONTROLLER));
+                return new StructureDef(controllerId, controllerName, parts, slots.coilSlots, slots.energyHatchSlots,
+                        slots.inputBusSlots, slots.outputBusSlots, slots.inputHatchSlots, slots.outputHatchSlots, slots.maintenanceSlots);
             } catch (Throwable ignored) {
                 return null;
             }
         }
 
-        private static void scanGridPlane(Object[][] plane, Map<ResourceLocation, Integer> partCounts, Map<ResourceLocation, String> partNames) {
-            if (plane == null) return;
-            for (Object[] row : plane) {
-                if (row == null) continue;
-                for (Object bInfo : row) {
-                    processBlockInfo(bInfo, partCounts, partNames);
-                }
+        private static void countBlockInfo(Object bInfo, Map<ResourceLocation, Integer> partCounts, Map<ResourceLocation, String> partNames) {
+            if (!reflectionMethodsInitialized) {
+                try {
+                    mGetItemStackCached = bInfo.getClass().getMethod("getItemStackForm");
+                } catch (Throwable ignored) {}
+                try {
+                    mGetBlockStateCached = bInfo.getClass().getMethod("getBlockState");
+                } catch (Throwable ignored) {}
+                reflectionMethodsInitialized = true;
             }
-        }
 
-        private static void processBlockInfo(Object bInfo, Map<ResourceLocation, Integer> partCounts, Map<ResourceLocation, String> partNames) {
-            if (bInfo == null) return;
-            ensureReflectionMethodsInitialized(bInfo);
-
-            ScannedPart part = extractScannedPart(bInfo);
-            if (part == null || part.id() == null || part.id().getPath().equals("air")) return;
-
-            partCounts.merge(part.id(), 1, Integer::sum);
-            if (!part.name().isEmpty() && !partNames.containsKey(part.id())) {
-                partNames.put(part.id(), part.name());
-            }
-        }
-
-        private static void ensureReflectionMethodsInitialized(Object bInfo) {
-            if (reflectionMethodsInitialized) return;
+            ResourceLocation id = null;
+            String name = null;
             try {
-                mGetItemStackCached = bInfo.getClass().getMethod("getItemStackForm");
-            } catch (Throwable ignored) {}
-            try {
-                mGetBlockStateCached = bInfo.getClass().getMethod("getBlockState");
-            } catch (Throwable ignored) {}
-            reflectionMethodsInitialized = true;
-        }
-
-        private static ScannedPart extractScannedPart(Object bInfo) {
-            try {
-                ItemStack itemStack = extractItemStack(bInfo);
+                ItemStack itemStack = null;
+                try {
+                    if (mGetItemStackCached != null) itemStack = (ItemStack) mGetItemStackCached.invoke(bInfo);
+                } catch (Throwable ignored) {}
                 if (itemStack != null && !itemStack.isEmpty()) {
-                    ResourceLocation itemId = ITEM_ID_CACHE.computeIfAbsent(itemStack.getItem(), ForgeRegistries.ITEMS::getKey);
-                    String name = resolveStackDisplayName(itemStack, itemId);
-                    return new ScannedPart(itemId, name);
+                    id = ITEM_ID_CACHE.computeIfAbsent(itemStack.getItem(), ForgeRegistries.ITEMS::getKey);
+                    name = cachedName(ITEM_NAME_CACHE, itemStack.getItem(), itemStack, id);
+                } else if (mGetBlockStateCached != null && mGetBlockStateCached.invoke(bInfo) instanceof BlockState bs) {
+                    Block blk = bs.getBlock();
+                    id = BLOCK_ID_CACHE.computeIfAbsent(blk, ForgeRegistries.BLOCKS::getKey);
+                    Item itm = blk.asItem();
+                    name = cachedName(BLOCK_NAME_CACHE, blk, itm != null && itm != net.minecraft.world.item.Items.AIR ? new ItemStack(itm) : null, id);
                 }
+            } catch (Throwable ignored) {
+                id = null;
+            }
+            if (id == null || id.getPath().equals("air")) return;
 
-                if (mGetBlockStateCached != null) {
-                    Object bState = mGetBlockStateCached.invoke(bInfo);
-                    if (bState instanceof BlockState bs) {
-                        Block blk = bs.getBlock();
-                        ResourceLocation blockId = BLOCK_ID_CACHE.computeIfAbsent(blk, ForgeRegistries.BLOCKS::getKey);
-                        String name = resolveBlockDisplayName(blk, blockId);
-                        return new ScannedPart(blockId, name);
-                    }
-                }
-            } catch (Throwable ignored) {}
-            return null;
+            partCounts.merge(id, 1, Integer::sum);
+            if (!name.isEmpty()) partNames.putIfAbsent(id, name);
         }
 
-        private static ItemStack extractItemStack(Object bInfo) {
-            if (mGetItemStackCached == null) return null;
+        /** The hover name of {@code stack}, cached under {@code key}; the formatted id if there is no usable name. */
+        private static <K> String cachedName(Map<K, String> cache, K key, ItemStack stack, ResourceLocation id) {
+            String cached = cache.get(key);
+            if (cached != null) return cached;
             try {
-                return (ItemStack) mGetItemStackCached.invoke(bInfo);
-            } catch (Throwable ignored) {
-                return null;
-            }
+                String hn = stack != null ? stack.getHoverName().getString() : null;
+                if (isValidDisplayName(hn)) {
+                    cache.put(key, hn);
+                    return hn;
+                }
+            } catch (Throwable ignored) {}
+            return id != null ? CoreCatalogParts.Structures.formatMachineName(id.getPath()) : "";
         }
 
         public static void invalidateTextCaches() {
@@ -554,78 +314,28 @@ public final class CompatGregtechMultiblocks {
             BLOCK_NAME_CACHE.clear();
         }
 
-        private static String resolveStackDisplayName(ItemStack stack, ResourceLocation id) {
-            if (stack == null || stack.isEmpty()) {
-                return id != null ? CoreCatalogParts.Structures.formatMachineName(id.getPath()) : "";
-            }
-            String cached = ITEM_NAME_CACHE.get(stack.getItem());
-            if (cached != null) return cached;
-            try {
-                String hn = stack.getHoverName().getString();
-                if (isValidDisplayName(hn)) {
-                    ITEM_NAME_CACHE.put(stack.getItem(), hn);
-                    return hn;
-                }
-            } catch (Throwable ignored) {}
-            return id != null ? CoreCatalogParts.Structures.formatMachineName(id.getPath()) : "";
-        }
-
-        private static String resolveBlockDisplayName(Block block, ResourceLocation id) {
-            if (block == null) {
-                return id != null ? CoreCatalogParts.Structures.formatMachineName(id.getPath()) : "";
-            }
-            String cached = BLOCK_NAME_CACHE.get(block);
-            if (cached != null) return cached;
-            try {
-                Item itm = block.asItem();
-                if (itm != null && itm != net.minecraft.world.item.Items.AIR) {
-                    String hn = new ItemStack(itm).getHoverName().getString();
-                    if (isValidDisplayName(hn)) {
-                        BLOCK_NAME_CACHE.put(block, hn);
-                        return hn;
-                    }
-                }
-            } catch (Throwable ignored) {}
-            return id != null ? CoreCatalogParts.Structures.formatMachineName(id.getPath()) : "";
-        }
-
         private static boolean isValidDisplayName(String name) {
-            if (name == null || name.isBlank()) return false;
-            return !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.") && !name.equals("tagprefix.frame");
+            return name != null && !name.isBlank()
+                    && !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.");
         }
 
-        private static CoreCatalogParts.StructureDef finalizeAndRegisterStructure(
-                ResourceLocation controllerId,
-                Object def,
-                List<CoreCatalogParts.StructureDef> rawVariants
-        ) {
-            if (rawVariants == null || rawVariants.isEmpty()) return null;
+        private static int maxOf(List<StructureDef> variants, ToIntFunction<StructureDef> count) {
+            return variants.stream().mapToInt(count).max().orElse(0);
+        }
 
-            rawVariants.sort(Comparator.comparingInt(d -> d.parts().stream().mapToInt(CoreCatalogParts.StructurePart::amount).sum()));
-            CoreCatalogParts.StructureDef largest = rawVariants.get(rawVariants.size() - 1);
+        private static StructureDef finalizeAndRegisterStructure(ResourceLocation controllerId, Object def, List<StructureDef> rawVariants) {
+            rawVariants.sort(Comparator.comparingInt(d -> d.parts().stream().mapToInt(StructurePart::amount).sum()));
+            StructureDef largest = rawVariants.get(rawVariants.size() - 1);
 
             Patterns.PatternScanResult patternRes = Patterns.scanPattern(def);
-            Class<?> mCls = CompatGregtechReflection.getMachineClass(def);
             boolean supportsCoilAbility = patternRes.allowedAbilities().contains("HEATING_COILS")
-                    || (mCls != null && CompatGregtechReflection.isCoilWorkableClass(mCls))
-                    || (CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(controllerId).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC);
+                    || CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(def))
+                    || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(controllerId).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
 
-            int maxCoil = supportsCoilAbility
-                    ? rawVariants.stream().mapToInt(CoreCatalogParts.StructureDef::coilSlotCount).max().orElse(0)
-                    : 0;
-            int maxEnergy = patternRes.maxEnergyHatches() > 0
-                    ? patternRes.maxEnergyHatches()
-                    : (patternRes.allowedAbilities().contains("INPUT_ENERGY")
-                            ? 2
-                            : rawVariants.stream().mapToInt(CoreCatalogParts.StructureDef::energyHatchSlotCount).max().orElse(0));
-
-            int maxInBus = rawVariants.stream().mapToInt(CoreCatalogParts.StructureDef::inputBusSlotCount).max().orElse(0);
-            int maxOutBus = rawVariants.stream().mapToInt(CoreCatalogParts.StructureDef::outputBusSlotCount).max().orElse(0);
-            int maxInHatch = rawVariants.stream().mapToInt(CoreCatalogParts.StructureDef::inputHatchSlotCount).max().orElse(0);
-            int maxOutHatch = rawVariants.stream().mapToInt(CoreCatalogParts.StructureDef::outputHatchSlotCount).max().orElse(0);
-            int maxMaint = patternRes.maxMaintenanceHatches() > 0
-                    ? patternRes.maxMaintenanceHatches()
-                    : rawVariants.stream().mapToInt(CoreCatalogParts.StructureDef::maintenanceSlotCount).max().orElse(0);
+            int maxCoil = supportsCoilAbility ? maxOf(rawVariants, StructureDef::coilSlotCount) : 0;
+            int maxEnergy = patternRes.maxEnergyHatches() > 0 ? patternRes.maxEnergyHatches()
+                    : patternRes.allowedAbilities().contains("INPUT_ENERGY") ? 2 : maxOf(rawVariants, StructureDef::energyHatchSlotCount);
+            int maxMaint = patternRes.maxMaintenanceHatches() > 0 ? patternRes.maxMaintenanceHatches() : maxOf(rawVariants, StructureDef::maintenanceSlotCount);
 
             Set<String> finalAbilities = new HashSet<>(patternRes.allowedAbilities());
             if (supportsCoilAbility && maxCoil > 0) {
@@ -635,69 +345,39 @@ public final class CompatGregtechMultiblocks {
                 finalAbilities.remove("HEATING_COILS");
             }
 
-            List<CoreCatalogParts.StructurePart> sanitizedParts = sanitizePartsCoilCategory(largest.parts(), supportsCoilAbility);
-            List<CoreCatalogParts.StructureDef> sanitizedVariants = sanitizeVariantsCoilCategory(rawVariants, supportsCoilAbility);
-
-            Set<ResourceLocation> allCandidates = new HashSet<>(patternRes.candidateBlocks());
-            for (CoreCatalogParts.StructurePart p : sanitizedParts) {
-                if (p != null && p.itemId() != null) {
-                    allCandidates.add(p.itemId());
+            List<StructurePart> sanitizedParts = sanitizePartsCoilCategory(largest.parts(), supportsCoilAbility);
+            List<StructureDef> sanitizedVariants = rawVariants;
+            if (!supportsCoilAbility) {
+                // Coil-looking blocks of a machine without coil bonuses are plain casings.
+                sanitizedVariants = new ArrayList<>(rawVariants.size());
+                for (StructureDef v : rawVariants) {
+                    Set<String> cleanAbilities = new HashSet<>(v.allowedAbilities());
+                    cleanAbilities.remove("HEATING_COILS");
+                    sanitizedVariants.add(new StructureDef(v.controllerId(), v.controllerName(), sanitizePartsCoilCategory(v.parts(), false), 0,
+                            v.energyHatchSlotCount(), v.inputBusSlotCount(), v.outputBusSlotCount(), v.inputHatchSlotCount(),
+                            v.outputHatchSlotCount(), v.maintenanceSlotCount(), Collections.unmodifiableSet(cleanAbilities), v.candidateBlocks()));
                 }
             }
 
-            CoreCatalogParts.StructureDef canonicalDef = new CoreCatalogParts.StructureDef(
-                    largest.controllerId(),
-                    largest.controllerName(),
-                    sanitizedParts,
-                    maxCoil,
-                    maxEnergy,
-                    maxInBus,
-                    maxOutBus,
-                    maxInHatch,
-                    maxOutHatch,
-                    maxMaint,
-                    Collections.unmodifiableSet(finalAbilities),
-                    Collections.unmodifiableSet(allCandidates)
-            );
+            Set<ResourceLocation> allCandidates = new HashSet<>(patternRes.candidateBlocks());
+            for (StructurePart p : sanitizedParts) {
+                if (p != null && p.itemId() != null) allCandidates.add(p.itemId());
+            }
 
+            StructureDef canonicalDef = new StructureDef(largest.controllerId(), largest.controllerName(), sanitizedParts,
+                    maxCoil, maxEnergy, maxOf(rawVariants, StructureDef::inputBusSlotCount), maxOf(rawVariants, StructureDef::outputBusSlotCount),
+                    maxOf(rawVariants, StructureDef::inputHatchSlotCount), maxOf(rawVariants, StructureDef::outputHatchSlotCount), maxMaint,
+                    Collections.unmodifiableSet(finalAbilities), Collections.unmodifiableSet(allCandidates));
             CoreCatalogParts.Structures.registerStructure(canonicalDef, sanitizedVariants);
             return canonicalDef;
         }
 
-        private static List<CoreCatalogParts.StructurePart> sanitizePartsCoilCategory(List<CoreCatalogParts.StructurePart> parts, boolean supportsCoilAbility) {
-            if (supportsCoilAbility || parts == null) return parts;
-            List<CoreCatalogParts.StructurePart> sanitized = new ArrayList<>(parts.size());
-            for (CoreCatalogParts.StructurePart part : parts) {
-                if (part != null && part.category() == CoreCatalogParts.Category.COIL) {
-                    sanitized.add(new CoreCatalogParts.StructurePart(part.itemId(), part.displayName(), part.amount(), CoreCatalogParts.Category.CASING));
-                } else {
-                    sanitized.add(part);
-                }
-            }
-            return sanitized;
-        }
-
-        private static List<CoreCatalogParts.StructureDef> sanitizeVariantsCoilCategory(List<CoreCatalogParts.StructureDef> variants, boolean supportsCoilAbility) {
-            if (supportsCoilAbility || variants == null) return variants;
-            List<CoreCatalogParts.StructureDef> sanitized = new ArrayList<>(variants.size());
-            for (CoreCatalogParts.StructureDef v : variants) {
-                if (v == null) continue;
-                Set<String> cleanAbilities = new HashSet<>(v.allowedAbilities());
-                cleanAbilities.remove("HEATING_COILS");
-                sanitized.add(new CoreCatalogParts.StructureDef(
-                        v.controllerId(),
-                        v.controllerName(),
-                        sanitizePartsCoilCategory(v.parts(), false),
-                        0,
-                        v.energyHatchSlotCount(),
-                        v.inputBusSlotCount(),
-                        v.outputBusSlotCount(),
-                        v.inputHatchSlotCount(),
-                        v.outputHatchSlotCount(),
-                        v.maintenanceSlotCount(),
-                        Collections.unmodifiableSet(cleanAbilities),
-                        v.candidateBlocks()
-                ));
+        private static List<StructurePart> sanitizePartsCoilCategory(List<StructurePart> parts, boolean supportsCoilAbility) {
+            if (supportsCoilAbility) return parts;
+            List<StructurePart> sanitized = new ArrayList<>(parts.size());
+            for (StructurePart part : parts) {
+                sanitized.add(part != null && part.category() == Category.COIL
+                        ? new StructurePart(part.itemId(), part.displayName(), part.amount(), Category.CASING) : part);
             }
             return sanitized;
         }
@@ -711,7 +391,9 @@ public final class CompatGregtechMultiblocks {
         private static final Field CANDIDATES_FIELD;
         private static final Method PART_ABILITY_IS_APPLICABLE;
         private static final Map<Object, String> KNOWN_PART_ABILITIES = new IdentityHashMap<>();
-        private static final Field STAT_BLOCKS_FIELD;
+        private static final boolean STAR_T_THREADING_PRESENT;
+        /** Recipe modifier name -> abilities it gives the multiblock. */
+        private static final Map<String, List<String>> MODIFIER_ABILITIES = new HashMap<>();
 
         static {
             Field fMatches = null;
@@ -734,20 +416,35 @@ public final class CompatGregtechMultiblocks {
                 for (Field f : partAbilityCls.getFields()) {
                     if (Modifier.isStatic(f.getModifiers()) && partAbilityCls.isAssignableFrom(f.getType())) {
                         Object abilityObj = f.get(null);
-                        if (abilityObj != null) {
-                            KNOWN_PART_ABILITIES.put(abilityObj, f.getName().toUpperCase(Locale.ROOT));
-                        }
+                        if (abilityObj != null) KNOWN_PART_ABILITIES.put(abilityObj, f.getName().toUpperCase(Locale.ROOT));
                     }
                 }
             } catch (Throwable ignored) {}
             PART_ABILITY_IS_APPLICABLE = mIsApplicable;
 
-            Field fStat = null;
+            boolean starT = false;
             try {
-                Class<?> statBlocksCls = Class.forName("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks");
-                fStat = statBlocksCls.getField("statBlocks");
+                Class.forName("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks").getField("statBlocks");
+                starT = true;
             } catch (Throwable ignored) {}
-            STAT_BLOCKS_FIELD = fStat;
+            STAR_T_THREADING_PRESENT = starT;
+
+            modifierGives(List.of("PARALLEL_HATCH"), "PARALLEL_HATCH", "ABSOLUTE_PARALLEL");
+            modifierGives(List.of("BATCH_MODE"), "BATCH_MODE");
+            modifierGives(List.of("HEATING_COILS"), "EBF_OC", "EBF_OVERCLOCK", "ELECTRIC_BLAST_FURNACE", "HELL_FORGE_OC",
+                    "CRACKER_OC", "CRACKER_OVERCLOCK", "CRACKING_UNIT", "PYROLYSE_OVEN_OC", "PYROLYSE_OVEN_OVERCLOCK", "PYROLYSE_OVEN",
+                    "CHEMICAL_REACTOR_OC", "CHEMICAL_REACTOR_OVERCLOCK", "CHEMICAL_PLANT", "VACUUM_CHEMICAL_REACTION_CHAMBER",
+                    "LIQUEFACTION", "LIQUEFACTION_TOWER");
+            modifierGives(List.of("COIL_PARALLEL", "HEATING_COILS"), "MULTI_SMELLTER_PARALLEL", "MULTI_SMELTER_PARALLEL", "MULTI_SMELTER");
+            modifierGives(List.of("THROUGHPUT_BOOSTING"), "THROUGHPUT_BOOSTING");
+            modifierGives(List.of("OVERPRESSURE"), "OVERPRESSURE");
+            modifierGives(List.of("BULK_PROCESSING"), "BULK_PROCESSING", "BULKING");
+            modifierGives(List.of("THREADING"), "THREADING", "THREADING_MACHINE");
+            modifierGives(List.of("REFLECTOR"), "REFLECTOR_FUSION_REACTOR");
+        }
+
+        private static void modifierGives(List<String> abilities, String... modifierNames) {
+            for (String name : modifierNames) MODIFIER_ABILITIES.put(name, abilities);
         }
 
         public record PatternScanResult(
@@ -771,196 +468,101 @@ public final class CompatGregtechMultiblocks {
         }
 
         public static PatternScanResult scanPattern(Object machineDef) {
-            if (!(machineDef instanceof MultiblockMachineDefinition multiDef)) {
-                return PatternScanResult.EMPTY;
-            }
+            if (!(machineDef instanceof MultiblockMachineDefinition multiDef)) return PatternScanResult.EMPTY;
 
             ScanContext ctx = new ScanContext();
-            scanPatternFactory(multiDef, ctx);
+            if (multiDef.getPatternFactory() != null) {
+                BlockPattern pattern = multiDef.getPatternFactory().get();
+                TraceabilityPredicate[][][] grid = null;
+                try {
+                    if (pattern != null && BLOCK_MATCHES_FIELD != null) grid = (TraceabilityPredicate[][][]) BLOCK_MATCHES_FIELD.get(pattern);
+                } catch (Throwable ignored) {}
+                if (grid != null) {
+                    for (TraceabilityPredicate[][] plane : grid) {
+                        if (plane == null) continue;
+                        for (TraceabilityPredicate[] row : plane) {
+                            if (row == null) continue;
+                            for (TraceabilityPredicate pred : row) {
+                                if (pred == null) continue;
+                                scanSimpleList(pred.common, ctx);
+                                scanSimpleList(pred.limited, ctx);
+                            }
+                        }
+                    }
+                }
+            }
             enrichFromMachineDefinition(multiDef, ctx.abilities);
 
-            if (ctx.coilBlocks.size() > 1 && isFunctionalCoilMultiblock(multiDef)) {
-                ctx.abilities.add("HEATING_COILS");
-            }
+            if (ctx.coilBlocks.size() > 1 && isFunctionalCoilMultiblock(multiDef)) ctx.abilities.add("HEATING_COILS");
 
             int finalMaxEnergy = ctx.maxEnergyHatches;
             if (finalMaxEnergy == 0 && (ctx.abilities.contains("INPUT_ENERGY") || ctx.abilities.contains("OUTPUT_ENERGY"))) {
                 finalMaxEnergy = 2;
             }
-
-            return new PatternScanResult(
-                    Collections.unmodifiableSet(ctx.abilities),
-                    Collections.unmodifiableSet(ctx.candidateBlocks),
-                    finalMaxEnergy,
-                    ctx.maxMaintenanceHatches,
-                    ctx.maxParallelHatches
-            );
-        }
-
-        private static void scanPatternFactory(MultiblockMachineDefinition multiDef, ScanContext ctx) {
-            if (multiDef.getPatternFactory() == null) return;
-            BlockPattern pattern = multiDef.getPatternFactory().get();
-            if (pattern == null) return;
-
-            TraceabilityPredicate[][][] matches = extractBlockMatches(pattern);
-            if (matches != null) {
-                scanGrid(matches, ctx);
-            }
-        }
-
-        private static TraceabilityPredicate[][][] extractBlockMatches(BlockPattern pattern) {
-            if (BLOCK_MATCHES_FIELD == null) return null;
-            try {
-                return (TraceabilityPredicate[][][]) BLOCK_MATCHES_FIELD.get(pattern);
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-
-        private static void scanGrid(TraceabilityPredicate[][][] grid, ScanContext ctx) {
-            for (TraceabilityPredicate[][] plane : grid) {
-                if (plane != null) scanPlane(plane, ctx);
-            }
-        }
-
-        private static void scanPlane(TraceabilityPredicate[][] plane, ScanContext ctx) {
-            for (TraceabilityPredicate[] row : plane) {
-                if (row != null) scanRow(row, ctx);
-            }
-        }
-
-        private static void scanRow(TraceabilityPredicate[] row, ScanContext ctx) {
-            for (TraceabilityPredicate pred : row) {
-                if (pred != null) scanTraceabilityPredicate(pred, ctx);
-            }
-        }
-
-        private static void scanTraceabilityPredicate(TraceabilityPredicate pred, ScanContext ctx) {
-            scanSimpleList(pred.common, ctx);
-            scanSimpleList(pred.limited, ctx);
+            return new PatternScanResult(Collections.unmodifiableSet(ctx.abilities), Collections.unmodifiableSet(ctx.candidateBlocks),
+                    finalMaxEnergy, ctx.maxMaintenanceHatches, ctx.maxParallelHatches);
         }
 
         private static void scanSimpleList(List<SimplePredicate> list, ScanContext ctx) {
             if (list == null) return;
             for (SimplePredicate sp : list) {
-                if (sp != null) scanSimplePredicate(sp, ctx);
+                if (sp == null || !ctx.visitedPredicates.add(sp)) continue;
+
+                int maxCount = sp.maxCount;
+                if (sp.type != null && !sp.type.isBlank()) {
+                    String typeUpper = sp.type.toUpperCase(Locale.ROOT);
+                    ctx.abilities.add(typeUpper);
+                    if (maxCount > 0) applyHatchLimits(ctx, maxCount, isEnergyHatchAbility(typeUpper),
+                            typeUpper.equals("MAINTENANCE"), typeUpper.equals("PARALLEL_HATCH"));
+                }
+
+                Set<String> blockAbilities = new HashSet<>();
+                for (Block b : collectPredicateBlocks(sp)) {
+                    ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+                    if (id != null && !id.getPath().equals("air")) ctx.candidateBlocks.add(id);
+                    if (GTCEuAPI.HEATING_COILS.containsKey(b)) ctx.coilBlocks.add(b);
+                    blockAbilities.addAll(partAbilitiesOf(b));
+                }
+                ctx.abilities.addAll(blockAbilities);
+                if (maxCount > 0) {
+                    applyHatchLimits(ctx, maxCount, blockAbilities.stream().anyMatch(Patterns::isEnergyHatchAbility),
+                            blockAbilities.contains("MAINTENANCE"), blockAbilities.contains("PARALLEL_HATCH"));
+                }
             }
         }
 
-        private static void scanSimplePredicate(SimplePredicate sp, ScanContext ctx) {
-            if (sp == null || !ctx.visitedPredicates.add(sp)) return;
+        /** Keeps the smallest positive hatch limit seen for each hatch kind. */
+        private static void applyHatchLimits(ScanContext ctx, int maxCount, boolean energy, boolean maintenance, boolean parallel) {
+            if (energy) ctx.maxEnergyHatches = tighter(ctx.maxEnergyHatches, maxCount);
+            if (maintenance) ctx.maxMaintenanceHatches = tighter(ctx.maxMaintenanceHatches, maxCount);
+            if (parallel) ctx.maxParallelHatches = tighter(ctx.maxParallelHatches, maxCount);
+        }
 
-            if (sp.type != null && !sp.type.isBlank()) {
-                String typeUpper = sp.type.toUpperCase(Locale.ROOT);
-                ctx.abilities.add(typeUpper);
-                checkTypeLimit(typeUpper, sp.maxCount, ctx);
-            }
-
-            List<Block> blocks = collectPredicateBlocks(sp);
-            for (Block b : blocks) {
-                scanBlock(b, ctx);
-            }
-
-            checkBlocksLimit(blocks, sp.maxCount, ctx);
+        private static int tighter(int current, int maxCount) {
+            return current == 0 ? maxCount : Math.min(current, maxCount);
         }
 
         private static boolean isFunctionalCoilMultiblock(MultiblockMachineDefinition multiDef) {
-            if (CompatGregtechReflection.isGenerator(multiDef)) {
-                return false;
-            }
-            Class<?> mCls = CompatGregtechReflection.getMachineClass(multiDef);
-            if (mCls != null && CompatGregtechReflection.isCoilWorkableClass(mCls)) {
-                return true;
-            }
-            return CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(multiDef.getId()).kind()
-                    != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
+            if (CompatGregtechReflection.isGenerator(multiDef)) return false;
+            return CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(multiDef))
+                    || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(multiDef.getId()).kind() != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC;
         }
 
         private static boolean isEnergyHatchAbility(String typeUpper) {
-            return typeUpper.contains("INPUT_ENERGY")
-                    || typeUpper.equals("INPUT_LASER")
-                    || typeUpper.contains("OUTPUT_ENERGY")
-                    || typeUpper.equals("OUTPUT_LASER");
+            return typeUpper.contains("INPUT_ENERGY") || typeUpper.equals("INPUT_LASER")
+                    || typeUpper.contains("OUTPUT_ENERGY") || typeUpper.equals("OUTPUT_LASER");
         }
 
-        private static void checkTypeLimit(String typeUpper, int maxCount, ScanContext ctx) {
-            if (maxCount <= 0) return;
-            if (isEnergyHatchAbility(typeUpper)) {
-                ctx.maxEnergyHatches = ctx.maxEnergyHatches == 0 ? maxCount : Math.min(ctx.maxEnergyHatches, maxCount);
-            } else if (typeUpper.equals("MAINTENANCE")) {
-                ctx.maxMaintenanceHatches = ctx.maxMaintenanceHatches == 0 ? maxCount : Math.min(ctx.maxMaintenanceHatches, maxCount);
-            } else if (typeUpper.equals("PARALLEL_HATCH")) {
-                ctx.maxParallelHatches = ctx.maxParallelHatches == 0 ? maxCount : Math.min(ctx.maxParallelHatches, maxCount);
-            }
-        }
-
-        private static void checkBlocksLimit(List<Block> blocks, int maxCount, ScanContext ctx) {
-            if (maxCount <= 0 || blocks.isEmpty()) return;
-            boolean isEnergy = false;
-            boolean isMaint = false;
-            boolean isParallel = false;
-
-            for (Block b : blocks) {
-                if (!isEnergy && isEnergyInputBlock(b)) isEnergy = true;
-                if (!isMaint && isMaintenanceBlock(b)) isMaint = true;
-                if (!isParallel && isParallelHatchBlock(b)) isParallel = true;
-            }
-
-            if (isEnergy) {
-                ctx.maxEnergyHatches = ctx.maxEnergyHatches == 0 ? maxCount : Math.min(ctx.maxEnergyHatches, maxCount);
-            }
-            if (isMaint) {
-                ctx.maxMaintenanceHatches = ctx.maxMaintenanceHatches == 0 ? maxCount : Math.min(ctx.maxMaintenanceHatches, maxCount);
-            }
-            if (isParallel) {
-                ctx.maxParallelHatches = ctx.maxParallelHatches == 0 ? maxCount : Math.min(ctx.maxParallelHatches, maxCount);
-            }
-        }
-
-        private static boolean isEnergyInputBlock(Block b) {
-            if (PART_ABILITY_IS_APPLICABLE == null || KNOWN_PART_ABILITIES.isEmpty() || b == null) return false;
+        /** Names of the GregTech part abilities (hatch kinds) that accept this block. */
+        private static Set<String> partAbilitiesOf(Block b) {
+            Set<String> names = new HashSet<>();
+            if (PART_ABILITY_IS_APPLICABLE == null) return names;
             for (Map.Entry<Object, String> entry : KNOWN_PART_ABILITIES.entrySet()) {
-                String name = entry.getValue();
-                if (isEnergyHatchAbility(name)) {
-                    try {
-                        Object res = PART_ABILITY_IS_APPLICABLE.invoke(entry.getKey(), b);
-                        if (res instanceof Boolean bool && bool) {
-                            return true;
-                        }
-                    } catch (Throwable ignored) {}
-                }
+                try {
+                    if (PART_ABILITY_IS_APPLICABLE.invoke(entry.getKey(), b) instanceof Boolean bool && bool) names.add(entry.getValue());
+                } catch (Throwable ignored) {}
             }
-            return false;
-        }
-
-        private static boolean isMaintenanceBlock(Block b) {
-            if (PART_ABILITY_IS_APPLICABLE == null || KNOWN_PART_ABILITIES.isEmpty() || b == null) return false;
-            for (Map.Entry<Object, String> entry : KNOWN_PART_ABILITIES.entrySet()) {
-                if ("MAINTENANCE".equals(entry.getValue())) {
-                    try {
-                        Object res = PART_ABILITY_IS_APPLICABLE.invoke(entry.getKey(), b);
-                        if (res instanceof Boolean bool && bool) {
-                            return true;
-                        }
-                    } catch (Throwable ignored) {}
-                }
-            }
-            return false;
-        }
-
-        private static boolean isParallelHatchBlock(Block b) {
-            if (PART_ABILITY_IS_APPLICABLE == null || KNOWN_PART_ABILITIES.isEmpty() || b == null) return false;
-            for (Map.Entry<Object, String> entry : KNOWN_PART_ABILITIES.entrySet()) {
-                if ("PARALLEL_HATCH".equals(entry.getValue())) {
-                    try {
-                        Object res = PART_ABILITY_IS_APPLICABLE.invoke(entry.getKey(), b);
-                        if (res instanceof Boolean bool && bool) {
-                            return true;
-                        }
-                    } catch (Throwable ignored) {}
-                }
-            }
-            return false;
+            return names;
         }
 
         private static List<Block> collectPredicateBlocks(SimplePredicate sp) {
@@ -969,225 +571,103 @@ public final class CompatGregtechMultiblocks {
                 for (Block b : pb.blocks) {
                     if (b != null) list.add(b);
                 }
-                return list;
-            }
-            if (sp instanceof PredicateStates ps && ps.states != null) {
+            } else if (sp instanceof PredicateStates ps && ps.states != null) {
                 for (BlockState state : ps.states) {
                     if (state != null && state.getBlock() != null) list.add(state.getBlock());
                 }
-                return list;
+            } else if (CANDIDATES_FIELD != null) {
+                try {
+                    if (CANDIDATES_FIELD.get(sp) instanceof Supplier<?> supplier && supplier.get() instanceof Object[] arr) {
+                        for (Object item : arr) {
+                            Block b = extractBlockFromCandidate(item);
+                            if (b != null) list.add(b);
+                        }
+                    }
+                } catch (Throwable ignored) {}
             }
-            extractCandidatesSupplierBlocks(sp, list);
             return list;
-        }
-
-        private static void extractCandidatesSupplierBlocks(SimplePredicate sp, List<Block> list) {
-            if (CANDIDATES_FIELD == null) return;
-            try {
-                Object rawSupplier = CANDIDATES_FIELD.get(sp);
-                if (!(rawSupplier instanceof Supplier<?> supplier)) return;
-                Object rawInfos = supplier.get();
-                if (rawInfos instanceof Object[] arr) {
-                    appendBlocksFromCandidateArray(arr, list);
-                }
-            } catch (Throwable ignored) {}
-        }
-
-        private static void appendBlocksFromCandidateArray(Object[] arr, List<Block> list) {
-            for (Object item : arr) {
-                Block b = extractBlockFromCandidate(item);
-                if (b != null) list.add(b);
-            }
         }
 
         private static Block extractBlockFromCandidate(Object item) {
             if (item == null) return null;
             try {
-                Method mGetBlockState = item.getClass().getMethod("getBlockState");
-                Object bState = mGetBlockState.invoke(item);
-                if (bState instanceof BlockState bs) return bs.getBlock();
+                if (item.getClass().getMethod("getBlockState").invoke(item) instanceof BlockState bs) return bs.getBlock();
             } catch (Throwable ignored) {}
             try {
-                Field fState = item.getClass().getField("blockState");
-                Object bState = fState.get(item);
-                if (bState instanceof BlockState bs) return bs.getBlock();
+                if (item.getClass().getField("blockState").get(item) instanceof BlockState bs) return bs.getBlock();
             } catch (Throwable ignored) {}
             try {
-                Method mStack = item.getClass().getMethod("getItemStackForm");
-                Object stackObj = mStack.invoke(item);
-                if (stackObj instanceof net.minecraft.world.item.ItemStack stack && !stack.isEmpty()) {
+                if (item.getClass().getMethod("getItemStackForm").invoke(item) instanceof ItemStack stack && !stack.isEmpty()) {
                     return Block.byItem(stack.getItem());
                 }
             } catch (Throwable ignored) {}
             return null;
         }
 
-        private static void scanBlock(Block b, ScanContext ctx) {
-            if (b == null) return;
-            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
-            if (id != null && !id.getPath().equals("air")) {
-                ctx.candidateBlocks.add(id);
-            }
-
-            if (GTCEuAPI.HEATING_COILS.containsKey(b)) {
-                ctx.coilBlocks.add(b);
-            }
-
-            matchPartAbilities(b, ctx.abilities);
-        }
-
-        private static void matchPartAbilities(Block b, Set<String> abilities) {
-            if (PART_ABILITY_IS_APPLICABLE == null || KNOWN_PART_ABILITIES.isEmpty()) return;
-            for (Map.Entry<Object, String> entry : KNOWN_PART_ABILITIES.entrySet()) {
-                try {
-                    Object isApp = PART_ABILITY_IS_APPLICABLE.invoke(entry.getKey(), b);
-                    if (isApp instanceof Boolean bool && bool) {
-                        abilities.add(entry.getValue());
-                    }
-                } catch (Throwable ignored) {}
-            }
-        }
-
         private static void enrichFromMachineDefinition(MultiblockMachineDefinition multiDef, Set<String> abilities) {
-            if (CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(multiDef))) {
-                abilities.add("HEATING_COILS");
-            }
-            enrichModifierAbilities(multiDef, abilities);
-            enrichIoAbilities(multiDef, abilities);
-            enrichStarTThreading(multiDef, abilities);
-            enrichStarTBulking(multiDef, abilities);
-        }
+            Class<?> mCls = CompatGregtechReflection.getMachineClass(multiDef);
+            if (CompatGregtechReflection.isCoilWorkableClass(mCls)) abilities.add("HEATING_COILS");
 
-        private static void enrichModifierAbilities(MultiblockMachineDefinition multiDef, Set<String> abilities) {
-            List<Object> modifiers = CompatGregtechReflection.getRecipeModifiers(multiDef);
-            if (modifiers == null || modifiers.isEmpty()) return;
-            for (Object mod : modifiers) {
-                if (mod == null) continue;
+            for (Object mod : CompatGregtechReflection.getRecipeModifiers(multiDef)) {
                 String modId = CompatGregtechReflection.getRecipeModifierName(mod);
                 if (modId == null) continue;
-                if ("PARALLEL_HATCH".equals(modId) || "ABSOLUTE_PARALLEL".equals(modId)) {
-                    abilities.add("PARALLEL_HATCH");
-                }
-                if ("BATCH_MODE".equals(modId)) abilities.add("BATCH_MODE");
-                if ("EBF_OC".equals(modId) || "EBF_OVERCLOCK".equals(modId) || "ELECTRIC_BLAST_FURNACE".equals(modId)
-                        || "HELL_FORGE_OC".equals(modId)
-                        || "CRACKER_OC".equals(modId) || "CRACKER_OVERCLOCK".equals(modId) || "CRACKING_UNIT".equals(modId)
-                        || "PYROLYSE_OVEN_OC".equals(modId) || "PYROLYSE_OVEN_OVERCLOCK".equals(modId) || "PYROLYSE_OVEN".equals(modId)) {
-                    abilities.add("HEATING_COILS");
-                }
-                if ("MULTI_SMELLTER_PARALLEL".equals(modId) || "MULTI_SMELTER_PARALLEL".equals(modId) || "MULTI_SMELTER".equals(modId)) {
-                    abilities.add("COIL_PARALLEL");
-                    abilities.add("HEATING_COILS");
-                }
-                if ("CHEMICAL_REACTOR_OC".equals(modId) || "CHEMICAL_REACTOR_OVERCLOCK".equals(modId) || "CHEMICAL_PLANT".equals(modId)
-                        || "VACUUM_CHEMICAL_REACTION_CHAMBER".equals(modId)) {
-                    abilities.add("HEATING_COILS");
-                }
-                if ("LIQUEFACTION".equals(modId) || "LIQUEFACTION_TOWER".equals(modId)) {
-                    abilities.add("HEATING_COILS");
-                }
-                if ("THROUGHPUT_BOOSTING".equals(modId)) abilities.add("THROUGHPUT_BOOSTING");
-                if ("OVERPRESSURE".equals(modId)) abilities.add("OVERPRESSURE");
-                if ("BULK_PROCESSING".equals(modId) || "BULKING".equals(modId)) abilities.add("BULK_PROCESSING");
-                if ("THREADING".equals(modId) || "THREADING_MACHINE".equals(modId)) abilities.add("THREADING");
-                if ("REFLECTOR_FUSION_REACTOR".equals(modId)) abilities.add("REFLECTOR");
-                if ("STEAM_PARALLEL_MULTIBLOCK".equals(modId) || "STEAM_PARALLEL".equals(modId) || modId.contains("STEAM")) {
-                    abilities.add("STEAM");
+                abilities.addAll(MODIFIER_ABILITIES.getOrDefault(modId, List.of()));
+                if (modId.contains("STEAM")) abilities.add("STEAM");
+            }
+
+            if (multiDef.getRecipeTypes() != null && multiDef.getRecipeTypes().length > 0) {
+                abilities.addAll(List.of("IMPORT_ITEMS", "EXPORT_ITEMS", "IMPORT_FLUIDS", "EXPORT_FLUIDS"));
+                boolean isSteam = abilities.contains("STEAM") || abilities.contains("STEAM_IMPORT_ITEMS")
+                        || CoreCatalogMultiblocks.isSteamMultiblock(multiDef.getId());
+                if (!isSteam) {
+                    abilities.add("MAINTENANCE");
+                    abilities.add(multiDef.isGenerator() ? "OUTPUT_ENERGY" : "INPUT_ENERGY");
                 }
             }
-        }
 
-        private static void enrichIoAbilities(MultiblockMachineDefinition multiDef, Set<String> abilities) {
-            if (multiDef.getRecipeTypes() == null || multiDef.getRecipeTypes().length == 0) return;
-
-            abilities.add("IMPORT_ITEMS");
-            abilities.add("EXPORT_ITEMS");
-            abilities.add("IMPORT_FLUIDS");
-            abilities.add("EXPORT_FLUIDS");
-
-            ResourceLocation id = multiDef.getId();
-            boolean isSteam = abilities.contains("STEAM")
-                    || abilities.contains("STEAM_IMPORT_ITEMS")
-                    || CoreCatalogMultiblocks.isSteamMultiblock(id);
-
-            if (!isSteam) {
-                abilities.add("MAINTENANCE");
-                if (multiDef.isGenerator()) {
-                    abilities.add("OUTPUT_ENERGY");
-                } else {
-                    abilities.add("INPUT_ENERGY");
-                }
+            if (STAR_T_THREADING_PRESENT && multiDef.getClass().getName().toLowerCase(Locale.ROOT).contains("threading")) {
+                abilities.add("THREADING");
             }
-        }
-
-        private static void enrichStarTThreading(MultiblockMachineDefinition multiDef, Set<String> abilities) {
-            if (STAT_BLOCKS_FIELD == null) return;
-            String clsName = multiDef.getClass().getName().toLowerCase(Locale.ROOT);
-            if (!clsName.contains("threading")) return;
-            abilities.add("THREADING");
-        }
-
-        private static void enrichStarTBulking(MultiblockMachineDefinition multiDef, Set<String> abilities) {
-            Class<?> mCls = CompatGregtechReflection.getMachineClass(multiDef);
-            if (com.gtceu.calcboard.CompatStarTech.Reflection.isBulkingMachineClass(mCls)) {
-                abilities.add("BULK_PROCESSING");
-            }
+            if (CompatStarTech.Reflection.isBulkingMachineClass(mCls)) abilities.add("BULK_PROCESSING");
         }
     }
 
-    /**
-     * Encapsulates multiblock structure scanning, part categorization, and BOM part resolution for GTCEu.
-     */
+    /** Multiblock structure scanning, part categories and parts-list (BOM) resolution for GTCEu. */
     public static final class PartsResolver {
 
         private PartsResolver() {}
 
-        public static CoreCatalogParts.StructureDef scanMultiblockStructure(ResourceLocation machineId) {
+        public static StructureDef scanMultiblockStructure(ResourceLocation machineId) {
             return StructureScanner.scanSingle(machineId);
         }
 
-        public static CoreCatalogParts.Category classifyBOMPart(ResourceLocation itemId) {
+        private static boolean containsAny(String path, String... parts) {
+            for (String p : parts) {
+                if (path.contains(p)) return true;
+            }
+            return false;
+        }
+
+        public static Category classifyBOMPart(ResourceLocation itemId) {
             if (itemId == null) return null;
-            if (CompatGregtechHardware.Coils.isHeatingCoil(itemId)) {
-                return CoreCatalogParts.Category.COIL;
-            }
+            if (CompatGregtechHardware.Coils.isHeatingCoil(itemId)) return Category.COIL;
             String ns = itemId.getNamespace().toLowerCase(Locale.ROOT);
-            if (!ns.equals("gtceu") && !ns.equals("gtcalcboard") && !ns.contains("start")) {
-                return null;
-            }
+            if (!ns.equals("gtceu") && !ns.equals("gtcalcboard") && !ns.contains("start")) return null;
             String path = itemId.getPath().toLowerCase(Locale.ROOT);
-            if ((path.contains("energy") && path.contains("hatch")) || (path.contains("power") && path.contains("hatch"))
-                    || path.contains("laser_target") || path.contains("laser_source") || path.contains("input_bus")
-                    || path.contains("output_bus") || path.contains("input_hatch") || path.contains("output_hatch")
-                    || path.contains("maintenance") || path.contains("parallel") || path.contains("hatch")
-                    || path.contains("bus") || path.contains("target") || path.contains("source")
-                    || path.contains("import") || path.contains("export") || path.contains("augment")
-                    || path.contains("upgrade")) {
-                return CoreCatalogParts.Category.HATCH_BUS;
-            } else if (path.contains("casing") || path.contains("pipe") || path.contains("glass") || path.contains("wall")
-                    || path.contains("grate") || path.contains("frame") || path.contains("coil") || path.contains("magnet")) {
-                return CoreCatalogParts.Category.CASING;
+            if (containsAny(path, "maintenance", "parallel", "hatch", "bus", "target", "source", "import", "export", "augment", "upgrade")) {
+                return Category.HATCH_BUS;
             }
-            return null;
+            return containsAny(path, "casing", "pipe", "glass", "wall", "grate", "frame", "coil", "magnet") ? Category.CASING : null;
         }
 
-        public static List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches) {
-            return resolveStructureParts(node, dualLowerTierEnergyHatches, com.gtceu.calcboard.CoreCatalogParts.HatchTierMode.MATCH_MACHINE);
-        }
-
-        public static List<CoreCatalogParts.StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, com.gtceu.calcboard.CoreCatalogParts.HatchTierMode hatchTierMode) {
+        public static List<StructurePart> resolveStructureParts(CoreModelNode node, boolean dualLowerTierEnergyHatches, CoreCatalogParts.HatchTierMode hatchTierMode) {
             if (node == null) return Collections.emptyList();
             return CompatGregtechParts.resolveGTMultiblockParts(node, dualLowerTierEnergyHatches, hatchTierMode);
         }
 
-        public static void accumulateStructureSlots(
-                ResourceLocation itemId,
-                CoreCatalogParts.Category category,
-                int amount,
-                com.gtceu.calcboard.CoreCatalogParts.Structures.StructureSlotCounts slots
-        ) {
+        public static void accumulateStructureSlots(ResourceLocation itemId, Category category, int amount, CoreCatalogParts.Structures.StructureSlotCounts slots) {
             if (itemId == null || slots == null) return;
-            if (category == CoreCatalogParts.Category.COIL) {
+            if (category == Category.COIL) {
                 slots.coilSlots = Math.max(slots.coilSlots, amount);
                 return;
             }

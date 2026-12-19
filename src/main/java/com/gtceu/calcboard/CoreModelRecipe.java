@@ -1,24 +1,24 @@
 package com.gtceu.calcboard;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.registries.ForgeRegistries;
 
 public final class CoreModelRecipe {
     private CoreModelRecipe() {}
 
-    /**
-     * Domain record model representing an indexed recipe for search and filtering.
-     */
+    /** An indexed recipe for search and filtering. */
     public record Searchable(
             Object recipe,
             ResourceLocation recipeId,
@@ -35,138 +35,26 @@ public final class CoreModelRecipe {
             boolean isSupported,
             String workstationIndex
     ) {
-        public Searchable(
-                Object recipe,
-                ResourceLocation recipeId,
-                String displayName,
-                String modId,
-                String categoryId,
-                String categoryName,
-                String inputIndex,
-                String outputIndex,
-                ResourceLocation[] inputIds,
-                ResourceLocation[] outputIds,
-                String[] inputNames,
-                String[] outputNames,
-                boolean isSupported
-        ) {
+        public Searchable(Object recipe, ResourceLocation recipeId, String displayName, String modId, String categoryId,
+                          String categoryName, String inputIndex, String outputIndex, ResourceLocation[] inputIds,
+                          ResourceLocation[] outputIds, String[] inputNames, String[] outputNames, boolean isSupported) {
             this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, "");
         }
 
-        public Searchable(
-                Object recipe,
-                String displayName,
-                String modId,
-                String categoryId,
-                String categoryName,
-                String inputIndex,
-                String outputIndex,
-                ResourceLocation[] inputIds,
-                ResourceLocation[] outputIds,
-                String[] inputNames,
-                String[] outputNames,
-                boolean isSupported
-        ) {
-            this(recipe, null, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, "");
+        private static <T> boolean any(T[] values, Object key, Predicate<T> test) {
+            return key != null && values != null && Arrays.stream(values).anyMatch(test);
         }
 
-        public Searchable(
-                Object recipe,
-                String displayName,
-                String modId,
-                String categoryId,
-                String categoryName,
-                String inputIndex,
-                String outputIndex,
-                ResourceLocation[] inputIds,
-                ResourceLocation[] outputIds,
-                String[] inputNames,
-                String[] outputNames
-        ) {
-            this(recipe, null, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, true, "");
-        }
+        public boolean hasExactInput(ResourceLocation id) { return any(inputIds, id, r -> id.equals(r)); }
+        public boolean hasExactOutput(ResourceLocation id) { return any(outputIds, id, r -> id.equals(r)); }
+        public boolean hasInputPath(String path) { return any(inputIds, path, r -> path.equalsIgnoreCase(r.getPath())); }
+        public boolean hasOutputPath(String path) { return any(outputIds, path, r -> path.equalsIgnoreCase(r.getPath())); }
+        public boolean hasExactInputName(String name) { return any(inputNames, name, s -> name.equalsIgnoreCase(s)); }
+        public boolean hasExactOutputName(String name) { return any(outputNames, name, s -> name.equalsIgnoreCase(s)); }
 
-        public Searchable(
-                Object recipe,
-                String displayName,
-                String modId,
-                String categoryId,
-                String categoryName,
-                String inputIndex,
-                String outputIndex
-        ) {
-            this(recipe, null, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, null, null, null, null, true, "");
-        }
-
-        public boolean hasExactInput(ResourceLocation id) {
-            if (id == null || inputIds == null) return false;
-            for (ResourceLocation rid : inputIds) {
-                if (id.equals(rid)) return true;
-            }
-            return false;
-        }
-
-        public boolean hasExactOutput(ResourceLocation id) {
-            if (id == null || outputIds == null) return false;
-            for (ResourceLocation rid : outputIds) {
-                if (id.equals(rid)) return true;
-            }
-            return false;
-        }
-
-        public boolean hasInputPath(String path) {
-            if (path == null || inputIds == null) return false;
-            for (ResourceLocation rid : inputIds) {
-                if (path.equalsIgnoreCase(rid.getPath())) return true;
-            }
-            return false;
-        }
-
-        public boolean hasOutputPath(String path) {
-            if (path == null || outputIds == null) return false;
-            for (ResourceLocation rid : outputIds) {
-                if (path.equalsIgnoreCase(rid.getPath())) return true;
-            }
-            return false;
-        }
-
-        public boolean hasExactInputName(String name) {
-            if (name == null || inputNames == null) return false;
-            for (String s : inputNames) {
-                if (name.equalsIgnoreCase(s)) return true;
-            }
-            return false;
-        }
-
-        public boolean hasExactOutputName(String name) {
-            if (name == null || outputNames == null) return false;
-            for (String s : outputNames) {
-                if (name.equalsIgnoreCase(s)) return true;
-            }
-            return false;
-        }
-
-        public boolean hasInput(String token) {
-            if (token == null || token.isEmpty()) return false;
-            return inputIndex != null && inputIndex.contains(token.toLowerCase(Locale.ROOT));
-        }
-
-        public boolean hasOutput(String token) {
-            if (token == null || token.isEmpty()) return false;
-            return outputIndex != null && outputIndex.contains(token.toLowerCase(Locale.ROOT));
-        }
-
-        public String inputSearchIndex() {
-            return inputIndex != null ? inputIndex : "";
-        }
-
-        public String outputSearchIndex() {
-            return outputIndex != null ? outputIndex : "";
-        }
-
-        public String workstationSearchIndex() {
-            return workstationIndex != null ? workstationIndex : "";
-        }
+        public String inputSearchIndex() { return Objects.requireNonNullElse(inputIndex, ""); }
+        public String outputSearchIndex() { return Objects.requireNonNullElse(outputIndex, ""); }
+        public String workstationSearchIndex() { return Objects.requireNonNullElse(workstationIndex, ""); }
     }
 
     public static class Stack {
@@ -180,7 +68,8 @@ public final class CoreModelRecipe {
         private final String displayName;
         private final double amount;
         private double chance; // 0.0 ~ 1.0 (1.0 = 100%)
-        private final java.util.List<ResourceLocation> alternatives = new java.util.ArrayList<>();
+        private double tierChanceBoost = 0.0;
+        private final List<ResourceLocation> alternatives = new ArrayList<>();
         private int selectedAltIndex = 0;
 
         public Stack(Type type, ResourceLocation id, String displayName, double amount, double chance) {
@@ -188,10 +77,8 @@ public final class CoreModelRecipe {
             this.id = id;
             this.displayName = displayName;
             this.amount = amount;
-            this.chance = Math.max(0.0, Math.min(1.0, chance));
-            if (id != null) {
-                this.alternatives.add(id);
-            }
+            setChance(chance);
+            if (id != null) alternatives.add(id);
         }
 
         public static Stack item(ResourceLocation id, String displayName, double amount, double chance) {
@@ -199,7 +86,7 @@ public final class CoreModelRecipe {
         }
 
         public static Stack item(ResourceLocation id, String displayName, double amount) {
-            return new Stack(Type.ITEM, id, displayName, amount, 1.0);
+            return item(id, displayName, amount, 1.0);
         }
 
         public static Stack fluid(ResourceLocation id, String displayName, double amountMilliBuckets, double chance) {
@@ -207,66 +94,54 @@ public final class CoreModelRecipe {
         }
 
         public static Stack fluid(ResourceLocation id, String displayName, double amountMilliBuckets) {
-            return new Stack(Type.FLUID, id, displayName, amountMilliBuckets, 1.0);
+            return fluid(id, displayName, amountMilliBuckets, 1.0);
         }
 
         public static Stack stressUnit(double amount) {
-            return new Stack(Type.ITEM, ResourceLocation.tryParse("create:stress_units"), "Stress Units", amount, 1.0);
+            return item(ResourceLocation.tryParse("create:stress_units"), "Stress Units", amount);
         }
 
         public boolean isStressUnit() {
-            return this.id != null && (this.id.toString().equals("create:stress_units") || this.id.getPath().equals("stress_units"));
+            return id != null && id.getPath().equals("stress_units");
         }
 
-        public Type getType() {
-            return type;
-        }
+        public Type getType() { return type; }
+        public ResourceLocation getId() { return id; }
+        public List<ResourceLocation> getAlternatives() { return alternatives; }
 
-        public ResourceLocation getId() {
-            return id;
-        }
-
-        public java.util.List<ResourceLocation> getAlternatives() {
-            return alternatives;
-        }
-
-        public void setAlternatives(java.util.List<ResourceLocation> alts) {
-            this.alternatives.clear();
+        public void setAlternatives(List<ResourceLocation> alts) {
+            alternatives.clear();
             if (alts != null) {
                 for (ResourceLocation r : alts) {
-                    if (r != null && !this.alternatives.contains(r)) {
-                        this.alternatives.add(r);
-                    }
+                    if (r != null && !alternatives.contains(r)) alternatives.add(r);
                 }
             }
-            if (this.id != null && !this.alternatives.contains(this.id)) {
-                this.alternatives.add(0, this.id);
-            }
-        }
-
-        public Stack copy() {
-            Stack c = new Stack(this.type, this.id, this.displayName, this.amount, this.chance);
-            c.setAlternatives(new java.util.ArrayList<>(this.alternatives));
-            c.selectedAltIndex = this.selectedAltIndex;
-            c.tierChanceBoost = this.tierChanceBoost;
-            return c;
-        }
-
-        public Stack withAmount(double newAmount) {
-            Stack c = new Stack(this.type, this.id, this.displayName, Math.max(0.0, newAmount), this.chance);
-            c.setAlternatives(new java.util.ArrayList<>(this.alternatives));
-            c.selectedAltIndex = this.selectedAltIndex;
-            c.tierChanceBoost = this.tierChanceBoost;
-            return c;
+            keepIdFirst();
         }
 
         public void addAlternative(ResourceLocation alt) {
-            if (alt != null && !this.alternatives.contains(alt)) {
-                this.alternatives.add(alt);
-            }
-            if (this.id != null && !this.alternatives.contains(this.id)) {
-                this.alternatives.add(0, this.id);
-            }
+            if (alt != null && !alternatives.contains(alt)) alternatives.add(alt);
+            keepIdFirst();
+        }
+
+        private void keepIdFirst() {
+            if (id != null && !alternatives.contains(id)) alternatives.add(0, id);
+        }
+
+        public Stack copy() {
+            return copyWith(amount);
+        }
+
+        public Stack withAmount(double newAmount) {
+            return copyWith(Math.max(0.0, newAmount));
+        }
+
+        private Stack copyWith(double newAmount) {
+            Stack c = new Stack(type, id, displayName, newAmount, chance);
+            c.setAlternatives(alternatives);
+            c.selectedAltIndex = selectedAltIndex;
+            c.tierChanceBoost = tierChanceBoost;
+            return c;
         }
 
         public boolean hasAlternatives() {
@@ -274,95 +149,57 @@ public final class CoreModelRecipe {
         }
 
         public boolean selectAlternative(ResourceLocation targetId) {
-            if (targetId == null) return false;
-            int idx = alternatives.indexOf(targetId);
-            if (idx >= 0) {
-                this.id = targetId;
-                this.selectedAltIndex = idx;
-                return true;
-            }
-            return false;
+            int idx = targetId == null ? -1 : alternatives.indexOf(targetId);
+            if (idx < 0) return false;
+            id = targetId;
+            selectedAltIndex = idx;
+            return true;
         }
 
         public void cycleAlternative(int delta) {
             if (alternatives.isEmpty()) return;
-            selectedAltIndex = (selectedAltIndex + delta) % alternatives.size();
-            if (selectedAltIndex < 0) selectedAltIndex += alternatives.size();
-            this.id = alternatives.get(selectedAltIndex);
+            selectedAltIndex = Math.floorMod(selectedAltIndex + delta, alternatives.size());
+            id = alternatives.get(selectedAltIndex);
         }
 
         public boolean matches(Stack other) {
-            if (other == null) return false;
-            return this.type == other.type && Objects.equals(this.id, other.id);
+            return other != null && type == other.type && Objects.equals(id, other.id);
         }
 
         public boolean matchesOrAlternative(Stack other) {
-            if (other == null || other.type != this.type) return false;
-            if (Objects.equals(this.id, other.id)) return true;
-            return other.id != null && this.alternatives.contains(other.id);
+            return matches(other) || other != null && other.type == type && other.id != null && alternatives.contains(other.id);
         }
 
         public String getDisplayName() {
-            if (id == null) {
-                return displayName != null ? displayName : "";
-            }
-            String resolvedName = resolveRegistryDisplayName();
-            if (resolvedName != null && !resolvedName.isEmpty()) {
-                return resolvedName;
-            }
+            String resolved = id == null ? null : resolveRegistryDisplayName();
+            if (resolved != null) return resolved;
             return displayName != null ? displayName : "";
         }
 
+        /** The name from the item or fluid registry, or null when there is no usable one. */
         private String resolveRegistryDisplayName() {
             try {
-                return type == Type.FLUID ? resolveFluidDisplayName() : resolveItemDisplayName();
+                String name;
+                if (type == Type.FLUID) {
+                    var fluid = ForgeRegistries.FLUIDS.getValue(id);
+                    if (fluid == null || fluid == Fluids.EMPTY) return null;
+                    name = fluid.getFluidType().getDescription().getString();
+                    if ("empty".equalsIgnoreCase(name)) return null;
+                } else {
+                    var item = ForgeRegistries.ITEMS.getValue(id);
+                    if (item == null || item == Items.AIR) return null;
+                    name = item.getDescription().getString();
+                }
+                return name == null || name.isEmpty() || name.equalsIgnoreCase("air") ? null : name;
             } catch (Throwable ignored) {
                 return null;
             }
         }
 
-        private String resolveFluidDisplayName() {
-            var fluid = ForgeRegistries.FLUIDS.getValue(id);
-            if (fluid == null || fluid == net.minecraft.world.level.material.Fluids.EMPTY) {
-                return null;
-            }
-            String name = fluid.getFluidType().getDescription().getString();
-            if (isValidDisplayName(name) && !name.equalsIgnoreCase("empty")) {
-                return name;
-            }
-            return null;
-        }
-
-        private String resolveItemDisplayName() {
-            var item = ForgeRegistries.ITEMS.getValue(id);
-            if (item == null || item == Items.AIR) {
-                return null;
-            }
-            String name = item.getDescription().getString();
-            return isValidDisplayName(name) ? name : null;
-        }
-
-        private static boolean isValidDisplayName(String name) {
-            return name != null && !name.isEmpty() && !name.equalsIgnoreCase("air");
-        }
-
-        private double tierChanceBoost = 0.0;
-
-        public double getAmount() {
-            return amount;
-        }
-
-        public double getChance() {
-            return chance;
-        }
-
-        public double getTierChanceBoost() {
-            return tierChanceBoost;
-        }
-
-        public void setTierChanceBoost(double tierChanceBoost) {
-            this.tierChanceBoost = tierChanceBoost;
-        }
+        public double getAmount() { return amount; }
+        public double getChance() { return chance; }
+        public double getTierChanceBoost() { return tierChanceBoost; }
+        public void setTierChanceBoost(double tierChanceBoost) { this.tierChanceBoost = tierChanceBoost; }
 
         public void setChance(double chance) {
             this.chance = Math.max(0.0, Math.min(1.0, chance));
@@ -374,43 +211,20 @@ public final class CoreModelRecipe {
             return Math.min(1.0, Math.max(0.0, chance + tierDelta * tierChanceBoost));
         }
 
-        public double getExpectedAmount() {
-            return amount * chance;
-        }
-
-        public double getExpectedAmount(int tierDelta) {
-            return amount * getEffectiveChance(tierDelta);
-        }
-
-        public boolean isFluid() {
-            return type == Type.FLUID;
-        }
-
-        public boolean isItem() {
-            return type == Type.ITEM;
-        }
+        public boolean isFluid() { return type == Type.FLUID; }
+        public boolean isItem() { return type == Type.ITEM; }
 
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
             tag.putString("type", type.name());
-            if (id != null) {
-                tag.putString("id", id.toString());
-            }
-            if (displayName != null && !displayName.isEmpty()) {
-                tag.putString("name", displayName);
-            }
+            if (id != null) tag.putString("id", id.toString());
+            if (displayName != null && !displayName.isEmpty()) tag.putString("name", displayName);
             tag.putDouble("amount", amount);
-            if (Math.abs(chance - 1.0) > 0.0001) {
-                tag.putDouble("chance", chance);
-            }
-            if (Math.abs(tierChanceBoost) > 0.00001) {
-                tag.putDouble("tierChanceBoost", tierChanceBoost);
-            }
+            if (Math.abs(chance - 1.0) > 0.0001) tag.putDouble("chance", chance);
+            if (Math.abs(tierChanceBoost) > 0.00001) tag.putDouble("tierChanceBoost", tierChanceBoost);
             if (!alternatives.isEmpty()) {
-                net.minecraft.nbt.ListTag altList = new net.minecraft.nbt.ListTag();
-                for (ResourceLocation alt : alternatives) {
-                    altList.add(net.minecraft.nbt.StringTag.valueOf(alt.toString()));
-                }
+                ListTag altList = new ListTag();
+                for (ResourceLocation alt : alternatives) altList.add(StringTag.valueOf(alt.toString()));
                 tag.put("alternatives", altList);
             }
             return tag;
@@ -418,17 +232,14 @@ public final class CoreModelRecipe {
 
         public static Stack deserializeNBT(CompoundTag tag) {
             Type type = Type.valueOf(tag.getString("type"));
-            ResourceLocation id = tag.contains("id") && !tag.getString("id").isEmpty() ? ResourceLocation.tryParse(tag.getString("id")) : null;
+            ResourceLocation id = tag.getString("id").isEmpty() ? null : ResourceLocation.tryParse(tag.getString("id"));
             String name = tag.contains("name") ? tag.getString("name") : (id != null ? id.getPath() : "");
-            double amount = tag.getDouble("amount");
             double chance = tag.contains("chance") ? tag.getDouble("chance") : 1.0;
-            Stack stack = new Stack(type, id, name, amount, chance);
-            if (tag.contains("tierChanceBoost")) {
-                stack.setTierChanceBoost(tag.getDouble("tierChanceBoost"));
-            }
-            if (tag.contains("alternatives", 9)) { // 9 = TAG_List
-                net.minecraft.nbt.ListTag altList = tag.getList("alternatives", 8); // 8 = TAG_String
-                java.util.List<ResourceLocation> alts = new java.util.ArrayList<>();
+            Stack stack = new Stack(type, id, name, tag.getDouble("amount"), chance);
+            stack.tierChanceBoost = tag.getDouble("tierChanceBoost");
+            if (tag.contains("alternatives", Tag.TAG_LIST)) {
+                ListTag altList = tag.getList("alternatives", Tag.TAG_STRING);
+                List<ResourceLocation> alts = new ArrayList<>();
                 for (int i = 0; i < altList.size(); i++) {
                     ResourceLocation altId = ResourceLocation.tryParse(altList.getString(i));
                     if (altId != null) alts.add(altId);
@@ -440,9 +251,7 @@ public final class CoreModelRecipe {
 
         @Override
         public boolean equals(Object o) {
-            if (this == o) return true;
-            if (!(o instanceof Stack that)) return false;
-            return type == that.type && Objects.equals(id, that.id);
+            return o instanceof Stack that && type == that.type && Objects.equals(id, that.id);
         }
 
         @Override
@@ -451,10 +260,7 @@ public final class CoreModelRecipe {
         }
     }
 
-    /**
-     * Pure domain intermediate representation (IR) holding extracted recipe execution details.
-     * Shared across external recipe viewer converters and mod compatibility adapters.
-     */
+    /** Recipe details pulled from a recipe viewer or a mod, before they become a node. */
     public static class Details {
         public double durationTicks = 20.0;
         public double eut = 0.0;
@@ -470,27 +276,23 @@ public final class CoreModelRecipe {
 
         public Details copy() {
             Details copy = new Details();
-            copy.durationTicks = this.durationTicks;
-            copy.eut = this.eut;
-            copy.tier = this.tier;
-            copy.isGenerator = this.isGenerator;
-            copy.energyType = this.energyType;
-            copy.backingRecipeTemp = this.backingRecipeTemp;
-            copy.circuitNumber = this.circuitNumber;
-            copy.extraInputs = new ArrayList<>(this.extraInputs);
-            copy.extraOutputs = new ArrayList<>(this.extraOutputs);
-            copy.overrideOutputs = this.overrideOutputs;
-            copy.customOutputs = new ArrayList<>(this.customOutputs);
+            copy.durationTicks = durationTicks;
+            copy.eut = eut;
+            copy.tier = tier;
+            copy.isGenerator = isGenerator;
+            copy.energyType = energyType;
+            copy.backingRecipeTemp = backingRecipeTemp;
+            copy.circuitNumber = circuitNumber;
+            copy.extraInputs = new ArrayList<>(extraInputs);
+            copy.extraOutputs = new ArrayList<>(extraOutputs);
+            copy.overrideOutputs = overrideOutputs;
+            copy.customOutputs = new ArrayList<>(customOutputs);
             return copy;
         }
     }
 
-    /**
-     * Lightweight immutable fingerprint of the currently loaded recipe dataset.
-     * Used to detect whether recipe indexing can be completely skipped between world/server transitions.
-     */
+    /** Fingerprint of the loaded recipe set, so indexing can be skipped when nothing changed. */
     public record Fingerprint(String viewerId, int recipeCount, long contentHash) {
-
         public static final Fingerprint EMPTY = new Fingerprint("", 0, 0L);
 
         public boolean isEmpty() {
@@ -498,20 +300,11 @@ public final class CoreModelRecipe {
         }
 
         public boolean matches(Fingerprint other) {
-            if (other == null || this.isEmpty() || other.isEmpty()) {
-                return false;
-            }
-            return this.recipeCount == other.recipeCount
-                    && this.contentHash == other.contentHash
-                    && Objects.equals(this.viewerId, other.viewerId);
+            return other != null && !isEmpty() && !other.isEmpty() && equals(other);
         }
     }
 
-    /**
-     * Immutable recipe specification definition.
-     * Holds the source-of-truth recipe inputs, outputs, duration, and EU/t.
-     * Never mutated in-place by hardware addons, overclocking, or dynamic port projections.
-     */
+    /** The recipe as loaded: inputs, outputs, duration and EU/t, never changed by overclocking or addons. */
     public record Spec(
             String recipeId,
             ResourceLocation categoryId,
@@ -521,18 +314,12 @@ public final class CoreModelRecipe {
             List<Stack> baseOutputs
     ) {
         public Spec {
-            baseInputs = baseInputs != null ? List.copyOf(copyStacks(baseInputs)) : List.of();
-            baseOutputs = baseOutputs != null ? List.copyOf(copyStacks(baseOutputs)) : List.of();
+            baseInputs = copyStacks(baseInputs);
+            baseOutputs = copyStacks(baseOutputs);
         }
 
         private static List<Stack> copyStacks(List<Stack> stacks) {
-            List<Stack> copy = new ArrayList<>(stacks.size());
-            for (Stack s : stacks) {
-                if (s != null) {
-                    copy.add(s.copy());
-                }
-            }
-            return copy;
+            return stacks == null ? List.of() : stacks.stream().filter(Objects::nonNull).map(Stack::copy).toList();
         }
 
         public static Spec of(String recipeId, ResourceLocation categoryId, double durationTicks, double eut, List<Stack> inputs, List<Stack> outputs) {
@@ -541,61 +328,41 @@ public final class CoreModelRecipe {
 
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
-            if (recipeId != null && !recipeId.isEmpty()) {
-                tag.putString("recipeId", recipeId);
-            }
-            if (categoryId != null) {
-                tag.putString("categoryId", categoryId.toString());
-            }
+            if (recipeId != null && !recipeId.isEmpty()) tag.putString("recipeId", recipeId);
+            if (categoryId != null) tag.putString("categoryId", categoryId.toString());
             tag.putDouble("duration", baseDurationTicks);
             tag.putDouble("eut", baseEUt);
-
-            ListTag inList = new ListTag();
-            for (Stack in : baseInputs) {
-                inList.add(in.serializeNBT());
-            }
-            tag.put("baseInputs", inList);
-
-            ListTag outList = new ListTag();
-            for (Stack out : baseOutputs) {
-                outList.add(out.serializeNBT());
-            }
-            tag.put("baseOutputs", outList);
-
+            tag.put("baseInputs", writeStacks(baseInputs));
+            tag.put("baseOutputs", writeStacks(baseOutputs));
             return tag;
+        }
+
+        private static ListTag writeStacks(List<Stack> stacks) {
+            ListTag list = new ListTag();
+            for (Stack s : stacks) list.add(s.serializeNBT());
+            return list;
+        }
+
+        private static List<Stack> readStacks(CompoundTag tag, String key) {
+            ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
+            List<Stack> out = new ArrayList<>(list.size());
+            for (int i = 0; i < list.size(); i++) out.add(Stack.deserializeNBT(list.getCompound(i)));
+            return out;
         }
 
         public static Spec deserializeNBT(CompoundTag tag) {
             if (tag == null || tag.isEmpty()) return null;
-            String rId = tag.contains("recipeId") ? tag.getString("recipeId") : null;
-            ResourceLocation catId = tag.contains("categoryId") ? ResourceLocation.tryParse(tag.getString("categoryId")) : null;
-            double dur = tag.getDouble("duration");
-            double eut = tag.getDouble("eut");
-
-            List<Stack> ins = new ArrayList<>();
-            if (tag.contains("baseInputs", Tag.TAG_LIST)) {
-                ListTag list = tag.getList("baseInputs", Tag.TAG_COMPOUND);
-                for (int i = 0; i < list.size(); i++) {
-                    ins.add(Stack.deserializeNBT(list.getCompound(i)));
-                }
-            }
-
-            List<Stack> outs = new ArrayList<>();
-            if (tag.contains("baseOutputs", Tag.TAG_LIST)) {
-                ListTag list = tag.getList("baseOutputs", Tag.TAG_COMPOUND);
-                for (int i = 0; i < list.size(); i++) {
-                    outs.add(Stack.deserializeNBT(list.getCompound(i)));
-                }
-            }
-
-            return new Spec(rId, catId, dur, eut, ins, outs);
+            return new Spec(
+                    tag.contains("recipeId") ? tag.getString("recipeId") : null,
+                    tag.contains("categoryId") ? ResourceLocation.tryParse(tag.getString("categoryId")) : null,
+                    tag.getDouble("duration"),
+                    tag.getDouble("eut"),
+                    readStacks(tag, "baseInputs"),
+                    readStacks(tag, "baseOutputs"));
         }
     }
 
-    /**
-     * Dedicated builder for constructing bonded compound node clusters representing
-     * multi-layered / progressive assembly recipes.
-     */
+    /** Builds the linked cards and Box for a multi-step (layered) recipe. */
     public static final class CompoundBuilder {
 
         public record LayerSpec(
@@ -609,10 +376,6 @@ public final class CoreModelRecipe {
             public LayerSpec(String layerName, double durationTicks, double eut, List<Stack> inputs, List<Stack> outputs) {
                 this(layerName, null, durationTicks, eut, inputs, outputs);
             }
-
-            public LayerSpec(String layerName, List<Stack> inputs, List<Stack> outputs) {
-                this(layerName, null, 0.0, 0.0, inputs, outputs);
-            }
         }
 
         public record CompoundCluster(
@@ -622,6 +385,9 @@ public final class CoreModelRecipe {
         ) {}
 
         private CompoundBuilder() {}
+
+        private static final double LAYER_SPACING_X = 285.0;
+        private static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI"};
 
         public static CompoundCluster build(
                 String baseMachineName,
@@ -633,76 +399,37 @@ public final class CoreModelRecipe {
                 double startX,
                 double startY
         ) {
-            if (layers == null || layers.isEmpty()) {
-                return new CompoundCluster(Collections.emptyList(), null, Collections.emptyList());
-            }
+            if (layers == null || layers.isEmpty()) return new CompoundCluster(List.of(), null, List.of());
 
             String groupId = UUID.randomUUID().toString();
             int totalLayers = layers.size();
             List<CoreModelNode> createdNodes = new ArrayList<>();
-            List<CoreModelGraph.ConnectionEdge> edges = new ArrayList<>();
-
-            double spacingX = 285.0; // 245 cardWidth + 40 gap
             String masterId = null;
 
             for (int i = 0; i < totalLayers; i++) {
                 LayerSpec spec = layers.get(i);
-                String roman = formatRoman(i + 1);
-                String nodeName = baseMachineName + " (Layer " + roman + ")";
-
-                double nodeDuration = spec.durationTicks() > 0.0 ? spec.durationTicks() : baseDurationTicks;
-                double nodeEUt = spec.eut() > 0.0 ? spec.eut() : baseEUt;
-
-                ResourceLocation nodeIcon = spec.machineIcon() != null ? spec.machineIcon() : machineIcon;
-                CoreModelNode node = CoreModelNode.create(nodeIcon, nodeName, nodeDuration, nodeEUt, recipeTier);
-                if (i == 0) {
-                    masterId = node.getId();
-                }
-                node.setCompoundMetadata(groupId, i, totalLayers, masterId != null ? masterId : node.getId());
-                node.setPos(startX + (i * spacingX), startY);
-
-                if (spec.inputs != null) {
-                    for (Stack in : spec.inputs) {
-                        node.addInput(in.copy());
-                    }
-                }
-                if (spec.outputs != null) {
-                    for (Stack out : spec.outputs) {
-                        node.addOutput(out.copy());
-                    }
-                }
-
+                CoreModelNode node = CoreModelNode.create(
+                        spec.machineIcon != null ? spec.machineIcon : machineIcon,
+                        baseMachineName + " (Layer " + formatRoman(i + 1) + ")",
+                        spec.durationTicks > 0.0 ? spec.durationTicks : baseDurationTicks,
+                        spec.eut > 0.0 ? spec.eut : baseEUt,
+                        recipeTier);
+                if (i == 0) masterId = node.getId();
+                node.setCompoundMetadata(groupId, i, totalLayers, masterId);
+                node.setPos(startX + i * LAYER_SPACING_X, startY);
+                if (spec.inputs != null) spec.inputs.forEach(in -> node.addInput(in.copy()));
+                if (spec.outputs != null) spec.outputs.forEach(out -> node.addOutput(out.copy()));
                 createdNodes.add(node);
             }
 
-            String frameTitle = "▦ " + baseMachineName + " (" + totalLayers + "-Layer)";
-            CoreModelBox frame = CoreModelBox.createFromNodes(frameTitle, createdNodes, CoreModelBox.COLOR_PURPLE);
+            CoreModelBox frame = CoreModelBox.createFromNodes("▦ " + baseMachineName + " (" + totalLayers + "-Layer)", createdNodes, CoreModelBox.COLOR_PURPLE);
             frame.setCompoundFrame(true);
             frame.setCompoundGroupId(groupId);
-
-            return new CompoundCluster(createdNodes, frame, edges);
+            return new CompoundCluster(createdNodes, frame, new ArrayList<>());
         }
 
         public static String formatRoman(int num) {
-            return switch (num) {
-                case 1 -> "I";
-                case 2 -> "II";
-                case 3 -> "III";
-                case 4 -> "IV";
-                case 5 -> "V";
-                case 6 -> "VI";
-                case 7 -> "VII";
-                case 8 -> "VIII";
-                case 9 -> "IX";
-                case 10 -> "X";
-                case 11 -> "XI";
-                case 12 -> "XII";
-                case 13 -> "XIII";
-                case 14 -> "XIV";
-                case 15 -> "XV";
-                case 16 -> "XVI";
-                default -> String.valueOf(num);
-            };
+            return num >= 1 && num <= ROMAN.length ? ROMAN[num - 1] : String.valueOf(num);
         }
     }
 }

@@ -3,6 +3,7 @@ package com.gtceu.calcboard;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -14,7 +15,6 @@ import java.util.stream.Stream;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
-import mezz.jei.api.forge.ForgeTypes;
 import mezz.jei.api.gui.builder.IIngredientAcceptor;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
@@ -33,14 +33,12 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,20 +55,18 @@ public class ViewerJei implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         ViewerJeiAdapter.setJeiRuntime(jeiRuntime);
-        com.gtceu.calcboard.CoreCatalogCapabilities.getInstance().bake(jeiRuntime);
+        CoreCatalogCapabilities.getInstance().bake(jeiRuntime);
     }
 
-    /**
-     * Provides reflection-based integration with JEI++ (Just Enough Items Plus Plus) Recipe Tree system.
-     */
+    /** Puts the parts list into JEI++'s recipe tree, through reflection. */
     public static class PlusPlus {
 
-        private static final String JEI_PLUS_PLUS_MOD_ID = "jei_plus_plus";
+        private static final String PKG = "com.lingmu0.JeiPlusPlusMod.client.";
 
         public static boolean isJeiPlusPlusLoaded() {
-            if (!CoreUtil.ModCompat.isModLoaded(JEI_PLUS_PLUS_MOD_ID)) return false;
+            if (!CoreUtil.ModCompat.isModLoaded("jei_plus_plus")) return false;
             try {
-                Class.forName("com.lingmu0.JeiPlusPlusMod.client.RecipeTreeSession");
+                Class.forName(PKG + "RecipeTreeSession");
                 return true;
             } catch (Throwable ignored) {
                 return false;
@@ -79,102 +75,58 @@ public class ViewerJei implements IModPlugin {
 
         public static boolean registerBoMGoal(IJeiRuntime jeiRuntime, CoreCatalogParts.Summary summary) {
             if (!isJeiPlusPlusLoaded() || summary == null || jeiRuntime == null) return false;
-
             try {
-                Class<?> recipeInputCls = Class.forName("com.lingmu0.JeiPlusPlusMod.client.RecipeTreeData$RecipeInput");
-                Class<?> recipeRefCls = Class.forName("com.lingmu0.JeiPlusPlusMod.client.RecipeTreeData$RecipeRef");
-                Class<?> snapshotCls = Class.forName("com.lingmu0.JeiPlusPlusMod.client.RecipeTreeData$RecipeSnapshot");
-                Class<?> treeCls = Class.forName("com.lingmu0.JeiPlusPlusMod.client.RecipeTreeData$Tree");
-                Class<?> sessionCls = Class.forName("com.lingmu0.JeiPlusPlusMod.client.RecipeTreeSession");
+                Class<?> recipeRefCls = Class.forName(PKG + "RecipeTreeData$RecipeRef");
+                Class<?> snapshotCls = Class.forName(PKG + "RecipeTreeData$RecipeSnapshot");
+                Class<?> treeCls = Class.forName(PKG + "RecipeTreeData$Tree");
+                Class<?> sessionCls = Class.forName(PKG + "RecipeTreeSession");
 
-                // 1. Build inputs list for RecipeSnapshot
-                Constructor<?> inputCtor = recipeInputCls.getConstructor(List.class, List.class);
+                Constructor<?> inputCtor = Class.forName(PKG + "RecipeTreeData$RecipeInput").getConstructor(List.class, List.class);
                 List<Object> inputList = new ArrayList<>();
-                List<ItemStack> outputList = new ArrayList<>();
-
-                int slotIdx = 0;
                 for (CoreCatalogParts.Summary.BOMItemEntry item : summary.aggregatedItems()) {
                     ItemStack stack = item.resolveItemStack();
                     if (stack.isEmpty()) continue;
-
-                    // Create ItemStack with required amount (or max stack count if large)
                     ItemStack inputStack = stack.copy();
                     inputStack.setCount(Math.min(item.totalAmount(), 64));
-
-                    Object inputObj = inputCtor.newInstance(List.of(inputStack), List.of(slotIdx++));
-                    inputList.add(inputObj);
+                    inputList.add(inputCtor.newInstance(List.of(inputStack), List.of(inputList.size())));
                 }
-
                 if (inputList.isEmpty()) return false;
 
-                // Pick primary controller/block as root output
-                ItemStack rootOutput = ItemStack.EMPTY;
-                for (CoreCatalogParts.Summary.BOMItemEntry item : summary.aggregatedItems()) {
-                    if (item.category() == com.gtceu.calcboard.CoreCatalogParts.Category.CONTROLLER) {
-                        rootOutput = item.resolveItemStack().copy();
-                        break;
-                    }
-                }
-                if (rootOutput.isEmpty()) {
-                    rootOutput = summary.aggregatedItems().get(0).resolveItemStack().copy();
-                }
+                // The root is the first controller, else the first part.
+                ItemStack rootOutput = summary.aggregatedItems().stream()
+                        .filter(item -> item.category() == CoreCatalogParts.Category.CONTROLLER)
+                        .findFirst().map(item -> item.resolveItemStack().copy()).orElse(ItemStack.EMPTY);
+                if (rootOutput.isEmpty()) rootOutput = summary.aggregatedItems().get(0).resolveItemStack().copy();
                 rootOutput.setCount(1);
-                outputList.add(rootOutput);
+                List<ItemStack> outputList = new ArrayList<>(List.of(rootOutput));
 
                 IRecipeCategory<?> primaryCategory = null;
                 try {
                     var rm = jeiRuntime.getRecipeManager();
-                    if (rm != null) {
-                        primaryCategory = rm.createRecipeCategoryLookup().get().findFirst().orElse(null);
-                    }
+                    if (rm != null) primaryCategory = rm.createRecipeCategoryLookup().get().findFirst().orElse(null);
                 } catch (Throwable ignored) {}
 
-                Constructor<?> refCtor = recipeRefCls.getConstructor(
-                    IRecipeCategory.class,
-                    Object.class,
-                    String.class,
-                    String.class
-                );
-                Object refObj = refCtor.newInstance(
-                    primaryCategory,
-                    "gtcalcboard:multiblock_bom",
-                    "gtcalcboard:multiblock_bom",
-                    "gtcalcboard:multiblock_bom"
-                );
-
-                Constructor<?> snapshotCtor = snapshotCls.getConstructor(
-                    recipeRefCls,
-                    List.class,
-                    int.class,
-                    List.class
-                );
-                Object snapshotObj = snapshotCtor.newInstance(refObj, inputList, inputList.size(), outputList);
+                String bomId = "gtcalcboard:multiblock_bom";
+                Object refObj = recipeRefCls.getConstructor(IRecipeCategory.class, Object.class, String.class, String.class)
+                        .newInstance(primaryCategory, bomId, bomId, bomId);
+                Object snapshotObj = snapshotCls.getConstructor(recipeRefCls, List.class, int.class, List.class)
+                        .newInstance(refObj, inputList, inputList.size(), outputList);
 
                 Constructor<?> treeCtor = treeCls.getDeclaredConstructor(snapshotCls, ItemStack.class);
                 treeCtor.setAccessible(true);
                 Object treeObj = treeCtor.newInstance(snapshotObj, rootOutput);
+                treeCls.getMethod("setCraftingMode", boolean.class).invoke(treeObj, true);
+                treeCls.getMethod("rebuild").invoke(treeObj);
 
-                Method setCraftingModeMethod = treeCls.getMethod("setCraftingMode", boolean.class);
-                setCraftingModeMethod.invoke(treeObj, true);
-
-                Method rebuildMethod = treeCls.getMethod("rebuild");
-                rebuildMethod.invoke(treeObj);
-
-                Field treeField = sessionCls.getDeclaredField("tree");
-                treeField.setAccessible(true);
-                treeField.set(null, treeObj);
-
-                Field craftingTreeField = sessionCls.getDeclaredField("craftingTree");
-                craftingTreeField.setAccessible(true);
-                craftingTreeField.set(null, treeObj);
-
-                Method sessionSetCraftingMode = sessionCls.getMethod("setCraftingMode", boolean.class);
-                sessionSetCraftingMode.invoke(null, true);
+                for (String fieldName : new String[]{"tree", "craftingTree"}) {
+                    Field f = sessionCls.getDeclaredField(fieldName);
+                    f.setAccessible(true);
+                    f.set(null, treeObj);
+                }
+                sessionCls.getMethod("setCraftingMode", boolean.class).invoke(null, true);
 
                 try {
-                    Class<?> favCls = Class.forName("com.lingmu0.JeiPlusPlusMod.client.RecipeTreeFavorites");
-                    Method refreshMethod = favCls.getMethod("refreshNow");
-                    refreshMethod.invoke(null);
+                    Class.forName(PKG + "RecipeTreeFavorites").getMethod("refreshNow").invoke(null);
                 } catch (Throwable ignored) {}
 
                 CalcBoard.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI++ Recipe Tree!", inputList.size());
@@ -186,99 +138,68 @@ public class ViewerJei implements IModPlugin {
         }
     }
 
-    /**
-     * Provides reflection-based integration with JEI Unofficial (by StardustMINUS) Bookmark Group and Recipe Tree systems.
-     */
+    /** Puts the parts list into a bookmark group of JEI Unofficial (by StardustMINUS), through reflection. */
     public static class Unofficial {
 
         public static boolean isJeiUnofficialLoaded(IJeiRuntime jeiRuntime) {
-            if (jeiRuntime == null) return false;
             try {
-                IBookmarkOverlay bookmarkOverlay = jeiRuntime.getBookmarkOverlay();
-                if (bookmarkOverlay == null) return false;
-
-                Object bookmarkList = resolveBookmarkList(bookmarkOverlay);
+                Object bookmarkList = bookmarkList(jeiRuntime);
                 if (bookmarkList == null) return false;
-
-                Method createGroupMethod = bookmarkList.getClass().getMethod("createGroupForBookmarks", String.class, List.class);
-                return createGroupMethod != null;
+                bookmarkList.getClass().getMethod("createGroupForBookmarks", String.class, List.class);
+                return true;
             } catch (Throwable ignored) {
                 return false;
             }
         }
 
         public static boolean registerBoMGroup(IJeiRuntime jeiRuntime, CoreCatalogParts.Summary summary) {
-            if (jeiRuntime == null || summary == null) return false;
-
+            if (summary == null) return false;
             try {
-                IBookmarkOverlay bookmarkOverlay = jeiRuntime.getBookmarkOverlay();
-                if (bookmarkOverlay == null) return false;
-
-                Object bookmarkList = resolveBookmarkList(bookmarkOverlay);
+                Object bookmarkList = bookmarkList(jeiRuntime);
                 if (bookmarkList == null) return false;
-
                 IIngredientManager ingredientManager = jeiRuntime.getIngredientManager();
                 if (ingredientManager == null) return false;
 
-                Class<?> ingredientBookmarkCls = Class.forName("mezz.jei.gui.bookmarks.IngredientBookmark");
-                Method createPreservingAmountMethod = ingredientBookmarkCls.getMethod(
-                    "createPreservingAmount",
-                    ITypedIngredient.class,
-                    IIngredientManager.class
-                );
-
-                Method addBookmarkMethod = bookmarkList.getClass().getMethod("add", Class.forName("mezz.jei.gui.bookmarks.IBookmark"));
-                Method createGroupForBookmarksMethod = bookmarkList.getClass().getMethod("createGroupForBookmarks", String.class, List.class);
+                Method createPreservingAmount = Class.forName("mezz.jei.gui.bookmarks.IngredientBookmark")
+                        .getMethod("createPreservingAmount", ITypedIngredient.class, IIngredientManager.class);
+                Method addBookmark = bookmarkList.getClass().getMethod("add", Class.forName("mezz.jei.gui.bookmarks.IBookmark"));
+                Method createGroup = bookmarkList.getClass().getMethod("createGroupForBookmarks", String.class, List.class);
 
                 List<Object> createdBookmarks = new ArrayList<>();
                 ItemStack primaryControllerStack = ItemStack.EMPTY;
-
                 for (CoreCatalogParts.Summary.BOMItemEntry item : summary.aggregatedItems()) {
                     ItemStack stack = item.resolveItemStack();
                     if (stack.isEmpty()) continue;
-
                     if (primaryControllerStack.isEmpty() && item.category() == CoreCatalogParts.Category.CONTROLLER) {
                         primaryControllerStack = stack.copy();
                     }
-
                     ItemStack countStack = stack.copy();
                     countStack.setCount(item.totalAmount());
-
-                    Optional<ITypedIngredient<ItemStack>> typedOpt = ingredientManager.createTypedIngredient(VanillaTypes.ITEM_STACK, countStack);
-                    if (typedOpt.isEmpty()) continue;
-
-                    Object bookmarkObj = createPreservingAmountMethod.invoke(null, typedOpt.get(), ingredientManager);
-                    if (bookmarkObj != null) {
-                        addBookmarkMethod.invoke(bookmarkList, bookmarkObj);
-                        createdBookmarks.add(bookmarkObj);
+                    Optional<ITypedIngredient<ItemStack>> typed = ingredientManager.createTypedIngredient(VanillaTypes.ITEM_STACK, countStack);
+                    if (typed.isEmpty()) continue;
+                    Object bookmark = createPreservingAmount.invoke(null, typed.get(), ingredientManager);
+                    if (bookmark != null) {
+                        addBookmark.invoke(bookmarkList, bookmark);
+                        createdBookmarks.add(bookmark);
                     }
                 }
-
                 if (createdBookmarks.isEmpty()) return false;
 
-                String groupTitle;
-                if (!primaryControllerStack.isEmpty()) {
-                    groupTitle = "GTCalc: " + primaryControllerStack.getHoverName().getString();
-                } else {
-                    groupTitle = "GTCalc: Multiblock BOM (" + summary.totalUniqueItemTypes() + ")";
-                }
-
-                Object groupId = createGroupForBookmarksMethod.invoke(bookmarkList, groupTitle, createdBookmarks);
-
-                // Activate Crafting Mode for the newly created group if supported
+                String groupTitle = !primaryControllerStack.isEmpty()
+                        ? "GTCalc: " + primaryControllerStack.getHoverName().getString()
+                        : "GTCalc: Multiblock BOM (" + summary.totalUniqueItemTypes() + ")";
+                Object groupId = createGroup.invoke(bookmarkList, groupTitle, createdBookmarks);
+                // Crafting mode for the group, and opening the bookmark panel, where this JEI build has them.
                 try {
-                    Method setCraftingModeMethod = bookmarkList.getClass().getMethod("setGroupCraftingMode", String.class, boolean.class);
-                    setCraftingModeMethod.invoke(bookmarkList, groupId, true);
+                    bookmarkList.getClass().getMethod("setGroupCraftingMode", String.class, boolean.class).invoke(bookmarkList, groupId, true);
                 } catch (Throwable ignored) {}
-
-                // Open the bookmark panel if supported
                 try {
-                    Method showBookmarkPanelMethod = bookmarkOverlay.getClass().getMethod("showBookmarkPanel");
-                    showBookmarkPanelMethod.invoke(bookmarkOverlay);
+                    IBookmarkOverlay overlay = jeiRuntime.getBookmarkOverlay();
+                    overlay.getClass().getMethod("showBookmarkPanel").invoke(overlay);
                 } catch (Throwable ignored) {}
 
                 CalcBoard.LOGGER.info("[GTCalcBoard] Successfully registered {} Multiblock BOM items to JEI Unofficial group '{}'!",
-                    createdBookmarks.size(), groupTitle);
+                        createdBookmarks.size(), groupTitle);
                 return true;
             } catch (Throwable t) {
                 CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to register Multiblock BOM into JEI Unofficial: {}", t.getMessage(), t);
@@ -286,42 +207,32 @@ public class ViewerJei implements IModPlugin {
             }
         }
 
-        private static Object resolveBookmarkList(IBookmarkOverlay bookmarkOverlay) {
+        private static Object bookmarkList(IJeiRuntime jeiRuntime) {
+            if (jeiRuntime == null) return null;
+            IBookmarkOverlay overlay = jeiRuntime.getBookmarkOverlay();
+            if (overlay == null) return null;
+            Class<?> c = overlay.getClass();
             try {
-                Method getBookmarkListMethod = bookmarkOverlay.getClass().getMethod("getBookmarkList");
-                getBookmarkListMethod.setAccessible(true);
-                return getBookmarkListMethod.invoke(bookmarkOverlay);
-            } catch (Throwable t1) {
-                try {
-                    Method getBookmarkListMethod = bookmarkOverlay.getClass().getDeclaredMethod("getBookmarkList");
-                    getBookmarkListMethod.setAccessible(true);
-                    return getBookmarkListMethod.invoke(bookmarkOverlay);
-                } catch (Throwable t2) {
-                    try {
-                        Field bookmarkListField = bookmarkOverlay.getClass().getDeclaredField("bookmarkList");
-                        bookmarkListField.setAccessible(true);
-                        return bookmarkListField.get(bookmarkOverlay);
-                    } catch (Throwable t3) {
-                        return null;
-                    }
-                }
+                Method m = c.getMethod("getBookmarkList");
+                m.setAccessible(true);
+                return m.invoke(overlay);
+            } catch (Throwable ignored) {}
+            try {
+                Method m = c.getDeclaredMethod("getBookmarkList");
+                m.setAccessible(true);
+                return m.invoke(overlay);
+            } catch (Throwable ignored) {}
+            try {
+                Field f = c.getDeclaredField("bookmarkList");
+                f.setAccessible(true);
+                return f.get(overlay);
+            } catch (Throwable ignored) {
+                return null;
             }
         }
     }
 
-    public record Wrapper<T>(
-            IRecipeCategory<T> category,
-            T recipe
-    ) {
-        public ResourceLocation getCategoryId() {
-            if (category == null || category.getRecipeType() == null) return null;
-            return category.getRecipeType().getUid();
-        }
-
-        public Component getCategoryTitle() {
-            return category != null ? category.getTitle() : Component.empty();
-        }
-
+    public record Wrapper<T>(IRecipeCategory<T> category, T recipe) {
         public ResourceLocation getRecipeId() {
             if (category != null && recipe != null) {
                 try {
@@ -329,108 +240,61 @@ public class ViewerJei implements IModPlugin {
                     if (rName != null) return rName;
                 } catch (Throwable ignored) {}
             }
-            if (recipe instanceof Recipe<?> r) {
-                return r.getId();
-            }
+            if (recipe instanceof Recipe<?> r) return r.getId();
             if (recipe != null) {
                 try {
-                    var m = recipe.getClass().getMethod("getId");
-                    Object res = m.invoke(recipe);
-                    if (res instanceof ResourceLocation rl) return rl;
+                    if (recipe.getClass().getMethod("getId").invoke(recipe) instanceof ResourceLocation rl) return rl;
                 } catch (Throwable ignored) {}
             }
             return null;
         }
-
-        public String getModId() {
-            ResourceLocation rId = getRecipeId();
-            if (rId != null) return rId.getNamespace().toLowerCase(Locale.ROOT);
-            ResourceLocation cId = getCategoryId();
-            if (cId != null) return cId.getNamespace().toLowerCase(Locale.ROOT);
-            return "minecraft";
-        }
     }
 
-    /**
-     * Isolated indexing implementation for JEI recipes.
-     */
+    /** Builds the search index entry for a JEI recipe. */
     public static final class Indexer {
 
         private record StackSearchData(String name, String searchText) {}
         private static final Map<ResourceLocation, StackSearchData> STACK_DATA_CACHE = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, String> CATEGORY_CATALYST_TEXT_CACHE = new ConcurrentHashMap<>();
 
-        private Indexer() {}
-
         public static <T> CoreModelRecipe.Searchable buildIndex(Wrapper<T> wrapper, IJeiRuntime jeiRuntime) {
-            if (wrapper == null) return null;
-            return buildIndex(wrapper.category(), wrapper.recipe(), jeiRuntime);
+            return wrapper == null ? null : buildIndex(wrapper.category(), wrapper.recipe(), jeiRuntime);
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
         public static CoreModelRecipe.Searchable buildIndexUntyped(IRecipeCategory<?> category, Object recipe, IJeiRuntime jeiRuntime) {
-            if (category == null || recipe == null) return null;
             return buildIndex((IRecipeCategory) category, recipe, jeiRuntime);
         }
 
         public static <T> CoreModelRecipe.Searchable buildIndex(IRecipeCategory<T> category, T recipe, IJeiRuntime jeiRuntime) {
             if (category == null || recipe == null) return null;
 
-            ResourceLocation catResId = (category.getRecipeType() != null) ? category.getRecipeType().getUid() : null;
-            String modId = "";
-            String categoryId = "";
+            ResourceLocation catResId = ViewerJeiConverter.categoryId(category);
+            String modId = catResId != null ? catResId.getNamespace().toLowerCase(Locale.ROOT).intern() : "";
+            String categoryId = catResId != null ? catResId.getPath().toLowerCase(Locale.ROOT).intern() : "";
             String categoryName = "";
-
-            if (catResId != null) {
-                categoryId = catResId.getPath().toLowerCase(Locale.ROOT).intern();
-                modId = catResId.getNamespace().toLowerCase(Locale.ROOT).intern();
-            }
-
             try {
-                Component catComp = category.getTitle();
-                if (catComp != null) {
-                    categoryName = catComp.getString().intern();
-                }
+                Component title = category.getTitle();
+                if (title != null) categoryName = title.getString().intern();
             } catch (Throwable ignored) {}
-
             ResourceLocation recipeId = null;
             try {
                 recipeId = category.getRegistryName(recipe);
             } catch (Throwable ignored) {}
+            if (recipeId != null) modId = recipeId.getNamespace().toLowerCase(Locale.ROOT).intern();
 
-            if (recipeId != null) {
-                modId = recipeId.getNamespace().toLowerCase(Locale.ROOT).intern();
-            }
-
-            // Layout collection
-            Layouts collector = new Layouts();
-            try {
-                mezz.jei.api.gui.builder.IRecipeLayoutBuilder builder = Layouts.createProxyBuilder(collector);
-                category.setRecipe(builder, recipe, Layouts.EmptyFocusGroup.INSTANCE);
-            } catch (Throwable ignored) {}
-
+            Layouts collector = Layouts.of(category, recipe);
             List<CoreModelRecipe.Stack> inputs = new ArrayList<>();
             List<CoreModelRecipe.Stack> outputs = new ArrayList<>();
-
-            boolean isGT = CompatGregtechRecipes.Handler.isGTRecipe(recipe) || (catResId != null && CompatGregtechRecipes.Handler.isGTCategoryNamespace(catResId.getNamespace()));
-            if (isGT) {
+            if (ViewerJeiConverter.isGT(recipe, catResId)) {
                 List<CoreModelRecipe.Stack> gtIns = CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "inputs");
                 List<CoreModelRecipe.Stack> gtOuts = CompatGregtechRecipes.Handler.extractGTRecipeContents(recipe, "outputs");
-                if (gtIns != null && !gtIns.isEmpty()) inputs.addAll(gtIns);
-                if (gtOuts != null && !gtOuts.isEmpty()) outputs.addAll(gtOuts);
+                if (gtIns != null) inputs.addAll(gtIns);
+                if (gtOuts != null) outputs.addAll(gtOuts);
             }
-
-            if (inputs.isEmpty()) {
-                inputs.addAll(collector.extractInputs());
-            }
-            if (outputs.isEmpty()) {
-                outputs.addAll(collector.extractOutputs());
-            }
-
-            // Vanilla Recipe Fallback extraction (Smelting, Crafting, Blasting, Stonecutting, etc.)
-            if (inputs.isEmpty() || outputs.isEmpty()) {
-                ViewerJeiConverter.extractVanillaRecipeContents(recipe, inputs, outputs);
-            }
+            if (inputs.isEmpty()) inputs.addAll(collector.extract(false));
+            if (outputs.isEmpty()) outputs.addAll(collector.extract(true));
+            if (inputs.isEmpty() || outputs.isEmpty()) ViewerJeiConverter.extractVanillaRecipeContents(recipe, inputs, outputs);
 
             StringBuilder inSb = new StringBuilder();
             StringBuilder outSb = new StringBuilder();
@@ -438,21 +302,12 @@ public class ViewerJei implements IModPlugin {
             List<ResourceLocation> outputIds = new ArrayList<>();
             List<String> inputNames = new ArrayList<>();
             List<String> outputNames = new ArrayList<>();
+            for (CoreModelRecipe.Stack out : outputs) indexIngredientStack(out, outSb, outputIds, outputNames);
+            for (CoreModelRecipe.Stack in : inputs) indexIngredientStack(in, inSb, inputIds, inputNames);
 
-            for (CoreModelRecipe.Stack out : outputs) {
-                indexIngredientStack(out, outSb, outputIds, outputNames);
-            }
-
-            for (CoreModelRecipe.Stack in : inputs) {
-                indexIngredientStack(in, inSb, inputIds, inputNames);
-            }
-
-            String wsText = (catResId != null) ? getCategoryCatalystText(category, jeiRuntime) : "";
-            if (!wsText.isEmpty()) {
-                inSb.append(wsText);
-            }
-
-            if (catResId != null && com.gtceu.calcboard.CoreUtil.ModCompat.isCreateFamilyNamespace(catResId.getNamespace())) {
+            String wsText = catResId != null ? getCategoryCatalystText(category, catResId, jeiRuntime) : "";
+            inSb.append(wsText);
+            if (catResId != null && CoreUtil.ModCompat.isCreateFamilyNamespace(catResId.getNamespace())) {
                 inSb.append(" create:stress_units stress_units stress units su kinetic 스트레스");
                 inputNames.add("stress units");
                 inputNames.add("Stress Units");
@@ -460,108 +315,59 @@ public class ViewerJei implements IModPlugin {
             }
 
             String displayName = !outputs.isEmpty() ? outputs.get(0).getDisplayName() : (!categoryName.isEmpty() ? categoryName : "Recipe");
-
-            ResourceLocation[] inArr = inputIds.isEmpty() ? null : inputIds.toArray(new ResourceLocation[0]);
-            ResourceLocation[] outArr = outputIds.isEmpty() ? null : outputIds.toArray(new ResourceLocation[0]);
-            String[] inNamesArr = inputNames.isEmpty() ? null : inputNames.toArray(new String[0]);
-            String[] outNamesArr = outputNames.isEmpty() ? null : outputNames.toArray(new String[0]);
-
-            boolean isSupported = CoreMods.isCategorySupported(catResId);
-            if (!isSupported && !modId.isEmpty()) {
-                isSupported = CoreMods.isRecipeSupported(modId, catResId);
-            }
-
-            Wrapper<T> wrapper = new Wrapper<>(category, recipe);
-
-            return new CoreModelRecipe.Searchable(
-                    wrapper,
-                    recipeId,
-                    displayName,
-                    modId,
-                    categoryId,
-                    categoryName,
-                    inSb.toString().trim(),
-                    outSb.toString().trim(),
-                    inArr,
-                    outArr,
-                    inNamesArr,
-                    outNamesArr,
-                    isSupported,
-                    wsText.trim()
-            );
+            boolean isSupported = CoreMods.isCategorySupported(catResId) || (!modId.isEmpty() && CoreMods.isRecipeSupported(modId, catResId));
+            return new CoreModelRecipe.Searchable(new Wrapper<>(category, recipe), recipeId, displayName, modId, categoryId, categoryName,
+                    inSb.toString().trim(), outSb.toString().trim(),
+                    inputIds.isEmpty() ? null : inputIds.toArray(new ResourceLocation[0]),
+                    outputIds.isEmpty() ? null : outputIds.toArray(new ResourceLocation[0]),
+                    inputNames.isEmpty() ? null : inputNames.toArray(new String[0]),
+                    outputNames.isEmpty() ? null : outputNames.toArray(new String[0]),
+                    isSupported, wsText.trim());
         }
 
-        private static String getCategoryCatalystText(IRecipeCategory<?> category, IJeiRuntime jeiRuntime) {
-            if (category == null || category.getRecipeType() == null) return "";
-            ResourceLocation catId = category.getRecipeType().getUid();
+        /** Search text for the machines that run a category: its known workstations plus JEI's catalysts. */
+        private static String getCategoryCatalystText(IRecipeCategory<?> category, ResourceLocation catId, IJeiRuntime jeiRuntime) {
             return CATEGORY_CATALYST_TEXT_CACHE.computeIfAbsent(catId, id -> {
                 StringBuilder sb = new StringBuilder();
-                var cap = com.gtceu.calcboard.CoreCatalogCapabilities.getInstance().getCapability(catId);
+                var cap = CoreCatalogCapabilities.getInstance().getCapability(catId);
                 if (cap != null) {
                     for (ResourceLocation wsId : cap.availableWorkstations()) {
-                        if (wsId != null) {
-                            sb.append(' ').append(wsId.toString().toLowerCase(Locale.ROOT));
-                            sb.append(' ').append(wsId.getPath().toLowerCase(Locale.ROOT));
-                        }
+                        if (wsId != null) appendId(sb, wsId);
                     }
                 }
                 if (jeiRuntime != null) {
-                    appendCatalystSearchText(category, jeiRuntime, sb);
+                    try {
+                        for (ItemStack is : ViewerJeiConverter.catalystItems(jeiRuntime, category)) {
+                            ResourceLocation iId = ForgeRegistries.ITEMS.getKey(is.getItem());
+                            if (iId == null) continue;
+                            appendId(sb, iId);
+                            String name = is.getHoverName().getString();
+                            if (!name.isEmpty()) sb.append(' ').append(name.toLowerCase(Locale.ROOT));
+                        }
+                    } catch (Throwable ignored) {}
                 }
                 return sb.toString();
             });
         }
 
-        private static void appendCatalystSearchText(IRecipeCategory<?> category, IJeiRuntime jeiRuntime, StringBuilder sb) {
-            try {
-                var catalystLookup = jeiRuntime.getRecipeManager().createRecipeCatalystLookup(category.getRecipeType());
-                if (catalystLookup == null) return;
-                for (var cat : catalystLookup.get().toList()) {
-                    indexSingleCatalyst(cat, sb);
-                }
-            } catch (Throwable ignored) {}
-        }
-
-        private static void indexSingleCatalyst(Object cat, StringBuilder sb) {
-            if (cat == null) return;
-            ItemStack is = ViewerJeiConverter.extractCatalystItemStack(cat);
-            if (is.isEmpty()) return;
-            ResourceLocation iId = ForgeRegistries.ITEMS.getKey(is.getItem());
-            if (iId == null) return;
-
-            sb.append(' ').append(iId.toString().toLowerCase(Locale.ROOT));
-            sb.append(' ').append(iId.getPath().toLowerCase(Locale.ROOT));
-            String name = is.getHoverName().getString();
-            if (!name.isEmpty()) {
-                sb.append(' ').append(name.toLowerCase(Locale.ROOT));
-            }
+        private static void appendId(StringBuilder sb, ResourceLocation id) {
+            sb.append(' ').append(id.toString().toLowerCase(Locale.ROOT)).append(' ').append(id.getPath().toLowerCase(Locale.ROOT));
         }
 
         private static void indexIngredientStack(CoreModelRecipe.Stack stack, StringBuilder sb, List<ResourceLocation> ids, List<String> names) {
             if (stack == null || stack.getId() == null) return;
             ResourceLocation id = stack.getId();
             ids.add(id);
-
-            StackSearchData data = STACK_DATA_CACHE.get(id);
-            if (data == null) {
+            StackSearchData data = STACK_DATA_CACHE.computeIfAbsent(id, k -> {
                 String n = stack.getDisplayName() != null ? stack.getDisplayName() : "";
                 StringBuilder ssb = new StringBuilder();
-                ssb.append(' ').append(id.toString().toLowerCase(Locale.ROOT));
-                ssb.append(' ').append(id.getPath().toLowerCase(Locale.ROOT));
-                if (com.gtceu.calcboard.Compat.Categories.isKineticUnitOrGear(id)) {
-                    ssb.append(" su stress units kinetic 스트레스");
-                }
-                if (!n.isEmpty()) {
-                    ssb.append(' ').append(n.toLowerCase(Locale.ROOT));
-                }
-                data = new StackSearchData(n, ssb.toString());
-                STACK_DATA_CACHE.put(id, data);
-            }
-
+                appendId(ssb, id);
+                if (Compat.Categories.isKineticUnitOrGear(id)) ssb.append(" su stress units kinetic 스트레스");
+                if (!n.isEmpty()) ssb.append(' ').append(n.toLowerCase(Locale.ROOT));
+                return new StackSearchData(n, ssb.toString());
+            });
             sb.append(data.searchText());
-            if (!data.name().isEmpty()) {
-                names.add(data.name());
-            }
+            if (!data.name().isEmpty()) names.add(data.name());
         }
 
         public static void clearCaches() {
@@ -571,8 +377,8 @@ public class ViewerJei implements IModPlugin {
     }
 
     /**
-     * Capture builder for JEI recipes implementing {@link IRecipeLayoutBuilder}.
-     * Collects all inputs, outputs, catalysts, item stacks, fluid stacks, and ingredients.
+     * Records the slots a JEI category lays out for a recipe, to read its inputs and outputs.
+     * JEI gets a proxy that forwards here, so builder methods from other JEI versions cannot break it.
      */
     public static class Layouts implements IRecipeLayoutBuilder {
 
@@ -607,169 +413,76 @@ public class ViewerJei implements IModPlugin {
 
         public static class CollectedSlot implements IRecipeSlotBuilder {
             private final RecipeIngredientRole role;
-            private final int x;
-            private final int y;
             private final List<ItemStack> itemStacks = new ArrayList<>();
             private final List<FluidStack> fluidStacks = new ArrayList<>();
-            private String slotName = "";
 
-            public CollectedSlot(RecipeIngredientRole role, int x, int y) {
+            public CollectedSlot(RecipeIngredientRole role) {
                 this.role = role != null ? role : RecipeIngredientRole.INPUT;
-                this.x = x;
-                this.y = y;
             }
 
-            public RecipeIngredientRole getRole() {
-                return role;
-            }
-
-            public List<ItemStack> getItemStacks() {
-                return Collections.unmodifiableList(itemStacks);
-            }
-
-            public List<FluidStack> getFluidStacks() {
-                return Collections.unmodifiableList(fluidStacks);
-            }
-
-            public String getSlotName() {
-                return slotName;
+            /** Takes item and fluid stacks, vanilla ingredients and JEI typed ingredients; skips anything empty. */
+            private void add(Object ing) {
+                if (ing instanceof ItemStack is) {
+                    if (!is.isEmpty()) itemStacks.add(is);
+                } else if (ing instanceof FluidStack fs) {
+                    if (!fs.isEmpty()) fluidStacks.add(fs);
+                } else if (ing instanceof Ingredient in) {
+                    if (!in.isEmpty() && in.getItems() != null) {
+                        for (ItemStack is : in.getItems()) add(is);
+                    }
+                } else if (ing instanceof ITypedIngredient<?> typed) {
+                    Object inner = typed.getIngredient();
+                    if (inner instanceof ItemStack || inner instanceof FluidStack) add(inner);
+                }
             }
 
             @Override
             public IRecipeSlotBuilder addItemStack(ItemStack stack) {
-                if (stack != null && !stack.isEmpty()) {
-                    this.itemStacks.add(stack);
-                }
+                add(stack);
                 return this;
             }
 
             @Override
-            public IRecipeSlotBuilder addItemStacks(List<ItemStack> itemStacks) {
-                if (itemStacks != null) {
-                    for (ItemStack is : itemStacks) {
-                        if (is != null && !is.isEmpty()) {
-                            this.itemStacks.add(is);
-                        }
-                    }
-                }
-                return this;
+            public IRecipeSlotBuilder addItemStacks(List<ItemStack> stacks) {
+                return addIngredientsUnsafe(stacks);
             }
 
             @Override
             public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount) {
-                if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
-                    this.fluidStacks.add(new FluidStack(fluid, (int) Math.max(1, amount)));
-                }
-                return this;
+                return addFluidStack(fluid, amount, null);
             }
 
             @Override
             public IRecipeSlotBuilder addFluidStack(Fluid fluid, long amount, @Nullable CompoundTag tag) {
-                if (fluid != null && fluid != net.minecraft.world.level.material.Fluids.EMPTY) {
+                if (fluid != null && fluid != Fluids.EMPTY) {
                     FluidStack fs = new FluidStack(fluid, (int) Math.max(1, amount));
-                    if (tag != null) {
-                        fs.setTag(tag);
-                    }
-                    this.fluidStacks.add(fs);
+                    if (tag != null) fs.setTag(tag);
+                    fluidStacks.add(fs);
                 }
                 return this;
             }
 
             @Override
             public IRecipeSlotBuilder addIngredients(Ingredient ingredient) {
-                if (ingredient == null || ingredient.isEmpty()) return this;
-                ItemStack[] items = ingredient.getItems();
-                if (items == null) return this;
-                for (ItemStack is : items) {
-                    addItemStackIfValid(is);
-                }
+                add(ingredient);
                 return this;
-            }
-
-            private void addItemStackIfValid(ItemStack is) {
-                if (is != null && !is.isEmpty()) {
-                    this.itemStacks.add(is);
-                }
             }
 
             @Override
-            @SuppressWarnings("unchecked")
             public <I> IRecipeSlotBuilder addIngredients(IIngredientType<I> ingredientType, List<@Nullable I> ingredients) {
-                if (ingredients == null) return this;
-                if (ingredientType == VanillaTypes.ITEM_STACK) {
-                    for (Object ing : ingredients) {
-                        if (ing instanceof ItemStack is && !is.isEmpty()) {
-                            this.itemStacks.add(is);
-                        }
-                    }
-                } else if (ingredientType == ForgeTypes.FLUID_STACK) {
-                    for (Object ing : ingredients) {
-                        if (ing instanceof FluidStack fs && !fs.isEmpty()) {
-                            this.fluidStacks.add(fs);
-                        }
-                    }
-                } else {
-                    for (I ing : ingredients) {
-                        if (ing != null) {
-                            addIngredient(ingredientType, ing);
-                        }
-                    }
-                }
-                return this;
+                return addIngredientsUnsafe(ingredients);
             }
 
             @Override
             public <I> IRecipeSlotBuilder addIngredient(IIngredientType<I> ingredientType, I ingredient) {
-                if (ingredient == null) return this;
-                if (ingredient instanceof ItemStack is && !is.isEmpty()) {
-                    this.itemStacks.add(is);
-                } else if (ingredient instanceof FluidStack fs && !fs.isEmpty()) {
-                    this.fluidStacks.add(fs);
-                } else if (ingredient instanceof ITypedIngredient<?> typed) {
-                    Object obj = typed.getIngredient();
-                    if (obj instanceof ItemStack is && !is.isEmpty()) {
-                        this.itemStacks.add(is);
-                    } else if (obj instanceof FluidStack fs && !fs.isEmpty()) {
-                        this.fluidStacks.add(fs);
-                    }
-                }
+                add(ingredient);
                 return this;
             }
 
             @Override
             public IRecipeSlotBuilder addIngredientsUnsafe(List<?> ingredients) {
-                if (ingredients == null) return this;
-                for (Object ing : ingredients) {
-                    addSingleIngredientUnsafe(ing);
-                }
+                if (ingredients != null) ingredients.forEach(this::add);
                 return this;
-            }
-
-            private void addSingleIngredientUnsafe(Object ing) {
-                if (ing instanceof ItemStack is) {
-                    addItemStack(is);
-                } else if (ing instanceof FluidStack fs) {
-                    addFluidStackUnsafe(fs);
-                } else if (ing instanceof Ingredient in) {
-                    addIngredients(in);
-                } else if (ing instanceof ITypedIngredient<?> ti) {
-                    addTypedIngredient(ti);
-                }
-            }
-
-            private void addFluidStackUnsafe(FluidStack fs) {
-                if (!fs.isEmpty()) {
-                    this.fluidStacks.add(fs);
-                }
-            }
-
-            private void addTypedIngredient(ITypedIngredient<?> ti) {
-                Object obj = ti.getIngredient();
-                if (obj instanceof ItemStack is && !is.isEmpty()) {
-                    this.itemStacks.add(is);
-                } else if (obj instanceof FluidStack fs && !fs.isEmpty()) {
-                    this.fluidStacks.add(fs);
-                }
             }
 
             @Override
@@ -799,248 +512,134 @@ public class ViewerJei implements IModPlugin {
 
             @Override
             public IRecipeSlotBuilder setSlotName(String slotName) {
-                this.slotName = slotName != null ? slotName : "";
                 return this;
             }
         }
 
         private final List<CollectedSlot> slots = new ArrayList<>();
-        private boolean shapeless = false;
 
-        public List<CollectedSlot> getSlots() {
-            return slots;
+        /** Lets the category lay out the recipe into a fresh collector. */
+        static <T> Layouts of(IRecipeCategory<T> category, T recipe) {
+            Layouts collector = new Layouts();
+            try {
+                category.setRecipe(collector.proxy(), recipe, EmptyFocusGroup.INSTANCE);
+            } catch (Throwable ignored) {}
+            return collector;
         }
 
-        public boolean isShapeless() {
-            return shapeless;
-        }
-
-        @Override
-        public IRecipeSlotBuilder addSlot(RecipeIngredientRole role, int x, int y) {
-            CollectedSlot slot = new CollectedSlot(role, x, y);
-            this.slots.add(slot);
+        private CollectedSlot newSlot(RecipeIngredientRole role) {
+            CollectedSlot slot = new CollectedSlot(role);
+            slots.add(slot);
             return slot;
         }
 
         @Override
+        public IRecipeSlotBuilder addSlot(RecipeIngredientRole role, int x, int y) {
+            return newSlot(role);
+        }
+
+        @Override
         public IIngredientAcceptor<?> addInvisibleIngredients(RecipeIngredientRole role) {
-            return addSlot(role, 0, 0);
+            return newSlot(role);
         }
 
         @Override
         public void moveRecipeTransferButton(int x, int y) {}
 
         @Override
-        public void setShapeless() {
-            this.shapeless = true;
-        }
+        public void setShapeless() {}
 
         @Override
-        public void setShapeless(int x, int y) {
-            this.shapeless = true;
-        }
+        public void setShapeless(int x, int y) {}
 
         @Override
         public void createFocusLink(IIngredientAcceptor<?>... acceptors) {}
 
-        /**
-         * Converts collected slots into resolved CoreModelRecipe.Stack inputs.
-         */
-        public List<CoreModelRecipe.Stack> extractInputs() {
+        /** Outputs, or inputs with catalysts: one stack per slot, its first fluid else its first item, the rest as alternatives. */
+        List<CoreModelRecipe.Stack> extract(boolean outputs) {
             List<CoreModelRecipe.Stack> list = new ArrayList<>();
             for (CollectedSlot slot : slots) {
-                if (slot.getRole() == RecipeIngredientRole.INPUT || slot.getRole() == RecipeIngredientRole.CATALYST) {
-                    appendSlotIngredients(slot, list);
+                boolean wanted = outputs ? slot.role == RecipeIngredientRole.OUTPUT
+                        : slot.role == RecipeIngredientRole.INPUT || slot.role == RecipeIngredientRole.CATALYST;
+                if (!wanted) continue;
+                CoreModelRecipe.Stack stack = null;
+                if (!slot.fluidStacks.isEmpty()) {
+                    FluidStack fs = slot.fluidStacks.get(0);
+                    ResourceLocation id = ForgeRegistries.FLUIDS.getKey(fs.getFluid());
+                    if (id != null) {
+                        stack = CoreModelRecipe.Stack.fluid(id, ViewerJeiConverter.displayName(fs::getDisplayName, id), fs.getAmount());
+                        for (int i = 1; i < slot.fluidStacks.size(); i++) {
+                            ResourceLocation altId = ForgeRegistries.FLUIDS.getKey(slot.fluidStacks.get(i).getFluid());
+                            if (altId != null && !stack.getAlternatives().contains(altId)) stack.getAlternatives().add(altId);
+                        }
+                    }
+                } else if (!slot.itemStacks.isEmpty()) {
+                    stack = ViewerJeiConverter.itemStack(slot.itemStacks, slot.itemStacks.get(0).getCount());
                 }
+                if (stack != null) list.add(stack);
             }
             return list;
         }
 
-        /**
-         * Converts collected slots into resolved CoreModelRecipe.Stack outputs.
-         */
-        public List<CoreModelRecipe.Stack> extractOutputs() {
-            List<CoreModelRecipe.Stack> list = new ArrayList<>();
-            for (CollectedSlot slot : slots) {
-                if (slot.getRole() == RecipeIngredientRole.OUTPUT) {
-                    appendSlotIngredients(slot, list);
-                }
-            }
-            return list;
-        }
-
-        public static IRecipeLayoutBuilder createProxyBuilder(Layouts collector) {
-            if (collector == null) return null;
+        /** A builder forwarding to this collector, with harmless defaults for methods it lacks. */
+        private IRecipeLayoutBuilder proxy() {
             try {
-                return (IRecipeLayoutBuilder) java.lang.reflect.Proxy.newProxyInstance(
-                        IRecipeLayoutBuilder.class.getClassLoader(),
-                        new Class<?>[]{IRecipeLayoutBuilder.class},
+                return (IRecipeLayoutBuilder) Proxy.newProxyInstance(IRecipeLayoutBuilder.class.getClassLoader(), new Class<?>[]{IRecipeLayoutBuilder.class},
                         (proxy, method, args) -> {
                             String name = method.getName();
                             if ("addSlot".equals(name) || "addInputSlot".equals(name) || "addOutputSlot".equals(name) || "addSlotToWidget".equals(name)) {
-                                SlotRoleAndCoordinates coords = parseSlotArgs(name, args);
-                                CollectedSlot slot = new CollectedSlot(coords.role, coords.x, coords.y);
-                                collector.slots.add(slot);
-                                return createProxySlot(slot);
+                                return slotProxy(newSlot(slotRole(name, args)));
                             }
                             try {
-                                var m = collector.getClass().getMethod(method.getName(), method.getParameterTypes());
-                                Object res = m.invoke(collector, args);
-                                if (res instanceof CollectedSlot slot) {
-                                    return createProxySlot(slot);
-                                }
-                                return res;
+                                Object res = Layouts.class.getMethod(name, method.getParameterTypes()).invoke(this, args);
+                                return res instanceof CollectedSlot slot ? slotProxy(slot) : res;
                             } catch (NoSuchMethodException e) {
-                                if (IRecipeSlotBuilder.class.isAssignableFrom(method.getReturnType())) {
-                                    CollectedSlot slot = new CollectedSlot(RecipeIngredientRole.INPUT, 0, 0);
-                                    collector.slots.add(slot);
-                                    return createProxySlot(slot);
+                                Class<?> ret = method.getReturnType();
+                                if (IRecipeSlotBuilder.class.isAssignableFrom(ret) || IIngredientAcceptor.class.isAssignableFrom(ret)) {
+                                    return slotProxy(newSlot(RecipeIngredientRole.INPUT));
                                 }
-                                if (IIngredientAcceptor.class.isAssignableFrom(method.getReturnType())) {
-                                    CollectedSlot slot = new CollectedSlot(RecipeIngredientRole.INPUT, 0, 0);
-                                    collector.slots.add(slot);
-                                    return createProxySlot(slot);
-                                }
-                                if (method.getReturnType() == boolean.class) return false;
-                                if (method.getReturnType() == int.class) return 0;
+                                if (ret == boolean.class) return false;
+                                if (ret == int.class) return 0;
                                 return null;
                             }
-                        }
-                );
+                        });
             } catch (Throwable t) {
-                return collector;
+                return this;
             }
         }
 
-        public static IRecipeSlotBuilder createProxySlot(CollectedSlot slot) {
-            if (slot == null) return null;
+        private static IRecipeSlotBuilder slotProxy(CollectedSlot slot) {
             try {
-                return (IRecipeSlotBuilder) java.lang.reflect.Proxy.newProxyInstance(
-                        IRecipeSlotBuilder.class.getClassLoader(),
-                        new Class<?>[]{IRecipeSlotBuilder.class},
+                return (IRecipeSlotBuilder) Proxy.newProxyInstance(IRecipeSlotBuilder.class.getClassLoader(), new Class<?>[]{IRecipeSlotBuilder.class},
                         (proxy, method, args) -> {
                             try {
-                                var m = slot.getClass().getMethod(method.getName(), method.getParameterTypes());
-                                Object res = m.invoke(slot, args);
-                                if (res == slot) return proxy;
-                                return res;
+                                Object res = CollectedSlot.class.getMethod(method.getName(), method.getParameterTypes()).invoke(slot, args);
+                                return res == slot ? proxy : res;
                             } catch (NoSuchMethodException e) {
-                                if (IRecipeSlotBuilder.class.isAssignableFrom(method.getReturnType())
-                                        || IIngredientAcceptor.class.isAssignableFrom(method.getReturnType())
-                                        || method.getReturnType().getName().endsWith("IPlaceable")
-                                        || method.getReturnType().isAssignableFrom(proxy.getClass())) {
+                                Class<?> ret = method.getReturnType();
+                                if (IRecipeSlotBuilder.class.isAssignableFrom(ret) || IIngredientAcceptor.class.isAssignableFrom(ret)
+                                        || ret.getName().endsWith("IPlaceable") || ret.isAssignableFrom(proxy.getClass())) {
                                     return proxy;
                                 }
-                                if (method.getReturnType() == int.class) return 16;
-                                if (method.getReturnType() == boolean.class) return false;
+                                if (ret == int.class) return 16;
+                                if (ret == boolean.class) return false;
                                 return null;
                             }
-                        }
-                );
+                        });
             } catch (Throwable t) {
                 return slot;
             }
         }
 
-        private void appendSlotIngredients(CollectedSlot slot, List<CoreModelRecipe.Stack> target) {
-            if (!slot.getFluidStacks().isEmpty()) {
-                addSlotFluidIngredient(slot, target);
-            } else if (!slot.getItemStacks().isEmpty()) {
-                addSlotItemIngredient(slot, target);
-            }
-        }
-
-        private static void addSlotFluidIngredient(CollectedSlot slot, List<CoreModelRecipe.Stack> target) {
-            FluidStack fs = slot.getFluidStacks().get(0);
-            if (fs == null || fs.isEmpty()) return;
-            ResourceLocation fId = getFluidIdQuietly(fs.getFluid());
-            if (fId == null) return;
-
-            String name = resolveFluidDisplayName(fs, fId);
-            CoreModelRecipe.Stack is = CoreModelRecipe.Stack.fluid(fId, name, fs.getAmount());
-            for (int i = 1; i < slot.getFluidStacks().size(); i++) {
-                addAlternativeFluid(is, slot.getFluidStacks().get(i));
-            }
-            target.add(is);
-        }
-
-        private static void addAlternativeFluid(CoreModelRecipe.Stack is, FluidStack altFs) {
-            if (altFs == null || altFs.isEmpty()) return;
-            ResourceLocation altId = getFluidIdQuietly(altFs.getFluid());
-            if (altId != null && !is.getAlternatives().contains(altId)) {
-                is.getAlternatives().add(altId);
-            }
-        }
-
-        private static ResourceLocation getFluidIdQuietly(Fluid fluid) {
-            try {
-                return ForgeRegistries.FLUIDS.getKey(fluid);
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-
-        private static String resolveFluidDisplayName(FluidStack fs, ResourceLocation id) {
-            try {
-                String name = fs.getDisplayName().getString();
-                if (!name.isEmpty()) return name;
-            } catch (Throwable ignored) {}
-            return ViewerJeiConverter.formatName(id.getPath());
-        }
-
-        private static void addSlotItemIngredient(CollectedSlot slot, List<CoreModelRecipe.Stack> target) {
-            ItemStack primary = slot.getItemStacks().get(0);
-            if (primary == null || primary.isEmpty()) return;
-            ResourceLocation iId = getItemIdQuietly(primary.getItem());
-            if (iId == null) return;
-
-            String name = resolveItemDisplayName(primary, iId);
-            CoreModelRecipe.Stack is = CoreModelRecipe.Stack.item(iId, name, primary.getCount());
-            for (int i = 1; i < slot.getItemStacks().size(); i++) {
-                addAlternativeItem(is, slot.getItemStacks().get(i));
-            }
-            target.add(is);
-        }
-
-        private static void addAlternativeItem(CoreModelRecipe.Stack is, ItemStack altIs) {
-            if (altIs == null || altIs.isEmpty()) return;
-            ResourceLocation altId = getItemIdQuietly(altIs.getItem());
-            if (altId != null && !is.getAlternatives().contains(altId)) {
-                is.getAlternatives().add(altId);
-            }
-        }
-
-        private static ResourceLocation getItemIdQuietly(Item item) {
-            try {
-                return ForgeRegistries.ITEMS.getKey(item);
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-
-        private static String resolveItemDisplayName(ItemStack stack, ResourceLocation id) {
-            try {
-                String name = stack.getHoverName().getString();
-                if (!name.isEmpty()) return name;
-            } catch (Throwable ignored) {}
-            return ViewerJeiConverter.formatName(id.getPath());
-        }
-
-        private record SlotRoleAndCoordinates(RecipeIngredientRole role, int x, int y) {}
-
-        private static SlotRoleAndCoordinates parseSlotArgs(String methodName, Object[] args) {
+        /** Role of a slot added by an addSlot-like method: a role argument, else output for addOutputSlot, else input. */
+        private static RecipeIngredientRole slotRole(String methodName, Object[] args) {
             RecipeIngredientRole role = "addOutputSlot".equals(methodName) ? RecipeIngredientRole.OUTPUT : RecipeIngredientRole.INPUT;
-            int x = 0, y = 0;
-            if (args == null) return new SlotRoleAndCoordinates(role, x, y);
-            for (Object arg : args) {
-                if (arg instanceof RecipeIngredientRole r) {
-                    role = r;
-                } else if (arg instanceof Integer i) {
-                    if (x == 0) x = i;
-                    else y = i;
+            if (args != null) {
+                for (Object arg : args) {
+                    if (arg instanceof RecipeIngredientRole r) role = r;
                 }
             }
-            return new SlotRoleAndCoordinates(role, x, y);
+            return role;
         }
     }
 }

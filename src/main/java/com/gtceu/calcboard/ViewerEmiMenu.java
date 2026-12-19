@@ -16,14 +16,6 @@ public class ViewerEmiMenu extends AbstractContainerMenu {
         super(Types.BOARD_MENU.isPresent() ? Types.BOARD_MENU.get() : null, containerId);
     }
 
-    public ViewerEmiMenu() {
-        this(0, null);
-    }
-
-    public ViewerEmiMenu(MenuType<?> type, int containerId) {
-        super(type, containerId);
-    }
-
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         return ItemStack.EMPTY;
@@ -35,13 +27,8 @@ public class ViewerEmiMenu extends AbstractContainerMenu {
     }
 
     public static final class Types {
-
-        public static final DeferredRegister<MenuType<?>> MENUS =
-                DeferredRegister.create(ForgeRegistries.MENU_TYPES, CalcBoard.MOD_ID);
-
+        public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, CalcBoard.MOD_ID);
         public static final RegistryObject<MenuType<ViewerEmiMenu>> BOARD_MENU = MENUS.register("board_menu",
                 () -> IForgeMenuType.create((windowId, inv, data) -> new ViewerEmiMenu(windowId, inv)));
-
-        private Types() {}
     }
 }

@@ -7,10 +7,12 @@ import dev.emi.emi.api.recipe.EmiRecipeManager;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -20,13 +22,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-/**
- * Concrete EMI recipe viewer bridge providing headless-safe access to EMI recipe models.
- */
+/** EMI side of {@link CoreMods.ViewerBridge}: catalog scans over EMI's recipes. Registered by name, so it must not touch EMI unless it is loaded. */
 public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
 
     private static final ViewerEmiBridge INSTANCE = new ViewerEmiBridge();
-    private static final Map<net.minecraft.world.item.Item, String> ITEM_NAME_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Item, String> ITEM_NAME_CACHE = new ConcurrentHashMap<>();
 
     private ViewerEmiBridge() {}
 
@@ -54,74 +54,102 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete();
     }
 
-    @Override
-    public void discoverMultiblockStructures(Consumer<CoreCatalogParts.StructureDef> consumer) {
-        if (!isAvailable() || consumer == null) return;
-        if (!isRecipeBakingComplete()) {
-            ViewerEmi.Lifecycle.runWhenEmiReady(() -> discoverMultiblockStructures(consumer));
-            return;
-        }
-        try {
-            EmiRecipeManager recipeManager = EmiApi.getRecipeManager();
-            if (recipeManager == null || recipeManager.getCategories() == null) return;
+    private boolean ready() {
+        return isAvailable() && isRecipeBakingComplete();
+    }
 
-            for (EmiRecipeCategory cat : recipeManager.getCategories()) {
-                scanCategoryMultiblockStructures(cat, recipeManager, consumer);
+    /** Recipes in EMI's multiblock preview categories (GregTech's "multiblock_info" and the like). */
+    private static void forEachMultiblockRecipe(BiConsumer<ResourceLocation, EmiRecipe> action) {
+        try {
+            EmiRecipeManager rm = EmiApi.getRecipeManager();
+            if (rm == null || rm.getCategories() == null) return;
+            for (EmiRecipeCategory cat : rm.getCategories()) {
+                if (cat == null || cat.getId() == null || !cat.getId().getPath().toLowerCase(Locale.ROOT).contains("multiblock")) continue;
+                List<EmiRecipe> recipes = rm.getRecipes(cat);
+                if (recipes == null) continue;
+                for (EmiRecipe r : recipes) {
+                    if (r != null) action.accept(cat.getId(), r);
+                }
             }
         } catch (Throwable ignored) {}
     }
 
-    private void scanCategoryMultiblockStructures(EmiRecipeCategory cat, EmiRecipeManager recipeManager, Consumer<CoreCatalogParts.StructureDef> consumer) {
-        if (cat == null || cat.getId() == null) return;
-        String path = cat.getId().getPath().toLowerCase(Locale.ROOT);
-        if (!path.contains("multiblock_info") && !path.contains("multiblock")) return;
-
-        List<EmiRecipe> recipes = recipeManager.getRecipes(cat);
-        if (recipes == null) return;
-        for (EmiRecipe recipe : recipes) {
-            if (recipe == null) continue;
-            CoreCatalogParts.StructureDef def = parseEmiMultiblockRecipe(recipe);
-            if (def != null) {
-                consumer.accept(def);
-            }
+    @Override
+    public void discoverMultiblockStructures(Consumer<CoreCatalogParts.StructureDef> consumer) {
+        if (!isAvailable()) return;
+        if (!isRecipeBakingComplete()) {
+            ViewerEmi.Lifecycle.runWhenEmiReady(() -> discoverMultiblockStructures(consumer));
+            return;
         }
+        forEachMultiblockRecipe((catId, recipe) -> {
+            CoreCatalogParts.StructureDef def = parseStructure(recipe);
+            if (def != null) consumer.accept(def);
+        });
     }
 
-    private CoreCatalogParts.StructureDef parseEmiMultiblockRecipe(EmiRecipe recipe) {
-        Set<ResourceLocation> aliasIds = new HashSet<>();
-        ControllerInfo controllerInfo = resolveControllerInfo(recipe, aliasIds);
-        if (controllerInfo == null || controllerInfo.id == null) return null;
+    private record ControllerInfo(ResourceLocation id, String name) {}
 
+    private CoreCatalogParts.StructureDef parseStructure(EmiRecipe recipe) {
+        ControllerInfo controller = resolveController(recipe);
+        if (controller == null) return null;
+        boolean hasName = controller.name != null && !controller.name.isBlank();
+
+        // The first stack of each input is one part; the controller goes first.
         CoreCatalogParts.Structures.StructureSlotCounts slotCounts = new CoreCatalogParts.Structures.StructureSlotCounts();
-        List<CoreCatalogParts.StructurePart> parts = extractStructureParts(recipe, controllerInfo, slotCounts);
+        List<CoreCatalogParts.StructurePart> parts = new ArrayList<>();
+        for (EmiIngredient ing : recipe.getInputs()) {
+            if (ing == null) continue;
+            for (EmiStack stack : ing.getEmiStacks()) {
+                if (stack == null || stack.getItemStack() == null) continue;
+                ItemStack is = stack.getItemStack();
+                if (is.isEmpty()) continue;
+                ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(is.getItem());
+                if (itemId == null) continue;
+                int amount = Math.max(1, (int) stack.getAmount());
+                String name = ITEM_NAME_CACHE.computeIfAbsent(is.getItem(), itm -> is.getHoverName().getString());
+                CoreCatalogParts.Category category = CoreCatalogParts.Structures.classifyPart(itemId);
+                CoreMods.accumulateStructureSlots(itemId, category, amount, slotCounts);
+                if (!itemId.equals(controller.id)) parts.add(new CoreCatalogParts.StructurePart(itemId, name, amount, category));
+                break;
+            }
+        }
+        parts.add(0, new CoreCatalogParts.StructurePart(controller.id, hasName ? controller.name : controller.id.getPath(), 1, CoreCatalogParts.Category.CONTROLLER));
 
         Set<ResourceLocation> candidateBlocks = new HashSet<>();
-        boolean isSteam = isSteamController(controllerInfo.id);
-
+        boolean isSteam = CoreCatalogMultiblocks.isSteamMultiblock(controller.id) || controller.id.getPath().startsWith("steam_");
         for (CoreCatalogParts.StructurePart p : parts) {
             if (p == null || p.itemId() == null) continue;
             candidateBlocks.add(p.itemId());
-            if (isSteamStructurePart(p.itemId())) {
+            String path = p.itemId().getPath().toLowerCase(Locale.ROOT);
+            if (path.startsWith("steam_import_") || path.startsWith("steam_export_") || path.startsWith("steam_input_")
+                    || path.startsWith("steam_output_") || path.equals("steam_bus") || path.equals("steam_hatch")) {
                 isSteam = true;
             }
         }
 
-        boolean isCoilCapable = com.gtceu.calcboard.CoreCatalogMultiblocks.isCoilMultiblock(controllerInfo.id);
+        // Coils only count on machines that take coils; elsewhere they are plain casings.
+        boolean isCoilCapable = CoreCatalogMultiblocks.isCoilMultiblock(controller.id);
         if (!isCoilCapable) {
             slotCounts.coilSlots = 0;
+            parts.replaceAll(p -> p != null && p.category() == CoreCatalogParts.Category.COIL
+                    ? new CoreCatalogParts.StructurePart(p.itemId(), p.displayName(), p.amount(), CoreCatalogParts.Category.CASING) : p);
         }
 
-        List<CoreCatalogParts.StructurePart> resolvedParts = sanitizeEmiParts(parts, isCoilCapable);
-        Set<String> allowedAbilities = determineAllowedAbilities(slotCounts, isSteam, isCoilCapable);
-
-        String name = (controllerInfo.name != null && !controllerInfo.name.isBlank())
-                ? controllerInfo.name
-                : CoreUtil.RecipeConversion.formatName(controllerInfo.id.getPath());
+        Set<String> abilities = new HashSet<>();
+        if (slotCounts.inputBusSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_IMPORT_ITEMS" : "IMPORT_ITEMS");
+        if (slotCounts.outputBusSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_EXPORT_ITEMS" : "EXPORT_ITEMS");
+        if (slotCounts.inputHatchSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_IMPORT_FLUIDS" : "IMPORT_FLUIDS");
+        if (slotCounts.outputHatchSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_EXPORT_FLUIDS" : "EXPORT_FLUIDS");
+        if (!isSteam) {
+            abilities.add("INPUT_ENERGY");
+            abilities.add("MAINTENANCE");
+        }
+        if (slotCounts.coilSlots > 0 && isCoilCapable) abilities.add("HEATING_COILS");
 
         return new CoreCatalogParts.StructureDef(
-                controllerInfo.id,
-                name,
-                resolvedParts,
+                controller.id,
+                hasName ? controller.name : CoreUtil.RecipeConversion.formatName(controller.id.getPath()),
+                parts,
                 slotCounts.coilSlots,
                 slotCounts.energyHatchSlots,
                 slotCounts.inputBusSlots,
@@ -129,321 +157,129 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 slotCounts.inputHatchSlots,
                 slotCounts.outputHatchSlots,
                 slotCounts.maintenanceSlots,
-                java.util.Collections.unmodifiableSet(allowedAbilities),
-                java.util.Collections.unmodifiableSet(candidateBlocks)
-        );
+                Collections.unmodifiableSet(abilities),
+                Collections.unmodifiableSet(candidateBlocks));
     }
 
-    private static boolean isSteamController(ResourceLocation controllerId) {
-        if (controllerId == null) return false;
-        return com.gtceu.calcboard.CoreCatalogMultiblocks.isSteamMultiblock(controllerId)
-                || controllerId.getPath().startsWith("steam_");
-    }
-
-    private static boolean isSteamStructurePart(ResourceLocation itemId) {
-        if (itemId == null) return false;
-        String path = itemId.getPath().toLowerCase(Locale.ROOT);
-        return path.startsWith("steam_import_")
-                || path.startsWith("steam_export_")
-                || path.startsWith("steam_input_")
-                || path.startsWith("steam_output_")
-                || path.equals("steam_bus")
-                || path.equals("steam_hatch");
-    }
-
-    private static List<CoreCatalogParts.StructurePart> sanitizeEmiParts(List<CoreCatalogParts.StructurePart> parts, boolean isCoilCapable) {
-        if (isCoilCapable || parts == null) return parts;
-        List<CoreCatalogParts.StructurePart> sanitized = new ArrayList<>(parts.size());
-        for (CoreCatalogParts.StructurePart part : parts) {
-            if (part != null && part.category() == CoreCatalogParts.Category.COIL) {
-                sanitized.add(new CoreCatalogParts.StructurePart(part.itemId(), part.displayName(), part.amount(), CoreCatalogParts.Category.CASING));
+    /** The controller is the recipe's output item, else the last part of the recipe ID ("gtceu:multiblock/ebf" gives "gtceu:ebf"). */
+    private ControllerInfo resolveController(EmiRecipe recipe) {
+        ResourceLocation id = null;
+        String name = "";
+        if (!recipe.getOutputs().isEmpty()) {
+            EmiStack out = recipe.getOutputs().get(0);
+            ItemStack stack = out != null ? out.getItemStack() : null;
+            if (stack != null && !stack.isEmpty()) {
+                id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+                name = ITEM_NAME_CACHE.computeIfAbsent(stack.getItem(), itm -> itm.getDescription().getString());
+            }
+        }
+        if (id == null && recipe.getId() != null) {
+            String rPath = recipe.getId().getPath();
+            if (rPath.contains("/")) {
+                String machineName = rPath.substring(rPath.lastIndexOf('/') + 1);
+                ResourceLocation strippedId = ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + machineName);
+                if (strippedId != null) {
+                    id = strippedId;
+                    name = CoreUtil.RecipeConversion.formatName(machineName);
+                }
             } else {
-                sanitized.add(part);
+                id = recipe.getId();
+                name = CoreUtil.RecipeConversion.formatName(rPath);
             }
         }
-        return sanitized;
-    }
-
-    private static Set<String> determineAllowedAbilities(CoreCatalogParts.Structures.StructureSlotCounts slots, boolean isSteam, boolean isCoilCapable) {
-        Set<String> abilities = new HashSet<>();
-        if (slots.inputBusSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_IMPORT_ITEMS" : "IMPORT_ITEMS");
-        if (slots.outputBusSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_EXPORT_ITEMS" : "EXPORT_ITEMS");
-        if (slots.inputHatchSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_IMPORT_FLUIDS" : "IMPORT_FLUIDS");
-        if (slots.outputHatchSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_EXPORT_FLUIDS" : "EXPORT_FLUIDS");
-        if (!isSteam) {
-            abilities.add("INPUT_ENERGY");
-            abilities.add("MAINTENANCE");
-        }
-        if (slots.coilSlots > 0 && isCoilCapable) abilities.add("HEATING_COILS");
-        return abilities;
-    }
-
-    private record ControllerInfo(ResourceLocation id, String name) {}
-
-    private ControllerInfo resolveControllerInfo(EmiRecipe recipe, Set<ResourceLocation> aliasIds) {
-        ResourceLocation controllerId = extractControllerFromOutput(recipe, aliasIds);
-        String controllerName = extractControllerNameFromOutput(recipe);
-
-        if (recipe.getId() == null) {
-            return controllerId != null ? new ControllerInfo(controllerId, controllerName) : null;
-        }
-
-        aliasIds.add(recipe.getId());
-        String rPath = recipe.getId().getPath();
-        if (rPath.contains("/")) {
-            String machineName = rPath.substring(rPath.lastIndexOf('/') + 1);
-            ResourceLocation strippedId = ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + machineName);
-            if (strippedId != null) {
-                aliasIds.add(strippedId);
-            }
-            if (controllerId == null && strippedId != null) {
-                controllerId = strippedId;
-                controllerName = CoreUtil.RecipeConversion.formatName(machineName);
-            }
-        } else if (controllerId == null) {
-            controllerId = recipe.getId();
-            controllerName = CoreUtil.RecipeConversion.formatName(rPath);
-        }
-
-        if (controllerId == null) return null;
-        return new ControllerInfo(controllerId, controllerName);
-    }
-
-    private ResourceLocation extractControllerFromOutput(EmiRecipe recipe, Set<ResourceLocation> aliasIds) {
-        if (recipe.getOutputs().isEmpty()) return null;
-        EmiStack out = recipe.getOutputs().get(0);
-        if (out == null || out.getItemStack() == null) return null;
-        ItemStack stack = out.getItemStack();
-        if (stack.isEmpty()) return null;
-        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (id != null) aliasIds.add(id);
-        return id;
-    }
-
-    private String extractControllerNameFromOutput(EmiRecipe recipe) {
-        if (recipe.getOutputs().isEmpty()) return "";
-        EmiStack out = recipe.getOutputs().get(0);
-        if (out == null || out.getItemStack() == null) return "";
-        ItemStack stack = out.getItemStack();
-        if (stack.isEmpty()) return "";
-        return ITEM_NAME_CACHE.computeIfAbsent(stack.getItem(), itm -> itm.getDescription().getString());
-    }
-
-    private List<CoreCatalogParts.StructurePart> extractStructureParts(
-            EmiRecipe recipe,
-            ControllerInfo controllerInfo,
-            CoreCatalogParts.Structures.StructureSlotCounts slotCounts
-    ) {
-        List<CoreCatalogParts.StructurePart> parts = new ArrayList<>();
-        for (EmiIngredient ing : recipe.getInputs()) {
-            if (ing == null || ing.getEmiStacks().isEmpty()) continue;
-            processEmiIngredientPart(ing, controllerInfo.id, slotCounts, parts);
-        }
-        String ctrlDisplayName = (controllerInfo.name != null && !controllerInfo.name.isBlank())
-                ? controllerInfo.name
-                : controllerInfo.id.getPath();
-        parts.add(0, new CoreCatalogParts.StructurePart(controllerInfo.id, ctrlDisplayName, 1, CoreCatalogParts.Category.CONTROLLER));
-        return parts;
-    }
-
-    private void processEmiIngredientPart(
-            EmiIngredient ing,
-            ResourceLocation controllerId,
-            CoreCatalogParts.Structures.StructureSlotCounts slotCounts,
-            List<CoreCatalogParts.StructurePart> parts
-    ) {
-        for (EmiStack stack : ing.getEmiStacks()) {
-            if (stack == null || stack.getItemStack() == null) continue;
-            ItemStack is = stack.getItemStack();
-            if (is.isEmpty()) continue;
-            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(is.getItem());
-            if (itemId == null) continue;
-
-            int amount = Math.max(1, (int) stack.getAmount());
-            String name = ITEM_NAME_CACHE.computeIfAbsent(is.getItem(), itm -> is.getHoverName().getString());
-            CoreCatalogParts.Category category = CoreCatalogParts.Structures.classifyPart(itemId);
-            CoreMods.accumulateStructureSlots(itemId, category, amount, slotCounts);
-
-            if (!itemId.equals(controllerId)) {
-                parts.add(new CoreCatalogParts.StructurePart(itemId, name, amount, category));
-            }
-            break;
-        }
+        return id != null ? new ControllerInfo(id, name) : null;
     }
 
     @Override
     public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
-        if (!isAvailable() || !isRecipeBakingComplete() || workstationConsumer == null) return;
+        if (!ready()) return;
         try {
-            EmiRecipeManager recipeManager = EmiApi.getRecipeManager();
-            if (recipeManager == null || recipeManager.getCategories() == null) return;
-
-            for (EmiRecipeCategory category : recipeManager.getCategories()) {
-                scanCategoryWorkstations(category, recipeManager, workstationConsumer);
+            EmiRecipeManager rm = EmiApi.getRecipeManager();
+            if (rm == null || rm.getCategories() == null) return;
+            for (EmiRecipeCategory category : rm.getCategories()) {
+                if (category == null || category.getId() == null) continue;
+                List<EmiIngredient> workstations = rm.getWorkstations(category);
+                if (workstations == null) continue;
+                for (EmiIngredient ingredient : workstations) {
+                    if (ingredient == null || ingredient.getEmiStacks() == null) continue;
+                    for (EmiStack stack : ingredient.getEmiStacks()) {
+                        if (stack != null && !stack.isEmpty() && stack.getId() != null) workstationConsumer.accept(category.getId(), stack.getId());
+                    }
+                }
             }
         } catch (Throwable ignored) {}
-    }
-
-    private void scanCategoryWorkstations(EmiRecipeCategory category, EmiRecipeManager recipeManager, BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
-        if (category == null || category.getId() == null) return;
-        List<EmiIngredient> workstations = recipeManager.getWorkstations(category);
-        if (workstations == null || workstations.isEmpty()) return;
-
-        for (EmiIngredient ingredient : workstations) {
-            collectIngredientWorkstations(category.getId(), ingredient, workstationConsumer);
-        }
-    }
-
-    private void collectIngredientWorkstations(ResourceLocation categoryId, EmiIngredient ingredient, BiConsumer<ResourceLocation, ResourceLocation> consumer) {
-        if (ingredient == null || ingredient.getEmiStacks() == null) return;
-        for (EmiStack stack : ingredient.getEmiStacks()) {
-            if (stack != null && !stack.isEmpty() && stack.getId() != null) {
-                consumer.accept(categoryId, stack.getId());
-            }
-        }
     }
 
     @Override
     public void discoverRecipeOutputs(Consumer<ItemStack> outputConsumer) {
-        if (!isAvailable() || !isRecipeBakingComplete() || outputConsumer == null) return;
+        if (!ready()) return;
         try {
-            EmiRecipeManager recipeManager = EmiApi.getRecipeManager();
-            if (recipeManager == null || recipeManager.getRecipes() == null) return;
-
-            for (EmiRecipe emiRecipe : recipeManager.getRecipes()) {
-                scanEmiRecipeOutputs(emiRecipe, outputConsumer);
+            EmiRecipeManager rm = EmiApi.getRecipeManager();
+            if (rm == null || rm.getRecipes() == null) return;
+            for (EmiRecipe recipe : rm.getRecipes()) {
+                if (recipe != null) addOutputs(recipe.getOutputs(), outputConsumer);
             }
         } catch (Throwable ignored) {}
-    }
-
-    private void scanEmiRecipeOutputs(EmiRecipe emiRecipe, Consumer<ItemStack> outputConsumer) {
-        if (emiRecipe == null || emiRecipe.getOutputs() == null) return;
-        for (EmiStack es : emiRecipe.getOutputs()) {
-            ItemStack is = toItemStackWithNbt(es);
-            if (is != null) {
-                outputConsumer.accept(is);
-            }
-        }
-    }
-
-    private ItemStack toItemStackWithNbt(EmiStack es) {
-        if (es == null || es.isEmpty()) return null;
-        ItemStack is = es.getItemStack();
-        if (is == null || is.isEmpty()) return null;
-        if (!is.hasTag() && es.getNbt() != null) {
-            is = is.copy();
-            is.setTag(es.getNbt().copy());
-        }
-        return is;
     }
 
     @Override
     public boolean extractRecipeOutputs(Object recipe, List<ItemStack> outputs) {
         if (recipe instanceof EmiRecipe emiRecipe) {
-            if (emiRecipe.getOutputs() == null) return true;
-            for (EmiStack es : emiRecipe.getOutputs()) {
-                ItemStack is = toItemStackWithNbt(es);
-                if (is != null) outputs.add(is);
-            }
+            addOutputs(emiRecipe.getOutputs(), outputs::add);
             return true;
         }
         if (recipe instanceof EmiStack emiStack) {
-            ItemStack is = toItemStackWithNbt(emiStack);
-            if (is != null) outputs.add(is);
+            addOutputs(List.of(emiStack), outputs::add);
             return true;
         }
         return false;
     }
 
-    @Override
-    public void discoverMultiblockRecipes(BiConsumer<ResourceLocation, Object> multiblockRecipeConsumer) {
-        if (!isAvailable() || !isRecipeBakingComplete() || multiblockRecipeConsumer == null) return;
-        try {
-            EmiRecipeManager emiManager = EmiApi.getRecipeManager();
-            if (emiManager == null || emiManager.getCategories() == null) return;
-
-            for (EmiRecipeCategory cat : emiManager.getCategories()) {
-                scanCategoryMultiblockRecipes(cat, emiManager, multiblockRecipeConsumer);
+    /** Item outputs as ItemStacks, carrying the EMI stack's NBT when the ItemStack has none. */
+    private static void addOutputs(List<EmiStack> stacks, Consumer<ItemStack> consumer) {
+        if (stacks == null) return;
+        for (EmiStack es : stacks) {
+            if (es == null || es.isEmpty()) continue;
+            ItemStack is = es.getItemStack();
+            if (is == null || is.isEmpty()) continue;
+            if (!is.hasTag() && es.getNbt() != null) {
+                is = is.copy();
+                is.setTag(es.getNbt().copy());
             }
-        } catch (Throwable ignored) {}
-    }
-
-    private void scanCategoryMultiblockRecipes(EmiRecipeCategory cat, EmiRecipeManager emiManager, BiConsumer<ResourceLocation, Object> consumer) {
-        if (cat == null || cat.getId() == null) return;
-        String path = cat.getId().getPath().toLowerCase(Locale.ROOT);
-        if (!path.contains("multiblock_info") && !path.contains("multiblock")) return;
-
-        List<EmiRecipe> mbRecipes = emiManager.getRecipes(cat);
-        if (mbRecipes == null) return;
-        for (EmiRecipe r : mbRecipes) {
-            if (r != null) consumer.accept(cat.getId(), r);
+            consumer.accept(is);
         }
     }
 
     @Override
     public void discoverMultiblockControllers(Consumer<ResourceLocation> controllerConsumer) {
-        if (!isAvailable() || !isRecipeBakingComplete() || controllerConsumer == null) return;
-        try {
-            EmiRecipeManager emiManager = EmiApi.getRecipeManager();
-            if (emiManager == null || emiManager.getCategories() == null) return;
-
-            for (EmiRecipeCategory cat : emiManager.getCategories()) {
-                scanCategoryMultiblockControllers(cat, emiManager, controllerConsumer);
+        if (!ready()) return;
+        forEachMultiblockRecipe((catId, recipe) -> {
+            ResourceLocation controllerId = null;
+            if (recipe.getId() != null) {
+                String rPath = recipe.getId().getPath();
+                controllerId = rPath.contains("/")
+                        ? ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + rPath.substring(rPath.lastIndexOf('/') + 1))
+                        : recipe.getId();
             }
-        } catch (Throwable ignored) {}
-    }
-
-    private void scanCategoryMultiblockControllers(EmiRecipeCategory cat, EmiRecipeManager emiManager, Consumer<ResourceLocation> consumer) {
-        if (cat == null || cat.getId() == null) return;
-        String path = cat.getId().getPath().toLowerCase(Locale.ROOT);
-        if (!path.contains("multiblock_info") && !path.contains("multiblock")) return;
-
-        List<EmiRecipe> mbRecipes = emiManager.getRecipes(cat);
-        if (mbRecipes == null) return;
-        for (EmiRecipe recipe : mbRecipes) {
-            ResourceLocation controllerId = extractControllerId(recipe);
-            if (controllerId != null) {
-                consumer.accept(controllerId);
-            }
-        }
-    }
-
-    private ResourceLocation extractControllerId(EmiRecipe recipe) {
-        if (recipe == null) return null;
-        ResourceLocation controllerId = null;
-        if (recipe.getId() != null) {
-            String rPath = recipe.getId().getPath();
-            if (rPath.contains("/")) {
-                String machineName = rPath.substring(rPath.lastIndexOf('/') + 1);
-                controllerId = ResourceLocation.tryParse(recipe.getId().getNamespace() + ":" + machineName);
-            } else {
-                controllerId = recipe.getId();
-            }
-        }
-        if (controllerId == null && recipe.getOutputs() != null) {
-            for (var es : recipe.getOutputs()) {
-                if (es != null && es.getId() != null) {
-                    controllerId = es.getId();
-                    break;
+            if (controllerId == null && recipe.getOutputs() != null) {
+                for (var es : recipe.getOutputs()) {
+                    if (es != null && es.getId() != null) {
+                        controllerId = es.getId();
+                        break;
+                    }
                 }
             }
-        }
-        return controllerId;
+            if (controllerId != null) controllerConsumer.accept(controllerId);
+        });
     }
 
     @Override
     public ResourceLocation findMachineIcon(Object recipe) {
-        if (recipe instanceof dev.emi.emi.api.recipe.EmiRecipe emi) {
-            return ViewerEmiConverter.findMachineIcon(emi);
-        }
-        return null;
+        return recipe instanceof EmiRecipe emi ? ViewerEmiConverter.findMachineIcon(emi) : null;
     }
 
     @Override
     public List<ResourceLocation> findAllWorkstations(Object recipe) {
-        if (recipe instanceof dev.emi.emi.api.recipe.EmiRecipe emi) {
-            return ViewerEmiConverter.findAllWorkstations(emi);
-        }
-        return List.of();
+        return recipe instanceof EmiRecipe emi ? ViewerEmiConverter.findAllWorkstations(emi) : List.of();
     }
 }

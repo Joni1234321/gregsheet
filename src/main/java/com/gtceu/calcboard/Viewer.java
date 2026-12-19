@@ -2,139 +2,149 @@ package com.gtceu.calcboard;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.ObjIntConsumer;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 
 /**
- * Registry for managing and selecting the active Adapter based on priority and mod availability.
- * Adapters for optional mods (EMI, JEI) are lazily loaded via reflection to prevent NoClassDefFoundError.
+ * Picks the recipe viewer adapter: EMI, then JEI, then the vanilla fallback.
+ * The EMI and JEI adapters are loaded by name so their classes are never touched when the mod is missing.
  */
 public final class Viewer {
 
-    private static final List<Adapter> ADAPTERS = new ArrayList<>();
     private static final Adapter FALLBACK_ADAPTER = new Vanilla();
-    private static volatile boolean initialized = false;
+    private static volatile List<Adapter> adapters;
 
     private Viewer() {}
 
-    public static synchronized void init() {
-        if (initialized) return;
-        ADAPTERS.clear();
-
-        if (CoreUtil.ModCompat.isEmiLoaded()) {
-            try {
-                Class<?> emiAdapterClass = Class.forName("com.gtceu.calcboard.ViewerEmiAdapter");
-                Adapter emiAdapter = (Adapter) emiAdapterClass.getConstructor().newInstance();
-                register(emiAdapter);
-            } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to instantiate ViewerEmiAdapter: {}", t.getMessage());
+    private static List<Adapter> adapters() {
+        if (adapters == null) {
+            synchronized (Viewer.class) {
+                if (adapters == null) {
+                    List<Adapter> list = new ArrayList<>();
+                    if (CoreUtil.ModCompat.isEmiLoaded()) load(list, "com.gtceu.calcboard.ViewerEmiAdapter");
+                    if (CoreUtil.ModCompat.isJeiLoaded()) load(list, "com.gtceu.calcboard.ViewerJeiAdapter");
+                    list.add(FALLBACK_ADAPTER);
+                    adapters = List.copyOf(list);
+                }
             }
         }
+        return adapters;
+    }
 
-        if (CoreUtil.ModCompat.isJeiLoaded()) {
-            try {
-                Class<?> jeiAdapterClass = Class.forName("com.gtceu.calcboard.ViewerJeiAdapter");
-                Adapter jeiAdapter = (Adapter) jeiAdapterClass.getConstructor().newInstance();
-                register(jeiAdapter);
-            } catch (Throwable t) {
-                com.gtceu.calcboard.CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to instantiate ViewerJeiAdapter: {}", t.getMessage());
-            }
+    private static void load(List<Adapter> list, String className) {
+        try {
+            list.add((Adapter) Class.forName(className).getConstructor().newInstance());
+        } catch (Throwable t) {
+            CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to instantiate {}: {}", className, t.getMessage());
         }
-
-        register(FALLBACK_ADAPTER);
-        ADAPTERS.sort(Comparator.comparingInt(Adapter::getPriority).reversed());
-        initialized = true;
-    }
-
-    public static synchronized void register(Adapter adapter) {
-        if (adapter == null) return;
-        ADAPTERS.removeIf(a -> a.getViewerId().equals(adapter.getViewerId()));
-        ADAPTERS.add(adapter);
-        ADAPTERS.sort(Comparator.comparingInt(Adapter::getPriority).reversed());
-    }
-
-    public static synchronized void unregister(String viewerId) {
-        if (viewerId == null) return;
-        ADAPTERS.removeIf(a -> a.getViewerId().equals(viewerId));
-    }
-
-    public static synchronized void reset() {
-        initialized = false;
-        ADAPTERS.clear();
-        init();
     }
 
     public static Adapter getActiveAdapter() {
-        if (!initialized) {
-            init();
-        }
-        for (Adapter adapter : ADAPTERS) {
-            try {
-                if (adapter.isAvailable()) {
-                    return adapter;
-                }
-            } catch (Throwable ignored) {}
+        for (Adapter adapter : adapters()) {
+            if (adapter.isAvailable()) return adapter;
         }
         return FALLBACK_ADAPTER;
     }
 
     public static boolean isAnySearchFocused() {
-        if (!initialized) {
-            init();
-        }
-        for (Adapter adapter : ADAPTERS) {
+        return anyAdapter(Adapter::isSearchFieldFocused);
+    }
+
+    public static boolean tryAddHoveredRecipeToBoard(Screen screen, double mouseX, double mouseY) {
+        return anyAdapter(a -> a.tryAddHoveredRecipeToBoard(screen, mouseX, mouseY));
+    }
+
+    private static boolean anyAdapter(Predicate<Adapter> test) {
+        for (Adapter adapter : adapters()) {
             try {
-                if (adapter.isAvailable() && adapter.isSearchFieldFocused()) {
-                    return true;
-                }
+                if (adapter.isAvailable() && test.test(adapter)) return true;
             } catch (Throwable ignored) {}
         }
         return false;
     }
 
-    public static boolean tryAddHoveredRecipeToBoard(net.minecraft.client.gui.screens.Screen screen, double mouseX, double mouseY) {
-        if (!initialized) {
-            init();
-        }
-        for (Adapter adapter : ADAPTERS) {
-            try {
-                if (adapter.isAvailable() && adapter.tryAddHoveredRecipeToBoard(screen, mouseX, mouseY)) {
-                    return true;
-                }
-            } catch (Throwable ignored) {}
-        }
-        return false;
+    /** Adds a node from a recipe viewer to the active page at {@code pos}, set up like a node from search. */
+    static void addNodeToActivePage(CoreModelNode node, double[] pos) {
+        node.setPosX(pos[0]);
+        node.setPosY(pos[1]);
+        ClientGuiActions.Provisioning.provision(node, CoreStorage.getInstance().getActivePage());
+        CoreStorage.getInstance().getActiveGraph().addNode(node);
     }
 
-    public static boolean isAnyViewerScreen(net.minecraft.client.gui.screens.Screen screen) {
-        if (screen == null) return false;
-        if (!initialized) {
-            init();
+    /** "Recipe added" notice and sound; refreshes the board if it is open, else opens it when asked. */
+    static void announceRecipeAdded(String name, boolean openBoard) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.recipe_added", name)));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
+        if (mc.screen instanceof ClientGuiScreen boardScreen) {
+            boardScreen.rebuildWidgets();
+            boardScreen.markSummaryDirty();
+        } else if (openBoard) {
+            ClientGuiScreen.openScreen(mc.screen);
         }
-        for (Adapter adapter : ADAPTERS) {
-            try {
-                if (adapter.isAvailable() && adapter.isViewerScreen(screen)) {
-                    return true;
-                }
-            } catch (Throwable ignored) {}
-        }
-        return false;
+    }
+
+    /** Search row icon for a recipe already turned into a board node: first input, arrow, outputs. */
+    static int renderNodeRowIcon(GuiGraphics graphics, Font font, CoreModelNode rn, int listX, int rowY,
+                                 ResourceLocation matchedId, String matchedName) {
+        return renderRowIcon(graphics, font, listX, rowY, rn.getInputs().isEmpty() ? null : rn.getInputs().get(0),
+                rn.isGenerator(), rn.getOutputs(),
+                s -> (matchedId != null && matchedId.equals(s.getId())) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())),
+                (s, x) -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8));
     }
 
     /**
-     * Service Provider Interface for external recipe viewers (EMI, JEI, REI, and Vanilla Fallback).
+     * Draws a search row icon and returns its width. Up to three outputs are shown (two for generators,
+     * which get a ⚡), the matched one first, then a "+n" badge for the rest.
      */
+    static <T> int renderRowIcon(GuiGraphics graphics, Font font, int listX, int rowY, T firstInput, boolean generator,
+                                 List<T> outputs, Predicate<T> matched, ObjIntConsumer<T> draw) {
+        int x = listX + 6;
+        if (firstInput != null) draw.accept(firstInput, x);
+        x += 18;
+        graphics.drawString(font, "➔", x + 2, rowY + 12, 0xFF657595, false);
+        x += 14;
+        if (generator) {
+            graphics.drawString(font, "⚡", x + 2, rowY + 12, 0xFFFFD700, false);
+            x += 16;
+        }
+        if (outputs == null || outputs.isEmpty()) return x - listX;
+
+        List<T> sorted = new ArrayList<>(outputs);
+        for (int i = 0; i < sorted.size(); i++) {
+            if (sorted.get(i) != null && matched.test(sorted.get(i))) {
+                sorted.add(0, sorted.remove(i));
+                break;
+            }
+        }
+        int max = generator ? 2 : 3;
+        for (int i = 0; i < Math.min(sorted.size(), max); i++) {
+            if (sorted.get(i) != null) draw.accept(sorted.get(i), x);
+            x += 18;
+        }
+        if (sorted.size() > max) {
+            String badge = "+" + (sorted.size() - max);
+            graphics.drawString(font, badge, x, rowY + 12, 0xFF94A3B8, false);
+            x += font.width(badge) + 2;
+        }
+        return x - listX;
+    }
+
+    /** What the board needs from a recipe viewer (EMI, JEI, or the vanilla fallback). */
     public interface Adapter {
 
         String getViewerId();
-
-        int getPriority();
 
         boolean isAvailable();
 
@@ -146,57 +156,47 @@ public final class Viewer {
             return CoreModelRecipe.Fingerprint.EMPTY;
         }
 
-        // 1. Recipe Discovery & Indexing
         List<CoreModelRecipe.Searchable> collectSearchableRecipes();
 
-        // 2. Conversion
         CoreModelNode convertToNode(Object viewerRecipe);
 
-        // 3. Hotkey Lookup ([R] / [U])
         boolean displayRecipes(CoreModelRecipe.Stack ingredient);
 
         boolean displayUses(CoreModelRecipe.Stack ingredient);
 
-        // 4. Favorites & Bookmarks
         Set<ResourceLocation> getFavoriteRecipeIds();
 
         boolean isFavorite(Object viewerRecipe);
 
         void toggleFavorite(Object viewerRecipe);
 
-        // 5. Preview & UI Rendering
-        int[] calculatePreviewBounds(CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH, int hoveredRowY, int screenW, int screenH);
-
-        void renderPreviewCard(GuiGraphics graphics, Font font, CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH, int hoveredRowY, int mouseX, int mouseY, float partialTick, int screenW, int screenH);
-
-        Object getHoveredPreviewIngredient(CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH, int hoveredRowY, int mouseX, int mouseY, int screenW, int screenH);
-
-        boolean handleHoveredIngredientClick(Object hoveredIngredient, EditBox searchBox);
+        /** Clicking an ingredient in the search preview: put its name in the search box. */
+        default boolean handleHoveredIngredientClick(Object hoveredIngredient, EditBox searchBox) {
+            if (hoveredIngredient instanceof CoreModelRecipe.Stack is) {
+                String name = is.getDisplayName();
+                if (searchBox != null && name != null && !name.isEmpty()) {
+                    searchBox.setValue(ClientSearch.stripFormatting(name).trim());
+                    searchBox.setFocused(true);
+                    return true;
+                }
+            }
+            return false;
+        }
 
         boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes);
 
-        default int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY) {
-            return renderRowIcon(graphics, font, viewerRecipe, listX, rowY, null, null);
-        }
-
         int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName);
 
-        // 6. Multiblock BoM Integration
         boolean isBoMGoalRegistrationSupported();
 
         void registerBoMGoal(CoreCatalogParts.Summary summary);
 
-        // 7. Search Focus
         default boolean isSearchFieldFocused() {
             return false;
         }
 
-        // 8. Hotkey Node Addition (Shift + A)
-        default boolean tryAddHoveredRecipeToBoard(net.minecraft.client.gui.screens.Screen screen, double mouseX, double mouseY) {
-            return false;
-        }
-
-        default boolean isViewerScreen(net.minecraft.client.gui.screens.Screen screen) {
+        /** Shift+A over a recipe in the viewer. */
+        default boolean tryAddHoveredRecipeToBoard(Screen screen, double mouseX, double mouseY) {
             return false;
         }
     }
@@ -206,11 +206,6 @@ public final class Viewer {
         @Override
         public String getViewerId() {
             return "vanilla";
-        }
-
-        @Override
-        public int getPriority() {
-            return 0;
         }
 
         @Override
@@ -226,9 +221,7 @@ public final class Viewer {
 
         @Override
         public void runWhenReady(Runnable callback) {
-            if (callback != null) {
-                callback.run();
-            }
+            if (callback != null) callback.run();
         }
 
         @Override
@@ -237,14 +230,11 @@ public final class Viewer {
             if (mc == null || mc.level == null) return CoreModelRecipe.Fingerprint.EMPTY;
             try {
                 var recipes = mc.level.getRecipeManager().getRecipes();
-                int size = recipes.size();
                 long hash = 1125899906842597L;
                 for (var r : recipes) {
-                    if (r != null && r.getId() != null) {
-                        hash = hash * 31L + r.getId().hashCode();
-                    }
+                    if (r != null && r.getId() != null) hash = hash * 31L + r.getId().hashCode();
                 }
-                return new CoreModelRecipe.Fingerprint(getViewerId(), size, hash);
+                return new CoreModelRecipe.Fingerprint(getViewerId(), recipes.size(), hash);
             } catch (Throwable t) {
                 return CoreModelRecipe.Fingerprint.EMPTY;
             }
@@ -257,12 +247,10 @@ public final class Viewer {
 
         @Override
         public CoreModelNode convertToNode(Object viewerRecipe) {
-            if (viewerRecipe instanceof CoreModelNode rn) {
-                CoreModelNode copy = rn.copy();
-                com.gtceu.calcboard.CoreModelPresets.getInstance().applyPresetIfPresent(copy);
-                return copy;
-            }
-            return null;
+            if (!(viewerRecipe instanceof CoreModelNode rn)) return null;
+            CoreModelNode copy = rn.copy();
+            CoreModelPresets.getInstance().applyPresetIfPresent(copy);
+            return copy;
         }
 
         @Override
@@ -289,62 +277,15 @@ public final class Viewer {
         public void toggleFavorite(Object viewerRecipe) {}
 
         @Override
-        public int[] calculatePreviewBounds(CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH, int hoveredRowY, int screenW, int screenH) {
-            return ClientSearchPreview.calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
-        }
-
-        @Override
-        public void renderPreviewCard(GuiGraphics graphics, Font font, CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH, int hoveredRowY, int mouseX, int mouseY, float partialTick, int screenW, int screenH) {
-            ClientSearchPreview.renderPreview(graphics, sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, mouseX, mouseY, partialTick, screenW, screenH);
-        }
-
-        @Override
-        public Object getHoveredPreviewIngredient(CoreModelRecipe.Searchable sr, int dialogX, int dialogY, int dialogW, int dialogH, int hoveredRowY, int mouseX, int mouseY, int screenW, int screenH) {
-            return ClientSearchPreview.getHoveredIngredient(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, mouseX, mouseY, screenW, screenH);
-        }
-
-        @Override
-        public boolean handleHoveredIngredientClick(Object hoveredIngredient, EditBox searchBox) {
-            if (hoveredIngredient instanceof CoreModelRecipe.Stack is) {
-                String name = is.getDisplayName();
-                if (searchBox != null && name != null && !name.isEmpty()) {
-                    searchBox.setValue(com.gtceu.calcboard.ClientSearch.stripFormatting(name).trim());
-                    searchBox.setFocused(true);
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        @Override
         public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
             return false;
         }
 
         @Override
         public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
-            if (viewerRecipe instanceof CoreModelNode rn) {
-                int currentX = listX + 6;
-                if (!rn.getInputs().isEmpty()) {
-                    com.gtceu.calcboard.ClientRender.Ingredients.render(graphics, rn.getInputs().get(0), currentX, rowY + 8);
-                }
-                currentX += 18;
-
-                graphics.drawString(font, "➔", currentX + 2, rowY + 12, 0xFF657595, false);
-                currentX += 14;
-
-                if (rn.isGenerator()) {
-                    graphics.drawString(font, "⚡", currentX + 2, rowY + 12, 0xFFFFD700, false);
-                    currentX += 16;
-                }
-
-                var outputs = rn.getOutputs();
-                if (outputs != null && !outputs.isEmpty()) {
-                    currentX = renderOutputIngredients(graphics, font, rn, outputs, matchedOutputId, matchedOutputName, currentX, rowY);
-                }
-                return currentX - listX;
-            }
-            return 58;
+            return viewerRecipe instanceof CoreModelNode rn
+                    ? renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName)
+                    : 58;
         }
 
         @Override
@@ -354,69 +295,5 @@ public final class Viewer {
 
         @Override
         public void registerBoMGoal(CoreCatalogParts.Summary summary) {}
-
-        private int renderOutputIngredients(
-                GuiGraphics graphics,
-                Font font,
-                CoreModelNode rn,
-                List<CoreModelRecipe.Stack> outputs,
-                ResourceLocation matchedOutputId,
-                String matchedOutputName,
-                int currentX,
-                int rowY
-        ) {
-            List<CoreModelRecipe.Stack> sortedOutputs = prioritizeMatchedOutput(outputs, matchedOutputId, matchedOutputName);
-            int maxDisplay = rn.isGenerator() ? 2 : 3;
-            int count = Math.min(sortedOutputs.size(), maxDisplay);
-
-            for (int i = 0; i < count; i++) {
-                CoreModelRecipe.Stack out = sortedOutputs.get(i);
-                if (out != null) {
-                    com.gtceu.calcboard.ClientRender.Ingredients.render(graphics, out, currentX, rowY + 8);
-                }
-                currentX += 18;
-            }
-
-            if (sortedOutputs.size() > maxDisplay) {
-                int remaining = sortedOutputs.size() - maxDisplay;
-                String badge = "+" + remaining;
-                graphics.drawString(font, badge, currentX, rowY + 12, 0xFF94A3B8, false);
-                currentX += font.width(badge) + 2;
-            }
-            return currentX;
-        }
-
-        private List<CoreModelRecipe.Stack> prioritizeMatchedOutput(
-                List<CoreModelRecipe.Stack> outputs,
-                ResourceLocation matchedOutputId,
-                String matchedOutputName
-        ) {
-            var sorted = new java.util.ArrayList<>(outputs);
-            if (matchedOutputId == null && matchedOutputName == null) return sorted;
-            int matchIdx = findMatchedOutputIndex(sorted, matchedOutputId, matchedOutputName);
-            if (matchIdx > 0) {
-                var matched = sorted.remove(matchIdx);
-                sorted.add(0, matched);
-            }
-            return sorted;
-        }
-
-        private int findMatchedOutputIndex(
-                List<CoreModelRecipe.Stack> outputs,
-                ResourceLocation matchedOutputId,
-                String matchedOutputName
-        ) {
-            for (int i = 0; i < outputs.size(); i++) {
-                var stack = outputs.get(i);
-                if (stack == null) continue;
-                if (matchedOutputId != null && matchedOutputId.equals(stack.getId())) {
-                    return i;
-                }
-                if (matchedOutputName != null && matchedOutputName.equalsIgnoreCase(stack.getDisplayName())) {
-                    return i;
-                }
-            }
-            return -1;
-        }
     }
 }

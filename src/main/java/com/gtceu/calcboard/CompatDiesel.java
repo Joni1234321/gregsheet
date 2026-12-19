@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -9,27 +10,13 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.loading.FMLLoader;
-import net.minecraftforge.registries.ForgeRegistries;
 
-/**
- * Mod Adapter for Create: Diesel Generators (createdieselgenerators).
- * Encapsulates diesel combustion kinetic generation, distillation towers, and basin fermenting.
- */
+/** Create: Diesel Generators: diesel engines, distillation and basin fermenting. */
 public class CompatDiesel extends CompatKinetic {
 
-    private static final Set<Class<? extends CoreMods.Extension>> SUPPORTED_EXTENSIONS = Set.of(
-            CoreMods.EnergySimulation.class
-    );
-
-    @Override
-    public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
-        return SUPPORTED_EXTENSIONS;
-    }
-
     public static final String MOD_ID = "createdieselgenerators";
+
+    private static final Set<String> PASSIVE_PATHS = Set.of("basin_fermenting", "bulk_fermenting", "casting", "distillation", "hammering", "wire_cutting");
 
     @Override
     public String getModId() {
@@ -43,29 +30,19 @@ public class CompatDiesel extends CompatKinetic {
 
     @Override
     public boolean isLoaded() {
-        try {
-            if (ModList.get() != null) {
-                return ModList.get().isLoaded(MOD_ID) || !FMLLoader.isProduction();
-            }
-        } catch (Throwable t) {
-            return true;
-        }
-        return true;
+        return Compat.anyModLoaded(true, MOD_ID);
     }
 
     @Override
     public boolean handlesCategory(ResourceLocation categoryId) {
-        if (categoryId == null) return false;
-        return MOD_ID.equals(categoryId.getNamespace());
+        return categoryId != null && MOD_ID.equals(categoryId.getNamespace());
     }
 
     @Override
     public boolean handlesNode(CoreModelNode node) {
         if (node == null) return false;
-        if (node.getMachineIcon() != null && MOD_ID.equals(node.getMachineIcon().getNamespace())) {
-            return true;
-        }
-        return node.getRecipeCategoryId() != null && MOD_ID.equals(node.getRecipeCategoryId().getNamespace());
+        return (node.getMachineIcon() != null && MOD_ID.equals(node.getMachineIcon().getNamespace()))
+                || handlesCategory(node.getRecipeCategoryId());
     }
 
     @Override
@@ -75,30 +52,26 @@ public class CompatDiesel extends CompatKinetic {
 
     @Override
     public CoreModelTypes.Energy getEnergyType(CoreModelNode node) {
-        if (node != null && node.getRecipeCategoryId() != null) {
-            String path = node.getRecipeCategoryId().getPath();
-            if (path.equals("basin_fermenting") || path.equals("bulk_fermenting") || path.equals("casting") || path.equals("distillation") || path.equals("hammering") || path.equals("wire_cutting")) {
-                return CoreModelTypes.Energy.NONE;
-            }
+        if (node != null && node.getRecipeCategoryId() != null && PASSIVE_PATHS.contains(node.getRecipeCategoryId().getPath())) {
+            return CoreModelTypes.Energy.NONE;
         }
         return CoreModelTypes.Energy.KINETIC_SU;
     }
 
     @Override
-    public String formatEnergyStats(CoreModelNode node, com.gtceu.calcboard.CoreModelTypes.PowerDisplay displayMode) {
+    public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) {
-            return net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
+            return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
         }
         return super.formatEnergyStats(node, displayMode);
     }
 
     @Override
-    public List<net.minecraft.network.chat.Component> buildEnergyTooltip(CoreModelNode node) {
+    public List<Component> buildEnergyTooltip(CoreModelNode node) {
         if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) {
-            List<net.minecraft.network.chat.Component> tooltip = new java.util.ArrayList<>();
-            tooltip.add(net.minecraft.network.chat.Component.literal("§a~ " + net.minecraft.network.chat.Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()));
-            tooltip.add(net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
-            return tooltip;
+            return new ArrayList<>(List.of(
+                    Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()),
+                    Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))));
         }
         return super.buildEnergyTooltip(node);
     }
@@ -108,369 +81,147 @@ public class CompatDiesel extends CompatKinetic {
         Recipes.collectNativeCatalogRecipes(collector);
     }
 
-    /**
-     * Recipe and specification deduction handler for Create: Diesel Generators.
-     * Provides deterministic engine metrics extraction via dynamic registries and reflection caching.
-     */
+    /** Recipe details and engine stats, read from the mod's fuel registry by reflection. */
     public static class Recipes {
 
-        public static final String MOD_ID = "createdieselgenerators";
+        private static final ResourceLocation CAT_DIESEL_COMBUSTION = ResourceLocation.tryParse("createdieselgenerators:diesel_combustion");
+        private static final ResourceLocation ITEM_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:diesel_engine");
+        private static final ResourceLocation ITEM_MODULAR_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:large_diesel_engine");
+        private static final ResourceLocation ITEM_HUGE_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:huge_diesel_engine");
+        private static final ResourceLocation FLUID_DIESEL = ResourceLocation.tryParse("createdieselgenerators:diesel");
 
-        public static final ResourceLocation CAT_BASIN_FERMENTING = ResourceLocation.tryParse("createdieselgenerators:basin_fermenting");
-        public static final ResourceLocation CAT_BULK_FERMENTING = ResourceLocation.tryParse("createdieselgenerators:bulk_fermenting");
-        public static final ResourceLocation CAT_COMPRESSION_MOLDING = ResourceLocation.tryParse("createdieselgenerators:compression_molding");
-        public static final ResourceLocation CAT_CASTING = ResourceLocation.tryParse("createdieselgenerators:casting");
-        public static final ResourceLocation CAT_DISTILLATION = ResourceLocation.tryParse("createdieselgenerators:distillation");
-        public static final ResourceLocation CAT_DIESEL_COMBUSTION = ResourceLocation.tryParse("createdieselgenerators:diesel_combustion");
-        public static final ResourceLocation CAT_HAMMERING = ResourceLocation.tryParse("createdieselgenerators:hammering");
-        public static final ResourceLocation CAT_WIRE_CUTTING = ResourceLocation.tryParse("createdieselgenerators:wire_cutting");
+        private static final String FUEL_TYPE = "com.jesz.createdieselgenerators.fuel_type.FuelType";
+        private static final String ENGINE_PROPS = FUEL_TYPE + "$PerEngineProperties";
+        private static final Method GET_PROCESSING_DURATION_METHOD = method("com.simibubi.create.content.processing.recipe.ProcessingRecipe", "getProcessingDuration");
+        private static final Method GET_PROCESSING_TIME_METHOD = method("net.minecraft.world.item.crafting.Recipe", "getProcessingTime");
+        private static final Method FUEL_NORMAL_METHOD = method(FUEL_TYPE, "normal");
+        private static final Method FUEL_MODULAR_METHOD = method(FUEL_TYPE, "modular");
+        private static final Method FUEL_HUGE_METHOD = method(FUEL_TYPE, "huge");
+        private static final Method PROP_SPEED_METHOD = method(ENGINE_PROPS, "speed");
+        private static final Method PROP_STRENGTH_METHOD = method(ENGINE_PROPS, "strength");
+        private static final Method PROP_BURN_METHOD = method(ENGINE_PROPS, "burn");
+        private static final ResourceKey<? extends Registry<?>> FUEL_TYPE_REGISTRY_KEY =
+                ResourceKey.createRegistryKey(ResourceLocation.tryParse("createdieselgenerators:fuel_type"));
 
-        public static final ResourceLocation ITEM_BASIN_LID = ResourceLocation.tryParse("createdieselgenerators:basin_lid");
-        public static final ResourceLocation ITEM_BULK_FERMENTER = ResourceLocation.tryParse("createdieselgenerators:bulk_fermenter");
-        public static final ResourceLocation ITEM_DISTILLATION_CONTROLLER = ResourceLocation.tryParse("createdieselgenerators:distillation_controller");
-        public static final ResourceLocation ITEM_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:diesel_engine");
-        public static final ResourceLocation ITEM_MODULAR_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:large_diesel_engine");
-        public static final ResourceLocation ITEM_HUGE_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:huge_diesel_engine");
-
-        public static final ResourceLocation FLUID_DIESEL = ResourceLocation.tryParse("createdieselgenerators:diesel");
-
-        private static final Method GET_PROCESSING_DURATION_METHOD;
-        private static final Method GET_PROCESSING_TIME_METHOD;
-
-        private static final Method FUEL_NORMAL_METHOD;
-        private static final Method FUEL_MODULAR_METHOD;
-        private static final Method FUEL_HUGE_METHOD;
-        private static final Method PROP_SPEED_METHOD;
-        private static final Method PROP_STRENGTH_METHOD;
-        private static final Method PROP_BURN_METHOD;
-        private static final ResourceKey<? extends Registry<?>> FUEL_TYPE_REGISTRY_KEY;
-
-        static {
-            Method durationMethod = null;
-            Method timeMethod = null;
+        private static Method method(String className, String name) {
             try {
-                Class<?> processingRecipeCls = Class.forName("com.simibubi.create.content.processing.recipe.ProcessingRecipe");
-                durationMethod = processingRecipeCls.getMethod("getProcessingDuration");
-            } catch (Throwable ignored) {}
-            try {
-                Class<?> recipeCls = Class.forName("net.minecraft.world.item.crafting.Recipe");
-                timeMethod = recipeCls.getMethod("getProcessingTime");
-            } catch (Throwable ignored) {}
-            GET_PROCESSING_DURATION_METHOD = durationMethod;
-            GET_PROCESSING_TIME_METHOD = timeMethod;
-
-            Method normM = null;
-            Method modM = null;
-            Method hugeM = null;
-            Method spdM = null;
-            Method strM = null;
-            Method brnM = null;
-            ResourceKey<? extends Registry<?>> fuelKey = null;
-            try {
-                Class<?> fuelTypeCls = Class.forName("com.jesz.createdieselgenerators.fuel_type.FuelType");
-                normM = fuelTypeCls.getMethod("normal");
-                modM = fuelTypeCls.getMethod("modular");
-                hugeM = fuelTypeCls.getMethod("huge");
-                Class<?> propCls = Class.forName("com.jesz.createdieselgenerators.fuel_type.FuelType$PerEngineProperties");
-                spdM = propCls.getMethod("speed");
-                strM = propCls.getMethod("strength");
-                brnM = propCls.getMethod("burn");
-                fuelKey = ResourceKey.createRegistryKey(ResourceLocation.tryParse("createdieselgenerators:fuel_type"));
-            } catch (Throwable ignored) {}
-            FUEL_NORMAL_METHOD = normM;
-            FUEL_MODULAR_METHOD = modM;
-            FUEL_HUGE_METHOD = hugeM;
-            PROP_SPEED_METHOD = spdM;
-            PROP_STRENGTH_METHOD = strM;
-            PROP_BURN_METHOD = brnM;
-            FUEL_TYPE_REGISTRY_KEY = fuelKey;
+                return Class.forName(className).getMethod(name);
+            } catch (Throwable ignored) {
+                return null;
+            }
         }
 
         public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
-            ResourceLocation catId = extractCategoryId(emiRecipe, backingRecipe);
-            if (catId == null || !MOD_ID.equals(catId.getNamespace())) {
-                return false;
-            }
+            ResourceLocation catId = Compat.EmiCategory.of(emiRecipe);
+            if (catId == null || !MOD_ID.equals(catId.getNamespace())) return false;
 
             int duration = extractDuration(backingRecipe);
-
-            String path = catId.getPath().toLowerCase(Locale.ROOT);
-            return switch (path) {
-                case "basin_fermenting" -> adaptBasinFermenting(details, duration);
-                case "bulk_fermenting" -> adaptBulkFermenting(details, duration);
-                case "compression_molding" -> adaptCompressionMolding(details, duration);
-                case "casting" -> adaptCasting(details, duration);
-                case "distillation" -> adaptDistillation(details, duration);
-                case "diesel_combustion" -> adaptDieselCombustion(details, duration);
-                case "hammering", "wire_cutting" -> adaptManualTool(details, duration);
-                default -> adaptGenericCDG(details, duration);
-            };
-        }
-
-        private static boolean adaptBasinFermenting(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 200;
+            details.tier = CoreModelTypes.Voltage.ULV;
             details.energyType = CoreModelTypes.Energy.NONE;
             details.eut = 0.0;
-            details.tier = CoreModelTypes.Voltage.ULV;
-            return true;
-        }
-
-        private static boolean adaptBulkFermenting(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 200;
-            details.energyType = CoreModelTypes.Energy.NONE;
-            details.eut = 0.0;
-            details.tier = CoreModelTypes.Voltage.ULV;
-            return true;
-        }
-
-        private static boolean adaptCompressionMolding(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = CoreModelTypes.Energy.KINETIC_SU;
-            net.minecraft.world.level.block.Block pressBlock = CompatCreate.Stress.findBlock(ResourceLocation.tryParse("create:mechanical_press"));
-            double impact = CompatCreate.Stress.getImpact(pressBlock, 8.0);
-            details.eut = impact * 32.0;
-            details.tier = CoreModelTypes.Voltage.ULV;
-            double durationSec = details.durationTicks / 20.0;
-            details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(details.eut * durationSec));
-            return true;
-        }
-
-        private static boolean adaptCasting(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = CoreModelTypes.Energy.NONE;
-            details.eut = 0.0;
-            details.tier = CoreModelTypes.Voltage.ULV;
-            return true;
-        }
-
-        private static boolean adaptDistillation(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = CoreModelTypes.Energy.NONE;
-            details.eut = 0.0;
-            details.tier = CoreModelTypes.Voltage.ULV;
-            return true;
-        }
-
-        private static boolean adaptDieselCombustion(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 20;
-            details.energyType = CoreModelTypes.Energy.KINETIC_SU;
-            details.isGenerator = true;
-            EngineSpec spec = deduceEngineSpec(ITEM_DIESEL_ENGINE, 96, 6144.0, 1.0);
-            details.eut = spec.totalSu();
-            details.tier = CoreModelTypes.Voltage.LV;
-            details.extraOutputs.add(CoreModelRecipe.Stack.stressUnit(details.eut));
-            return true;
-        }
-
-        private static boolean adaptManualTool(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 20;
-            details.energyType = CoreModelTypes.Energy.NONE;
-            details.eut = 0.0;
-            details.tier = CoreModelTypes.Voltage.ULV;
-            return true;
-        }
-
-        private static boolean adaptGenericCDG(CoreModelRecipe.Details details, int duration) {
-            details.durationTicks = duration > 0 ? duration : 100;
-            details.energyType = CoreModelTypes.Energy.NONE;
-            details.eut = 0.0;
-            details.tier = CoreModelTypes.Voltage.ULV;
-            return true;
-        }
-
-        private static ResourceLocation extractCategoryId(Object emiRecipe, Object backingRecipe) {
-            if (emiRecipe instanceof dev.emi.emi.api.recipe.EmiRecipe er && er.getCategory() != null) {
-                return er.getCategory().getId();
+            switch (catId.getPath().toLowerCase(Locale.ROOT)) {
+                case "basin_fermenting", "bulk_fermenting" -> details.durationTicks = duration > 0 ? duration : 200;
+                case "hammering", "wire_cutting" -> details.durationTicks = duration > 0 ? duration : 20;
+                case "compression_molding" -> {
+                    details.durationTicks = duration > 0 ? duration : 100;
+                    details.energyType = CoreModelTypes.Energy.KINETIC_SU;
+                    double impact = CompatCreate.Stress.getImpact(CompatCreate.Stress.findBlock(ResourceLocation.tryParse("create:mechanical_press")), 8.0);
+                    details.eut = impact * 32.0;
+                    details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(details.eut * (details.durationTicks / 20.0)));
+                }
+                case "diesel_combustion" -> {
+                    details.durationTicks = duration > 0 ? duration : 20;
+                    details.energyType = CoreModelTypes.Energy.KINETIC_SU;
+                    details.isGenerator = true;
+                    details.eut = deduceEngineSpec(ITEM_DIESEL_ENGINE, 96, 6144.0, 1.0).totalSu();
+                    details.tier = CoreModelTypes.Voltage.LV;
+                    details.extraOutputs.add(CoreModelRecipe.Stack.stressUnit(details.eut));
+                }
+                default -> details.durationTicks = duration > 0 ? duration : 100;
             }
-            return null;
+            return true;
         }
 
         private static int extractDuration(Object backingRecipe) {
             if (backingRecipe == null) return 0;
-            if (GET_PROCESSING_DURATION_METHOD != null) {
+            for (Method m : new Method[]{GET_PROCESSING_DURATION_METHOD, GET_PROCESSING_TIME_METHOD}) {
+                if (m == null) continue;
                 try {
-                    Object res = GET_PROCESSING_DURATION_METHOD.invoke(backingRecipe);
-                    if (res instanceof Number n) return n.intValue();
-                } catch (Throwable ignored) {}
-            }
-            if (GET_PROCESSING_TIME_METHOD != null) {
-                try {
-                    Object res = GET_PROCESSING_TIME_METHOD.invoke(backingRecipe);
-                    if (res instanceof Number n) return n.intValue();
+                    if (m.invoke(backingRecipe) instanceof Number n) return n.intValue();
                 } catch (Throwable ignored) {}
             }
             return 0;
         }
 
-        public record EngineSpec(int rpm, double totalSu, double fuelMbPerSec) {}
+        private record EngineSpec(int rpm, double totalSu, double fuelMbPerSec) {}
 
-        private static RegistryAccess getClientRegistryAccess() {
-            try {
-                var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-                if (server != null) {
-                    return server.registryAccess();
-                }
-            } catch (Throwable ignored) {}
+        private static RegistryAccess getRegistryAccess() {
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) return server.registryAccess();
             try {
                 var provider = CoreCatalogCrawler.getLevelRecipeProvider();
-                if (provider != null) {
-                    RegistryAccess access = provider.getRegistryAccess();
-                    if (access != null) return access;
-                }
+                if (provider != null) return provider.getRegistryAccess();
             } catch (Throwable ignored) {}
             return null;
         }
 
-        public static EngineSpec deduceEngineSpec(ResourceLocation itemId, int fallbackRpm, double fallbackSu, double fallbackBurnMbPerSec) {
-            return deduceEngineSpec(itemId, FLUID_DIESEL, fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-        }
-
-        public static EngineSpec deduceEngineSpec(ResourceLocation itemId, ResourceLocation fuelId, int fallbackRpm, double fallbackSu, double fallbackBurnMbPerSec) {
-            if (itemId == null || !CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded()) {
-                return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-            }
-            RegistryAccess regAccess = getClientRegistryAccess();
-            return deduceEngineSpec(regAccess, itemId, fuelId, fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-        }
-
-        public static EngineSpec deduceEngineSpec(RegistryAccess regAccess, ResourceLocation itemId, ResourceLocation fuelId, int fallbackRpm, double fallbackSu, double fallbackBurnMbPerSec) {
-            if (itemId == null || regAccess == null || FUEL_TYPE_REGISTRY_KEY == null || FUEL_NORMAL_METHOD == null || PROP_SPEED_METHOD == null) {
-                return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-            }
+        private static EngineSpec deduceEngineSpec(ResourceLocation itemId, int fallbackRpm, double fallbackSu, double fallbackBurnMbPerSec) {
+            EngineSpec fallback = new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
+            if (!CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded() || FUEL_NORMAL_METHOD == null || PROP_SPEED_METHOD == null) return fallback;
+            RegistryAccess regAccess = getRegistryAccess();
+            if (regAccess == null) return fallback;
             try {
                 var opt = regAccess.registry(FUEL_TYPE_REGISTRY_KEY);
-                if (opt.isEmpty()) {
-                    return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-                }
+                if (opt.isEmpty()) return fallback;
                 Registry<?> reg = opt.get();
-                Object fuelObj = resolveFuelObject(reg, fuelId);
-                if (fuelObj == null) {
-                    return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-                }
-                Method propMethod = resolveEnginePropertyMethod(itemId);
-                if (propMethod == null) {
-                    return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-                }
+                Object fuelObj = reg.containsKey(FLUID_DIESEL) ? reg.get(FLUID_DIESEL)
+                        : reg.size() > 0 ? reg.iterator().next() : null;
+                Method propMethod = ITEM_MODULAR_DIESEL_ENGINE.equals(itemId) ? FUEL_MODULAR_METHOD
+                        : ITEM_HUGE_DIESEL_ENGINE.equals(itemId) ? FUEL_HUGE_METHOD : FUEL_NORMAL_METHOD;
+                if (fuelObj == null || propMethod == null) return fallback;
                 Object propObj = propMethod.invoke(fuelObj);
-                if (propObj == null) {
-                    return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
-                }
+                if (propObj == null) return fallback;
                 Number speedNum = (Number) PROP_SPEED_METHOD.invoke(propObj);
                 Number strengthNum = (Number) PROP_STRENGTH_METHOD.invoke(propObj);
                 Number burnNum = (Number) PROP_BURN_METHOD.invoke(propObj);
-                int rpm = speedNum != null ? Math.round(speedNum.floatValue()) : fallbackRpm;
-                double su = strengthNum != null ? strengthNum.doubleValue() : fallbackSu;
-                double burnMbPerSec = burnNum != null ? (burnNum.doubleValue() * 20.0) : fallbackBurnMbPerSec;
-                return new EngineSpec(rpm, su, burnMbPerSec);
+                return new EngineSpec(
+                        speedNum != null ? Math.round(speedNum.floatValue()) : fallbackRpm,
+                        strengthNum != null ? strengthNum.doubleValue() : fallbackSu,
+                        burnNum != null ? burnNum.doubleValue() * 20.0 : fallbackBurnMbPerSec);
             } catch (Throwable ignored) {
-                return new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
+                return fallback;
             }
-        }
-
-        private static Object resolveFuelObject(Registry<?> reg, ResourceLocation fuelId) {
-            if (fuelId != null && reg.containsKey(fuelId)) {
-                return reg.get(fuelId);
-            }
-            if (FLUID_DIESEL != null && reg.containsKey(FLUID_DIESEL)) {
-                return reg.get(FLUID_DIESEL);
-            }
-            return reg.size() > 0 ? reg.iterator().next() : null;
-        }
-
-        private static Method resolveEnginePropertyMethod(ResourceLocation itemId) {
-            if (ITEM_MODULAR_DIESEL_ENGINE.equals(itemId)) {
-                return FUEL_MODULAR_METHOD;
-            }
-            if (ITEM_HUGE_DIESEL_ENGINE.equals(itemId)) {
-                return FUEL_HUGE_METHOD;
-            }
-            return FUEL_NORMAL_METHOD;
         }
 
         public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
             if (itemId == null) return null;
-            String path = itemId.getPath();
-            return switch (path) {
-                case "diesel_engine" -> {
-                    EngineSpec spec = deduceEngineSpec(itemId, 96, 6144.0, 1.0);
-                    yield buildEngineNode(itemId, displayName, "Diesel Engine", spec.rpm(), spec.totalSu(), spec.fuelMbPerSec());
-                }
-                case "large_diesel_engine" -> {
-                    EngineSpec spec = deduceEngineSpec(itemId, 96, 8192.0, 1.0);
-                    yield buildEngineNode(itemId, displayName, "Modular Diesel Engine", spec.rpm(), spec.totalSu(), spec.fuelMbPerSec());
-                }
-                case "huge_diesel_engine" -> {
-                    EngineSpec spec = deduceEngineSpec(itemId, 224, 16384.0, 1.0);
-                    yield buildEngineNode(itemId, displayName, "Huge Diesel Engine", spec.rpm(), spec.totalSu(), spec.fuelMbPerSec());
-                }
+            return switch (itemId.getPath()) {
+                case "diesel_engine" -> buildEngineNode(itemId, displayName, "Diesel Engine", deduceEngineSpec(itemId, 96, 6144.0, 1.0));
+                case "large_diesel_engine" -> buildEngineNode(itemId, displayName, "Modular Diesel Engine", deduceEngineSpec(itemId, 96, 8192.0, 1.0));
+                case "huge_diesel_engine" -> buildEngineNode(itemId, displayName, "Huge Diesel Engine", deduceEngineSpec(itemId, 224, 16384.0, 1.0));
                 default -> null;
             };
         }
 
-        private static CoreModelNode buildEngineNode(ResourceLocation itemId, String displayName, String fallbackName, int rpm, double totalSu, double fuelMbPerSec) {
-            String name = resolveDisplayName(itemId, displayName, fallbackName);
-            CoreModelNode node = CoreModelNode.create(name, 20.0, totalSu, CoreModelTypes.Voltage.LV);
+        private static CoreModelNode buildEngineNode(ResourceLocation itemId, String displayName, String fallbackName, EngineSpec spec) {
+            String name = displayName != null && !displayName.isEmpty() ? displayName : CompatCreate.Recipes.getItemDisplayName(itemId, fallbackName);
+            CoreModelNode node = CoreModelNode.create(name, 20.0, spec.totalSu(), CoreModelTypes.Voltage.LV);
             node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
             node.setGenerator(true);
-            node.setRpm(rpm);
-            node.getProperties().set(CompatCreate.Properties.BASE_GENERATOR_RPM, rpm);
+            node.setRpm(spec.rpm());
+            node.getProperties().set(CompatCreate.Properties.BASE_GENERATOR_RPM, spec.rpm());
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(CAT_DIESEL_COMBUSTION);
-            node.addOutput(CoreModelRecipe.Stack.stressUnit(totalSu));
-            node.addInput(CoreModelRecipe.Stack.fluid(FLUID_DIESEL, "Diesel", fuelMbPerSec, 1.0));
+            node.addOutput(CoreModelRecipe.Stack.stressUnit(spec.totalSu()));
+            node.addInput(CoreModelRecipe.Stack.fluid(FLUID_DIESEL, "Diesel", spec.fuelMbPerSec(), 1.0));
             return node;
-        }
-
-        private static String resolveDisplayName(ResourceLocation itemId, String displayName, String fallback) {
-            if (displayName != null && !displayName.isEmpty()) return displayName;
-            if (itemId != null) {
-                try {
-                    var item = ForgeRegistries.ITEMS.getValue(itemId);
-                    if (item != null && item != net.minecraft.world.item.Items.AIR) {
-                        String name = new ItemStack(item).getHoverName().getString();
-                        if (name != null && !name.isEmpty()) return name;
-                    }
-                } catch (Throwable ignored) {}
-            }
-            return fallback;
         }
 
         public static void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
             if (!CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded()) return;
-
-            ResourceLocation[] items = { ITEM_DIESEL_ENGINE, ITEM_MODULAR_DIESEL_ENGINE, ITEM_HUGE_DIESEL_ENGINE };
-            String[] defaultNames = { "Diesel Engine", "Modular Diesel Engine", "Huge Diesel Engine" };
-
-            String catId = com.gtceu.calcboard.CompatCreate.Kinetic.FUEL_ENGINE.getCategoryId().toString();
-            String catName = Component.translatable(com.gtceu.calcboard.CompatCreate.Kinetic.FUEL_ENGINE.getLangKey()).getString();
-
-            for (int i = 0; i < items.length; i++) {
-                ResourceLocation itemId = items[i];
-                String name = defaultNames[i];
-
-                if (CompatCreate.Recipes.isRealModLoaded(MOD_ID) && ForgeRegistries.ITEMS != null) {
-                    var item = ForgeRegistries.ITEMS.getValue(itemId);
-                    if (item == null || item == net.minecraft.world.item.Items.AIR) continue;
-                    if (CoreCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
-                    String hover = new ItemStack(item).getHoverName().getString();
-                    if (hover != null && !hover.isEmpty()) {
-                        name = hover;
-                    }
-                }
-
-                final String finalName = name;
-                CoreModelNode templateNode = createKineticGeneratorNode(itemId, finalName);
-                if (templateNode == null) continue;
-
-                collector.add(com.gtceu.calcboard.CoreCatalog.NativeSearch.createRecipe(
-                        templateNode,
-                        itemId,
-                        catId,
-                        catName,
-                        () -> createKineticGeneratorNode(itemId, finalName)
-                ));
-            }
+            CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, "diesel_engine", "Diesel Engine", CompatCreate.Kinetic.FUEL_ENGINE, Recipes::createKineticGeneratorNode);
+            CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, "large_diesel_engine", "Modular Diesel Engine", CompatCreate.Kinetic.FUEL_ENGINE, Recipes::createKineticGeneratorNode);
+            CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, "huge_diesel_engine", "Huge Diesel Engine", CompatCreate.Kinetic.FUEL_ENGINE, Recipes::createKineticGeneratorNode);
         }
-
     }
 }

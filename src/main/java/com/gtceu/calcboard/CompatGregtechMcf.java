@@ -1,6 +1,5 @@
 package com.gtceu.calcboard;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -12,136 +11,78 @@ import net.minecraft.resources.ResourceLocation;
 public final class CompatGregtechMcf {
     private CompatGregtechMcf() {}
 
-    /**
-     * Standard fuels supported in GTCEu combustion engines and Star Technology modular complex.
-     */
+    /** Fuels for GTCEu combustion engines and the Star Technology modular combustion frame. */
     public enum Fuel {
-        CETANE_DIESEL("Cetane Diesel", ResourceLocation.tryParse("gtceu:cetane_boosted_diesel"), 720.0),
-        DIESEL("Diesel", ResourceLocation.tryParse("gtceu:diesel"), 480.0),
-        HIGH_OCTANE_GASOLINE("High Octane Gas", ResourceLocation.tryParse("gtceu:high_octane_gasoline"), 3200.0),
-        GASOLINE("Gasoline", ResourceLocation.tryParse("gtceu:gasoline"), 1600.0),
-        BIO_DIESEL("Bio Diesel", ResourceLocation.tryParse("gtceu:bio_diesel"), 256.0),
-        ROCKET_FUEL("Rocket Fuel", ResourceLocation.tryParse("gtceu:rocket_fuel"), 5120.0),
-        RP_1("RP-1", ResourceLocation.tryParse("gtceu:rp_1"), 7680.0),
-        MONOMETHYLHYDRAZINE("Monomethylhydrazine", ResourceLocation.tryParse("gtceu:monomethylhydrazine"), 12800.0),
-        SORBITOL_HYPERGOLIC_FUEL("Sorbitol Hypergolic Fuel", ResourceLocation.tryParse("gtceu:sorbitol_hypergolic_fuel"), 20480.0);
+        CETANE_DIESEL("Cetane Diesel", "cetane_boosted_diesel", 720.0),
+        DIESEL("Diesel", "diesel", 480.0),
+        HIGH_OCTANE_GASOLINE("High Octane Gas", "high_octane_gasoline", 3200.0),
+        GASOLINE("Gasoline", "gasoline", 1600.0),
+        BIO_DIESEL("Bio Diesel", "bio_diesel", 256.0),
+        ROCKET_FUEL("Rocket Fuel", "rocket_fuel", 5120.0),
+        RP_1("RP-1", "rp_1", 7680.0),
+        MONOMETHYLHYDRAZINE("Monomethylhydrazine", "monomethylhydrazine", 12800.0),
+        SORBITOL_HYPERGOLIC_FUEL("Sorbitol Hypergolic Fuel", "sorbitol_hypergolic_fuel", 20480.0);
 
         private final String displayName;
         private final ResourceLocation fluidId;
         private final double energyPerMb;
 
-        Fuel(String displayName, ResourceLocation fluidId, double energyPerMb) {
+        Fuel(String displayName, String fluid, double energyPerMb) {
             this.displayName = displayName;
-            this.fluidId = fluidId;
+            this.fluidId = ResourceLocation.tryParse("gtceu:" + fluid);
             this.energyPerMb = energyPerMb;
         }
 
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        public ResourceLocation getFluidId() {
-            return fluidId;
-        }
-
-        public double getEnergyPerMb() {
-            return energyPerMb;
-        }
-
-        public Fuel next() {
-            Fuel[] vals = values();
-            return vals[(ordinal() + 1) % vals.length];
-        }
+        public String getDisplayName() { return displayName; }
+        public ResourceLocation getFluidId() { return fluidId; }
+        public double getEnergyPerMb() { return energyPerMb; }
 
         public static Fuel fromFluidId(ResourceLocation id) {
-            if (id == null) return null;
-            for (Fuel f : values()) {
-                if (id.equals(f.fluidId)) {
-                    return f;
-                }
-            }
+            for (Fuel f : values()) if (f.fluidId.equals(id)) return f;
             return null;
         }
 
-        public static Fuel fromIdOrDefault(String id) {
-            return fromIdOrDefault(id, null);
-        }
-
-        public static Fuel fromIdOrDefault(String id, ModuleType moduleType) {
-            Fuel defaultFuel = (moduleType != null) ? moduleType.getDefaultFuel() : CETANE_DIESEL;
-            if (id == null || id.isBlank()) return defaultFuel;
+        static Fuel fromIdOrDefault(String id, ModuleType moduleType) {
             for (Fuel f : values()) {
-                if (f.fluidId.toString().equalsIgnoreCase(id) || f.name().equalsIgnoreCase(id) || f.displayName.equalsIgnoreCase(id)) {
-                    return f;
-                }
+                if (f.fluidId.toString().equalsIgnoreCase(id) || f.name().equalsIgnoreCase(id) || f.displayName.equalsIgnoreCase(id)) return f;
             }
-            return defaultFuel;
+            return moduleType.getDefaultFuel();
         }
     }
 
-    /**
-     * Individual slot descriptor for docked module multis inside Modular Combustion Frame.
-     */
+    /** One docked module slot of the Modular Combustion Frame. */
     public static class Slot {
-
         private final int slotIndex;
         private boolean enabled;
         private ModuleType moduleType;
         private Fuel fuel;
         private boolean oxidizerBoosted;
 
-        public Slot(int slotIndex) {
-            this(slotIndex, false, ModuleType.UCM, Fuel.CETANE_DIESEL, true);
-        }
-
-        public Slot(int slotIndex, boolean enabled, ModuleType moduleType, Fuel fuel, boolean oxidizerBoosted) {
+        Slot(int slotIndex, boolean enabled, ModuleType moduleType, Fuel fuel, boolean oxidizerBoosted) {
             this.slotIndex = slotIndex;
             this.enabled = enabled;
-            this.moduleType = moduleType != null ? moduleType : ModuleType.UCM;
-            this.fuel = (fuel != null && this.moduleType.isValidFuel(fuel)) ? fuel : this.moduleType.getDefaultFuel();
+            this.moduleType = moduleType;
+            setFuel(fuel);
             this.oxidizerBoosted = oxidizerBoosted;
         }
 
-        public int getSlotIndex() {
-            return slotIndex;
-        }
-
-        public boolean isEnabled() {
-            return enabled;
-        }
-
-        public void setEnabled(boolean enabled) {
-            this.enabled = enabled;
-        }
-
-        public ModuleType getModuleType() {
-            return moduleType;
-        }
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public ModuleType getModuleType() { return moduleType; }
+        public Fuel getFuel() { return fuel; }
+        public boolean isOxidizerBoosted() { return oxidizerBoosted; }
+        public void setOxidizerBoosted(boolean oxidizerBoosted) { this.oxidizerBoosted = oxidizerBoosted; }
 
         public void setModuleType(ModuleType moduleType) {
             this.moduleType = moduleType != null ? moduleType : ModuleType.UCM;
-            if (!this.moduleType.isValidFuel(this.fuel)) {
-                this.fuel = this.moduleType.getDefaultFuel();
-            }
-        }
-
-        public Fuel getFuel() {
-            return fuel;
+            setFuel(fuel);
         }
 
         public void setFuel(Fuel fuel) {
-            this.fuel = (fuel != null && this.moduleType.isValidFuel(fuel)) ? fuel : this.moduleType.getDefaultFuel();
+            this.fuel = fuel != null && moduleType.getAvailableFuels().contains(fuel) ? fuel : moduleType.getDefaultFuel();
         }
 
-        public boolean isOxidizerBoosted() {
-            return oxidizerBoosted;
-        }
-
-        public void setOxidizerBoosted(boolean oxidizerBoosted) {
-            this.oxidizerBoosted = oxidizerBoosted;
-        }
-
-        public JsonObject toJson() {
+        JsonObject toJson() {
             JsonObject json = new JsonObject();
             json.addProperty("slot", slotIndex);
             json.addProperty("enabled", enabled);
@@ -151,27 +92,17 @@ public final class CompatGregtechMcf {
             return json;
         }
 
-        public static Slot fromJson(JsonObject json) {
-            if (json == null) return new Slot(0);
-            int slot = json.has("slot") ? json.get("slot").getAsInt() : 0;
-            boolean enabled = json.has("enabled") && json.get("enabled").getAsBoolean();
-            String typeName = json.has("type") ? json.get("type").getAsString() : "UCM";
-            String fuelName = json.has("fuel") ? json.get("fuel").getAsString() : "CETANE_DIESEL";
-            boolean oxBoost = !json.has("oxBoost") || json.get("oxBoost").getAsBoolean();
-
-            ModuleType type = ModuleType.fromNameOrDefault(typeName);
-            Fuel fuel = Fuel.fromIdOrDefault(fuelName, type);
-            return new Slot(slot, enabled, type, fuel, oxBoost);
-        }
-
-        public Slot copy() {
-            return new Slot(slotIndex, enabled, moduleType, fuel, oxidizerBoosted);
+        static Slot fromJson(JsonObject json) {
+            ModuleType type = ModuleType.fromNameOrDefault(json.has("type") ? json.get("type").getAsString() : "UCM");
+            return new Slot(json.has("slot") ? json.get("slot").getAsInt() : 0,
+                    json.has("enabled") && json.get("enabled").getAsBoolean(),
+                    type,
+                    Fuel.fromIdOrDefault(json.has("fuel") ? json.get("fuel").getAsString() : "CETANE_DIESEL", type),
+                    !json.has("oxBoost") || json.get("oxBoost").getAsBoolean());
         }
     }
 
-    /**
-     * Enumeration of Star Technology modular combustion and rocket module multiblock archetypes.
-     */
+    /** Star Technology modular combustion and rocket modules. */
     public enum ModuleType {
         UCM("UCM (LuV)", CompatGregtechCombustion.START_T1_COMBUSTION, CoreModelTypes.Voltage.LuV, 1, 5,
                 CompatGregtechCombustion.LUBRICANT, 100.0, CompatGregtechCombustion.WHITE_FUMING_NITRIC_ACID, 324.0),
@@ -181,6 +112,9 @@ public final class CompatGregtechMcf {
                 CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 200.0, CompatGregtechCombustion.DIOXYGEN_DIFLUORIDE, 756.0),
         NRM("NRM (UEV)", CompatGregtechCombustion.START_T4_ROCKET, CoreModelTypes.Voltage.UEV, 2, 12,
                 CompatGregtechCombustion.TUNGSTEN_DISULFIDE, 400.0, CompatGregtechCombustion.FERROCENIUM_SUPEROXIDE, 864.0);
+
+        private static final List<Fuel> COMBUSTION_FUELS = List.of(Fuel.CETANE_DIESEL, Fuel.HIGH_OCTANE_GASOLINE, Fuel.GASOLINE, Fuel.DIESEL, Fuel.BIO_DIESEL);
+        private static final List<Fuel> ROCKET_FUELS = List.of(Fuel.ROCKET_FUEL, Fuel.RP_1, Fuel.MONOMETHYLHYDRAZINE, Fuel.SORBITOL_HYPERGOLIC_FUEL);
 
         private final String displayName;
         private final ResourceLocation machineId;
@@ -193,8 +127,7 @@ public final class CompatGregtechMcf {
         private final double oxidizerMbPerPeriod;
 
         ModuleType(String displayName, ResourceLocation machineId, CoreModelTypes.Voltage tier, int baseAmps, int boostAmps,
-                      ResourceLocation lubricantFluid, double lubricantMbPerPeriod,
-                      ResourceLocation oxidizerFluid, double oxidizerMbPerPeriod) {
+                   ResourceLocation lubricantFluid, double lubricantMbPerPeriod, ResourceLocation oxidizerFluid, double oxidizerMbPerPeriod) {
             this.displayName = displayName;
             this.machineId = machineId;
             this.tier = tier;
@@ -206,227 +139,102 @@ public final class CompatGregtechMcf {
             this.oxidizerMbPerPeriod = oxidizerMbPerPeriod;
         }
 
-        public String getDisplayName() {
-            return displayName;
-        }
+        public String getDisplayName() { return displayName; }
+        public ResourceLocation getMachineId() { return machineId; }
+        public CoreModelTypes.Voltage getTier() { return tier; }
+        public int getBaseAmps() { return baseAmps; }
+        public int getBoostAmps() { return boostAmps; }
+        public ResourceLocation getLubricantFluid() { return lubricantFluid; }
+        public double getLubricantMbPerPeriod() { return lubricantMbPerPeriod; }
+        public ResourceLocation getOxidizerFluid() { return oxidizerFluid; }
+        public double getOxidizerMbPerPeriod() { return oxidizerMbPerPeriod; }
 
-        public ResourceLocation getMachineId() {
-            return machineId;
-        }
+        /** The addon that turns on this module's oxidizer boost: t1 for UCM up to t4 for NRM. */
+        public String getOxidizerAddonId() { return "start_core:t" + (ordinal() + 1) + "_oxidizer_boost"; }
 
-        public CoreModelTypes.Voltage getTier() {
-            return tier;
-        }
+        public ModuleType next() { return values()[(ordinal() + 1) % values().length]; }
 
-        public int getBaseAmps() {
-            return baseAmps;
-        }
+        List<Fuel> getAvailableFuels() { return this == SRM || this == NRM ? ROCKET_FUELS : COMBUSTION_FUELS; }
 
-        public int getBoostAmps() {
-            return boostAmps;
-        }
+        Fuel getDefaultFuel() { return getAvailableFuels().get(0); }
 
-        public ResourceLocation getLubricantFluid() {
-            return lubricantFluid;
-        }
+        public Fuel getNextFuel(Fuel current) { return stepFuel(current, 1); }
 
-        public double getLubricantMbPerPeriod() {
-            return lubricantMbPerPeriod;
-        }
+        public Fuel getPreviousFuel(Fuel current) { return stepFuel(current, -1); }
 
-        public ResourceLocation getOxidizerFluid() {
-            return oxidizerFluid;
-        }
-
-        public double getOxidizerMbPerPeriod() {
-            return oxidizerMbPerPeriod;
-        }
-
-        public ModuleType next() {
-            ModuleType[] vals = values();
-            return vals[(ordinal() + 1) % vals.length];
-        }
-
-        public boolean isRocket() {
-            return this == SRM || this == NRM;
-        }
-
-        public List<Fuel> getAvailableFuels() {
-            if (isRocket()) {
-                return ROCKET_FUELS;
-            }
-            return COMBUSTION_FUELS;
-        }
-
-        public Fuel getDefaultFuel() {
-            return isRocket() ? Fuel.ROCKET_FUEL : Fuel.CETANE_DIESEL;
-        }
-
-        public boolean isValidFuel(Fuel fuel) {
-            return fuel != null && getAvailableFuels().contains(fuel);
-        }
-
-        public Fuel getNextFuel(Fuel current) {
+        private Fuel stepFuel(Fuel current, int step) {
             List<Fuel> fuels = getAvailableFuels();
             int idx = fuels.indexOf(current);
-            if (idx < 0) return getDefaultFuel();
-            return fuels.get((idx + 1) % fuels.size());
+            return idx < 0 ? getDefaultFuel() : fuels.get((idx + step + fuels.size()) % fuels.size());
         }
 
-        public Fuel getPreviousFuel(Fuel current) {
-            List<Fuel> fuels = getAvailableFuels();
-            int idx = fuels.indexOf(current);
-            if (idx < 0) return getDefaultFuel();
-            return fuels.get((idx - 1 + fuels.size()) % fuels.size());
+        public static ModuleType fromMachineId(ResourceLocation id) {
+            for (ModuleType t : values()) if (t.machineId.equals(id)) return t;
+            return null;
         }
 
-        private static final List<Fuel> COMBUSTION_FUELS = List.of(
-                Fuel.CETANE_DIESEL,
-                Fuel.HIGH_OCTANE_GASOLINE,
-                Fuel.GASOLINE,
-                Fuel.DIESEL,
-                Fuel.BIO_DIESEL
-        );
-
-        private static final List<Fuel> ROCKET_FUELS = List.of(
-                Fuel.ROCKET_FUEL,
-                Fuel.RP_1,
-                Fuel.MONOMETHYLHYDRAZINE,
-                Fuel.SORBITOL_HYPERGOLIC_FUEL
-        );
-
-        public static ModuleType fromNameOrDefault(String name) {
-            if (name == null || name.isBlank()) return UCM;
+        static ModuleType fromNameOrDefault(String name) {
             for (ModuleType t : values()) {
-                if (t.name().equalsIgnoreCase(name) || t.displayName.equalsIgnoreCase(name)) {
-                    return t;
-                }
+                if (t.name().equalsIgnoreCase(name) || t.displayName.equalsIgnoreCase(name)) return t;
             }
             return UCM;
         }
     }
 
-    /**
-     * Manages 1 to 8 docked module slot configurations for Modular Combustion Frame.
-     */
+    /** The 8 docked module slots of a Modular Combustion Frame, saved as JSON in the node's properties. */
     public static class SlotConfig {
-
         public static final int MAX_SLOTS = 8;
         private final Slot[] slots = new Slot[MAX_SLOTS];
 
         public SlotConfig() {
-            for (int i = 0; i < MAX_SLOTS; i++) {
-                slots[i] = new Slot(i);
-            }
+            for (int i = 0; i < MAX_SLOTS; i++) slots[i] = new Slot(i, false, ModuleType.UCM, Fuel.CETANE_DIESEL, true);
         }
 
-        public Slot getSlot(int index) {
-            if (index < 0 || index >= MAX_SLOTS) {
-                throw new IndexOutOfBoundsException("Slot index must be 0.." + (MAX_SLOTS - 1));
-            }
-            return slots[index];
-        }
+        public Slot getSlot(int index) { return slots[index]; }
 
-        public int getActiveSlotCount() {
-            int count = 0;
-            for (Slot slot : slots) {
-                if (slot.isEnabled()) count++;
-            }
-            return count;
-        }
+        public int getActiveSlotCount() { return getActiveSlots().size(); }
 
         public List<Slot> getActiveSlots() {
             List<Slot> list = new ArrayList<>();
-            for (Slot slot : slots) {
-                if (slot.isEnabled()) {
-                    list.add(slot);
-                }
-            }
+            for (Slot slot : slots) if (slot.enabled) list.add(slot);
             return Collections.unmodifiableList(list);
         }
 
-        public void applyPreset8xUCM() {
-            for (int i = 0; i < MAX_SLOTS; i++) {
-                slots[i].setEnabled(true);
-                slots[i].setModuleType(ModuleType.UCM);
-                slots[i].setFuel(Fuel.CETANE_DIESEL);
-                slots[i].setOxidizerBoosted(true);
-            }
-        }
+        public void applyPreset8xUCM() { fillAll(ModuleType.UCM); }
 
-        public void applyPreset8xSCM() {
-            for (int i = 0; i < MAX_SLOTS; i++) {
-                slots[i].setEnabled(true);
-                slots[i].setModuleType(ModuleType.SCM);
-                slots[i].setFuel(Fuel.CETANE_DIESEL);
-                slots[i].setOxidizerBoosted(true);
+        public void applyPreset8xSCM() { fillAll(ModuleType.SCM); }
+
+        private void fillAll(ModuleType type) {
+            for (Slot slot : slots) {
+                slot.enabled = true;
+                slot.setModuleType(type);
+                slot.setFuel(Fuel.CETANE_DIESEL);
+                slot.oxidizerBoosted = true;
             }
         }
 
         public void clearAll() {
-            for (int i = 0; i < MAX_SLOTS; i++) {
-                slots[i].setEnabled(false);
-            }
-        }
-
-        public JsonArray toJsonArray() {
-            JsonArray array = new JsonArray();
-            for (Slot slot : slots) {
-                array.add(slot.toJson());
-            }
-            return array;
-        }
-
-        public static SlotConfig fromJsonArray(JsonArray array) {
-            SlotConfig config = new SlotConfig();
-            if (array == null) return config;
-
-            for (JsonElement elem : array) {
-                if (elem != null && elem.isJsonObject()) {
-                    Slot slot = Slot.fromJson(elem.getAsJsonObject());
-                    int idx = slot.getSlotIndex();
-                    if (idx >= 0 && idx < MAX_SLOTS) {
-                        config.slots[idx] = slot;
-                    }
-                }
-            }
-            return config;
-        }
-
-        public String serialize() {
-            return toJsonArray().toString();
-        }
-
-        public static SlotConfig deserialize(String jsonStr) {
-            if (jsonStr == null || jsonStr.isBlank() || "[]".equals(jsonStr.trim())) {
-                return new SlotConfig();
-            }
-            try {
-                JsonElement elem = JsonParser.parseString(jsonStr);
-                if (elem != null && elem.isJsonArray()) {
-                    return fromJsonArray(elem.getAsJsonArray());
-                }
-            } catch (Exception ignored) {}
-            return new SlotConfig();
+            for (Slot slot : slots) slot.enabled = false;
         }
 
         public static SlotConfig readFromNode(CoreModelNode node) {
-            if (node == null) return new SlotConfig();
-            String raw = node.getProperties().get(CompatGregtech.Properties.MCF_SLOTS_DATA);
-            return deserialize(raw);
+            try {
+                SlotConfig config = new SlotConfig();
+                for (JsonElement elem : JsonParser.parseString(node.getProperties().get(CompatGregtech.Properties.MCF_SLOTS_DATA)).getAsJsonArray()) {
+                    if (!elem.isJsonObject()) continue;
+                    Slot slot = Slot.fromJson(elem.getAsJsonObject());
+                    if (slot.slotIndex >= 0 && slot.slotIndex < MAX_SLOTS) config.slots[slot.slotIndex] = slot;
+                }
+                return config;
+            } catch (Exception e) {
+                return new SlotConfig();
+            }
         }
 
         public void saveToNode(CoreModelNode node) {
-            if (node == null) return;
-            node.getProperties().set(CompatGregtech.Properties.MCF_SLOTS_DATA, serialize());
-        }
-
-        public SlotConfig copy() {
-            SlotConfig cp = new SlotConfig();
-            for (int i = 0; i < MAX_SLOTS; i++) {
-                cp.slots[i] = this.slots[i].copy();
-            }
-            return cp;
+            com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+            for (Slot slot : slots) array.add(slot.toJson());
+            node.getProperties().set(CompatGregtech.Properties.MCF_SLOTS_DATA, array.toString());
         }
     }
 }

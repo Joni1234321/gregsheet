@@ -1,6 +1,9 @@
 package com.gtceu.calcboard;
 
 import java.io.File;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,41 +32,21 @@ public class CoreStorage {
     private boolean autoLoaded = false;
 
     private CoreStorage() {
-        this.pageManager.addFolderChangeListener(this::handleFolderLifecycleForCollapsedFolders);
-    }
-
-    private void handleFolderLifecycleForCollapsedFolders(FolderListener.FolderChangeEvent event) {
-        if (event == null || event.action() == null) return;
-        Set<String> collapsed = settings.getCollapsedFolders();
-        if (collapsed.isEmpty()) return;
-
-        if (event.action() == FolderListener.FolderAction.RENAMED) {
-            handleFolderRenamed(collapsed, event.oldPath(), event.newPath());
-        } else if (event.action() == FolderListener.FolderAction.DELETED) {
-            handleFolderDeleted(collapsed, event.oldPath());
-        }
-    }
-
-    private void handleFolderRenamed(Set<String> collapsed, String oldPath, String newPath) {
-        if (oldPath == null || oldPath.isEmpty()) return;
-        Set<String> toUpdate = new HashSet<>();
-        for (String f : collapsed) {
-            if (f.equals(oldPath) || f.startsWith(oldPath + "/")) {
-                toUpdate.add(f);
+        // Keep the collapsed-folder list in step when folders are renamed or deleted.
+        pageManager.addFolderChangeListener(event -> {
+            boolean renamed = event.action() == FolderListener.FolderAction.RENAMED;
+            if (!renamed && event.action() != FolderListener.FolderAction.DELETED) return;
+            String old = event.oldPath();
+            if (old == null || old.isEmpty()) return;
+            Set<String> collapsed = settings.collapsedFolders;
+            Set<String> hit = new HashSet<>();
+            for (String f : collapsed) if (f.equals(old) || f.startsWith(old + "/")) hit.add(f);
+            collapsed.removeAll(hit);
+            String newPath = event.newPath();
+            if (renamed && newPath != null && !newPath.isEmpty()) {
+                for (String f : hit) collapsed.add(newPath + f.substring(old.length()));
             }
-        }
-        for (String f : toUpdate) {
-            collapsed.remove(f);
-            if (newPath != null && !newPath.isEmpty()) {
-                String updated = f.equals(oldPath) ? newPath : (newPath + f.substring(oldPath.length()));
-                collapsed.add(updated);
-            }
-        }
-    }
-
-    private void handleFolderDeleted(Set<String> collapsed, String target) {
-        if (target == null || target.isEmpty()) return;
-        collapsed.removeIf(f -> f.equals(target) || f.startsWith(target + "/"));
+        });
     }
 
     public static CoreStorage getInstance() {
@@ -77,163 +60,116 @@ public class CoreStorage {
 
     public void registerStorageExtension(String key, Extension extension) {
         if (key == null || extension == null) return;
-        this.storageExtensions.put(key, extension);
-        CompoundTag pending = this.pendingExtensionTags.remove(key);
-        if (pending != null) {
-            extension.deserialize(pending);
-        }
+        storageExtensions.put(key, extension);
+        CompoundTag pending = pendingExtensionTags.remove(key);
+        if (pending != null) extension.deserialize(pending);
     }
 
     public void ensureLoaded() {
-        if (!autoLoaded) {
-            autoLoaded = true;
-            try {
-                File defaultFile = getDefaultSaveFile();
-                if (defaultFile != null && defaultFile.exists()) {
-                    loadFromFile(defaultFile);
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
+        if (autoLoaded) return;
+        autoLoaded = true;
+        File defaultFile = getDefaultSaveFile();
+        if (defaultFile.exists()) loadFromFile(defaultFile);
     }
 
     public void resetToDefault() {
-        this.pageManager.resetToDefault();
-        this.settings.resetToDefault();
-        com.gtceu.calcboard.CoreModelPresets.getInstance().clearAll();
-        for (Extension ext : this.storageExtensions.values()) {
-            ext.onReset();
-        }
-        this.autoLoaded = true;
+        pageManager.resetToDefault();
+        settings.resetToDefault();
+        CoreModelPresets.getInstance().clearAll();
+        for (Extension ext : storageExtensions.values()) ext.onReset();
+        autoLoaded = true;
     }
 
     public void reloadForCurrentContext() {
         resetToDefault();
-        this.autoLoaded = false;
+        autoLoaded = false;
         ensureLoaded();
     }
 
     public void saveForCurrentContext() {
-        if (!autoLoaded) return;
-        try {
-            File saveFile = getDefaultSaveFile();
-            if (saveFile != null) {
-                saveToFile(saveFile);
+        if (autoLoaded) saveToFile(getDefaultSaveFile());
+    }
+
+    // Settings
+    public CoreModelTypes.PowerDisplay getPowerDisplayMode() { return settings.powerDisplayMode; }
+    public void setPowerDisplayMode(CoreModelTypes.PowerDisplay mode) { settings.powerDisplayMode = mode != null ? mode : CoreModelTypes.PowerDisplay.EUT; }
+    public CoreModelTypes.PowerDisplay cyclePowerDisplayMode() { return settings.powerDisplayMode = settings.powerDisplayMode.next(); }
+
+    public CoreModelTypes.FluidUnit getFluidUnitMode() { return settings.fluidUnitMode; }
+    public void setFluidUnitMode(CoreModelTypes.FluidUnit mode) { settings.fluidUnitMode = mode != null ? mode : CoreModelTypes.FluidUnit.AUTO; }
+    public CoreModelTypes.FluidUnit cycleFluidUnitMode() { return settings.fluidUnitMode = settings.fluidUnitMode.next(); }
+
+    public CoreModelTypes.RateUnit getTimeUnit() { return settings.timeUnit; }
+    public void setTimeUnit(CoreModelTypes.RateUnit unit) { settings.timeUnit = unit != null ? unit : CoreModelTypes.RateUnit.PER_SECOND; }
+    public CoreModelTypes.RateUnit cycleTimeUnit() { return settings.timeUnit = settings.timeUnit.next(); }
+
+    public boolean hasSeenWelcomePrompt() { return settings.hasSeenWelcomePrompt; }
+    public void setHasSeenWelcomePrompt(boolean seen) { settings.hasSeenWelcomePrompt = seen; }
+
+    public boolean isPauseGameInSingleplayer() { return settings.pauseGameInSingleplayer; }
+    public void setPauseGameInSingleplayer(boolean pause) { settings.pauseGameInSingleplayer = pause; }
+
+    public boolean isSummaryOverlayCollapsed() { return settings.summaryOverlayCollapsed; }
+    public void setSummaryOverlayCollapsed(boolean collapsed) { settings.summaryOverlayCollapsed = collapsed; }
+
+    public Set<String> getCollapsedFolders() { return settings.collapsedFolders; }
+
+    public boolean isHotkeyHudExpanded() { return settings.hotkeyHudExpanded; }
+    public void setHotkeyHudExpanded(boolean expanded) { settings.hotkeyHudExpanded = expanded; }
+
+    public boolean isFavoritesDockExpanded() { return settings.favoritesDockExpanded; }
+    public void setFavoritesDockExpanded(boolean expanded) { settings.favoritesDockExpanded = expanded; }
+
+    public boolean isShowHotkeyHud() { return settings.showHotkeyHud; }
+    public void setShowHotkeyHud(boolean show) { settings.showHotkeyHud = show; }
+
+    public CoreModelTypes.WireAnimation getWireAnimationMode() { return settings.wireAnimationMode; }
+    public void cycleWireAnimationMode() { settings.wireAnimationMode = settings.wireAnimationMode.next(); }
+    public boolean isShowWirePulseAnimation() { return settings.wireAnimationMode != CoreModelTypes.WireAnimation.DISABLED; }
+
+    public int getMaxHarmonizeScale() { return settings.maxHarmonizeScale; }
+    public void setMaxHarmonizeScale(int scale) { settings.maxHarmonizeScale = Math.max(1, Math.min(256, scale)); }
+
+    public double getHarmonizeSurplusTolerance() { return settings.harmonizeSurplusTolerance; }
+    public void setHarmonizeSurplusTolerance(double tolerance) { settings.harmonizeSurplusTolerance = Math.max(0.0, Math.min(0.5, tolerance)); }
+    public double cycleHarmonizeSurplusTolerance() {
+        double[] steps = {0.0, 0.01, 0.02, 0.05, 0.10, 0.20};
+        double next = steps[0];
+        for (int i = 0; i < steps.length; i++) {
+            if (Math.abs(steps[i] - settings.harmonizeSurplusTolerance) < 1e-4) {
+                next = steps[(i + 1) % steps.length];
+                break;
             }
-        } catch (Exception e) {
-            e.printStackTrace();
         }
+        setHarmonizeSurplusTolerance(next);
+        return next;
     }
 
-    // Settings delegates
-    public CoreModelTypes.PowerDisplay getPowerDisplayMode() { return settings.getPowerDisplayMode(); }
-    public void setPowerDisplayMode(CoreModelTypes.PowerDisplay mode) { settings.setPowerDisplayMode(mode); }
-    public CoreModelTypes.PowerDisplay cyclePowerDisplayMode() { return settings.cyclePowerDisplayMode(); }
+    public boolean isGridSnapEnabled() { return settings.gridSnapEnabled; }
+    public void setGridSnapEnabled(boolean enabled) { settings.gridSnapEnabled = enabled; }
+    public int getGridSnapSize() { return settings.gridSnapSize; }
 
-    public CoreModelTypes.FluidUnit getFluidUnitMode() { return settings.getFluidUnitMode(); }
-    public void setFluidUnitMode(CoreModelTypes.FluidUnit mode) { settings.setFluidUnitMode(mode); }
-    public CoreModelTypes.FluidUnit cycleFluidUnitMode() { return settings.cycleFluidUnitMode(); }
+    public boolean isShowDebugInfo() { return settings.showDebugInfo; }
+    public void setShowDebugInfo(boolean show) { settings.showDebugInfo = show; }
+    public void toggleDebugInfo() { settings.showDebugInfo = !settings.showDebugInfo; }
 
-    public CoreModelTypes.RateUnit getTimeUnit() { return settings.getTimeUnit(); }
-    public void setTimeUnit(CoreModelTypes.RateUnit unit) { settings.setTimeUnit(unit); }
-    public CoreModelTypes.RateUnit cycleTimeUnit() { return settings.cycleTimeUnit(); }
+    public boolean isAutoRatioFractionalDefault() { return settings.autoRatioFractionalDefault; }
+    public void setAutoRatioFractionalDefault(boolean fractional) { settings.autoRatioFractionalDefault = fractional; }
 
-    public boolean hasSeenWelcomePrompt() { return settings.hasSeenWelcomePrompt(); }
-    public void setHasSeenWelcomePrompt(boolean seen) { settings.setHasSeenWelcomePrompt(seen); }
+    public boolean isPreserveFractionalAnchor() { return settings.preserveFractionalAnchor; }
+    public void setPreserveFractionalAnchor(boolean preserve) { settings.preserveFractionalAnchor = preserve; }
 
-    public boolean isPauseGameInSingleplayer() { return settings.isPauseGameInSingleplayer(); }
-    public void setPauseGameInSingleplayer(boolean pause) { settings.setPauseGameInSingleplayer(pause); }
-
-    public boolean isSummaryOverlayCollapsed() { return settings.isSummaryOverlayCollapsed(); }
-    public void setSummaryOverlayCollapsed(boolean collapsed) { settings.setSummaryOverlayCollapsed(collapsed); }
-
-    public Set<String> getCollapsedFolders() { return settings.getCollapsedFolders(); }
-    public boolean isFolderCollapsed(String folderPath) { return settings.isFolderCollapsed(folderPath); }
-    public void setFolderCollapsed(String folderPath, boolean collapsed) { settings.setFolderCollapsed(folderPath, collapsed); }
-
-    public boolean isHotkeyHudExpanded() { return settings.isHotkeyHudExpanded(); }
-    public void setHotkeyHudExpanded(boolean expanded) { settings.setHotkeyHudExpanded(expanded); }
-
-    public boolean isFavoritesDockExpanded() { return settings.isFavoritesDockExpanded(); }
-    public void setFavoritesDockExpanded(boolean expanded) { settings.setFavoritesDockExpanded(expanded); }
-
-    public boolean isShowGuideButton() { return settings.isShowGuideButton(); }
-    public void setShowGuideButton(boolean show) { settings.setShowGuideButton(show); }
-
-    public boolean isShowTutorialButton() { return settings.isShowTutorialButton(); }
-    public void setShowTutorialButton(boolean show) { settings.setShowTutorialButton(show); }
-
-    public boolean isShowTimeUnitButton() { return settings.isShowTimeUnitButton(); }
-    public void setShowTimeUnitButton(boolean show) { settings.setShowTimeUnitButton(show); }
-
-    public boolean isShowFluidUnitButton() { return settings.isShowFluidUnitButton(); }
-    public void setShowFluidUnitButton(boolean show) { settings.setShowFluidUnitButton(show); }
-
-    public boolean isShowMultiblockBomButton() { return settings.isShowMultiblockBomButton(); }
-    public void setShowMultiblockBomButton(boolean show) { settings.setShowMultiblockBomButton(show); }
-
-    public boolean isShowHotkeyHud() { return settings.isShowHotkeyHud(); }
-    public void setShowHotkeyHud(boolean show) { settings.setShowHotkeyHud(show); }
-
-    public CoreModelTypes.WireAnimation getWireAnimationMode() { return settings.getWireAnimationMode(); }
-    public void setWireAnimationMode(CoreModelTypes.WireAnimation mode) { settings.setWireAnimationMode(mode); }
-    public void cycleWireAnimationMode() { settings.cycleWireAnimationMode(); }
-
-    public boolean isShowWirePulseAnimation() { return settings.isShowWirePulseAnimation(); }
-    public void setShowWirePulseAnimation(boolean show) { settings.setShowWirePulseAnimation(show); }
-
-
-
-
-    public int getMaxHarmonizeScale() { return settings.getMaxHarmonizeScale(); }
-    public void setMaxHarmonizeScale(int scale) { settings.setMaxHarmonizeScale(scale); }
-    public int cycleMaxHarmonizeScale() { return settings.cycleMaxHarmonizeScale(); }
-
-    public double getHarmonizeSurplusTolerance() { return settings.getHarmonizeSurplusTolerance(); }
-    public void setHarmonizeSurplusTolerance(double tolerance) { settings.setHarmonizeSurplusTolerance(tolerance); }
-    public double cycleHarmonizeSurplusTolerance() { return settings.cycleHarmonizeSurplusTolerance(); }
-
-    public boolean isGridSnapEnabled() { return settings.isGridSnapEnabled(); }
-    public void setGridSnapEnabled(boolean enabled) { settings.setGridSnapEnabled(enabled); }
-
-    public int getGridSnapSize() { return settings.getGridSnapSize(); }
-    public void setGridSnapSize(int size) { settings.setGridSnapSize(size); }
-
-    public boolean isShowDebugInfo() { return settings.isShowDebugInfo(); }
-    public void setShowDebugInfo(boolean show) { settings.setShowDebugInfo(show); }
-    public void toggleDebugInfo() { setShowDebugInfo(!isShowDebugInfo()); }
-
-    public boolean isAutoRatioFractionalDefault() { return settings.isAutoRatioFractionalDefault(); }
-    public void setAutoRatioFractionalDefault(boolean fractional) { settings.setAutoRatioFractionalDefault(fractional); }
-
-    public boolean isPreserveFractionalAnchor() { return settings.isPreserveFractionalAnchor(); }
-    public void setPreserveFractionalAnchor(boolean preserve) { settings.setPreserveFractionalAnchor(preserve); }
-
-
-    public CoreModelTypes.GuiScale getBoardGuiScale() { return settings.getBoardGuiScale(); }
-    public void setBoardGuiScale(CoreModelTypes.GuiScale scale) { settings.setBoardGuiScale(scale); }
+    public CoreModelTypes.GuiScale getBoardGuiScale() { return settings.boardGuiScale; }
     public CoreModelTypes.GuiScale cycleBoardGuiScale() {
-        CoreModelTypes.GuiScale next = settings.cycleBoardGuiScale();
+        settings.boardGuiScale = settings.boardGuiScale.next();
         saveForCurrentContext();
-        return next;
+        return settings.boardGuiScale;
     }
 
-    public CoreModelTypes.ToolbarMode getToolbarDisplayMode() { return settings.getToolbarDisplayMode(); }
-    public void setToolbarDisplayMode(CoreModelTypes.ToolbarMode mode) { settings.setToolbarDisplayMode(mode); }
-    public CoreModelTypes.ToolbarMode cycleToolbarDisplayMode() {
-        CoreModelTypes.ToolbarMode next = settings.cycleToolbarDisplayMode();
-        saveForCurrentContext();
-        return next;
-    }
+    public boolean isAddonCatalogListView() { return settings.addonCatalogListView; }
+    public void setAddonCatalogListView(boolean listView) { settings.addonCatalogListView = listView; }
 
-    public boolean isAddonCatalogListView() { return settings.isAddonCatalogListView(); }
-    public void setAddonCatalogListView(boolean listView) { settings.setAddonCatalogListView(listView); }
-
-    public CompoundTag serializePreferencesNBT() { return settings.serializePreferencesNBT(); }
-    public void deserializePreferencesNBT(CompoundTag rootTag) { settings.deserializePreferencesNBT(rootTag); }
-
-    // Page Manager delegates
+    // Pages
     public List<CoreStoragePages.Page> getPages() { return pageManager.getPages(); }
     public int getActivePageIndex() { return pageManager.getActivePageIndex(); }
     public void setActivePageIndex(int index) { pageManager.setActivePageIndex(index); }
@@ -252,71 +188,53 @@ public class CoreStorage {
     public Optional<CoreStoragePages.Page> getPage(String pageId) { return pageManager.getPage(pageId); }
 
     public List<CoreStoragePages.Page> getOpenPages() { return pageManager.getOpenPages(); }
-    public List<String> getOpenPageIds() { return pageManager.getOpenPageIds(); }
     public boolean openPage(String pageId) { return pageManager.openPage(pageId); }
     public boolean openPage(CoreStoragePages.Page page) { return pageManager.openPage(page); }
     public void closeTab(String pageId) { pageManager.closeTab(pageId); }
-    public void closeOtherTabs(String keepPageId) { pageManager.closeOtherTabs(keepPageId); }
-    public void closeAllTabs() { pageManager.closeAllTabs(); }
-    public boolean isTabOpen(String pageId) { return pageManager.isTabOpen(pageId); }
 
     public List<String> getAllFolders() { return pageManager.getAllFolders(); }
-    public List<CoreStoragePages.Page> getPagesInFolder(String folderPath) { return pageManager.getPagesInFolder(folderPath); }
-    public void movePageToFolder(int pageIndex, String newFolderPath) { pageManager.movePageToFolder(pageIndex, newFolderPath); }
     public void renameFolder(String oldPath, String newPath) { pageManager.renameFolder(oldPath, newPath); }
     public boolean moveFolder(String srcPath, String destPath) { return pageManager.moveFolder(srcPath, destPath); }
     public void deleteFolder(String folderPath) { pageManager.deleteFolder(folderPath); }
 
-    public void addFolderChangeListener(FolderListener listener) { pageManager.addFolderChangeListener(listener); }
-    public void removeFolderChangeListener(FolderListener listener) { pageManager.removeFolderChangeListener(listener); }
     public void addPageLifecycleListener(PageListener listener) { pageManager.addPageLifecycleListener(listener); }
-    public void removePageLifecycleListener(PageListener listener) { pageManager.removePageLifecycleListener(listener); }
     public void setPageRemovalListener(Consumer<CoreStoragePages.Page> listener) { pageManager.setPageRemovalListener(listener); }
     public void notifyFolderCreated(String folderPath) { pageManager.notifyFolderCreated(folderPath); }
     public void cleanupOrphanSubpages() { pageManager.cleanupOrphanSubpages(); }
 
-    // Persistence & File I/O
+    // Saving and loading
     public boolean saveToFile(File file) {
         CoreStoragePages.Page active = getActivePage();
-        double px = active != null ? active.getPanX() : 40.0;
-        double py = active != null ? active.getPanY() : 40.0;
-        double zm = active != null ? active.getZoom() : 1.0;
-        return saveToFile(file, px, py, zm);
+        return saveToFile(file, active.getPanX(), active.getPanY(), active.getZoom());
     }
 
     public boolean saveToFile(File file, double panX, double panY, double zoom) {
         try {
             if (file == null) return false;
             File parent = file.getParentFile();
-            if (parent != null && !parent.exists()) {
-                parent.mkdirs();
-            }
+            if (parent != null && !parent.exists()) parent.mkdirs();
 
             CoreStoragePages.Page active = getActivePage();
-            if (active != null) {
-                active.setPanX(panX);
-                active.setPanY(panY);
-                active.setZoom(zoom);
-            }
+            active.setPanX(panX);
+            active.setPanY(panY);
+            active.setZoom(zoom);
 
             CompoundTag rootTag = new CompoundTag();
             settings.serializeNBT(rootTag);
             pageManager.serializeNBT(rootTag);
-
-            rootTag.put("categoryPresets", com.gtceu.calcboard.CoreModelPresets.getInstance().serializeNBT());
-            for (Map.Entry<String, Extension> entry : this.storageExtensions.entrySet()) {
+            rootTag.put("categoryPresets", CoreModelPresets.getInstance().serializeNBT());
+            for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
                 CompoundTag extTag = entry.getValue().serialize();
-                if (extTag != null) {
-                    rootTag.put(entry.getKey(), extTag);
-                }
+                if (extTag != null) rootTag.put(entry.getKey(), extTag);
             }
 
+            // Write a temp file first, so a crash mid-save never leaves a broken board file.
             File tempFile = new File(file.getParentFile(), file.getName() + ".tmp");
             NbtIo.writeCompressed(rootTag, tempFile);
             try {
-                java.nio.file.Files.move(tempFile.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                java.nio.file.Files.move(tempFile.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
             return true;
         } catch (Exception e) {
@@ -327,34 +245,31 @@ public class CoreStorage {
 
     public boolean loadFromFile(File file) {
         try {
-            if (file != null && file.exists()) {
-                CompoundTag rootTag = NbtIo.readCompressed(file);
-                settings.deserializeNBT(rootTag);
-
-                if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) {
-                    com.gtceu.calcboard.CoreModelPresets.getInstance().deserializeNBT(rootTag.getCompound("categoryPresets"));
-                } else {
-                    com.gtceu.calcboard.CoreModelPresets.getInstance().clearAll();
-                }
-
-                for (Map.Entry<String, Extension> entry : this.storageExtensions.entrySet()) {
-                    if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) {
-                        entry.getValue().deserialize(rootTag.getCompound(entry.getKey()));
-                    } else {
-                        entry.getValue().onReset();
-                    }
-                }
-                if (rootTag.contains("ae2Bindings", Tag.TAG_COMPOUND) && !this.storageExtensions.containsKey("ae2Bindings")) {
-                    this.pendingExtensionTags.put("ae2Bindings", rootTag.getCompound("ae2Bindings"));
-                }
-
-                pageManager.deserializeNBT(rootTag);
-                return true;
+            if (file == null || !file.exists()) return false;
+            CompoundTag rootTag = NbtIo.readCompressed(file);
+            settings.deserializeNBT(rootTag);
+            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) {
+                CoreModelPresets.getInstance().deserializeNBT(rootTag.getCompound("categoryPresets"));
+            } else {
+                CoreModelPresets.getInstance().clearAll();
             }
+            for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
+                if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) {
+                    entry.getValue().deserialize(rootTag.getCompound(entry.getKey()));
+                } else {
+                    entry.getValue().onReset();
+                }
+            }
+            // The AE2 part registers later; hand it its data when it does.
+            if (rootTag.contains("ae2Bindings", Tag.TAG_COMPOUND) && !storageExtensions.containsKey("ae2Bindings")) {
+                pendingExtensionTags.put("ae2Bindings", rootTag.getCompound("ae2Bindings"));
+            }
+            pageManager.deserializeNBT(rootTag);
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
-        return false;
     }
 
     public File getSaveDirectory() {
@@ -365,9 +280,7 @@ public class CoreStorage {
             gameDir = new File("build/tmp");
         }
         File dir = new File(gameDir, "gtcalcboard");
-        if (!dir.exists()) {
-            dir.mkdirs();
-        }
+        if (!dir.exists()) dir.mkdirs();
         return dir;
     }
 
@@ -389,169 +302,58 @@ public class CoreStorage {
         return new File(getSaveDirectory(), "calcboard_save.nbt");
     }
 
-    /**
-     * Storage extension SPI interface allowing external integration modules (e.g. AE2)
-     * to hook into CoreStorage lifecycle and NBT persistence without introducing compile-time
-     * or runtime hard couplings into the core layer.
-     */
+    /** Lets an optional part (AE2) keep its own data in the board save without the core knowing about it. */
     public interface Extension {
-
-        /**
-         * Invoked when CoreStorage resets workspace data to its default state.
-         */
         void onReset();
 
-        /**
-         * Serializes extension-specific data into a CompoundTag.
-         *
-         * @return serializable CompoundTag containing extension data, or null if empty
-         */
+        /** @return the data to save, or null for none */
         CompoundTag serialize();
 
-        /**
-         * Deserializes extension-specific data from the persisted CompoundTag.
-         *
-         * @param tag the persisted CompoundTag
-         */
         void deserialize(CompoundTag tag);
     }
 
-    /**
-     * Public API lifecycle listener interface for monitoring folder modifications, movements, and deletions.
-     * Third-party addons and external mods can register listeners via {@link CoreStorage#addFolderChangeListener(FolderListener)}.
-     */
     @FunctionalInterface
     public interface FolderListener {
+        enum FolderAction { CREATED, RENAMED, MOVED, DELETED }
 
-        enum FolderAction {
-            CREATED,
-            RENAMED,
-            MOVED,
-            DELETED
-        }
+        /** CREATED has an empty oldPath, DELETED an empty newPath; MOVED gives the source and the target parent. */
+        record FolderChangeEvent(FolderAction action, String oldPath, String newPath) {}
 
-        record FolderChangeEvent(
-                FolderAction action,
-                String oldPath,
-                String newPath
-        ) {
-            public static FolderChangeEvent created(String folderPath) {
-                return new FolderChangeEvent(FolderAction.CREATED, "", folderPath);
-            }
-
-            public static FolderChangeEvent renamed(String oldPath, String newPath) {
-                return new FolderChangeEvent(FolderAction.RENAMED, oldPath, newPath);
-            }
-
-            public static FolderChangeEvent moved(String sourcePath, String targetParentPath) {
-                return new FolderChangeEvent(FolderAction.MOVED, sourcePath, targetParentPath);
-            }
-
-            public static FolderChangeEvent deleted(String folderPath) {
-                return new FolderChangeEvent(FolderAction.DELETED, folderPath, "");
-            }
-        }
-
-        /**
-         * Invoked immediately when a folder is created, renamed, moved, or deleted in CoreStorage.
-         *
-         * @param event the event payload containing action type, old path, and new path
-         */
         void onFolderChanged(FolderChangeEvent event);
     }
 
-    /**
-     * Public API lifecycle listener interface for monitoring page creation, deletion, switching, and folder relocation.
-     * Third-party addons and extensions can register listeners via {@link CoreStorage#addPageLifecycleListener(PageListener)}.
-     */
     public interface PageListener {
-
-        /**
-         * Invoked when a new page is added to the board.
-         *
-         * @param page  the newly created page
-         * @param index the index in the page list
-         */
         default void onPageAdded(CoreStoragePages.Page page, int index) {}
 
-        /**
-         * Invoked when the user switches to a different active page.
-         *
-         * @param previousPage the previously active page, or null if none
-         * @param newPage      the newly selected active page
-         * @param newIndex     the index of the newly active page
-         */
+        /** previousPage is null when there was none. */
         default void onPageSwitched(CoreStoragePages.Page previousPage, CoreStoragePages.Page newPage, int newIndex) {}
 
-        /**
-         * Invoked when a page is removed from the board.
-         *
-         * @param removedPage the page that was removed
-         * @param oldIndex    the index the page previously occupied
-         */
         default void onPageRemoved(CoreStoragePages.Page removedPage, int oldIndex) {}
 
-        /**
-         * Invoked when a page is relocated to a different folder.
-         *
-         * @param page          the target page
-         * @param oldFolderPath the previous folder path
-         * @param newFolderPath the new folder path
-         */
         default void onPageFolderChanged(CoreStoragePages.Page page, String oldFolderPath, String newFolderPath) {}
 
-        /**
-         * Invoked when a page is docked into the active open tabs bar.
-         *
-         * @param page   the opened page
-         * @param pageId the page ID
-         */
         default void onTabOpened(CoreStoragePages.Page page, String pageId) {}
 
-        /**
-         * Invoked when a page tab is undocked/closed from the top bar (not deleted).
-         *
-         * @param page   the closed page
-         * @param pageId the page ID
-         */
+        /** The tab was closed; the page itself still exists. */
         default void onTabClosed(CoreStoragePages.Page page, String pageId) {}
     }
 
-    /**
-     * Represents the functional type and structural isolation mode of a board page.
-     */
-    public enum PageType {
-        STANDARD,
-        MODULE;
-    }
+    public enum PageType { STANDARD, MODULE }
 
-    /**
-     * Looks up board pages and manages the subpages that hold module contents.
-     */
+    /** Looks up board pages and manages the subpages that hold module contents. */
     public static final class PageRegistry {
-
         private PageRegistry() {}
 
-        /**
-         * @return the page with this ID, or null if there is none
-         */
+        /** @return the page with this ID, or null if there is none */
         public static CoreStoragePages.Page resolvePage(String pageId) {
-            if (pageId == null || pageId.isEmpty()) return null;
             return CoreStorage.getInstance().getPage(pageId).orElse(null);
         }
 
-        /**
-         * @return the page that owns the graph, or the active page if none does
-         */
+        /** @return the page that owns the graph, or the active page if none does */
         public static CoreStoragePages.Page findPageForGraph(CoreModelGraph graph) {
             if (graph == null) return null;
             CoreStorage bm = CoreStorage.getInstance();
-            for (CoreStoragePages.Page page : bm.getPages()) {
-                if (page.getGraph() == graph) {
-                    return page;
-                }
-            }
-            return bm.getActivePage();
+            return bm.getPages().stream().filter(p -> p.getGraph() == graph).findFirst().orElse(bm.getActivePage());
         }
 
         public static void addModuleSubPage(String subPageId, String title, CoreModelGraph subGraph, String parentPageId, String parentModuleNodeId) {
@@ -559,22 +361,17 @@ public class CoreStorage {
             subPage.setPageType(PageType.MODULE);
             subPage.setParentPageId(parentPageId);
             subPage.setParentModuleNodeId(parentModuleNodeId);
-            CoreStorage.getInstance().getPageManager().addPage(subPage);
+            CoreStorage.getInstance().addPage(subPage);
         }
 
         public static void removeModuleSubPage(String subPageId) {
-            if (subPageId != null && !subPageId.isEmpty()) {
-                CoreStorage.getInstance().removePage(subPageId);
-            }
+            CoreStorage.getInstance().removePage(subPageId);
         }
 
-        /**
-         * Puts a removed subpage back, for undo.
-         */
+        /** Puts a removed subpage back, for undo. */
         public static void restoreModuleSubPage(CoreStoragePages.Page page) {
-            if (page == null) return;
-            if (CoreStorage.getInstance().getPage(page.getId()).isEmpty()) {
-                CoreStorage.getInstance().getPageManager().addPage(page);
+            if (page != null && CoreStorage.getInstance().getPage(page.getId()).isEmpty()) {
+                CoreStorage.getInstance().addPage(page);
             }
         }
     }

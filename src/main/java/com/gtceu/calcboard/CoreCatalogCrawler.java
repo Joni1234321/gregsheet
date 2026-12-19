@@ -20,19 +20,15 @@ import java.util.function.DoubleConsumer;
 
 public class CoreCatalogCrawler {
 
-    private static final Class<?> GT_REGISTRIES_CLS;
+    /** GTRegistries.RECIPE_TYPES, found by reflection because GregTech is optional. */
     private static final Field RECIPE_TYPES_FIELD;
 
     static {
-        ClassLoader cl = CoreCatalogCrawler.class.getClassLoader();
-        Class<?> gtRegs = null;
         Field rtField = null;
         try {
-            gtRegs = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries", false, cl);
-            rtField = gtRegs.getField("RECIPE_TYPES");
+            rtField = Class.forName("com.gregtechceu.gtceu.api.registry.GTRegistries", false, CoreCatalogCrawler.class.getClassLoader())
+                    .getField("RECIPE_TYPES");
         } catch (ReflectiveOperationException | LinkageError ignored) {}
-
-        GT_REGISTRIES_CLS = gtRegs;
         RECIPE_TYPES_FIELD = rtField;
     }
 
@@ -57,10 +53,15 @@ public class CoreCatalogCrawler {
         }
     };
 
+    private static final Set<String> ADDON_NAMESPACES = Set.of("gtceu", "start_core", "gtceu_start", "thermal", "thermal_expansion",
+            "thermal_foundation", "thermal_innovation", "thermal_extra", "cofh_core", "systeams", "kubejs");
+    private static final List<String> ADDON_KEYWORDS = List.of("rotor", "augment", "hatch", "coil", "kit", "component", "reflector");
+    private static final Set<String> STACK_FIELDS = Set.of("content", "stack", "itemStack", "ingredient", "inner", "outputs");
+    private static final Set<String> STACK_METHODS = Set.of("getContent", "getItems", "getMatchingStacks", "getInner", "getItemStack",
+            "getOutputs", "getOutputsList", "getResults", "getResultItem", "item");
+
     public static void setLevelRecipeProvider(CoreCatalog.LevelRecipes provider) {
-        if (provider != null) {
-            levelRecipeProvider = provider;
-        }
+        if (provider != null) levelRecipeProvider = provider;
     }
 
     public static CoreCatalog.LevelRecipes getLevelRecipeProvider() {
@@ -72,13 +73,10 @@ public class CoreCatalogCrawler {
         for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
             adapter.discoverAddons(list, Collections.emptyList());
         }
-
         CoreModelEvents.AddonRegister event = new CoreModelEvents.AddonRegister();
         MinecraftForge.EVENT_BUS.post(event);
         for (CoreCatalogAddon custom : event.getRegisteredAddons()) {
-            if (custom != null) {
-                list.add(custom);
-            }
+            if (custom != null) list.add(custom);
         }
         return list;
     }
@@ -87,227 +85,107 @@ public class CoreCatalogCrawler {
         return levelRecipeProvider.isRecipeBakingComplete();
     }
 
+    /** Recipe outputs from the recipe viewers, GregTech and the client recipe book that could be machine addons, without repeats. */
     public static List<ItemStack> collectAllActiveItemStacks() {
         List<ItemStack> stacks = new ArrayList<>();
         Set<String> seenItemKeys = new HashSet<>();
-        Consumer<ItemStack> collector = is -> collectFilteredItemStack(is, stacks, seenItemKeys);
-
-        scanEmiOutputsIfLoaded(collector);
-        scanGTOutputsIfLoaded(collector);
-        scanClientRecipesIfPresent(collector);
-
+        Consumer<ItemStack> collector = is -> {
+            if (is == null || is.isEmpty()) return;
+            ResourceLocation key = ForgeRegistries.ITEMS.getKey(is.getItem());
+            if (key == null) return;
+            String path = key.getPath().toLowerCase(Locale.ROOT);
+            if (!ADDON_NAMESPACES.contains(key.getNamespace().toLowerCase(Locale.ROOT)) && ADDON_KEYWORDS.stream().noneMatch(path::contains)) return;
+            if (seenItemKeys.add(key + (is.hasTag() ? "@" + is.getTag() : ""))) stacks.add(is);
+        };
+        CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverRecipeOutputs(collector));
+        scanGTOutputs(collector);
+        levelRecipeProvider.collectClientRecipes(collector);
         return stacks;
     }
 
-    private static void collectFilteredItemStack(ItemStack is, List<ItemStack> stacks, Set<String> seenItemKeys) {
-        if (is == null || is.isEmpty()) return;
-        Item item = is.getItem();
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(item);
-        if (key == null) return;
-
-        String ns = key.getNamespace().toLowerCase(Locale.ROOT);
-        String path = key.getPath().toLowerCase(Locale.ROOT);
-
-        if (!isRelevantAddonNamespaceOrKeyword(ns, path)) {
-            return;
-        }
-
-        String itemKey = key.toString() + (is.hasTag() ? "@" + is.getTag().toString() : "");
-        if (seenItemKeys.add(itemKey)) {
-            stacks.add(is);
-        }
-    }
-
-    private static boolean isRelevantAddonNamespaceOrKeyword(String ns, String path) {
-        return ns.equals("gtceu") || ns.equals("start_core") || ns.equals("gtceu_start")
-                || ns.equals("thermal") || ns.equals("thermal_expansion") || ns.equals("thermal_foundation")
-                || ns.equals("thermal_innovation") || ns.equals("thermal_extra") || ns.equals("cofh_core")
-                || ns.equals("systeams") || ns.equals("kubejs")
-                || path.contains("rotor") || path.contains("augment")
-                || path.contains("hatch") || path.contains("coil")
-                || path.contains("kit") || path.contains("component")
-                || path.contains("reflector");
-    }
-
-    private static void scanEmiOutputsIfLoaded(Consumer<ItemStack> collector) {
-        CoreMods.ViewerBridges.getActiveBridges().forEach(b -> b.discoverRecipeOutputs(collector));
-    }
-
-    private static void scanGTOutputsIfLoaded(Consumer<ItemStack> collector) {
+    private static void scanGTOutputs(Consumer<ItemStack> collector) {
         if (!CoreUtil.ModCompat.isGTLoaded() || RECIPE_TYPES_FIELD == null) return;
         try {
-            Object recipeTypes = RECIPE_TYPES_FIELD.get(null);
-            if (recipeTypes instanceof Iterable<?> iterable) {
-                scanGTRecipeTypes(iterable, collector);
+            if (!(RECIPE_TYPES_FIELD.get(null) instanceof Iterable<?> recipeTypes)) return;
+            List<ItemStack> outputs = new ArrayList<>();
+            for (Object rt : recipeTypes) {
+                if (rt == null) continue;
+                callThen(rt, "getRecipes", recipes -> {
+                    if (!(recipes instanceof Collection<?> col)) return;
+                    for (Object r : col) {
+                        outputs.clear();
+                        extractRecipeOutputs(r, outputs);
+                        outputs.forEach(collector);
+                    }
+                });
             }
         } catch (ReflectiveOperationException | LinkageError ignored) {}
     }
 
-    private static void scanGTRecipeTypes(Iterable<?> iterable, Consumer<ItemStack> collector) {
-        List<ItemStack> tempOutputs = new ArrayList<>();
-        for (Object rt : iterable) {
-            if (rt == null) continue;
-            processGTRecipeType(rt, tempOutputs, collector);
-        }
-    }
-
-    private static void processGTRecipeType(Object rt, List<ItemStack> tempOutputs, Consumer<ItemStack> collector) {
+    /** Calls a public no-argument method and hands a non-null result on. Reflection and missing-class errors are ignored. */
+    private static void callThen(Object obj, String methodName, Consumer<Object> use) {
         try {
-            Method mGetRecipes = rt.getClass().getMethod("getRecipes");
-            mGetRecipes.setAccessible(true);
-            Object recipes = mGetRecipes.invoke(rt);
-            if (recipes instanceof Collection<?> col) {
-                processGTRecipeCollection(col, tempOutputs, collector);
-            }
+            Method m = obj.getClass().getMethod(methodName);
+            m.setAccessible(true);
+            Object res = m.invoke(obj);
+            if (res != null) use.accept(res);
         } catch (ReflectiveOperationException | LinkageError ignored) {}
-    }
-
-    private static void processGTRecipeCollection(Collection<?> col, List<ItemStack> tempOutputs, Consumer<ItemStack> collector) {
-        for (Object r : col) {
-            tempOutputs.clear();
-            extractRecipeOutputs(r, tempOutputs);
-            for (ItemStack out : tempOutputs) {
-                collector.accept(out);
-            }
-        }
-    }
-
-    private static void scanClientRecipesIfPresent(Consumer<ItemStack> collector) {
-        levelRecipeProvider.collectClientRecipes(collector);
     }
 
     public static void extractRecipeOutputs(Object recipe, List<ItemStack> outputStacks) {
         if (recipe == null) return;
-
         for (CoreMods.ViewerBridge bridge : CoreMods.ViewerBridges.getActiveBridges()) {
-            if (bridge.extractRecipeOutputs(recipe, outputStacks)) {
-                return;
-            }
+            if (bridge.extractRecipeOutputs(recipe, outputStacks)) return;
         }
-
         if (recipe.getClass().getName().contains("GTRecipe")) {
-            extractGTRecipeOutputs(recipe, outputStacks);
-            return;
+            try {
+                Field outputsField = recipe.getClass().getField("outputs");
+                outputsField.setAccessible(true);
+                Object outs = outputsField.get(recipe);
+                if (outs != null) {
+                    extractItemStacks(outs, outputStacks);
+                    return;
+                }
+            } catch (ReflectiveOperationException | LinkageError ignored) {}
+            callThen(recipe, "outputs", outs -> extractItemStacks(outs, outputStacks));
+        } else if (recipe instanceof Recipe<?> r) {
+            ItemStack res = levelRecipeProvider.getRecipeResultItem(r);
+            if (res == null || res.isEmpty()) res = r.getResultItem(RegistryAccess.EMPTY);
+            if (res != null && !res.isEmpty()) outputStacks.add(res);
+        } else {
+            callThen(recipe, "getOutputs", outs -> extractItemStacks(outs, outputStacks));
+            callThen(recipe, "getResultItem", res -> {
+                if (res instanceof ItemStack is && !is.isEmpty()) outputStacks.add(is);
+            });
         }
-
-        if (recipe instanceof Recipe<?> r) {
-            extractVanillaRecipeOutputs(r, outputStacks);
-            return;
-        }
-
-        extractCustomRecipeOutputs(recipe, outputStacks);
-    }
-
-    private static void extractGTRecipeOutputs(Object recipe, List<ItemStack> outputStacks) {
-        try {
-            Field outputsField = recipe.getClass().getField("outputs");
-            outputsField.setAccessible(true);
-            Object outs = outputsField.get(recipe);
-            if (outs != null) {
-                extractItemStacks(outs, outputStacks);
-                return;
-            }
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
-
-        try {
-            Method outputsMethod = recipe.getClass().getMethod("outputs");
-            outputsMethod.setAccessible(true);
-            Object outs = outputsMethod.invoke(recipe);
-            if (outs != null) {
-                extractItemStacks(outs, outputStacks);
-            }
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
-    }
-
-    private static void extractVanillaRecipeOutputs(Recipe<?> r, List<ItemStack> outputStacks) {
-        ItemStack res = levelRecipeProvider.getRecipeResultItem(r);
-        if (res != null && !res.isEmpty()) {
-            outputStacks.add(res);
-            return;
-        }
-        res = r.getResultItem(RegistryAccess.EMPTY);
-        if (res != null && !res.isEmpty()) {
-            outputStacks.add(res);
-        }
-    }
-
-    private static void extractCustomRecipeOutputs(Object recipe, List<ItemStack> outputStacks) {
-        try {
-            Method getOutputsM = recipe.getClass().getMethod("getOutputs");
-            getOutputsM.setAccessible(true);
-            Object outs = getOutputsM.invoke(recipe);
-            if (outs != null) {
-                extractItemStacks(outs, outputStacks);
-            }
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
-
-        try {
-            Method getResultM = recipe.getClass().getMethod("getResultItem");
-            getResultM.setAccessible(true);
-            Object res = getResultM.invoke(recipe);
-            if (res instanceof ItemStack is && !is.isEmpty()) {
-                outputStacks.add(is);
-            }
-        } catch (ReflectiveOperationException | LinkageError ignored) {}
     }
 
     public static List<CoreCatalogAddon> crawlFastRegistries() {
         long startNanos = System.nanoTime();
         List<CoreCatalogAddon> rawList = new ArrayList<>();
         List<ItemStack> activeStacks = collectAllActiveItemStacks();
-
         for (CoreMods.Adapter adapter : CoreMods.getAllLoadedAdapters()) {
             adapter.discoverAddons(rawList, activeStacks);
         }
-
         List<CoreCatalogAddon> result = deduplicateAddons(rawList);
-        long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
-        com.gtceu.calcboard.CalcBoard.LOGGER.info(
-                "[GTCalcBoard] [Crawler] Fast Track: Loaded {} registry addons (raw: {}, active stacks: {}) in {}ms.",
-                result.size(), rawList.size(), activeStacks.size(), elapsedMs
-        );
+        CalcBoard.LOGGER.info("[GTCalcBoard] [Crawler] Fast Track: Loaded {} registry addons (raw: {}, active stacks: {}) in {}ms.",
+                result.size(), rawList.size(), activeStacks.size(), (System.nanoTime() - startNanos) / 1_000_000L);
         return result;
     }
 
-    private static volatile TagKey<Item>[] HIDDEN_TAGS = null;
-
-    @SuppressWarnings("unchecked")
-    private static TagKey<Item>[] getHiddenTags() {
-        if (HIDDEN_TAGS == null) {
-            synchronized (CoreCatalogCrawler.class) {
-                if (HIDDEN_TAGS == null) {
-                    var reg = Registries.ITEM;
-                    HIDDEN_TAGS = new TagKey[]{
-                            TagKey.create(reg, ResourceLocation.tryParse("c:hidden_from_recipe_viewers")),
-                            TagKey.create(reg, ResourceLocation.tryParse("forge:hidden_from_recipe_viewers")),
-                            TagKey.create(reg, ResourceLocation.tryParse("c:hidden_from_recipe_viewer")),
-                            TagKey.create(reg, ResourceLocation.tryParse("forge:hidden_from_recipe_viewer")),
-                            TagKey.create(reg, ResourceLocation.tryParse("emi:hidden_from_recipe_viewers")),
-                            TagKey.create(reg, ResourceLocation.tryParse("emi:hidden_from_recipe_viewer")),
-                            TagKey.create(reg, ResourceLocation.tryParse("jei:hidden_from_recipe_viewers")),
-                            TagKey.create(reg, ResourceLocation.tryParse("c:disabled")),
-                            TagKey.create(reg, ResourceLocation.tryParse("forge:disabled")),
-                            TagKey.create(reg, ResourceLocation.tryParse("c:disabled_items")),
-                            TagKey.create(reg, ResourceLocation.tryParse("forge:disabled_items"))
-                    };
-                }
-            }
-        }
-        return HIDDEN_TAGS;
+    /** Items with these tags are hidden from recipe viewers or turned off by the pack. Built on first use. */
+    private static final class HiddenTags {
+        static final List<TagKey<Item>> TAGS = java.util.stream.Stream.of(
+                "c:hidden_from_recipe_viewers", "forge:hidden_from_recipe_viewers", "c:hidden_from_recipe_viewer",
+                "forge:hidden_from_recipe_viewer", "emi:hidden_from_recipe_viewers", "emi:hidden_from_recipe_viewer",
+                "jei:hidden_from_recipe_viewers", "c:disabled", "forge:disabled", "c:disabled_items", "forge:disabled_items"
+        ).map(id -> TagKey.create(Registries.ITEM, ResourceLocation.tryParse(id))).toList();
     }
 
+    /** activeRecipeItems is not used. */
     public static boolean isItemDisabledOrHidden(Item item, Set<Item> activeRecipeItems) {
         if (item == null || item == Items.AIR) return true;
-
-        var holder = ForgeRegistries.ITEMS.getHolder(item);
-        if (holder.isPresent()) {
-            var h = holder.get();
-            for (TagKey<Item> tag : getHiddenTags()) {
-                if (h.containsTag(tag)) return true;
-            }
-        }
-
-        return false;
+        return ForgeRegistries.ITEMS.getHolder(item).map(h -> HiddenTags.TAGS.stream().anyMatch(h::containsTag)).orElse(false);
     }
 
     public static List<CoreCatalogAddon> crawlExhaustiveRecipesParallel(DoubleConsumer progressCallback) {
@@ -321,30 +199,24 @@ public class CoreCatalogCrawler {
                 adapter.discoverAddons(extraAddons, activeStacks);
             }
         } finally {
-            if (progressCallback != null) {
-                progressCallback.accept(1.0);
-            }
+            if (progressCallback != null) progressCallback.accept(1.0);
         }
-
         List<CoreCatalogAddon> result = deduplicateAddons(extraAddons);
-        long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
-        com.gtceu.calcboard.CalcBoard.LOGGER.info(
-                "[GTCalcBoard] [Crawler] Exhaustive Track: Completed scan in {}ms, total {} addons (raw: {}).",
-                elapsedMs, result.size(), extraAddons.size()
-        );
+        CalcBoard.LOGGER.info("[GTCalcBoard] [Crawler] Exhaustive Track: Completed scan in {}ms, total {} addons (raw: {}).",
+                (System.nanoTime() - startNanos) / 1_000_000L, result.size(), extraAddons.size());
         return result;
     }
 
+    /** Keeps the first addon for each id. */
     public static List<CoreCatalogAddon> deduplicateAddons(List<CoreCatalogAddon> sourceList) {
-        if (sourceList == null || sourceList.isEmpty()) return new ArrayList<>();
         Map<String, CoreCatalogAddon> unique = new LinkedHashMap<>();
         for (CoreCatalogAddon a : sourceList) {
-            if (a == null || a.getId() == null) continue;
-            unique.putIfAbsent(a.getId(), a);
+            if (a != null && a.getId() != null) unique.putIfAbsent(a.getId(), a);
         }
         return new ArrayList<>(unique.values());
     }
 
+    /** Digs item stacks out of whatever a mod's recipe holds: stacks, ingredients, maps, lists, arrays and wrapper objects. */
     public static void extractItemStacks(Object obj, List<ItemStack> outputStacks) {
         if (obj == null) return;
         if (obj instanceof ItemStack is) {
@@ -358,84 +230,45 @@ public class CoreCatalogCrawler {
             return;
         }
         for (CoreMods.ViewerBridge bridge : CoreMods.ViewerBridges.getActiveBridges()) {
-            if (bridge.extractRecipeOutputs(obj, outputStacks)) {
-                return;
-            }
+            if (bridge.extractRecipeOutputs(obj, outputStacks)) return;
         }
         if (obj instanceof Map<?, ?> map) {
             for (Object val : map.values()) extractItemStacks(val, outputStacks);
-            return;
-        }
-        if (obj instanceof Iterable<?> iter) {
+        } else if (obj instanceof Iterable<?> iter) {
             for (Object item : iter) extractItemStacks(item, outputStacks);
-            return;
-        }
-        if (obj instanceof Object[] arr) {
+        } else if (obj instanceof Object[] arr) {
             for (Object item : arr) extractItemStacks(item, outputStacks);
-            return;
+        } else {
+            String clName = obj.getClass().getName();
+            if (clName.contains("SizedIngredient")) {
+                invokeAndExtract(obj, "getInner", outputStacks);
+                invokeAndExtract(obj, "getItems", outputStacks);
+            } else if (clName.contains("Content")) {
+                invokeAndExtract(obj, "getContent", outputStacks);
+            } else {
+                for (Field f : obj.getClass().getFields()) {
+                    if (!STACK_FIELDS.contains(f.getName())) continue;
+                    try {
+                        extractUnlessSelf(obj, f.get(obj), outputStacks);
+                    } catch (ReflectiveOperationException ignored) {}
+                }
+                for (Method m : obj.getClass().getMethods()) {
+                    if (m.getParameterCount() != 0 || !STACK_METHODS.contains(m.getName())) continue;
+                    try {
+                        extractUnlessSelf(obj, m.invoke(obj), outputStacks);
+                    } catch (ReflectiveOperationException ignored) {}
+                }
+            }
         }
-
-        inspectKnownWrapperObjects(obj, outputStacks);
     }
 
-    private static void inspectKnownWrapperObjects(Object obj, List<ItemStack> outputStacks) {
-        String clName = obj.getClass().getName();
-        if (clName.contains("SizedIngredient")) {
-            invokeMethodAndExtract(obj, "getInner", outputStacks);
-            invokeMethodAndExtract(obj, "getItems", outputStacks);
-            return;
-        }
-        if (clName.contains("Content")) {
-            invokeMethodAndExtract(obj, "getContent", outputStacks);
-            return;
-        }
-
-        scanFieldsAndMethodsForStacks(obj, outputStacks);
-    }
-
-    private static void invokeMethodAndExtract(Object obj, String methodName, List<ItemStack> outputStacks) {
+    private static void invokeAndExtract(Object obj, String methodName, List<ItemStack> outputStacks) {
         try {
-            Method m = obj.getClass().getMethod(methodName);
-            Object res = m.invoke(obj);
-            if (res != null && res != obj) extractItemStacks(res, outputStacks);
+            extractUnlessSelf(obj, obj.getClass().getMethod(methodName).invoke(obj), outputStacks);
         } catch (ReflectiveOperationException ignored) {}
     }
 
-    private static void scanFieldsAndMethodsForStacks(Object obj, List<ItemStack> outputStacks) {
-        scanFieldsForStacks(obj, outputStacks);
-        scanMethodsForStacks(obj, outputStacks);
-    }
-
-    private static void scanFieldsForStacks(Object obj, List<ItemStack> outputStacks) {
-        Class<?> cl = obj.getClass();
-        for (Field f : cl.getFields()) {
-            if (!isTargetStackFieldName(f.getName())) continue;
-            try {
-                Object fVal = f.get(obj);
-                if (fVal != null && fVal != obj) extractItemStacks(fVal, outputStacks);
-            } catch (ReflectiveOperationException ignored) {}
-        }
-    }
-
-    private static boolean isTargetStackFieldName(String fn) {
-        return fn.equals("content") || fn.equals("stack") || fn.equals("itemStack") || fn.equals("ingredient") || fn.equals("inner") || fn.equals("outputs");
-    }
-
-    private static void scanMethodsForStacks(Object obj, List<ItemStack> outputStacks) {
-        Class<?> cl = obj.getClass();
-        for (Method m : cl.getMethods()) {
-            if (m.getParameterCount() != 0 || !isTargetStackMethodName(m.getName())) continue;
-            try {
-                Object res = m.invoke(obj);
-                if (res != null && res != obj) extractItemStacks(res, outputStacks);
-            } catch (ReflectiveOperationException ignored) {}
-        }
-    }
-
-    private static boolean isTargetStackMethodName(String mn) {
-        return mn.equals("getContent") || mn.equals("getItems") || mn.equals("getMatchingStacks") || mn.equals("getInner") || mn.equals("getItemStack") || mn.equals("getOutputs") || mn.equals("getOutputsList") || mn.equals("getResults") || mn.equals("getResultItem") || mn.equals("item");
+    private static void extractUnlessSelf(Object obj, Object value, List<ItemStack> outputStacks) {
+        if (value != obj) extractItemStacks(value, outputStacks);
     }
 }
-
-
-

@@ -15,14 +15,14 @@ public class CalcBoardSetup {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            com.gtceu.calcboard.CoreStorage.setCustomSaveDirectoryProvider(com.gtceu.calcboard.CalcBoardClient.Saves::getClientSaveFile);
-            com.gtceu.calcboard.CoreCatalogCrawler.setLevelRecipeProvider(com.gtceu.calcboard.CalcBoardClient.INSTANCE);
+            CoreStorage.setCustomSaveDirectoryProvider(CalcBoardClient.Saves::getClientSaveFile);
+            CoreCatalogCrawler.setLevelRecipeProvider(CalcBoardClient.INSTANCE);
             if (CoreUtil.ModCompat.isAe2Loaded()) {
-                com.gtceu.calcboard.CompatAe2.Patterns.getInstance();
-                MinecraftForge.EVENT_BUS.register(com.gtceu.calcboard.CompatAe2Gui.CraftConfirm.class);
+                CompatAe2.Patterns.getInstance();
+                MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm.class);
             }
-            com.gtceu.calcboard.CoreModelProps.Badges.setLoopScaledListener(node -> com.gtceu.calcboard.ClientTutorial.getInstance().onLoopScaled());
-            com.gtceu.calcboard.ClientWeb.getInstance().start();
+            CoreModelProps.Badges.setLoopScaledListener(node -> ClientTutorial.getInstance().onLoopScaled());
+            ClientWeb.getInstance().start();
         });
     }
 
@@ -36,12 +36,9 @@ public class CalcBoardSetup {
     public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener) resourceManager -> {
             CoreCatalogAddon.Catalog.getInstance().markDirty();
-            com.gtceu.calcboard.CoreCatalogParts.Structures.invalidateTextCaches();
-            com.gtceu.calcboard.CoreMods.ViewerBridges.invalidateAllTextCaches();
-            com.gtceu.calcboard.ClientSearchDialog.clearGlobalCache();
+            CoreCatalogParts.Structures.invalidateTextCaches();
+            CoreMods.ViewerBridges.invalidateAllTextCaches();
+            ClientSearchDialog.clearGlobalCache();
         });
     }
 }
-
-
-

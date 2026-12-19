@@ -6,19 +6,20 @@ import net.minecraft.resources.ResourceLocation;
 public final class CoreModelTypes {
     private CoreModelTypes() {}
 
-    /**
-     * Visual presentation mode of a shared machine pool frame.
-     */
+    /** The constant after this one, wrapping round. */
+    private static <E extends Enum<E>> E nextOf(E e) {
+        E[] all = e.getDeclaringClass().getEnumConstants();
+        return all[(e.ordinal() + 1) % all.length];
+    }
+
+    /** How a shared machine pool frame is drawn. */
     public enum PoolView {
         EXPANDED_FRAME,
         EMBEDDED_PANEL,
         FOLDED_CARD
     }
 
-    /**
-     * Dedicated GUI Scale override options for the Calculator Board screen.
-     * Allows decoupling the Board Screen resolution from Minecraft's global game GUI scale.
-     */
+    /** The board's own GUI scale, apart from the game's. */
     public enum GuiScale {
         AUTO(0, "gui.gtcalcboard.scale.auto"),
         SCALE_1X(1, "gui.gtcalcboard.scale.1x"),
@@ -34,17 +35,12 @@ public final class CoreModelTypes {
             this.translationKey = translationKey;
         }
 
-        public String getTranslationKey() {
-            return translationKey;
-        }
-
         public String getDisplayName() {
-            return net.minecraft.network.chat.Component.translatable(translationKey).getString();
+            return Component.translatable(translationKey).getString();
         }
 
         public GuiScale next() {
-            GuiScale[] values = values();
-            return values[(ordinal() + 1) % values.length];
+            return nextOf(this);
         }
 
         public int resolveEffectiveScale(int gameGuiScale) {
@@ -68,76 +64,34 @@ public final class CoreModelTypes {
         }
     }
 
-    /**
-     * Energy and driving mechanics type for RecipeNodes (RFC-004).
-     */
+    /** What drives a recipe. */
     public enum Energy {
-        /** GregTech electric machine (LV~MAX voltage tiers, 4x overclocking, EU/t) */
-        ELECTRIC_EU("EU/t", 0xFF55FFFF, true, true),
-
-        /** Thermal / Mekanism RF/FE electric machine or generator */
-        ELECTRIC_FE("FE/t", 0xFFFF5555, false, false),
-
-        /** Create kinetic machinery (Stress Units & RPM) */
-        KINETIC_SU("SU", 0xFFFFAA00, false, false),
-
-        /** Thermal Systeams Steam Boiler or self-combustion thermal generator (0 EU/t, Steam output) */
-        HEAT_OR_SELF("Steam", 0xFF55FF88, false, false),
-
-        /** Botania Mana machinery */
-        MANA("Mana/t", 0xFF55FFFF, false, false),
-
-        /** Passive / manual / unpowered recipe (Crafting table, stonecutter, campfire, stone barrel, etc.) */
-        NONE("-", 0xFF888888, false, false);
+        ELECTRIC_EU("EU/t"),   // GregTech electric
+        ELECTRIC_FE("FE/t"),   // Thermal / Mekanism RF
+        KINETIC_SU("SU"),      // Create stress units
+        HEAT_OR_SELF("Steam"), // steam boilers and self-burning generators
+        MANA("Mana/t"),
+        NONE("-");             // crafting table, campfire and other unpowered recipes
 
         private final String unitLabel;
-        private final int accentColor;
-        private final boolean supportsGtVoltageTiers;
-        private final boolean supportsGtOverclockMode;
 
-        Energy(String unitLabel, int accentColor, boolean supportsGtVoltageTiers, boolean supportsGtOverclockMode) {
+        Energy(String unitLabel) {
             this.unitLabel = unitLabel;
-            this.accentColor = accentColor;
-            this.supportsGtVoltageTiers = supportsGtVoltageTiers;
-            this.supportsGtOverclockMode = supportsGtOverclockMode;
         }
 
         public String getUnitLabel() {
             return unitLabel;
         }
-
-        public boolean supportsGtVoltageTiers() {
-            return supportsGtVoltageTiers;
-        }
-
-        public boolean supportsGtOverclockMode() {
-            return supportsGtOverclockMode;
-        }
     }
 
-    /**
-     * Defines the flow splitting behavior for outgoing lines on a Junction/Reroute node.
-     */
+    /** How a junction splits its flow over its outgoing wires. */
     public enum SplitMode {
-        PROPORTIONAL("gui.gtcalcboard.junction.split_mode.proportional"),
-        EQUAL("gui.gtcalcboard.junction.split_mode.equal"),
-        WEIGHTED("gui.gtcalcboard.junction.split_mode.weighted");
-
-        private final String translationKey;
-
-        SplitMode(String translationKey) {
-            this.translationKey = translationKey;
-        }
-
-        public String getTranslationKey() {
-            return translationKey;
-        }
+        PROPORTIONAL,
+        EQUAL,
+        WEIGHTED
     }
 
-    /**
-     * Display mode for fluid rates and amounts.
-     * Supports AUTO (adaptive mB/B scaling), ALWAYS_MB (forced mB), and ALWAYS_B (forced Buckets).
-     */
+    /** Fluid amounts in mB, in buckets, or whichever fits. */
     public enum FluidUnit {
         AUTO("Auto", "gui.gtcalcboard.config.fluid_unit.auto"),
         ALWAYS_MB("mB", "gui.gtcalcboard.config.fluid_unit.always_mb"),
@@ -159,19 +113,12 @@ public final class CoreModelTypes {
             return translationKey;
         }
 
-        public String getLangKey() {
-            return translationKey;
-        }
-
         public FluidUnit next() {
-            FluidUnit[] values = values();
-            return values[(ordinal() + 1) % values.length];
+            return nextOf(this);
         }
     }
 
-    /**
-     * Represents the boiler type/tier for GregTech steam boilers.
-     */
+    /** GregTech steam boiler types. */
     public enum BoilerTier {
         LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, 0xFFD28C38, ResourceLocation.tryParse("gtceu:lp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:lp_steam_liquid_boiler"), false),
         HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, 0xFFAAAAAA, ResourceLocation.tryParse("gtceu:hp_steam_solid_boiler"), ResourceLocation.tryParse("gtceu:hp_steam_liquid_boiler"), false),
@@ -219,7 +166,9 @@ public final class CoreModelTypes {
             return isLiquid ? speedMultiplierLiquid : speedMultiplierSolid;
         }
 
-        public double getLargeBoilerSpeedMultiplier(boolean isLiquid) {
+        /** For a large boiler recipe the speed is relative to the bronze large boiler. */
+        public double getSpeedMultiplier(boolean isLiquid, boolean isLargeBoiler) {
+            if (!isLargeBoiler) return getSpeedMultiplier(isLiquid);
             return switch (this) {
                 case LARGE_BRONZE -> 1.0;
                 case LARGE_STEEL -> 1800.0 / 800.0;
@@ -228,14 +177,6 @@ public final class CoreModelTypes {
                 case LP_BRONZE -> (isLiquid ? 15.0 : 6.0) / 800.0;
                 case HP_STEEL -> (isLiquid ? 30.0 : 15.0) / 800.0;
             };
-        }
-
-        public double getSpeedMultiplier(boolean isLiquid, boolean isLargeBoiler) {
-            return isLargeBoiler ? getLargeBoilerSpeedMultiplier(isLiquid) : getSpeedMultiplier(isLiquid);
-        }
-
-        public double getSpeedMultiplier() {
-            return speedMultiplierSolid;
         }
 
         public double getSteamRatePerSec(boolean isLiquid) {
@@ -288,14 +229,11 @@ public final class CoreModelTypes {
                 if (p.contains("steel_boiler") || p.contains("hp_") || p.contains("high_pressure") || p.contains("steel_liquid_boiler")) return HP_STEEL;
                 if (p.contains("bronze_boiler") || p.contains("lp_") || p.contains("small_boiler") || p.contains("bronze_liquid_boiler")) return LP_BRONZE;
             }
-            if (node.isMultiblock()) return LARGE_BRONZE;
-            return LP_BRONZE;
+            return node.isMultiblock() ? LARGE_BRONZE : LP_BRONZE;
         }
     }
 
-    /**
-     * Star Technology threading helix definitions with voltage tiers, categories, and speed/parallel stats.
-     */
+    /** Star Technology threading helixes and their stats. */
     public enum ThreadingHelix {
         // Supreme
         UEV_SUPREME("start_core:uev_supreme_thread_helix", "UEV Supreme", Voltage.UEV, Category.SUPREME, 20, 0, 0, 0, 0),
@@ -318,26 +256,10 @@ public final class CoreModelTypes {
         OPV_WEAVING("start_core:opv_weaving_thread_helix", "OpV Weaving", Voltage.OpV, Category.WEAVING, 9, 6, 10, 0, 25);
 
         public enum Category {
-            SUPREME("gui.gtcalcboard.threading.cat.supreme", "Supreme (General)"),
-            OVERDRIVE("gui.gtcalcboard.threading.cat.overdrive", "Overdrive (Speed)"),
-            COPROCESSOR("gui.gtcalcboard.threading.cat.coprocessor", "Co-Processor (Parallels)"),
-            WEAVING("gui.gtcalcboard.threading.cat.weaving", "Weaving (Multi-thread)");
-
-            private final String translationKey;
-            private final String englishName;
-
-            Category(String translationKey, String englishName) {
-                this.translationKey = translationKey;
-                this.englishName = englishName;
-            }
-
-            public String getTranslationKey() {
-                return translationKey;
-            }
-
-            public String getEnglishName() {
-                return englishName;
-            }
+            SUPREME,
+            OVERDRIVE,
+            COPROCESSOR,
+            WEAVING
         }
 
         private final ResourceLocation id;
@@ -373,15 +295,10 @@ public final class CoreModelTypes {
 
         public Component getDisplayName() {
             try {
-                if (id != null && net.minecraftforge.registries.ForgeRegistries.ITEMS != null) {
-                    net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
-                    if (item != null && item != net.minecraft.world.item.Items.AIR) {
-                        return item.getDescription();
-                    }
-                }
-            } catch (Throwable ignored) {}
-            String key = "gui.gtcalcboard.threading.helix." + name().toLowerCase(java.util.Locale.ROOT);
-            return Component.translatable(key);
+                net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
+                if (item != null && item != net.minecraft.world.item.Items.AIR) return item.getDescription();
+            } catch (Throwable ignored) {} // no registry in tests or without Star Technology
+            return Component.translatable("gui.gtcalcboard.threading.helix." + name().toLowerCase(java.util.Locale.ROOT));
         }
 
         public Voltage getTier() {
@@ -413,26 +330,23 @@ public final class CoreModelTypes {
         }
 
         public static ThreadingHelix fromId(ResourceLocation id) {
-            if (id == null) return null;
             for (ThreadingHelix h : values()) {
-                if (h.id != null && h.id.equals(id)) return h;
+                if (h.id.equals(id)) return h;
             }
             return null;
         }
 
+        /** By item id or by constant name. */
         public static ThreadingHelix fromId(String idStr) {
             if (idStr == null) return null;
             for (ThreadingHelix h : values()) {
-                if (h.id != null && h.id.toString().equals(idStr)) return h;
-                if (h.name().equalsIgnoreCase(idStr)) return h;
+                if (h.id.toString().equals(idStr) || h.name().equalsIgnoreCase(idStr)) return h;
             }
             return null;
         }
     }
 
-    /**
-     * GregTech voltage tiers (ULV to MAX) with exact EU/t voltage ratings, badge colors, and text formatting codes.
-     */
+    /** GregTech voltage tiers, ULV to MAX. */
     public enum Voltage {
         ULV("ULV", 8L, 0xFF8C8C8C, "§7"),
         LV("LV", 32L, 0xFFFFFFFF, "§f"),
@@ -479,11 +393,8 @@ public final class CoreModelTypes {
         }
 
         public static Voltage getTierForVoltage(long voltage) {
-            if (voltage <= 8) return ULV;
-            for (int i = 1; i < values().length; i++) {
-                if (voltage <= values()[i].voltage) {
-                    return values()[i];
-                }
+            for (Voltage t : values()) {
+                if (voltage <= t.voltage) return t;
             }
             return MAX;
         }
@@ -491,19 +402,14 @@ public final class CoreModelTypes {
         public static Voltage getMaxTierProvided(long totalEUtCapacity) {
             Voltage tier = ULV;
             for (Voltage t : values()) {
-                if (totalEUtCapacity >= t.voltage) {
-                    tier = t;
-                } else {
-                    break;
-                }
+                if (totalEUtCapacity < t.voltage) break;
+                tier = t;
             }
             return tier;
         }
 
         public static Voltage getByIndex(int index) {
-            if (index < 0) return ULV;
-            if (index >= values().length) return MAX;
-            return values()[index];
+            return index < 0 ? ULV : index >= values().length ? MAX : values()[index];
         }
 
         public static Voltage fromVoltage(long voltage) {
@@ -513,17 +419,13 @@ public final class CoreModelTypes {
         public static Voltage fromName(String name) {
             if (name == null || name.isEmpty()) return null;
             for (Voltage t : values()) {
-                if (t.name().equalsIgnoreCase(name) || t.getName().equalsIgnoreCase(name)) {
-                    return t;
-                }
+                if (t.name().equalsIgnoreCase(name) || t.name.equalsIgnoreCase(name)) return t;
             }
             return null;
         }
     }
 
-    /**
-     * Overclock calculation modes defining energy and processing speed multipliers per voltage tier step.
-     */
+    /** How much EU and speed each tier of overclock gives. */
     public enum Overclock {
         STANDARD("Standard (4x EU / 2x Speed)", 4.0, 2.0),
         PERFECT("Perfect (4x EU / 4x Speed)", 4.0, 4.0),
@@ -551,51 +453,29 @@ public final class CoreModelTypes {
             return speedFactor;
         }
 
-        /**
-         * Calculates resulting duration (ticks) and energy (EU/t) given base values and tier delta.
-         */
+        /** Duration and EU/t after overclocking {@code tierDelta} tiers. */
         public OverclockResult calculate(double baseDurationTicks, double baseEUt, int tierDelta) {
-            if (tierDelta <= 0) {
-                return new OverclockResult(baseDurationTicks, baseEUt, 1.0, 0);
-            }
-
-            double currentDuration = baseDurationTicks;
-            double currentEUt = baseEUt;
-            int performedOcs = 0;
-
+            if (tierDelta <= 0) return new OverclockResult(baseDurationTicks, baseEUt, 1.0, 0);
+            double duration = baseDurationTicks;
+            double eut = baseEUt;
+            // Step by step, not Math.pow, so the numbers stay exactly as before.
             for (int i = 0; i < tierDelta; i++) {
-                currentEUt *= energyFactor;
-                currentDuration /= speedFactor;
-                performedOcs++;
+                eut *= energyFactor;
+                duration /= speedFactor;
             }
-
-            // Calculate batches per tick if duration falls below 1 tick (sub-tick execution)
-            double batchesPerTick = 1.0;
-            double effectiveDurationTicks = currentDuration;
-            if (currentDuration < 1.0 && currentDuration > 0) {
-                batchesPerTick = 1.0 / currentDuration;
-                effectiveDurationTicks = 1.0;
-            }
-
-            return new OverclockResult(effectiveDurationTicks, currentEUt, batchesPerTick, performedOcs);
+            // Below one tick it runs several batches per tick.
+            if (duration < 1.0 && duration > 0) return new OverclockResult(1.0, eut, 1.0 / duration, tierDelta);
+            return new OverclockResult(duration, eut, 1.0, tierDelta);
         }
 
-        public static record OverclockResult(
-            double durationTicks,
-            double eut,
-            double batchesPerTick,
-            int overclocks
-        ) {
+        public record OverclockResult(double durationTicks, double eut, double batchesPerTick, int overclocks) {
             public double getCyclesPerSecond() {
-                if (durationTicks <= 0) return 20.0 * batchesPerTick;
-                return (20.0 / durationTicks) * batchesPerTick;
+                return durationTicks <= 0 ? 20.0 * batchesPerTick : (20.0 / durationTicks) * batchesPerTick;
             }
         }
     }
 
-    /**
-     * Display mode for power (EU/t vs Amperes).
-     */
+    /** Power shown as EU/t, Amperes or both. */
     public enum PowerDisplay {
         EUT("EU/t", "gui.gtcalcboard.power_mode.eut"),
         AMPS("Amperes (A)", "gui.gtcalcboard.power_mode.amps"),
@@ -618,115 +498,59 @@ public final class CoreModelTypes {
         }
 
         public PowerDisplay next() {
-            PowerDisplay[] vals = values();
-            return vals[(this.ordinal() + 1) % vals.length];
+            return nextOf(this);
         }
 
-        /**
-         * Formats an Amperes number with up to 2 decimal places cleanly (e.g. 1A, 2.5A, 0.25A).
-         */
-        public static String formatAmps(double amps, Voltage tier) {
-            return CoreUtil.Numbers.formatAmps(amps, tier);
-        }
-
-        public static String formatEUtVal(double eut) {
-            return CoreUtil.Numbers.formatEUt(eut);
-        }
-
-        /**
-         * Formats power for a single node card.
-         */
+        /** The power line of a machine card. */
         public String formatNodePower(CoreModelNode node) {
             if (node == null) return "0 EU/t";
-            if (node.getEnergyType() == Energy.NONE) {
-                return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
-            }
-            if (node.getEnergyType() == Energy.HEAT_OR_SELF) {
-                return "§6♨";
-            }
+            if (node.getEnergyType() == Energy.NONE) return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
+            if (node.getEnergyType() == Energy.HEAT_OR_SELF) return "§6♨";
             if (node.getSteamMode() != null && node.getSteamMode().isSteam()) {
                 double steamPerSec = node.getBaseEUt() * 2.0 * 20.0 * node.getMachineCount();
                 return String.format(java.util.Locale.ROOT, "§b♨ %,.0f mB/s", steamPerSec);
             }
             double totalEUt = node.getEffectiveTotalEUt();
-            Voltage tier = node.getTargetTier();
-            if (tier == null) tier = Voltage.LV;
-            long voltage = tier.getVoltage();
-            double amps = totalEUt / (double) voltage;
-            boolean isGen = node.isGenerator();
-
-            String genTag = Component.translatable("gui.gtcalcboard.gen_tag").getString();
-            String drainTag = Component.translatable("gui.gtcalcboard.drain_tag").getString();
-            String formattedEUt = formatEUtVal(totalEUt);
-            String formattedAmps = formatAmps(amps, tier);
-
-            String formattedAmpsFull = (Math.abs(amps) >= 10_000.0 || (Math.abs(amps) < 0.0001 && amps != 0.0))
-                    ? formattedAmps
+            Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : Voltage.LV;
+            double amps = totalEUt / (double) tier.getVoltage();
+            String head = node.isGenerator() ? "§a+" : "§e";
+            String eut = CoreUtil.Numbers.formatEUt(totalEUt);
+            String ampsText = CoreUtil.Numbers.formatAmps(amps, tier);
+            String ampsFull = (Math.abs(amps) >= 10_000.0 || (Math.abs(amps) < 0.0001 && amps != 0.0))
+                    ? ampsText
                     : String.format(java.util.Locale.ROOT, "%.1fA %s", amps, tier.getName());
 
             if (node.isModule()) {
-                String tag = isGen ? genTag : drainTag;
-                return switch (this) {
-                    case EUT -> isGen 
-                        ? String.format("§a+%s §7(%s)", formattedEUt, tag)
-                        : String.format("§e%s §7(%s)", formattedEUt, tag);
-                    case AMPS -> isGen
-                        ? String.format("§a+%s §7(%s)", formattedAmpsFull, tag)
-                        : String.format("§e%s §7(%s)", formattedAmpsFull, tag);
-                    case BOTH -> isGen
-                        ? String.format("§a+%s §7(%s, %s)", formattedEUt, formattedAmps, tag)
-                        : String.format("§e%s §7(%s, %s)", formattedEUt, formattedAmps, tag);
+                String tag = Component.translatable(node.isGenerator() ? "gui.gtcalcboard.gen_tag" : "gui.gtcalcboard.drain_tag").getString();
+                return head + switch (this) {
+                    case EUT -> eut + " §7(" + tag + ")";
+                    case AMPS -> ampsFull + " §7(" + tag + ")";
+                    case BOTH -> eut + " §7(" + ampsText + ", " + tag + ")";
                 };
             }
-
-            return switch (this) {
-                case EUT -> isGen
-                    ? String.format("§a+%s §7(%s)", formattedEUt, tier.getName())
-                    : String.format("§e%s §7(%s)", formattedEUt, tier.getName());
-                case AMPS -> isGen
-                    ? String.format("§a+%s", formattedAmpsFull)
-                    : String.format("§e%s", formattedAmpsFull);
-                case BOTH -> isGen
-                    ? String.format("§a+%s §7(%s)", formattedEUt, formattedAmps)
-                    : String.format("§e%s §7(%s)", formattedEUt, formattedAmps);
+            return head + switch (this) {
+                case EUT -> eut + " §7(" + tier.getName() + ")";
+                case AMPS -> ampsFull;
+                case BOTH -> eut + " §7(" + ampsText + ")";
             };
         }
 
-        /**
-         * Formats power for the Overview panel.
-         */
+        /** The power line of the Overview panel; below zero the page makes power. */
         public String formatSummaryPower(double totalEUt, Voltage tier) {
             if (tier == null) tier = Voltage.LV;
-            long voltage = tier.getVoltage();
-            String genTag = Component.translatable("gui.gtcalcboard.gen_tag").getString();
-
-            if (totalEUt < -0.001) {
-                double posEUt = -totalEUt;
-                double amps = posEUt / (double) voltage;
-                String formattedEUt = formatEUtVal(posEUt);
-                String formattedAmps = formatAmps(amps, tier);
-                return switch (this) {
-                    case EUT -> String.format("§a+%s §7(%s) §2(%s)", formattedEUt, formattedAmps, genTag);
-                    case AMPS -> String.format("§a+%s §2(%s)", formattedAmps, genTag);
-                    case BOTH -> String.format("§a+%s §7(%s) §2(%s)", formattedEUt, formattedAmps, genTag);
-                };
-            } else {
-                double amps = totalEUt / (double) voltage;
-                String formattedEUt = formatEUtVal(totalEUt);
-                String formattedAmps = formatAmps(amps, tier);
-                return switch (this) {
-                    case EUT -> String.format("§e%s §7(%s)", formattedEUt, formattedAmps);
-                    case AMPS -> String.format("§e%s", formattedAmps);
-                    case BOTH -> String.format("§e%s §7(%s)", formattedEUt, formattedAmps);
-                };
+            boolean generates = totalEUt < -0.001;
+            double shown = generates ? -totalEUt : totalEUt;
+            String eut = CoreUtil.Numbers.formatEUt(shown);
+            String amps = CoreUtil.Numbers.formatAmps(shown / (double) tier.getVoltage(), tier);
+            if (generates) {
+                String genTag = Component.translatable("gui.gtcalcboard.gen_tag").getString();
+                return this == AMPS ? "§a+" + amps + " §2(" + genTag + ")" : "§a+" + eut + " §7(" + amps + ") §2(" + genTag + ")";
             }
+            return this == AMPS ? "§e" + amps : "§e" + eut + " §7(" + amps + ")";
         }
     }
 
-    /**
-     * Flexible rate time units for scaling and rendering ingredient flow rates.
-     * Supports /t (tick), /s (second), /min (minute), /h (hour), /d (day), 1x (per craft).
-     */
+    /** The time unit rates are shown in; 1x is per craft. */
     public enum RateUnit {
         PER_TICK("/t", 0.05, "gui.gtcalcboard.unit.per_tick"),
         PER_SECOND("/s", 1.0, "gui.gtcalcboard.unit.per_second"),
@@ -762,29 +586,24 @@ public final class CoreModelTypes {
         }
 
         public RateUnit next() {
-            RateUnit[] values = values();
-            return values[(ordinal() + 1) % values.length];
+            return nextOf(this);
         }
     }
 
-    /**
-     * Represents the Steam Processing Mode for GregTech CEu steam-era machines.
-     */
+    /** Steam-era GregTech machines: electric, low or high pressure steam. */
     public enum SteamMode {
-        NONE("Electric", "§f", 1.0, 0xFFFFFFFF),
-        LOW_PRESSURE("LP Steam", "§6", 2.0, 0xFFD28C38),
-        HIGH_PRESSURE("HP Steam", "§7", 1.0, 0xFFAAAAAA);
+        NONE("Electric", "§f", 1.0),
+        LOW_PRESSURE("LP Steam", "§6", 2.0),
+        HIGH_PRESSURE("HP Steam", "§7", 1.0);
 
         private final String displayName;
         private final String formatCode;
         private final double durationMultiplier;
-        private final int color;
 
-        SteamMode(String displayName, String formatCode, double durationMultiplier, int color) {
+        SteamMode(String displayName, String formatCode, double durationMultiplier) {
             this.displayName = displayName;
             this.formatCode = formatCode;
             this.durationMultiplier = durationMultiplier;
-            this.color = color;
         }
 
         public boolean isSteam() {
@@ -802,48 +621,23 @@ public final class CoreModelTypes {
         public double getDurationMultiplier() {
             return durationMultiplier;
         }
-
-        public int getColor() {
-            return color;
-        }
-
-        public String getShortName() {
-            return this == HIGH_PRESSURE ? "HP" : (this == LOW_PRESSURE ? "LP" : "EL");
-        }
-
-        public static SteamMode fromString(String name) {
-            if (name == null) return NONE;
-            try {
-                return valueOf(name.toUpperCase());
-            } catch (IllegalArgumentException e) {
-                return NONE;
-            }
-        }
     }
 
-    /**
-     * Defines the external supply behavior of a Junction/Reroute node.
-     */
+    /** Where a junction gets its supply from, or whether it drains. */
     public enum Supply {
-        NONE("gui.gtcalcboard.junction.supply_mode.none", false, false),
-        INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", true, false),
-        FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", true, false),
-        VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", false, true),
-        FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", false, true),
-        LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", true, false);
+        NONE("gui.gtcalcboard.junction.supply_mode.none", false),
+        INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", true),
+        FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", true),
+        VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", false),
+        FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", false),
+        LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", true);
 
         private final String translationKey;
         private final boolean isExternal;
-        private final boolean isSink;
 
         Supply(String translationKey, boolean isExternal) {
-            this(translationKey, isExternal, false);
-        }
-
-        Supply(String translationKey, boolean isExternal, boolean isSink) {
             this.translationKey = translationKey;
             this.isExternal = isExternal;
-            this.isSink = isSink;
         }
 
         public String getTranslationKey() {
@@ -853,48 +647,16 @@ public final class CoreModelTypes {
         public boolean isExternal() {
             return isExternal;
         }
-
-        public boolean isSink() {
-            return isSink;
-        }
-
-        public boolean isFixedDrain() {
-            return this == FIXED_DRAIN;
-        }
     }
 
-    /**
-     * Display modes for the top toolbar widget.
-     * Controls whether buttons render in full text, compact icon-only mode, or automatically adapt.
-     */
+    /** Toolbar layout; saved in the settings by name. */
     public enum ToolbarMode {
-        AUTO("gui.gtcalcboard.toolbar.auto"),
-        COMPACT("gui.gtcalcboard.toolbar.compact"),
-        FULL("gui.gtcalcboard.toolbar.full");
-
-        private final String translationKey;
-
-        ToolbarMode(String translationKey) {
-            this.translationKey = translationKey;
-        }
-
-        public String getTranslationKey() {
-            return translationKey;
-        }
-
-        public String getDisplayName() {
-            return net.minecraft.network.chat.Component.translatable(translationKey).getString();
-        }
-
-        public ToolbarMode next() {
-            ToolbarMode[] values = values();
-            return values[(ordinal() + 1) % values.length];
-        }
+        AUTO,
+        COMPACT,
+        FULL
     }
 
-    /**
-     * Visual mode for canvas wire pulse flow animations.
-     */
+    /** How the moving dots on wires behave. */
     public enum WireAnimation {
         RATE_MODULATED("gui.gtcalcboard.wire_anim.rate_modulated"),
         UNIFORM_LEGACY("gui.gtcalcboard.wire_anim.uniform"),
@@ -906,17 +668,12 @@ public final class CoreModelTypes {
             this.translationKey = translationKey;
         }
 
-        public String getTranslationKey() {
-            return translationKey;
-        }
-
         public String getDisplayName() {
             return Component.translatable(translationKey).getString();
         }
 
         public WireAnimation next() {
-            WireAnimation[] values = values();
-            return values[(this.ordinal() + 1) % values.length];
+            return nextOf(this);
         }
     }
 }
