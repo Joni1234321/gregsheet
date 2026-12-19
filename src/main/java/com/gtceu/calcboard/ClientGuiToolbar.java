@@ -23,10 +23,14 @@ public class ClientGuiToolbar {
     public final ClientGuiActions.Toolbar actionHandler;
 
     /** A button on the bar. Positions are worked out each frame. */
-    private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w, boolean selected) {}
+    private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w) {}
 
-    /** A row in the More menu. A null label draws a dividing line. */
-    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen) {
+    /** A row in a menu. A null label draws a dividing line. A selected row is lit up. */
+    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen, boolean selected) {
+        MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen) {
+            this(label, shortcut, tooltipKey, action, keepOpen, false);
+        }
+
         static MenuItem divider() { return new MenuItem(null, null, null, null, false); }
 
         int height() { return label == null ? 5 : ROW_H; }
@@ -38,9 +42,10 @@ public class ClientGuiToolbar {
     private final List<Button> buttons = new ArrayList<>();
     private final List<MenuItem> menuItems = new ArrayList<>();
     public boolean menuOpen = false;
+    /** Which menu is open: the rate units, or More. */
+    private boolean rateMenu = false;
     private boolean fitInMenu = false;
-    private boolean rateInMenu = false;
-    private int moreBtnX, moreBtnW;
+    private int moreBtnX, moreBtnW, rateBtnX, rateBtnW;
     private int menuX, menuW, menuH, menuScroll;
     private int tbX, tbY, tbW, tbH = 18;
 
@@ -76,26 +81,28 @@ public class ClientGuiToolbar {
         return Component.translatable(key).getString();
     }
 
-    /** Lays out the bar. On a narrow window the rate tabs, then Fit View, move into More. */
+    /** Lays out the bar. On a narrow window Fit View moves into More. */
     private void layoutButtons(Font font) {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
         String title = page != null && page.name != null && !page.name.isEmpty() ? page.name : "Untitled Page";
         String more = text("gui.gtcalcboard.toolbar.more") + " ▼";
         int rightStart = tbX + tbW - 70;
 
-        for (int hide = 0; hide <= 2; hide++) {
+        for (int hide = 0; hide <= 1; hide++) {
             buttons.clear();
-            rateInMenu = hide >= 1;
-            fitInMenu = hide >= 2;
+            fitInMenu = hide >= 1;
             int x = tbX + 2;
             x = add(font, x, font.plainSubstrByWidth(title, 120) + " ▼", "gui.gtcalcboard.tooltip.btn_switch_page", Theme.TEXT, screen.dialogManager::openQuickPageSwitcher) + 2;
             x = add(font, x, text("gui.gtcalcboard.search"), "gui.gtcalcboard.tooltip.btn_search_recipes", Theme.TEXT, this::openSearch);
             x = add(font, x, text("gui.gtcalcboard.arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard);
             x = add(font, x, text("gui.gtcalcboard.auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, this.actionHandler::performDefaultAutoRatio);
             if (!fitInMenu) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView);
-            if (!rateInMenu) x = addRateTabs(font, x);
+            rateBtnX = x;
+            x = add(font, x, ClientGuiFormat.getActiveTimeUnit().suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit",
+                    menuOpen && rateMenu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(true));
+            rateBtnW = x - GAP - rateBtnX;
             moreBtnX = x;
-            x = add(font, x, more, "gui.gtcalcboard.toolbar.more_tooltip", menuOpen ? Theme.SELECTED : Theme.TEXT, this::toggleMenu);
+            x = add(font, x, more, "gui.gtcalcboard.toolbar.more_tooltip", menuOpen && !rateMenu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(false));
             moreBtnW = x - GAP - moreBtnX;
             if (x <= rightStart) break;
         }
@@ -108,29 +115,18 @@ public class ClientGuiToolbar {
 
     private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action) {
         int w = Math.max(18, font.width(label) + 10);
-        buttons.add(new Button(label, tooltipKey, color, action, x, w, false));
+        buttons.add(new Button(label, tooltipKey, color, action, x, w));
         return x + w + GAP;
     }
 
-    /** One tab per rate unit, side by side. The unit in use is lit up. */
-    private int addRateTabs(Font font, int x) {
-        CoreModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
-        for (CoreModelTypes.RateUnit unit : CoreModelTypes.RateUnit.values()) {
-            int w = font.width(unit.suffix) + 8;
-            buttons.add(new Button(unit.suffix, unit.translationKey, Theme.MUTED, () -> setTimeUnit(unit), x, w, unit == active));
-            x += w;
-        }
-        return x + GAP;
-    }
-
     private void drawButton(GuiGraphics graphics, Font font, Button b, int mouseX, int mouseY) {
-        boolean hovered = isHovered(mouseX, mouseY, b.x(), b.w()) || (b.x() == moreBtnX && menuOpen);
+        boolean hovered = isHovered(mouseX, mouseY, b.x(), b.w()) || (menuOpen && b.x() == anchorX());
         boolean close = "✕".equals(b.label());
-        int fill = b.selected() ? 0xFF303036 : hovered ? (close ? 0xFF4A2224 : 0xFF29292D) : Theme.PANEL;
+        int fill = hovered ? (close ? 0xFF4A2224 : 0xFF29292D) : Theme.PANEL;
         int outline = hovered ? (close ? Theme.PROBLEM : Theme.HOVER_LINE) : Theme.LINE;
         graphics.fill(b.x(), tbY + 1, b.x() + b.w(), tbY + tbH - 1, fill);
         graphics.renderOutline(b.x(), tbY + 1, b.w(), tbH - 2, outline);
-        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, b.selected() ? Theme.TEXT : hovered ? Theme.TEXT : b.color());
+        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, hovered ? Theme.TEXT : b.color());
     }
 
     private void openSearch() {
@@ -138,10 +134,6 @@ public class ClientGuiToolbar {
             double[] center = screen.getScreenCenterCanvasPosition();
             screen.dialogManager.searchDialog.openAt(center[0], center[1]);
         }
-    }
-
-    private void cycleTimeUnit() {
-        setTimeUnit(ClientGuiFormat.getActiveTimeUnit().next());
     }
 
     private void setTimeUnit(CoreModelTypes.RateUnit unit) {
@@ -172,16 +164,44 @@ public class ClientGuiToolbar {
         }
     }
 
-    private void toggleMenu() {
-        menuOpen = !menuOpen;
+    /** Opens the rate menu or More, or closes it when it is already open. */
+    private void toggleMenu(boolean rate) {
+        menuOpen = !(menuOpen && rateMenu == rate);
+        rateMenu = rate;
         menuScroll = 0;
         if (menuOpen) buildMenu();
     }
 
-    // ---------------------------------------------------------------- the More menu
+    private int anchorX() {
+        return rateMenu ? rateBtnX : moreBtnX;
+    }
+
+    // ---------------------------------------------------------------- the menus
 
     private void buildMenu() {
         menuItems.clear();
+        if (rateMenu) {
+            CoreModelTypes.RateUnit active = ClientGuiFormat.getActiveTimeUnit();
+            for (CoreModelTypes.RateUnit unit : CoreModelTypes.RateUnit.values()) {
+                menuItems.add(new MenuItem(text(unit.translationKey), unit.suffix, null, () -> setTimeUnit(unit), false, unit == active));
+            }
+        } else {
+            buildMoreMenu();
+        }
+        Font font = Minecraft.getInstance().font;
+        menuW = rateMenu ? 0 : 160;
+        for (MenuItem it : menuItems) {
+            if (it.label() != null) {
+                menuW = Math.max(menuW, font.width(it.label()) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20);
+            }
+        }
+        int contentH = contentHeight();
+        menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24));
+        menuX = Math.max(tbX, Math.min(anchorX(), screen.width - menuW - 8));
+        menuScroll = Math.max(0, Math.min(menuScroll, contentH - menuH));
+    }
+
+    private void buildMoreMenu() {
         CoreStorage storage = CoreStorage.getInstance();
         menuItems.add(new MenuItem(text("gui.gtcalcboard.auto_connect"), "Shift+C", "gui.gtcalcboard.tooltip.btn_auto_connect", this.actionHandler::performAutoConnect, false));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.auto_ratio_fractional"), "Shift+Alt+R", "gui.gtcalcboard.tooltip.btn_auto_ratio_exact", () -> actionHandler.performAutoRatio(false, true), false));
@@ -190,9 +210,6 @@ public class ClientGuiToolbar {
         menuItems.add(MenuItem.divider());
         if (fitInMenu) {
             menuItems.add(new MenuItem(text("gui.gtcalcboard.fit_view"), "Home", "gui.gtcalcboard.tooltip.btn_fit_view", screen.actionHandler::fitToView, false));
-        }
-        if (rateInMenu) {
-            menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.time_unit") + ": " + ClientGuiFormat.getActiveTimeUnit().suffix, "T", "gui.gtcalcboard.tooltip.btn_time_unit", this::cycleTimeUnit, true));
         }
         var fluidMode = ClientGuiFormat.getActiveFluidUnitMode();
         menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.fluid_unit") + ": " + fluidMode.label, "Shift+T", "gui.gtcalcboard.tooltip.btn_fluid_unit", () -> {
@@ -223,18 +240,6 @@ public class ClientGuiToolbar {
         }, false));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.tutorial_btn"), null, "gui.gtcalcboard.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, false));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.activity_bar.help"), "H", "gui.gtcalcboard.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, false));
-
-        Font font = Minecraft.getInstance().font;
-        menuW = 160;
-        for (MenuItem it : menuItems) {
-            if (it.label() != null) {
-                menuW = Math.max(menuW, font.width(it.label()) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20);
-            }
-        }
-        int contentH = contentHeight();
-        menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24));
-        menuX = Math.max(tbX, Math.min(moreBtnX, screen.width - menuW - 8));
-        menuScroll = Math.max(0, Math.min(menuScroll, contentH - menuH));
     }
 
     private int menuTop() {
@@ -279,7 +284,7 @@ public class ClientGuiToolbar {
                 graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE);
             } else {
                 if (i == hoveredRow) graphics.fill(menuX + 2, y, menuX + menuW - 2, y + ROW_H, Theme.ROW_HOVER);
-                graphics.drawString(font, it.label(), menuX + 6, y + 3, i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
+                graphics.drawString(font, it.label(), menuX + 6, y + 3, it.selected() ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
                 if (it.shortcut() != null) {
                     graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, Theme.FAINT, false);
                 }
@@ -300,7 +305,7 @@ public class ClientGuiToolbar {
     public void renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (menuOpen) {
             int row = rowAt(mouseX, mouseY);
-            if (row < 0) return;
+            if (row < 0 || menuItems.get(row).tooltipKey() == null) return;
             // Beside the menu rather than at the cursor, so it does not cover the other rows.
             ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable(menuItems.get(row).tooltipKey()),
                     menuX + menuW - 6, mouseY + 8, screen.width, screen.height);
@@ -331,7 +336,7 @@ public class ClientGuiToolbar {
                 return true;
             }
             if (overMenu(mouseX, mouseY)) return true;
-            if (!isHovered(mouseX, mouseY, moreBtnX, moreBtnW)) menuOpen = false;
+            if (!isHovered(mouseX, mouseY, anchorX(), rateMenu ? rateBtnW : moreBtnW)) menuOpen = false;
         }
         for (Button b : buttons) {
             if (isHovered(mouseX, mouseY, b.x(), b.w())) {
