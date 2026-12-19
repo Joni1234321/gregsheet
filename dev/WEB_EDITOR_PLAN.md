@@ -2,7 +2,7 @@
 
 For any AI picking this up. The user approved this plan on 2026-12-19.
 
-**Status (2026-12-19):** steps 1 to 3 are done and in `dev`, tested with the sample board but **not yet in the game**. Next: try it in the game with the user, then step 4 (adding recipes).
+**Status (2026-12-19):** steps 1 to 4 are done and in `dev`, tested with the sample board but **not yet in the game**. Next: step 5, the user tries one real line in the browser.
 Read `CLAUDE.md` first (branch rules, how to work with the user), then `dev/LIVE_UPDATES.md` before any push or install.
 
 ## Goal
@@ -68,9 +68,11 @@ Select, drag, wire, unwire, delete, change machine count, undo and redo. In `web
 - The **Editing** button switches to view only, for a second screen.
 - Not yet movable: boxes, notes, and machines inside a shared machine panel.
 
-### 4. Add recipes
-- Add `GET /api/recipes?q=`, limited to the best 50 results. Recipes come from `ClientSearch.Cache.getGlobalRecipes()`. Look at `ClientSearch.Query.computeSearchResults` first, since it already does the in-game search.
-- To add one, use `Integration.getActiveAdapter().convertToNode(recipe)`, then `ClientGuiActions.Provisioning.provision(node, page)`, as the game does.
+### 4. Add recipes (done)
+- `GET /api/recipes?q=` runs the in-game search (`ClientSearch.Query.computeSearchResults`) and returns the first 50. With `page`, `node`, `port` and `side` it ranks the recipes that make or use that slot's item first, like **Find What Makes This**.
+- The `add` edit in `ClientWeb.Edits` builds the machine as in-game search does (`ClientSearchDialog.Spawner.convertRecipeToNode`, then `ClientGuiActions.Provisioning.provision`) and can wire it to the slot. One `AddNodes` undo step removes both.
+- In the browser (`web/js/search.js`): **Add Recipe**, A, a double-click on empty board, or dropping a wire on empty board.
+- Not done: compound recipes (EMI's step detector), adding into a shared machine panel, and favourites.
 
 ### 5. Stop and let the user try it
 They plan one real production line in the browser. Then ask which features come next (tier and machine settings, modules, shared machines, Swap Ore, Balance), and whether the in-game pop-ups are still worth tidying.

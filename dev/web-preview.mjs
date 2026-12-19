@@ -2,7 +2,8 @@
 // No build, no packages, no game restart.
 //
 //   node dev/web-preview.mjs            uses the running game (Settings > Web Dashboard must be on)
-//   node dev/web-preview.mjs --sample   uses a made-up board, no game needed. Edits are faked.
+//   node dev/web-preview.mjs --sample   uses a made-up board, no game needed. Edits are faked,
+//                                       and Add Recipe offers copies of the sample's own machines.
 //
 // Options: --port 5173 (this preview), --game 8080 (the game's web dashboard port).
 // Then open http://localhost:5173/
@@ -100,6 +101,25 @@ function proxyToGame(req, res) {
 // ---- The made-up board (--sample) ----
 
 let sample = JSON.parse(fs.readFileSync(sampleFile, "utf8"));
+/** The fake recipe list: one recipe per machine on the sample board. */
+const sampleRecipes = sample.nodes.filter((n) => n.type === "MACHINE").map((n) => JSON.parse(JSON.stringify(n)));
+let addedCount = 0;
+
+/** /api/recipes for the sample: by name, and for a dragged wire only the recipes that make or use its item. */
+function sampleRecipeSearch(params) {
+    const q = (params.get("q") || "").toLowerCase();
+    const from = sample.nodes.find((n) => n.id === params.get("node"));
+    const side = params.get("side");
+    const slot = from ? (side === "in" ? from.inputs : from.outputs)[Number(params.get("port"))] : null;
+    const icons = (stacks) => stacks.map((s) => ({ id: s.id, type: s.type }));
+    return {
+        loading: false,
+        recipes: sampleRecipes
+            .filter((r) => !q || r.title.toLowerCase().includes(q))
+            .filter((r) => !slot || (side === "in" ? r.outputs : r.inputs).some((s) => s.id === slot.id))
+            .map((r) => ({ id: r.id, name: r.title, machine: r.machineId, supported: true, inputs: icons(r.inputs), outputs: icons(r.outputs) }))
+    };
+}
 const undoStack = [];
 const redoStack = [];
 
@@ -184,6 +204,27 @@ function sampleEdit(edit) {
             message = "Arrange";
             break;
         }
+        case "add": {
+            const recipe = sampleRecipes.find((r) => r.id === edit.recipe);
+            if (!recipe) throw new Error("That recipe is not in the game's recipe list.");
+            const added = JSON.parse(JSON.stringify(recipe));
+            added.id = recipe.id + "_" + ++addedCount;
+            added.posX = edit.x;
+            added.posY = edit.y;
+            sample.nodes.push(added);
+            if (edit.node) {
+                const from = node(edit.node);
+                const slot = (edit.side === "in" ? from.inputs : from.outputs)[edit.port];
+                const match = (edit.side === "in" ? added.outputs : added.inputs).find((s) => s.id === slot.id);
+                if (match) {
+                    sample.connections.push(edit.side === "in"
+                        ? { fromNode: added.id, fromPort: match.portId, toNode: from.id, toPort: slot.portId, flowRate: 0, unit: "items/s", priority: 0, weight: 1 }
+                        : { fromNode: from.id, fromPort: slot.portId, toNode: added.id, toPort: match.portId, flowRate: 0, unit: "items/s", priority: 0, weight: 1 });
+                }
+            }
+            message = "Add " + added.title;
+            break;
+        }
         default:
             throw new Error("Unknown action: " + edit.action);
     }
@@ -203,6 +244,7 @@ function serveSample(req, res) {
         });
     }
     if (route === "/api/session") return sendJson(res, 200, { editKey: "sample" });
+    if (route === "/api/recipes") return sendJson(res, 200, sampleRecipeSearch(new URL(req.url, "http://localhost").searchParams));
     if (route === "/api/events") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
         res.write("event: connected\ndata: {}\n\n");

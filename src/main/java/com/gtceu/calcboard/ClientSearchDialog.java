@@ -885,7 +885,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             return node;
         }
 
-        private static int findMatchedInputIndex(CoreModelNode node, CoreModelRecipe.Stack sourceStack) {
+        static int findMatchedInputIndex(CoreModelNode node, CoreModelRecipe.Stack sourceStack) {
             for (int inIdx = 0; inIdx < node.inputs.size(); inIdx++) {
                 CoreModelRecipe.Stack in = node.inputs.get(inIdx);
                 if (in.equals(sourceStack) || in.matchesOrAlternative(sourceStack) || (in.isStressUnit() && sourceStack.isStressUnit())) {
@@ -898,7 +898,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             return -1;
         }
 
-        private static int findMatchedOutputIndex(CoreModelNode node, CoreModelRecipe.Stack sourceStack) {
+        static int findMatchedOutputIndex(CoreModelNode node, CoreModelRecipe.Stack sourceStack) {
             for (int outIdx = 0; outIdx < node.outputs.size(); outIdx++) {
                 CoreModelRecipe.Stack out = node.outputs.get(outIdx);
                 if (out.equals(sourceStack) || sourceStack.matchesOrAlternative(out) || (out.isStressUnit() && sourceStack.isStressUnit())) {

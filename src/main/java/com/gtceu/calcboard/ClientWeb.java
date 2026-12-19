@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -117,6 +118,7 @@ public final class ClientWeb {
             session.addProperty("editKey", INSTANCE.editKey);
             sendJson(ex, 200, session);
         }));
+        server.createContext("/api/recipes", get(ClientWeb::serveRecipes));
         server.createContext("/api/edit", ex -> {
             if (checkRequest(ex, "POST")) handleEdit(ex);
         });
@@ -328,6 +330,75 @@ public final class ClientWeb {
         sendResponse(exchange, 200, JSON, GSON.toJson(status).getBytes(StandardCharsets.UTF_8));
     }
 
+    static final int MAX_RECIPE_RESULTS = 50;
+
+    /**
+     * Recipe search for the web board: ?q=text, and optionally page, node, port and side ("in" or "out")
+     * for the slot a wire was dragged from, which puts the recipes that make or use its item first.
+     */
+    private static void serveRecipes(HttpExchange exchange) throws IOException {
+        Map<String, String> params = queryParams(exchange);
+        ClientSearchDialog.ContextualWireTarget context;
+        try {
+            context = GameThread.call(() -> searchContext(params));
+        } catch (Exception e) {
+            sendError(exchange, 503, "The game is busy. Try again.");
+            return;
+        }
+        List<CoreModelRecipe.Searchable> found = new ClientSearch.Query()
+                .computeSearchResults(params.getOrDefault("q", ""), context, false, null).recipes();
+        JsonArray recipes = new JsonArray();
+        for (CoreModelRecipe.Searchable sr : found) {
+            if (sr.recipeId() == null) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", sr.recipeId().toString());
+            o.addProperty("name", sr.displayName());
+            o.addProperty("machine", sr.categoryName().isEmpty() ? sr.categoryId() : sr.categoryName());
+            o.addProperty("supported", sr.isSupported());
+            o.add("inputs", stackIcons(sr.inputIds()));
+            o.add("outputs", stackIcons(sr.outputIds()));
+            recipes.add(o);
+            if (recipes.size() >= MAX_RECIPE_RESULTS) break;
+        }
+        JsonObject answer = new JsonObject();
+        answer.addProperty("loading", ClientSearch.Cache.getCachedRecipeCount() == 0);
+        answer.add("recipes", recipes);
+        sendJson(exchange, 200, answer);
+    }
+
+    private static ClientSearchDialog.ContextualWireTarget searchContext(Map<String, String> params) {
+        CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getPage(params.getOrDefault("page", "")).orElse(null);
+        CoreModelNode node = page != null ? page.graph.findNodeById(params.getOrDefault("node", "")) : null;
+        if (node == null) return null;
+        boolean fromInput = "in".equals(params.get("side"));
+        List<CoreModelRecipe.Stack> stacks = fromInput ? node.inputs : node.outputs;
+        int port;
+        try {
+            port = Integer.parseInt(params.getOrDefault("port", ""));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (port < 0 || port >= stacks.size()) return null;
+        return new ClientSearchDialog.ContextualWireTarget(node, port, fromInput, stacks.get(port), 0, 0, false);
+    }
+
+    /** Up to six different ids, each marked fluid or item so the page asks for the right icon. */
+    private static JsonArray stackIcons(ResourceLocation[] ids) {
+        JsonArray list = new JsonArray();
+        if (ids == null) return list;
+        Set<ResourceLocation> seen = new LinkedHashSet<>();
+        for (ResourceLocation id : ids) {
+            if (id == null || !seen.add(id)) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id.toString());
+            boolean fluid = !ForgeRegistries.ITEMS.containsKey(id) && ForgeRegistries.FLUIDS.containsKey(id);
+            o.addProperty("type", fluid ? "FLUID" : "ITEM");
+            list.add(o);
+            if (list.size() >= 6) break;
+        }
+        return list;
+    }
+
     private static void sendIcon(HttpExchange exchange, ClientWebIcons.DiskCache.IconResult result) throws IOException {
         Headers headers = exchange.getResponseHeaders();
         if (result.isPlaceholder()) {
@@ -470,6 +541,7 @@ public final class ClientWeb {
                 case "delete" -> delete(graph, edit);
                 case "count" -> setCount(graph, edit);
                 case "arrange" -> arrange(graph);
+                case "add" -> add(page, edit);
                 default -> throw new EditException("Unknown action: " + action);
             };
             history.record(command);
@@ -539,6 +611,50 @@ public final class ClientWeb {
             CoreStorage storage = CoreStorage.getInstance();
             int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
             return CoreLayout.arrange(graph, node -> ClientWebJson.cardSize(node, graph), grid);
+        }
+
+        /**
+         * Adds a machine for a recipe from {@code /api/recipes} at x, y, the way the in-game search does.
+         * With node, port and side ("in" or "out") it is also wired to that slot. One undo removes both.
+         */
+        private static CoreHistory.Command add(CoreStoragePages.Page page, JsonObject edit) throws EditException {
+            CoreModelGraph graph = page.graph;
+            String recipeId = text(edit, "recipe");
+            CoreModelRecipe.Searchable recipe = ClientSearch.Cache.getGlobalRecipes().stream()
+                    .filter(sr -> sr.recipeId() != null && sr.recipeId().toString().equals(recipeId))
+                    .findFirst().orElseThrow(() -> new EditException("That recipe is not in the game's recipe list."));
+            double x = finite(edit.get("x"));
+            double y = finite(edit.get("y"));
+            CoreModelNode source = edit.has("node") ? node(graph, text(edit, "node")) : null;
+            boolean fromInput = source != null && "in".equals(text(edit, "side"));
+            int port = source == null ? -1 : index(edit, "port", (fromInput ? source.inputs : source.outputs).size());
+
+            CoreModelNode node = ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe());
+            if (node == null) throw new EditException("The game could not turn this recipe into a machine.");
+            node.posX = x;
+            node.posY = y;
+            ClientGuiActions.Provisioning.provision(node, page);
+            graph.addNode(node);
+            ClientWebIcons.Prewarmer.INSTANCE.enqueue(node);
+
+            List<CoreModelGraph.ConnectionEdge> edges = new java.util.ArrayList<>();
+            if (source != null) {
+                CoreModelRecipe.Stack stack = (fromInput ? source.inputs : source.outputs).get(port);
+                int match = fromInput ? ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack)
+                        : ClientSearchDialog.Spawner.findMatchedInputIndex(node, stack);
+                if (match >= 0) {
+                    CoreModelGraph.ConnectionEdge edge = fromInput
+                            ? new CoreModelGraph.ConnectionEdge(node.id, match, source.id, port)
+                            : new CoreModelGraph.ConnectionEdge(source.id, port, node.id, match);
+                    CoreModelNode from = graph.findNodeById(edge.fromNodeId());
+                    CoreModelNode to = graph.findNodeById(edge.toNodeId());
+                    ClientGuiWires.Single.bindRerouteStacks(from, to, edge.outputIndex(), edge.inputIndex());
+                    ClientGuiWires.Single.alignAlternativeFluids(from, to, edge.outputIndex(), edge.inputIndex(), null, null);
+                    graph.addConnection(edge);
+                    edges.add(edge);
+                }
+            }
+            return new CoreHistoryCommands.AddNodes(List.of(node), edges, "Add " + node.name);
         }
 
         private static CoreModelGraph.ConnectionEdge wire(CoreModelGraph graph, JsonObject edit) throws EditException {

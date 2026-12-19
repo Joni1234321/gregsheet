@@ -1,4 +1,5 @@
 // Editing the board: selecting, moving, wiring, deleting, machine counts, undo and redo.
+// Adding machines is in search.js.
 // The game makes every change and sends back the new board, so the numbers always match the game.
 // The files in js/ are plain scripts loaded in order by index.html and share their top-level names.
 "use strict";
@@ -281,13 +282,18 @@ function finishEditDrag() {
         pendingBoard = null;
         sendEdit({ action: "move", nodes });
     } else if (drag.kind === "wire") {
-        const target = portAt(mouseBoardPoint());
+        const pt = mouseBoardPoint();
+        const target = portAt(pt);
         requestRender();
         if (target && target.isInput !== drag.from.isInput && target.node.id !== drag.from.node.id) {
             const out = drag.from.isInput ? target : drag.from;
             const inp = drag.from.isInput ? drag.from : target;
             pendingBoard = null;
             sendEdit({ action: "connect", from: out.node.id, out: out.index, to: inp.node.id, in: inp.index });
+        } else if (!target && !nodeAt(pt)) {
+            // Dropped on empty board: find a machine that makes or uses this slot's item.
+            const start = drag.from.isInput ? getNodeInputPortPos(drag.from.node, drag.from.index) : getNodeOutputPortPos(drag.from.node, drag.from.index);
+            if (Math.hypot(pt.x - start.x, pt.y - start.y) * zoom > 20) openRecipeSearch(pt, drag.from);
         }
     }
     if (pendingBoard) applyBoard(pendingBoard);
@@ -358,13 +364,23 @@ function handleEditKey(e) {
         requestRender();
         return true;
     }
+    if (key === "a" && !e.altKey) {
+        e.preventDefault();
+        openRecipeSearch(mouseBoardPoint(), null);
+        return true;
+    }
     return false;
 }
 
 canvas.addEventListener("dblclick", (e) => {
     if (!editingOn) return;
     const rect = canvas.getBoundingClientRect();
-    const n = nodeAt(screenToCanvas(e.clientX - rect.left, e.clientY - rect.top));
+    const pt = screenToCanvas(e.clientX - rect.left, e.clientY - rect.top);
+    const n = nodeAt(pt);
+    if (!n && !portAt(pt) && !wireAt(pt)) {
+        openRecipeSearch(pt, null);
+        return;
+    }
     if (!n || n.type === "JUNCTION" || n.type === "PIN") return;
     const current = n.metrics && typeof n.metrics.machineCount === "number" ? n.metrics.machineCount : 1;
     const typed = window.prompt("Machine count for " + stripFormatting(n.title || "this machine") + ":", String(current));
@@ -385,6 +401,7 @@ function updateEditModeUI() {
     if (btnUndo) btnUndo.disabled = !editingOn;
     if (btnRedo) btnRedo.disabled = !editingOn;
     btnArrange.disabled = !editingOn;
+    document.getElementById("btnAddRecipe").disabled = !editingOn;
 }
 
 if (btnEditMode) {

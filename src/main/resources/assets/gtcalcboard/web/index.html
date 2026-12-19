@@ -29,7 +29,7 @@
         <div class="topbar-right">
             <span id="connectionBadge" class="conn conn-connecting"><span class="status-dot"></span><span id="connectionText">Connecting</span></span>
             <button id="btnEditMode" class="tb" title="Switch between editing and only viewing">Editing</button>
-            <button class="tb tb-icon" title="Drag empty space to pan, a machine to move it&#10;Drag from a slot to wire&#10;Double-click a machine to type its count&#10;Del deletes, Ctrl+Z / Ctrl+Y undo and redo&#10;Wheel zooms, F fits, Home resets, R reloads">?</button>
+            <button class="tb tb-icon" title="Drag empty space to pan, a machine to move it&#10;Drag from a slot to wire, or drop it on empty board to find a machine&#10;A or double-click empty board adds a recipe&#10;Double-click a machine to type its count&#10;Del deletes, Ctrl+Z / Ctrl+Y undo and redo&#10;Wheel zooms, F fits, Home resets, R reloads">?</button>
         </div>
     </header>
 
@@ -50,6 +50,7 @@
                 <button id="btnRedo" class="tb tb-icon" title="Redo (Ctrl+Y)">↷</button>
             </div>
             <div class="float float-right">
+                <button id="btnAddRecipe" class="tb" title="Add a machine from a recipe (A, or double-click empty board)">Add Recipe</button>
                 <button id="btnArrange" class="tb" title="Lay the page out along its wires">Arrange</button>
                 <button id="btnFit" class="tb" title="Fit View (F)">Fit</button>
                 <div id="rateTabs" class="seg"></div>
@@ -62,6 +63,11 @@
             </div>
             <div id="tooltip" class="tooltip hidden"></div>
             <div id="editMessage" class="edit-message hidden"></div>
+            <div id="recipeSearch" class="recipe-search hidden">
+                <input type="text" id="recipeSearchInput" placeholder="Search recipes by item, machine or @mod" autocomplete="off">
+                <div id="recipeSearchHint" class="rs-hint hidden"></div>
+                <div id="recipeSearchList" class="rs-list"></div>
+            </div>
         </main>
     </div>
 
@@ -72,6 +78,7 @@
     <script src="js/pages.js"></script>
     <script src="js/overview.js"></script>
     <script src="js/edit.js"></script>
+    <script src="js/search.js"></script>
     <script src="js/input.js"></script>
     <script src="js/main.js"></script>
 </body>
