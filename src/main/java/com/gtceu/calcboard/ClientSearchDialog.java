@@ -265,7 +265,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (template != null && graph != null) {
             graph.addNode(template);
             targetSharedFrame.addRecipeInline(template, graph);
-            parent.recordCommand(new CoreHistoryCommands.AddRecipeToSharedFrame(targetSharedFrame.id, template, template.getMachineCount(), "Add Recipe to Shared Frame"));
+            parent.recordCommand(new CoreHistory.AddRecipeToSharedFrame(targetSharedFrame.id, template, template.getMachineCount(), "Add Recipe to Shared Frame"));
             if (contextualWireTarget != null) {
                 Spawner.linkContextualWire(parent, contextualWireTarget, template);
                 contextualWireTarget = null;
@@ -646,7 +646,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                         Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", from.name, to.name)));
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
-            parent.recordCommand(new CoreHistoryCommands.ConnectWire(newEdge, target.shiftAutoRatio() ? node.id : null, oldMachineCount, newMachineCount));
+            parent.recordCommand(new CoreHistory.ConnectWire(newEdge, target.shiftAutoRatio() ? node.id : null, oldMachineCount, newMachineCount));
             ClientTutorial.INSTANCE.onWireConnected(target.shiftAutoRatio());
         }
 
@@ -659,7 +659,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             }
             CoreModelNode node = Viewer.getActiveAdapter().convertToNode(recipe);
             if (node == null && recipe instanceof ViewerJei.Wrapper<?> jrw) {
-                return ViewerJeiConverter.convert(jrw);
+                return ViewerJei.Converter.convert(jrw);
             }
             return node;
         }

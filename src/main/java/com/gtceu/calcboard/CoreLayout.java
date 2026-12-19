@@ -36,7 +36,7 @@ public final class CoreLayout {
     public static CoreHistory.Command arrange(CoreModelGraph graph, Function<CoreModelNode, double[]> sizeOf, int grid) {
         Positions before = Positions.capture(graph);
         new Arranger(graph, sizeOf, grid).run(before);
-        return new CoreHistoryCommands.ArrangeBoard(before, Positions.capture(graph));
+        return new CoreHistory.ArrangeBoard(before, Positions.capture(graph));
     }
 
     /** Where every node, note and box sits, and how big each box is. */

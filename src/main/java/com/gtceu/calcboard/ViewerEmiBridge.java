@@ -252,11 +252,11 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
 
     @Override
     public ResourceLocation findMachineIcon(Object recipe) {
-        return recipe instanceof EmiRecipe emi ? ViewerEmiConverter.findMachineIcon(emi) : null;
+        return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findMachineIcon(emi) : null;
     }
 
     @Override
     public List<ResourceLocation> findAllWorkstations(Object recipe) {
-        return recipe instanceof EmiRecipe emi ? ViewerEmiConverter.findAllWorkstations(emi) : List.of();
+        return recipe instanceof EmiRecipe emi ? ViewerEmi.Converter.findAllWorkstations(emi) : List.of();
     }
 }

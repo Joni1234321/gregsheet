@@ -276,7 +276,7 @@ public class CompatStarTech extends CompatGregtech {
                 for (Item item : ForgeRegistries.ITEMS) {
                     ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
                     if (id == null || (!id.getNamespace().equals("start_core") && !id.getNamespace().equals("gtceu_start"))) continue;
-                    if (!isAddonCandidate(id) || CoreCatalogCrawler.isItemDisabledOrHidden(item, null)) continue;
+                    if (!isAddonCandidate(id) || CoreCatalog.Crawler.isItemDisabledOrHidden(item, null)) continue;
                     ItemStack stack = new ItemStack(item);
                     CoreCatalogAddon parallel = CompatGregtechHardware.Parallel.parseParallelHatch(stack, id);
                     if (parallel != null && seenIds.add(parallel.id)) {

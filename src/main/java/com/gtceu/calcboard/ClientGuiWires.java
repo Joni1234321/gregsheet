@@ -105,7 +105,7 @@ public final class ClientGuiWires {
                 for (CoreModelNode junction : createdNodes) {
                     screen.selectNode(junction.id, true);
                 }
-                screen.recordCommand(new CoreHistoryCommands.AddNodes(createdNodes, createdEdges, "Create " + count + " Junction Hubs"));
+                screen.recordCommand(new CoreHistory.AddNodes(createdNodes, createdEdges, "Create " + count + " Junction Hubs"));
                 screen.markSummaryDirty();
                 ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.bundle_junctions_created", count));
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
@@ -181,17 +181,17 @@ public final class ClientGuiWires {
                 } else {
                     frame.recomputeBounds(frameNodes, CoreModelBox.DEFAULT_PADDING);
                     if (origFrameX != frame.posX || origFrameY != frame.posY || origFrameW != frame.width || origFrameH != frame.height) {
-                        subCmds.add(new CoreHistoryCommands.ResizeFrame(
+                        subCmds.add(new CoreHistory.ResizeFrame(
                                 frame.id, origFrameX, origFrameY, origFrameW, origFrameH, frame.posX, frame.posY, frame.width, frame.height, "Auto-fit Frame"
                         ));
                     }
                 }
                 screen.rebuildWidgets();
-                subCmds.add(0, new CoreHistoryCommands.AddNodes(createdNodes, createdEdges, "Spawn " + createdNodes.size() + " Missing Recipes"));
+                subCmds.add(0, new CoreHistory.AddNodes(createdNodes, createdEdges, "Spawn " + createdNodes.size() + " Missing Recipes"));
             }
 
             if (!subCmds.isEmpty()) {
-                screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + frame.title));
+                screen.recordCommand(new CoreHistory.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + frame.title));
                 screen.markSummaryDirty();
                 for (ClientGuiCard nw : screen.nodeWidgets) {
                     nw.invalidateCache();
@@ -240,7 +240,7 @@ public final class ClientGuiWires {
                     toWidget.invalidateCache();
                 }
             }
-            subCmds.add(new CoreHistoryCommands.ConnectWire(edge, shiftDown ? to.id : null, oldMachineCount, newMachineCount));
+            subCmds.add(new CoreHistory.ConnectWire(edge, shiftDown ? to.id : null, oldMachineCount, newMachineCount));
             return edge;
         }
 
@@ -311,7 +311,7 @@ public final class ClientGuiWires {
                             : new CoreModelGraph.ConnectionEdge(srcNode.id, idx, tn.id, 0);
                     if (!Connection.isAlreadyConnected(graph, edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex())) {
                         graph.addConnection(edge);
-                        subCmds.add(new CoreHistoryCommands.ConnectWire(edge));
+                        subCmds.add(new CoreHistory.ConnectWire(edge));
                         connectedCount++;
                     }
                 } else {
@@ -320,7 +320,7 @@ public final class ClientGuiWires {
             }
 
             if (!subCmds.isEmpty()) {
-                screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + tn.name));
+                screen.recordCommand(new CoreHistory.Compound(subCmds, "Batch connect " + connectedCount + " wires to " + tn.name));
                 screen.markSummaryDirty();
                 targetWidget.invalidateCache();
                 for (ClientGuiCard nw : screen.nodeWidgets) {
@@ -405,7 +405,7 @@ public final class ClientGuiWires {
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
 
-            screen.recordCommand(new CoreHistoryCommands.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
+            screen.recordCommand(new CoreHistory.ConnectWire(newEdge, shiftDown ? adjusted.id : null, oldMachineCount, newMachineCount));
             screen.markSummaryDirty();
             MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.WireConnected(graph, newEdge, shiftDown));
         }
@@ -478,7 +478,7 @@ public final class ClientGuiWires {
             int inIdx = wireStartIsInput ? wireStartPortIdx : origin.internalPortIndex();
             bindRerouteStacks(from, to, outIdx, inIdx);
             graph.addConnection(from.id, outIdx, to.id, inIdx);
-            screen.recordCommand(new CoreHistoryCommands.ConnectWire(new CoreModelGraph.ConnectionEdge(from.id, outIdx, to.id, inIdx)));
+            screen.recordCommand(new CoreHistory.ConnectWire(new CoreModelGraph.ConnectionEdge(from.id, outIdx, to.id, inIdx)));
             screen.markSummaryDirty();
             screen.wireRenderer.markDirty();
             playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
@@ -673,7 +673,7 @@ public final class ClientGuiWires {
             if (button == 1) {
                 if (graph == null) return false;
                 graph.removeConnection(edge);
-                screen.recordCommand(new CoreHistoryCommands.DisconnectWire(edge));
+                screen.recordCommand(new CoreHistory.DisconnectWire(edge));
                 screen.markSummaryDirty();
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.disconnect_wire"));
                 playSound(SoundEvents.ITEM_BREAK, 1.2F);

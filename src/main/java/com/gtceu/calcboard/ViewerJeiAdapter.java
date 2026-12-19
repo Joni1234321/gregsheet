@@ -119,7 +119,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     @Override
     public CoreModelNode convertToNode(Object viewerRecipe) {
         if (viewerRecipe instanceof CoreModelNode rn) return rn.copy();
-        if (viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper) return ViewerJeiConverter.convert(wrapper);
+        if (viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper) return ViewerJei.Converter.convert(wrapper);
         return null;
     }
 
@@ -183,7 +183,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     @Override
     public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
         CoreModelNode rn = viewerRecipe instanceof CoreModelNode r ? r
-                : viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper ? ViewerJeiConverter.convert(wrapper) : null;
+                : viewerRecipe instanceof ViewerJei.Wrapper<?> wrapper ? ViewerJei.Converter.convert(wrapper) : null;
         return rn != null ? Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58;
     }
 

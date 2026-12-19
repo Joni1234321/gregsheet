@@ -342,7 +342,7 @@ public class ClientGuiInput {
             if (edges.isEmpty()) return false;
             for (CoreModelGraph.ConnectionEdge edge : edges) {
                 graph.removeConnection(edge);
-                screen.recordCommand(new CoreHistoryCommands.DisconnectWire(edge));
+                screen.recordCommand(new CoreHistory.DisconnectWire(edge));
             }
             screen.markSummaryDirty();
             screen.wireRenderer.markDirty();
@@ -551,7 +551,7 @@ public class ClientGuiInput {
             }
 
             String label = mode == null ? "Add Junction Node" : "Add " + mode.name() + " Junction Node";
-            screen.recordCommand(new CoreHistoryCommands.AddNodes(List.of(reroute), List.of(), label));
+            screen.recordCommand(new CoreHistory.AddNodes(List.of(reroute), List.of(), label));
             screen.rebuildWidgets();
             screen.markSummaryDirty();
             MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, null, reroute));
@@ -634,7 +634,7 @@ public class ClientGuiInput {
             }
 
             if (!nodeDeltas.isEmpty() || !noteDeltas.isEmpty() || !frameDeltas.isEmpty()) {
-                ctx.screen.recordCommand(new CoreHistoryCommands.MoveComponents(nodeDeltas, noteDeltas, frameDeltas));
+                ctx.screen.recordCommand(new CoreHistory.MoveComponents(nodeDeltas, noteDeltas, frameDeltas));
             }
             ctx.dragStartPositions.clear();
         }

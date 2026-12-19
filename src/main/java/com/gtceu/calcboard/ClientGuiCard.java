@@ -153,10 +153,10 @@ public class ClientGuiCard {
         if (parent == null || parent.getGraph() == null) return;
         List<CoreHistory.Command> cuts = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), isInput, portIndex)) {
-            cuts.add(new CoreHistoryCommands.DisconnectWire(edge));
+            cuts.add(new CoreHistory.DisconnectWire(edge));
         }
         if (cuts.isEmpty()) return;
-        parent.recordCommand(new CoreHistoryCommands.Compound(cuts, "Cut wires"));
+        parent.recordCommand(new CoreHistory.Compound(cuts, "Cut wires"));
         invalidateCache();
     }
 
@@ -328,7 +328,7 @@ public class ClientGuiCard {
                 boolean oldFlipped = node.isFlipped;
                 node.isFlipped = !oldFlipped;
                 if (parent != null) {
-                    parent.recordCommand(new CoreHistoryCommands.FlipNodes(node, oldFlipped, !oldFlipped));
+                    parent.recordCommand(new CoreHistory.FlipNodes(node, oldFlipped, !oldFlipped));
                 }
                 widget.invalidateCache();
                 playClickSound(1.1F);
@@ -400,7 +400,7 @@ public class ClientGuiCard {
                 Set<String> subNodeIds = new HashSet<>();
                 for (CoreModelNode sn : subNodes) subNodeIds.add(sn.id);
                 List<CoreModelGraph.ConnectionEdge> restoredEdges = edgesTouching(parent.getGraph(), subNodeIds::contains);
-                parent.recordCommand(new CoreHistoryCommands.ExpandModule(node, subNodes, restoredEdges, moduleEdges, subFrames, subNotes, subPage));
+                parent.recordCommand(new CoreHistory.ExpandModule(node, subNodes, restoredEdges, moduleEdges, subFrames, subNotes, subPage));
                 parent.rebuildWidgets();
                 parent.markSummaryDirty();
                 ClientTutorial.INSTANCE.onModuleExpanded();
@@ -429,10 +429,10 @@ public class ClientGuiCard {
 
         /** Also records the machine that loses the marker, so that undo gives it back. */
         private static CoreHistory.Command createBaseToggleCommand(CoreModelNode previousBase, CoreModelNode node, boolean nowBase) {
-            CoreHistory.Command toggle = CoreHistoryCommands.ModifyProperty.baseAnchor(node.id, !nowBase, nowBase);
+            CoreHistory.Command toggle = CoreHistory.ModifyProperty.baseAnchor(node.id, !nowBase, nowBase);
             if (!nowBase || previousBase == null) return toggle;
-            CoreHistory.Command clearPrevious = CoreHistoryCommands.ModifyProperty.baseAnchor(previousBase.id, true, false);
-            return new CoreHistoryCommands.Compound(List.of(clearPrevious, toggle), "Balance around " + getBaseDisplayName(node));
+            CoreHistory.Command clearPrevious = CoreHistory.ModifyProperty.baseAnchor(previousBase.id, true, false);
+            return new CoreHistory.Compound(List.of(clearPrevious, toggle), "Balance around " + getBaseDisplayName(node));
         }
 
         private static String getBaseDisplayName(CoreModelNode node) {
@@ -496,7 +496,7 @@ public class ClientGuiCard {
                     node.setMachineCount(newVal);
                 }
                 if (parent != null) {
-                    parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.id, oldVal, newVal));
+                    parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldVal, newVal));
                     if (node.isCompoundNode()) parent.getGraph().syncCompoundParameters(node);
                     if (node.isCompoundNode() || node.isModule()) parent.rebuildWidgets();
                     parent.markSummaryDirty();
@@ -572,7 +572,7 @@ public class ClientGuiCard {
             if (parent != null) {
                 ResourceLocation newAlt = in.id;
                 if (oldAlt != null && !oldAlt.equals(newAlt)) {
-                    parent.recordCommand(new CoreHistoryCommands.SelectAlternative(node.id, inIdx, true, oldAlt, newAlt));
+                    parent.recordCommand(new CoreHistory.SelectAlternative(node.id, inIdx, true, oldAlt, newAlt));
                 }
                 parent.getGraph().cleanupInvalidConnections();
                 parent.markSummaryDirty();
@@ -655,7 +655,7 @@ public class ClientGuiCard {
                                            CoreModelTypes.Voltage oldTier, CoreModelTypes.Voltage newTier) {
             syncSharedFrameHardware(parent, node);
             if (parent != null) {
-                parent.recordCommand(CoreHistoryCommands.ModifyProperty.targetTier(node.id, oldTier, newTier));
+                parent.recordCommand(CoreHistory.ModifyProperty.targetTier(node.id, oldTier, newTier));
                 parent.markSummaryDirty();
             }
             widget.invalidateCache();

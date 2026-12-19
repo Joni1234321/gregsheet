@@ -25,7 +25,7 @@ public class ClientSearchPreview {
     /** The recipe as a board machine, for recipes that are not EMI ones. */
     private static CoreModelNode nodeOf(Object recipe) {
         if (recipe instanceof CoreModelNode node) return node;
-        if (recipe instanceof ViewerJei.Wrapper<?> wrapper) return ViewerJeiConverter.convert(wrapper);
+        if (recipe instanceof ViewerJei.Wrapper<?> wrapper) return ViewerJei.Converter.convert(wrapper);
         return null;
     }
 

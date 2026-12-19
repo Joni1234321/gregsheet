@@ -301,7 +301,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             case CUSTOM -> customAddonBuilderView.draw(k, node, innerX, bodyY, innerW);
             case OVERRIDE -> recipeOverrideView.draw(k, innerX, bodyY, innerW, bodyH);
             case THREADING -> threadingHelixView.draw(k, node, innerX, bodyY, innerW, bodyH);
-            case BOILER -> CompatCreateGui.BoilerView.draw(k, node, innerX, bodyY, innerW);
+            case BOILER -> CompatGui.Create.BoilerView.draw(k, node, innerX, bodyY, innerW);
             case MCF -> mcfConfigView.draw(k, node, innerX, bodyY, innerW, bodyH);
             case BACTERIA -> ClientDialogMachineViews.Bacteria.draw(k, node, innerX, bodyY, innerW, bodyH);
             case CATALOG -> addonCatalogView.draw(k, node, innerX, bodyY, innerW, bodyH);

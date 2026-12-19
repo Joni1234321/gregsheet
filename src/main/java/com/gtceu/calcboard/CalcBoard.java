@@ -127,7 +127,7 @@ public class CalcBoard {
         public static void onClientSetup(FMLClientSetupEvent event) {
             event.enqueueWork(() -> {
                 CoreStorage.setCustomSaveDirectoryProvider(Saves::getClientSaveFile);
-                CoreCatalogCrawler.setLevelRecipeProvider(LevelRecipes.INSTANCE);
+                CoreCatalog.Crawler.setLevelRecipeProvider(LevelRecipes.INSTANCE);
                 if (CoreUtil.ModCompat.isAe2Loaded()) {
                     CompatAe2.Patterns.getInstance();
                     MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm.class);
@@ -401,7 +401,7 @@ public class CalcBoard {
             for (Recipe<?> r : level.getRecipeManager().getRecipes()) {
                 try {
                     List<ItemStack> outputs = new ArrayList<>();
-                    CoreCatalogCrawler.extractRecipeOutputs(r, outputs);
+                    CoreCatalog.Crawler.extractRecipeOutputs(r, outputs);
                     if (outputs.isEmpty()) outputs.add(r.getResultItem(access));
                     for (ItemStack is : outputs) {
                         if (is != null && !is.isEmpty()) collector.accept(is);

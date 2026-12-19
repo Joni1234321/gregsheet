@@ -265,7 +265,7 @@ public final class ClientDialogTools {
         private boolean isInputMode = true;
         private CoreModelRecipe.Stack selectedIngredient;
         private final EditBox amountEditBox = ClientGuiDock.newField(Component.empty(), 32);
-        private CoreSolverBatch.Result currentResult = CoreSolverBatch.Result.empty();
+        private CoreSolver.Batch.Result currentResult = CoreSolver.Batch.Result.empty();
 
         private int candidateOffset = 0;
         /** The inputs column and the outputs column. */
@@ -314,11 +314,11 @@ public final class ClientDialogTools {
         private void recalculate() {
             CoreSolverSummary.Balance summary = getEffectiveSummary();
             if (summary == null || selectedIngredient == null) {
-                currentResult = CoreSolverBatch.Result.empty();
+                currentResult = CoreSolver.Batch.Result.empty();
                 return;
             }
             double parsedAmount = ClientGuiFormat.parseBatchAmount(amountEditBox.getValue(), selectedIngredient.isFluid());
-            currentResult = CoreSolverBatch.calculate(summary, selectedIngredient, parsedAmount, isInputMode);
+            currentResult = CoreSolver.Batch.calculate(summary, selectedIngredient, parsedAmount, isInputMode);
         }
 
         private void switchMode(boolean inputMode) {

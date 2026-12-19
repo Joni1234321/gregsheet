@@ -444,7 +444,7 @@ public class CoreCatalogAddon {
         /** The language the names were read in, so a language change reloads them. */
         private static String currentLanguage() {
             try {
-                return CoreCatalogCrawler.levelRecipeProvider.getSelectedLanguage();
+                return CoreCatalog.Crawler.levelRecipeProvider.getSelectedLanguage();
             } catch (Throwable ignored) {
                 return null;
             }
@@ -462,7 +462,7 @@ public class CoreCatalogAddon {
             if (isFastLoaded && !isDirty) return;
             String currentLang = currentLanguage();
             if (currentLang != null && !currentLang.isEmpty()) lastLanguageCode = currentLang;
-            List<CoreCatalogAddon> fastList = CoreCatalogCrawler.crawlFastRegistries();
+            List<CoreCatalogAddon> fastList = CoreCatalog.Crawler.crawlFastRegistries();
             synchronized (allAddons) {
                 replaceAll(fastList);
                 isFastLoaded = true;
@@ -483,7 +483,7 @@ public class CoreCatalogAddon {
             isExhaustiveScanRunning = true;
             exhaustiveProgress = 0.0;
             exhaustiveFuture = CompletableFuture.supplyAsync(
-                    () -> CoreCatalogCrawler.crawlExhaustiveRecipesParallel(p -> exhaustiveProgress = p), Util.backgroundExecutor()
+                    () -> CoreCatalog.Crawler.crawlExhaustiveRecipesParallel(p -> exhaustiveProgress = p), Util.backgroundExecutor()
             ).thenAccept(extraList -> {
                 if (!extraList.isEmpty()) {
                     synchronized (allAddons) {
@@ -508,7 +508,7 @@ public class CoreCatalogAddon {
         /** Runs the fast pass now and starts the slow one. Once recipes are loaded, both run again. */
         public synchronized CompletableFuture<Void> preloadAsync() {
             try {
-                if (CoreCatalogCrawler.isRecipeBakingComplete() && !wasRecipeReady) {
+                if (CoreCatalog.Crawler.isRecipeBakingComplete() && !wasRecipeReady) {
                     wasRecipeReady = true;
                     isDirty = true;
                     isExhaustiveScanComplete = false;
@@ -533,7 +533,7 @@ public class CoreCatalogAddon {
             if (isDirty || !isFastLoaded) ensureFastLoaded();
             synchronized (allAddons) {
                 if (allAddons.isEmpty()) {
-                    allAddons.addAll(CoreCatalogCrawler.getBuiltinTraits());
+                    allAddons.addAll(CoreCatalog.Crawler.getBuiltinTraits());
                     allAddons.addAll(customAddons);
                 }
                 return new ArrayList<>(allAddons);

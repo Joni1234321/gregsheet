@@ -222,7 +222,7 @@ public class ClientGuiEditors {
             }
             var parent = widget.parent;
             if (parent == null) return;
-            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.id, oldVal, parsed));
+            parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldVal, parsed));
             if (node.isCompoundNode()) parent.getGraph().syncCompoundParameters(node);
             if (node.isCompoundNode() || node.isModule()) {
                 parent.rebuildWidgets();
@@ -274,7 +274,7 @@ public class ClientGuiEditors {
             node.setName(text);
             node.hasCustomName = true;
             if (widget.parent != null) {
-                widget.parent.recordCommand(CoreHistoryCommands.ModifyProperty.customName(node.id, oldName, text));
+                widget.parent.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text));
             }
             ClientTutorial.INSTANCE.onNodeRenamed();
         }
@@ -306,7 +306,7 @@ public class ClientGuiEditors {
             widget.invalidateCache();
             var parent = widget.parent;
             if (parent == null) return;
-            parent.recordCommand(CoreHistoryCommands.ModifyProperty.parallel(node.id, oldVal, newVal));
+            parent.recordCommand(CoreHistory.ModifyProperty.parallel(node.id, oldVal, newVal));
             if (node.isCompoundNode() && parent.getGraph() != null) {
                 parent.getGraph().syncCompoundParameters(node);
                 parent.rebuildWidgets();

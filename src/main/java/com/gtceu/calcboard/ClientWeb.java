@@ -537,7 +537,7 @@ public final class ClientWeb {
                 node.posX = node.posX + d[0];
                 node.posY = node.posY + d[1];
             });
-            return new CoreHistoryCommands.MoveComponents(deltas);
+            return new CoreHistory.MoveComponents(deltas);
         }
 
         private static CoreHistory.Command connect(CoreModelGraph graph, JsonObject edit) throws EditException {
@@ -548,14 +548,14 @@ public final class ClientWeb {
             ClientGuiWires.Single.bindRerouteStacks(from, to, wanted.outputIndex(), wanted.inputIndex());
             ClientGuiWires.Single.alignAlternativeFluids(from, to, wanted.outputIndex(), wanted.inputIndex(), null, null);
             graph.addConnection(wanted);
-            return new CoreHistoryCommands.ConnectWire(wanted);
+            return new CoreHistory.ConnectWire(wanted);
         }
 
         private static CoreHistory.Command disconnect(CoreModelGraph graph, JsonObject edit) throws EditException {
             CoreModelGraph.ConnectionEdge existing = findWire(graph, wire(graph, edit));
             if (existing == null) throw new EditException("There is no such wire.");
             graph.removeConnection(existing);
-            return new CoreHistoryCommands.DisconnectWire(existing);
+            return new CoreHistory.DisconnectWire(existing);
         }
 
         private static CoreHistory.Command delete(CoreModelGraph graph, JsonObject edit) throws EditException {
@@ -576,7 +576,7 @@ public final class ClientWeb {
             double old = node.getMachineCount();
             if (old == count) throw new EditException("The count is already " + count + ".");
             node.setMachineCount(count);
-            return CoreHistoryCommands.ModifyProperty.machineCount(node.id, old, count);
+            return CoreHistory.ModifyProperty.machineCount(node.id, old, count);
         }
 
         private static CoreHistory.Command arrange(CoreModelGraph graph) throws EditException {
@@ -627,7 +627,7 @@ public final class ClientWeb {
                     edges.add(edge);
                 }
             }
-            return new CoreHistoryCommands.AddNodes(List.of(node), edges, "Add " + node.name);
+            return new CoreHistory.AddNodes(List.of(node), edges, "Add " + node.name);
         }
 
         private static CoreModelGraph.ConnectionEdge wire(CoreModelGraph graph, JsonObject edit) throws EditException {

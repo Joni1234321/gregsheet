@@ -156,17 +156,17 @@ public final class ClientDialogEdit {
             double newCapacity = parseTargetCapacity();
             if (!initialTitle.equals(newTitle) || initialColor != selectedColor || initialSharedMode != sharedMachineMode
                     || Math.abs(initialTargetCapacity - newCapacity) > 0.0001) {
-                CoreHistoryCommands.LayoutSnapshot layoutBefore = CoreHistoryCommands.LayoutSnapshot.capture(parent.getGraph(), targetFrame);
+                CoreHistory.LayoutSnapshot layoutBefore = CoreHistory.LayoutSnapshot.capture(parent.getGraph(), targetFrame);
                 targetFrame.setTitle(newTitle);
                 targetFrame.color = selectedColor;
                 targetFrame.setSharedMachineFrame(sharedMachineMode);
                 targetFrame.setTargetPoolCapacity(newCapacity);
-                CoreHistory.Command command = new CoreHistoryCommands.ModifyFrame(targetFrame.id,
+                CoreHistory.Command command = new CoreHistory.ModifyFrame(targetFrame.id,
                         initialTitle, newTitle, initialColor, selectedColor,
                         initialSharedMode, sharedMachineMode, initialTargetCapacity, newCapacity);
                 // Turning the shared machine layout on or off restacks the machines, so undo must restore their positions.
                 parent.recordCommand(initialSharedMode != sharedMachineMode
-                        ? new CoreHistoryCommands.RestoreLayoutOnUndo(command, layoutBefore)
+                        ? new CoreHistory.RestoreLayoutOnUndo(command, layoutBefore)
                         : command);
                 parent.markSummaryDirty();
             }
@@ -205,10 +205,10 @@ public final class ClientDialogEdit {
             for (CoreModelNode n : graph.getNodes()) {
                 double oldC = oldCounts.getOrDefault(n.id, 1.0);
                 double newC = n.getMachineCount();
-                if (Math.abs(oldC - newC) > 0.0001) subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.id, oldC, newC));
+                if (Math.abs(oldC - newC) > 0.0001) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, newC));
             }
             if (!subCmds.isEmpty()) {
-                parent.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Pool Auto Ratio: " + targetFrame.title));
+                parent.recordCommand(new CoreHistory.Compound(subCmds, "Pool Auto Ratio: " + targetFrame.title));
             }
 
             String capStr = String.format(Locale.ROOT, "%.1f", targetCapacity);
@@ -313,7 +313,7 @@ public final class ClientDialogEdit {
                 targetNote.setTitle(newTitle);
                 targetNote.setContent(newContent);
                 targetNote.color = selectedColor;
-                parent.recordCommand(new CoreHistoryCommands.ModifyNote(targetNote.id,
+                parent.recordCommand(new CoreHistory.ModifyNote(targetNote.id,
                         initialTitle, newTitle, initialContent, newContent, initialColor, selectedColor));
                 parent.markSummaryDirty();
             }
@@ -551,7 +551,7 @@ public final class ClientDialogEdit {
             if (targetNode.isCompoundNode() && parent.getGraph() != null) {
                 parent.getGraph().syncCompoundParameters(targetNode);
             }
-            parent.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(targetNode.id, oldC, finalCount));
+            parent.recordCommand(CoreHistory.ModifyProperty.machineCount(targetNode.id, oldC, finalCount));
             parent.markSummaryDirty();
 
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.2F));

@@ -29,6 +29,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Recipe search on the kit, one-line methods | Recipe search draws and clicks through `ClientDialog.Kit`; the board shortcuts are one `switch`; 1,125 methods whose body is one statement are written on one line (`T name() { return x; }`). Plain data classes were already records. Code lines after this: 56494 |
 
+| Seven more small files folded in | 113 files to 106: `CoreSolverBatch`, `CompatCreateGui`, `CompatDiesel`, both recipe-viewer converters and `CoreCatalogCrawler` are nested classes now, and `CoreHistoryCommands` is part of `CoreHistory` (new names in `dev/RENAMES.md`). `Viewer` stays: its only possible home is an EMI file. |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

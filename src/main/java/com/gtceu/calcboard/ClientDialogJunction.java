@@ -479,7 +479,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         } else if (!entered.equals(oldName)) {
             targetNode.setName(entered);
             targetNode.hasCustomName = true;
-            parent.recordCommand(CoreHistoryCommands.ModifyProperty.customName(targetNode.id, oldName, entered));
+            parent.recordCommand(CoreHistory.ModifyProperty.customName(targetNode.id, oldName, entered));
         }
 
         if (selectedMode == CoreModelTypes.Supply.FIXED_RATE) {

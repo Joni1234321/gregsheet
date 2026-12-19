@@ -123,7 +123,7 @@ public final class ClientGuiCanvas {
                 CoreModelNode node = widget.node;
                 boolean oldFlipped = node.isFlipped;
                 node.isFlipped = !oldFlipped;
-                screen.recordCommand(new CoreHistoryCommands.FlipNodes(node, oldFlipped, !oldFlipped));
+                screen.recordCommand(new CoreHistory.FlipNodes(node, oldFlipped, !oldFlipped));
                 if (screen.getGraph() != null) screen.getGraph().cleanupInvalidConnections();
                 screen.markSummaryDirty();
                 widget.invalidateCache();
@@ -213,7 +213,7 @@ public final class ClientGuiCanvas {
             addDanger("gui.gtcalcboard.menu.delete_frame", "Del", () -> {
                 if (screen.getGraph() == null) return;
                 screen.getGraph().removeFrame(frame);
-                screen.recordCommand(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete frame " + frame.title));
+                screen.recordCommand(new CoreHistory.RemoveFrames(List.of(frame), "Delete frame " + frame.title));
                 screen.markSummaryDirty();
             });
             show(screenX, screenY);
@@ -332,7 +332,7 @@ public final class ClientGuiCanvas {
                 case COLOR -> {
                     int oldColor = frame.color;
                     frame.cycleColor();
-                    screen.recordCommand(new CoreHistoryCommands.ModifyFrame(frame.id, frame.title, frame.title,
+                    screen.recordCommand(new CoreHistory.ModifyFrame(frame.id, frame.title, frame.title,
                             oldColor, frame.color, frame.isSharedMachineFrame, frame.isSharedMachineFrame));
                     screen.wireRenderer.markDirty();
                     yield true;
@@ -371,7 +371,7 @@ public final class ClientGuiCanvas {
             for (CoreModelNode sub : frame.getEnclosedNodes(graph)) {
                 if (sub != null) sub.isFlipped = !wasFlipped;
             }
-            screen.recordCommand(new CoreHistoryCommands.FlipFrame(frame.id, wasFlipped, !wasFlipped));
+            screen.recordCommand(new CoreHistory.FlipFrame(frame.id, wasFlipped, !wasFlipped));
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1F);
             screen.wireRenderer.markDirty();
             screen.markSummaryDirty();
@@ -392,7 +392,7 @@ public final class ClientGuiCanvas {
                 playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.8F);
                 return true;
             }
-            screen.recordCommand(new CoreHistoryCommands.Compound(machineCountChanges(enclosed, oldCounts), "Sync Demand: " + frame.title));
+            screen.recordCommand(new CoreHistory.Compound(machineCountChanges(enclosed, oldCounts), "Sync Demand: " + frame.title));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
             screen.wireRenderer.markDirty();
@@ -434,7 +434,7 @@ public final class ClientGuiCanvas {
                     case HARMONIZED -> " (no waste)";
                     case INTEGER_CEIL -> "";
                 };
-                screen.recordCommand(new CoreHistoryCommands.Compound(subCmds,
+                screen.recordCommand(new CoreHistory.Compound(subCmds,
                         (shared ? "Balance shared machine: " : "Balance box: ") + frame.title + modeTag));
             }
 
@@ -479,13 +479,13 @@ public final class ClientGuiCanvas {
                 graph.deleteCompoundGroup(frame.compoundGroupId);
                 List<CoreHistory.Command> cmds = new ArrayList<>();
                 if (!siblings.isEmpty() || !removedEdges.isEmpty()) {
-                    cmds.add(new CoreHistoryCommands.RemoveNodes(siblings, removedEdges, "Delete compound " + frame.title));
+                    cmds.add(new CoreHistory.RemoveNodes(siblings, removedEdges, "Delete compound " + frame.title));
                 }
-                cmds.add(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete compound frame"));
-                screen.recordCommand(new CoreHistoryCommands.Compound(cmds, "Delete " + frame.title));
+                cmds.add(new CoreHistory.RemoveFrames(List.of(frame), "Delete compound frame"));
+                screen.recordCommand(new CoreHistory.Compound(cmds, "Delete " + frame.title));
             } else {
                 graph.removeFrame(frame);
-                screen.recordCommand(new CoreHistoryCommands.RemoveFrames(List.of(frame), "Delete frame " + frame.title));
+                screen.recordCommand(new CoreHistory.RemoveFrames(List.of(frame), "Delete frame " + frame.title));
             }
 
             screen.rebuildWidgets();
@@ -496,13 +496,13 @@ public final class ClientGuiCanvas {
 
         private void setViewMode(CoreModelBox frame, ClientGuiScreen screen, CoreModelTypes.PoolView targetMode) {
             CoreModelTypes.PoolView oldMode = frame.poolViewMode;
-            CoreHistoryCommands.LayoutSnapshot layoutBefore = CoreHistoryCommands.LayoutSnapshot.capture(screen.getGraph(), frame);
+            CoreHistory.LayoutSnapshot layoutBefore = CoreHistory.LayoutSnapshot.capture(screen.getGraph(), frame);
             frame.setViewMode(targetMode, screen.getGraph());
             if (targetMode != CoreModelTypes.PoolView.EXPANDED_FRAME) {
                 for (String nid : frame.containedNodeIds) screen.deselectNode(nid);
             }
-            screen.recordCommand(new CoreHistoryCommands.RestoreLayoutOnUndo(
-                    new CoreHistoryCommands.SetFrameViewMode(frame.id, oldMode, targetMode), layoutBefore));
+            screen.recordCommand(new CoreHistory.RestoreLayoutOnUndo(
+                    new CoreHistory.SetFrameViewMode(frame.id, oldMode, targetMode), layoutBefore));
             screen.rebuildWidgets();
             screen.markSummaryDirty();
             screen.wireRenderer.markDirty();
@@ -518,7 +518,7 @@ public final class ClientGuiCanvas {
             double oldW = frame.width;
             double oldH = frame.height;
             if (frame.autoFit(graph, CoreModelBox.DEFAULT_PADDING)) {
-                screen.recordCommand(new CoreHistoryCommands.ResizeFrame(frame.id, oldX, oldY, oldW, oldH,
+                screen.recordCommand(new CoreHistory.ResizeFrame(frame.id, oldX, oldY, oldW, oldH,
                         frame.posX, frame.posY, frame.width, frame.height, "Auto-fit frame " + frame.title));
                 refreshAfterBoxChange(frame, screen);
                 playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
@@ -685,7 +685,7 @@ public final class ClientGuiCanvas {
             if (resizingFrame != null) {
                 if (origFrameX != resizingFrame.posX || origFrameY != resizingFrame.posY
                         || origFrameWidth != resizingFrame.width || origFrameHeight != resizingFrame.height) {
-                    screen.recordCommand(new CoreHistoryCommands.ResizeFrame(resizingFrame.id,
+                    screen.recordCommand(new CoreHistory.ResizeFrame(resizingFrame.id,
                             origFrameX, origFrameY, origFrameWidth, origFrameHeight,
                             resizingFrame.posX, resizingFrame.posY, resizingFrame.width, resizingFrame.height,
                             "Resize frame " + resizingFrame.title));
@@ -740,7 +740,7 @@ public final class ClientGuiCanvas {
             frame.scaleEnclosedNodes(graph, factor);
             List<CoreHistory.Command> subCmds = machineCountChanges(enclosed, oldCounts);
             if (!subCmds.isEmpty()) {
-                screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Scale Folded Pool: " + frame.title));
+                screen.recordCommand(new CoreHistory.Compound(subCmds, "Scale Folded Pool: " + frame.title));
             }
             screen.markSummaryDirty();
             screen.rebuildWidgets();
@@ -830,7 +830,7 @@ public final class ClientGuiCanvas {
         }
 
         if (!nodeDeltas.isEmpty() || !noteDeltas.isEmpty() || !frameDeltas.isEmpty()) {
-            screen.recordCommand(new CoreHistoryCommands.MoveComponents(nodeDeltas, noteDeltas, frameDeltas));
+            screen.recordCommand(new CoreHistory.MoveComponents(nodeDeltas, noteDeltas, frameDeltas));
             if (!nodeDeltas.isEmpty() || sharedFrameMoved) {
                 screen.markSummaryDirty();
             } else {
@@ -880,14 +880,14 @@ public final class ClientGuiCanvas {
                 }
                 case DELETE -> {
                     screen.getGraph().removeStickyNote(note);
-                    screen.recordCommand(new CoreHistoryCommands.RemoveNotes(List.of(note), "Delete sticky note"));
+                    screen.recordCommand(new CoreHistory.RemoveNotes(List.of(note), "Delete sticky note"));
                     screen.markSummaryDirty();
                     playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
                 }
                 case COLOR -> {
                     int oldColor = note.color;
                     note.cycleColor();
-                    screen.recordCommand(new CoreHistoryCommands.ModifyNote(note.id, note.title, note.title,
+                    screen.recordCommand(new CoreHistory.ModifyNote(note.id, note.title, note.title,
                             note.content, note.content, oldColor, note.color));
                     screen.wireRenderer.markDirty();
                     playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2F);
@@ -976,7 +976,7 @@ public final class ClientGuiCanvas {
                 double newW = resizingNote.width;
                 double newH = resizingNote.height;
                 if (Math.abs(origNoteWidth - newW) > 0.1 || Math.abs(origNoteHeight - newH) > 0.1) {
-                    screen.recordCommand(new CoreHistoryCommands.ResizeNote(resizingNote.id, origNoteWidth, origNoteHeight, newW, newH, "Resize sticky note"));
+                    screen.recordCommand(new CoreHistory.ResizeNote(resizingNote.id, origNoteWidth, origNoteHeight, newW, newH, "Resize sticky note"));
                 }
                 resizingNote = null;
                 screen.wireRenderer.markDirty();
@@ -1280,7 +1280,7 @@ public final class ClientGuiCanvas {
             double oldCount = node.getMachineCount();
             double newCount = Math.max(0.01, Math.round((oldCount + delta) * 100.0) / 100.0);
             node.setMachineCount(newCount);
-            screen.recordCommand(CoreHistoryCommands.ModifyProperty.machineCount(node.id, oldCount, newCount));
+            screen.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldCount, newCount));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
@@ -1292,7 +1292,7 @@ public final class ClientGuiCanvas {
                 if (edge.fromNodeId().equals(subNode.id) || edge.toNodeId().equals(subNode.id)) connectedEdges.add(edge);
             }
             frame.removeRecipe(subNode.id, graph);
-            screen.recordCommand(new CoreHistoryCommands.RemoveRecipeFromSharedFrame(
+            screen.recordCommand(new CoreHistory.RemoveRecipeFromSharedFrame(
                     frame.id, subNode, connectedEdges, "Remove sub-recipe " + subNode.name));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
@@ -1308,10 +1308,10 @@ public final class ClientGuiCanvas {
             Map<String, Double> oldCounts = machineCounts(enclosed);
             if (!enclosed.isEmpty() && factor > 0.0) frame.scaleEnclosedNodes(graph, factor);
             List<CoreHistory.Command> subCmds = new ArrayList<>();
-            subCmds.add(new CoreHistoryCommands.ModifyFrame(frame.id, frame.title, frame.title,
+            subCmds.add(new CoreHistory.ModifyFrame(frame.id, frame.title, frame.title,
                     frame.color, frame.color, frame.isSharedMachineFrame, frame.isSharedMachineFrame, oldCap, newCap));
             subCmds.addAll(machineCountChanges(enclosed, oldCounts));
-            screen.recordCommand(new CoreHistoryCommands.Compound(subCmds, "Scale Embedded Pool: " + frame.title));
+            screen.recordCommand(new CoreHistory.Compound(subCmds, "Scale Embedded Pool: " + frame.title));
             screen.markSummaryDirty();
             screen.rebuildWidgets();
             screen.wireRenderer.markDirty();
@@ -1332,7 +1332,7 @@ public final class ClientGuiCanvas {
             double oldC = oldCounts.getOrDefault(n.id, 1.0);
             double newC = n.getMachineCount();
             if (Math.abs(oldC - newC) > 0.0001) {
-                subCmds.add(CoreHistoryCommands.ModifyProperty.machineCount(n.id, oldC, newC));
+                subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, newC));
             }
         }
         return subCmds;

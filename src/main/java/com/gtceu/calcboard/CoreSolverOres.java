@@ -1,6 +1,6 @@
 package com.gtceu.calcboard;
 
-import com.gtceu.calcboard.CoreHistoryCommands.SwapOre.NodeState;
+import com.gtceu.calcboard.CoreHistory.SwapOre.NodeState;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import com.gtceu.calcboard.CoreSolverOres.Items.*;
 import java.util.*;
@@ -34,7 +34,7 @@ public final class CoreSolverOres {
     /**
      * @param leftBehind nodes that lost a wire because they could not follow the new ore
      */
-    public record Result(CoreHistoryCommands.SwapOre command, int changedMachines, Set<String> leftBehind) {}
+    public record Result(CoreHistory.SwapOre command, int changedMachines, Set<String> leftBehind) {}
 
     private record Change(CoreModelNode node, int inputIndex, CoreModelRecipe.Stack from, CoreModelRecipe.Stack to) {}
 
@@ -117,7 +117,7 @@ public final class CoreSolverOres {
 
         int machines = (int) changed.keySet().stream().filter(id -> isPlainMachine(graph.findNodeById(id))).count();
         if (machines == 0) {
-            new CoreHistoryCommands.SwapOre(before, Map.of(), oldEdges, oldEdges).undo(graph);
+            new CoreHistory.SwapOre(before, Map.of(), oldEdges, oldEdges).undo(graph);
             return null;
         }
 
@@ -129,7 +129,7 @@ public final class CoreSolverOres {
 
         Map<String, NodeState> after = new LinkedHashMap<>();
         for (String id : before.keySet()) after.put(id, NodeState.of(graph.findNodeById(id)));
-        return new Result(new CoreHistoryCommands.SwapOre(before, after, oldEdges, newEdges), machines, leftBehind);
+        return new Result(new CoreHistory.SwapOre(before, after, oldEdges, newEdges), machines, leftBehind);
     }
 
     // ---------------------------------------------------------------- finding the line

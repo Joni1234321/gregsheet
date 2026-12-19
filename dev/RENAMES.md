@@ -1,6 +1,6 @@
 # Old class names and where they went
 
-In 2026-12 all code moved into one folder, `src/main/java/com/gtceu/calcboard/`. The first word of each file says its area (`Core`, `Client`, `Compat`, `Viewer`, `CalcBoard`). Small classes now sit inside a bigger file: `CoreHistoryCommands.MoveNodes` is the class `MoveNodes` in `CoreHistoryCommands.java`. Use this table to find something from the author's version or an old note.
+In 2026-12 all code moved into one folder, `src/main/java/com/gtceu/calcboard/`. The first word of each file says its area (`Core`, `Client`, `Compat`, `Viewer`, `CalcBoard`). Small classes now sit inside a bigger file: `CoreHistory.MoveNodes` is the class `MoveNodes` in `CoreHistory.java`. Use this table to find something from the author's version or an old note.
 
 A second rename later in 2026-12 changed the first words, and the table already uses the new names: `Api*` became `Core*`, `Integration*` became `Viewer*` (AE2 went to `CompatAe2`), `CompatStart` became `CompatStarTech`, and `ClientGuiNode` became `ClientGuiCard`. Notes and commits from before then use the old names.
 
@@ -19,7 +19,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `api/catalog/AddonFactoryRegistry` | `CoreCatalogAddon.Factories` |
 | `api/catalog/CategoryCapability` | `CoreCatalogCapabilities.Capability` |
 | `api/catalog/CategoryCapabilityMatrix` | `CoreCatalogCapabilities` |
-| `api/catalog/DynamicAddonCrawler` | `CoreCatalogCrawler` |
+| `api/catalog/DynamicAddonCrawler` | `CoreCatalog.Crawler` |
 | `api/catalog/ILevelRecipeProvider` | `CoreCatalog.LevelRecipes` |
 | `api/catalog/MachineAddon` | `CoreCatalogAddon` |
 | `api/catalog/MachineAddonCatalog` | `CoreCatalogAddon.Catalog` |
@@ -35,37 +35,37 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `api/history/BoardCommand` | `CoreHistory.Command` |
 | `api/history/ComponentDeleter` | `CoreHistory.Deleter` |
 | `api/history/HistoryManager` | `CoreHistory` |
-| `api/history/command/AddFramesCommand` | `CoreHistoryCommands.AddFrames` |
-| `api/history/command/AddNodesCommand` | `CoreHistoryCommands.AddNodes` |
-| `api/history/command/AddRecipeToSharedFrameCommand` | `CoreHistoryCommands.AddRecipeToSharedFrame` |
-| `api/history/command/AddStickyNotesCommand` | `CoreHistoryCommands.AddNotes` |
-| `api/history/command/BatchChangeTierCommand` | `CoreHistoryCommands.ChangeTiers` |
-| `api/history/command/CompoundCommand` | `CoreHistoryCommands.Compound` |
-| `api/history/command/ConnectWireCommand` | `CoreHistoryCommands.ConnectWire` |
-| `api/history/command/DisconnectWireCommand` | `CoreHistoryCommands.DisconnectWire` |
-| `api/history/command/ExpandModuleCommand` | `CoreHistoryCommands.ExpandModule` |
-| `api/history/command/FlipFrameCommand` | `CoreHistoryCommands.FlipFrame` |
-| `api/history/command/FlipNodesCommand` | `CoreHistoryCommands.FlipNodes` |
-| `api/history/command/FrameLayoutSnapshot` | `CoreHistoryCommands.LayoutSnapshot` |
-| `api/history/command/GroupModuleCommand` | `CoreHistoryCommands.GroupModule` |
-| `api/history/command/ModifyFramePropertiesCommand` | `CoreHistoryCommands.ModifyFrame` |
-| `api/history/command/ModifyNotePropertiesCommand` | `CoreHistoryCommands.ModifyNote` |
-| `api/history/command/ModifyPropertyCommand` | `CoreHistoryCommands.ModifyProperty` |
-| `api/history/command/MoveComponentsCommand` | `CoreHistoryCommands.MoveComponents` |
-| `api/history/command/MoveNodesCommand` | `CoreHistoryCommands.MoveNodes` |
-| `api/history/command/RemoveFramesCommand` | `CoreHistoryCommands.RemoveFrames` |
-| `api/history/command/RemoveNodesCommand` | `CoreHistoryCommands.RemoveNodes` |
-| `api/history/command/RemoveRecipeFromSharedFrameCommand` | `CoreHistoryCommands.RemoveRecipeFromSharedFrame` |
-| `api/history/command/RemoveStickyNotesCommand` | `CoreHistoryCommands.RemoveNotes` |
-| `api/history/command/ResizeFrameCommand` | `CoreHistoryCommands.ResizeFrame` |
-| `api/history/command/ResizeStickyNoteCommand` | `CoreHistoryCommands.ResizeNote` |
-| `api/history/command/RestoreLayoutOnUndoCommand` | `CoreHistoryCommands.RestoreLayoutOnUndo` |
-| `api/history/command/SelectAlternativeCommand` | `CoreHistoryCommands.SelectAlternative` |
-| `api/history/command/SetFrameViewModeCommand` | `CoreHistoryCommands.SetFrameViewMode` |
-| `api/history/command/SetMachineIconCommand` | `CoreHistoryCommands.SetMachineIcon` |
-| `api/history/command/SwapOreCommand` | `CoreHistoryCommands.SwapOre` |
-| `api/history/command/SwitchRecipeCommand` | `CoreHistoryCommands.SwitchRecipe` |
-| `api/history/command/ToggleFrameFoldCommand` | `CoreHistoryCommands.ToggleFrameFold` |
+| `api/history/command/AddFramesCommand` | `CoreHistory.AddFrames` |
+| `api/history/command/AddNodesCommand` | `CoreHistory.AddNodes` |
+| `api/history/command/AddRecipeToSharedFrameCommand` | `CoreHistory.AddRecipeToSharedFrame` |
+| `api/history/command/AddStickyNotesCommand` | `CoreHistory.AddNotes` |
+| `api/history/command/BatchChangeTierCommand` | `CoreHistory.ChangeTiers` |
+| `api/history/command/CompoundCommand` | `CoreHistory.Compound` |
+| `api/history/command/ConnectWireCommand` | `CoreHistory.ConnectWire` |
+| `api/history/command/DisconnectWireCommand` | `CoreHistory.DisconnectWire` |
+| `api/history/command/ExpandModuleCommand` | `CoreHistory.ExpandModule` |
+| `api/history/command/FlipFrameCommand` | `CoreHistory.FlipFrame` |
+| `api/history/command/FlipNodesCommand` | `CoreHistory.FlipNodes` |
+| `api/history/command/FrameLayoutSnapshot` | `CoreHistory.LayoutSnapshot` |
+| `api/history/command/GroupModuleCommand` | `CoreHistory.GroupModule` |
+| `api/history/command/ModifyFramePropertiesCommand` | `CoreHistory.ModifyFrame` |
+| `api/history/command/ModifyNotePropertiesCommand` | `CoreHistory.ModifyNote` |
+| `api/history/command/ModifyPropertyCommand` | `CoreHistory.ModifyProperty` |
+| `api/history/command/MoveComponentsCommand` | `CoreHistory.MoveComponents` |
+| `api/history/command/MoveNodesCommand` | `CoreHistory.MoveNodes` |
+| `api/history/command/RemoveFramesCommand` | `CoreHistory.RemoveFrames` |
+| `api/history/command/RemoveNodesCommand` | `CoreHistory.RemoveNodes` |
+| `api/history/command/RemoveRecipeFromSharedFrameCommand` | `CoreHistory.RemoveRecipeFromSharedFrame` |
+| `api/history/command/RemoveStickyNotesCommand` | `CoreHistory.RemoveNotes` |
+| `api/history/command/ResizeFrameCommand` | `CoreHistory.ResizeFrame` |
+| `api/history/command/ResizeStickyNoteCommand` | `CoreHistory.ResizeNote` |
+| `api/history/command/RestoreLayoutOnUndoCommand` | `CoreHistory.RestoreLayoutOnUndo` |
+| `api/history/command/SelectAlternativeCommand` | `CoreHistory.SelectAlternative` |
+| `api/history/command/SetFrameViewModeCommand` | `CoreHistory.SetFrameViewMode` |
+| `api/history/command/SetMachineIconCommand` | `CoreHistory.SetMachineIcon` |
+| `api/history/command/SwapOreCommand` | `CoreHistory.SwapOre` |
+| `api/history/command/SwitchRecipeCommand` | `CoreHistory.SwitchRecipe` |
+| `api/history/command/ToggleFrameFoldCommand` | `CoreHistory.ToggleFrameFold` |
 | `api/model/BoundaryPinNode` | `CoreModelPorts.BoundaryPin` |
 | `api/model/CanvasGroupFrame` | `CoreModelBox` |
 | `api/model/CanvasStickyNote` | `CoreModelBox.Note` |
@@ -122,8 +122,8 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `api/solver/AutoRatioRelaxationSolver` | `CoreSolverBalance.Relaxation` |
 | `api/solver/AutoRatioResult` | `CoreSolverBalance.Result` |
 | `api/solver/BalanceSummary` | `CoreSolverSummary.Balance` |
-| `api/solver/BatchRunResult` | `CoreSolverBatch.Result` |
-| `api/solver/BatchRunSolver` | `CoreSolverBatch` |
+| `api/solver/BatchRunResult` | `CoreSolver.Batch.Result` |
+| `api/solver/BatchRunSolver` | `CoreSolver.Batch` |
 | `api/solver/CycleDetector` | `CoreSolverTopology.Cycles` |
 | `api/solver/FixedPointEfficiencySolver` | `CoreSolverEfficiency` |
 | `api/solver/FlowBalanceMatrixSolver` | `CoreSolverLinear.Matrix` |
@@ -225,8 +225,8 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/compat/ae2/ClientAe2CraftConfirmHook` | `CompatAe2Gui.CraftConfirm` |
 | `client/gui/compat/ae2/ClientAe2PatternTermHook` | `CompatAe2Gui.PatternTerm` |
 | `client/gui/compat/ae2/ClientCraftingEtaHolder` | `CompatAe2Gui.Eta` |
-| `client/gui/compat/create/CreateBoilerConfigView` | `CompatCreateGui.BoilerView` |
-| `client/gui/compat/create/CreateModGuiHandler` | `CompatCreateGui` |
+| `client/gui/compat/create/CreateBoilerConfigView` | `CompatGui.Create.BoilerView` |
+| `client/gui/compat/create/CreateModGuiHandler` | `CompatGui.Create` |
 | `client/gui/compat/createdieselgenerators/CreateDieselGeneratorsModGuiHandler` | a lambda in `CompatGui` |
 | `client/gui/compat/createnewage/CreateNewAgeModGuiHandler` | `CompatNewAgeGui` |
 | `client/gui/compat/gtceu/GTCEuCoilFusionHeaderRenderer` | `CompatGregtechGui.CoilFusionHeader` |
@@ -445,8 +445,8 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `compat/create/KineticCategory` | `CompatCreate.Kinetic` |
 | `compat/create/addon/CreateHeaterAddon` | `CompatCreate.HeaterAddon` |
 | `compat/create/extractor/CreateKineticRpmExtractor` | `CompatCreate.RpmExtractor` |
-| `compat/createdieselgenerators/CDGRecipeHandler` | `CompatDiesel.Recipes` |
-| `compat/createdieselgenerators/CreateDieselGeneratorsModAdapter` | `CompatDiesel` |
+| `compat/createdieselgenerators/CDGRecipeHandler` | `CompatCreate.Diesel.Recipes` |
+| `compat/createdieselgenerators/CreateDieselGeneratorsModAdapter` | `CompatCreate.Diesel` |
 | `compat/createnewage/CreateNewAgeAddonCrawler` | `CompatNewAge.Crawler` |
 | `compat/createnewage/CreateNewAgeModAdapter` | `CompatNewAge` |
 | `compat/createnewage/CreateNewAgeRecipeHandler` | `CompatNewAge.Recipes` |
@@ -545,7 +545,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `integration/emi/EmiFavoritesNodeSpawner` | `ViewerEmi.FavoritesSpawner` |
 | `integration/emi/EmiLifecycleHook` | `ViewerEmi.Lifecycle` |
 | `integration/emi/EmiPreviewWidgetHolder` | `ViewerEmi.PreviewWidget` |
-| `integration/emi/EmiRecipeConverter` | `ViewerEmiConverter` |
+| `integration/emi/EmiRecipeConverter` | `ViewerEmi.Converter` |
 | `integration/emi/EmiRecipeDetailsExtractor` | `ViewerEmi.Details` |
 | `integration/emi/EmiRecipeSearchIndexer` | `ViewerEmi.Indexer` |
 | `integration/emi/EmiRecipeViewerAdapter` | `ViewerEmiAdapter` |
@@ -558,7 +558,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `integration/emi/MultiblockBOMEmiRecipe` | `ViewerEmi.PartsRecipe` |
 | `integration/jei/CalcBoardJeiPlugin` | `ViewerJei` |
 | `integration/jei/JeiPlusPlusHelper` | `ViewerJei.PlusPlus` |
-| `integration/jei/JeiRecipeConverter` | `ViewerJeiConverter` |
+| `integration/jei/JeiRecipeConverter` | `ViewerJei.Converter` |
 | `integration/jei/JeiRecipeLayoutCollector` | `ViewerJei.Layouts` |
 | `integration/jei/JeiRecipeSearchIndexer` | `ViewerJei.Indexer` |
 | `integration/jei/JeiRecipeViewerAdapter` | `ViewerJeiAdapter` |
@@ -595,3 +595,10 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `CoreModelPorts` | `CoreModelTypes.Ports` |
 | `CoreModelEvents` | `CoreModelTypes.Events` |
 | `CoreModelPresets` | `CoreModelTypes.Presets` |
+| `CoreSolverBatch` | `CoreSolver.Batch` |
+| `CompatCreateGui` | `CompatGui.Create` |
+| `CompatDiesel` | `CompatCreate.Diesel` |
+| `ViewerJeiConverter` | `ViewerJei.Converter` |
+| `ViewerEmiConverter` | `ViewerEmi.Converter` |
+| `CoreCatalogCrawler` | `CoreCatalog.Crawler` |
+| `CoreHistoryCommands` | `CoreHistory` |

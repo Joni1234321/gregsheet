@@ -551,7 +551,7 @@ public final class ClientDialogDetails {
                     }
                     CompatGregtechTurbines.syncTurbineMachineIcon(node);
                 }
-                screen.recordCommand(CoreHistoryCommands.ModifyProperty.targetTier(node.id, oldTier, tier));
+                screen.recordCommand(CoreHistory.ModifyProperty.targetTier(node.id, oldTier, tier));
                 syncSharedFrame();
                 targetWidget.invalidateCache();
                 screen.markSummaryDirty();
@@ -603,7 +603,7 @@ public final class ClientDialogDetails {
                     node.setOverclockMode(nextMode);
                     targetWidget.invalidateCache();
                     syncSharedFrame();
-                    screen.recordCommand(CoreHistoryCommands.ModifyProperty.overclockMode(node.id, curMode, nextMode));
+                    screen.recordCommand(CoreHistory.ModifyProperty.overclockMode(node.id, curMode, nextMode));
                     screen.markSummaryDirty();
                 });
                 return null;

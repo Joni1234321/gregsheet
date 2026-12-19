@@ -537,10 +537,10 @@ public class CoreModelGraph {
     }
 
     /** Puts another recipe on a node, keeping the wires whose ingredient (same id, fluid or not) is still there. */
-    public CoreHistoryCommands.SwitchRecipe switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate) {
+    public CoreHistory.SwitchRecipe switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate) {
         String nodeId = targetNode.id;
         Predicate<ConnectionEdge> touches = e -> e.fromNodeId().equals(nodeId) || e.toNodeId().equals(nodeId);
-        var oldSnapshot = CoreHistoryCommands.SwitchRecipe.RecipeSnapshot.of(targetNode);
+        var oldSnapshot = CoreHistory.SwitchRecipe.RecipeSnapshot.of(targetNode);
         List<ConnectionEdge> oldEdges = new ArrayList<>(connections.stream().filter(touches).toList());
 
         targetNode.setName(newRecipeTemplate.getRawName());
@@ -565,7 +565,7 @@ public class CoreModelGraph {
         CoreModelNodeLogic.HardwareSync.reconcileForRecipe(targetNode, newRecipeTemplate);
         targetNode.syncProjectedPorts();
 
-        var newSnapshot = CoreHistoryCommands.SwitchRecipe.RecipeSnapshot.of(targetNode);
+        var newSnapshot = CoreHistory.SwitchRecipe.RecipeSnapshot.of(targetNode);
 
         List<ConnectionEdge> newEdges = new ArrayList<>();
         for (ConnectionEdge edge : oldEdges) {
@@ -585,7 +585,7 @@ public class CoreModelGraph {
             if (!connections.contains(e)) connections.add(e);
         }
         invalidatePortStatsCache();
-        return new CoreHistoryCommands.SwitchRecipe(nodeId, oldSnapshot, newSnapshot, oldEdges, newEdges);
+        return new CoreHistory.SwitchRecipe(nodeId, oldSnapshot, newSnapshot, oldEdges, newEdges);
     }
 
     private static int findMatchingPortIndex(List<CoreModelRecipe.Stack> ports, CoreModelRecipe.Stack target) {

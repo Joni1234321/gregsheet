@@ -85,7 +85,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
 
     @Override
     public CoreModelNode convertToNode(Object viewerRecipe) {
-        if (viewerRecipe instanceof EmiRecipe er) return ViewerEmiConverter.convert(er);
+        if (viewerRecipe instanceof EmiRecipe er) return ViewerEmi.Converter.convert(er);
         if (viewerRecipe instanceof CoreModelNode rn) return rn.copy();
         return null;
     }

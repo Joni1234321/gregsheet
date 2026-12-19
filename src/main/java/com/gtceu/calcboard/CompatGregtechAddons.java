@@ -414,7 +414,7 @@ public final class CompatGregtechAddons {
                         && !path.contains("reflector") && !path.contains("maintenance") && !path.contains("laser") && !path.contains("bus")) {
                     continue;
                 }
-                if (CoreCatalogCrawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue;
+                if (CoreCatalog.Crawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue;
 
                 ItemStack stack = nbtItemSamples.getOrDefault(item, new ItemStack(item));
                 boolean added = false;

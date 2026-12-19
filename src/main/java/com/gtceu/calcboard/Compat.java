@@ -15,7 +15,7 @@ public final class Compat {
         CoreMods.register(new CompatNewAge());    // Priority 105
         CoreMods.register(new CompatThermal());   // Priority 100
         CoreMods.register(new CompatGregtech());  // Priority 100
-        CoreMods.register(new CompatDiesel());    // Priority 95
+        CoreMods.register(new CompatCreate.Diesel());    // Priority 95
         CoreMods.register(new CompatCreate());    // Priority 90
         Vanilla vanilla = new Vanilla();
         CoreMods.register(vanilla);               // Priority 0

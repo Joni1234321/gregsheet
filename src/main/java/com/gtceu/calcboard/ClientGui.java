@@ -1082,13 +1082,13 @@ public final class ClientGui {
 
             List<CoreHistory.Command> commands = new ArrayList<>();
             if (!res.nodes().isEmpty() || !res.edges().isEmpty()) {
-                commands.add(new CoreHistoryCommands.AddNodes(res.nodes(), res.edges(), "Paste nodes"));
+                commands.add(new CoreHistory.AddNodes(res.nodes(), res.edges(), "Paste nodes"));
             }
             if (!res.notes().isEmpty()) {
-                commands.add(new CoreHistoryCommands.AddNotes(res.notes(), "Paste sticky notes"));
+                commands.add(new CoreHistory.AddNotes(res.notes(), "Paste sticky notes"));
             }
             if (!res.frames().isEmpty()) {
-                commands.add(new CoreHistoryCommands.AddFrames(res.frames(), "Paste frames"));
+                commands.add(new CoreHistory.AddFrames(res.frames(), "Paste frames"));
             }
 
             recordAll(screen, commands, "Paste " + res.size() + " components");
@@ -1134,13 +1134,13 @@ public final class ClientGui {
 
             List<CoreHistory.Command> commands = new ArrayList<>();
             if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) {
-                commands.add(new CoreHistoryCommands.RemoveNodes(removedNodes, removedEdges, "Cut nodes"));
+                commands.add(new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Cut nodes"));
             }
             if (!removedNotes.isEmpty()) {
-                commands.add(new CoreHistoryCommands.RemoveNotes(removedNotes, "Cut sticky notes"));
+                commands.add(new CoreHistory.RemoveNotes(removedNotes, "Cut sticky notes"));
             }
             if (!removedFrames.isEmpty()) {
-                commands.add(new CoreHistoryCommands.RemoveFrames(removedFrames, "Cut frames"));
+                commands.add(new CoreHistory.RemoveFrames(removedFrames, "Cut frames"));
             }
 
             recordAll(screen, commands, "Cut " + count + " components");
@@ -1166,7 +1166,7 @@ public final class ClientGui {
             if (commands.size() == 1) {
                 screen.recordCommand(commands.get(0));
             } else if (!commands.isEmpty()) {
-                screen.recordCommand(new CoreHistoryCommands.Compound(commands, label));
+                screen.recordCommand(new CoreHistory.Compound(commands, label));
             }
         }
     }

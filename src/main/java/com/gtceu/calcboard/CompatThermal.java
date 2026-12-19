@@ -283,7 +283,7 @@ public class CompatThermal implements CoreMods.Adapter {
                     if (!Augments.isThermalNamespace(ns) && !ns.equals("kubejs")
                             && Arrays.stream(CANDIDATE_PATH_PARTS).noneMatch(path::contains)) continue;
                     try {
-                        if (CoreCatalogCrawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue;
+                        if (CoreCatalog.Crawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue;
                     } catch (Throwable ignored) {
                         continue;
                     }
