@@ -17,6 +17,8 @@ We are going our own way from the author's version, so later author updates are 
 | English only | The Korean, Russian and Chinese text files, 15 unused English keys, and the test that kept the four files in step |
 | Author's documents | `docs/` (manual, design notes, old changelogs), the changelogs, the Korean README, the CurseForge and Modrinth pages and the GitHub issue templates. The README is now short and keeps the credit; the originals are in `author/main` |
 
+| Pop-up kit | Hand-drawn buttons, tabs, rows and the second copy of every click position in all `ClientDialog*` files and `ClientTutorialUi` (recipe search is still to do) |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
@@ -38,11 +40,10 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 
 ## Left to do
 
-### On hold: pop-ups and hotkeys
-A browser board (`dev/WEB_EDITOR_PLAN.md`) may replace these screens, so leave them alone until it is decided:
-- a shared `DialogFrame` helper for the pop-up frames (it was built once and taken back out)
-- step 4 items 3, 4, 5 and 7 below
-- the `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work
+### Pop-ups: done, not tried in the game yet
+Every pop-up except recipe search, and the Details panel, is drawn with `ClientDialog.Kit` (and `ClientDialog.Popup` for centred ones). Mod code is at about 64,000 code lines (no blank lines or comments), from 67,550 before the rewrite.
+Still open here: `ClientGuiHotkeys.handleKeyPressed` (about 230 lines), a shared scroll bar in the kit (several list pop-ups draw their own), and Enter in recipe search always adds a new card, even when the pop-up was opened to switch a recipe.
+The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
 
 ### Next: the old second card row (dead since the compact cards)
 Cards no longer have the second row of tier, overclock, badge and config buttons; those settings are in the Details panel. The code that drew and clicked that row is still there but never runs:
@@ -53,13 +54,6 @@ Keep the `renderDialogHeader` / `handleDialogHeader*` methods: the machine pop-u
 ### Step 3: what is left
 - Bigger copy-paste that is not word for word (the `CompatSteam`/`CompatThermal` water and steam rates are done): `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `ViewerJeiAdapter`/`Integration.Vanilla`.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
-
-### Step 4: what is left
-Items 1, 2 and 6 are done. The rest are on hold (see above), because the browser board may replace those screens:
-- `ClientDialogParts.mouseClicked` (about 230 lines) and `render`
-- `ClientGuiHotkeys.handleKeyPressed` (about 230)
-- `ClientDialogMachinePicker.render` (about 225)
-- `ClientDialogMachine.render` (about 215) and `mouseClickedInternal`
 
 ## Traps
 

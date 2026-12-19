@@ -1,24 +1,29 @@
 package com.gtceu.calcboard;
 
+import static com.gtceu.calcboard.ClientDialog.inside;
+import static com.gtceu.calcboard.ClientDialog.text;
+
+import com.gtceu.calcboard.ClientDialog.Kit;
+import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Machine settings dialog. Top to bottom: title bar buttons, the machine's own header controls (from {@link CompatGui}),
  * the installed add-ons tray, the category chips, and a lower body that shows the add-on catalog or a special view
  * (custom add-on, recipe override, threading helix, Create boiler, MCF modules, bacteria stats).
+ * The whole dialog is drawn scaled by the font scale, so mouse positions are turned into dialog space first.
  */
 public class ClientDialogMachine implements ClientDialog.Modal {
 
@@ -28,6 +33,9 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     public final ClientGuiScreen parent;
     private CoreModelNode node;
     private boolean visible = false;
+    private final Kit kit = new Kit();
+    /** The mouse button of the click being handled: right click steps the font scale back, opens the machine picker or clears the preset. */
+    private int button;
 
     public CoreCatalogAddon.Category selectedCategory = null;
     public boolean isCustomBuilderActive = false;
@@ -50,21 +58,22 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     public List<Component> deferredTooltip = null;
     private Runnable onCloseCallback = null;
 
+    /** Dialog zoom; each step's name is in the lang files under font_scale. */
     private enum FontScale {
-        MINI(0.75f, "0.75x", "gui.gtcalcboard.font_scale.mini"),
-        COMPACT(0.85f, "0.85x", "gui.gtcalcboard.font_scale.compact"),
-        NORMAL(1.0f, "1.0x", "gui.gtcalcboard.font_scale.normal"),
-        LARGE(1.15f, "1.15x", "gui.gtcalcboard.font_scale.large"),
-        HUGE(1.30f, "1.30x", "gui.gtcalcboard.font_scale.huge");
+        MINI(0.75f), COMPACT(0.85f), NORMAL(1.0f), LARGE(1.15f), HUGE(1.30f);
 
         private final float scale;
-        private final String label;
-        private final String translationKey;
 
-        FontScale(float scale, String label, String translationKey) {
+        FontScale(float scale) {
             this.scale = scale;
-            this.label = label;
-            this.translationKey = translationKey;
+        }
+
+        String label() {
+            return String.format(Locale.ROOT, "%.2fx", scale);
+        }
+
+        String key() {
+            return "gui.gtcalcboard.font_scale." + name().toLowerCase(Locale.ROOT);
         }
 
         FontScale step(int by) {
@@ -79,7 +88,12 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     private enum Body { CUSTOM, OVERRIDE, THREADING, BOILER, MCF, BACTERIA, CATALOG }
 
     /** Mouse position in the scaled dialog space, and the dialog rectangle. */
-    private record Frame(int mX, int mY, int x, int y, int w, int h) {}
+    private record Frame(int mX, int mY, int x, int y, int w, int h) {
+        int bodyX() { return x + 10; }
+        int bodyY() { return y + 156; }
+        int bodyW() { return w - 20; }
+        int bodyH() { return h - 166; }
+    }
 
     public ClientDialogMachine(ClientGuiScreen parent) {
         this.parent = parent;
@@ -94,10 +108,10 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         this.parallelBox = new EditBox(Minecraft.getInstance().font, 0, 0, 48, 16, Component.translatable("gui.gtcalcboard.config.parallel"));
         this.parallelBox.setMaxLength(6);
-        this.parallelBox.setResponder(text -> {
+        this.parallelBox.setResponder(s -> {
             if (isSyncingParallelBox || node == null || node.isMultiblock() || CompatGregtechCombustion.isCombustionEngine(node)) return;
             try {
-                int p = Integer.parseInt(text.trim());
+                int p = Integer.parseInt(s.trim());
                 if (p >= 1 && p <= 100000) {
                     node.setParallel(p);
                     node.setCustomParallel(p);
@@ -148,7 +162,6 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         addonCatalogView.ensureCategoryVisible(node, selectedCategory, DIALOG_WIDTH);
         customAddonBuilderView.init();
         recipeOverrideView.init(node);
-        addonCatalogView.invalidateCache();
         CompatStarTech.syncThreadingAddons(node);
     }
 
@@ -169,11 +182,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             node.setCustomParallel(0);
         }
         isSyncingParallelBox = true;
-        try {
-            parallelBox.setValue(String.valueOf(isCombustion ? 1 : Math.max(1, node.getParallel())));
-        } finally {
-            isSyncingParallelBox = false;
-        }
+        parallelBox.setValue(String.valueOf(isCombustion ? 1 : Math.max(1, node.getParallel())));
+        isSyncingParallelBox = false;
         parallelBox.setEditable(!isCombustion && !node.isMultiblock());
     }
 
@@ -202,15 +212,6 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                 (screenWidth - w) / 2, (screenHeight - h) / 2, w, h);
     }
 
-    /** x positions of the title bar buttons, right to left: close, font scale, block mode toggle, switch recipe, preset. */
-    private int[] titleButtonsX(Frame f) {
-        int closeX = f.x() + f.w() - 20;
-        int fontX = closeX - 48;
-        int toggleX = fontX - 88;
-        int switchX = (node.hasMultiblockOption() ? toggleX : fontX) - 78;
-        return new int[] {closeX, fontX, toggleX, switchX, switchX - 80};
-    }
-
     private Body body() {
         if (isCustomBuilderActive) return Body.CUSTOM;
         if (selectedCategory == CoreCatalogAddon.Category.MANUAL_OVERRIDE) return Body.OVERRIDE;
@@ -221,36 +222,26 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         return Body.CATALOG;
     }
 
-    private static boolean in(int mX, int mY, int x, int y, int w, int h) {
-        return mX >= x && mX <= x + w && mY >= y && mY <= y + h;
+    /** Rebuilds the add-on lists once the catalog changes or finishes loading. */
+    private void watchCatalog() {
+        CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
+        boolean ready = !wasReady && catalog.isFastLoaded && CoreCatalogCapabilities.INSTANCE.isBaked();
+        boolean exhaustive = !wasExhaustiveComplete && catalog.isExhaustiveScanComplete;
+        if (catalog.catalogVersion != lastObservedCatalogVersion || ready || exhaustive) addonCatalogView.invalidateCache();
+        lastObservedCatalogVersion = catalog.catalogVersion;
+        wasReady |= ready;
+        wasExhaustiveComplete |= exhaustive;
     }
 
     @Override
     public void renderModal(ClientDialog.ModalContext context) {
         if (!visible || node == null) return;
         GuiGraphics g = context.graphics();
-        int mouseX = context.mouseX(), mouseY = context.mouseY();
         int screenWidth = context.screenWidth(), screenHeight = context.screenHeight();
         this.deferredTooltip = null;
-        Font font = Minecraft.getInstance().font;
-
-        CoreCatalogAddon.Catalog catalog = CoreCatalogAddon.Catalog.getInstance();
-        long currentVer = catalog.catalogVersion;
-        if (currentVer != lastObservedCatalogVersion) {
-            lastObservedCatalogVersion = currentVer;
-            addonCatalogView.invalidateCache();
-        }
-        if (!wasReady && catalog.isFastLoaded && CoreCatalogCapabilities.INSTANCE.isBaked()) {
-            wasReady = true;
-            addonCatalogView.invalidateCache();
-        }
-        if (!wasExhaustiveComplete && catalog.isExhaustiveScanComplete) {
-            wasExhaustiveComplete = true;
-            addonCatalogView.invalidateCache();
-        }
+        watchCatalog();
 
         g.fill(0, 0, screenWidth, screenHeight, 0x99000000);
-
         float scale = currentFontScale.scale;
         int cx = screenWidth / 2;
         int cy = screenHeight / 2;
@@ -260,133 +251,34 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         g.pose().scale(scale, scale, 1.0f);
         g.pose().translate(-cx, -cy, 0);
 
-        Frame f = frame(mouseX, mouseY, screenWidth, screenHeight);
-        int mX = f.mX(), mY = f.mY(), x = f.x(), y = f.y(), dialogW = f.w(), dialogH = f.h();
+        Frame f = frame(context.mouseX(), context.mouseY(), screenWidth, screenHeight);
+        int mX = f.mX(), mY = f.mY(), x = f.x(), y = f.y(), dialogW = f.w();
+        Kit k = kit.begin(g, mX, mY);
+        k.panel(x, y, dialogW, f.h());
+        k.box(x, y, dialogW, 23, Theme.BAR, Theme.LINE);
+        drawTitleBar(k, f);
 
-        g.fill(x, y, x + dialogW, y + dialogH, 0xFF181A22);
-        g.renderOutline(x, y, dialogW, dialogH, 0xFF4F5B73);
-        g.fill(x + 1, y + 1, x + dialogW - 1, y + 22, 0xFF232734);
+        // The machine's own header controls
+        k.box(x + 6, y + 26, dialogW - 12, 40, Theme.CARD, Theme.LINE);
+        CompatGui.getHandlerForNode(node).renderDialogHeader(this, g, k.font, node, x, y, dialogW, mX, mY, context.partialTicks(), parallelBox, parent);
 
-        int[] bx = titleButtonsX(f);
+        activeAddonsView.render(g, k.font, node, x, y, dialogW, mX, mY);
 
-        // Close
-        boolean closeHover = in(mX, mY, bx[0], y + 4, 16, 14);
-        g.fill(bx[0], y + 4, bx[0] + 16, y + 18, closeHover ? 0xFF882222 : 0xFF442222);
-        g.drawCenteredString(font, "✕", bx[0] + 8, y + 6, 0xFFFFFFFF);
+        k.box(x + 6, y + 128, dialogW - 12, 20, Theme.CARD, Theme.LINE);
+        addonCatalogView.renderCategoryFilterChips(g, k.font, node, x + 10, y + 130, dialogW, mX, mY);
+        chipHits(k, x, y, dialogW);
 
-        // Font scale
-        int fontX = bx[1];
-        boolean fontHover = in(mX, mY, fontX, y + 4, 44, 14);
-        g.fill(fontX, y + 4, fontX + 44, y + 18, fontHover ? 0xFF35445C : 0xFF232B3A);
-        g.renderOutline(fontX, y + 4, 44, 14, fontHover ? 0xFF58D3FF : 0xFF3D4C63);
-        g.drawCenteredString(font, "Aa " + currentFontScale.label, fontX + 22, y + 7, fontHover ? 0xFF58D3FF : 0xFFB0C0D8);
-        if (fontHover) {
-            deferredTooltip = List.of(
-                    Component.translatable("gui.gtcalcboard.config.font_scale", tr(currentFontScale.translationKey)),
-                    Component.translatable("gui.gtcalcboard.config.font_scale.tooltip"));
-        }
-
-        // Multiblock / singleblock toggle
-        if (node.hasMultiblockOption()) {
-            int toggleX = bx[2];
-            boolean toggleHover = in(mX, mY, toggleX, y + 3, 84, 16);
-            boolean isMb = node.isMultiblock();
-            g.fill(toggleX, y + 3, toggleX + 84, y + 19, isMb ? (toggleHover ? 0xFF245038 : 0xFF1B3D2B) : (toggleHover ? 0xFF353C4D : 0xFF252A36));
-            g.renderOutline(toggleX, y + 3, 84, 16, isMb ? 0xFF45B074 : 0xFF434E62);
-            String modeKey = isMb ? "gui.gtcalcboard.config.multiblock_mode" : "gui.gtcalcboard.config.singleblock_mode";
-            g.drawCenteredString(font, font.plainSubstrByWidth((isMb ? "§a" : "§7") + tr(modeKey), 80), toggleX + 42, y + 7, 0xFFFFFFFF);
-            if (toggleHover) {
-                deferredTooltip = List.of(
-                        Component.literal(isMb ? "§a▦ " : "§7▦ ").append(Component.translatable(modeKey)),
-                        Component.literal("§7[Click]: §f" + tr(isMb ? "gui.gtcalcboard.tooltip.switch_to_singleblock" : "gui.gtcalcboard.tooltip.switch_to_multiblock")),
-                        Component.literal("§e[Right-Click]: §f" + tr("gui.gtcalcboard.tooltip.switch_machine_hint")));
-            }
-        }
-
-        // Switch recipe
-        int switchX = bx[3];
-        boolean switchHover = in(mX, mY, switchX, y + 3, 74, 16);
-        g.fill(switchX, y + 3, switchX + 74, y + 19, switchHover ? 0xFF234B6E : 0xFF19344D);
-        g.renderOutline(switchX, y + 3, 74, 16, switchHover ? 0xFF5B9BD5 : 0xFF35587A);
-        g.drawCenteredString(font, font.plainSubstrByWidth("§b⟲ " + tr("gui.gtcalcboard.switch_recipe.short_btn"), 70), switchX + 37, y + 7, 0xFFFFFFFF);
-
-        // Category default preset
-        ResourceLocation catId = presetCategoryId();
-        boolean hasPreset = catId != null && CoreModelPresets.INSTANCE.hasPreset(catId);
-        int presetX = bx[4];
-        boolean presetHover = in(mX, mY, presetX, y + 3, 76, 16);
-        Component catLine = Component.translatable("gui.gtcalcboard.config.preset.category", "§b" + (catId != null ? catId.toString() : "Unknown"));
-        Component rule = Component.literal("§8§m------------------------");
-        if (hasPreset) {
-            g.fill(presetX, y + 3, presetX + 76, y + 19, presetHover ? 0xFF554415 : 0xFF382C0E);
-            g.renderOutline(presetX, y + 3, 76, 16, presetHover ? 0xFFFFD700 : 0xFFB8860B);
-            g.drawCenteredString(font, font.plainSubstrByWidth("§e★ " + tr("gui.gtcalcboard.config.preset.active"), 72), presetX + 38, y + 7, 0xFFFFFFFF);
-            if (presetHover) {
-                deferredTooltip = List.of(
-                        Component.literal("§6★ ").append(Component.translatable("gui.gtcalcboard.config.preset.tooltip_active_title")),
-                        catLine, rule,
-                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_update"),
-                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_reapply"),
-                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_clear"));
-            }
-        } else {
-            g.fill(presetX, y + 3, presetX + 76, y + 19, presetHover ? 0xFF2F3746 : 0xFF202632);
-            g.renderOutline(presetX, y + 3, 76, 16, presetHover ? 0xFF6B7F9E : 0xFF3D4A5E);
-            g.drawCenteredString(font, font.plainSubstrByWidth("§7★ " + tr("gui.gtcalcboard.config.preset.set"), 72), presetX + 38, y + 7, 0xFFB0C0D8);
-            if (presetHover) {
-                deferredTooltip = List.of(
-                        Component.literal("§f★ ").append(Component.translatable("gui.gtcalcboard.config.preset.tooltip_set_title")),
-                        catLine, rule,
-                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_set_desc"),
-                        Component.translatable("gui.gtcalcboard.config.preset.tooltip_click_save"));
-            }
-        }
-
-        // Title (machine name), with warnings in its tooltip
-        String title = "⚙ " + node.name;
-        int maxTitleW = presetX - (x + 8) - 6;
-        if (font.width(title) > maxTitleW) {
-            title = font.plainSubstrByWidth(title, Math.max(16, maxTitleW - font.width("..."))) + "...";
-        }
-        g.drawString(font, title, x + 8, y + 7, 0xFFE0E6F0, false);
-        if (mX >= x + 8 && mX <= presetX - 6 && mY >= y + 4 && mY <= y + 20) {
-            List<Component> tt = new ArrayList<>();
-            tt.add(Component.literal("⚙ ").append(Component.translatable("gui.gtcalcboard.config_dialog_title", node.name)));
-            CoreModelGraph graph = parent.getGraph();
-            if (!node.role.isOperational(graph)) {
-                tt.add(Component.literal("§c⚠ " + tr("gui.gtcalcboard.node_warning.inactive")));
-                for (Component w : node.getOperationalWarnings(graph)) tt.add(Component.literal("§c❌ ").append(w));
-            }
-            deferredTooltip = tt;
-        }
-
-        // Section 1: the machine's own header controls
-        g.fill(x + 6, y + 26, x + dialogW - 6, y + 66, 0xFF1E222D);
-        g.renderOutline(x + 6, y + 26, dialogW - 12, 40, 0xFF353C4D);
-        CompatGui.getHandlerForNode(node).renderDialogHeader(this, g, font, node, x, y, dialogW, mX, mY, context.partialTicks(), parallelBox, parent);
-
-        // Section 2: installed add-ons
-        activeAddonsView.render(g, font, node, x, y, dialogW, mX, mY);
-
-        // Section 3: category chips
-        g.fill(x + 6, y + 128, x + dialogW - 6, y + 148, 0xFF1E222D);
-        g.renderOutline(x + 6, y + 128, dialogW - 12, 20, 0xFF353C4D);
-        addonCatalogView.renderCategoryFilterChips(g, font, node, x + 10, y + 130, dialogW, mX, mY);
-
-        // Section 4: lower body
-        g.fill(x + 6, y + 152, x + dialogW - 6, y + dialogH - 6, 0xFF161820);
-        g.renderOutline(x + 6, y + 152, dialogW - 12, dialogH - 158, 0xFF353C4D);
-        int bodyX = x + 10, bodyY = y + 156, bodyW = dialogW - 20, bodyH = dialogH - 166;
+        k.box(x + 6, y + 152, dialogW - 12, f.h() - 158, Theme.SLOT, Theme.LINE);
+        int bodyX = f.bodyX(), bodyY = f.bodyY(), bodyW = f.bodyW(), bodyH = f.bodyH();
         switch (body()) {
-            case CUSTOM -> customAddonBuilderView.render(g, font, bodyX, bodyY, bodyW, mX, mY);
-            case OVERRIDE -> recipeOverrideView.render(g, font, bodyX, bodyY, bodyW, bodyH, mX, mY);
-            case THREADING -> threadingHelixView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
-            case BOILER -> createBoilerConfigView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
-            case MCF -> mcfConfigView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
-            case BACTERIA -> bacteriaStatsConfigView.render(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
-            case CATALOG -> addonCatalogView.renderCatalogGrid(g, font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case CUSTOM -> customAddonBuilderView.render(g, k.font, bodyX, bodyY, bodyW, mX, mY);
+            case OVERRIDE -> recipeOverrideView.render(g, k.font, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case THREADING -> threadingHelixView.render(g, k.font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case BOILER -> createBoilerConfigView.render(g, k.font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case MCF -> mcfConfigView.render(g, k.font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case BACTERIA -> bacteriaStatsConfigView.render(g, k.font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
+            case CATALOG -> addonCatalogView.renderCatalogGrid(g, k.font, node, bodyX, bodyY, bodyW, bodyH, mX, mY);
         }
-
         g.pose().popPose();
 
         if (deferredTooltip != null && !deferredTooltip.isEmpty()) {
@@ -395,13 +287,108 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
             g.pose().pushPose();
             g.pose().translate(0, 0, 1000);
-            ClientRenderTooltips.Board.renderComponentTooltip(g, font, deferredTooltip, mouseX, mouseY, screenWidth, screenHeight);
+            ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, deferredTooltip, context.mouseX(), context.mouseY(), screenWidth, screenHeight);
             g.pose().popPose();
         }
     }
 
-    private ResourceLocation presetCategoryId() {
-        return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId() : node.getMachineIcon();
+    /** Machine name, then from the right: close, font scale, block mode toggle, switch recipe, category preset. */
+    private void drawTitleBar(Kit k, Frame f) {
+        int x = f.x(), y = f.y();
+        int closeX = x + f.w() - 20;
+        k.closeBox(closeX + 1, y + 4, this::close);
+
+        int fontX = closeX - 48;
+        if (k.button("Aa " + currentFontScale.label(), fontX, y + 4, 44, 14, () -> currentFontScale = currentFontScale.step(button == 1 ? -1 : 1))) {
+            deferredTooltip = List.of(
+                    Component.translatable("gui.gtcalcboard.config.font_scale", text(currentFontScale.key())),
+                    Component.translatable("gui.gtcalcboard.config.font_scale.tooltip"));
+        }
+
+        int switchX = fontX - 78;
+        if (node.hasMultiblockOption()) {
+            int toggleX = fontX - 88;
+            switchX = toggleX - 78;
+            boolean isMb = node.isMultiblock();
+            String modeKey = isMb ? "gui.gtcalcboard.config.multiblock_mode" : "gui.gtcalcboard.config.singleblock_mode";
+            if (k.tab(k.font.plainSubstrByWidth(text(modeKey), 80), toggleX, y + 3, 84, 16, isMb, () -> {
+                if (button == 1) parent.dialogManager.openMachineSelectorDialog(node);
+                else toggleMultiblock();
+            })) {
+                deferredTooltip = List.of(
+                        Component.literal(isMb ? "§a▦ " : "§7▦ ").append(Component.translatable(modeKey)),
+                        Component.literal("§7[Click]: §f" + text(isMb ? "gui.gtcalcboard.tooltip.switch_to_singleblock" : "gui.gtcalcboard.tooltip.switch_to_multiblock")),
+                        Component.literal("§e[Right-Click]: §f" + text("gui.gtcalcboard.tooltip.switch_machine_hint")));
+            }
+        }
+
+        k.button(k.font.plainSubstrByWidth("⟲ " + text("gui.gtcalcboard.switch_recipe.short_btn"), 70), switchX, y + 3, 74, 16,
+                () -> parent.dialogManager.openRecipeSwitchDialog(node));
+
+        int presetX = switchX - 80;
+        ResourceLocation catId = node.getRecipeCategoryId() != null ? node.getRecipeCategoryId() : node.getMachineIcon();
+        boolean hasPreset = catId != null && CoreModelPresets.INSTANCE.hasPreset(catId);
+        String presetLabel = "★ " + text(hasPreset ? "gui.gtcalcboard.config.preset.active" : "gui.gtcalcboard.config.preset.set");
+        if (k.tab(k.font.plainSubstrByWidth(presetLabel, 72), presetX, y + 3, 76, 16, hasPreset, () -> {
+            if (catId != null) handlePresetButtonClick(catId);
+        })) {
+            deferredTooltip = presetTooltip(catId, hasPreset);
+        }
+
+        String title = "⚙ " + node.name;
+        int maxTitleW = presetX - (x + 8) - 6;
+        if (k.font.width(title) > maxTitleW) {
+            title = k.font.plainSubstrByWidth(title, Math.max(16, maxTitleW - k.font.width("..."))) + "...";
+        }
+        k.text(title, x + 8, y + 7, Theme.TEXT);
+        if (k.hover(x + 8, y + 4, presetX - 6 - (x + 8), 16)) {
+            List<Component> tt = new ArrayList<>();
+            tt.add(Component.literal("⚙ ").append(Component.translatable("gui.gtcalcboard.config_dialog_title", node.name)));
+            CoreModelGraph graph = parent.getGraph();
+            if (!node.role.isOperational(graph)) {
+                tt.add(Component.literal("§c⚠ " + text("gui.gtcalcboard.node_warning.inactive")));
+                for (Component w : node.getOperationalWarnings(graph)) tt.add(Component.literal("§c❌ ").append(w));
+            }
+            deferredTooltip = tt;
+        }
+    }
+
+    private static List<Component> presetTooltip(ResourceLocation catId, boolean hasPreset) {
+        Component catLine = Component.translatable("gui.gtcalcboard.config.preset.category", "§b" + (catId != null ? catId.toString() : "Unknown"));
+        Component rule = Component.literal("§8§m------------------------");
+        if (hasPreset) {
+            return List.of(
+                    Component.literal("§6★ ").append(Component.translatable("gui.gtcalcboard.config.preset.tooltip_active_title")),
+                    catLine, rule,
+                    Component.translatable("gui.gtcalcboard.config.preset.tooltip_update"),
+                    Component.translatable("gui.gtcalcboard.config.preset.tooltip_reapply"),
+                    Component.translatable("gui.gtcalcboard.config.preset.tooltip_clear"));
+        }
+        return List.of(
+                Component.literal("§f★ ").append(Component.translatable("gui.gtcalcboard.config.preset.tooltip_set_title")),
+                catLine, rule,
+                Component.translatable("gui.gtcalcboard.config.preset.tooltip_set_desc"),
+                Component.translatable("gui.gtcalcboard.config.preset.tooltip_click_save"));
+    }
+
+    /**
+     * Click areas for the category chips, which ClientDialogAddons draws without actions. Same geometry as there:
+     * when the chips scroll they sit 8px in from each side, and a chip is clickable only where it shows.
+     */
+    private void chipHits(Kit k, int x, int y, int dialogW) {
+        List<CoreCatalogAddon.Category> cats = addonCatalogView.getAllCategoriesForFilter(node);
+        int availW = dialogW - 20;
+        int totalW = -4;
+        for (CoreCatalogAddon.Category cat : cats) totalW += k.font.width(ClientDialogAddons.categoryLabel(cat)) + 16;
+        int inset = totalW > availW ? 8 : 0;
+        int left = x + 10 + inset, right = x + 10 + availW - inset;
+        int chipX = left - (int) addonCatalogView.categoryScrollX;
+        for (CoreCatalogAddon.Category cat : cats) {
+            int bw = k.font.width(ClientDialogAddons.categoryLabel(cat)) + 12;
+            int l = Math.max(chipX, left), r = Math.min(chipX + bw, right);
+            if (r > l) k.hit(l, y + 130, r - l, 16, () -> setSelectedCategory(cat));
+            chipX += bw + 4;
+        }
     }
 
     public void enableScaledScissor(GuiGraphics graphics, int x1, int y1, int x2, int y2) {
@@ -431,7 +418,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         if (addon.durationMultiplier != 1.0) sb.append("§b⏱").append(CoreUtil.Numbers.formatMultiplier(addon.durationMultiplier)).append("x ");
         if (addon.eutMultiplier != 1.0) sb.append("§e⚡").append(CoreUtil.Numbers.formatMultiplier(addon.eutMultiplier)).append("x ");
         String res = sb.toString().trim();
-        return !res.isEmpty() ? res : "§7" + tr("gui.gtcalcboard.addon.subtitle.default");
+        return !res.isEmpty() ? res : "§7" + text("gui.gtcalcboard.addon.subtitle.default");
     }
 
     public static String getAddonSubtitle(CoreCatalogAddon addon, CoreModelNode node) {
@@ -464,66 +451,26 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         }
     }
 
+    /** Any mouse button reaches the title bar buttons and chips, as before; their actions read {@link #button}. */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        boolean handled = visible && node != null && click(frame(mouseX, mouseY, screenWidth, screenHeight), button);
+        if (!visible || node == null) return false;
+        this.button = button;
+        Frame f = frame(mouseX, mouseY, screenWidth, screenHeight);
+        boolean handled = kit.click(f.mX(), f.mY()) || clickViews(f, button);
         syncCompoundIfApplicable();
         return handled;
     }
 
-    private boolean click(Frame f, int button) {
-        int mX = f.mX(), mY = f.mY(), x = f.x(), y = f.y(), dialogW = f.w();
-        int[] bx = titleButtonsX(f);
-
-        if (in(mX, mY, bx[0], y + 4, 16, 14)) {
-            close();
-            return true;
-        }
-        if (in(mX, mY, bx[1], y + 4, 44, 14)) {
-            currentFontScale = currentFontScale.step(button == 1 ? -1 : 1);
-            return true;
-        }
-        if (node.hasMultiblockOption() && in(mX, mY, bx[2], y + 3, 84, 16)) {
-            if (button == 1) {
-                // Right click opens the machine picker
-                parent.dialogManager.openMachineSelectorDialog(node);
-                playSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.1F);
-            } else {
-                toggleMultiblock();
-            }
-            return true;
-        }
-        if (in(mX, mY, bx[3], y + 3, 74, 16)) {
-            parent.dialogManager.openRecipeSwitchDialog(node);
-            return true;
-        }
-        if (in(mX, mY, bx[4], y + 3, 76, 16)) {
-            ResourceLocation catId = presetCategoryId();
-            if (catId != null) handlePresetButtonClick(button, catId);
-            return true;
-        }
-
-        if (CompatGui.getHandlerForNode(node).handleDialogHeaderClick(this, node, x, y, dialogW, mX, mY, button, parallelBox, parent)) {
+    private boolean clickViews(Frame f, int button) {
+        int mX = f.mX(), mY = f.mY();
+        if (CompatGui.getHandlerForNode(node).handleDialogHeaderClick(this, node, f.x(), f.y(), f.w(), mX, mY, button, parallelBox, parent)) {
             addonCatalogView.invalidateCache();
             return true;
         }
-        if (activeAddonsView.mouseClicked(mX, mY, node, x, y, dialogW)) return true;
+        if (activeAddonsView.mouseClicked(mX, mY, node, f.x(), f.y(), f.w())) return true;
 
-        // Category chips
-        if (mY >= y + 128 && mY <= y + 148 && mX >= x + 10 && mX <= x + dialogW - 10) {
-            Font font = Minecraft.getInstance().font;
-            int chipX = x + 10 - (int) addonCatalogView.categoryScrollX;
-            for (CoreCatalogAddon.Category cat : addonCatalogView.getAllCategoriesForFilter(node)) {
-                int bw = font.width(ClientDialogAddons.categoryLabel(cat)) + 12;
-                if (in(mX, mY, chipX, y + 130, bw, 16)) {
-                    setSelectedCategory(cat);
-                    return true;
-                }
-                chipX += bw + 4;
-            }
-        }
-
-        int bodyX = x + 10, bodyY = y + 156, bodyW = dialogW - 20, bodyH = f.h() - 166;
+        int bodyX = f.bodyX(), bodyY = f.bodyY(), bodyW = f.bodyW(), bodyH = f.bodyH();
         switch (body()) {
             case CUSTOM:
                 return customAddonBuilderView.mouseClicked(mX, mY, button, bodyX, bodyY, bodyW, node);
@@ -579,12 +526,11 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     private boolean scroll(Frame f, double delta) {
         int mX = f.mX(), mY = f.mY(), x = f.x(), y = f.y(), dialogW = f.w();
-
-        if (mY >= y + 26 && mY <= y + 68 && mX >= x + 6 && mX <= x + dialogW - 6
+        if (inside(mX, mY, x + 6, y + 26, dialogW - 12, 42)
                 && CompatGui.getHandlerForNode(node).handleDialogHeaderScroll(this, node, x, y, dialogW, mX, mY, delta)) {
             return true;
         }
-        if (mY >= y + 128 && mY <= y + 148 && mX >= x + 10 && mX <= x + dialogW - 10) {
+        if (inside(mX, mY, x + 10, y + 128, dialogW - 20, 20)) {
             addonCatalogView.scrollCategories(delta);
             return true;
         }
@@ -592,13 +538,11 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             activeAddonsView.scroll(delta);
             return true;
         }
-
-        int bodyX = x + 10, bodyY = y + 156, bodyW = dialogW - 20, bodyH = f.h() - 166;
         return switch (body()) {
-            case OVERRIDE -> recipeOverrideView.mouseScrolled(mX, mY, delta, bodyX, bodyY, bodyW);
+            case OVERRIDE -> recipeOverrideView.mouseScrolled(mX, mY, delta, f.bodyX(), f.bodyY(), f.bodyW());
             case CUSTOM, THREADING -> false;
-            case MCF -> mcfConfigView.mouseScrolled(mX, mY, delta, bodyX, bodyY, bodyW, bodyH);
-            default -> addonCatalogView.mouseScrolled(delta, node, bodyW, bodyH);
+            case MCF -> mcfConfigView.mouseScrolled(mX, mY, delta, f.bodyX(), f.bodyY(), f.bodyW(), f.bodyH());
+            default -> addonCatalogView.mouseScrolled(delta, node, f.bodyW(), f.bodyH());
         };
     }
 
@@ -641,19 +585,17 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        boolean handled = false;
-        if (visible && node != null) {
-            Frame f = frame(mouseX, mouseY, parent.width, parent.height);
-            if (CompatGui.getHandlerForNode(node).handleDialogHeaderRelease(this, node, f.x(), f.y(), f.w(), f.mX(), f.mY(), button, parallelBox, parent)) {
-                addonCatalogView.invalidateCache();
-            }
-            handled = true;
+        if (!visible || node == null) return false;
+        Frame f = frame(mouseX, mouseY, parent.width, parent.height);
+        if (CompatGui.getHandlerForNode(node).handleDialogHeaderRelease(this, node, f.x(), f.y(), f.w(), f.mX(), f.mY(), button, parallelBox, parent)) {
+            addonCatalogView.invalidateCache();
         }
         syncCompoundIfApplicable();
-        return handled;
+        return true;
     }
 
-    private void handlePresetButtonClick(int button, ResourceLocation catId) {
+    /** Click saves this machine as the preset for its recipe type, Shift/Alt-click applies it again, right click clears it. */
+    private void handlePresetButtonClick(ResourceLocation catId) {
         CoreModelPresets presets = CoreModelPresets.INSTANCE;
         boolean hasPreset = presets.hasPreset(catId);
         String catDisplayName = catId.getPath();
@@ -662,27 +604,19 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             presets.removePreset(catId);
             CoreStorage.getInstance().saveForCurrentContext();
             ClientGuiWidgets.Notice.show(Component.literal("§e↺ ").append(Component.translatable("message.gtcalcboard.preset_cleared", catDisplayName)));
-            playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.9F);
-        } else if ((Screen.hasAltDown() || Screen.hasShiftDown()) && hasPreset) {
+            return;
+        }
+        if ((Screen.hasAltDown() || Screen.hasShiftDown()) && hasPreset) {
             presets.getPreset(catId).applyTo(node);
             syncParallelBox();
             addonCatalogView.invalidateCache();
             parent.markSummaryDirty();
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.preset_reapplied", catDisplayName)));
-            playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
         } else {
             presets.setPreset(CoreModelPresets.Preset.fromNode(node));
             CoreStorage.getInstance().saveForCurrentContext();
             ClientGuiWidgets.Notice.show(Component.literal("§a✔ ").append(Component.translatable("message.gtcalcboard.preset_saved", catDisplayName)));
-            playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
         }
-    }
-
-    private static void playSound(SoundEvent sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
-    }
-
-    private static String tr(String key) {
-        return Component.translatable(key).getString();
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
     }
 }

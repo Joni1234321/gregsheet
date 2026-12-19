@@ -1,75 +1,71 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Predicate;
+import java.util.OptionalDouble;
+import java.util.function.IntConsumer;
 
 /**
- * Modal dialog for configuring external supply mode, priority flow allocation,
- * and batch accumulation buffer for Junction/Reroute nodes (RFC-020).
+ * Pop-up for a Junction/Reroute node: the external supply mode on one tab; buffer, split mode and the
+ * priority, weight and cap of each output and other-page target on the other (RFC-020).
  */
-public class ClientDialogJunction implements ClientDialog.Modal {
-
-    private static final int DIALOG_WIDTH = 340;
-    private static final int DIALOG_HEIGHT = 250;
-    private static final int SRC_SELECTOR_LEFT_X = 104;
-    private static final int SRC_SELECTOR_RIGHT_X = 224;
+public class ClientDialogJunction extends ClientDialog.Popup {
     private static final CoreModelTypes.SplitMode[] SPLIT_MODES = {
             CoreModelTypes.SplitMode.PROPORTIONAL, CoreModelTypes.SplitMode.EQUAL, CoreModelTypes.SplitMode.WEIGHTED};
     private static final String[] SPLIT_KEYS = {"proportional", "equal", "weighted"};
+    private static final String[] TAB_KEYS = {"junction.tab_supply_mode", "junction.tab_flow_allocation"};
 
-    private final ClientGuiScreen parent;
     private CoreModelNode targetNode;
-    private boolean visible = false;
+    private int activeTab;
+    private CoreModelTypes.Supply selectedMode;
+    private CoreModelTypes.SplitMode splitMode;
+    private boolean isAnchor, isBuffer;
+    private EditBox nameEditBox, rateEditBox, bufferSizeEditBox;
+    private int scroll;
+    private final List<Row> rows = new ArrayList<>();
+    /** The edit boxes drawn last frame: only these take clicks and keys. */
+    private final List<EditBox> shown = new ArrayList<>();
+    private String linkedSourcePageId, linkedSourceNodeId;
 
-    private int activeTab = 0;
-    private CoreModelTypes.Supply selectedMode = CoreModelTypes.Supply.NONE;
-    private CoreModelTypes.SplitMode splitMode = CoreModelTypes.SplitMode.PROPORTIONAL;
-    // Created in open(); render() draws the rate and buffer boxes, so they exist whenever the dialog is shown.
-    private EditBox rateEditBox;
-    private EditBox nameEditBox;
-    private boolean isAnchor = false;
+    /** One line of the allocation list: an outgoing wire, or a target on another page when edge is null. */
+    private static final class Row {
+        final CoreModelGraph.ConnectionEdge edge;
+        String pageId;
+        final EditBox priority, weight, limit;
 
-    private boolean isBuffer = false;
-    private EditBox bufferSizeEditBox;
-    private int outgoingScrollOffset = 0;
-    private final List<CoreModelGraph.ConnectionEdge> outgoingEdges = new ArrayList<>();
-    private final Map<CoreModelGraph.ConnectionEdge, EditBox> edgeLimitEditBoxes = new LinkedHashMap<>();
-    private final Map<CoreModelGraph.ConnectionEdge, EditBox> edgePriorityEditBoxes = new LinkedHashMap<>();
-    private final Map<CoreModelGraph.ConnectionEdge, EditBox> edgeWeightEditBoxes = new LinkedHashMap<>();
-
-    private String linkedSourcePageId;
-    private String linkedSourceNodeId;
-    private final List<CoreModelPorts.CrossPageTarget> exportTargets = new ArrayList<>();
-    private final Map<CoreModelPorts.CrossPageTarget, EditBox> targetPriorityEditBoxes = new LinkedHashMap<>();
-    private final Map<CoreModelPorts.CrossPageTarget, EditBox> targetLimitEditBoxes = new LinkedHashMap<>();
-
-    public ClientDialogJunction(ClientGuiScreen parent) {
-        this.parent = parent;
+        Row(CoreModelGraph.ConnectionEdge edge, String pageId, int priority, double weight, double limit) {
+            this.edge = edge;
+            this.pageId = pageId;
+            this.priority = newBox(6, "priority_label", String.valueOf(priority));
+            this.weight = newBox(8, "weight_label", formatWeight(weight));
+            this.limit = newBox(16, "fixed_limit", limit > 0.0001 ? String.format(Locale.ROOT, "%.2f", limit) : "0.0");
+        }
     }
 
-    private static EditBox newBox(int x, int y, int w, int maxLength, String key, String value) {
-        EditBox box = new EditBox(Minecraft.getInstance().font, x, y, w, 14, Component.translatable("gui.gtcalcboard.junction." + key));
+    public ClientDialogJunction(ClientGuiScreen parent) {
+        super(parent, 340, 250);
+    }
+
+    private static EditBox newBox(int maxLength, String key, String value) {
+        EditBox box = new EditBox(Minecraft.getInstance().font, 0, 0, 0, 14, Component.translatable("gui.gtcalcboard.junction." + key));
         box.setMaxLength(maxLength);
         box.setValue(value);
         return box;
     }
 
     private static String tr(String key, Object... args) {
-        return Component.translatable("gui.gtcalcboard." + key, args).getString();
+        return ClientDialog.text("gui.gtcalcboard." + key, args);
+    }
+
+    private static void tip(ClientDialog.Kit k, String key, Object... args) {
+        k.g.renderTooltip(k.font, Component.translatable("gui.gtcalcboard." + key, args), k.mouseX, k.mouseY);
     }
 
     private static boolean isRateMode(CoreModelTypes.Supply mode) {
@@ -77,22 +73,17 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     }
 
     /** Factor from per-second rates to the rate unit shown on screen. */
-    private static double timeFactor(CoreModelTypes.RateUnit unit) {
+    private static double timeFactor() {
+        CoreModelTypes.RateUnit unit = ClientGuiFormat.getActiveTimeUnit();
         return unit != null && !unit.isRecipeBatchMode() ? unit.factor : 1.0;
     }
 
     private static String nameOr(String name, String fallback) {
-        return name != null && !name.isEmpty() ? name : fallback;
+        return name != null && !name.isBlank() ? name : fallback;
     }
 
-    private int left() {
-        int w = parent.width > 0 ? parent.width : Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        return (w - DIALOG_WIDTH) / 2;
-    }
-
-    private int top() {
-        int h = parent.height > 0 ? parent.height : Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        return (h - DIALOG_HEIGHT) / 2;
+    private double storedRate(CoreModelTypes.Supply mode) {
+        return mode == CoreModelTypes.Supply.FIXED_DRAIN ? targetNode.getExternalDrainRate() : targetNode.getExternalSupplyRate();
     }
 
     public void open(CoreModelNode node) {
@@ -103,215 +94,113 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         isBuffer = node.isJunctionBuffer();
         isAnchor = node.isBaseNode;
         activeTab = 0;
-        outgoingScrollOffset = 0;
+        scroll = 0;
         visible = true;
 
-        int x = left();
-        int y = top();
-        nameEditBox = new EditBox(Minecraft.getInstance().font, x + 32, y + 24, DIALOG_WIDTH - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"));
+        nameEditBox = new EditBox(Minecraft.getInstance().font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"));
         nameEditBox.setMaxLength(48);
         nameEditBox.setValue(node.hasCustomName ? node.name : "");
-        updateNameHintFromBound();
+        updateNameHint();
 
-        double curRate = selectedMode == CoreModelTypes.Supply.FIXED_DRAIN ? node.getExternalDrainRate() : node.getExternalSupplyRate();
-        String rateText = curRate > 0 ? formatRateForEditBox(curRate * timeFactor(ClientGuiFormat.getActiveTimeUnit())) : "100.0";
-        rateEditBox = newBox(x + DIALOG_WIDTH - 85, y + 74 + CoreModelTypes.Supply.FIXED_RATE.ordinal() * 18, 75, 16, "supply_rate", rateText);
+        double rate = storedRate(selectedMode);
+        rateEditBox = newBox(16, "supply_rate", rate > 0 ? formatRate(rate * timeFactor()) : "100.0");
+        double bufSize = node.getJunctionBufferSize();
+        bufferSizeEditBox = newBox(16, "buffer_size", bufSize > 0.0 ? String.format(Locale.ROOT, "%.2f", bufSize) : "500.0");
 
-        double curBufSize = node.getJunctionBufferSize();
-        bufferSizeEditBox = newBox(x + DIALOG_WIDTH - 90, y + 84, 75, 16, "buffer_size", curBufSize > 0.0 ? String.format(Locale.ROOT, "%.2f", curBufSize) : "500.0");
-
-        initOutgoingEdges(x);
+        rows.clear();
+        for (CoreModelGraph.ConnectionEdge edge : parent.getGraph().getConnections()) {
+            if (edge.fromNodeId().equals(node.id)) rows.add(new Row(edge, null, edge.priority(), edge.weight(), edge.fixedFlowLimit()));
+        }
+        for (CoreModelPorts.CrossPageTarget t : node.getExportTargets()) {
+            rows.add(new Row(null, t.targetPageId(), t.priority(), 1, t.fixedLimit()));
+        }
         linkedSourcePageId = node.getLinkedSourcePageId();
         linkedSourceNodeId = node.getLinkedSourceNodeId();
-        exportTargets.clear();
-        exportTargets.addAll(node.getExportTargets());
-        initExportTargets(x);
     }
 
-    private void initExportTargets(int x) {
-        targetPriorityEditBoxes.clear();
-        targetLimitEditBoxes.clear();
-        for (CoreModelPorts.CrossPageTarget target : exportTargets) {
-            targetPriorityEditBoxes.put(target, newBox(x + 115, -1000, 24, 6, "priority_label", String.valueOf(target.priority())));
-            String limit = target.hasLimit() ? String.format(Locale.ROOT, "%.2f", target.fixedLimit()) : "0.0";
-            targetLimitEditBoxes.put(target, newBox(x + 172, -1000, DIALOG_WIDTH - 210, 16, "fixed_limit", limit));
-        }
+    private void updateNameHint() {
+        CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
+        String defaultName = bound != null ? bound.getDisplayName() : tr("tooltip.reroute_junction");
+        nameEditBox.setHint(Component.literal(defaultName).withStyle(s -> s.withColor(Theme.FAINT)));
     }
 
-    private void initOutgoingEdges(int x) {
-        outgoingEdges.clear();
-        edgeLimitEditBoxes.clear();
-        edgePriorityEditBoxes.clear();
-        edgeWeightEditBoxes.clear();
-        CoreModelGraph graph = parent.getGraph();
-        if (graph == null) return;
-
-        for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-            if (!edge.fromNodeId().equals(targetNode.id)) continue;
-            outgoingEdges.add(edge);
-            String limit = edge.hasFixedLimit() ? String.format(Locale.ROOT, "%.2f", edge.fixedFlowLimit()) : "0.0";
-            edgeLimitEditBoxes.put(edge, newBox(x + 226, -1000, DIALOG_WIDTH - 240, 16, "fixed_limit", limit));
-            edgePriorityEditBoxes.put(edge, newBox(x + 168, -1000, 28, 6, "priority_label", String.valueOf(edge.priority())));
-            edgeWeightEditBoxes.put(edge, newBox(x + 158, -1000, 34, 8, "weight_label", formatWeightForEditBox(edge.weight())));
-        }
-    }
-
-    public void close() {
-        visible = false;
-        targetNode = null;
-        nameEditBox = null;
-        outgoingScrollOffset = 0;
-        edgeLimitEditBoxes.clear();
-        edgePriorityEditBoxes.clear();
-        edgeWeightEditBoxes.clear();
-        outgoingEdges.clear();
-        exportTargets.clear();
-        targetPriorityEditBoxes.clear();
-        targetLimitEditBoxes.clear();
-        linkedSourcePageId = null;
-        linkedSourceNodeId = null;
-    }
-
-    public boolean isVisible() {
-        return visible;
+    /** Positions and draws an edit box, and lets it take clicks and keys this frame. */
+    private void place(ClientDialog.Kit k, EditBox box, int bx, int by, int bw) {
+        box.setX(bx);
+        box.setY(by);
+        box.setWidth(bw);
+        box.render(k.g, k.mouseX, k.mouseY, 0);
+        shown.add(box);
     }
 
     @Override
-    public void renderModal(ClientDialog.ModalContext context) {
-        if (targetNode == null) return;
-        GuiGraphics graphics = context.graphics();
-        int mouseX = context.mouseX();
-        int mouseY = context.mouseY();
-        Font font = Minecraft.getInstance().font;
-        int x = (context.screenWidth() - DIALOG_WIDTH) / 2;
-        int y = (context.screenHeight() - DIALOG_HEIGHT) / 2;
+    protected void draw(ClientDialog.Kit k, int x, int y) {
+        shown.clear();
+        k.frame(x, y, w, h, "↔ " + tr("junction.dialog_title"));
+        k.closeBox(x + w - 18, y + 3, this::close);
 
-        graphics.fill(0, 0, context.screenWidth(), context.screenHeight(), 0x88000000);
-        graphics.fill(x, y, x + DIALOG_WIDTH, y + DIALOG_HEIGHT, 0xFF181A22);
-        graphics.renderOutline(x, y, DIALOG_WIDTH, DIALOG_HEIGHT, 0xFF4F5B73);
-        graphics.fill(x + 1, y + 1, x + DIALOG_WIDTH - 1, y + 20, 0xFF232734);
-
-        renderHeader(graphics, font, x, y, mouseX, mouseY);
-
-        int tabW = (DIALOG_WIDTH - 24) / 2;
-        String[] tabKeys = {"junction.tab_supply_mode", "junction.tab_flow_allocation"};
-        for (int i = 0; i < 2; i++) {
-            int tx = x + 10 + i * (tabW + 4);
-            int ty = y + 46;
-            boolean selected = activeTab == i;
-            boolean hover = ClientDialog.inside(mouseX, mouseY, tx, ty, tabW, 16);
-            graphics.fill(tx, ty, tx + tabW, ty + 16, selected ? 0xFF283548 : (hover ? 0xFF202634 : 0xFF181C26));
-            graphics.renderOutline(tx, ty, tabW, 16, selected ? 0xFF38BDF8 : (hover ? 0xFF64748B : 0xFF334155));
-            graphics.drawCenteredString(font, tr(tabKeys[i]), tx + tabW / 2, ty + 4, selected ? 0xFF7DD3FC : (hover ? 0xFFE2E8F0 : 0xFF94A3B8));
-        }
-
-        if (activeTab == 0) {
-            renderSupplyModeTab(graphics, font, x, y, mouseX, mouseY);
-        } else {
-            renderAllocationTab(graphics, font, x, y, mouseX, mouseY);
-        }
-
-        int btnY = y + DIALOG_HEIGHT - 24;
-        int cancelX = x + DIALOG_WIDTH - 75 * 2 - 14;
-        boolean cancelHover = ClientDialog.inside(mouseX, mouseY, cancelX, btnY, 75, 18);
-        graphics.fill(cancelX, btnY, cancelX + 75, btnY + 18, cancelHover ? 0xFF475569 : 0xFF334155);
-        graphics.renderOutline(cancelX, btnY, 75, 18, 0xFF64748B);
-        graphics.drawCenteredString(font, tr("cancel_btn"), cancelX + 37, btnY + 5, 0xFFFFFFFF);
-
-        int applyX = x + DIALOG_WIDTH - 75 - 8;
-        boolean applyHover = ClientDialog.inside(mouseX, mouseY, applyX, btnY, 75, 18);
-        graphics.fill(applyX, btnY, applyX + 75, btnY + 18, applyHover ? 0xFF2A6840 : 0xFF1E4D2F);
-        graphics.renderOutline(applyX, btnY, 75, 18, 0xFF359050);
-        graphics.drawCenteredString(font, "✔ " + tr("apply_btn"), applyX + 37, btnY + 5, 0xFFFFFFFF);
-    }
-
-    private void renderHeader(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
-        graphics.drawString(font, "↔ " + tr("junction.dialog_title"), x + 8, y + 6, 0xFFE0E6F0, false);
-
-        int closeX = x + DIALOG_WIDTH - 18;
-        int closeY = y + 4;
-        graphics.fill(closeX, closeY, closeX + 14, closeY + 14, ClientDialog.inside(mouseX, mouseY, closeX, closeY, 14, 14) ? 0xFF882222 : 0xFF442222);
-        graphics.drawCenteredString(font, "✕", closeX + 7, closeY + 3, 0xFFFFFFFF);
-
-        CoreModelRecipe.Stack boundStack = targetNode.getRerouteIngredient();
-        int previewY = y + 24;
-        if (boundStack != null) {
-            ClientRender.Ingredients.render(graphics, boundStack, x + 10, previewY);
-        } else {
-            graphics.drawString(font, "↔", x + 13, previewY + 4, 0xFF94A3B8, false);
-        }
-
-        if (nameEditBox != null) {
-            nameEditBox.setX(x + 32);
-            nameEditBox.setY(previewY);
-            nameEditBox.setWidth(DIALOG_WIDTH - 42);
-            nameEditBox.render(graphics, mouseX, mouseY, 0);
-        }
-    }
-
-    private void updateNameHintFromBound() {
-        if (nameEditBox == null || targetNode == null) return;
         CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
-        String defaultName = bound != null ? bound.getDisplayName() : tr("tooltip.reroute_junction");
-        nameEditBox.setHint(Component.literal("§8" + defaultName));
+        if (bound != null) ClientRender.Ingredients.render(k.g, bound, x + 10, y + 24);
+        else k.text("↔", x + 13, y + 28, Theme.MUTED);
+        place(k, nameEditBox, x + 32, y + 24, w - 42);
+
+        int tabW = (w - 24) / 2;
+        for (int i = 0; i < 2; i++) {
+            int tab = i;
+            k.tab(tr(TAB_KEYS[i]), x + 10 + i * (tabW + 4), y + 46, tabW, 16, activeTab == i, () -> activeTab = tab);
+        }
+        if (activeTab == 0) drawSupplyTab(k, x, y);
+        else drawAllocationTab(k, x, y);
+
+        k.button(tr("cancel_btn"), x + w - 164, y + h - 24, 75, 18, this::close);
+        k.button("✔ " + tr("apply_btn"), x + w - 83, y + h - 24, 75, 18, ClientDialog.Kit.Style.PRIMARY, this::applyChanges);
     }
 
-    private void renderSupplyModeTab(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
+    private void drawSupplyTab(ClientDialog.Kit k, int x, int y) {
         CoreModelTypes.Supply[] modes = CoreModelTypes.Supply.values();
         for (int i = 0; i < modes.length; i++) {
             CoreModelTypes.Supply mode = modes[i];
             int optY = y + 68 + i * 17;
-            boolean isSelected = selectedMode == mode;
-            boolean isHover = ClientDialog.inside(mouseX, mouseY, x + 10, optY, DIALOG_WIDTH - 20, 14);
-
-            int radioX = x + 14;
-            int radioY = optY + 2;
-            graphics.fill(radioX, radioY, radioX + 10, radioY + 10, isSelected ? 0xFF38BDF8 : (isHover ? 0xFF35445C : 0xFF232B3A));
-            graphics.renderOutline(radioX, radioY, 10, 10, isSelected ? 0xFF7DD3FC : 0xFF475569);
-            graphics.drawString(font, Component.translatable(mode.translationKey).getString(), x + 30, optY + 3,
-                    isSelected ? 0xFFFFFFFF : (isHover ? 0xFFCBD5E1 : 0xFF94A3B8), false);
-
-            if (isRateMode(mode) && isSelected) {
-                renderRateEditBoxWithMatchButton(graphics, font, x, optY, mode, mouseX, mouseY);
-            }
+            k.checkbox(ClientDialog.text(mode.translationKey), x + 10, optY, w - 20, 14, selectedMode == mode, () -> selectMode(mode));
+            if (selectedMode == mode && isRateMode(mode)) drawRateBox(k, x, optY);
         }
-
         if (isRateMode(selectedMode)) {
-            renderAnchorCheckbox(graphics, font, x, y + 176, mouseX, mouseY);
+            if (k.checkbox("⌖ " + tr("junction.anchor_checkbox"), x + 10, y + 176, w - 20, 16, isAnchor, () -> isAnchor = !isAnchor)) {
+                tip(k, "junction.anchor_tooltip");
+            }
         } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) {
-            renderLinkedSourceSelectors(graphics, font, x, y + 174, mouseX, mouseY);
+            drawLinkedSource(k, x, y + 174);
         }
     }
 
-    private void renderRateEditBoxWithMatchButton(GuiGraphics graphics, Font font, int x, int optY, CoreModelTypes.Supply mode, int mouseX, int mouseY) {
-        int matchX = x + DIALOG_WIDTH - 24;
-        String unitLabel = getRateUnitLabel();
-        int unitW = font.width(unitLabel);
+    private void selectMode(CoreModelTypes.Supply mode) {
+        if (mode == selectedMode) return;
+        selectedMode = mode;
+        rateEditBox.setFocused(isRateMode(mode));
+        if (isRateMode(mode) && storedRate(mode) > 0.0) rateEditBox.setValue(formatRate(storedRate(mode) * timeFactor()));
+    }
+
+    /** The rate box, its unit and the ⚡ button that fills in what the wires around the junction ask for. */
+    private void drawRateBox(ClientDialog.Kit k, int x, int optY) {
+        int matchX = x + w - 24;
+        String unit = rateUnitLabel();
+        int unitW = k.font.width(unit);
         int unitX = matchX - 4 - unitW;
-
-        rateEditBox.setX(unitX - 4 - 56);
-        rateEditBox.setWidth(56);
-        rateEditBox.setY(optY);
-        rateEditBox.render(graphics, mouseX, mouseY, 0);
-        graphics.drawString(font, unitLabel, unitX, optY + 3, 0xFF94A3B8, false);
-
-        boolean matchHover = ClientDialog.inside(mouseX, mouseY, matchX, optY, 16, 14);
-        graphics.fill(matchX, optY, matchX + 16, optY + 14, matchHover ? 0xFF0284C7 : 0xFF0369A1);
-        graphics.renderOutline(matchX, optY, 16, 14, matchHover ? 0xFF38BDF8 : 0xFF0284C7);
-        graphics.drawString(font, "⚡", matchX + 4, optY + 3, 0xFFFFFFFF, false);
-
-        if (ClientDialog.inside(mouseX, mouseY, unitX, optY, unitW, 14)) {
-            graphics.renderTooltip(font, Component.translatable("gui.gtcalcboard.junction.supply_rate_unit_tooltip"), mouseX, mouseY);
-        } else if (matchHover) {
-            boolean fixedRate = mode == CoreModelTypes.Supply.FIXED_RATE;
-            double rate = fixedRate ? calculateConnectedDownstreamDemand() : calculateConnectedUpstreamInflow();
-            CoreModelRecipe.Stack rStack = targetNode.getRerouteIngredient();
-            String formatted = ClientGuiFormat.formatRate(rate, rStack != null && rStack.isFluid());
-            graphics.renderTooltip(font, Component.translatable(fixedRate ? "gui.gtcalcboard.junction.match_demand_tooltip" : "gui.gtcalcboard.junction.match_inflow_tooltip", formatted), mouseX, mouseY);
+        place(k, rateEditBox, unitX - 60, optY, 56);
+        k.text(unit, unitX, optY + 3, Theme.MUTED);
+        if (k.hover(unitX, optY, unitW, 14)) tip(k, "junction.supply_rate_unit_tooltip");
+        if (k.button("⚡", matchX, optY, 16, 14, () -> rateEditBox.setValue(formatRate(matchRate() * timeFactor())))) {
+            CoreModelRecipe.Stack stack = targetNode.getRerouteIngredient();
+            String formatted = ClientGuiFormat.formatRate(matchRate(), stack != null && stack.isFluid());
+            tip(k, selectedMode == CoreModelTypes.Supply.FIXED_RATE ? "junction.match_demand_tooltip" : "junction.match_inflow_tooltip", formatted);
         }
     }
 
-    private String getRateUnitLabel() {
+    private double matchRate() {
+        return selectedMode == CoreModelTypes.Supply.FIXED_RATE ? downstreamDemand() : upstreamInflow();
+    }
+
+    private String rateUnitLabel() {
         CoreModelRecipe.Stack stack = targetNode.getRerouteIngredient();
         if (stack != null && stack.isStressUnit()) return "SU";
         String suffix = ClientGuiFormat.getActiveTimeUnit().suffix;
@@ -321,104 +210,65 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         return suffix;
     }
 
-    private void renderAnchorCheckbox(GuiGraphics graphics, Font font, int x, int anchorY, int mouseX, int mouseY) {
-        int cbX = x + 14;
-        int cbY = anchorY + 2;
-        boolean isHover = ClientDialog.inside(mouseX, mouseY, x + 10, anchorY, DIALOG_WIDTH - 20, 16);
-        graphics.fill(cbX, cbY, cbX + 10, cbY + 10, isAnchor ? 0xFF886600 : (isHover ? 0xFF35445C : 0xFF232B3A));
-        graphics.renderOutline(cbX, cbY, 10, 10, isAnchor ? 0xFFFFD700 : 0xFF475569);
-        if (isAnchor) {
-            graphics.drawString(font, "✔", cbX + 2, cbY + 1, 0xFFFFEE55, false);
-        }
-        graphics.drawString(font, "⌖ " + tr("junction.anchor_checkbox"), x + 30, anchorY + 3, isAnchor ? 0xFFFFD700 : (isHover ? 0xFFCBD5E1 : 0xFF94A3B8), false);
-        if (isHover) {
-            graphics.renderTooltip(font, Component.translatable("gui.gtcalcboard.junction.anchor_tooltip"), mouseX, mouseY);
-        }
-    }
-
-    private void renderLinkedSourceSelectors(GuiGraphics graphics, Font font, int x, int startY, int mouseX, int mouseY) {
-        CoreStoragePages.Page curPage = findCurrentSelectedPage(getCandidatePages());
-        CoreModelNode curJunction = findCurrentSelectedJunction(getCandidateJunctions(curPage));
-
-        int leftX = x + SRC_SELECTOR_LEFT_X;
-        int rightX = x + SRC_SELECTOR_RIGHT_X;
-        int boxW = rightX - (leftX + 16) - 4;
-
+    private void drawLinkedSource(ClientDialog.Kit k, int x, int startY) {
+        CoreStoragePages.Page page = sourcePage();
+        CoreModelNode junction = sourceJunction(page);
         int row1Y = startY + 2;
-        String pageName = curPage != null ? nameOr(curPage.name, curPage.id) : "None";
-        renderSelectorRow(graphics, font, x, row1Y, tr("junction.source_page_label") + ":", pageName, leftX, rightX, boxW, mouseX, mouseY);
-
-        int searchX = rightX + 18;
-        int searchW = x + DIALOG_WIDTH - 14 - searchX;
-        boolean searchHover = ClientDialog.inside(mouseX, mouseY, searchX, row1Y, searchW, 14);
-        graphics.fill(searchX, row1Y, searchX + searchW, row1Y + 14, searchHover ? 0xFF0284C7 : 0xFF1E293B);
-        graphics.renderOutline(searchX, row1Y, searchW, 14, searchHover ? 0xFF38BDF8 : 0xFF475569);
-        String searchLabel = font.plainSubstrByWidth("🔍 " + tr("junction.search_source"), searchW - 4);
-        graphics.drawCenteredString(font, searchLabel, searchX + searchW / 2, row1Y + 3, searchHover ? 0xFFFFFFFF : 0xFF94A3B8);
-
         int row2Y = startY + 20;
-        String junctionName = curJunction != null ? nameOr(curJunction.name, curJunction.id) : "None";
-        renderSelectorRow(graphics, font, x, row2Y, tr("junction.source_junction_label") + ":", junctionName, leftX, rightX, boxW, mouseX, mouseY);
-        renderSourceJunctionStatus(graphics, font, rightX + 18, row2Y + 3, curPage, curJunction, mouseX, mouseY);
+        selectorRow(k, x, row1Y, tr("junction.source_page_label"), page != null ? nameOr(page.name, page.id) : "None", this::cycleSourcePage, this::openSourceSearch);
+        int searchW = w - 256;
+        k.button(k.font.plainSubstrByWidth("🔍 " + tr("junction.search_source"), searchW - 4), x + 242, row1Y, searchW, 14, this::openSourceSearch);
+        selectorRow(k, x, row2Y, tr("junction.source_junction_label"), junction != null ? nameOr(junction.name, junction.id) : "None", this::cycleSourceJunction, null);
+        drawSourceStatus(k, x + 242, row2Y + 3, page, junction);
     }
 
-    /** Caption, ◀ arrow, name box and ▶ arrow. */
-    private static void renderSelectorRow(GuiGraphics graphics, Font font, int x, int rowY, String caption, String value, int leftX, int rightX, int boxW, int mouseX, int mouseY) {
-        graphics.drawString(font, caption, x + 14, rowY + 3, 0xFF94A3B8, false);
-        renderNavArrow(graphics, font, leftX, rowY, "◀", mouseX, mouseY);
-        int boxX = leftX + 16;
-        graphics.fill(boxX, rowY, boxX + boxW, rowY + 14, 0xFF0F172A);
-        graphics.renderOutline(boxX, rowY, boxW, 14, 0xFF334155);
-        graphics.drawString(font, font.plainSubstrByWidth(value, boxW - 8), boxX + 4, rowY + 3, 0xFFE2E8F0, false);
-        renderNavArrow(graphics, font, rightX, rowY, "▶", mouseX, mouseY);
+    /** Caption, ◀ arrow, name box (clickable when onBox is set) and ▶ arrow. */
+    private void selectorRow(ClientDialog.Kit k, int x, int rowY, String caption, String value, IntConsumer cycle, Runnable onBox) {
+        k.text(caption + ":", x + 14, rowY + 3, Theme.MUTED);
+        int boxX = x + 120;
+        int boxW = 100;
+        k.button("◀", x + 104, rowY, 14, 14, () -> cycle.accept(-1));
+        k.hit(boxX, rowY, boxW, 14, onBox);
+        k.box(boxX, rowY, boxW, 14, Theme.SLOT, Theme.SLOT_LINE);
+        k.text(k.font.plainSubstrByWidth(value, boxW - 8), boxX + 4, rowY + 3, Theme.TEXT);
+        k.button("▶", x + 224, rowY, 14, 14, () -> cycle.accept(1));
     }
 
-    private static void renderNavArrow(GuiGraphics graphics, Font font, int ax, int ay, String arrow, int mouseX, int mouseY) {
-        boolean hover = ClientDialog.inside(mouseX, mouseY, ax, ay, 14, 14);
-        graphics.fill(ax, ay, ax + 14, ay + 14, hover ? 0xFF334155 : 0xFF1E293B);
-        graphics.renderOutline(ax, ay, 14, 14, hover ? 0xFF64748B : 0xFF475569);
-        graphics.drawCenteredString(font, arrow, ax + 7, ay + 3, hover ? 0xFFFFFFFF : 0xFF94A3B8);
-    }
-
-    private void renderSourceJunctionStatus(GuiGraphics graphics, Font font, int sx, int sy, CoreStoragePages.Page page, CoreModelNode junction, int mouseX, int mouseY) {
+    private void drawSourceStatus(ClientDialog.Kit k, int sx, int sy, CoreStoragePages.Page page, CoreModelNode junction) {
         if (page == null || junction == null || page.graph == null) {
-            graphics.drawString(font, "§7--", sx, sy, 0xFF94A3B8, false);
+            k.text("--", sx, sy, Theme.MUTED);
             return;
         }
-
-        CoreModelRecipe.Stack rStack = junction.getRerouteIngredient();
+        CoreModelRecipe.Stack stack = junction.getRerouteIngredient();
         CoreSolverWorkspace.SourceJunctionMetrics metrics = CoreSolverWorkspace.calculateSourceJunctionMetrics(page, junction);
         double supply = metrics.totalProduction();
         double demand = metrics.totalUsage();
         double net = supply - demand;
-
-        String statusText;
-        int statusColor;
-        if (Math.abs(net) < 0.0001 && supply < 0.0001 && demand < 0.0001) {
-            statusText = "0/s";
-            statusColor = 0xFF94A3B8;
+        String status;
+        int color;
+        if (supply < 0.0001 && demand < 0.0001) {
+            status = "0/s";
+            color = Theme.MUTED;
         } else if (net > 0.0001) {
-            statusText = "+" + ClientGuiFormat.formatRate(net, rStack);
-            statusColor = 0xFF34D399;
+            status = "+" + ClientGuiFormat.formatRate(net, stack);
+            color = Theme.POWER;
         } else if (net < -0.0001) {
-            statusText = "-" + ClientGuiFormat.formatRate(-net, rStack);
-            statusColor = 0xFFF87171;
+            status = "-" + ClientGuiFormat.formatRate(-net, stack);
+            color = Theme.PROBLEM;
         } else {
-            statusText = "✔ " + ClientGuiFormat.formatRate(supply, rStack);
-            statusColor = 0xFFFBBF24;
+            status = "✔ " + ClientGuiFormat.formatRate(supply, stack);
+            color = Theme.SELECTED;
         }
-        graphics.drawString(font, statusText, sx, sy, statusColor, false);
+        k.text(status, sx, sy, color);
 
-        if (ClientDialog.inside(mouseX, mouseY, sx, sy - 2, font.width(statusText), 14)) {
-            String prodStr = Double.isInfinite(metrics.totalProduction()) ? "∞" : "+" + ClientGuiFormat.formatRate(metrics.totalProduction(), rStack);
-            String usageStr = "-" + ClientGuiFormat.formatRate(metrics.totalUsage(), rStack);
-            String surplusStr = metrics.availableSurplus() > 0.0001 ? "§a+" + ClientGuiFormat.formatRate(metrics.availableSurplus(), rStack) : "§70/s";
-            List<Component> tipLines = List.of(
+        if (k.hover(sx, sy - 2, k.font.width(status), 14)) {
+            String prod = Double.isInfinite(supply) ? "∞" : "+" + ClientGuiFormat.formatRate(supply, stack);
+            String surplus = metrics.availableSurplus() > 0.0001 ? "§a+" + ClientGuiFormat.formatRate(metrics.availableSurplus(), stack) : "§70/s";
+            k.g.renderComponentTooltip(k.font, List.of(
                     Component.literal("§6" + nameOr(junction.name, junction.id)),
-                    Component.literal("§7" + tr("junction.source_total_production", "§a" + prodStr)),
-                    Component.literal("§7" + tr("junction.source_total_usage", "§c" + usageStr)),
-                    Component.literal("§7" + tr("junction.source_available_surplus", surplusStr)));
-            graphics.renderComponentTooltip(font, tipLines, mouseX, mouseY);
+                    Component.literal("§7" + tr("junction.source_total_production", "§a" + prod)),
+                    Component.literal("§7" + tr("junction.source_total_usage", "§c-" + ClientGuiFormat.formatRate(demand, stack))),
+                    Component.literal("§7" + tr("junction.source_available_surplus", surplus))), k.mouseX, k.mouseY);
         }
     }
 
@@ -433,409 +283,188 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     /** Junctions on the page that carry the same ingredient (or any junction if either side is unbound). */
     private List<CoreModelNode> getCandidateJunctions(CoreStoragePages.Page page) {
         if (page == null || page.graph == null) return List.of();
-        CoreModelRecipe.Stack bound = targetNode != null ? targetNode.getRerouteIngredient() : null;
+        CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
         return page.graph.getNodes().stream()
                 .filter(n -> n.isJunction() && (bound == null || n.getRerouteIngredient() == null || bound.matches(n.getRerouteIngredient())))
                 .toList();
     }
 
-    private CoreStoragePages.Page findCurrentSelectedPage(List<CoreStoragePages.Page> pages) {
-        if (pages.isEmpty()) return null;
+    /** The linked source page, falling back to the first candidate. */
+    private CoreStoragePages.Page sourcePage() {
+        List<CoreStoragePages.Page> pages = getCandidatePages();
         for (CoreStoragePages.Page p : pages) {
             if (p.id.equals(linkedSourcePageId)) return p;
         }
+        if (pages.isEmpty()) return null;
         linkedSourcePageId = pages.get(0).id;
         return pages.get(0);
     }
 
-    private CoreModelNode findCurrentSelectedJunction(List<CoreModelNode> junctions) {
-        if (junctions.isEmpty()) return null;
+    /** The linked source junction on the page, falling back to the first candidate. */
+    private CoreModelNode sourceJunction(CoreStoragePages.Page page) {
+        List<CoreModelNode> junctions = getCandidateJunctions(page);
         for (CoreModelNode n : junctions) {
             if (n.id.equals(linkedSourceNodeId)) return n;
         }
+        if (junctions.isEmpty()) return null;
         linkedSourceNodeId = junctions.get(0).id;
         return junctions.get(0);
     }
 
     private void syncBoundIngredientFromLinkedSource() {
-        if (targetNode == null) return;
-        CoreStoragePages.Page curPage = findCurrentSelectedPage(getCandidatePages());
-        if (curPage == null) return;
-        CoreModelNode srcNode = findCurrentSelectedJunction(getCandidateJunctions(curPage));
-        if (srcNode != null && srcNode.getRerouteIngredient() != null) {
-            targetNode.bindRerouteIngredient(srcNode.getRerouteIngredient().copy());
+        CoreModelNode src = sourceJunction(sourcePage());
+        if (src != null && src.getRerouteIngredient() != null) {
+            targetNode.bindRerouteIngredient(src.getRerouteIngredient().copy());
         }
-    }
-
-    private static int indexOfId(List<String> ids, String id) {
-        int idx = ids.indexOf(id);
-        return Math.max(idx, 0);
     }
 
     private void cycleSourcePage(int dir) {
         List<CoreStoragePages.Page> pages = getCandidatePages();
         if (pages.isEmpty()) return;
-        int idx = indexOfId(pages.stream().map(p -> p.id).toList(), linkedSourcePageId);
+        int idx = Math.max(0, pages.stream().map(p -> p.id).toList().indexOf(linkedSourcePageId));
         CoreStoragePages.Page next = pages.get((idx + dir + pages.size()) % pages.size());
         linkedSourcePageId = next.id;
         List<CoreModelNode> junctions = getCandidateJunctions(next);
         linkedSourceNodeId = !junctions.isEmpty() ? junctions.get(0).id : null;
-        ClientDialog.clickSound(1.0F);
     }
 
     private void cycleSourceJunction(int dir) {
-        List<CoreModelNode> junctions = getCandidateJunctions(findCurrentSelectedPage(getCandidatePages()));
+        List<CoreModelNode> junctions = getCandidateJunctions(sourcePage());
         if (junctions.isEmpty()) return;
-        int idx = indexOfId(junctions.stream().map(n -> n.id).toList(), linkedSourceNodeId);
+        int idx = Math.max(0, junctions.stream().map(n -> n.id).toList().indexOf(linkedSourceNodeId));
         linkedSourceNodeId = junctions.get((idx + dir + junctions.size()) % junctions.size()).id;
-        ClientDialog.clickSound(1.0F);
     }
 
-    private boolean checkLinkedSourceSelectorsClicked(int x, int startY, double mouseX, double mouseY) {
-        int leftX = x + SRC_SELECTOR_LEFT_X;
-        int rightX = x + SRC_SELECTOR_RIGHT_X;
-        int boxX = leftX + 16;
-        int boxW = rightX - boxX - 4;
-        int searchX = rightX + 18;
-        int searchW = x + DIALOG_WIDTH - 14 - searchX;
-
-        int row1Y = startY + 2;
-        if (mouseY >= row1Y && mouseY <= row1Y + 14) {
-            if (mouseX >= leftX && mouseX <= leftX + 14) {
-                cycleSourcePage(-1);
-                return true;
-            }
-            if (mouseX >= rightX && mouseX <= rightX + 14) {
-                cycleSourcePage(1);
-                return true;
-            }
-            if ((mouseX >= boxX && mouseX <= boxX + boxW) || (mouseX >= searchX && mouseX <= searchX + searchW)) {
-                parent.dialogManager.openCrossPageSourceSearchDialog(targetNode, linkedSourcePageId, linkedSourceNodeId, (pageId, nodeId) -> {
-                    linkedSourcePageId = pageId;
-                    linkedSourceNodeId = nodeId;
-                    syncBoundIngredientFromLinkedSource();
-                    updateNameHintFromBound();
-                });
-                ClientDialog.clickSound(1.0F);
-                return true;
-            }
-        }
-        int row2Y = startY + 20;
-        if (mouseY >= row2Y && mouseY <= row2Y + 14) {
-            if (mouseX >= leftX && mouseX <= leftX + 14) {
-                cycleSourceJunction(-1);
-                return true;
-            }
-            if (mouseX >= rightX && mouseX <= rightX + 14) {
-                cycleSourceJunction(1);
-                return true;
-            }
-        }
-        return false;
+    private void openSourceSearch() {
+        parent.dialogManager.openCrossPageSourceSearchDialog(targetNode, linkedSourcePageId, linkedSourceNodeId, (pageId, nodeId) -> {
+            linkedSourcePageId = pageId;
+            linkedSourceNodeId = nodeId;
+            syncBoundIngredientFromLinkedSource();
+            updateNameHint();
+        });
     }
 
-    private void renderAllocationTab(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
-        CoreModelGraph graph = parent.getGraph();
-        double inflow = graph != null ? CoreSolverEdges.getEffectiveProducerOutputRate(graph, targetNode, 0) : 0.0;
-        CoreModelRecipe.Stack rStack = targetNode.getRerouteIngredient();
-        graphics.drawString(font, "§7" + tr("junction.total_inflow", "§b" + ClientGuiFormat.formatRate(inflow, rStack)), x + 14, y + 68, 0xFFE2E8F0, false);
+    private void drawAllocationTab(ClientDialog.Kit k, int x, int y) {
+        double inflow = CoreSolverEdges.getEffectiveProducerOutputRate(parent.getGraph(), targetNode, 0);
+        k.text(tr("junction.total_inflow", "§b" + ClientGuiFormat.formatRate(inflow, targetNode.getRerouteIngredient())), x + 14, y + 68, Theme.MUTED);
 
-        // Buffer / pass-through toggle
-        int toggleY = y + 84;
-        int radioX = x + 14;
-        graphics.fill(radioX, toggleY + 1, radioX + 10, toggleY + 11, isBuffer ? 0xFF38BDF8 : 0xFF232B3A);
-        graphics.renderOutline(radioX, toggleY + 1, 10, 10, isBuffer ? 0xFF7DD3FC : 0xFF475569);
-        graphics.drawString(font, tr(isBuffer ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 30, toggleY + 2, isBuffer ? 0xFFFFFFFF : 0xFF94A3B8, false);
+        k.checkbox(tr(isBuffer ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, isBuffer, () -> isBuffer = !isBuffer);
         if (isBuffer) {
-            bufferSizeEditBox.setX(x + DIALOG_WIDTH - 90);
-            bufferSizeEditBox.setY(toggleY - 1);
-            bufferSizeEditBox.render(graphics, mouseX, mouseY, 0);
-            double bufSize = parseDoubleSafe(bufferSizeEditBox.getValue());
-            double chargeDur = inflow > 0.0001 && bufSize > 0.0 ? bufSize / inflow : 0.0;
-            String durStr = String.format(Locale.ROOT, "%.2fs", chargeDur);
-            graphics.drawString(font, "§7" + tr("junction.charge_duration", "§e" + durStr), x + 175, y + 68, 0xFFCBD5E1, false);
+            place(k, bufferSizeEditBox, x + w - 90, y + 83, 75);
+            double size = num(bufferSizeEditBox);
+            String duration = String.format(Locale.ROOT, "%.2fs", inflow > 0.0001 && size > 0.0 ? size / inflow : 0.0);
+            k.text(tr("junction.charge_duration", "§e" + duration), x + 175, y + 68, Theme.MUTED);
         }
 
-        // Split mode buttons
         int modeY = y + 102;
-        graphics.drawString(font, font.plainSubstrByWidth(tr("junction.split_mode_label"), 54), x + 14, modeY + 3, 0xFFCBD5E1, false);
+        k.text(k.font.plainSubstrByWidth(tr("junction.split_mode_label"), 54), x + 14, modeY + 3, Theme.MUTED);
         for (int i = 0; i < SPLIT_MODES.length; i++) {
-            int btnX = x + 72 + i * 87;
-            boolean selected = splitMode == SPLIT_MODES[i];
-            boolean hover = ClientDialog.inside(mouseX, mouseY, btnX, modeY, 82, 14);
-            graphics.fill(btnX, modeY, btnX + 82, modeY + 14, selected ? 0xFF0284C7 : (hover ? 0xFF334155 : 0xFF1E293B));
-            graphics.renderOutline(btnX, modeY, 82, 14, selected ? 0xFF38BDF8 : (hover ? 0xFF64748B : 0xFF475569));
-            graphics.drawCenteredString(font, tr("junction.split_mode." + SPLIT_KEYS[i]), btnX + 41, modeY + 3, selected ? 0xFFFFFFFF : (hover ? 0xFFF1F5F9 : 0xFF94A3B8));
-            if (hover) {
-                graphics.renderTooltip(font, Component.translatable("gui.gtcalcboard.junction." + SPLIT_KEYS[i] + "_tooltip"), mouseX, mouseY);
+            CoreModelTypes.SplitMode mode = SPLIT_MODES[i];
+            if (k.tab(tr("junction.split_mode." + SPLIT_KEYS[i]), x + 72 + i * 87, modeY, 82, 14, splitMode == mode, () -> splitMode = mode)) {
+                tip(k, "junction." + SPLIT_KEYS[i] + "_tooltip");
             }
         }
-
-        renderOutgoingList(graphics, font, x, y, mouseX, mouseY);
+        drawRows(k, x, y + 120);
     }
 
-    private void renderOutgoingList(GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
-        int listHeaderY = y + 120;
-        graphics.drawString(font, "§6── " + tr("junction.port_allocation") + " ──", x + 14, listHeaderY, 0xFFD97706, false);
+    private int maxScroll() {
+        return Math.max(0, rows.size() - 3);
+    }
 
-        int addX = x + 160;
-        int addY = listHeaderY - 2;
-        boolean addHover = ClientDialog.inside(mouseX, mouseY, addX, addY, 80, 12);
-        graphics.fill(addX, addY, addX + 80, addY + 12, addHover ? 0xFF0284C7 : 0xFF1E293B);
-        graphics.renderOutline(addX, addY, 80, 12, addHover ? 0xFF38BDF8 : 0xFF475569);
-        graphics.drawCenteredString(font, font.plainSubstrByWidth("+ " + tr("junction.add_export_target"), 76), addX + 40, addY + 2, addHover ? 0xFFFFFFFF : 0xFF94A3B8);
-
-        int totalItems = outgoingEdges.size() + exportTargets.size();
-        int maxScroll = Math.max(0, totalItems - 3);
-        if (maxScroll > 0) {
-            graphics.drawString(font, String.format("§7(%d/%d)", outgoingScrollOffset + 1, maxScroll + 1), x + DIALOG_WIDTH - 55, listHeaderY, 0xFF94A3B8, false);
-        }
-
-        // Boxes of rows scrolled out of view are parked off screen so they cannot be clicked.
-        for (Map<?, EditBox> map : List.<Map<?, EditBox>>of(edgeLimitEditBoxes, edgePriorityEditBoxes, edgeWeightEditBoxes, targetPriorityEditBoxes, targetLimitEditBoxes)) {
-            map.values().forEach(eb -> eb.setY(-1000));
-        }
-
-        int listStartY = y + 135;
-        if (totalItems == 0) {
-            graphics.drawString(font, "§8" + tr("junction.no_outgoing"), x + 14, listStartY + 4, 0xFF64748B, false);
+    private void drawRows(ClientDialog.Kit k, int x, int headerY) {
+        k.text("── " + tr("junction.port_allocation") + " ──", x + 14, headerY, Theme.SELECTED);
+        k.button(k.font.plainSubstrByWidth("+ " + tr("junction.add_export_target"), 76), x + 160, headerY - 2, 80, 12, this::addExportTarget);
+        scroll = Math.min(scroll, maxScroll());
+        if (maxScroll() > 0) k.text("(" + (scroll + 1) + "/" + (maxScroll() + 1) + ")", x + w - 55, headerY, Theme.MUTED);
+        if (rows.isEmpty()) {
+            k.text(tr("junction.no_outgoing"), x + 14, headerY + 19, Theme.FAINT);
             return;
         }
 
-        CoreModelGraph graph = parent.getGraph();
-        boolean isWeighted = splitMode == CoreModelTypes.SplitMode.WEIGHTED;
-        int visibleCount = Math.min(3, totalItems - outgoingScrollOffset);
-        for (int i = 0; i < visibleCount; i++) {
-            int itemIdx = outgoingScrollOffset + i;
-            int rowY = listStartY + i * 22;
-            if (itemIdx < outgoingEdges.size()) {
-                renderEdgeRow(graphics, font, graph, outgoingEdges.get(itemIdx), x, rowY, isWeighted, mouseX, mouseY);
+        boolean weighted = splitMode == CoreModelTypes.SplitMode.WEIGHTED;
+        for (int i = 0; i < Math.min(3, rows.size() - scroll); i++) {
+            Row row = rows.get(scroll + i);
+            int rowY = headerY + 15 + i * 22;
+            if (row.edge == null) {
+                CoreStoragePages.Page page = CoreStorage.PageRegistry.resolvePage(row.pageId);
+                String pageName = page != null ? nameOr(page.name, row.pageId) : row.pageId;
+                boolean hover = k.hit(x + 14, rowY, 85, 14, () -> cycleTargetPage(row));
+                k.text(k.font.plainSubstrByWidth("\uD83D\uDD17 " + pageName, 85), x + 14, rowY + 3, hover ? Theme.TEXT : Theme.INPUT);
+                k.text("P:", x + 103, rowY + 3, Theme.MUTED);
+                place(k, row.priority, x + 115, rowY, 24);
+                k.text("Cap:", x + 144, rowY + 3, Theme.MUTED);
+                place(k, row.limit, x + 168, rowY, w - 200);
+                k.button("✕", x + w - 24, rowY + 1, 14, 12, ClientDialog.Kit.Style.DANGER, () -> rows.remove(row));
+                continue;
+            }
+            CoreModelNode to = parent.getGraph().findNodeById(row.edge.toNodeId());
+            String label = "#" + (row.edge.outputIndex() + 1) + " → " + (to != null ? nameOr(to.name, row.edge.toNodeId()) : row.edge.toNodeId());
+            if (weighted) {
+                k.text(k.font.plainSubstrByWidth(label, 85), x + 14, rowY + 3, Theme.TEXT);
+                k.text("P:", x + 103, rowY + 3, Theme.MUTED);
+                place(k, row.priority, x + 115, rowY, 24);
+                k.text("W:", x + 144, rowY + 3, Theme.MUTED);
+                place(k, row.weight, x + 158, rowY, 34);
+                k.text("Cap:", x + 197, rowY + 3, Theme.MUTED);
+                place(k, row.limit, x + 224, rowY, w - 238);
             } else {
-                renderExportTargetRow(graphics, font, x, rowY, exportTargets.get(itemIdx - outgoingEdges.size()), mouseX, mouseY);
+                k.text(k.font.plainSubstrByWidth(label, 135), x + 14, rowY + 3, Theme.TEXT);
+                k.text("P:", x + 155, rowY + 3, Theme.MUTED);
+                place(k, row.priority, x + 168, rowY, 28);
+                k.text("Cap:", x + 202, rowY + 3, Theme.MUTED);
+                place(k, row.limit, x + 226, rowY, w - 240);
             }
         }
     }
 
-    private static void placeBox(GuiGraphics graphics, EditBox eb, int bx, int rowY, int w, int mouseX, int mouseY) {
-        if (eb == null) return;
-        eb.setX(bx);
-        eb.setWidth(w);
-        eb.setY(rowY);
-        eb.render(graphics, mouseX, mouseY, 0);
+    private boolean pageTaken(String pageId, Row except) {
+        return rows.stream().anyMatch(r -> r != except && pageId.equals(r.pageId));
     }
 
-    private void renderEdgeRow(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, int x, int rowY, boolean isWeighted, int mouseX, int mouseY) {
-        CoreModelNode toNode = graph != null ? graph.findNodeById(edge.toNodeId()) : null;
-        String toName = toNode != null && toNode.name != null && !toNode.name.isBlank() ? toNode.name : edge.toNodeId();
-        String portLabel = String.format("#%d → %s", edge.outputIndex() + 1, toName);
-        EditBox ebLimit = edgeLimitEditBoxes.get(edge);
-        EditBox ebPri = edgePriorityEditBoxes.get(edge);
-
-        if (isWeighted) {
-            graphics.drawString(font, font.plainSubstrByWidth(portLabel, 85), x + 14, rowY + 3, 0xFFE2E8F0, false);
-            graphics.drawString(font, "P:", x + 103, rowY + 3, 0xFF94A3B8, false);
-            placeBox(graphics, ebPri, x + 115, rowY, 24, mouseX, mouseY);
-            graphics.drawString(font, "W:", x + 144, rowY + 3, 0xFF94A3B8, false);
-            placeBox(graphics, edgeWeightEditBoxes.get(edge), x + 158, rowY, 34, mouseX, mouseY);
-            graphics.drawString(font, "Cap:", x + 197, rowY + 3, 0xFF94A3B8, false);
-            placeBox(graphics, ebLimit, x + 224, rowY, DIALOG_WIDTH - 238, mouseX, mouseY);
-        } else {
-            graphics.drawString(font, font.plainSubstrByWidth(portLabel, 135), x + 14, rowY + 3, 0xFFE2E8F0, false);
-            graphics.drawString(font, "P:", x + 155, rowY + 3, 0xFF94A3B8, false);
-            placeBox(graphics, ebPri, x + 168, rowY, 28, mouseX, mouseY);
-            graphics.drawString(font, "Cap:", x + 202, rowY + 3, 0xFF94A3B8, false);
-            placeBox(graphics, ebLimit, x + 226, rowY, DIALOG_WIDTH - 240, mouseX, mouseY);
-        }
+    /** Adds an other-page target for the first page that has none yet. */
+    private void addExportTarget() {
+        getCandidatePages().stream().map(p -> p.id).filter(id -> !pageTaken(id, null)).findFirst()
+                .ifPresent(id -> rows.add(new Row(null, id, 0, 1, 0.0)));
     }
 
-    private void renderExportTargetRow(GuiGraphics graphics, Font font, int x, int rowY, CoreModelPorts.CrossPageTarget target, int mouseX, int mouseY) {
-        CoreStoragePages.Page targetPage = CoreStorage.PageRegistry.resolvePage(target.targetPageId());
-        String pageName = targetPage != null ? nameOr(targetPage.name, target.targetPageId()) : target.targetPageId();
-        boolean labelHover = ClientDialog.inside(mouseX, mouseY, x + 14, rowY, 85, 14);
-        graphics.drawString(font, font.plainSubstrByWidth("\uD83D\uDD17 " + pageName, 85), x + 14, rowY + 3, labelHover ? 0xFF7DD3FC : 0xFF38BDF8, false);
-
-        graphics.drawString(font, "P:", x + 103, rowY + 3, 0xFF94A3B8, false);
-        placeBox(graphics, targetPriorityEditBoxes.get(target), x + 115, rowY, 24, mouseX, mouseY);
-        graphics.drawString(font, "Cap:", x + 144, rowY + 3, 0xFF94A3B8, false);
-        placeBox(graphics, targetLimitEditBoxes.get(target), x + 168, rowY, DIALOG_WIDTH - 200, mouseX, mouseY);
-
-        int delX = x + DIALOG_WIDTH - 24;
-        boolean delHover = ClientDialog.inside(mouseX, mouseY, delX, rowY, 14, 12);
-        graphics.fill(delX, rowY + 1, delX + 14, rowY + 13, delHover ? 0xFF882222 : 0xFF3B1515);
-        graphics.renderOutline(delX, rowY + 1, 14, 12, delHover ? 0xFFEF4444 : 0xFF6B2121);
-        graphics.drawCenteredString(font, "✕", delX + 7, rowY + 3, 0xFFFFFFFF);
-    }
-
-    /** Adds an export target for the first page that has none yet. */
-    private void addExportTarget(int x) {
-        Set<String> existing = new HashSet<>();
-        exportTargets.forEach(t -> existing.add(t.targetPageId()));
-        for (CoreStoragePages.Page p : getCandidatePages()) {
-            if (existing.contains(p.id)) continue;
-            exportTargets.add(new CoreModelPorts.CrossPageTarget(p.id, 0, 0.0));
-            initExportTargets(x);
-            ClientDialog.clickSound(1.0F);
-            return;
-        }
-    }
-
-    /** Moves an export target to the next page that no other target uses, keeping its edit boxes. */
-    private void cycleExportTargetPage(int targetIdx) {
-        if (targetIdx < 0 || targetIdx >= exportTargets.size()) return;
-        List<CoreStoragePages.Page> pages = getCandidatePages();
-        if (pages.size() <= 1) return;
-        CoreModelPorts.CrossPageTarget current = exportTargets.get(targetIdx);
-
-        Set<String> otherExisting = new HashSet<>();
-        for (int i = 0; i < exportTargets.size(); i++) {
-            if (i != targetIdx) otherExisting.add(exportTargets.get(i).targetPageId());
-        }
-        int curIdx = pages.stream().map(p -> p.id).toList().indexOf(current.targetPageId());
-
+    /** Moves an other-page target to the next page that no other target uses. */
+    private void cycleTargetPage(Row row) {
+        List<String> pages = getCandidatePages().stream().map(p -> p.id).toList();
+        int cur = pages.indexOf(row.pageId);
         for (int step = 1; step <= pages.size(); step++) {
-            String candidateId = pages.get((curIdx + step) % pages.size()).id;
-            if (otherExisting.contains(candidateId)) continue;
-            EditBox ebPri = targetPriorityEditBoxes.remove(current);
-            EditBox ebLimit = targetLimitEditBoxes.remove(current);
-            CoreModelPorts.CrossPageTarget updated = new CoreModelPorts.CrossPageTarget(candidateId, current.priority(), current.fixedLimit());
-            exportTargets.set(targetIdx, updated);
-            if (ebPri != null) targetPriorityEditBoxes.put(updated, ebPri);
-            if (ebLimit != null) targetLimitEditBoxes.put(updated, ebLimit);
-            ClientDialog.clickSound(1.0F);
-            return;
+            String id = pages.get((cur + step) % pages.size());
+            if (!pageTaken(id, row)) {
+                row.pageId = id;
+                return;
+            }
         }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (activeTab != 1) return false;
-        int x = left();
-        int y = top();
-        int maxScroll = Math.max(0, outgoingEdges.size() + exportTargets.size() - 3);
-        if (maxScroll <= 0 || !ClientDialog.inside(mouseX, mouseY, x, y, DIALOG_WIDTH, DIALOG_HEIGHT)) return false;
-        int oldOffset = outgoingScrollOffset;
-        outgoingScrollOffset = Math.max(0, Math.min(maxScroll, outgoingScrollOffset - (int) Math.signum(delta)));
-        return outgoingScrollOffset != oldOffset;
+        if (activeTab != 1 || maxScroll() <= 0 || !ClientDialog.inside(mouseX, mouseY, x(), y(), w, h)) return false;
+        int old = scroll;
+        scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(delta)));
+        return scroll != old;
     }
 
+    /** A click focuses the edit box under it and unfocuses the others; anything else goes to the parts drawn. */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (targetNode == null) return false;
-        int x = left();
-        int y = top();
-
-        if (ClientDialog.inside(mouseX, mouseY, x + DIALOG_WIDTH - 18, y + 4, 14, 14)) {
-            close();
-            return true;
+        if (!visible) return false;
+        EditBox hit = null;
+        for (EditBox box : shown) {
+            boolean over = box.isMouseOver(mouseX, mouseY);
+            box.setFocused(over);
+            if (over) hit = box;
         }
-        if (checkEditBoxClicked(nameEditBox, mouseX, mouseY, button)) return true;
-
-        int tabW = (DIALOG_WIDTH - 24) / 2;
-        for (int i = 0; i < 2; i++) {
-            if (ClientDialog.inside(mouseX, mouseY, x + 10 + i * (tabW + 4), y + 46, tabW, 16)) {
-                activeTab = i;
-                ClientDialog.clickSound(1.0F);
-                return true;
-            }
-        }
-
-        if (activeTab == 0) {
-            if (isRateMode(selectedMode)) {
-                if (checkEditBoxClicked(rateEditBox, mouseX, mouseY, button)) return true;
-                if (checkMatchFlowClicked(x, y, mouseX, mouseY)) return true;
-                if (ClientDialog.inside(mouseX, mouseY, x + 10, y + 178, DIALOG_WIDTH - 20, 16)) {
-                    isAnchor = !isAnchor;
-                    ClientDialog.clickSound(1.0F);
-                    return true;
-                }
-            } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) {
-                if (checkLinkedSourceSelectorsClicked(x, y + 174, mouseX, mouseY)) return true;
-            }
-            if (checkRadioSelection(x, y, mouseX, mouseY)) return true;
-        } else {
-            if (isBuffer && checkEditBoxClicked(bufferSizeEditBox, mouseX, mouseY, button)) return true;
-            if (ClientDialog.inside(mouseX, mouseY, x + 10, y + 84, 190, 16)) {
-                isBuffer = !isBuffer;
-                ClientDialog.clickSound(1.0F);
-                return true;
-            }
-            if (checkSplitModeClicked(x, y, mouseX, mouseY)) return true;
-            if (ClientDialog.inside(mouseX, mouseY, x + 160, y + 118, 80, 12)) {
-                addExportTarget(x);
-                return true;
-            }
-            if (checkOutgoingRowsClicked(x, y, mouseX, mouseY, button)) return true;
-        }
-
-        int btnY = y + DIALOG_HEIGHT - 24;
-        if (ClientDialog.inside(mouseX, mouseY, x + DIALOG_WIDTH - 75 * 2 - 14, btnY, 75, 18)) {
-            close();
-            return true;
-        }
-        if (ClientDialog.inside(mouseX, mouseY, x + DIALOG_WIDTH - 75 - 8, btnY, 75, 18)) {
-            applyChanges();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean checkOutgoingRowsClicked(int x, int y, double mouseX, double mouseY, int button) {
-        int visibleCount = Math.min(3, outgoingEdges.size() + exportTargets.size() - outgoingScrollOffset);
-        for (int i = 0; i < visibleCount; i++) {
-            int itemIdx = outgoingScrollOffset + i;
-            int rowY = y + 135 + i * 22;
-            if (itemIdx < outgoingEdges.size()) {
-                CoreModelGraph.ConnectionEdge edge = outgoingEdges.get(itemIdx);
-                if (checkEditBoxClicked(edgeLimitEditBoxes.get(edge), mouseX, mouseY, button)) return true;
-                if (checkEditBoxClicked(edgePriorityEditBoxes.get(edge), mouseX, mouseY, button)) return true;
-                if (splitMode == CoreModelTypes.SplitMode.WEIGHTED && checkEditBoxClicked(edgeWeightEditBoxes.get(edge), mouseX, mouseY, button)) return true;
-                continue;
-            }
-            int targetIdx = itemIdx - outgoingEdges.size();
-            if (ClientDialog.inside(mouseX, mouseY, x + 14, rowY, 85, 14)) {
-                cycleExportTargetPage(targetIdx);
-                return true;
-            }
-            CoreModelPorts.CrossPageTarget target = exportTargets.get(targetIdx);
-            if (checkEditBoxClicked(targetPriorityEditBoxes.get(target), mouseX, mouseY, button)) return true;
-            if (checkEditBoxClicked(targetLimitEditBoxes.get(target), mouseX, mouseY, button)) return true;
-            if (ClientDialog.inside(mouseX, mouseY, x + DIALOG_WIDTH - 24, rowY, 14, 12)) {
-                exportTargets.remove(targetIdx);
-                initExportTargets(left());
-                ClientDialog.clickSound(1.0F);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean checkSplitModeClicked(int x, int y, double mouseX, double mouseY) {
-        for (int i = 0; i < SPLIT_MODES.length; i++) {
-            if (!ClientDialog.inside(mouseX, mouseY, x + 72 + i * 87, y + 102, 82, 14)) continue;
-            splitMode = SPLIT_MODES[i];
-            if (splitMode != CoreModelTypes.SplitMode.WEIGHTED) {
-                edgeWeightEditBoxes.values().forEach(eb -> eb.setFocused(false));
-            }
-            ClientDialog.clickSound(1.0F);
-            return true;
-        }
-        return false;
-    }
-
-    private boolean checkMatchFlowClicked(int x, int y, double mouseX, double mouseY) {
-        // Note: this hit box does not line up exactly with where the ⚡ button is drawn.
-        int matchY = y + 72 + selectedMode.ordinal() * 20;
-        if (!ClientDialog.inside(mouseX, mouseY, x + DIALOG_WIDTH - 24, matchY, 16, 14)) return false;
-        double rate = selectedMode == CoreModelTypes.Supply.FIXED_RATE ? calculateConnectedDownstreamDemand() : calculateConnectedUpstreamInflow();
-        rateEditBox.setValue(formatRateForEditBox(rate * timeFactor(ClientGuiFormat.getActiveTimeUnit())));
-        ClientDialog.clickSound(1.0F);
-        return true;
+        if (hit != null) hit.mouseClicked(mouseX, mouseY, button);
+        return hit != null || super.mouseClicked(mouseX, mouseY, button);
     }
 
     /** What the consumers on output 0 still need after their other suppliers. */
-    private double calculateConnectedDownstreamDemand() {
+    private double downstreamDemand() {
         CoreModelGraph graph = parent.getGraph();
-        if (graph == null || targetNode == null) return 0.0;
         double totalDeficit = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (!edge.fromNodeId().equals(targetNode.id) || edge.outputIndex() != 0) continue;
@@ -854,9 +483,8 @@ public class ClientDialogJunction implements ClientDialog.Modal {
     }
 
     /** What the producers feeding input 0 have left after their other consumers. */
-    private double calculateConnectedUpstreamInflow() {
+    private double upstreamInflow() {
         CoreModelGraph graph = parent.getGraph();
-        if (graph == null || targetNode == null) return 0.0;
         double totalAvailable = 0.0;
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             if (!edge.toNodeId().equals(targetNode.id) || edge.inputIndex() != 0) continue;
@@ -876,61 +504,27 @@ public class ClientDialogJunction implements ClientDialog.Modal {
         return totalAvailable;
     }
 
-    /** Focuses the box when it was clicked and unfocuses it otherwise. */
-    private static boolean checkEditBoxClicked(EditBox box, double mouseX, double mouseY, int button) {
-        if (box == null) return false;
-        boolean over = ClientDialog.inside(mouseX, mouseY, box.getX(), box.getY(), box.getWidth(), box.getHeight());
-        box.setFocused(over);
-        if (over) box.mouseClicked(mouseX, mouseY, button);
-        return over;
-    }
-
-    private boolean checkRadioSelection(int x, int y, double mouseX, double mouseY) {
-        CoreModelTypes.Supply[] modes = CoreModelTypes.Supply.values();
-        for (int i = 0; i < modes.length; i++) {
-            CoreModelTypes.Supply mode = modes[i];
-            int optY = y + 68 + i * 17;
-            // The selected rate mode's row ends where its edit box starts.
-            int rightBound = isRateMode(mode) && selectedMode == mode ? rateEditBox.getX() - 4 : x + DIALOG_WIDTH - 10;
-            if (mouseX < x + 10 || mouseX > rightBound || mouseY < optY || mouseY > optY + 14) continue;
-
-            selectedMode = mode;
-            rateEditBox.setFocused(isRateMode(mode));
-            if (isRateMode(mode)) {
-                double cur = mode == CoreModelTypes.Supply.FIXED_DRAIN ? targetNode.getExternalDrainRate() : targetNode.getExternalSupplyRate();
-                if (cur > 0.0) {
-                    rateEditBox.setValue(formatRateForEditBox(cur * timeFactor(ClientGuiFormat.getActiveTimeUnit())));
-                }
-            }
-            ClientDialog.clickSound(1.0F);
-            return true;
-        }
-        return false;
-    }
-
     private void applyChanges() {
-        if (targetNode == null) return;
         CoreModelGraph graph = parent.getGraph();
-
         targetNode.setSupplyMode(selectedMode);
         targetNode.setJunctionSplitMode(splitMode);
-        if (nameEditBox != null) {
-            String entered = nameEditBox.getValue().trim();
-            String oldName = targetNode.name;
-            if (entered.isEmpty()) {
-                targetNode.hasCustomName = false;
-                CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
-                targetNode.setName(bound != null ? bound.getDisplayName() : "Reroute");
-            } else if (!entered.equals(oldName)) {
-                targetNode.setName(entered);
-                targetNode.hasCustomName = true;
-                parent.recordCommand(CoreHistoryCommands.ModifyProperty.customName(targetNode.id, oldName, entered));
-            }
+
+        String entered = nameEditBox.getValue().trim();
+        String oldName = targetNode.name;
+        if (entered.isEmpty()) {
+            targetNode.hasCustomName = false;
+            CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
+            targetNode.setName(bound != null ? bound.getDisplayName() : "Reroute");
+        } else if (!entered.equals(oldName)) {
+            targetNode.setName(entered);
+            targetNode.hasCustomName = true;
+            parent.recordCommand(CoreHistoryCommands.ModifyProperty.customName(targetNode.id, oldName, entered));
         }
+
         if (selectedMode == CoreModelTypes.Supply.FIXED_RATE) {
-            targetNode.setExternalSupplyRate(parseRateInput(rateEditBox.getValue()));
+            targetNode.setExternalSupplyRate(parseRateInput());
         } else if (selectedMode == CoreModelTypes.Supply.FIXED_DRAIN) {
-            targetNode.setExternalDrainRate(parseRateInput(rateEditBox.getValue()));
+            targetNode.setExternalDrainRate(parseRateInput());
         } else if (selectedMode == CoreModelTypes.Supply.LINKED_JUNCTION) {
             targetNode.asJunction().setLinkedSource(linkedSourcePageId, linkedSourceNodeId);
             syncBoundIngredientFromLinkedSource();
@@ -938,151 +532,81 @@ public class ClientDialogJunction implements ClientDialog.Modal {
             targetNode.asJunction().setLinkedSource("", "");
             targetNode.asJunction().setAllocatedInputRate(0.0);
         }
-
         targetNode.setJunctionBuffer(isBuffer);
-        targetNode.setJunctionBufferSize(Math.max(0.0, parseDoubleSafe(bufferSizeEditBox.getValue())));
+        targetNode.setJunctionBufferSize(Math.max(0.0, num(bufferSizeEditBox)));
 
-        List<CoreModelPorts.CrossPageTarget> updatedTargets = new ArrayList<>();
-        for (CoreModelPorts.CrossPageTarget target : exportTargets) {
-            EditBox pBox = targetPriorityEditBoxes.get(target);
-            EditBox lBox = targetLimitEditBoxes.get(target);
-            int pri = pBox != null ? Math.max(0, Math.min(99, parseIntSafe(pBox.getValue()))) : target.priority();
-            double cap = lBox != null ? Math.max(0.0, parseDoubleSafe(lBox.getValue())) : target.fixedLimit();
-            updatedTargets.add(new CoreModelPorts.CrossPageTarget(target.targetPageId(), pri, cap));
+        if (isAnchor && isRateMode(selectedMode)) {
+            graph.setBaseNode(targetNode);
+        } else if (targetNode.isBaseNode) {
+            graph.setBaseNode(null);
         }
-        targetNode.asJunction().setExportTargets(updatedTargets);
 
-        if (graph != null) {
-            if (isAnchor && isRateMode(selectedMode)) {
-                graph.setBaseNode(targetNode);
-            } else if (targetNode.isBaseNode) {
-                graph.setBaseNode(null);
+        List<CoreModelPorts.CrossPageTarget> targets = new ArrayList<>();
+        for (Row row : rows) {
+            int priority = Math.max(0, Math.min(99, (int) num(row.priority)));
+            double cap = Math.max(0.0, num(row.limit));
+            CoreModelGraph.ConnectionEdge e = row.edge;
+            if (e == null) {
+                targets.add(new CoreModelPorts.CrossPageTarget(row.pageId, priority, cap));
+                continue;
             }
-
-            for (Map.Entry<CoreModelGraph.ConnectionEdge, EditBox> entry : edgeLimitEditBoxes.entrySet()) {
-                CoreModelGraph.ConnectionEdge edge = entry.getKey();
-                double limit = Math.max(0.0, parseDoubleSafe(entry.getValue().getValue()));
-                EditBox priBox = edgePriorityEditBoxes.get(edge);
-                int pri = priBox != null ? Math.max(0, Math.min(99, parseIntSafe(priBox.getValue()))) : edge.priority();
-                EditBox weightBox = edgeWeightEditBoxes.get(edge);
-                double weight = weightBox != null && !weightBox.getValue().isBlank() ? Math.max(0.0, parseDoubleSafe(weightBox.getValue())) : edge.weight();
-                graph.setConnectionProperties(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex(), limit, pri, weight);
-            }
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.JunctionConfigured(graph, targetNode, selectedMode));
+            double weight = row.weight.getValue().isBlank() ? e.weight() : Math.max(0.0, num(row.weight));
+            graph.setConnectionProperties(e.fromNodeId(), e.outputIndex(), e.toNodeId(), e.inputIndex(), cap, priority, weight);
         }
+        targetNode.asJunction().setExportTargets(targets);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new CoreModelEvents.Graph.JunctionConfigured(graph, targetNode, selectedMode));
 
-        List<CoreStoragePages.Page> pages = CoreStorage.getInstance().pageManager.getPages();
-        if (!pages.isEmpty()) {
-            CoreSolverWorkspace.coordinate(pages);
-        }
-
+        CoreSolverWorkspace.coordinate(CoreStorage.getInstance().pageManager.getPages());
         parent.markSummaryDirty();
         parent.rebuildWidgets();
-        ClientDialog.clickSound(1.0F);
         close();
     }
 
-    private double parseRateInput(String text) {
-        if (text == null || text.isBlank()) return 0.0;
-        String trimmed = text.trim();
-        CoreModelRecipe.Stack boundStack = targetNode.getRerouteIngredient();
-        CoreModelTypes.RateUnit defaultUnit = ClientGuiFormat.getActiveTimeUnit();
-
-        java.util.OptionalDouble parsed = ClientGui.RateParser.parseRate(trimmed, boundStack != null && boundStack.isFluid(), defaultUnit);
-        if (parsed.isPresent()) {
-            return Math.max(0.0, parsed.getAsDouble());
-        }
-        try {
-            double val = Double.parseDouble(trimmed);
-            return val <= 0.0 ? 0.0 : Math.max(0.0, val / timeFactor(defaultUnit));
-        } catch (NumberFormatException ignored) {
-            return 0.0;
-        }
+    /** The typed rate per second: a rate with its own unit, or a plain number in the unit shown on screen. */
+    private double parseRateInput() {
+        CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
+        OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), bound != null && bound.isFluid(), ClientGuiFormat.getActiveTimeUnit());
+        return Math.max(0.0, parsed.isPresent() ? parsed.getAsDouble() : num(rateEditBox) / timeFactor());
     }
 
-    private static String formatWeightForEditBox(double weight) {
+    private static String formatWeight(double weight) {
         if (!Double.isFinite(weight) || weight < 0.0) return "1";
         if (weight == Math.floor(weight)) return String.valueOf((long) weight);
         return String.format(Locale.ROOT, "%.2f", weight).replaceAll("\\.?0+$", "");
     }
 
-    private static String formatRateForEditBox(double rate) {
+    private static String formatRate(double rate) {
         if (rate <= 0.0) return "0.0";
         String pattern = rate >= 100.0 ? "%.2f" : (rate >= 1.0 ? "%.3f" : "%.4f");
         return String.format(Locale.ROOT, pattern, rate).replaceAll("\\.?0+$", "");
     }
 
-    private static double parseDoubleSafe(String s) {
-        if (s == null || s.isBlank()) return 0.0;
+    /** The number in a box, or 0 when it is not one. */
+    private static double num(EditBox box) {
         try {
-            double val = Double.parseDouble(s.trim());
+            double val = Double.parseDouble(box.getValue().trim());
             return Double.isFinite(val) ? val : 0.0;
         } catch (NumberFormatException ignored) {
             return 0.0;
         }
     }
 
-    private static int parseIntSafe(String s) {
-        if (s == null || s.isBlank()) return 0;
-        try {
-            return Integer.parseInt(s.trim());
-        } catch (NumberFormatException ignored) {
-            return 0;
-        }
-    }
-
-    /**
-     * Sends a key or character to the first focused box of each allocation group in turn,
-     * until one of them takes it.
-     */
-    private boolean forwardToAllocationBoxes(Predicate<EditBox> action) {
-        List<Collection<EditBox>> groups = List.<Collection<EditBox>>of(edgeLimitEditBoxes.values(), edgePriorityEditBoxes.values(),
-                targetPriorityEditBoxes.values(), targetLimitEditBoxes.values(),
-                splitMode == CoreModelTypes.SplitMode.WEIGHTED ? edgeWeightEditBoxes.values() : List.<EditBox>of());
-        for (Collection<EditBox> group : groups) {
-            for (EditBox eb : group) {
-                if (!eb.isFocused()) continue;
-                if (action.test(eb)) return true;
-                break;
-            }
-        }
-        return false;
+    private EditBox focusedBox() {
+        return shown.stream().filter(EditBox::isFocused).findFirst().orElse(null);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            close();
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-            applyChanges();
-            return true;
-        }
-        if (nameEditBox != null && nameEditBox.isFocused()) {
-            return nameEditBox.keyPressed(keyCode, scanCode, modifiers);
-        }
-        if (activeTab == 0) {
-            if (rateEditBox.isFocused()) return rateEditBox.keyPressed(keyCode, scanCode, modifiers);
-        } else if (bufferSizeEditBox.isFocused()) {
-            return bufferSizeEditBox.keyPressed(keyCode, scanCode, modifiers);
-        } else {
-            forwardToAllocationBoxes(eb -> eb.keyPressed(keyCode, scanCode, modifiers));
-        }
+        EditBox focused = focusedBox();
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
+        else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) applyChanges();
+        else if (focused != null) focused.keyPressed(keyCode, scanCode, modifiers);
         return true;
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        if (nameEditBox != null && nameEditBox.isFocused()) {
-            return nameEditBox.charTyped(codePoint, modifiers);
-        }
-        if (activeTab == 0) {
-            return rateEditBox.isFocused() && rateEditBox.charTyped(codePoint, modifiers);
-        }
-        if (bufferSizeEditBox.isFocused()) {
-            return bufferSizeEditBox.charTyped(codePoint, modifiers);
-        }
-        return forwardToAllocationBoxes(eb -> eb.charTyped(codePoint, modifiers));
+        EditBox focused = focusedBox();
+        return focused != null && focused.charTyped(codePoint, modifiers);
     }
 }

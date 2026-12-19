@@ -159,11 +159,15 @@ public class ClientDialog {
             graphics.pose().popPose();
         }
         ModalContext context = new ModalContext(graphics, width, height, mouseX, mouseY, partialTicks);
+        // Each open pop-up sits a layer above the one under it, so items in a lower one never show through.
+        graphics.pose().pushPose();
         Iterator<Modal> it = active.descendingIterator();
         while (it.hasNext()) {
             Modal modal = it.next();
             if (modal.isVisible()) modal.renderModal(context);
+            graphics.pose().translate(0, 0, 400.0f);
         }
+        graphics.pose().popPose();
     }
 
     public boolean handleMouseClicked(double mouseX, double mouseY, int button, int width, int height) {
@@ -444,7 +448,13 @@ public class ClientDialog {
             return button(label, x, y, w, h, Style.NORMAL, action);
         }
 
+        /** A null action draws the button switched off: faint and without hover. */
         boolean button(String label, int x, int y, int w, int h, Style style, Runnable action) {
+            if (action == null) {
+                box(x, y, w, h, Theme.PANEL, Theme.LINE);
+                textCenter(label, x + w / 2, y + (h - 8) / 2, Theme.FAINT);
+                return false;
+            }
             boolean hov = hit(x, y, w, h, action);
             int accent = switch (style) {
                 case PRIMARY -> Theme.POWER;
@@ -490,6 +500,10 @@ public class ClientDialog {
 
         void text(String s, int x, int y, int color) {
             g.drawString(font, s, x, y, color, false);
+        }
+
+        void textCenter(String s, int centerX, int y, int color) {
+            g.drawString(font, s, centerX - font.width(s) / 2, y, color, false);
         }
 
         void textRight(String s, int right, int y, int color) {

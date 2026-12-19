@@ -1,62 +1,48 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.ClientDialog.Kit;
+import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Dialog for finite batch runs: how long a given amount of an input lasts (input mode),
  * or what it takes to make a given amount of an output (output mode).
  */
-public class ClientDialogBatchRun implements ClientDialog.Modal {
-
-    private static final int DIALOG_WIDTH = 480;
-    private static final int DIALOG_HEIGHT = 290;
+public class ClientDialogBatchRun extends ClientDialog.Popup {
     private static final int VISIBLE_CANDIDATE_COUNT = 3;
     private static final int ROW_HEIGHT = 18;
     private static final int TAB_W = 150;
     private static final int CHIP_W = 88;
     private static final int CHIP_H = 30;
-    private static final int COL_W = (DIALOG_WIDTH - 30) / 2;
+    private static final int COL_W = (480 - 30) / 2;
     private static final int ROW_INPUT = 0, ROW_OUTPUT = 1, ROW_VOIDED = 2;
 
-    private final ClientGuiScreen parent;
-    private boolean visible = false;
     private boolean isInputMode = true;
-
-    private CoreModelRecipe.Stack selectedIngredient = null;
-    private EditBox amountEditBox;
+    private CoreModelRecipe.Stack selectedIngredient;
+    private final EditBox amountEditBox = new EditBox(Minecraft.getInstance().font, 0, 0, 146, 18, Component.empty());
     private CoreSolverBatch.Result currentResult = CoreSolverBatch.Result.empty();
 
     private int candidateOffset = 0;
-    /** Scroll position and limit of the inputs column [0] and outputs column [1]. */
-    private final double[] scrollY = new double[2];
-    private final double[] maxScrollY = new double[2];
+    /** First shown row of the inputs column [0] and outputs column [1]. */
+    private final int[] scroll = new int[2];
 
-    private CoreModelRecipe.Stack hoveredStack = null;
-    private double hoveredAmount = 0.0;
-    private CoreModelRecipe.Stack hoveredCandidate = null;
+    private CoreModelRecipe.Stack hoveredStack, hoveredCandidate;
+    private double hoveredAmount;
 
     private record Row(CoreModelRecipe.Stack stack, double amount, int kind) {}
 
     public ClientDialogBatchRun(ClientGuiScreen parent) {
-        this.parent = parent;
-    }
-
-    @Override
-    public boolean isVisible() {
-        return visible;
+        super(parent, 480, 290);
+        amountEditBox.setMaxLength(32);
+        amountEditBox.setResponder(text -> recalculate());
     }
 
     public void open(CoreModelRecipe.Stack preselected, boolean isInput) {
@@ -65,34 +51,13 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         resetScroll();
 
         List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
-        if (preselected != null) {
-            CoreModelRecipe.Stack match = findMatchingStack(candidates, preselected);
-            selectedIngredient = match != null ? match : preselected;
-        } else {
-            selectedIngredient = candidates.isEmpty() ? null : candidates.get(0);
-        }
+        CoreModelRecipe.Stack match = findMatchingStack(candidates, preselected);
+        selectedIngredient = match != null ? match : preselected != null ? preselected : candidates.isEmpty() ? null : candidates.get(0);
         adjustCandidateOffsetToSelected(candidates);
 
-        amountEditBox = new EditBox(Minecraft.getInstance().font, (parent.width - DIALOG_WIDTH) / 2 + 322,
-                (parent.height - DIALOG_HEIGHT) / 2 + 62, 146, 18, Component.empty());
-        amountEditBox.setMaxLength(32);
         amountEditBox.setValue(getDefaultAmountString(selectedIngredient));
-        amountEditBox.setResponder(text -> recalculate());
         amountEditBox.setFocused(true);
         recalculate();
-    }
-
-    @Override
-    public void close() {
-        visible = false;
-        amountEditBox = null;
-        hoveredStack = null;
-        hoveredCandidate = null;
-    }
-
-    @Override
-    public boolean requiresBackdropDim() {
-        return true;
     }
 
     @Override
@@ -105,10 +70,14 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         return amountEditBox;
     }
 
+    private static String tr(String key) {
+        return ClientDialog.text("gui.gtcalcboard.dialog.batch_run." + key);
+    }
+
     private void resetScroll() {
         candidateOffset = 0;
-        scrollY[0] = 0.0;
-        scrollY[1] = 0.0;
+        scroll[0] = 0;
+        scroll[1] = 0;
     }
 
     private String getDefaultAmountString(CoreModelRecipe.Stack stack) {
@@ -121,7 +90,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
 
     private void recalculate() {
         CoreSolverSummary.Balance summary = getEffectiveSummary();
-        if (summary == null || selectedIngredient == null || amountEditBox == null) {
+        if (summary == null || selectedIngredient == null) {
             currentResult = CoreSolverBatch.Result.empty();
             return;
         }
@@ -137,143 +106,72 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
         if (findMatchingStack(candidates, selectedIngredient) == null) {
             selectedIngredient = candidates.isEmpty() ? null : candidates.get(0);
-            if (amountEditBox != null) amountEditBox.setValue(getDefaultAmountString(selectedIngredient));
+            amountEditBox.setValue(getDefaultAmountString(selectedIngredient));
         }
         adjustCandidateOffsetToSelected(candidates);
         recalculate();
-        playClickSound();
     }
 
     private void selectCandidate(CoreModelRecipe.Stack stack) {
         if (stack.equals(selectedIngredient)) return;
         selectedIngredient = stack;
-        if (amountEditBox != null) amountEditBox.setValue(getDefaultAmountString(stack));
+        amountEditBox.setValue(getDefaultAmountString(stack));
         recalculate();
-        playClickSound();
     }
 
     @Override
-    public void renderModal(ClientDialog.ModalContext context) {
-        if (!visible) return;
-
-        GuiGraphics g = context.graphics();
-        Font font = Minecraft.getInstance().font;
-        int mouseX = context.mouseX();
-        int mouseY = context.mouseY();
-        int x = (context.screenWidth() - DIALOG_WIDTH) / 2;
-        int y = (context.screenHeight() - DIALOG_HEIGHT) / 2;
-
+    protected void draw(Kit k, int x, int y) {
         hoveredStack = null;
         hoveredCandidate = null;
-
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 600.0f);
-
-        g.fill(x, y, x + DIALOG_WIDTH, y + DIALOG_HEIGHT, 0xF50F172A);
-        g.renderOutline(x, y, DIALOG_WIDTH, DIALOG_HEIGHT, 0xFF334155);
-
-        // Header
-        g.fill(x, y, x + DIALOG_WIDTH, y + 22, 0xFF1E293B);
-        g.renderOutline(x, y, DIALOG_WIDTH, 22, 0xFF334155);
-        g.drawString(font, "§6⏱ " + tr("gui.gtcalcboard.dialog.batch_run.title"), x + 8, y + 7, 0xFFFFFFFF, false);
-        int closeX = x + DIALOG_WIDTH - 18;
-        int closeY = y + 3;
-        boolean closeHover = in(mouseX, mouseY, closeX, closeY, 15, 15);
-        g.fill(closeX, closeY, closeX + 15, closeY + 15, closeHover ? 0xFF7F1D1D : 0xFF1E293B);
-        g.drawCenteredString(font, "✕", closeX + 8, closeY + 4, closeHover ? 0xFFFFFFFF : 0xFF94A3B8);
-
-        // Input / output mode tabs
-        for (int t = 0; t < 2; t++) {
-            int tx = x + 12 + t * (TAB_W + 6);
-            int ty = y + 26;
-            boolean active = (t == 0) == isInputMode;
-            boolean hover = in(mouseX, mouseY, tx, ty, TAB_W, 18);
-            g.fill(tx, ty, tx + TAB_W, ty + 18, active ? 0xFF1E3A8A : (hover ? 0xFF334155 : 0xFF1E293B));
-            g.renderOutline(tx, ty, TAB_W, 18, active ? 0xFF38BDF8 : (hover ? 0xFF94A3B8 : 0xFF334155));
-            String text = t == 0 ? "⬇ " + tr("gui.gtcalcboard.dialog.batch_run.tab_input") : "⬆ " + tr("gui.gtcalcboard.dialog.batch_run.tab_output");
-            g.drawCenteredString(font, text, tx + TAB_W / 2, ty + 5, active ? 0xFFFFFFFF : 0xFF94A3B8);
-        }
+        k.frame(x, y, w, h, "⏱ " + tr("title"));
+        k.closeBox(x + w - 18, y + 3, this::close);
+        k.tab("⬇ " + tr("tab_input"), x + 12, y + 26, TAB_W, 18, isInputMode, () -> switchMode(true));
+        k.tab("⬆ " + tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, !isInputMode, () -> switchMode(false));
 
         CoreSolverSummary.Balance summary = getEffectiveSummary();
-        renderCandidateSelector(g, font, x, y, getCandidates(summary), summary, mouseX, mouseY);
+        drawCandidates(k, x + 12, y + 62, getCandidates(summary), summary);
 
-        g.drawString(font, "§7" + tr("gui.gtcalcboard.dialog.batch_run.amount_label"), x + 322, y + 48, 0xFFAAAAAA, false);
-        if (amountEditBox != null) {
-            amountEditBox.setX(x + 322);
-            amountEditBox.setY(y + 62);
-            amountEditBox.render(g, mouseX, mouseY, 0);
-        }
+        k.text(tr("amount_label"), x + 322, y + 48, Theme.MUTED);
+        amountEditBox.setX(x + 322);
+        amountEditBox.setY(y + 62);
+        amountEditBox.render(k.g, k.mouseX, k.mouseY, 0);
 
         // Summary bar: duration on the left, energy and machine count on the right
-        int barX = x + 12;
-        int barY = y + 96;
-        int barW = DIALOG_WIDTH - 24;
-        g.fill(barX, barY, barX + barW, barY + 22, 0xFF131B2A);
-        g.renderOutline(barX, barY, barW, 22, 0xFF1E293B);
-        g.drawString(font, formatDurationDisplay(currentResult), barX + 8, barY + 7, 0xFFFFFFFF, false);
-        String energyRight = formatEnergyDisplay(currentResult);
-        g.drawString(font, energyRight, barX + barW - font.width(energyRight) - 8, barY + 7, 0xFFFFFFFF, false);
+        k.box(x + 12, y + 96, w - 24, 22, Theme.CARD, Theme.LINE);
+        k.text(formatDurationDisplay(currentResult), x + 20, y + 103, Theme.TEXT);
+        k.textRight(formatEnergyDisplay(currentResult), x + w - 20, y + 103, Theme.TEXT);
 
-        // Breakdown columns
-        g.drawString(font, "§c« " + tr("gui.gtcalcboard.dialog.batch_run.required_inputs"), x + 12, y + 122, 0xFFFFFFFF, false);
-        g.drawString(font, "§a» " + tr("gui.gtcalcboard.dialog.batch_run.produced_outputs"), x + 18 + COL_W, y + 122, 0xFFFFFFFF, false);
+        k.text("« " + tr("required_inputs"), x + 12, y + 122, Theme.PROBLEM);
+        k.text("» " + tr("produced_outputs"), x + 18 + COL_W, y + 122, Theme.POWER);
         for (int col = 0; col < 2; col++) {
-            renderList(g, font, col, x + 12 + col * (COL_W + 6), y + 136, COL_W, DIALOG_HEIGHT - 144, mouseX, mouseY);
+            drawList(k, col, x + 12 + col * (COL_W + 6), y + 136, COL_W, h - 144);
         }
-
-        g.pose().popPose();
-
-        renderTooltips(g, font, mouseX, mouseY);
+        renderTooltips(k, summary);
     }
 
-    private void renderCandidateSelector(GuiGraphics g, Font font, int x, int y, List<CoreModelRecipe.Stack> candidates,
-                                         CoreSolverSummary.Balance summary, int mouseX, int mouseY) {
-        int areaX = x + 12;
-        int stripY = y + 62;
-        g.drawString(font, "§7" + tr("gui.gtcalcboard.dialog.batch_run.select_resource"), areaX, y + 48, 0xFFAAAAAA, false);
-
+    private void drawCandidates(Kit k, int areaX, int stripY, List<CoreModelRecipe.Stack> candidates, CoreSolverSummary.Balance summary) {
+        k.text(tr("select_resource"), areaX, stripY - 14, Theme.MUTED);
         if (candidates.isEmpty()) {
-            String emptyKey = isInputMode ? "gui.gtcalcboard.dialog.batch_run.no_inputs" : "gui.gtcalcboard.dialog.batch_run.no_outputs";
-            g.drawString(font, "§8" + tr(emptyKey), areaX + 4, stripY + 10, 0xFF777777, false);
+            k.text(tr(isInputMode ? "no_inputs" : "no_outputs"), areaX + 4, stripY + 10, Theme.FAINT);
             return;
         }
 
         boolean paged = candidates.size() > VISIBLE_CANDIDATE_COUNT;
         int startX = areaX + (paged ? 16 : 0);
-        if (paged) renderNavButton(g, font, areaX, stripY, "◀", candidateOffset > 0, mouseX, mouseY);
-
-        int limit = Math.min(VISIBLE_CANDIDATE_COUNT, candidates.size() - candidateOffset);
-        for (int i = 0; i < limit; i++) {
-            renderCandidateChip(g, font, startX + i * (CHIP_W + 4), stripY, candidates.get(candidateOffset + i), summary, mouseX, mouseY);
-        }
-
         if (paged) {
-            renderNavButton(g, font, startX + VISIBLE_CANDIDATE_COUNT * (CHIP_W + 4), stripY, "▶",
-                    candidateOffset + VISIBLE_CANDIDATE_COUNT < candidates.size(), mouseX, mouseY);
+            k.button("◀", areaX, stripY, 12, CHIP_H, candidateOffset > 0 ? () -> candidateOffset-- : null);
+            k.button("▶", startX + VISIBLE_CANDIDATE_COUNT * (CHIP_W + 4), stripY, 12, CHIP_H,
+                    candidateOffset + VISIBLE_CANDIDATE_COUNT < candidates.size() ? () -> candidateOffset++ : null);
         }
-    }
-
-    private void renderNavButton(GuiGraphics g, Font font, int bx, int by, String symbol, boolean enabled, int mouseX, int mouseY) {
-        boolean hover = enabled && in(mouseX, mouseY, bx, by, 12, 30);
-        g.fill(bx, by, bx + 12, by + 30, hover ? 0xFF334155 : 0xFF1E293B);
-        g.renderOutline(bx, by, 12, 30, hover ? 0xFF38BDF8 : 0xFF334155);
-        g.drawCenteredString(font, symbol, bx + 6, by + 11, enabled ? 0xFFE2E8F0 : 0xFF475569);
-    }
-
-    private void renderCandidateChip(GuiGraphics g, Font font, int cx, int cy, CoreModelRecipe.Stack candidate,
-                                     CoreSolverSummary.Balance summary, int mouseX, int mouseY) {
-        boolean selected = candidate.equals(selectedIngredient);
-        boolean hover = in(mouseX, mouseY, cx, cy, CHIP_W, CHIP_H);
-        if (hover) hoveredCandidate = candidate;
-
-        g.fill(cx, cy, cx + CHIP_W, cy + CHIP_H, selected ? 0xFF1E3A8A : (hover ? 0xFF1E293B : 0xFF0F172A));
-        g.renderOutline(cx, cy, CHIP_W, CHIP_H, selected ? 0xFFF59E0B : (hover ? 0xFF38BDF8 : 0xFF334155));
-        ClientRender.Ingredients.render(g, candidate, cx + 4, cy + 7);
-
-        String name = font.plainSubstrByWidth(candidate.getDisplayName(), CHIP_W - 24);
-        g.drawString(font, name, cx + 22, cy + 5, selected ? 0xFFF59E0B : 0xFFFFFFFF, false);
-        String rateStr = font.plainSubstrByWidth(ClientGuiFormat.formatRate(rateOf(summary, candidate), candidate), CHIP_W - 24);
-        g.drawString(font, "§7" + rateStr, cx + 22, cy + 16, 0xFF94A3B8, false);
+        for (int i = candidateOffset; i < candidates.size() && i < candidateOffset + VISIBLE_CANDIDATE_COUNT; i++) {
+            CoreModelRecipe.Stack c = candidates.get(i);
+            int cx = startX + (i - candidateOffset) * (CHIP_W + 4);
+            boolean selected = c.equals(selectedIngredient);
+            if (k.tab("", cx, stripY, CHIP_W, CHIP_H, selected, () -> selectCandidate(c))) hoveredCandidate = c;
+            ClientRender.Ingredients.render(k.g, c, cx + 4, stripY + 7);
+            k.text(k.font.plainSubstrByWidth(c.getDisplayName(), CHIP_W - 24), cx + 22, stripY + 5, selected ? Theme.SELECTED : Theme.TEXT);
+            k.text(k.font.plainSubstrByWidth(ClientGuiFormat.formatRate(rateOf(summary, c), c), CHIP_W - 24), cx + 22, stripY + 16, Theme.MUTED);
+        }
     }
 
     private double rateOf(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack stack) {
@@ -281,9 +179,9 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     }
 
     private String formatDurationDisplay(CoreSolverBatch.Result result) {
-        String prefix = "⏱ " + tr("gui.gtcalcboard.dialog.batch_run.duration") + ": ";
+        String prefix = "⏱ " + tr("duration") + ": ";
         if (result.durationSeconds() <= 0.0) return prefix + "§70s";
-        if (result.isInfinite()) return prefix + "§c" + tr("gui.gtcalcboard.dialog.batch_run.duration_infinite");
+        if (result.isInfinite()) return prefix + "§c" + tr("duration_infinite");
         String details = String.format(Locale.ROOT, "%.1fs / %,dt", result.durationSeconds(), result.durationTicks());
         return prefix + "§e" + ClientGuiFormat.formatETA(result.durationSeconds()) + " §7(" + details + ")";
     }
@@ -294,7 +192,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
         appendEnergy(sb, eu, eu < 0, "§a⚡ +", "§e⚡ -", " EU  ");
         appendEnergy(sb, fe, fe > 0, "§a⚡ +", "§c⚡ -", " FE  ");
         appendEnergy(sb, su, su > 0, "§a⚙ +", "§c⚙ -", " SU·s  ");
-        sb.append("§7▦ ").append(result.totalMachineCount()).append(tr("gui.gtcalcboard.machine_unit"));
+        sb.append("§7▦ ").append(result.totalMachineCount()).append(ClientDialog.text("gui.gtcalcboard.machine_unit"));
         return sb.toString();
     }
 
@@ -305,12 +203,10 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
     }
 
     /** One breakdown column: required inputs (col 0) or produced and voided outputs (col 1). */
-    private void renderList(GuiGraphics g, Font font, int col, int cx, int cy, int cw, int ch, int mouseX, int mouseY) {
-        g.fill(cx, cy, cx + cw, cy + ch, 0xEE0A0F1A);
-        g.renderOutline(cx, cy, cw, ch, 0xFF1E293B);
-
+    private void drawList(Kit k, int col, int cx, int cy, int cw, int ch) {
+        k.box(cx, cy, cw, ch, Theme.SLOT, Theme.SLOT_LINE);
         if (currentResult.isInfinite()) {
-            g.drawString(font, "§c" + tr("gui.gtcalcboard.dialog.batch_run.duration_infinite"), cx + 8, cy + 8, 0xFFEF4444, false);
+            k.text(tr("duration_infinite"), cx + 8, cy + 8, Theme.PROBLEM);
             return;
         }
 
@@ -322,183 +218,90 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
             currentResult.voidedOutputs().forEach((s, a) -> rows.add(new Row(s, a, ROW_VOIDED)));
         }
         if (rows.isEmpty()) {
-            String key = col == 0 ? "gui.gtcalcboard.dialog.batch_run.no_inputs" : "gui.gtcalcboard.dialog.batch_run.no_outputs";
-            g.drawString(font, "§8" + tr(key), cx + 8, cy + 8, 0xFF777777, false);
+            k.text(tr(col == 0 ? "no_inputs" : "no_outputs"), cx + 8, cy + 8, Theme.FAINT);
             return;
         }
 
-        int totalH = rows.size() * ROW_HEIGHT;
-        maxScrollY[col] = Math.max(0, totalH - ch);
-        scrollY[col] = Math.max(0, Math.min(maxScrollY[col], scrollY[col]));
-
-        ClientGui.Scissor.enableScissor(g, cx + 1, cy + 1, cx + cw - 1, cy + ch - 1);
-        int itemY = cy + 2 - (int) scrollY[col];
-        for (Row row : rows) {
-            if (itemY >= cy - ROW_HEIGHT && itemY <= cy + ch) {
-                renderRow(g, font, cx, itemY, cw, row, mouseX, mouseY, cy, ch);
-            }
-            itemY += ROW_HEIGHT;
+        int fit = (ch - 4) / ROW_HEIGHT;
+        scroll[col] = Math.max(0, Math.min(rows.size() - fit, scroll[col]));
+        for (int i = scroll[col]; i < rows.size() && i < scroll[col] + fit; i++) {
+            drawRow(k, cx, cy + 2 + (i - scroll[col]) * ROW_HEIGHT, cw, rows.get(i));
         }
-        g.disableScissor();
-
-        if (maxScrollY[col] > 0) {
-            int sx = cx + cw - 4;
-            g.fill(sx, cy, sx + 3, cy + ch, 0x55000000);
-            int thumbH = Math.max(16, (int) ((double) ch / totalH * ch));
-            int thumbY = cy + (int) ((scrollY[col] / maxScrollY[col]) * (ch - thumbH));
-            g.fill(sx, thumbY, sx + 3, thumbY + thumbH, 0xFFAAAAAA);
+        if (rows.size() > fit) {
+            int thumbH = Math.max(16, ch * fit / rows.size());
+            int thumbY = cy + (ch - thumbH) * scroll[col] / (rows.size() - fit);
+            k.g.fill(cx + cw - 4, thumbY, cx + cw - 1, thumbY + thumbH, Theme.MUTED);
         }
     }
 
-    private void renderRow(GuiGraphics g, Font font, int rx, int ry, int rw, Row row, int mouseX, int mouseY, int clipY, int clipH) {
+    private void drawRow(Kit k, int rx, int ry, int rw, Row row) {
         CoreModelRecipe.Stack stack = row.stack();
         boolean voided = row.kind() == ROW_VOIDED;
-        boolean isRef = !voided && (stack.matchesOrAlternative(selectedIngredient)
-                || (selectedIngredient != null && selectedIngredient.matchesOrAlternative(stack)));
+        boolean isRef = !voided && selectedIngredient != null
+                && (stack.matchesOrAlternative(selectedIngredient) || selectedIngredient.matchesOrAlternative(stack));
 
-        if (isRef) {
-            g.fill(rx + 2, ry, rx + rw - 2, ry + ROW_HEIGHT - 2, 0x33F59E0B);
-            g.renderOutline(rx + 2, ry, rw - 4, ROW_HEIGHT - 2, 0x66F59E0B);
-        }
-        ClientRender.Ingredients.render(g, stack, rx + 4, ry - 1);
-
-        String amount = ClientGuiFormat.formatRecipeBatchAmount(row.amount(), stack);
-        String amtStr = voided ? "§d\uD83D\uDDD1 " + amount : (row.kind() == ROW_INPUT ? "§c-" : "§a+") + amount;
-        int amtW = font.width(amtStr);
-        g.drawString(font, amtStr, rx + rw - amtW - 6, ry + 4, voided ? 0xFFC084FC : 0xFFFFFFFF, false);
-
-        String name = font.plainSubstrByWidth(stack.getDisplayName(), Math.max(20, rw - amtW - 32));
-        g.drawString(font, (voided ? "§7" : isRef ? "§e" : "§f") + name, rx + 24, ry + 4, voided ? 0xFF94A3B8 : 0xFFFFFFFF, false);
-
-        if (in(mouseX, mouseY, rx, ry, rw, ROW_HEIGHT) && mouseY >= clipY && mouseY <= clipY + clipH) {
+        if (k.row(rx + 2, ry, rw - 4, ROW_HEIGHT - 2, isRef, null)) {
             hoveredStack = stack;
             hoveredAmount = row.amount();
         }
+        ClientRender.Ingredients.render(k.g, stack, rx + 4, ry - 1);
+
+        String amount = ClientGuiFormat.formatRecipeBatchAmount(row.amount(), stack);
+        String amtStr = voided ? "\uD83D\uDDD1 " + amount : (row.kind() == ROW_INPUT ? "-" : "+") + amount;
+        k.textRight(amtStr, rx + rw - 6, ry + 4, voided ? Theme.VOIDED : row.kind() == ROW_INPUT ? Theme.PROBLEM : Theme.POWER);
+        String name = k.font.plainSubstrByWidth(stack.getDisplayName(), Math.max(20, rw - k.font.width(amtStr) - 32));
+        k.text(name, rx + 24, ry + 4, voided ? Theme.MUTED : isRef ? Theme.SELECTED : Theme.TEXT);
     }
 
-    private void renderTooltips(GuiGraphics g, Font font, int mouseX, int mouseY) {
+    private void renderTooltips(Kit k, CoreSolverSummary.Balance summary) {
         List<Component> tooltip = new ArrayList<>();
         if (hoveredStack != null) {
             tooltip.add(Component.literal(hoveredStack.getDisplayName()));
             String exact = ClientGuiFormat.formatExactBatchAmount(hoveredAmount, hoveredStack.isFluid());
-            tooltip.add(Component.literal("§7" + tr("gui.gtcalcboard.amount") + " §f" + exact));
+            tooltip.add(Component.literal("§7" + ClientDialog.text("gui.gtcalcboard.amount") + " §f" + exact));
         } else if (hoveredCandidate != null) {
             tooltip.add(Component.literal(hoveredCandidate.getDisplayName()));
-            CoreSolverSummary.Balance summary = getEffectiveSummary();
-            if (summary != null) {
-                String rate = ClientGuiFormat.formatExactRate(rateOf(summary, hoveredCandidate), hoveredCandidate);
-                tooltip.add(Component.literal("§7" + Component.translatable("gui.gtcalcboard.summary.rate", rate).getString()));
-            }
+            String rate = ClientGuiFormat.formatExactRate(rateOf(summary, hoveredCandidate), hoveredCandidate);
+            tooltip.add(Component.literal("§7" + ClientDialog.text("gui.gtcalcboard.summary.rate", rate)));
         } else {
             return;
         }
-        ClientRenderTooltips.Board.renderComponentTooltip(g, font, tooltip, mouseX, mouseY);
+        ClientRenderTooltips.Board.renderComponentTooltip(k.g, k.font, tooltip, k.mouseX, k.mouseY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-        if (!visible) return false;
-
-        int x = (screenWidth - DIALOG_WIDTH) / 2;
-        int y = (screenHeight - DIALOG_HEIGHT) / 2;
-        if (!in(mouseX, mouseY, x, y, DIALOG_WIDTH, DIALOG_HEIGHT)) {
-            close();
-            return false;
-        }
-
-        if (button == 0) {
-            if (in(mouseX, mouseY, x + DIALOG_WIDTH - 18, y + 3, 15, 15)) {
-                close();
-                playClickSound();
-                return true;
-            }
-            for (int t = 0; t < 2; t++) {
-                if (in(mouseX, mouseY, x + 12 + t * (TAB_W + 6), y + 26, TAB_W, 18)) {
-                    switchMode(t == 0);
-                    return true;
-                }
-            }
-            if (handleCandidateClick(mouseX, mouseY, x, y)) return true;
-        }
-
-        if (amountEditBox != null) {
-            amountEditBox.setX(x + 322);
-            amountEditBox.setY(y + 62);
-            amountEditBox.mouseClicked(mouseX, mouseY, button);
-        }
-        return true;
-    }
-
-    private boolean handleCandidateClick(double mouseX, double mouseY, int x, int y) {
-        List<CoreModelRecipe.Stack> candidates = getCandidates(getEffectiveSummary());
-        int stripY = y + 62;
-        if (candidates.isEmpty() || mouseY < stripY || mouseY > stripY + CHIP_H) return false;
-
-        int areaX = x + 12;
-        boolean paged = candidates.size() > VISIBLE_CANDIDATE_COUNT;
-        int startX = areaX + (paged ? 16 : 0);
-
-        if (paged && mouseX >= areaX && mouseX <= areaX + 12 && candidateOffset > 0) {
-            candidateOffset--;
-            playClickSound();
-            return true;
-        }
-
-        int limit = Math.min(VISIBLE_CANDIDATE_COUNT, candidates.size() - candidateOffset);
-        for (int i = 0; i < limit; i++) {
-            int chipX = startX + i * (CHIP_W + 4);
-            if (mouseX >= chipX && mouseX <= chipX + CHIP_W) {
-                selectCandidate(candidates.get(candidateOffset + i));
-                return true;
-            }
-        }
-
-        int nextX = startX + VISIBLE_CANDIDATE_COUNT * (CHIP_W + 4);
-        if (paged && mouseX >= nextX && mouseX <= nextX + 12 && candidateOffset + VISIBLE_CANDIDATE_COUNT < candidates.size()) {
-            candidateOffset++;
-            playClickSound();
-            return true;
-        }
-        return false;
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return amountEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!visible) return false;
-
-        int x = (parent.width - DIALOG_WIDTH) / 2;
-        int y = (parent.height - DIALOG_HEIGHT) / 2;
+        int x = x(), y = y(), step = (int) Math.signum(delta);
         for (int col = 0; col < 2; col++) {
-            if (in(mouseX, mouseY, x + 12 + col * (COL_W + 6), y + 136, COL_W, DIALOG_HEIGHT - 144)) {
-                scrollY[col] = Math.max(0, Math.min(maxScrollY[col], scrollY[col] - delta * 18));
+            if (ClientDialog.inside(mouseX, mouseY, x + 12 + col * (COL_W + 6), y + 136, COL_W, h - 144)) {
+                scroll[col] = Math.max(0, scroll[col] - step);
                 return true;
             }
         }
-
-        if (in(mouseX, mouseY, x + 12, y + 62, 306, 30)) {
+        if (ClientDialog.inside(mouseX, mouseY, x + 12, y + 62, 306, 30)) {
             int maxOffset = Math.max(0, getCandidates(getEffectiveSummary()).size() - VISIBLE_CANDIDATE_COUNT);
-            if (delta < 0 && candidateOffset < maxOffset) {
-                candidateOffset++;
-            } else if (delta > 0 && candidateOffset > 0) {
-                candidateOffset--;
-            }
+            candidateOffset = Math.max(0, Math.min(maxOffset, candidateOffset - step));
         }
         return true;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!visible) return false;
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             close();
             return true;
         }
-        return amountEditBox == null || !amountEditBox.isFocused() || amountEditBox.keyPressed(keyCode, scanCode, modifiers);
+        return !amountEditBox.isFocused() || amountEditBox.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        return visible && amountEditBox != null && amountEditBox.isFocused() && amountEditBox.charTyped(codePoint, modifiers);
+        return amountEditBox.isFocused() && amountEditBox.charTyped(codePoint, modifiers);
     }
 
     private CoreSolverSummary.Balance getEffectiveSummary() {
@@ -509,8 +312,7 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
 
     private List<CoreModelRecipe.Stack> getCandidates(CoreSolverSummary.Balance summary) {
         if (summary == null) return List.of();
-        Map<CoreModelRecipe.Stack, Double> pool = isInputMode ? summary.rawInputs() : summary.netOutputs();
-        return pool == null ? List.of() : new ArrayList<>(pool.keySet());
+        return new ArrayList<>((isInputMode ? summary.rawInputs() : summary.netOutputs()).keySet());
     }
 
     private CoreModelRecipe.Stack findMatchingStack(List<CoreModelRecipe.Stack> candidates, CoreModelRecipe.Stack target) {
@@ -533,17 +335,5 @@ public class ClientDialogBatchRun implements ClientDialog.Modal {
                 return;
             }
         }
-    }
-
-    private static boolean in(double mouseX, double mouseY, int x, int y, int w, int h) {
-        return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-    }
-
-    private static String tr(String key) {
-        return Component.translatable(key).getString();
-    }
-
-    private void playClickSound() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 }
