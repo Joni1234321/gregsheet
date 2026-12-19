@@ -104,7 +104,7 @@ public final class ClientGuiPages {
 
         private final ClientGuiScreen screen;
         private final ClientDialog.Kit kit = new ClientDialog.Kit();
-        private final ClientGuiDock.Menu menu = new ClientGuiDock.Menu();
+        private final ClientDialog.Menu menu = new ClientDialog.Menu();
         private final Set<String> collapsedFolders;
         private final Set<String> selectedPageIds = new LinkedHashSet<>();
         private final Set<String> selectedFolderPaths = new LinkedHashSet<>();
@@ -153,16 +153,9 @@ public final class ClientGuiPages {
             searchBox.setFocused(false);
         }
 
-        public void onPageDeleted(String pageId) {
-            if (pageId == null) return;
-            selectedPageIds.remove(pageId);
-            if (lastClickedItem != null && !lastClickedItem.isFolder() && pageId.equals(lastClickedItem.idOrPath())) {
-                lastClickedItem = null;
-            }
-        }
-
-        public void onMultiplePagesDeleted(Collection<String> pageIds) {
-            if (pageIds != null) pageIds.forEach(this::onPageDeleted);
+        public void onPagesDeleted(Collection<String> pageIds) {
+            selectedPageIds.removeAll(pageIds);
+            if (lastClickedItem != null && !lastClickedItem.isFolder() && pageIds.contains(lastClickedItem.idOrPath())) lastClickedItem = null;
         }
 
         private boolean inArea(double mouseX, double mouseY) {
@@ -464,7 +457,7 @@ public final class ClientGuiPages {
                             screen.openPage(page.id);
                             screen.dialogManager.openPageSettingsDialog(page);
                         })
-                        .addDanger(text("gui.gtcalcboard.browser.delete_page"), () -> screen.dialogManager.openDeletePageDialog(ip.index(), page.name));
+                        .addDanger(text("gui.gtcalcboard.browser.delete_page"), () -> screen.dialogManager.openDeletePagesDialog(List.of(page.id)));
             }
             openMenu(mouseX, mouseY);
         }
@@ -478,7 +471,7 @@ public final class ClientGuiPages {
                             promptTargetFolder = folder;
                             openPrompt(PromptMode.NEW_SUBFOLDER, text("gui.gtcalcboard.browser.new_subfolder"));
                         })
-                        .add(text("gui.gtcalcboard.browser.export_folder"), () -> screen.dialogManager.openExportFolderDialog(folder))
+                        .add(text("gui.gtcalcboard.browser.export_folder"), () -> screen.dialogManager.openExportFolder(folder))
                         .add(text("gui.gtcalcboard.browser.rename_folder"), () -> {
                             promptTargetFolder = folder;
                             openPrompt(PromptMode.RENAME_FOLDER, folder);
@@ -496,7 +489,7 @@ public final class ClientGuiPages {
             menu.clear()
                     .add(text("gui.gtcalcboard.browser.new_page"), screen.pageTabBar::addPage)
                     .add(text("gui.gtcalcboard.browser.new_folder"), () -> openPrompt(PromptMode.NEW_FOLDER, text("gui.gtcalcboard.browser.new_folder")))
-                    .add(text("gui.gtcalcboard.browser.import_folder"), screen.dialogManager::openImportFolderDialog);
+                    .add(text("gui.gtcalcboard.browser.import_folder"), () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT));
             openMenu(mouseX, mouseY);
         }
 
@@ -514,7 +507,7 @@ public final class ClientGuiPages {
         private void deleteSelectedItems() {
             for (String f : new ArrayList<>(selectedFolderPaths)) CoreStorage.getInstance().pageManager.deleteFolder(f);
             if (!selectedPageIds.isEmpty()) {
-                screen.dialogManager.openDeleteMultiplePagesDialog(new ArrayList<>(selectedPageIds));
+                screen.dialogManager.openDeletePagesDialog(new ArrayList<>(selectedPageIds));
                 selectedPageIds.clear();
             }
             selectedFolderPaths.clear();
@@ -1005,7 +998,7 @@ public final class ClientGuiPages {
             List<CoreStoragePages.Page> open = CoreStorage.getInstance().pageManager.getOpenPages();
             boolean closeClicked = open.size() > 1 && button == 0
                     && virtualMouseX >= tab.x() + tab.w() - 14 && virtualMouseX <= tab.x() + tab.w() - 2;
-            if (closeClicked || button == 2) return handleCloseTabClick(index, tab.name());
+            if (closeClicked || button == 2) return handleCloseTabClick(index);
 
             CoreStoragePages.Page page = index < open.size() ? open.get(index) : null;
             if (overBadge(font, tab, count, virtualMouseX, mouseY, tabY)) {
@@ -1051,10 +1044,10 @@ public final class ClientGuiPages {
             List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
             int index = open.indexOf(bm.pageManager.getActivePage());
             if (index < 0 || open.size() < 2) return false;
-            return handleCloseTabClick(index, open.get(index).name);
+            return handleCloseTabClick(index);
         }
 
-        private boolean handleCloseTabClick(int index, String pageName) {
+        private boolean handleCloseTabClick(int index) {
             commitRename();
             CoreStorage bm = CoreStorage.getInstance();
             List<CoreStoragePages.Page> open = bm.pageManager.getOpenPages();
@@ -1062,8 +1055,7 @@ public final class ClientGuiPages {
             CoreStoragePages.Page target = open.get(index);
 
             if (Screen.hasShiftDown()) {
-                int actualPageIndex = bm.pageManager.getPages().indexOf(target);
-                if (actualPageIndex >= 0) screen.dialogManager.openDeletePageDialog(actualPageIndex, pageName);
+                screen.dialogManager.openDeletePagesDialog(List.of(target.id));
                 return true;
             }
 

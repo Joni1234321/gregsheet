@@ -138,6 +138,15 @@ public final class ClientGuiFormat {
                 : new String[] {CoreUtil.Numbers.formatCompactNumber(sa), CoreUtil.Numbers.formatCompactNumber(sb), " mB" + suffix};
     }
 
+    /** "+made -used" in the chosen units, both in the same one. */
+    public static String formatFlow(double made, double used, CoreModelRecipe.Stack stack) {
+        if (stack.isStressUnit() || getActiveTimeUnit().isRecipeBatchMode()) {
+            return "+" + formatRecipeBatchAmount(made, stack) + " -" + formatRecipeBatchAmount(used, stack);
+        }
+        String[] s = scaledPair(made, used, stack.isFluid());
+        return "+" + s[0] + " -" + s[1] + s[2];
+    }
+
     private static String connectedInputText(String sup, String req, String unit, boolean isDeficit, boolean isBuffered, boolean isThrottled, boolean isSteadyRecirculating) {
         if (isSteadyRecirculating) {
             return "§b+" + sup + " §7-" + req + unit + " §b🔄";

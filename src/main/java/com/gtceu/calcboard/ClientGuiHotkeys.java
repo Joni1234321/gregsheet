@@ -138,25 +138,10 @@ public final class ClientGuiHotkeys {
             return true;
         }
 
-        // Parts list: Shift+B or M
-        if ((keyCode == GLFW.GLFW_KEY_B && shiftBit) || (keyCode == GLFW.GLFW_KEY_M && !ctrlBit)) {
-            if (!CoreUtil.ModCompat.isBoMSupported()) return false;
-            ClientDialogParts parts = screen.dialogManager.multiblockBOMDialog;
-            if (parts != null) {
-                if (parts.isVisible()) parts.close();
-                else parts.open();
-                return true;
-            }
-        }
-
-        // All-Page Totals: B
-        if (keyCode == GLFW.GLFW_KEY_B && !ctrlBit && !shiftBit) {
-            ClientDialogTools.Totals totals = screen.dialogManager.globalBalanceDialog;
-            if (totals != null) {
-                if (totals.isVisible()) totals.close();
-                else totals.open();
-                return true;
-            }
+        // All Pages: B opens it on Totals, M or Shift+B on Parts. Once open, the pop-up handles these keys itself.
+        if ((keyCode == GLFW.GLFW_KEY_B || keyCode == GLFW.GLFW_KEY_M) && !ctrlBit) {
+            screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.forKey(keyCode, shiftBit));
+            return true;
         }
 
         // T cycles the time unit, Shift+T the fluid unit

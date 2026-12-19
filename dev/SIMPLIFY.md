@@ -46,7 +46,9 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 
 ### Pop-ups: done, not tried in the game yet
 Every pop-up except recipe search, and the Details panel, is drawn with `ClientDialog.Kit` (and `ClientDialog.Popup` for centred ones). Mod code is at about 64,000 code lines (no blank lines or comments), from 67,550 before the rewrite.
-Still open here: `ClientGuiHotkeys.handleKeyPressed` (about 230 lines) and a shared scroll bar in the kit (several list pop-ups draw their own).
+The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDialogTools`, `ClientDialogAllPages`, `ClientDialogBlueprints` and `ClientDialogPages`. The machine, addon and edit pop-ups and `ClientGuiWidgets.ContributionPopup` still scroll by themselves.
+All-Page Totals and the Parts List became one pop-up, and so did the five blueprint pop-ups.
+Still open here: `ClientGuiHotkeys.handleKeyPressed` (about 220 lines).
 The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
 
 ### Next: the old second card row (dead since the compact cards)
@@ -56,7 +58,7 @@ Cards no longer have the second row of tier, overclock, badge and config buttons
 Keep the `renderDialogHeader` / `handleDialogHeader*` methods: the machine pop-up uses them.
 
 ### Step 3: what is left
-- Bigger copy-paste that is not word for word (the `CompatSteam`/`CompatThermal` water and steam rates are done): `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ClientDialogPages.SourceSearch`/`ClientDialogPages.QuickSwitcher`, `ViewerJeiAdapter`/`Integration.Vanilla`.
+- Bigger copy-paste that is not word for word (the `CompatSteam`/`CompatThermal` water and steam rates are done): `CoreModelRoles.BoundaryPin`/`CoreModelRoles.Junction`, `ViewerJeiAdapter`/`Integration.Vanilla`.
 - The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
 
 ## Traps

@@ -184,6 +184,8 @@ public final class ClientGui {
         public static final int VOIDED = 0xFFC084FC;
         public static final int WIRE_ITEM = 0xFF8A8F99;
         public static final int WIRE_FLUID = 0xFF5FA8C8;
+        /** Dims what is behind a pop-up. */
+        public static final int SHADE = 0x77000000;
 
         private Theme() {}
 
@@ -1108,7 +1110,7 @@ public final class ClientGui {
 
         public void copySelection(ClientGuiScreen screen) {
             if (isEmpty()) {
-                screen.toolbarWidget.actionHandler.copyBlueprintToClipboard();
+                screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.EXPORT);
                 return;
             }
             CoreModelGraph graph = screen.getGraph();
@@ -1124,7 +1126,7 @@ public final class ClientGui {
             if (graph == null) return;
 
             if (!CoreStorageNodes.Clipboard.INSTANCE.hasContent()) {
-                screen.toolbarWidget.actionHandler.importBlueprintFromClipboard();
+                screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT);
                 return;
             }
 

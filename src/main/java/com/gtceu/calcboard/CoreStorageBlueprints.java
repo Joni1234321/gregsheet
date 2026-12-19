@@ -191,7 +191,7 @@ public final class CoreStorageBlueprints {
                     FolderBundle folderPkg = loadFolderBlueprint(file);
                     if (folderPkg != null) {
                         meta = new Metadata();
-                        meta.title = "≡ " + folderPkg.rootFolderName + " (" + folderPkg.pages.size() + " pages)";
+                        meta.title = folderPkg.rootFolderName + " (" + folderPkg.pages.size() + " pages)";
                         meta.description = folderPkg.description;
                         meta.author = folderPkg.author;
                         meta.nodeCount = meta.machineCount = folderPkg.pages.stream().mapToInt(p -> p.graph() != null ? p.graph().getNodes().size() : 0).sum();

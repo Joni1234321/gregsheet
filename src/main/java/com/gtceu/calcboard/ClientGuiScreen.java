@@ -359,7 +359,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
                 double[] center = getScreenCenterCanvasPosition();
                 dialogManager.searchDialog.openAt(center[0], center[1]);
             }
-            case 1 -> toolbarWidget.actionHandler.importBlueprintFromClipboard();
+            case 1 -> dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT);
             case 2 -> dialogManager.openTutorialLauncher();
             default -> { return false; }
         }

@@ -246,19 +246,19 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `client/gui/dialog/BoardDialogManager` | `ClientDialog` |
 | `client/gui/dialog/BoardSettingsDialog` | `ClientDialogSettings` |
 | `client/gui/dialog/CrossPageSourceSearchDialog` | `ClientDialogPages.SourceSearch` |
-| `client/gui/dialog/DeletePageConfirmDialog` | `ClientDialogPages.DeleteConfirm` |
-| `client/gui/dialog/DiskBlueprintsDialog` | `ClientDialogBlueprints.Disk` |
-| `client/gui/dialog/ExportBlueprintDialog` | `ClientDialogBlueprints.Export` |
-| `client/gui/dialog/ExportFolderDialog` | `ClientDialogBlueprints.ExportFolder` |
+| `client/gui/dialog/DeletePageConfirmDialog` | `ClientDialog.Confirm` (any question; the delete itself is `ClientDialogPages.delete`) |
+| `client/gui/dialog/DiskBlueprintsDialog` | `ClientDialogBlueprints` (tab Files) |
+| `client/gui/dialog/ExportBlueprintDialog` | `ClientDialogBlueprints` (tab Export) |
+| `client/gui/dialog/ExportFolderDialog` | `ClientDialogBlueprints` (tab Export) |
 | `client/gui/dialog/FrameEditDialog` | `ClientDialogEdit.Box` |
 | `client/gui/dialog/GlobalBalanceDashboardDialog` | `ClientDialogTotals` |
 | `client/gui/dialog/GuideDialog` | `ClientTutorialUi.Guide` |
-| `client/gui/dialog/ImportBlueprintDialog` | `ClientDialogBlueprints.Import` |
-| `client/gui/dialog/ImportFolderDialog` | `ClientDialogBlueprints.ImportFolder` |
+| `client/gui/dialog/ImportBlueprintDialog` | `ClientDialogBlueprints` (tab Import) |
+| `client/gui/dialog/ImportFolderDialog` | `ClientDialogBlueprints` (tab Import) |
 | `client/gui/dialog/JunctionSupplyDialog` | `ClientDialogJunction` |
 | `client/gui/dialog/MachineConfigDialog` | `ClientDialogMachine` |
 | `client/gui/dialog/MachineSelectorDialog` | `ClientDialogMachinePicker` |
-| `client/gui/dialog/MultiblockBOMDialog` | `ClientDialogParts` |
+| `client/gui/dialog/MultiblockBOMDialog` | `ClientDialogAllPages` (tab Parts) |
 | `client/gui/dialog/NoteEditDialog` | `ClientDialogEdit.Note` |
 | `client/gui/dialog/PageSettingsDialog` | `ClientDialogPages.Settings` |
 | `client/gui/dialog/PatternBindingDialog` | `ClientDialogPages.PatternBinding` |
@@ -580,7 +580,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `ClientDialogDetailsSections` | `ClientDialogDetails.Sections` |
 | `ClientDialogMachinePicker` | `ClientDialogMachine.Picker` |
 | `ClientDialogSettings` | `ClientDialogTools.Settings` |
-| `ClientDialogTotals` | `ClientDialogTools.Totals` |
+| `ClientDialogTotals` | `ClientDialogAllPages` (tab Totals) |
 | `ClientDialogBatchRun` | `ClientDialogTools.BatchRun` |
 | `ClientDialogAutoConnectFilter` | `ClientDialogTools.AutoConnect` |
 | `ClientTutorialTracks` | `ClientTutorial.Tracks` |

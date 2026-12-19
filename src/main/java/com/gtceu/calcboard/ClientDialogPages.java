@@ -11,7 +11,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
@@ -27,29 +26,27 @@ public final class ClientDialogPages {
      * and Enter or a click picks a row. Lang keys share the given prefix.
      */
     abstract static class PickList<T> extends ClientDialog.Popup {
+        private static final int ROW_H = 20;
+
         private final String keyPrefix;
-        private final String titleIcon;
-        private final int rowHeight;
-        private final int listHeight;
+        private final int fullW;
         private final EditBox searchBox;
+        private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
         private int selectedIndex;
-        private double scrollY;
         protected final List<T> results = new ArrayList<>();
 
-        PickList(ClientGuiScreen parent, String keyPrefix, String titleIcon, int w, int h, int rowHeight) {
-            super(parent, w, h);
+        PickList(ClientGuiScreen parent, String keyPrefix, int w) {
+            super(parent, w, 220);
             this.keyPrefix = keyPrefix;
-            this.titleIcon = titleIcon;
-            this.rowHeight = rowHeight;
-            this.listHeight = h - 64;
-            this.searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, w - 24, 16, Component.translatable(keyPrefix + "hint"));
-            searchBox.setMaxLength(64);
+            this.fullW = w;
+            searchBox = ClientGuiDock.newField(Component.translatable(keyPrefix + "hint"), 64);
+            searchBox.setResponder(s -> updateSearchResults());
         }
 
         /** Fills {@link #results} for the lowercase query. */
         protected abstract void fillResults(String query);
 
-        /** Whether the row is the one currently in use, which gets a tick. */
+        /** Whether the row is the one currently in use, which is drawn green. */
         protected abstract boolean isCurrent(T item);
 
         protected abstract void drawRow(Kit k, T item, int x, int y, int w);
@@ -57,61 +54,41 @@ public final class ClientDialogPages {
         protected abstract void onPick(T item);
 
         public void open() {
+            fitSize(fullW, 220);
             visible = true;
-            scrollY = 0;
-            selectedIndex = 0;
-            searchBox.setFocused(true);
+            scroll.toTop();
             searchBox.setValue("");
-            updateSearchResults();
         }
 
         private void updateSearchResults() {
             results.clear();
             fillResults(searchBox.getValue().trim().toLowerCase(Locale.ROOT));
-            selectedIndex = Math.min(selectedIndex, Math.max(0, results.size() - 1));
+            selectedIndex = 0;
         }
 
-        private void pick(int index) {
-            if (index < results.size()) onPick(results.get(index));
+        private void pick(T item) {
+            onPick(item);
             close();
+        }
+
+        /** The name and a fainter note on the same line, up to the given right edge. */
+        protected void drawName(Kit k, String name, int nameColor, String note, int x, int y, int right) {
+            int end = k.text(k.fit(name, right - x), x, y, nameColor);
+            if (right - end > 24) k.text(k.fit(note, right - end - 8), end + 8, y, Theme.FAINT);
         }
 
         @Override
         protected void draw(Kit k, int x, int y) {
-            k.frame(x, y, w, h, titleIcon + text(keyPrefix + "title"));
-            k.closeBox(x + w - 18, y + 3, this::close);
-            searchBox.setX(x + 12);
-            searchBox.setY(y + 28);
-            searchBox.render(k.g, k.mouseX, k.mouseY, 0);
-
-            int listX = x + 10;
-            int listY = y + 50;
-            int listW = w - 20;
-            k.box(listX, listY, listW, listHeight, Theme.SLOT, Theme.SLOT_LINE);
-            int visibleRows = listHeight / rowHeight;
-            scrollY = Math.max(0, Math.min(results.size() - visibleRows, scrollY));
-
-            ClientGui.Scissor.enableScissor(k.g, listX + 1, listY + 1, listX + listW - 1, listY + listHeight - 1);
-            if (results.isEmpty()) {
-                k.g.drawCenteredString(k.font, text(keyPrefix + "no_results"), listX + listW / 2, listY + listHeight / 2 - 4, Theme.MUTED);
-            }
-            int start = (int) scrollY;
-            for (int i = start; i < results.size() && i - start <= visibleRows; i++) {
-                int index = i;
-                int rowY = listY + 2 + (i - start) * rowHeight;
-                T item = results.get(i);
-                k.row(listX + 2, rowY, listW - 4, Math.min(rowHeight - 2, listY + listHeight - rowY), i == selectedIndex, () -> pick(index));
-                drawRow(k, item, listX, rowY, listW);
-                if (isCurrent(item)) k.text("✔", listX + listW - 14, rowY + 7, Theme.POWER);
-            }
-            k.g.disableScissor();
-
-            k.text("[↑/↓] " + text(keyPrefix + "nav_hint") + "  [Enter] " + text(keyPrefix + "select_hint"), x + 12, y + h - 12, Theme.FAINT);
-        }
-
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            return visible && (searchBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button));
+            frame(k, x, y, text(keyPrefix + "title"));
+            searchBox.setFocused(true);
+            k.input(searchBox, x + 10, y + 26, w - 20, 16);
+            int listY = y + 46, listH = h - 64;
+            k.list(scroll, results, x + 10, listY, w - 20, listH, ROW_H, (item, i, rx, ry, rw) -> {
+                k.row(rx, ry, rw, ROW_H, i == selectedIndex, () -> pick(item));
+                drawRow(k, item, rx, ry, rw);
+            });
+            if (results.isEmpty()) k.textCenter(text(keyPrefix + "no_results"), x + w / 2, listY + listH / 2 - 4, Theme.MUTED);
+            hint(k, text(keyPrefix + "keys"));
         }
 
         @Override
@@ -120,32 +97,17 @@ public final class ClientDialogPages {
         }
 
         @Override
-        public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-            scrollY = Math.max(0, scrollY - delta);
-            return true;
+        protected void enter() {
+            if (!results.isEmpty()) pick(results.get(selectedIndex));
         }
 
         @Override
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                close();
-            } else if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) {
-                if (!results.isEmpty()) {
-                    selectedIndex = Math.floorMod(selectedIndex + (keyCode == GLFW.GLFW_KEY_UP ? -1 : 1), results.size());
-                    scrollY = Math.max(selectedIndex - listHeight / rowHeight + 1, Math.min(scrollY, selectedIndex));
-                }
-            } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                ClientDialog.clickSound(1.0F);
-                pick(selectedIndex);
-            } else if (searchBox.keyPressed(keyCode, scanCode, modifiers)) {
-                updateSearchResults();
+            if (keyCode != GLFW.GLFW_KEY_UP && keyCode != GLFW.GLFW_KEY_DOWN) return super.keyPressed(keyCode, scanCode, modifiers);
+            if (!results.isEmpty()) {
+                selectedIndex = Math.floorMod(selectedIndex + (keyCode == GLFW.GLFW_KEY_UP ? -1 : 1), results.size());
+                scroll.show(selectedIndex);
             }
-            return true;
-        }
-
-        @Override
-        public boolean charTyped(char codePoint, int modifiers) {
-            if (searchBox.charTyped(codePoint, modifiers)) updateSearchResults();
             return true;
         }
     }
@@ -162,7 +124,7 @@ public final class ClientDialogPages {
                                       double surplus, boolean matchesTargetResource) {}
 
         public SourceSearch(ClientGuiScreen parent) {
-            super(parent, "gui.gtcalcboard.cross_page_search.", "🔍 ", 350, 230, 26);
+            super(parent, "gui.gtcalcboard.cross_page_search.", 400);
         }
 
         public void open(CoreModelNode consumerNode, String initialPageId, String initialNodeId, BiConsumer<String, String> onSelect) {
@@ -206,22 +168,14 @@ public final class ClientDialogPages {
         @Override
         protected void drawRow(Kit k, SourceCandidate c, int x, int y, int w) {
             CoreModelRecipe.Stack resource = c.resource();
-            if (resource != null) {
-                ClientRender.Ingredients.render(k.g, resource, x + 6, y + 4);
-            } else {
-                k.text("↔", x + 10, y + 8, Theme.MUTED);
-            }
-            String resName = resource != null ? resource.getDisplayName() : text("gui.gtcalcboard.cross_page_search.any_resource");
-            k.text(k.font.plainSubstrByWidth(resName, 130), x + 26, y + 3, Theme.TEXT);
-
-            CoreStoragePages.Page page = c.page();
-            String pageName = page.name != null && !page.name.isEmpty() ? page.name : page.id;
-            String junction = c.junctionNode().name != null ? c.junctionNode().name : c.junctionNode().id;
-            k.text(k.font.plainSubstrByWidth(pageName + " > " + junction, 170), x + 26, y + 13, Theme.MUTED);
-
+            if (resource != null) ClientRender.Ingredients.render(k.g, resource, x + 5, y + 2);
             boolean hasSurplus = c.surplus() > 0.0001;
-            String rate = hasSurplus ? "+" + ClientGuiFormat.formatRate(c.surplus(), resource) : "0/s";
-            k.text(k.font.plainSubstrByWidth(rate, 54), x + w - 70, y + 6, hasSurplus ? Theme.POWER : Theme.MUTED);
+            String rate = (hasSurplus ? "+" : "") + ClientGuiFormat.formatRate(hasSurplus ? c.surplus() : 0, resource);
+            int rateX = k.textRight(rate, x + w - 6, y + 6, hasSurplus ? Theme.POWER : Theme.FAINT);
+
+            String name = resource != null ? resource.getDisplayName() : text("gui.gtcalcboard.cross_page_search.any_resource");
+            String junction = c.junctionNode().name != null ? c.junctionNode().name : c.junctionNode().id;
+            drawName(k, name, isCurrent(c) ? Theme.POWER : Theme.TEXT, c.page().name + " > " + junction, x + 26, y + 6, rateX - 8);
         }
 
         @Override
@@ -233,7 +187,7 @@ public final class ClientDialogPages {
     /** Jumps to a page by typing part of its name or folder. */
     public static class QuickSwitcher extends PickList<CoreStoragePages.Page> {
         public QuickSwitcher(ClientGuiScreen parent) {
-            super(parent, "gui.gtcalcboard.quick_switcher.", "⚡ ", 340, 210, 24);
+            super(parent, "gui.gtcalcboard.quick_switcher.", 340);
         }
 
         @Override
@@ -251,126 +205,30 @@ public final class ClientDialogPages {
         @Override
         protected void drawRow(Kit k, CoreStoragePages.Page page, int x, int y, int w) {
             ItemStack icon = page.getEffectiveRepresentativeIcon();
-            if (!icon.isEmpty()) {
-                k.g.renderItem(icon, x + 6, y + 3);
-            } else if (page.isPinned) {
-                k.text("★", x + 8, y + 6, Theme.SELECTED);
-            } else {
-                k.text("▪", x + 8, y + 6, Theme.MUTED);
-            }
+            if (!icon.isEmpty()) k.g.renderItem(icon, x + 5, y + 2);
             boolean ae2 = CompatAe2.Patterns.getInstance().isPageBound(page.id) && !page.name.startsWith("[AE2]");
-            String title = (ae2 ? "[AE2] " : "") + page.name;
-            int titleColor = isCurrent(page) ? Theme.POWER : Theme.TEXT;
-            if (page.folderPath.isEmpty()) {
-                k.text(title, x + 26, y + 7, titleColor);
-            } else {
-                k.text("≡ " + page.folderPath + " >", x + 26, y + 3, Theme.FAINT);
-                k.text(title, x + 26, y + 12, titleColor);
-            }
+            drawName(k, (ae2 ? "[AE2] " : "") + page.name, isCurrent(page) ? Theme.POWER : Theme.TEXT, page.folderPath, x + 26, y + 6, x + w - 6);
         }
 
         @Override
         protected void onPick(CoreStoragePages.Page page) {
             parent.openPage(page.id);
-            ClientGuiWidgets.Notice.show(Component.literal("§a⚡ ").append(Component.translatable("gui.gtcalcboard.toast.switched_to_page", page.name)));
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.switched_to_page", page.name));
         }
     }
 
-    /** Asks before deleting one page or several; the delete cannot be undone. */
-    public static class DeleteConfirm extends ClientDialog.Popup {
-        private int targetPageIndex = -1;
-        private String targetPageName = "";
-        private List<String> multiple = List.of();
-
-        public DeleteConfirm(ClientGuiScreen parent) {
-            super(parent, 320, 115);
-        }
-
-        public void open(int pageIndex, String pageName) {
-            targetPageIndex = pageIndex;
-            targetPageName = pageName != null ? pageName : "Page " + (pageIndex + 1);
-            multiple = List.of();
-            show();
-        }
-
-        public void openMultiple(List<String> pageIds) {
-            targetPageIndex = -1;
-            multiple = pageIds != null ? new ArrayList<>(pageIds) : List.of();
-            show();
-        }
-
-        private void show() {
-            w = Math.min(320, parent.width - 24);
-            visible = true;
-        }
-
-        @Override
-        protected void draw(Kit k, int x, int y) {
-            k.frame(x, y, w, h, "[!] " + text("gui.gtcalcboard.page_delete.title"));
-            k.g.renderOutline(x, y, w, h, Theme.PROBLEM);
-
-            // The lang text may hold a literal \n; each paragraph is word-wrapped on its own.
-            String desc = multiple.isEmpty()
-                    ? text("gui.gtcalcboard.page_delete.desc", targetPageName)
-                    : text("gui.gtcalcboard.dialog.delete_multiple_pages_desc", String.valueOf(multiple.size()));
-            List<FormattedCharSequence> lines = new ArrayList<>();
-            for (String paragraph : desc.replace("\\n", "\n").split("\n")) {
-                lines.addAll(k.font.split(Component.literal(paragraph), w - 24));
-            }
-            for (int i = 0; i < Math.min(4, lines.size()); i++) {
-                k.g.drawString(k.font, lines.get(i), x + 12, y + 28 + i * 11, Theme.MUTED, false);
-            }
-
-            int btnW = (w - 32) / 2;
-            int btnY = y + h - 30;
-            k.button(text("gui.gtcalcboard.page_delete.cancel"), x + 12, btnY, btnW, 20, this::close);
-            k.button(text("gui.gtcalcboard.page_delete.confirm"), x + w - btnW - 12, btnY, btnW, 20, Kit.Style.DANGER, this::executeDelete);
-        }
-
-        @Override
-        public boolean closesOnOutsideClick() {
-            return true;
-        }
-
-        private void executeDelete() {
-            CoreStoragePages pages = CoreStorage.getInstance().pageManager;
-            if (!multiple.isEmpty()) {
-                for (String pid : multiple) {
-                    pages.removePage(pid);
-                }
-                pages.cleanupOrphanSubpages();
-                pages.switchPage(Math.max(0, Math.min(pages.getActivePageIndex(), pages.getPages().size() - 1)));
-                syncCameraToActivePage();
-                parent.pageBrowserDrawer.onMultiplePagesDeleted(multiple);
-                parent.rebuildWidgets();
-            } else if (targetPageIndex >= 0) {
-                String removedId = targetPageIndex < pages.getPages().size() ? pages.getPages().get(targetPageIndex).id : null;
-                pages.removePage(targetPageIndex);
-                syncCameraToActivePage();
-                if (removedId != null) parent.pageBrowserDrawer.onPageDeleted(removedId);
-                parent.rebuildWidgets();
-            }
-            close();
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.0F));
-        }
-
-        /** setPanX and friends also update the remembered view used when the board reopens. */
-        private void syncCameraToActivePage() {
-            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
-            parent.setPanX(active.panX);
-            parent.setPanY(active.panY);
-            parent.setZoom(active.zoom);
-        }
-
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                close();
-            } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                executeDelete();
-            }
-            return true;
-        }
+    /** Deletes pages for good and shows the page that is open after it. */
+    static void delete(ClientGuiScreen screen, List<String> pageIds) {
+        CoreStoragePages pages = CoreStorage.getInstance().pageManager;
+        pageIds.forEach(pages::removePage);
+        // These also update the view remembered for when the board reopens.
+        CoreStoragePages.Page active = pages.getActivePage();
+        screen.setPanX(active.panX);
+        screen.setPanY(active.panY);
+        screen.setZoom(active.zoom);
+        screen.pageBrowserDrawer.onPagesDeleted(pageIds);
+        screen.rebuildWidgets();
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.0F));
     }
 
     /** Page settings: target voltage tier, energy hatch auto-provisioning, and applying the tier to existing machines. */
@@ -397,16 +255,13 @@ public final class ClientDialogPages {
 
         @Override
         protected void draw(Kit k, int x, int y) {
-            k.frame(x, y, w, h, "📄 " + text("gui.gtcalcboard.page_settings.title"));
-            k.closeBox(x + w - 18, y + 3, this::close);
+            frame(k, x, y, text("gui.gtcalcboard.page_settings.title"));
             int innerX = x + 16;
             int innerW = w - 32;
-            Component tip = null;
 
             k.box(innerX, y + 28, innerW, 26, Theme.CARD, Theme.CARD_LINE);
-            k.text(k.font.plainSubstrByWidth(targetPage.name, innerW - 12), innerX + 6, y + 32, Theme.TEXT);
-            String folder = targetPage.folderPath.isEmpty() ? "/" : targetPage.folderPath;
-            k.text("📁 " + k.font.plainSubstrByWidth(folder, innerW - 20), innerX + 6, y + 43, Theme.MUTED);
+            k.text(k.fit(targetPage.name, innerW - 12), innerX + 6, y + 32, Theme.TEXT);
+            k.text(k.fit(targetPage.folderPath.isEmpty() ? "/" : targetPage.folderPath, innerW - 12), innerX + 6, y + 43, Theme.FAINT);
 
             // Chip 0 is Auto; chip i is voltage tier i - 1.
             k.text(text("gui.gtcalcboard.page_settings.target_voltage"), innerX, y + 57, Theme.MUTED);
@@ -422,9 +277,9 @@ public final class ClientDialogPages {
                 });
                 ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier, hov, false);
                 if (hov) {
-                    tip = tier == null
+                    k.tooltip = List.of(tier == null
                             ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto")
-                            : Component.literal(tier.formatCode + tier.name + " §7(" + String.format(Locale.ROOT, "%,d", tier.voltage) + " EU/t)");
+                            : ClientDialog.line(tier.name, String.format(Locale.ROOT, "%,d EU/t", tier.voltage), Theme.TEXT));
                 }
             }
 
@@ -432,27 +287,16 @@ public final class ClientDialogPages {
                 targetPage.autoEquipEnergyHatches = !targetPage.autoEquipEnergyHatches;
                 changed();
             })) {
-                tip = Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip");
+                k.tooltip = List.of(Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip"));
             }
 
             int applicable = ClientGuiActions.countBatchApplicableNodes(parent.getGraph(), targetPage.defaultVoltageTier);
-            String label = "⚡ " + text("gui.gtcalcboard.page_settings.apply_to_existing", applicable);
-            boolean applyHov;
-            if (targetPage.defaultVoltageTier != null && applicable > 0) {
-                applyHov = k.button(label, innerX, y + 188, innerW, 22, Kit.Style.PRIMARY, () -> {
-                    parent.actionHandler.batchApplyPageTargetVoltage();
-                    ClientTutorial.INSTANCE.onPageSettingsConfigured();
-                });
-            } else {
-                k.box(innerX, y + 188, innerW, 22, Theme.CARD, Theme.CARD_LINE);
-                k.g.drawCenteredString(k.font, label, innerX + innerW / 2, y + 195, Theme.FAINT);
-                applyHov = k.hover(innerX, y + 188, innerW, 22);
-            }
-            if (applyHov) tip = Component.translatable("gui.gtcalcboard.page_settings.apply_to_existing_tooltip");
-
-            if (tip != null) {
-                ClientRenderTooltips.Board.renderTooltip(k.g, k.font, tip, k.mouseX, k.mouseY, k.g.guiWidth(), k.g.guiHeight());
-            }
+            k.button(text("gui.gtcalcboard.page_settings.apply_to_existing", applicable), innerX, y + 188, innerW, 22, Kit.Style.PRIMARY,
+                    targetPage.defaultVoltageTier == null || applicable == 0 ? null : () -> {
+                        parent.actionHandler.batchApplyPageTargetVoltage();
+                        ClientTutorial.INSTANCE.onPageSettingsConfigured();
+                    });
+            if (k.hover(innerX, y + 188, innerW, 22)) k.tooltip = List.of(Component.translatable("gui.gtcalcboard.page_settings.apply_to_existing_tooltip"));
         }
 
         @Override
@@ -479,14 +323,14 @@ public final class ClientDialogPages {
 
         @Override
         protected void draw(Kit k, int x, int y) {
-            k.frame(x, y, w, h, "⚡ " + text("gui.gtcalcboard.ae2.pattern.bind_title"));
-            k.text("Page: " + targetPage.name, x + 12, y + 28, Theme.TEXT);
+            frame(k, x, y, text("gui.gtcalcboard.ae2.pattern.bind_title"));
+            k.text(k.fit(text("gui.gtcalcboard.ae2.pattern.page", targetPage.name), w - 24), x + 12, y + 28, Theme.TEXT);
 
             CompatAe2.Binding entry = CompatAe2.Patterns.getInstance().getBindingForPage(targetPage.id).orElse(null);
             int btnY = y + h - 30;
             if (entry != null) {
-                k.text("✔ " + text("gui.gtcalcboard.ae2.pattern.bound_to", entry.patternId().displayName()), x + 12, y + 46, Theme.POWER);
-                k.text("Key: " + k.font.plainSubstrByWidth(entry.patternId().key(), w - 54), x + 12, y + 62, Theme.FAINT);
+                k.text(text("gui.gtcalcboard.ae2.pattern.bound_to", entry.patternId().displayName()), x + 12, y + 46, Theme.POWER);
+                k.text(k.fit(entry.patternId().key(), w - 54), x + 12, y + 62, Theme.FAINT);
                 if (!entry.patternId().outputIcon().isEmpty()) {
                     k.g.renderItem(entry.patternId().outputIcon(), x + w - 32, y + 42);
                 }
@@ -495,19 +339,13 @@ public final class ClientDialogPages {
                     close();
                 });
             } else {
-                k.text("⚠ " + text("gui.gtcalcboard.ae2.pattern.no_page"), x + 12, y + 46, Theme.SELECTED);
-                k.text("Press Shift+A in AE2 Pattern Terminal", x + 12, y + 62, Theme.MUTED);
-                k.text("or on a pattern item to link.", x + 12, y + 74, Theme.MUTED);
+                k.text(text("gui.gtcalcboard.ae2.pattern.no_page"), x + 12, y + 46, Theme.TEXT);
+                k.text(text("gui.gtcalcboard.ae2.pattern.how_to_1"), x + 12, y + 62, Theme.MUTED);
+                k.text(text("gui.gtcalcboard.ae2.pattern.how_to_2"), x + 12, y + 74, Theme.MUTED);
             }
             // With a binding, Unbind sits left and Close right; without one, Close is centred.
             int closeX = entry != null ? x + w - BTN_W - 12 : x + (w - BTN_W) / 2;
             k.button(text("gui.gtcalcboard.dialog.btn_close"), closeX, btnY, BTN_W, 20, this::close);
-        }
-
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
-            return true;
         }
     }
 }

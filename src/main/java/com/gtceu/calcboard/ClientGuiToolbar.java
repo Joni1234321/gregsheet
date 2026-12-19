@@ -222,8 +222,8 @@ public class ClientGuiToolbar {
         }, true));
         menuItems.add(MenuItem.divider());
         menuItems.add(new MenuItem(text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, false));
-        menuItems.add(new MenuItem(text("gui.gtcalcboard.export"), null, "gui.gtcalcboard.tooltip.btn_export", this.actionHandler::copyBlueprintToClipboard, false));
-        menuItems.add(new MenuItem(text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", this.actionHandler::importBlueprintFromClipboard, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.export"), null, "gui.gtcalcboard.tooltip.btn_export", () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.EXPORT), false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT), false));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, false));
         if (CoreUtil.ModCompat.isAe2Loaded()) {
             CoreStoragePages.Page activePage = CoreStorage.getInstance().pageManager.getActivePage();
@@ -232,15 +232,14 @@ public class ClientGuiToolbar {
             }, false));
         }
         menuItems.add(MenuItem.divider());
-        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.blueprints"), null, "gui.gtcalcboard.tooltip.btn_blueprints", () -> {
-            if (screen.dialogManager.diskBlueprintsDialog != null) screen.dialogManager.diskBlueprintsDialog.open();
-        }, false));
-        if (CoreUtil.ModCompat.isBoMSupported() && screen.dialogManager.multiblockBOMDialog != null) {
-            menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.parts_list"), "M", "gui.gtcalcboard.tooltip.btn_parts_list", screen.dialogManager.multiblockBOMDialog::open, false));
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.blueprints"), null, "gui.gtcalcboard.tooltip.btn_blueprints",
+                () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.FILES), false));
+        if (CoreUtil.ModCompat.isBoMSupported()) {
+            menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.parts_list"), "M", "gui.gtcalcboard.tooltip.btn_parts_list",
+                    () -> screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS), false));
         }
-        if (screen.dialogManager.globalBalanceDialog != null) {
-            menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals", screen.dialogManager.globalBalanceDialog::open, false));
-        }
+        menuItems.add(new MenuItem(text("gui.gtcalcboard.toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals",
+                () -> screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS), false));
         menuItems.add(new MenuItem(text("gui.gtcalcboard.settings.title"), null, null, screen.dialogManager::openSettingsDialog, false));
         menuItems.add(MenuItem.divider());
         menuItems.add(new MenuItem(text("gui.gtcalcboard.guide.modal_title"), null, "gui.gtcalcboard.tooltip.btn_guide", () -> {

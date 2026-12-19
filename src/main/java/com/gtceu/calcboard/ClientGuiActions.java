@@ -987,25 +987,5 @@ public class ClientGuiActions {
                     : graph.groupIntoModule(defaultModuleName);
             if (moduleNode != null) recordModuleGrouping(screen, graph, origNodes, origEdges, moduleNode, screen::rebuildWidgets);
         }
-
-        public void copyBlueprintToClipboard() {
-            if (screen.dialogManager.exportBlueprintDialog != null) screen.dialogManager.exportBlueprintDialog.open();
-        }
-
-        public void importBlueprintFromClipboard() {
-            String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
-            if (clip != null && !clip.trim().isEmpty()) {
-                var pkg = CoreStorageBlueprints.Codec.importPackageFromString(clip);
-                if (pkg != null && screen.dialogManager.importBlueprintDialog != null) {
-                    screen.dialogManager.importBlueprintDialog.open(pkg);
-                    return;
-                }
-            }
-            if (screen.dialogManager.diskBlueprintsDialog != null) {
-                screen.dialogManager.diskBlueprintsDialog.open();
-            } else {
-                notice("§c✖ ", "message.gtcalcboard.clipboard_empty");
-            }
-        }
     }
 }
