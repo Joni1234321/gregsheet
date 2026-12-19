@@ -877,7 +877,13 @@ public final class ClientRender {
             Connections.beginBatch(graphics);
             visibleWiresBuffer.clear();
             List<WirePriorityBadge> priorityBadges = new ArrayList<>();
+            // Priority only means something where one output feeds several wires.
+            Map<String, Integer> wiresPerOutput = new HashMap<>();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
+                wiresPerOutput.merge(edge.fromNodeId() + "#" + edge.outputIndex(), 1, Integer::sum);
+            }
+            for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
+                boolean showPriority = edge.priority() > 0 && wiresPerOutput.get(edge.fromNodeId() + "#" + edge.outputIndex()) > 1;
                 ResolvedWireEndpoints pts = resolveWireEndpointsForWidgets(graph, widgets, edge);
                 if (pts == null || pts.isInternalCull()) continue;
 
@@ -897,7 +903,7 @@ public final class ClientRender {
                     continue;
                 }
 
-                if (edge.priority() > 0) {
+                if (showPriority) {
                     // Midpoint of the curve (t = 0.5).
                     float mx = (x1 + 3 * scratchCp[0] + 3 * scratchCp[2] + x2) * 0.125f;
                     float my = (y1 + 3 * scratchCp[1] + 3 * scratchCp[3] + y2) * 0.125f;
@@ -927,7 +933,7 @@ public final class ClientRender {
                     float my = (y1 + 3 * scratchCp[1] + 3 * scratchCp[3] + y2) * 0.125f;
                     String rate = ClientGuiFormat.formatRate(ClientWebJson.flowRate(graph, edge, fromNode), carried);
                     // With a priority badge at the midpoint, the rate sits just right of it.
-                    float lx = edge.priority() > 0 ? mx + 9 + Minecraft.getInstance().font.width(rate) / 2.0f : mx;
+                    float lx = showPriority ? mx + 9 + Minecraft.getInstance().font.width(rate) / 2.0f : mx;
                     labels.add(new WireLabel(lx, my, rate, hovered));
                 }
 

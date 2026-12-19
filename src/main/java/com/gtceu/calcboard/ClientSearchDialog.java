@@ -1,5 +1,6 @@
 package com.gtceu.calcboard;
 
+import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.*;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
@@ -26,7 +27,11 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private List<ClientSearch.Query.Tab> tabs = List.of();
     /** The chosen machine tab's category id, or null for All. */
     private String selectedTab = null;
+    private static final int TAB_ARROW_W = 12;
     private int tabScroll = 0;
+    private int maxTabScroll = 0;
+    /** Time and power per result row, worked out once when the row is first shown. */
+    private final java.util.Map<CoreModelRecipe.Searchable, String> rowInfo = new java.util.IdentityHashMap<>();
     private final ClientSearchFilter filterDialog = new ClientSearchFilter();
     private int scrollOffset = 0;
     private boolean visible = false;
@@ -110,6 +115,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         this.parent = parent;
         this.searchBox = new EditBox(Minecraft.getInstance().font, 0, 0, BASE_DIALOG_WIDTH - 48, 16, Component.translatable("gui.gtcalcboard.search"));
         this.searchBox.setMaxLength(256);
+        this.searchBox.setBordered(false);
+        this.searchBox.setTextColor(Theme.TEXT);
         this.searchBox.setResponder(this::onSearchQueryChanged);
         this.searchBox.setHint(Component.translatable("gui.gtcalcboard.search.search_help"));
 
@@ -222,6 +229,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     private void applyResults(ClientSearch.Query.Results results) {
         filteredRecipes.clear();
+        rowInfo.clear();
         filteredRecipes.addAll(results.recipes());
         tabs = results.tabs();
         if (selectedTab != null && tabs.stream().noneMatch(t -> t.categoryId().equals(selectedTab))) selectedTab = null;
@@ -301,6 +309,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
         int listX = l.listX(), listY = l.listY(), listW = l.listW();
         if (l.hasTabs() && hit(mouseX, mouseY, listX, l.tabY(), listW, TAB_H)) {
+            boolean left = tabScroll > 0 && mouseX <= listX + TAB_ARROW_W;
+            boolean right = tabScroll < maxTabScroll && mouseX >= listX + listW - TAB_ARROW_W;
+            if (left || right) {
+                tabScroll = Math.max(0, Math.min(maxTabScroll, tabScroll + (right ? 120 : -120)));
+                click(1.0F);
+                return true;
+            }
             for (Chip c : chips(Minecraft.getInstance().font, l)) {
                 if (hit(mouseX, mouseY, c.x(), l.tabY(), c.w(), TAB_H) && !Objects.equals(c.id(), selectedTab)) {
                     selectedTab = c.id();
@@ -530,13 +545,28 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         }
     }
 
-    private static String resolveGenerationInfo(CoreModelRecipe.Searchable sr) {
-        Object recipe = sr.recipe() instanceof Supplier<?> supp ? supp.get() : sr.recipe();
-        if (recipe instanceof CoreModelNode rn && rn.isGenerator()) {
-            String unit = rn.getEnergyType() != null ? rn.getEnergyType().unitLabel : "EU";
-            return "§a(+" + ClientGuiFormat.formatRate(rn.getBaseEUt(), false) + " " + unit + ")";
-        }
-        return null;
+    /** "20 s · 2 EU/t" for a result row; empty when the recipe has neither. */
+    private String rowInfo(CoreModelRecipe.Searchable sr) {
+        return rowInfo.computeIfAbsent(sr, k -> {
+            CoreModelNode node;
+            try {
+                node = Spawner.convertRecipeToNode(k.recipe());
+            } catch (RuntimeException e) {
+                return "";
+            }
+            if (node == null) return "";
+            List<String> parts = new ArrayList<>();
+            double seconds = node.getBaseDurationTicks() / 20.0;
+            if (seconds > 0) {
+                parts.add((seconds == Math.rint(seconds) ? String.valueOf((long) seconds) : String.format(Locale.ROOT, "%.2f", seconds)) + " s");
+            }
+            double power = Math.abs(node.getBaseEUt());
+            if (power > 0) {
+                String unit = node.getEnergyType() != null ? node.getEnergyType().unitLabel : "EU/t";
+                parts.add((node.isGenerator() ? "+" : "") + CoreUtil.Numbers.formatCompactNumber(power) + " " + unit);
+            }
+            return String.join(" · ", parts);
+        });
     }
 
     // ---- Rendering ----
@@ -567,21 +597,24 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         Layout l = layout(screenWidth, screenHeight);
         int x = l.x(), y = l.y(), dialogW = l.w(), dialogH = l.h();
 
-        graphics.fill(0, 0, screenWidth, screenHeight, 0xCC000000);
+        graphics.fill(0, 0, screenWidth, screenHeight, 0xAA000000);
 
-        graphics.fill(x, y, x + dialogW, y + dialogH, 0xFF1E222B);
-        graphics.renderOutline(x, y, dialogW, dialogH, 0xFF4A90E2);
+        graphics.fill(x, y, x + dialogW, y + dialogH, Theme.PANEL);
+        graphics.renderOutline(x, y, dialogW, dialogH, Theme.CARD_LINE);
 
         // Header
-        graphics.fill(x, y, x + dialogW, y + 24, 0xFF282E3B);
-        graphics.drawString(font, font.plainSubstrByWidth(headerTitle(), dialogW - 36), x + 10, y + 8, 0xFFFFFFFF, false);
+        graphics.fill(x + 1, y + 1, x + dialogW - 1, y + 24, Theme.BAR);
+        graphics.drawString(font, font.plainSubstrByWidth(headerTitle(), dialogW - 36), x + 10, y + 8, Theme.TEXT, false);
         int closeX = x + dialogW - 18;
-        graphics.drawString(font, "✕", closeX, y + 6, hit(mouseX, mouseY, closeX, y + 6, 12, 12) ? 0xFFFF5555 : 0xFFAAAAAA, false);
+        graphics.drawString(font, "x", closeX + 2, y + 7, hit(mouseX, mouseY, closeX, y + 6, 12, 12) ? Theme.PROBLEM : Theme.MUTED, false);
 
         // Search box and the help, favorites and filter buttons
-        searchBox.setX(x + 12);
-        searchBox.setY(y + 30);
-        searchBox.setWidth(dialogW - 24 - TOP_BTN_W * 3 - 9);
+        int boxW = dialogW - 24 - TOP_BTN_W * 3 - 9;
+        graphics.fill(x + 12, y + 30, x + 12 + boxW, y + 46, Theme.BAR);
+        graphics.renderOutline(x + 12, y + 30, boxW, 16, searchBox.isFocused() ? Theme.HOVER_LINE : Theme.CARD_LINE);
+        searchBox.setX(x + 16);
+        searchBox.setY(y + 34);
+        searchBox.setWidth(boxW - 8);
         searchBox.render(graphics, mouseX, mouseY, 0);
         renderTopButtons(graphics, font, l, mouseX, mouseY, screenWidth, screenHeight);
         if (l.hasTabs()) renderTabs(graphics, font, l, mouseX, mouseY);
@@ -597,46 +630,39 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     private String headerTitle() {
         if (switchTargetNode != null) {
-            return "§e⟲ " + Component.translatable("gui.gtcalcboard.switch_recipe.title", switchTargetNode.name).getString();
+            return Component.translatable("gui.gtcalcboard.switch_recipe.title", switchTargetNode.name).getString();
         }
         ContextualWireTarget target = contextualWireTarget;
         if (target != null) {
             String stackName = target.sourceStack() != null ? target.sourceStack().getDisplayName() : "Item";
-            return target.sourceIsInput()
-                    ? "§a➔ " + Component.translatable("gui.gtcalcboard.search.producers_for", stackName).getString()
-                    : "§6➔ " + Component.translatable("gui.gtcalcboard.search.consumers_for", stackName).getString();
+            return Component.translatable(target.sourceIsInput() ? "gui.gtcalcboard.search.producers_for" : "gui.gtcalcboard.search.consumers_for", stackName).getString();
         }
-        return "§6➕ " + Component.translatable("gui.gtcalcboard.add_recipe").getString();
+        return Component.translatable("gui.gtcalcboard.hotkey_hud.add").getString();
     }
 
     private void renderTopButtons(GuiGraphics graphics, Font font, Layout l, int mouseX, int mouseY, int sw, int sh) {
         int btnY = l.y() + 30;
         boolean tooltips = !filterDialog.visible;
 
-        int helpX = l.helpBtnX();
-        boolean helpHover = hit(mouseX, mouseY, helpX, btnY, TOP_BTN_W, TOP_BTN_H);
-        graphics.fill(helpX, btnY, helpX + TOP_BTN_W, btnY + TOP_BTN_H, helpHover ? 0xFF334155 : 0xFF1E293B);
-        graphics.renderOutline(helpX, btnY, TOP_BTN_W, TOP_BTN_H, helpHover ? 0xFFF59E0B : 0xFF475569);
-        graphics.drawCenteredString(font, "?", helpX + TOP_BTN_W / 2, btnY + 4, helpHover ? 0xFFFBBF24 : 0xFF94A3B8);
-        if (helpHover && tooltips) renderTooltipKey(graphics, font, "gui.gtcalcboard.search.help_tooltip", mouseX, mouseY, sw, sh);
-
-        int favX = l.favBtnX();
-        boolean favHover = hit(mouseX, mouseY, favX, btnY, TOP_BTN_W, TOP_BTN_H);
-        boolean favOnly = showFavoritesOnly;
-        graphics.fill(favX, btnY, favX + TOP_BTN_W, btnY + TOP_BTN_H, favHover ? 0xFF3D3A20 : (favOnly ? 0xFF353018 : 0xFF1E293B));
-        graphics.renderOutline(favX, btnY, TOP_BTN_W, TOP_BTN_H, favOnly ? 0xFFFFD700 : (favHover ? 0xFF94A3B8 : 0xFF475569));
-        graphics.drawCenteredString(font, favOnly ? "⭐" : "☆", favX + TOP_BTN_W / 2, btnY + 4, favOnly ? 0xFFFFD700 : 0xFF94A3B8);
-        if (favHover && tooltips) {
+        if (topButton(graphics, font, l.helpBtnX(), btnY, "?", false, mouseX, mouseY) && tooltips) {
+            renderTooltipKey(graphics, font, "gui.gtcalcboard.search.help_tooltip", mouseX, mouseY, sw, sh);
+        }
+        if (topButton(graphics, font, l.favBtnX(), btnY, showFavoritesOnly ? "★" : "☆", showFavoritesOnly, mouseX, mouseY) && tooltips) {
             ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.filter.favorites_tooltip"), mouseX, mouseY, sw, sh);
         }
-
-        int filterX = l.filterBtnX();
-        boolean filterHover = hit(mouseX, mouseY, filterX, btnY, TOP_BTN_W, TOP_BTN_H);
         boolean filterActive = !ClientSearchFilter.Config.getInstance().getExcludedCategories().isEmpty();
-        graphics.fill(filterX, btnY, filterX + TOP_BTN_W, btnY + TOP_BTN_H, filterHover ? 0xFF334155 : (filterActive ? 0xFF2A3649 : 0xFF1E293B));
-        graphics.renderOutline(filterX, btnY, TOP_BTN_W, TOP_BTN_H, filterActive ? 0xFF38BDF8 : 0xFF475569);
-        graphics.drawCenteredString(font, "⚙", filterX + TOP_BTN_W / 2, btnY + 4, filterActive ? 0xFF38BDF8 : 0xFF94A3B8);
-        if (filterHover && tooltips) renderTooltipKey(graphics, font, "gui.gtcalcboard.filter.btn_tooltip", mouseX, mouseY, sw, sh);
+        if (topButton(graphics, font, l.filterBtnX(), btnY, "⚙", filterActive, mouseX, mouseY) && tooltips) {
+            renderTooltipKey(graphics, font, "gui.gtcalcboard.filter.btn_tooltip", mouseX, mouseY, sw, sh);
+        }
+    }
+
+    /** One of the small square buttons beside the search box. Returns whether the mouse is on it. */
+    private static boolean topButton(GuiGraphics graphics, Font font, int x, int y, String glyph, boolean on, int mouseX, int mouseY) {
+        boolean hover = hit(mouseX, mouseY, x, y, TOP_BTN_W, TOP_BTN_H);
+        graphics.fill(x, y, x + TOP_BTN_W, y + TOP_BTN_H, hover ? Theme.ROW_HOVER : Theme.CARD);
+        graphics.renderOutline(x, y, TOP_BTN_W, TOP_BTN_H, on ? Theme.SELECTED : hover ? Theme.HOVER_LINE : Theme.CARD_LINE);
+        graphics.drawString(font, glyph, x + (TOP_BTN_W - font.width(glyph)) / 2, y + 4, on ? Theme.SELECTED : hover ? Theme.TEXT : Theme.MUTED, false);
+        return hover;
     }
 
     /** Tooltip from a lang key, split into lines on "\n". */
@@ -652,8 +678,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
     private void renderListArea(GuiGraphics graphics, Font font, Layout l, int mouseX, int mouseY, int sw, int sh) {
         int listX = l.listX(), listY = l.listY(), listW = l.listW(), listH = l.listH();
-        graphics.fill(listX, listY, listX + listW, listY + listH, 0xFF14171E);
-        graphics.renderOutline(listX, listY, listW, listH, 0xFF3D4455);
+        graphics.fill(listX, listY, listX + listW, listY + listH, Theme.BAR);
+        graphics.renderOutline(listX, listY, listW, listH, Theme.LINE);
 
         int visibleRows = l.visibleRows();
         int maxScroll = maxScroll(l);
@@ -663,8 +689,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             if (ClientSearch.Cache.getCachedRecipeCount() == 0 || !ClientSearch.Cache.GLOBAL_CACHED) {
                 renderLoadingProgressBar(graphics, font, listX, listY, listW, listH);
             } else {
-                String emptyMsg = "§7" + Component.translatable("gui.gtcalcboard.no_matching_recipes").getString();
-                graphics.drawCenteredString(font, emptyMsg, listX + listW / 2, listY + listH / 2 - 4, 0xFF888888);
+                String emptyMsg = Component.translatable("gui.gtcalcboard.no_matching_recipes").getString();
+                graphics.drawString(font, emptyMsg, listX + (listW - font.width(emptyMsg)) / 2, listY + listH / 2 - 4, Theme.MUTED, false);
             }
         } else {
             renderRecipeRows(graphics, font, l, mouseX, mouseY);
@@ -674,8 +700,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                 int barY = listY + 2 + (int) ((double) scrollOffset / maxScroll * (scrollTrackH - barH));
                 int barX = listX + listW - 4;
                 boolean barHover = mouseX >= barX - 4 && mouseX <= barX + 8 && mouseY >= listY + 2 && mouseY <= listY + 2 + scrollTrackH;
-                graphics.fill(barX, listY + 2, barX + 3, listY + 2 + scrollTrackH, 0x44000000);
-                graphics.fill(barX, barY, barX + 3, barY + barH, isDraggingScrollBar || barHover ? 0xFF8EA5C8 : 0xFF657595);
+                graphics.fill(barX, listY + 2, barX + 3, listY + 2 + scrollTrackH, Theme.LINE);
+                graphics.fill(barX, barY, barX + 3, barY + barH, isDraggingScrollBar || barHover ? Theme.MUTED : Theme.HOVER_LINE);
             }
         }
 
@@ -697,21 +723,21 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         String dots = ".".repeat((int) ((System.currentTimeMillis() / 400L) % 4));
         var progress = ClientSearch.Cache.CACHING_PROGRESS;
         String phaseText = Component.translatable(progress.phaseKey()).getString();
-        String phaseTitle = "§e⏳ " + Component.translatable("gui.gtcalcboard.loading_recipes_phase",
+        String phaseTitle = Component.translatable("gui.gtcalcboard.loading_recipes_phase",
                 progress.currentPhase(), progress.totalPhases(), phaseText).getString() + dots;
 
         int centerX = listX + listW / 2;
         int centerY = listY + listH / 2;
-        graphics.drawCenteredString(font, phaseTitle, centerX, centerY - 20, 0xFFE0C040);
+        graphics.drawCenteredString(font, phaseTitle, centerX, centerY - 20, Theme.SELECTED);
 
         int barW = Math.min(220, listW - 40);
         int barH = 6;
         int barX = centerX - barW / 2;
         int barY = centerY - 4;
-        graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF222733);
-        graphics.renderOutline(barX, barY, barW, barH, 0xFF3D4659);
+        graphics.fill(barX, barY, barX + barW, barY + barH, Theme.PANEL);
+        graphics.renderOutline(barX, barY, barW, barH, Theme.CARD_LINE);
         float fillRatio = Math.max(0.15f, (float) progress.currentPhase() / progress.totalPhases());
-        graphics.fill(barX + 1, barY + 1, barX + (int) (barW * fillRatio) - 1, barY + barH - 1, 0xFF4A90E2);
+        graphics.fill(barX + 1, barY + 1, barX + (int) (barW * fillRatio) - 1, barY + barH - 1, Theme.SELECTED);
 
         if (progress.detail() != null && !progress.detail().isEmpty()) {
             graphics.drawCenteredString(font, "§7" + progress.detail(), centerX, centerY + 8, 0xFFAAAAAA);
@@ -753,12 +779,11 @@ public class ClientSearchDialog implements ClientDialog.Modal {
 
         // Background
         boolean highlighted = rowHover || stickyHoverRecipe == sr;
-        if (highlighted || isDefault) {
-            graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, highlighted ? 0xFF2A3649 : 0xFF1B2436);
-            graphics.renderOutline(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 2, highlighted ? 0xFFFFD700 : 0xFF38BDF8);
-        } else {
-            graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1, rowIdx % 2 == 0 ? 0xFF1A1E26 : 0xFF161A21);
-        }
+        graphics.fill(listX + 1, rowY + 1, listX + listW - 1, rowY + ROW_HEIGHT - 1,
+                highlighted ? Theme.ROW_HOVER : rowIdx % 2 == 0 ? Theme.PANEL : Theme.BAR);
+        if (highlighted) graphics.renderOutline(listX + 1, rowY + 1, listW - 2, ROW_HEIGHT - 2, Theme.HOVER_LINE);
+        // The recipe EMI would pick gets an amber bar on its left edge.
+        if (isDefault) graphics.fill(listX + 1, rowY + 1, listX + 3, rowY + ROW_HEIGHT - 1, Theme.SELECTED);
 
         boolean hasStack = target != null && target.sourceStack() != null;
         ClientSearch.MatchedOutputResult matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery,
@@ -767,22 +792,23 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         String matchedName = matched != null ? matched.name() : null;
         int iconW = Viewer.getActiveAdapter().renderRowIcon(graphics, font, sr.recipe(), listX, rowY, matchedId, matchedName);
 
-        // Text: name on the first line; category plus power or the matched output on the second
+        // Text: name on the first line. Second line: the recipe type (unless its tab is picked), time and power, and the matched output.
         String rName = sr.displayName();
-        String catText = !sr.categoryName().isEmpty() ? "§7[" + sr.categoryName() + "§7]" : (!sr.categoryId().isEmpty() ? "§7[" + sr.categoryId() + "§7]" : "");
-        String badge = !sr.isSupported() ? "§6[" + Component.translatable("gui.gtcalcboard.search.badge.unsupported").getString() + "] " : "";
-        String line1 = (isDefault ? "§6★ " : "") + badge + (isDefault ? "§b" : "§f") + rName;
-        String genInfo = resolveGenerationInfo(sr);
-        String extra = genInfo != null ? genInfo
-                : matchedName != null && !matchedName.isEmpty() && !matchedName.equalsIgnoreCase(rName) ? "§8➔ §e" + matchedName : null;
-        String line2 = extra == null ? catText : catText.isEmpty() ? extra : catText + " " + extra;
+        List<String> second = new ArrayList<>();
+        String cat = !sr.categoryName().isEmpty() ? sr.categoryName() : sr.categoryId();
+        if (selectedTab == null && !cat.isEmpty()) second.add(cat);
+        String info = rowInfo(sr);
+        if (!info.isEmpty()) second.add(info);
+        if (matchedName != null && !matchedName.isEmpty() && !matchedName.equalsIgnoreCase(rName)) second.add(matchedName);
+        String line1 = (sr.isSupported() ? "" : "[" + Component.translatable("gui.gtcalcboard.search.badge.unsupported").getString() + "] ") + rName;
+        String line2 = String.join(" · ", second);
 
         int textStartX = listX + Math.max(58, iconW + 4);
         int maxTextW = (btnX - 24) - textStartX;
         if (maxTextW > 20) {
-            graphics.drawString(font, font.plainSubstrByWidth(line1, maxTextW), textStartX, rowY + 6, isDefault ? 0xFF38BDF8 : 0xFFFFFFFF, false);
+            graphics.drawString(font, font.plainSubstrByWidth(line1, maxTextW), textStartX, rowY + 6, isDefault ? Theme.SELECTED : Theme.TEXT, false);
             if (!line2.isEmpty()) {
-                graphics.drawString(font, font.plainSubstrByWidth(line2, maxTextW), textStartX, rowY + 18, 0xFFAAAAAA, false);
+                graphics.drawString(font, font.plainSubstrByWidth(line2, maxTextW), textStartX, rowY + 18, Theme.MUTED, false);
             }
         }
 
@@ -791,17 +817,15 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         int favStarX = btnX - 20;
         boolean favStarHover = hit(mouseX, mouseY, favStarX, btnY, 16, 18);
         if (isFav || favStarHover || highlighted) {
-            graphics.drawString(font, isFav ? "⭐" : "☆", favStarX + 4, btnY + 5, isFav ? 0xFFFFD700 : (favStarHover ? 0xFFFDE047 : 0xFF64748B), false);
+            graphics.drawString(font, isFav ? "★" : "☆", favStarX + 4, btnY + 5, isFav ? Theme.SELECTED : favStarHover ? Theme.TEXT : Theme.FAINT, false);
         }
 
         // Add / Switch button
         boolean btnHover = hit(mouseX, mouseY, btnX, btnY, ROW_BTN_W, btnH);
-        graphics.fill(btnX, btnY, btnX + ROW_BTN_W, btnY + btnH, btnHover ? 0xFF2A6840 : 0xFF1E4D2F);
-        graphics.renderOutline(btnX, btnY, ROW_BTN_W, btnH, 0xFF359050);
-        String btnText = switchTargetNode != null
-                ? "⟲ " + Component.translatable("gui.gtcalcboard.switch_recipe.apply").getString()
-                : "➕ " + Component.translatable("gui.gtcalcboard.add_btn").getString();
-        graphics.drawCenteredString(font, btnText, btnX + ROW_BTN_W / 2, btnY + 5, 0xFFFFFFFF);
+        graphics.fill(btnX, btnY, btnX + ROW_BTN_W, btnY + btnH, btnHover ? Theme.ROW_HOVER : Theme.CARD);
+        graphics.renderOutline(btnX, btnY, ROW_BTN_W, btnH, btnHover ? Theme.SELECTED : Theme.CARD_LINE);
+        String btnText = Component.translatable(switchTargetNode != null ? "gui.gtcalcboard.switch_recipe.apply" : "gui.gtcalcboard.add_btn").getString();
+        graphics.drawString(font, btnText, btnX + (ROW_BTN_W - font.width(btnText)) / 2, btnY + 5, btnHover ? Theme.SELECTED : Theme.TEXT, false);
     }
 
     /** The machine tab row: All, then one chip per recipe type; the chosen one lit up. Scrolls sideways when too long. */
@@ -809,7 +833,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         int rowX = l.listX(), rowW = l.listW(), y = l.tabY();
         List<Chip> chips = chips(font, l);
         Chip last = chips.get(chips.size() - 1);
-        int maxTabScroll = Math.max(0, last.x() + last.w() + tabScroll - rowX - rowW);
+        maxTabScroll = Math.max(0, last.x() + last.w() + tabScroll - rowX - rowW);
         if (tabScroll > maxTabScroll) {
             tabScroll = maxTabScroll;
             chips = chips(font, l);
@@ -825,8 +849,17 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             graphics.drawString(font, c.count(), c.x() + 9 + font.width(c.name()), y + 3, ClientGui.Theme.FAINT, false);
         }
         graphics.disableScissor();
-        if (tabScroll > 0) graphics.drawString(font, "‹", rowX - 7, y + 3, ClientGui.Theme.MUTED, false);
-        if (tabScroll < maxTabScroll) graphics.drawString(font, "›", rowX + rowW + 3, y + 3, ClientGui.Theme.MUTED, false);
+        if (tabScroll > 0) tabArrow(graphics, font, rowX, y, "<", mouseX, mouseY);
+        if (tabScroll < maxTabScroll) tabArrow(graphics, font, rowX + rowW - TAB_ARROW_W, y, ">", mouseX, mouseY);
+    }
+
+    /** Covers the cut-off tab at one end of the row; a click scrolls the tabs. */
+    private static void tabArrow(GuiGraphics graphics, Font font, int x, int y, String glyph, int mouseX, int mouseY) {
+        boolean hover = hit(mouseX, mouseY, x, y, TAB_ARROW_W, TAB_H);
+        graphics.fill(x - 4, y, x + TAB_ARROW_W + 4, y + TAB_H, Theme.PANEL);
+        graphics.fill(x, y, x + TAB_ARROW_W, y + TAB_H, hover ? Theme.ROW_HOVER : Theme.CARD);
+        graphics.renderOutline(x, y, TAB_ARROW_W, TAB_H, hover ? Theme.SELECTED : Theme.CARD_LINE);
+        graphics.drawString(font, glyph, x + (TAB_ARROW_W - font.width(glyph)) / 2 + 1, y + 3, hover ? Theme.SELECTED : Theme.TEXT, false);
     }
 
     public static final class Spawner {

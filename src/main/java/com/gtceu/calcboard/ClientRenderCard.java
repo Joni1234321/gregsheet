@@ -146,6 +146,8 @@ public class ClientRenderCard {
         }
         int available = x + cardW - (showButtons ? 56 : 4) - titleX;
         String title = textCache.title;
+        int bracket = title.indexOf(" (");
+        if (font.width(title) > available && bracket > 0) title = title.substring(0, bracket);
         if (font.width(title) > available) {
             title = font.getSplitter().formattedHeadByWidth(title, Math.max(0, available - font.width("…")), net.minecraft.network.chat.Style.EMPTY) + "…";
         }
@@ -305,7 +307,7 @@ public class ClientRenderCard {
 
         if (view != null && view.tag() != null) {
             boolean outRight = ax > slot.x();
-            int color = isInput ? Theme.INPUT : Theme.OUTPUT;
+            int color = view.pinColor() == Theme.VOIDED ? Theme.VOIDED : isInput ? Theme.INPUT : Theme.OUTPUT;
             int w = font.width(view.tag()) + 6;
             int tx = outRight ? ax + 5 : ax - 5 - w;
             graphics.fill(tx, ay - 6, tx + w, ay + 6, Theme.CANVAS);
@@ -764,7 +766,7 @@ public class ClientRenderCard {
             return new PortView(null, pin);
         }
 
-        /** Amber tag: what an unwired output makes that nothing uses. Voided outputs are purple and get no tag. */
+        /** Amber tag: what an unwired output makes that nothing uses. Voided outputs are purple and tagged "Voided". */
         private PortView outputView(ClientGuiCard widget, CoreModelGraph graph, CoreModelNode node, int idx, boolean isOperational) {
             CoreModelRecipe.Stack out = node.outputs.get(idx);
             boolean batch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
@@ -772,7 +774,9 @@ public class ClientRenderCard {
             CoreSolver.PortFlowStats stats = graph == null ? null : (batch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx));
             boolean isConnected = stats != null && stats.isConnected();
             if (!isOperational) return new PortView(null, Theme.PROBLEM);
-            if (node.portVisibility.isOutputPortVoided(idx)) return new PortView(null, Theme.VOIDED);
+            if (node.portVisibility.isOutputPortVoided(idx)) {
+                return new PortView(Component.translatable("gui.gtcalcboard.voided_outputs").getString(), Theme.VOIDED);
+            }
             if (!isConnected) {
                 boolean makesSome = batch || amount > 1e-9;
                 return new PortView(makesSome ? "+" + shortAmount(amount, out, batch) : null, makesSome ? Theme.OUTPUT : Theme.FAINT);

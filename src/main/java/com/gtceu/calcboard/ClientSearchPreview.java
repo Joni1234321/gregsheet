@@ -140,10 +140,12 @@ public class ClientSearchPreview {
         int cardX = b[0], cardY = b[1], cardW = b[2], cardH = b[3];
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 300);
-        graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xF00A0F1D);
-        graphics.renderOutline(cardX, cardY, cardW, cardH, 0xFF38BDF8);
-        graphics.fill(cardX, cardY, cardX + cardW, cardY + 18, 0xFF1E293B);
-        graphics.drawString(font, font.plainSubstrByWidth(title, cardW - 12), cardX + 6, cardY + 5, 0xFFFFFFFF, false);
+        graphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, ClientGui.Theme.PANEL);
+        graphics.renderOutline(cardX, cardY, cardW, cardH, ClientGui.Theme.CARD_LINE);
+        graphics.fill(cardX + 1, cardY + 1, cardX + cardW - 1, cardY + 18, ClientGui.Theme.BAR);
+        int typeEnd = title.indexOf("] ");
+        if (font.width(title) > cardW - 12 && typeEnd >= 0) title = title.substring(typeEnd + 2);
+        graphics.drawString(font, font.plainSubstrByWidth(title, cardW - 12), cardX + 6, cardY + 5, ClientGui.Theme.TEXT, false);
     }
 
     private static void drawUnsupportedWarning(GuiGraphics graphics, Font font, int[] b) {

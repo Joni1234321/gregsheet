@@ -204,9 +204,10 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     @Override
     public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
         if (viewerRecipe instanceof EmiRecipe r) {
-            var inputs = r.getInputs();
-            EmiStack first = !inputs.isEmpty() && !inputs.get(0).getEmiStacks().isEmpty() ? inputs.get(0).getEmiStacks().get(0) : null;
-            return Viewer.renderRowIcon(graphics, font, listX, rowY, first, false, r.getOutputs(),
+            List<EmiStack> inputs = r.getInputs().stream()
+                    .filter(in -> !in.isEmpty() && !in.getEmiStacks().isEmpty())
+                    .map(in -> in.getEmiStacks().get(0)).toList();
+            return Viewer.renderRowIcon(graphics, font, listX, rowY, inputs, false, r.getOutputs(),
                     s -> (matchedOutputId != null && matchedOutputId.equals(s.getId()))
                             || (matchedOutputName != null && s.getName() != null && matchedOutputName.equalsIgnoreCase(s.getName().getString())),
                     (s, x) -> s.render(graphics, x, rowY + 8, 0));

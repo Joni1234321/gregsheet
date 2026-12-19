@@ -149,6 +149,27 @@ public class ClientGuiToolbar {
         CoreStorage.getInstance().setTimeUnit(unit);
         CoreStorage.getInstance().saveForCurrentContext();
         screen.markSummaryDirty();
+        hintIfTiny(unit);
+    }
+
+    /** Whether most of these rates (per second) would show as less than 0.1 in this unit. */
+    private static boolean mostlyTiny(List<Double> rates, CoreModelTypes.RateUnit unit) {
+        long tiny = rates.stream().filter(r -> Math.abs(r) * unit.factor < 0.1).count();
+        return tiny * 2 > rates.size();
+    }
+
+    private void hintIfTiny(CoreModelTypes.RateUnit unit) {
+        CoreSolverSummary.Balance summary = screen.cachedSummary;
+        if (summary == null || unit == CoreModelTypes.RateUnit.PER_RECIPE) return;
+        List<Double> rates = new ArrayList<>(summary.rawInputs().values());
+        rates.addAll(summary.netOutputs().values());
+        if (rates.isEmpty() || !mostlyTiny(rates, unit)) return;
+        for (CoreModelTypes.RateUnit bigger : CoreModelTypes.RateUnit.values()) {
+            if (bigger != CoreModelTypes.RateUnit.PER_RECIPE && bigger.factor > unit.factor && !mostlyTiny(rates, bigger)) {
+                ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.small_numbers", unit.suffix, bigger.suffix));
+                return;
+            }
+        }
     }
 
     private void toggleMenu() {

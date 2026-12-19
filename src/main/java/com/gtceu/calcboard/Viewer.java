@@ -95,25 +95,34 @@ public final class Viewer {
         }
     }
 
-    /** Search row icon for a recipe already turned into a board node: first input, arrow, outputs. */
+    /** Search row icon for a recipe already turned into a board node: inputs, arrow, outputs. */
     static int renderNodeRowIcon(GuiGraphics graphics, Font font, CoreModelNode rn, int listX, int rowY,
                                  ResourceLocation matchedId, String matchedName) {
-        return renderRowIcon(graphics, font, listX, rowY, rn.inputs.isEmpty() ? null : rn.inputs.get(0),
+        return renderRowIcon(graphics, font, listX, rowY, rn.inputs,
                 rn.isGenerator(), rn.outputs,
                 s -> (matchedId != null && matchedId.equals(s.id)) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())),
                 (s, x) -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8));
     }
 
     /**
-     * Draws a search row icon and returns its width. Up to three outputs are shown (two for generators,
-     * which get a ⚡), the matched one first, then a "+n" badge for the rest.
+     * Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs
+     * for generators, which get a ⚡), the matched output first, with a "+n" badge for the rest.
      */
-    static <T> int renderRowIcon(GuiGraphics graphics, Font font, int listX, int rowY, T firstInput, boolean generator,
+    static <T> int renderRowIcon(GuiGraphics graphics, Font font, int listX, int rowY, List<T> inputs, boolean generator,
                                  List<T> outputs, Predicate<T> matched, ObjIntConsumer<T> draw) {
         int x = listX + 6;
-        if (firstInput != null) draw.accept(firstInput, x);
-        x += 18;
-        graphics.drawString(font, "➔", x + 2, rowY + 12, 0xFF657595, false);
+        int shownInputs = Math.min(inputs.size(), 4);
+        for (int i = 0; i < shownInputs; i++) {
+            draw.accept(inputs.get(i), x);
+            x += 18;
+        }
+        if (inputs.isEmpty()) x += 18;
+        if (inputs.size() > shownInputs) {
+            String more = "+" + (inputs.size() - shownInputs);
+            graphics.drawString(font, more, x, rowY + 12, ClientGui.Theme.MUTED, false);
+            x += font.width(more) + 2;
+        }
+        graphics.drawString(font, "➔", x + 2, rowY + 12, ClientGui.Theme.FAINT, false);
         x += 14;
         if (generator) {
             graphics.drawString(font, "⚡", x + 2, rowY + 12, 0xFFFFD700, false);
@@ -135,7 +144,7 @@ public final class Viewer {
         }
         if (sorted.size() > max) {
             String badge = "+" + (sorted.size() - max);
-            graphics.drawString(font, badge, x, rowY + 12, 0xFF94A3B8, false);
+            graphics.drawString(font, badge, x, rowY + 12, ClientGui.Theme.MUTED, false);
             x += font.width(badge) + 2;
         }
         return x - listX;
