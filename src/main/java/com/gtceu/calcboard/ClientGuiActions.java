@@ -14,14 +14,6 @@ public class ClientGuiActions {
     private static void notice(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable(key, args)); }
     private static void problem(String key, Object... args) { ClientGuiWidgets.Notice.problem(Component.translatable(key, args)); }
 
-    public void addNode(CoreModelNode node) {
-        Provisioning.provision(node, CoreStorage.getInstance().pageManager.getActivePage());
-        screen.getGraph().addNode(node);
-        screen.rebuildWidgets();
-        ClientTutorial.INSTANCE.onNodeAdded(node);
-        ClientWebIcons.Prewarmer.INSTANCE.enqueue(node);
-    }
-
     public void batchApplyPageTargetVoltage() {
         CoreStoragePages.Page activePage = CoreStorage.getInstance().pageManager.getActivePage();
         if (activePage == null || activePage.defaultVoltageTier == null) return;

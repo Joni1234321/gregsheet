@@ -55,7 +55,7 @@ Original notes:
 
 Original notes:
 - Add `client/web/BoardEditApi.java` and register `POST /api/edit` in `ClientWeb.registerHandlers`. A request holds a page id and one action.
-- Run edits on the game's main thread with `Minecraft.submit`, as `ClientWeb.SyncBus.getCurrentSnapshotJson` does.
+- Run edits on the game's main thread with `ClientWeb.GameThread.call`.
 - Reuse the commands in `CoreHistory`, and record them in that page's `CoreStoragePages.Page.getHistoryManager()`. Undo is then shared with the game.
 - After each edit: recalculate with `CoreSolver.computeSummary`, save with `CoreStorage.saveForCurrentContext()`, and call `ClientWeb.SyncBus.publishCurrentBoard()`. If `ClientGuiScreen` is open on that page, also call `rebuildWidgets()` and `markSummaryDirty()`.
 - **Safety:** every answer currently sends `Access-Control-Allow-Origin: *`, so any website the user visits can read their boards. Remove it, including in `ClientWeb.SyncBus.handleSseConnection`. Check the `Host` and `Origin` headers, and require a per-session key for edits. Keep the server on 127.0.0.1. Make sure the preview script still works with these checks.
@@ -85,7 +85,7 @@ Read on 2026-12-19, before the code clean-up. Check that they still hold.
 - `ClientGuiActions` has the in-game edit logic, but it needs an open `ClientGuiScreen`. Deleting has extra rules there (`removeNode`: grouped machines, their frame, wires, and a module's sub-page). Move such logic into shared code instead of copying it.
 - `ClientGuiActions.undo` and `redo` always use the active page. The browser can show another page, so use the history of the page named in the request.
 - Done: `/api/board?pageId=` now builds its answer on the game's main thread, because `ClientWebJson.serializeToJson` moves cards in shared machine panels (`relayoutEmbeddedCards`).
-- `/api/board` without a page id returns a stored snapshot. In-game `undo` and `redo` do not publish a new one, so check that in-game edits reach the browser.
+- Done: `/api/board` and `/api/pages` are always built fresh on the game thread, and every in-game board change (undo and page switches too) tells open web pages within about 0.3 s (`ClientWeb.SyncBus.boardChanged`, called from `ClientGuiScreen.markSummaryDirty`).
 - `LocalWebServerDaemonTest.testMethodNotAllowedForPost` expects POST to be refused. Keep that true for the read-only addresses.
 - The author's design notes (in `author/main`, `docs/`) kept the dashboard view-only on purpose, for security and thread safety. That is why edits need the session key, run on the game thread, and only this PC can connect.
 

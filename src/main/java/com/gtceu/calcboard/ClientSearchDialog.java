@@ -223,35 +223,13 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             spawnX = center[0];
             spawnY = center[1];
         }
-        CoreModelRecipe.CompoundBuilder.CompoundCluster cluster = CoreUtil.ModCompat.isEmiLoaded() ? ViewerEmi.StepDetector.tryDetectAndBuild(sr.recipe(), null, spawnX, spawnY) : null;
-        if (cluster != null && !cluster.nodes().isEmpty()) {
-            cluster.nodes().forEach(parent.actionHandler::addNode);
-            if (cluster.frame() != null) parent.getGraph().addFrame(cluster.frame());
-            for (CoreModelGraph.ConnectionEdge edge : cluster.internalEdges()) { parent.getGraph().addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex()); }
-            if (target != null) { linkAndRebuild(target, target.sourceIsInput() ? cluster.nodes().get(cluster.nodes().size() - 1) : cluster.nodes().get(0)); }
-            parent.markSummaryDirty();
-            hide();
-            return;
+        List<CoreModelNode> nodes = Viewer.placeRecipe(sr.recipe(), spawnX, spawnY);
+        if (nodes.isEmpty()) { CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName()); } else if (target != null) {
+            Spawner.linkContextualWire(parent, target, target.sourceIsInput() ? nodes.get(nodes.size() - 1) : nodes.get(0));
+            contextualWireTarget = null;
         }
-        CoreModelNode node = Spawner.convertRecipeToNode(sr.recipe());
-        if (node == null) {
-            CalcBoard.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName());
-            hide();
-            return;
-        }
-        node.posX = spawnX;
-        node.posY = spawnY;
-        parent.actionHandler.addNode(node);
-        CalcBoard.LOGGER.info("[GTCalcBoard] [UI] Added recipe node '{}' to board (Category: {}, Outputs: {}).", node.name, node.getRecipeCategoryId(), node.outputs.size());
-        if (target != null) linkAndRebuild(target, node);
-        parent.markSummaryDirty();
-        hide();
-    }
-
-    private void linkAndRebuild(ContextualWireTarget target, CoreModelNode node) {
-        Spawner.linkContextualWire(parent, target, node);
-        contextualWireTarget = null;
         parent.rebuildWidgets();
+        hide();
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {

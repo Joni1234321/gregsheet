@@ -41,7 +41,10 @@ public class ClientSearch {
 
     public enum Scope { ALL, INPUT, OUTPUT }
     public enum MatchType { GENERAL, MOD_ID, TAG, CATEGORY, MACHINE }
-    public record QueryTerm(String text, MatchType type, Scope scope, boolean negated) {}
+    /** A search word, with its variants worked out once: underscores as spaces, spaces as underscores, and trailing underscores cut. */
+    public record QueryTerm(String text, MatchType type, Scope scope, boolean negated, String spaced, String under, String clean) {
+        QueryTerm(String text, MatchType type, Scope scope, boolean negated) { this(text, type, scope, negated, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replaceAll("_+$", "").trim()); }
+    }
     public record AndGroup(List<QueryTerm> terms) {}
     public record ParsedQuery(List<AndGroup> orGroups, boolean isEmpty) {}
     private static final Pattern TOKEN_PATTERN = Pattern.compile("(!?(?:in:|input:|out:|output:|>|<|\\^|m:|ws:|machine:|workstation:))?\"([^\"]*)\"|\\[([^\\]]*)\\]|(\\S+)");
@@ -82,7 +85,7 @@ public class ClientSearch {
         int paren = nodeName.indexOf(" (");
         String baseName = (paren >= 0 ? nodeName.substring(0, paren) : nodeName).toLowerCase(Locale.ROOT).trim();
         if (baseName.isEmpty()) return null;
-        return bestBySharedInputs(allRecipes, inputId, templateInputIds, sr -> sr.categoryName() != null && sr.categoryName().toLowerCase(Locale.ROOT).contains(baseName));
+        return bestBySharedInputs(allRecipes, inputId, templateInputIds, sr -> sr.categoryLower().contains(baseName));
     }
 
     /** The supported recipe consuming inputId that shares the most other inputs with the template. */
@@ -202,10 +205,7 @@ public class ClientSearch {
     private static boolean containsAny(String hay, String text, String spaced, String under, String clean) { return hay.contains(text) || (!spaced.isEmpty() && hay.contains(spaced)) || (!under.isEmpty() && hay.contains(under)) || (!clean.isEmpty() && hay.contains(clean)); }
 
     private static boolean matchesTerm(CoreModelRecipe.Searchable recipe, QueryTerm term) {
-        String t = term.text();
-        String sp = t.replace('_', ' ').trim();
-        String un = t.replace(' ', '_').trim();
-        String cl = t.replaceAll("_+$", "").trim();
+        String t = term.text(), sp = term.spaced(), un = term.under(), cl = term.clean();
         String in = recipe.inputSearchIndex();
         String out = recipe.outputSearchIndex();
         Scope scope = term.scope();
@@ -215,15 +215,15 @@ public class ClientSearch {
             case TAG -> (scope != Scope.OUTPUT && containsAny(in, t, "", un, ""))
                     || (scope != Scope.INPUT && containsAny(out, t, "", un, ""));
             case CATEGORY -> scope == Scope.ALL && (recipe.categoryId().contains(t) || recipe.categoryId().contains(un)
-                    || recipe.categoryName().contains(t) || recipe.categoryName().contains(sp));
+                    || recipe.categoryLower().contains(t) || recipe.categoryLower().contains(sp));
             case MACHINE -> scope == Scope.ALL && matchesWorkstation(recipe, t, sp, un, cl);
             case GENERAL -> {
-                String dn = recipe.displayName().toLowerCase(Locale.ROOT);
+                String dn = recipe.nameLower();
                 yield switch (scope) {
                     case INPUT -> containsAny(in, t, sp, un, cl);
                     case OUTPUT -> containsAny(out, t, sp, un, cl) || containsAny(dn, t, sp, un, cl);
                     case ALL -> containsAny(dn, t, sp, un, cl)
-                            || containsAny(out, t, sp, un, cl) || containsAny(in, t, sp, un, cl) || containsAny(recipe.categoryName(), t, sp, "", cl) || containsAny(recipe.categoryId(), t, "", un, "") || recipe.modId().contains(t);
+                            || containsAny(out, t, sp, un, cl) || containsAny(in, t, sp, un, cl) || containsAny(recipe.categoryLower(), t, sp, "", cl) || containsAny(recipe.categoryId(), t, "", un, "") || recipe.modId().contains(t);
                 };
             }
         };
@@ -264,12 +264,8 @@ public class ClientSearch {
         for (AndGroup group : query.orGroups()) {
             for (QueryTerm term : group.terms()) {
                 if (term.negated() || term.scope() == Scope.INPUT || term.type() == MatchType.CATEGORY || term.type() == MatchType.MACHINE) continue;
-                String t = term.text().toLowerCase(Locale.ROOT).trim();
-                if (t.isEmpty()) continue;
-                String tSpaced = t.replace('_', ' ').trim();
-                String tUnder = t.replace(' ', '_').trim();
-                MatchedOutputResult match = matchOutputTerm(recipe, t, tSpaced, tUnder, true);
-                if (match == null) match = matchOutputTerm(recipe, t, tSpaced, tUnder, false);
+                MatchedOutputResult match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), true);
+                if (match == null) match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), false);
                 if (match != null) return match;
             }
         }
@@ -298,9 +294,7 @@ public class ClientSearch {
     /** Relevance score for sorting search results. */
     public static int calculateRelevanceScore(CoreModelRecipe.Searchable recipe, ParsedQuery query) {
         if (query.isEmpty()) return 0;
-        String dn = recipe.displayName().toLowerCase(Locale.ROOT);
-        String cat = recipe.categoryName().toLowerCase(Locale.ROOT);
-        String catId = recipe.categoryId().toLowerCase(Locale.ROOT);
+        String dn = recipe.nameLower(), cat = recipe.categoryLower(), catId = recipe.categoryId();
         int score = 0;
         for (AndGroup group : query.orGroups()) {
             StringJoiner joined = new StringJoiner(" ");
@@ -309,7 +303,7 @@ public class ClientSearch {
                 joined.add(term.text());
                 score += termScore(term, recipe, cat, catId, dn);
             }
-            String full = joined.toString().toLowerCase(Locale.ROOT);
+            String full = joined.toString();
             if (full.isEmpty()) continue;
             String fullUnder = full.replace(' ', '_');
             if (dn.equals(full)) score += 20000;
@@ -322,8 +316,7 @@ public class ClientSearch {
     }
 
     private static int termScore(QueryTerm term, CoreModelRecipe.Searchable recipe, String cat, String catId, String dn) {
-        String t = term.text();
-        String tUnder = t.replace(' ', '_');
+        String t = term.text(), tUnder = term.under();
         String in = recipe.inputSearchIndex();
         String out = recipe.outputSearchIndex();
         switch (term.type()) {
@@ -579,7 +572,7 @@ public class ClientSearch {
                             && (!supportedOnly || sr.isSupported()) && (!showFavoritesOnly || (sr.recipeId() != null && favoriteIds.contains(sr.recipeId()))) && matches(sr, parsedQuery)).map(sr -> {
                         int contextualScore = hasContext ? contextualScore(sr, target, wantProducers, targetIdPath, targetName) : 0;
                         int totalScore = contextualScore;
-                        String cat = sr.categoryId().toLowerCase(Locale.ROOT);
+                        String cat = sr.categoryId();
                         // Vanilla crafting and furnace recipes come after a machine that does the same job
                         if (!VANILLA_CATEGORIES.contains(cat)) totalScore += 100;
                         if (hasQuery) { totalScore += calculateRelevanceScore(sr, parsedQuery); } else if (cat.contains("turbine") || cat.contains("generator") || cat.contains("boiler")) { totalScore += 50; }

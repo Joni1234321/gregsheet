@@ -23,10 +23,13 @@ public final class CoreModelRecipe {
             String[] inputNames,
             String[] outputNames,
             boolean isSupported,
-            String workstationIndex
-
+            String workstationIndex,
+            /** displayName and categoryName lowercased once, for search. */
+            String nameLower,
+            String categoryLower
     ) {
         public Searchable(Object recipe, ResourceLocation recipeId, String displayName, String modId, String categoryId, String categoryName, String inputIndex, String outputIndex, ResourceLocation[] inputIds, ResourceLocation[] outputIds, String[] inputNames, String[] outputNames, boolean isSupported) { this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, ""); }
+        public Searchable(Object recipe, ResourceLocation recipeId, String displayName, String modId, String categoryId, String categoryName, String inputIndex, String outputIndex, ResourceLocation[] inputIds, ResourceLocation[] outputIds, String[] inputNames, String[] outputNames, boolean isSupported, String workstationIndex) { this(recipe, recipeId, displayName, modId, categoryId, categoryName, inputIndex, outputIndex, inputIds, outputIds, inputNames, outputNames, isSupported, workstationIndex, displayName.toLowerCase(Locale.ROOT), categoryName.toLowerCase(Locale.ROOT)); }
         private static <T> boolean any(T[] values, Object key, Predicate<T> test) { return key != null && values != null && Arrays.stream(values).anyMatch(test); }
         public boolean hasExactInput(ResourceLocation id) { return any(inputIds, id, r -> id.equals(r)); }
         public boolean hasExactOutput(ResourceLocation id) { return any(outputIds, id, r -> id.equals(r)); }

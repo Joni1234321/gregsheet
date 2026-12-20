@@ -53,16 +53,7 @@ public class ViewerEmi implements EmiPlugin {
     public static void addRecipeToBoard(EmiRecipe recipe) {
         if (recipe == null) return;
         double[] pos = ClientGuiScreen.getNextNodeCenterPosition();
-        var cluster = StepDetector.tryDetectAndBuild(recipe, null, pos[0], pos[1]);
-        if (cluster != null) {
-            var graph = CoreStorage.getInstance().pageManager.getActiveGraph();
-            for (CoreModelNode n : cluster.nodes()) {
-                ClientGuiActions.Provisioning.provision(n, CoreStorage.getInstance().pageManager.getActivePage());
-                graph.addNode(n);
-            }
-            if (cluster.frame() != null) graph.addFrame(cluster.frame());
-            for (CoreModelGraph.ConnectionEdge edge : cluster.internalEdges()) { graph.addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex()); }
-        } else { Viewer.addNodeToActivePage(ViewerEmi.Converter.convert(recipe), pos); }
+        if (Viewer.placeRecipe(recipe, pos[0], pos[1]).isEmpty()) return;
         String name = recipe.getId() != null ? recipe.getId().getPath() : "Recipe";
         Viewer.announceRecipeAdded(name.substring(name.lastIndexOf('/') + 1));
     }
@@ -405,28 +396,12 @@ public class ViewerEmi implements EmiPlugin {
     /** Adding favourites from the favourites dock. */
     public static final class FavoritesSpawner {
         public static void spawnFavoriteNode(ClientGuiScreen screen, EmiFavorite fav, double canvasX, double canvasY) {
-            CoreModelNode node = resolveRecipeNode(fav);
-            node.posX = canvasX;
-            node.posY = canvasY;
-            screen.actionHandler.addNode(node);
-            screen.recordCommand(new CoreHistory.AddNodes(node, "Add from Favorites Dock"));
+            Viewer.placeRecipe(resolveRecipeNode(fav), canvasX, canvasY);
             announce(screen, extractFavoriteName(fav));
         }
 
         public static void spawnRecipeNode(ClientGuiScreen screen, EmiRecipe recipe, double canvasX, double canvasY) {
-            var cluster = StepDetector.tryDetectAndBuild(recipe, null, canvasX, canvasY);
-            if (cluster != null) {
-                cluster.nodes().forEach(screen.actionHandler::addNode);
-                if (cluster.frame() != null) screen.getGraph().addFrame(cluster.frame());
-                for (CoreModelGraph.ConnectionEdge edge : cluster.internalEdges()) { screen.getGraph().addConnection(edge.fromNodeId(), edge.outputIndex(), edge.toNodeId(), edge.inputIndex()); }
-            } else {
-                CoreModelNode node = ViewerEmi.Converter.convert(recipe);
-                node.posX = canvasX;
-                node.posY = canvasY;
-                screen.actionHandler.addNode(node);
-                screen.recordCommand(new CoreHistory.AddNodes(node, "Add from Favorites Flyout"));
-            }
-            announce(screen, extractRecipeDisplayName(recipe));
+            if (!Viewer.placeRecipe(recipe, canvasX, canvasY).isEmpty()) announce(screen, extractRecipeDisplayName(recipe));
         }
 
         private static void announce(ClientGuiScreen screen, String name) {

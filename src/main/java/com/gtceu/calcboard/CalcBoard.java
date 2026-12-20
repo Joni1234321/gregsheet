@@ -90,7 +90,6 @@ public class CalcBoard {
                 tell(mc, Component.literal("§c⚠ ").append(Component.translatable("gui.gtcalcboard.web.bind_failed")));
                 return 0;
             }
-            ClientWeb.SyncBus.publishCurrentBoard();
             String url = daemon.getUrl();
             mc.tell(() -> {
                 try { net.minecraft.Util.getPlatform().openUri(java.net.URI.create(url)); } catch (Throwable ignored) {}

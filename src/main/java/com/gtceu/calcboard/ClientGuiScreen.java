@@ -169,6 +169,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         wireRenderer.markDirty();
         dialogManager.markDirty();
         for (ClientGuiCard nw : nodeWidgets) { nw.textCache.markDirty(); }
+        ClientWeb.SyncBus.boardChanged();
     }
 
     @Override public void containerTick() {
@@ -183,6 +184,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         super.containerTick();
         dialogManager.tick();
         dock.tick();
+        ClientWeb.SyncBus.tick();
         if (++nudgeScanTicks % 20 == 0) { ClientTutorial.Nudges.INSTANCE.checkTriggers(CoreStorage.getInstance().pageManager.getActivePage()); }
     }
 
@@ -463,7 +465,6 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             ClientGuiWidgets.Notice.problem(Component.translatable("gui.gtcalcboard.web.bind_failed"));
             return;
         }
-        ClientWeb.SyncBus.publishCurrentBoard();
         String url = daemon.getUrl();
         try { net.minecraft.Util.getPlatform().openUri(java.net.URI.create(url)); } catch (Throwable t) {
             CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to open system browser for web dashboard: {}", t.getMessage());

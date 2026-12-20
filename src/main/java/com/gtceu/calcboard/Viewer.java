@@ -47,12 +47,36 @@ public final class Viewer {
         return false;
     }
 
-    /** Adds a node from a recipe viewer to the active page at {@code pos}, set up like a node from search. */
-    static void addNodeToActivePage(CoreModelNode node, double[] pos) {
-        node.posX = pos[0];
-        node.posY = pos[1];
-        ClientGuiActions.Provisioning.provision(node, CoreStorage.getInstance().pageManager.getActivePage());
-        CoreStorage.getInstance().pageManager.getActiveGraph().addNode(node);
+    /** Puts a recipe on the active page at x, y as one undo step: the multi-step cluster it starts when EMI finds one, else one machine. Returns the new machines in order, empty if the recipe could not be read. */
+    static List<CoreModelNode> placeRecipe(Object recipe, double x, double y) {
+        CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
+        CoreModelRecipe.CompoundBuilder.CompoundCluster cluster = CoreUtil.ModCompat.isEmiLoaded() ? ViewerEmi.StepDetector.tryDetectAndBuild(recipe, null, x, y) : null;
+        List<CoreModelNode> nodes;
+        List<CoreModelGraph.ConnectionEdge> edges = List.of();
+        if (cluster != null) {
+            nodes = cluster.nodes();
+            edges = cluster.internalEdges();
+        } else {
+            CoreModelNode node = ClientSearchDialog.Spawner.convertRecipeToNode(recipe);
+            if (node == null) return List.of();
+            node.posX = x;
+            node.posY = y;
+            nodes = List.of(node);
+        }
+        for (CoreModelNode n : nodes) {
+            ClientGuiActions.Provisioning.provision(n, page);
+            page.graph.addNode(n);
+            ClientTutorial.INSTANCE.onNodeAdded(n);
+            ClientWebIcons.Prewarmer.INSTANCE.enqueue(n);
+        }
+        page.graph.addConnections(edges);
+        CoreHistory.Command add = new CoreHistory.AddNodes(nodes, edges, "Add " + nodes.get(0).name);
+        if (cluster != null && cluster.frame() != null) {
+            page.graph.addFrame(cluster.frame());
+            add = new CoreHistory.Compound(List.of(add, new CoreHistory.AddFrames(cluster.frame(), "")), add.getDescription());
+        }
+        page.historyManager.record(add);
+        return nodes;
     }
 
     /** "Recipe added" notice and sound; refreshes the board if it is open. */

@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -75,7 +74,6 @@ public final class ClientWeb {
             Map<String, String> params = queryParams(ex);
             sendIcon(ex, ClientWebIcons.DiskCache.INSTANCE.getOrRenderFluidIconResult(params.get("id"), parseTint(params.get("tint"))));
         }));
-        server.createContext("/api/status", get(ClientWeb::serveStatus));
         server.createContext("/api/session", get(ex -> {
             JsonObject session = new JsonObject();
             session.addProperty("editKey", INSTANCE.editKey);
@@ -202,26 +200,40 @@ public final class ClientWeb {
         sendResponse(exchange, 200, mime, content);
     }
 
+    /** ?pageId= for that page, else the open one (with the board's view when it is on screen). */
     private static void serveBoard(HttpExchange exchange) throws IOException {
-        Map<String, String> params = queryParams(exchange);
-        String pageId = params.get("pageId");
-        CoreStorage bm = CoreStorage.getInstance();
-        CoreStoragePages.Page found = pageId != null && !pageId.isEmpty() ? bm.pageManager.getPage(pageId).orElse(null) : "true".equals(params.get("live")) ? bm.pageManager.getActivePage() : null;
+        String pageId = queryParams(exchange).get("pageId");
         String json;
-        try {
-            // Reading a board works out its totals, so it must not race the game.
-            json = found != null ? GameThread.call(() -> ClientWebJson.serialize(found)) : SyncBus.getCurrentSnapshotJson();
-        } catch (Exception e) {
+        // Reading a board works out its totals, so it must not race the game.
+        try { json = GameThread.call(() -> boardJson(pageId)); } catch (Exception e) {
             sendError(exchange, 503, "The game is busy. Try again.");
             return;
         }
         sendResponse(exchange, 200, JSON, json.getBytes(StandardCharsets.UTF_8));
     }
 
+    private static String boardJson(String pageId) {
+        CoreStoragePages.Page page = pageId != null ? CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null) : null;
+        if (page != null) return ClientWebJson.serialize(page);
+        page = CoreStorage.getInstance().pageManager.getActivePage();
+        Minecraft mc = GameThread.gameOrNull();
+        if (mc != null && mc.screen instanceof ClientGuiScreen bs) return ClientWebJson.serialize(page.graph, page.id, page.name, bs.panX, bs.panY, bs.zoom);
+        return ClientWebJson.serialize(page);
+    }
+
     private static void servePages(HttpExchange exchange) throws IOException {
+        String json;
+        try { json = GameThread.call(ClientWeb::pagesJson); } catch (Exception e) {
+            sendError(exchange, 503, "The game is busy. Try again.");
+            return;
+        }
+        sendResponse(exchange, 200, JSON, json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String pagesJson() {
         CoreStorage bm = CoreStorage.getInstance();
         CoreStoragePages.Page active = bm.pageManager.getActivePage();
-        String activeId = active != null ? active.id : "default";
+        String activeId = active.id;
         JsonArray pages = new JsonArray();
         for (CoreStoragePages.Page p : bm.pageManager.getPages()) {
             JsonObject o = new JsonObject();
@@ -236,29 +248,7 @@ public final class ClientWeb {
         JsonObject answer = new JsonObject();
         answer.addProperty("activePageId", activeId);
         answer.add("pages", pages);
-        sendResponse(exchange, 200, JSON, GSON.toJson(answer).getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static void serveStatus(HttpExchange exchange) throws IOException {
-        JsonObject status = new JsonObject();
-        status.addProperty("status", "online");
-        status.addProperty("serverPort", INSTANCE.boundPort);
-        status.addProperty("serverUrl", INSTANCE.getUrl());
-        status.addProperty("activeClients", SyncBus.clients.size());
-        status.addProperty("timestamp", System.currentTimeMillis());
-        CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
-        status.addProperty("activePageId", active != null ? active.id : "default");
-        status.addProperty("activePageTitle", active != null ? active.name : "Untitled Page");
-        JsonArray pages = new JsonArray();
-        for (CoreStoragePages.Page p : CoreStorage.getInstance().pageManager.getPages()) {
-            JsonObject o = new JsonObject();
-            o.addProperty("id", p.id);
-            o.addProperty("title", p.name);
-            o.addProperty("nodeCount", p.graph.getNodes().size());
-            pages.add(o);
-        }
-        status.add("pages", pages);
-        sendResponse(exchange, 200, JSON, GSON.toJson(status).getBytes(StandardCharsets.UTF_8));
+        return GSON.toJson(answer);
     }
 
     static final int MAX_RECIPE_RESULTS = 50;
@@ -627,53 +617,26 @@ public final class ClientWeb {
     /** Sends live board updates to open web pages (Server-Sent Events). */
     public static final class SyncBus {
         public record SseClient(HttpExchange exchange, BlockingQueue<String> queue) {}
-        private static final AtomicReference<String> currentSnapshot = new AtomicReference<>("{}");
         private static final List<SseClient> clients = new CopyOnWriteArrayList<>();
         private static volatile boolean active = true;
+        /** When the board first changed since open web pages last heard of it; 0 when they are up to date. Game thread only. */
+        private static long changedAt;
         private SyncBus() {}
 
-        public static void publishSnapshot(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
-            currentSnapshot.set(ClientWebJson.serialize(graph, pageId, pageTitle, panX, panY, zoom));
-            ClientWebIcons.Prewarmer.INSTANCE.enqueue(graph);
-            broadcastPageUpdated(pageId != null ? pageId : "default");
-        }
-
-        /** Tells open web pages that a page changed. The active page's stored copy is refreshed too. */
-        public static void publishPageChanged(String pageId) {
-            CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
-            if (active != null && active.id.equals(pageId)) { publishCurrentBoard(); } else { broadcastPageUpdated(pageId != null ? pageId : ""); }
-        }
-
-        private static void broadcastPageUpdated(String pageId) {
-            broadcast("board_updated", "{\"pageId\":" + new com.google.gson.JsonPrimitive(pageId) + ",\"timestamp\":" + System.currentTimeMillis() + "}");
-        }
+        /** Tells open web pages that a page changed; they fetch it again. */
+        public static void publishPageChanged(String pageId) { broadcast("board_updated", "{\"pageId\":" + new com.google.gson.JsonPrimitive(pageId) + ",\"timestamp\":" + System.currentTimeMillis() + "}"); }
 
         public static void publishCurrentBoard() {
+            changedAt = 0;
             if (!ClientWeb.INSTANCE.running) return;
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
-            try {
-                Minecraft mc = GameThread.gameOrNull();
-                if (mc != null && mc.screen instanceof ClientGuiScreen bs) {
-                    publishSnapshot(bs.getGraph(), active != null ? active.id : "default", active != null ? active.name : "Untitled Page", bs.panX, bs.panY, bs.zoom);
-                    return;
-                }
-            } catch (Throwable ignored) {}
-            if (active != null) { publishSnapshot(active.graph, active.id, active.name, active.panX, active.panY, active.zoom); } else { publishSnapshot(new CoreModelGraph(), "default", "Untitled Page", 40.0, 40.0, 1.0); }
+            ClientWebIcons.Prewarmer.INSTANCE.enqueue(active.graph);
+            publishPageChanged(active.id);
         }
 
-        public static String getCurrentSnapshotJson() {
-            String json = currentSnapshot.get();
-            if (!"{}".equals(json)) return json;
-            try {
-                Minecraft mc = GameThread.gameOrNull();
-                if (mc != null && !mc.isSameThread()) {
-                    mc.submit(SyncBus::publishCurrentBoard).get(500, TimeUnit.MILLISECONDS);
-                    return currentSnapshot.get();
-                }
-            } catch (Throwable ignored) {}
-            publishCurrentBoard();
-            return currentSnapshot.get();
-        }
+        /** Called on every change to the open board; open web pages hear of it at most about three times a second (see tick). */
+        public static void boardChanged() { if (changedAt == 0) { changedAt = System.currentTimeMillis(); } }
+        public static void tick() { if (changedAt != 0 && System.currentTimeMillis() - changedAt > 300) { publishCurrentBoard(); } }
 
         public static void handleSseConnection(HttpExchange exchange) throws IOException {
             active = true;
@@ -714,7 +677,6 @@ public final class ClientWeb {
                 try { client.exchange().close(); } catch (Throwable ignored) {}
             }
             clients.clear();
-            currentSnapshot.set("{}");
             ClientWebIcons.Prewarmer.INSTANCE.clear();
             ClientWebIcons.Renderer.releaseSharedTarget();
         }
