@@ -268,16 +268,10 @@ object CoreLayout {
             for (i in items.indices) { for (id in items[i].nodeIds) indexOfNode[id] = i }
             val outs: List<MutableSet<Int>> = items.map { LinkedHashSet<Int>() }
             val ins: List<MutableSet<Int>> = items.map { LinkedHashSet<Int>() }
-            val onRail = HashSet<Int>()
             for (e in graph.connections) {
                 val a = indexOfNode[e.fromNodeId]
                 val b = indexOfNode[e.toNodeId]
                 if (a == null || b == null || a == b) continue
-                // Power wires run on their rail, so they don't pull a boiler into the line of machines.
-                if (graph.isPowerWire(e)) {
-                    onRail.addAll(listOf(a, b))
-                    continue
-                }
                 outs[a].add(b)
                 ins[b].add(a)
             }
@@ -302,20 +296,6 @@ object CoreLayout {
             loose.sortWith(compareBy<Int>({ items[it].y }, { items[it].x }))
             var width = 0.0
             var y = 0.0
-            // Boilers and turbines wired by power alone go in a row on top, the rail under them.
-            var makerX = 0.0
-            var makerHeight = 0.0
-            for (v in loose) {
-                if (v !in onRail) continue
-                items[v].moveTo(left + makerX, top)
-                makerX = snapUp(makerX + items[v].w + ROW_GAP)
-                makerHeight = Math.max(makerHeight, items[v].h)
-            }
-            loose.removeIf { it in onRail }
-            if (makerX > 0) {
-                width = makerX - ROW_GAP
-                y = snapUp(makerHeight + GROUP_GAP)
-            }
             for (group in groups) {
                 val size = placeGroup(items, group, outs, ins, left, top + y)
                 width = Math.max(width, size[0])

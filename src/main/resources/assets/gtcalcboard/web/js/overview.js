@@ -74,10 +74,17 @@ function stackSection(key, title, color, stacks, matches) {
     }
 }
 
-/** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns. */
+/** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns or a boiler makes; first what is left of the page's steam, or how short it is. Like ClientGuiSummary.renderPowerSection. */
 function powerSection(ov, matches) {
     const rows = (ov.power || []).filter(p => matches(p.name || ""));
     if (rows.length === 0 || !sectionHeader("power", "POWER", C.wirePower, rows.length, compactNumber(Math.abs(ov.totalEUt || 0)) + " EU/t")) return;
+    if (ov.steam) {
+        const left = ov.steam.made - ov.steam.burned, row = el("div", "ov-row");
+        const value = el("span", "ov-rate", (left >= 0 ? "+" : "-") + shortRate(Math.abs(left), "FLUID"));
+        value.style.color = left >= -1e-9 ? C.power : C.problem;
+        row.append(el("span", "ov-label", left >= -1e-9 ? "Steam left over" : "Steam short"), value);
+        overviewBody.append(row);
+    }
     for (const p of rows) {
         const row = el("div", "ov-row clickable");
         const steam = typeof p.steamPerSec === "number";

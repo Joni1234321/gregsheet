@@ -1,4 +1,5 @@
 package com.gtceu.calcboard.client
+import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.Side
@@ -261,10 +262,10 @@ object ClientRenderCard {
         if (bounds.contains(mouseX, mouseY)) { graphics.renderOutline(cx - 1, cy - 1, bounds.width + 2, bounds.height + 2, Theme.HOVER_LINE) }
     }
 
-    /** The slot tiles down both edges, each with its wire dot on the card edge, and the power tile when it is no slot. */
+    /** The slot tiles down both edges, each with its wire dot on the card edge (not steam, which takes no wire), and the power tile when it is no slot. */
     fun renderTiles(graphics: GuiGraphics, font: Font, node: CoreModelNode, bounds: Bounds, textCache: TextCache, reason: CoreSolver.Reason?, mx: Int, my: Int) {
         val power = bounds.powerTileBounds
-        if (!power.isEmpty && bounds.findPort(Side.INPUT, node.powerSlot()) == null) { powerTile(graphics, font, node, power, textCache, Theme.alpha(Theme.WIRE_POWER, 0x88)) }
+        if (!power.isEmpty && bounds.findPort(Side.INPUT, node.powerSlot()) == null) { powerTile(graphics, font, power, if (node.facing == Facing.NORMAL) Toggle.ON else Toggle.OFF, textCache.power, textCache.powerColor, textCache.powerNote, Theme.alpha(Theme.WIRE_POWER, 0x88)) }
         for (port in bounds.ports(Side.INPUT)) { renderTile(graphics, font, node, port, textCache, reason, mx, my) }
         for (port in bounds.ports(Side.OUTPUT)) { renderTile(graphics, font, node, port, textCache, reason, mx, my) }
     }
@@ -282,10 +283,11 @@ object ClientRenderCard {
         val view = (if (side == Side.INPUT) textCache.inputs else textCache.outputs)[idx]
         val t = port.slotBounds
         val iconLeft = if (port.anchorX <= t.x) Toggle.ON else Toggle.OFF
-        val power = side == Side.INPUT && idx == node.powerSlot()
+        val power = node.isPowerPort(side, idx)
         val tint = if (power) Theme.WIRE_POWER else view?.tint ?: 0
         val edge = if (selected) Theme.SELECTED else if (glowing) ClientTutorial.getGlowBorderColor(Theme.SELECTED) else if (port.hitBox.contains(mx, my)) Theme.HOVER_LINE else if (tint != 0) Theme.alpha(tint, 0x88) else Theme.SLOT_LINE
-        if (power) { powerTile(graphics, font, node, t, textCache, edge) }
+        if (power && side == Side.INPUT) { powerTile(graphics, font, t, iconLeft, textCache.power, textCache.powerColor, textCache.powerNote, edge) }
+        else if (power) { powerTile(graphics, font, t, iconLeft, view?.rate ?: "", Theme.POWER, view?.name ?: "", edge) }
         else {
             tileBox(graphics, t, tint, edge)
             val stack = (if (side == Side.INPUT) node.inputs else node.outputs)[idx]
@@ -300,6 +302,7 @@ object ClientRenderCard {
             graphics.fill(t.x + 1, t.y + 1, t.x + t.width - 1, t.y + t.height - 1, Theme.alpha(color, 0x26))
             graphics.fill(if (iconLeft == Toggle.ON) t.x else t.x + t.width - 2, t.y + 1, if (iconLeft == Toggle.ON) t.x + 2 else t.x + t.width, t.y + t.height - 1, color)
         }
+        if (power) return
         val ax = Math.round(port.anchorX)
         val ay = Math.round(port.anchorY)
         graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS)
@@ -336,17 +339,19 @@ object ClientRenderCard {
         graphics.pose().popPose()
     }
 
-    /** The power tile, last on the input side like GTNH Planner's: a yellow bolt, "128 EU/t" over "Power · 4A", the steam it burns, or for a generator the EU it makes over its steam. */
-    fun powerTile(graphics: GuiGraphics, font: Font, node: CoreModelNode, t: RectBounds, textCache: TextCache, edge: Int) {
+    /**
+     * A power tile like GTNH Planner's, with a yellow bolt: last on the input side "128 EU/t" over "Power · 4A", the steam it burns, or for a generator
+     * the EU it makes over its steam; on the output side the steam a boiler makes. Steam rates end in their pipe size when Pipes is on.
+     */
+    fun powerTile(graphics: GuiGraphics, font: Font, t: RectBounds, iconLeft: Toggle, big: String, bigColor: Int, small: String, edge: Int) {
         tileBox(graphics, t, Theme.WIRE_POWER, edge)
-        val iconLeft = if (node.facing == Facing.NORMAL) Toggle.ON else Toggle.OFF
         val sx = if (iconLeft == Toggle.ON) t.x + 4 else t.x + t.width - 20
         val sy = t.y + 4
         graphics.fill(sx, sy, sx + 16, sy + 16, Theme.alpha(Theme.WIRE_POWER, 0x30))
         graphics.fill(sx + 1, sy + 1, sx + 15, sy + 15, Theme.SLOT)
         graphics.renderOutline(sx, sy, 16, 16, Theme.WIRE_POWER)
         for (r in BOLT.indices) { for (c in 0 until 6) { if (BOLT[r][c] == 'X') graphics.fill(sx + 5 + c, sy + 4 + r, sx + 6 + c, sy + 5 + r, Theme.WIRE_POWER) } }
-        tileText(graphics, font, t, iconLeft, textCache.power, textCache.powerColor, textCache.powerNote, Theme.MUTED)
+        tileText(graphics, font, t, iconLeft, big, bigColor, small, Theme.MUTED)
     }
 
     /** "+2" under the slots when some are hidden. Click it to show them. */
@@ -635,7 +640,7 @@ object ClientRenderCard {
             val eut = Math.abs(node.effectiveTotalEUt)
             val eu = (if (node.isGenerator) "+" else "") + formatCompactNumber(eut) + " EU/t"
             if (slot >= 0) {
-                val steam = ClientGuiFormat.formatRate(widget.getInputRate(slot), node.inputs[slot])
+                val steam = ClientGuiFormat.formatRate(widget.getInputRate(slot), node.inputs[slot]) + (CompatPipes.fit(node.inputs[slot], widget.getInputRate(slot))?.tag?.let { " $it" } ?: "")
                 power = if (node.isGenerator) eu else steam
                 powerNote = (if (node.isGenerator) "$steam " else "") + node.inputs[slot].getDisplayName()
             } else if (node.hasPowerTile()) {
@@ -665,6 +670,7 @@ object ClientRenderCard {
             val batch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
             val amount = if (batch) out.amount * out.chance else widget.getOutputRate(idx)
             val rate = ClientGuiFormat.formatRate(amount, out)
+            if (node.isPowerOutput(idx)) { return PortView("+" + rate + (if (batch) "" else CompatPipes.fit(out, amount)?.tag?.let { " $it" } ?: ""), Theme.POWER, out.getDisplayName(), Theme.MUTED, 0, 0) }
             if (node.portVisibility.isOutputPortVoided(idx)) { return PortView(rate, Theme.VOIDED, text("gui.gtcalcboard.voided_outputs"), Theme.VOIDED, Theme.VOIDED, if (isOperational == Toggle.OFF) Theme.PROBLEM else Theme.VOIDED) }
             val stats = if (graph == null) null else if (batch) graph.getBatchOutputPortStats(node, idx) else graph.getOutputPortStats(node, idx)
             val wiring = if (stats != null && stats.wiring == Wiring.WIRED) Wiring.WIRED else Wiring.UNWIRED

@@ -246,6 +246,7 @@ class CoreModelGraph {
 
     @JvmOverloads fun addConnection(fromNodeId: String, outIdx: Int, toNodeId: String, inIdx: Int, fixedFlowLimit: Double = 0.0, priority: Int = 0, weight: Double = 1.0) {
         val wanted = ConnectionEdge(fromNodeId, outIdx, toNodeId, inIdx, fixedFlowLimit, priority, weight)
+        if (isPowerWire(wanted)) { return }
         val i = indexOf(fromNodeId, outIdx, toNodeId, inIdx)
         if (i < 0) { edgeList.add(wanted) }
         else {
@@ -313,7 +314,8 @@ class CoreModelGraph {
     fun balanceHarmonized(anchor: CoreModelNode?) = CoreSolverBalance.balanceHarmonized(this, anchor)
     fun getEdgeFlow(edge: ConnectionEdge) = CoreSolver.edgeFlow(this, edge)
     /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
-    fun isPowerWire(edge: ConnectionEdge) = findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true
+    /** Steam goes through the page's steam pool, like EU, so no wire may carry it into a power slot or out of a boiler. */
+    fun isPowerWire(edge: ConnectionEdge) = findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true || findNodeById(edge.fromNodeId)?.isPowerOutput(edge.outputIndex) == true
     fun getInputPortStats(node: CoreModelNode?, inputIndex: Int) = cachedPortStats(node, Side.INPUT, inputIndex)
     fun getOutputPortStats(node: CoreModelNode?, outputIndex: Int) = cachedPortStats(node, Side.OUTPUT, outputIndex)
 
@@ -467,7 +469,7 @@ class CoreModelGraph {
             val graph = CoreModelGraph()
             readList(tag, "nodes") { graph.addNode(CoreModelNode.deserializeNBT(it)) }
             readList(tag, "connections") { graph.edgeList.add(ConnectionEdge.deserializeNBT(it)) }
-            graph.edgeList.removeIf { !graph.nodeMap.containsKey(it.fromNodeId) || !graph.nodeMap.containsKey(it.toNodeId) }
+            graph.edgeList.removeIf { !graph.nodeMap.containsKey(it.fromNodeId) || !graph.nodeMap.containsKey(it.toNodeId) || graph.isPowerWire(it) }
             val boxes = ArrayList<CoreModelBox>()
             readList(tag, "frames") { boxes.add(CoreModelBox.deserializeNBT(it)) }
             readList(tag, "stickyNotes") { graph.noteList.add(CoreModelBox.Note.deserializeNBT(it)) }

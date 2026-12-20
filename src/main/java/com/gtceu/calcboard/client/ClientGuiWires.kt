@@ -321,7 +321,7 @@ object ClientGuiWires {
          * held and the drop both use this.
          */
         fun canWire(graph: CoreModelGraph, from: CoreModelNode, outIdx: Int, to: CoreModelNode, inIdx: Int): Boolean {
-            if (from === to || isAlreadyConnected(graph, from.id, outIdx, to.id, inIdx)) return false
+            if (from === to || isAlreadyConnected(graph, from.id, outIdx, to.id, inIdx) || from.isPowerOutput(outIdx) || to.isPowerInput(inIdx)) return false
             val out = stackAt(from, Side.OUTPUT, outIdx)
             val inp = stackAt(to, Side.INPUT, inIdx)
             // The same order as Single.bindJunctionStacks: the output end rebinds first.
@@ -431,6 +431,8 @@ object ClientGuiWires {
                 screen.selectionModel.selectPortRange(nodeId, side, idx)
                 return true
             }
+            // Steam slots take no wire: steam goes through the page's steam pool.
+            if (widget.node.isPowerPort(side, idx)) return true
             if (!screen.selectionModel.isPortSelected(nodeId, side, idx) || screen.selectionModel.selectedPorts.size <= 1) {
                 screen.selectionModel.clearPorts()
                 screen.selectionModel.selectPort(nodeId, side, idx, Toggle.OFF)

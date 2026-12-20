@@ -526,7 +526,7 @@ object ClientRender {
     /** Draws wires with priority badges and pulse dots, and keeps the hover index. Wires are worked out only on change. */
     class Wires {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
-        data class Wire(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val source: String, val path: FloatArray, val n: Int, val box: FloatArray, val mid: FloatArray, val color: Int, val thickness: Float, val sat: Float, val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val hoverOnly: Toggle, val label: String?, val labelX: Float)
+        data class Wire(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val source: String, val path: FloatArray, val n: Int, val box: FloatArray, val mid: FloatArray, val color: Int, val thickness: Float, val sat: Float, val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val label: String?, val labelX: Float)
         /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         data class Gap(val over: Int, val under: Int, val overPiece: FloatArray, val underPiece: FloatArray)
         /** A dot where wires p and q from one output part ways. */
@@ -585,11 +585,6 @@ object ClientRender {
             val wiresPerOutput = HashMap<String, Int>()
             var maxItem = 0.0
             var maxFluid = 0.0
-            // Power wires share a rail per output: its top taker's card top (turbines only count when nothing else takes it) and its total flow.
-            val railTop = LinkedHashMap<String, Float>()
-            val turbineTop = LinkedHashMap<String, Float>()
-            val railFlow = HashMap<String, Double>()
-            val power = HashSet<ConnectionEdge>()
             for (edge in graph.connections) {
                 val pts = resolveWireEndpointsForWidgets(graph, widgets, edge) ?: continue
                 val fromNode = graph.findNodeById(edge.fromNodeId)!!
@@ -599,30 +594,18 @@ object ClientRender {
                 val source = edge.fromNodeId + "#" + edge.outputIndex
                 wiresPerOutput.merge(source, 1) { a, b -> a + b }
                 all.add(Resolved(edge, pts, fromNode, toNode, carried, source, rate))
-                if (graph.isPowerWire(edge)) {
-                    power.add(edge)
-                    (if (toNode.isGenerator) turbineTop else railTop).merge(source, toNode.posY.toFloat()) { a, b -> Math.min(a, b) }
-                    railFlow.merge(source, rate) { a, b -> a + b }
-                    continue
-                }
                 // An endless supply would make every other wire thin.
                 if (fromNode.isInfiniteSupply) continue
                 if (carried != null && carried.isFluid) { maxFluid = Math.max(maxFluid, rate) }
                 else { maxItem = Math.max(maxItem, rate) }
             }
-            turbineTop.forEach { (k, v) -> railTop.putIfAbsent(k, v) }
-            // Each rail runs 20 above its top taker, and 8 above the rail before it.
-            var railCount = 0
-            for (rail in railTop.entries) { rail.setValue(rail.value - 20 - 8 * railCount++) }
-            val maxPower = railFlow.values.maxOrNull() ?: 0.0
-            val laneOf = Connections.lanes(all.map { it.pts }, all.map { it.source }, all.map { if (it.edge in power) Toggle.ON else Toggle.OFF })
-            val paths = shapes(graph, widgets, all, power, railTop, laneOf)
+            val laneOf = Connections.lanes(all.map { it.pts }, all.map { it.source })
+            val paths = shapes(graph, widgets, all, laneOf)
             val font = Minecraft.getInstance().font
             val built = ArrayList<Wire>()
             for (w in all.indices) {
                 val wire = all[w]
                 val edge = wire.edge
-                val rail = edge in power
                 val path = paths[w]
                 val n = path.size / 2
                 val box = FloatArray(4)
@@ -634,24 +617,14 @@ object ClientRender {
                 val fluid = carried != null && carried.isFluid
                 val pipe = CompatPipes.fit(carried, wire.rate)
                 // With Pipes on, the pipe size the flow needs; else the flow against the biggest of its kind on the page.
-                // A power wire is as thick as its whole rail, so the rail reads as one bar.
-                val thickness = if (pipe != null) 1.0f + 0.5f * pipe.step else if (rail) thicknessFor(railFlow.getValue(wire.source), maxPower) else thicknessFor(wire.rate, if (fluid) maxFluid else maxItem)
+                val thickness = if (pipe != null) 1.0f + 0.5f * pipe.step else thicknessFor(wire.rate, if (fluid) maxFluid else maxItem)
                 // Under-supplied wires shade towards red.
-                val color = ClientGui.Colors.interpolateOklab(Theme.PROBLEM, if (rail) Theme.WIRE_POWER else if (fluid) Theme.WIRE_FLUID else Theme.WIRE_ITEM, sat)
+                val color = ClientGui.Colors.interpolateOklab(Theme.PROBLEM, if (fluid) Theme.WIRE_FLUID else Theme.WIRE_ITEM, sat)
                 // Priority only means something where one output feeds several wires.
                 val showPriority = edge.priority > 0 && wiresPerOutput.getValue(wire.source) > 1
                 val label = if (carried == null) null else ClientGuiFormat.formatRate(wire.rate, carried) + (pipe?.tag?.let { " $it" } ?: "")
                 // With a priority badge at the midpoint, the rate sits just right of it.
-                var labelX = if (showPriority && label != null) mid[0] + 9 + font.width(label) / 2.0f else mid[0]
-                if (rail) {
-                    // Left of the tap that comes down to the taker. The card's power tile has the number, so it shows on hover only, unless Pipes is on.
-                    val tapX = path[2 * n - 4]
-                    val railY = path[2 * n - 5]
-                    val reach = wire.pts.y2 - railY
-                    mid[0] = tapX
-                    mid[1] = if (Math.abs(reach) > 40) wire.pts.y2 - Math.signum(reach) * 20 else railY + reach * 0.5f
-                    labelX = if (label == null) tapX else tapX - 5 - font.width(label) / 2.0f - (if (showPriority) 9 else 0)
-                }
+                val labelX = if (showPriority && label != null) mid[0] + 9 + font.width(label) / 2.0f else mid[0]
                 // Pulse speed: a buffer's charge time (badge -1), or the source's speed with its batch size as the badge.
                 var fromEff = 1.0f
                 var badgeCode = 1.0f
@@ -663,7 +636,7 @@ object ClientRender {
                     val mult = Particles.getBatchMultiplier(wire.from)
                     if (mult > 1) { badgeCode = mult.toFloat() }
                 }
-                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode, if (showPriority) Toggle.ON else Toggle.OFF, if (rail && pipe == null) Toggle.ON else Toggle.OFF, label, labelX))
+                built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode, if (showPriority) Toggle.ON else Toggle.OFF, label, labelX))
             }
             wires = built
             colors = IntArray(built.size)
@@ -677,10 +650,10 @@ object ClientRender {
         }
 
         /**
-         * Every wire's points: power wires on their rail, the rest in the Wire Style's plain shape, or round the cards when that shape runs through one.
+         * Every wire's points: the Wire Style's plain shape, or round the cards when that shape runs through one.
          * A route is kept until its wire's ends or the cards near it change. When a frame's searching runs out, the rest follow on the next frames.
          */
-        fun shapes(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?, all: List<Resolved>, power: Set<ConnectionEdge>, railTop: Map<String, Float>, laneOf: FloatArray): Array<FloatArray> {
+        fun shapes(graph: CoreModelGraph, widgets: (CoreModelNode) -> ClientGuiCard?, all: List<Resolved>, laneOf: FloatArray): Array<FloatArray> {
             val style = CoreStorage.getInstance().wireStyle
             val cards = ArrayList<FloatArray>()
             for (node in graph.nodes) { widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.getCardWidth().toFloat(), it.height.toFloat())) } }
@@ -691,11 +664,11 @@ object ClientRender {
             for (w in all.indices) {
                 val wire = all[w]
                 val e = wire.pts
-                val n = if (wire.edge in power) Connections.rail(e.x1, e.y1, e.x2, e.y2, e.fromDirX, e.toDirX, railTop.getValue(wire.source), path) else Connections.path(e.x1, e.y1, e.x2, e.y2, e.fromDirX, e.toDirX, laneOf[w], path)
+                val n = Connections.path(e.x1, e.y1, e.x2, e.y2, e.fromDirX, e.toDirX, laneOf[w], path)
                 val shape = path.copyOf(2 * n)
                 shapes[w] = shape
                 val near = CoreLayout.Router.near(e.x1, e.y1, e.x2, e.y2, cards)
-                if (wire.edge in power || !CoreLayout.Router.hits(shape, n, near)) {
+                if (!CoreLayout.Router.hits(shape, n, near)) {
                     CoreLayout.Router.mark(shape, wire.source, taken)
                     continue
                 }
@@ -759,7 +732,7 @@ object ClientRender {
             for (w in visible) {
                 val hovered = w.edge == hoveredEdge
                 val label = w.label
-                if (label == null || !(showRates && w.hoverOnly == Toggle.OFF || hovered)) continue
+                if (label == null || !(showRates || hovered)) continue
                 val tw = font.width(label)
                 val lx = Math.round(w.labelX - tw / 2.0f)
                 val ly = Math.round(w.mid[1] - 4)
@@ -918,23 +891,13 @@ object ClientRender {
             return put(o, n, x2, y2) / 2
         }
 
-        /** A power wire: out of the slot, up or down to the rail at railY, along it, and down beside the taker into its slot. Straight pieces in every Wire Style. */
-        fun rail(x1: Float, y1: Float, x2: Float, y2: Float, d1: Float, d2: Float, railY: Float, o: FloatArray): Int {
-            var n = put(o, 0, x1, y1)
-            n = put(o, n, x1 + STUB * d1, y1)
-            n = put(o, n, x1 + STUB * d1, railY)
-            n = put(o, n, x2 + STUB * d2, railY)
-            n = put(o, n, x2 + STUB * d2, y2)
-            return put(o, n, x2, y2) / 2
-        }
-
         fun forward(a: Float, b: Float, d1: Float, d2: Float) = d1 == -d2 && (b - a) * d1 >= 0
 
         /**
          * For each wire, the x where it runs up or down, so wires from different outputs never share a line: halfway if that is free,
          * else the nearest free spot a few pixels to either side, within the straight stubs. NaN where there is no such run (curves, backwards wires).
          */
-        fun lanes(ends: List<Wires.ResolvedWireEndpoints>, sources: List<String>, onRail: List<Toggle>): FloatArray {
+        fun lanes(ends: List<Wires.ResolvedWireEndpoints>, sources: List<String>): FloatArray {
             val lane = FloatArray(ends.size) { Float.NaN }
             if (CoreStorage.getInstance().wireStyle == WireStyle.CURVED) return lane
             val placed = ArrayList<Int>()
@@ -942,7 +905,7 @@ object ClientRender {
                 val e = ends[i]
                 val a = e.x1 + STUB * e.fromDirX
                 val b = e.x2 + STUB * e.toDirX
-                if (onRail[i] == Toggle.ON || !forward(a, b, e.fromDirX, e.toDirX) || Math.abs(e.y2 - e.y1) < 0.5f) continue
+                if (!forward(a, b, e.fromDirX, e.toDirX) || Math.abs(e.y2 - e.y1) < 0.5f) continue
                 val m = (e.x1 + e.x2) * 0.5f
                 val lo = Math.min(a, b)
                 val hi = Math.max(a, b)

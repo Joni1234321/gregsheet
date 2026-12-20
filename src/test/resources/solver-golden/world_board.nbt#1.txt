@@ -1,9 +1,9 @@
 power 698.000 698.000 0 0 tier LV machines 30 {Lv Distillery=3, Lv Ore Washer=8, Lv Thermal Centrifuge=16, Steam Grinder=3}
-rawInputs {FLUID:gtceu:steam=3840.00, FLUID:minecraft:water=108.000, ITEM:minecraft:raw_iron=0.400000}
+rawInputs {FLUID:minecraft:water=108.000, ITEM:minecraft:raw_iron=0.400000}
 netOutputs {FLUID:gtceu:distilled_water=17.5000, ITEM:gtceu:iron_dust=0.800000, ITEM:gtceu:nickel_dust=0.266640, ITEM:gtceu:tin_dust=0.266640}
 balanced {ITEM:gtceu:crushed_iron_ore=0.800000, ITEM:gtceu:purified_iron_ore=0.800000, ITEM:gtceu:refined_iron_ore=0.800000, ITEM:gtceu:stone_dust=0.800000}
 produced {FLUID:gtceu:distilled_water=97.5000, ITEM:gtceu:crushed_iron_ore=0.800000, ITEM:gtceu:iron_dust=0.800000, ITEM:gtceu:nickel_dust=0.266640, ITEM:gtceu:purified_iron_ore=0.800000, ITEM:gtceu:refined_iron_ore=0.800000, ITEM:gtceu:stone_dust=0.800000, ITEM:gtceu:tin_dust=0.266640}
-consumed {FLUID:gtceu:distilled_water=80.0000, FLUID:gtceu:steam=3840.00, FLUID:minecraft:water=108.000, ITEM:gtceu:crushed_iron_ore=0.800000, ITEM:gtceu:purified_iron_ore=0.800000, ITEM:gtceu:refined_iron_ore=0.800000, ITEM:minecraft:raw_iron=0.400000}
+consumed {FLUID:gtceu:distilled_water=80.0000, FLUID:minecraft:water=108.000, ITEM:gtceu:crushed_iron_ore=0.800000, ITEM:gtceu:purified_iron_ore=0.800000, ITEM:gtceu:refined_iron_ore=0.800000, ITEM:minecraft:raw_iron=0.400000}
 voided {ITEM:gtceu:stone_dust=0.800000}
 n0 machine eff 1.00000 count 2.00000
   in0 0.800000 0.800000 1 0.800000 batch 1.00000 1.00000 1 1.00000
@@ -38,7 +38,7 @@ balance whole anchor n4 divergent false
   n2 count 8.00000
   n3 count 16.0000
   n4 count 1.00000
-  in {FLUID:gtceu:steam=3840.00, FLUID:minecraft:water=108.000, ITEM:minecraft:raw_iron=0.400000}
+  in {FLUID:minecraft:water=108.000, ITEM:minecraft:raw_iron=0.400000}
   out {FLUID:gtceu:distilled_water=17.5000, ITEM:gtceu:iron_dust=0.800000, ITEM:gtceu:nickel_dust=0.266640, ITEM:gtceu:tin_dust=0.266640}
 balance exact anchor n4 divergent false
   n0 count 2.00000
@@ -46,7 +46,7 @@ balance exact anchor n4 divergent false
   n2 count 8.00000
   n3 count 16.0000
   n4 count 1.00000
-  in {FLUID:gtceu:steam=3840.00, FLUID:minecraft:water=88.6140, ITEM:minecraft:raw_iron=0.400000}
+  in {FLUID:minecraft:water=88.6140, ITEM:minecraft:raw_iron=0.400000}
   out {ITEM:gtceu:iron_dust=0.799988, ITEM:gtceu:nickel_dust=0.266636, ITEM:gtceu:tin_dust=0.266636}
 balance noWaste anchor n4 divergent false
   n0 count 4.00000
@@ -54,5 +54,5 @@ balance noWaste anchor n4 divergent false
   n2 count 16.0000
   n3 count 32.0000
   n4 count 2.00000
-  in {FLUID:gtceu:steam=7680.00, FLUID:minecraft:water=180.000, ITEM:minecraft:raw_iron=0.800000}
+  in {FLUID:minecraft:water=180.000, ITEM:minecraft:raw_iron=0.800000}
   out {FLUID:gtceu:distilled_water=2.50000, ITEM:gtceu:iron_dust=1.60000, ITEM:gtceu:nickel_dust=0.533280, ITEM:gtceu:tin_dust=0.533280}

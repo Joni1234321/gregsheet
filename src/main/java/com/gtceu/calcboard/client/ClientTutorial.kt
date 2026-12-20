@@ -1,9 +1,7 @@
 package com.gtceu.calcboard.client
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Build
-import com.gtceu.calcboard.core.CoreModelTypes.Energy
 import com.gtceu.calcboard.core.CoreModelTypes.Events
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Supply
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
@@ -34,8 +32,8 @@ object ClientTutorial {
     var fastTrackStepIndex = 0
     var activeChapterId: String? = null
     var activeChapterStepIndex = 0
-    var boilerNodeId: String? = null
-    var turbineNodeId: String? = null
+    var makerNodeId: String? = null
+    var washerNodeId: String? = null
     var selectorNodeId: String? = null
     var stepActionCompleted = Toggle.OFF
     var stepResultDescKey: String? = null
@@ -138,8 +136,8 @@ object ClientTutorial {
         activeChapterId = null
         activeChapterStepIndex = 0
         currentStep = Step.STEP_1_ADD_RECIPE
-        boilerNodeId = null
-        turbineNodeId = null
+        makerNodeId = null
+        washerNodeId = null
         selectorNodeId = null
         tutorialPageId = null
         stepActionCompleted = Toggle.OFF
@@ -211,24 +209,24 @@ object ClientTutorial {
         if (pages.activePage !== tutPage) { pages.pages.indexOf(tutPage).let { if (it >= 0) pages.switchPage(it) } }
         val graph = tutPage.graph
         if (step == Step.STEP_2_DRAG_TO_SEARCH) {
-            // Reuse a boiler, else anything that makes steam, else the first card, else add a boiler.
-            boilerNodeId = (graph.findNodeById(boilerNodeId) ?: graph.nodes.firstOrNull { n -> !n.isJunction && n.outputs.any { "Steam".equals(it.getDisplayName(), true) || it.id?.path == "steam" } } ?: graph.nodes.firstOrNull() ?: newBoiler(-450.0, -50.0).also { graph.addNode(it) }).id
+            // Reuse the macerator, else the first card, else add a macerator.
+            makerNodeId = (graph.findNodeById(makerNodeId) ?: graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-450.0, -50.0).also { graph.addNode(it) }).id
         }
         else if (step.ordinal >= Step.STEP_3_JUNCTION.ordinal && step.ordinal <= Step.STEP_9_COMPOUND_MODULE.ordinal) {
-            val boiler = graph.findNodeById(boilerNodeId) ?: newBoiler(-450.0, -50.0).also { boilerNodeId = it.id; graph.addNode(it) }
-            val turbine = graph.findNodeById(turbineNodeId) ?: newTurbine(200.0, -50.0).also { turbineNodeId = it.id; graph.addNode(it) }
+            val maker = graph.findNodeById(makerNodeId) ?: newMaker(-450.0, -50.0).also { makerNodeId = it.id; graph.addNode(it) }
+            val washer = graph.findNodeById(washerNodeId) ?: newWasher(200.0, -50.0).also { washerNodeId = it.id; graph.addNode(it) }
             when (step) {
                 // A direct wire for the user to double-click
-                Step.STEP_3_JUNCTION -> { if (!connected(graph, boiler.id, turbine.id)) graph.addConnection(boiler.id, 0, turbine.id, 0) }
+                Step.STEP_3_JUNCTION -> { if (!connected(graph, maker.id, washer.id)) graph.addConnection(maker.id, 0, washer.id, 0) }
                 Step.STEP_4_SHIFT_WIRING -> {
-                    turbine.machineCount = 1.0
-                    if (firstJunction(graph) == null) graph.addConnection(addJunctionAfter(graph, boiler).id, 0, turbine.id, 0)
+                    washer.machineCount = 1.0
+                    if (firstJunction(graph) == null) graph.addConnection(addJunctionAfter(graph, maker).id, 0, washer.id, 0)
                 }
                 Step.STEP_5_JUNCTION_ETA -> {
-                    val junction = firstJunction(graph) ?: addJunctionAfter(graph, boiler)
+                    val junction = firstJunction(graph) ?: addJunctionAfter(graph, maker)
                     junction.targetBatchAmount = 1000.0
-                    turbine.machineCount = 5.0
-                    if (!connected(graph, junction.id, turbine.id)) graph.addConnection(junction.id, 0, turbine.id, 0)
+                    washer.machineCount = 5.0
+                    if (!connected(graph, junction.id, washer.id)) graph.addConnection(junction.id, 0, washer.id, 0)
                 }
                 Step.STEP_6_MACHINE_SELECTOR -> {
                     if (graph.findNodeById(selectorNodeId) == null) {
@@ -244,10 +242,10 @@ object ClientTutorial {
                         graph.addNode(furnace)
                     }
                 }
-                Step.STEP_7_MACHINE_CONFIG -> turbine.machineCount = 5.0
+                Step.STEP_7_MACHINE_CONFIG -> washer.machineCount = 5.0
                 Step.STEP_8_GROUP_BOX -> graph.clearBoxes()
                 Step.STEP_9_COMPOUND_MODULE -> {
-                    if (graph.boxes.isEmpty()) { graph.addBox(CoreModelBox.createFromNodes(text("gui.gtcalcboard.default_frame_name"), listOf(boiler, turbine), CoreModelBox.COLOR_BLUE)) }
+                    if (graph.boxes.isEmpty()) { graph.addBox(CoreModelBox.createFromNodes(text("gui.gtcalcboard.default_frame_name"), listOf(maker, washer), CoreModelBox.COLOR_BLUE)) }
                     currentScreen?.dock?.show(ClientGuiDock.Tab.OVERVIEW)
                 }
                 else -> {}
@@ -257,25 +255,25 @@ object ClientTutorial {
         currentScreen?.rebuildWidgets()
     }
 
-    /** A junction right of the boiler, carrying its first output and wired from it. */
-    fun addJunctionAfter(graph: CoreModelGraph, boiler: CoreModelNode): CoreModelNode {
-        val junction = CoreModelNode.createJunction(boiler.posX + boiler.getCardWidth() + CoreLayout.COLUMN_GAP, boiler.posY + 20)
-        boiler.outputs.firstOrNull()?.let { junction.bindJunctionIngredient(it.copy()) }
+    /** A junction right of the maker, carrying its first output and wired from it. */
+    fun addJunctionAfter(graph: CoreModelGraph, maker: CoreModelNode): CoreModelNode {
+        val junction = CoreModelNode.createJunction(maker.posX + maker.getCardWidth() + CoreLayout.COLUMN_GAP, maker.posY + 20)
+        maker.outputs.firstOrNull()?.let { junction.bindJunctionIngredient(it.copy()) }
         graph.addNode(junction)
-        graph.addConnection(boiler.id, 0, junction.id, 0)
+        graph.addConnection(maker.id, 0, junction.id, 0)
         return junction
     }
 
-    fun newBoiler(x: Double, y: Double) = CoreModelNode.create("Boiler (Tutorial)", 20.0, 0.0, Voltage.LV).also {
-        it.energyType = Energy.HEAT_OR_SELF
-        it.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 500.0))
+    fun newMaker(x: Double, y: Double) = CoreModelNode.create("Macerator (Tutorial)", 20.0, 8.0, Voltage.LV).also {
+        it.addInput(CoreModelRecipe.Stack.item(id("gtceu:iron_ore"), "Iron Ore", 1.0))
+        it.addOutput(CoreModelRecipe.Stack.item(id("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 5.0))
         it.setPos(x, y)
         it.machineCount = 1.0
     }
 
-    fun newTurbine(x: Double, y: Double) = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, Voltage.LV).also {
-        it.setGenerator(PowerFlow.GENERATOR)
-        it.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 100.0))
+    fun newWasher(x: Double, y: Double) = CoreModelNode.create("Ore Washer (Tutorial)", 20.0, 16.0, Voltage.LV).also {
+        it.addInput(CoreModelRecipe.Stack.item(id("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 1.0))
+        it.addOutput(CoreModelRecipe.Stack.item(id("gtceu:purified_iron_ore"), "Purified Iron Ore", 1.0))
         it.setPos(x, y)
         it.machineCount = 1.0
     }
@@ -300,8 +298,8 @@ object ClientTutorial {
         if (active == Toggle.OFF || stepActionCompleted == Toggle.ON || completeFastTrack(0)) return
         when {
             currentStep == Step.STEP_1_ADD_RECIPE -> complete(Step.STEP_1_ADD_RECIPE)
-            // The card added next to the boiler becomes the turbine.
-            currentStep == Step.STEP_2_DRAG_TO_SEARCH -> { if (node != null && node.id != boilerNodeId) turbineNodeId = node.id }
+            // The card added next to the maker becomes the washer.
+            currentStep == Step.STEP_2_DRAG_TO_SEARCH -> { if (node != null && node.id != makerNodeId) washerNodeId = node.id }
             node != null && node.isJunction -> complete(Step.STEP_3_JUNCTION)
         }
     }
@@ -346,15 +344,15 @@ object ClientTutorial {
         !waiting() -> false
         fastTrackActive == Toggle.ON && (fastTrackStepIndex == 2 || fastTrackStepIndex == 3) -> true
         inChapter("ch2_wiring", 0) || inChapter("ch2_wiring", 1) -> true
-        currentStep == Step.STEP_3_JUNCTION -> turbineNodeId != null && turbineNodeId == toNodeId || boilerNodeId != null && boilerNodeId == fromNodeId
-        else -> currentStep == Step.STEP_4_SHIFT_WIRING && turbineNodeId != null && turbineNodeId == toNodeId
+        currentStep == Step.STEP_3_JUNCTION -> washerNodeId != null && washerNodeId == toNodeId || makerNodeId != null && makerNodeId == fromNodeId
+        else -> currentStep == Step.STEP_4_SHIFT_WIRING && washerNodeId != null && washerNodeId == toNodeId
     }
 
     fun isPortGlowing(nodeId: String?, side: Side, portIdx: Int): Boolean {
         if (!waiting() || nodeId == null) return false
         val firstOutput = side == Side.OUTPUT && portIdx == 0
         val firstInput = side == Side.INPUT && portIdx == 0
-        if (fastTrackActive == Toggle.ON && fastTrackStepIndex == 1 && firstOutput && nodeId == boilerNodeId) return true
+        if (fastTrackActive == Toggle.ON && fastTrackStepIndex == 1 && firstOutput && nodeId == makerNodeId) return true
         if (inChapter("ch1_solver", 3)) {
             tutorialPage?.let { page ->
                 val bath = findNode(page.graph, "Chemical Bath")
@@ -372,10 +370,10 @@ object ClientTutorial {
                 if (name != null && findNode(page.graph, name)?.id == nodeId) return true
             }
         }
-        if (currentStep == Step.STEP_2_DRAG_TO_SEARCH && firstOutput && nodeId == boilerNodeId) return true
+        if (currentStep == Step.STEP_2_DRAG_TO_SEARCH && firstOutput && nodeId == makerNodeId) return true
         if (currentStep != Step.STEP_4_SHIFT_WIRING) return false
-        val sourceId = tutorialPage?.let { firstJunction(it.graph) }?.id ?: boilerNodeId
-        return firstOutput && nodeId == sourceId || firstInput && nodeId == turbineNodeId
+        val sourceId = tutorialPage?.let { firstJunction(it.graph) }?.id ?: makerNodeId
+        return firstOutput && nodeId == sourceId || firstInput && nodeId == washerNodeId
     }
 
     /** Pulsing border colour for highlighted buttons, between POWER and TEXT. */
@@ -522,24 +520,21 @@ object ClientTutorial {
 
         fun wire(graph: CoreModelGraph, from: CoreModelNode, to: CoreModelNode) { graph.addConnection(from.id, 0, to.id, 0) }
         // --- Fast track ---
-        fun setupFastTrackStep2(page: CoreStoragePages.Page) { boilerNodeId = (page.graph.nodes.firstOrNull { n -> !n.isJunction && n.outputs.any { it.isFluid && "Steam".equals(it.getDisplayName(), true) } } ?: newBoiler(-400.0, -40.0).also { fresh(page, it) }).id }
+        fun setupFastTrackStep2(page: CoreStoragePages.Page) { makerNodeId = (page.graph.nodes.firstOrNull { !it.isJunction } ?: newMaker(-400.0, -40.0).also { fresh(page, it) }).id }
 
         fun setupFastTrackStep3(page: CoreStoragePages.Page) {
-            if (page.graph.findNodeById(boilerNodeId) != null && page.graph.findNodeById(turbineNodeId) != null && connected(page.graph, boilerNodeId, turbineNodeId)) return
-            val boiler = newBoiler(-400.0, -40.0)
-            val turbine = newTurbine(250.0, -40.0)
-            wire(fresh(page, boiler, turbine), boiler, turbine)
-            boilerNodeId = boiler.id
-            turbineNodeId = turbine.id
+            if (page.graph.findNodeById(makerNodeId) != null && page.graph.findNodeById(washerNodeId) != null && connected(page.graph, makerNodeId, washerNodeId)) return
+            val maker = newMaker(-400.0, -40.0)
+            val washer = newWasher(250.0, -40.0)
+            wire(fresh(page, maker, washer), maker, washer)
+            makerNodeId = maker.id
+            washerNodeId = washer.id
         }
 
         fun setupFastTrackStep4(page: CoreStoragePages.Page) {
-            if (page.graph.findNodeById(turbineNodeId)?.let { Math.abs(it.machineCount - 5.0) < 0.001 } == true) return
+            if (page.graph.findNodeById(washerNodeId)?.let { Math.abs(it.machineCount - 5.0) < 0.001 } == true) return
             setupFastTrackStep3(page)
-            page.graph.nodes.firstOrNull { !it.isJunction && it.isGenerator }?.let {
-                it.machineCount = 5.0
-                turbineNodeId = it.id
-            }
+            page.graph.findNodeById(washerNodeId)?.machineCount = 5.0
         }
 
         // --- Chapter 1: the solver ---
@@ -651,6 +646,6 @@ object ClientTutorial {
             page.graph.addNode(machine("LV Wiremill", 20.0, 30.0, 0.0, -40.0))
         }
 
-        fun setupCh4Step3(page: CoreStoragePages.Page) { fresh(page, machine("Page A Generator", 20.0, 100.0, 0.0, -40.0, outs = listOf(fluid("gtceu:steam", "Steam", 500.0)))) }
+        fun setupCh4Step3(page: CoreStoragePages.Page) { fresh(page, machine("Page A Pump", 20.0, 100.0, 0.0, -40.0, outs = listOf(fluid("minecraft:water", "Water", 500.0)))) }
     }
 }

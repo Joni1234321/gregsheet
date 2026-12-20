@@ -135,7 +135,7 @@ function nodeAt(pt) {
     return null;
 }
 
-/** The slot under the mouse, on its tile or its wire dot: { node, index, isInput }, or null. */
+/** The slot under the mouse, on its tile or its wire dot: { node, index, isInput }, or null. Steam slots take no wire, so they are skipped. */
 function portAt(pt) {
     const nodes = boardData.nodes || [];
     const radius = PORT_HIT_RADIUS / Math.min(1, zoom);
@@ -143,6 +143,7 @@ function portAt(pt) {
         const n = nodes[i];
         for (const [list, isInput] of [[n.outputs || [], false], [n.inputs || [], true]]) {
             for (const port of list) {
+                if (port.power) continue;
                 const index = parsePortIndex(port.portId), p = portPos(n, index, isInput), t = port.tile;
                 const onTile = t && n.type !== "JUNCTION" && pt.x >= n.posX + t[0] && pt.x <= n.posX + t[0] + t[2] && pt.y >= n.posY + t[1] && pt.y <= n.posY + t[1] + t[3];
                 if (onTile || Math.hypot(pt.x - p.x, pt.y - p.y) <= radius) return { node: n, index, isInput };

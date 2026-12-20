@@ -6,6 +6,7 @@ import com.gtceu.calcboard.client.ClientRenderTooltips.Tip
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.or
 import com.gtceu.calcboard.core.CoreUtil.text
@@ -30,6 +31,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     val highlightIds = HashSet<String>()
     var problems: List<Problem> = listOf()
     var powerRows: List<CoreSolverSummary.PowerRow> = listOf()
+    var steam: CoreSolverSummary.Steam? = null
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
 
@@ -87,6 +89,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         if (summary !== lastSummary) {
             problems = findProblems(screen.graph)
             powerRows = CoreSolverSummary.powerRows(screen.graph)
+            steam = CoreSolverSummary.steam(screen.graph)
         }
         lastSummary = summary
         // Fixed header: power, stress and fusion lines
@@ -348,11 +351,20 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return curY + 2
     }
 
-    /** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns. */
+    /** Who makes and takes power, one card a row: "32 EU/t · 1A LV", or the steam a steam machine burns or a boiler makes; first what is left of the page's steam, or how short it is. */
     fun renderPowerSection(area: Area, startY: Int): Int {
         var curY = renderSectionHeader(area, startY, "power", Theme.WIRE_POWER, "gui.gtcalcboard.summary.power", powerRows.size, CoreUtil.Numbers.formatCompactNumber(Math.abs(lastSummary!!.totalEUt)) + " EU/t")
         if (foldedSections.contains("power")) return curY
         val font = area.font
+        steam?.let {
+            val left = it.made - it.burned
+            if (area.shows(curY)) {
+                val value = (if (left >= 0) "+" else "-") + ClientGuiFormat.formatRate(Math.abs(left), it.stack)
+                area.graphics.drawString(font, text(if (left >= -EPS) "gui.gtcalcboard.summary.steam_left" else "gui.gtcalcboard.summary.steam_short"), area.x + 18, curY + 2, Theme.MUTED, false)
+                area.graphics.drawString(font, value, area.x + area.width - 10 - font.width(value), curY + 2, if (left >= -EPS) Theme.POWER else Theme.PROBLEM, false)
+            }
+            curY += 14
+        }
         for (row in powerRows) {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 12)) {

@@ -210,7 +210,7 @@ object ClientGuiCanvas {
             val stacks = if (side == Side.INPUT) node.inputs else node.outputs
             items.clear()
             add(if (side == Side.INPUT) "gui.gtcalcboard.menu.find_maker" else "gui.gtcalcboard.menu.find_user", null) { openSearchFromSlot(widget, side, portIndex) }
-            if (portIndex in stacks.indices) { add(if (side == Side.INPUT) "gui.gtcalcboard.menu.take_from_outside" else "gui.gtcalcboard.menu.send_out", null) { screen.actionHandler.addOutsideTile(node, side, portIndex, stacks[portIndex], besideX(node, side), widget.portY(side, portIndex).toDouble()) } }
+            if (portIndex in stacks.indices && !node.isPowerPort(side, portIndex)) { add(if (side == Side.INPUT) "gui.gtcalcboard.menu.take_from_outside" else "gui.gtcalcboard.menu.send_out", null) { screen.actionHandler.addOutsideTile(node, side, portIndex, stacks[portIndex], besideX(node, side), widget.portY(side, portIndex).toDouble()) } }
             addSeparator()
             if (side == Side.INPUT && graph.getInputPortStats(node, portIndex)?.recirculating == Toggle.ON) { addSteadyState(node.id) }
             if (side == Side.OUTPUT) {

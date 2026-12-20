@@ -164,7 +164,7 @@ object ClientRenderTooltips {
             val tip = Tip().line(fromNode.machineDisplayName + " → " + toNode.machineDisplayName)
             // The junction's ingredient, else the wire's output slot, else its input slot.
             val stack = (if (fromNode.isJunction) fromNode.junctionIngredient else null) ?: fromNode.outputs.getOrNull(edge.outputIndex) ?: toNode.inputs.getOrNull(edge.inputIndex)
-            if (stack != null) { tip.line(if (graph.isPowerWire(edge)) Theme.WIRE_POWER else Theme.TEXT, if (graph.isPowerWire(edge)) text("gui.gtcalcboard.tooltip.power_wire", stack.getDisplayName()) else stack.getDisplayName()) }
+            if (stack != null) { tip.line(stack.getDisplayName()) }
             val flow = CoreSolver.edgeFlow(graph, edge)
             val demand = if (!toNode.isVoidSink) CoreSolver.demand(graph, toNode, edge.inputIndex) else 0.0
             val flowLabel = text("gui.gtcalcboard.tooltip.allocated_flow")

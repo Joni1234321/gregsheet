@@ -2,7 +2,6 @@ package com.gtceu.calcboard.client
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.ClientSearchDialog.ContextualWireTarget
 import com.gtceu.calcboard.core.*
-import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.has
@@ -490,11 +489,11 @@ object ClientSearch {
             }
 
             val tutorialDummyRecipes: List<CoreModelRecipe.Searchable> get() {
-                val steam = id("gtceu:steam")
-                val turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV).apply { setGenerator(PowerFlow.GENERATOR); addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 100.0, 1.0)) }
-                val boiler = CoreModelNode.create("Boiler (Tutorial)", 20.0, 0.0, CoreModelTypes.Voltage.LV).apply { energyType = CoreModelTypes.Energy.HEAT_OR_SELF; addOutput(CoreModelRecipe.Stack.fluid(steam, "Steam", 500.0, 1.0)) }
-                val engine = CoreModelNode.create("Steam Engine (Tutorial)", 20.0, 32.0, CoreModelTypes.Voltage.LV).apply { setGenerator(PowerFlow.GENERATOR); addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 200.0, 1.0)) }
-                return arrayListOf(tutorialRecipe(turbine, "steam_turbine", "Steam Turbine"), tutorialRecipe(boiler, "boiler", "Boiler"), tutorialRecipe(engine, "steam_engine", "Steam Engine"))
+                val crushed = id("gtceu:crushed_iron_ore")
+                val washer = CoreModelNode.create("Ore Washer (Tutorial)", 20.0, 16.0, CoreModelTypes.Voltage.LV).apply { addInput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 1.0)); addOutput(CoreModelRecipe.Stack.item(id("gtceu:purified_iron_ore"), "Purified Iron Ore", 1.0)) }
+                val macerator = CoreModelNode.create("Macerator (Tutorial)", 20.0, 8.0, CoreModelTypes.Voltage.LV).apply { addInput(CoreModelRecipe.Stack.item(id("gtceu:iron_ore"), "Iron Ore", 1.0)); addOutput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 5.0)) }
+                val centrifuge = CoreModelNode.create("Thermal Centrifuge (Tutorial)", 20.0, 32.0, CoreModelTypes.Voltage.LV).apply { addInput(CoreModelRecipe.Stack.item(crushed, "Crushed Iron Ore", 2.0)); addOutput(CoreModelRecipe.Stack.item(id("gtceu:refined_iron_ore"), "Refined Iron Ore", 2.0)) }
+                return arrayListOf(tutorialRecipe(washer, "ore_washer", "Ore Washer"), tutorialRecipe(macerator, "macerator", "Macerator"), tutorialRecipe(centrifuge, "thermal_centrifuge", "Thermal Centrifuge"))
             }
 
             fun tutorialRecipe(template: CoreModelNode, categoryId: String, categoryName: String): CoreModelRecipe.Searchable {

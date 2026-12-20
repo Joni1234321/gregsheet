@@ -261,37 +261,7 @@ function wireEnds(c) {
 function wirePath(c) {
     if (c._route) return c._route;
     const e = wireEnds(c);
-    if (!e || c._rail === undefined) return e && wirePoints(e.p1, e.p2, e.d1, e.d2, c._lane);
-    // A power wire: out of the slot, to its rail, along it, and down beside the taker. Like ClientRender.Connections.rail.
-    const a = e.p1.x + STUB * e.d1, b = e.p2.x + STUB * e.d2;
-    return [e.p1, { x: a, y: e.p1.y }, { x: a, y: c._rail }, { x: b, y: c._rail }, { x: b, y: e.p2.y }, e.p2];
-}
-
-/**
- * Gives each power wire its rail (c._rail) and the rail's total flow (c._railFlow): one rail per output, 20 above its top taker
- * (turbines only count when nothing else takes it) and 8 above the rail before it. Like ClientRender.Wires.rebuild.
- */
-function assignRails(conns) {
-    const rails = new Map();
-    for (const c of conns) {
-        c._rail = c._railFlow = undefined;
-        const to = c.power && findNode(c.toNode);
-        if (!to) continue;
-        const r = rails.get(wireSource(c)) || { top: Infinity, turbineTop: Infinity, flow: 0, wires: [] };
-        if (to.metrics && to.metrics.isGenerator) r.turbineTop = Math.min(r.turbineTop, to.posY);
-        else r.top = Math.min(r.top, to.posY);
-        r.flow += c.flowRate || 0;
-        r.wires.push(c);
-        rails.set(wireSource(c), r);
-    }
-    let i = 0;
-    for (const r of rails.values()) {
-        const y = (r.top < Infinity ? r.top : r.turbineTop) - 20 - 8 * i++;
-        for (const c of r.wires) {
-            c._rail = y;
-            c._railFlow = r.flow;
-        }
-    }
+    return e && wirePoints(e.p1, e.p2, e.d1, e.d2, c._lane);
 }
 
 const STUB = 12, LANE_GAP = 6;
@@ -307,7 +277,7 @@ function assignLanes(conns) {
     const items = [];
     for (const c of conns) {
         c._lane = undefined;
-        const e = (boardData.wireStyle || "CURVED") === "CURVED" || c._rail !== undefined ? null : wireEnds(c);
+        const e = (boardData.wireStyle || "CURVED") === "CURVED" ? null : wireEnds(c);
         if (!e) continue;
         const a = e.p1.x + STUB * e.d1, b = e.p2.x + STUB * e.d2;
         if (!(e.d1 === -e.d2 && (b - a) * e.d1 >= 0) || Math.abs(e.p2.y - e.p1.y) < 0.5) continue;
@@ -529,7 +499,7 @@ function assignRoutes(conns) {
         const e = wireEnds(c), pts = e && wirePath(c);
         if (!pts) continue;
         const near = cards.filter(r => r[0] < Math.max(e.p1.x, e.p2.x) + pad && r[0] + r[2] > Math.min(e.p1.x, e.p2.x) - pad && r[1] < Math.max(e.p1.y, e.p2.y) + pad && r[1] + r[3] > Math.min(e.p1.y, e.p2.y) - pad);
-        if (c._rail === undefined && near.some(r => pts.some((p, i) => i > 0 && crossesCard(pts[i - 1], p, r)))) todo.push({ c, e, near, pts, key: JSON.stringify([e, style, near]) });
+        if (near.some(r => pts.some((p, i) => i > 0 && crossesCard(pts[i - 1], p, r)))) todo.push({ c, e, near, pts, key: JSON.stringify([e, style, near]) });
         else markTaken(pts, wireSource(c), taken);
     }
     for (const t of todo) {
@@ -565,7 +535,6 @@ function pointAlong(pts, f) {
 }
 
 function wireType(c) {
-    if (c.power) return "POWER";
     if (c.unit === "L/s" || c.unit === "mB/s" || c.unit === "B/s") return "FLUID";
     if (c.unit === "su") return "STRESS";
     return "ITEM";
@@ -576,15 +545,11 @@ function wireThickness(rate, max) { return max <= 0 ? 1.5 : 1 + 0.5 * Math.round
 
 function drawConnections() {
     const conns = boardData.connections || [];
-    assignRails(conns);
     assignLanes(conns);
     assignRoutes(conns);
     const max = {};
-    // An endless supply would make every other wire thin. A power wire is as thick as its whole rail, so the rail reads as one bar.
-    for (const c of conns) {
-        if (c._rail !== undefined) max.POWER = Math.max(max.POWER || 0, c._railFlow);
-        else if (c.flowRate < 999999) max[wireType(c) === "FLUID"] = Math.max(max[wireType(c) === "FLUID"] || 0, c.flowRate || 0);
-    }
+    // An endless supply would make every other wire thin.
+    for (const c of conns) { if (c.flowRate < 999999) max[wireType(c) === "FLUID"] = Math.max(max[wireType(c) === "FLUID"] || 0, c.flowRate || 0); }
     const drawn = [];
     for (const c of conns) {
         const pts = wirePath(c);
@@ -592,7 +557,7 @@ function drawConnections() {
         const selected = isWireSelected(c);
         const type = wireType(c);
         // With Pipes on in the game, the pipe size the flow needs.
-        const base = c.pipe ? 1 + 0.5 * c.pipe.step : type === "POWER" ? wireThickness(c._railFlow, max.POWER) : wireThickness(c.flowRate, max[type === "FLUID"] || 0);
+        const base = c.pipe ? 1 + 0.5 * c.pipe.step : wireThickness(c.flowRate, max[type === "FLUID"] || 0);
         const color = selected ? SELECTED_COLOR : portColor({ type });
         const width = selected ? Math.max(2.5, base + 0.5) : base;
         ctx.beginPath();
@@ -609,15 +574,8 @@ function drawConnections() {
         if (zoom >= WIRE_LABEL_ZOOM || w.selected) {
             const pipe = w.c.pipe;
             const extra = pipe ? (w.selected ? " · " + pipe.text : pipe.tag ? " " + pipe.tag : "") : "";
-            const kind = w.type === "POWER" ? "FLUID" : w.type;
-            if (w.type !== "POWER") {
-                const mid = pointAlong(w.pts, 0.5);
-                drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, kind) + extra, w.selected);
-                continue;
-            }
-            // On the tap that comes down to the taker. The card's power row has the number, so only when selected, unless Pipes is on in the game.
-            const tap = w.pts[4], end = w.pts[5], reach = end.y - w.c._rail;
-            if (w.selected || pipe) drawWireLabel(tap.x, Math.abs(reach) > 40 ? end.y - Math.sign(reach) * 20 : w.c._rail + reach / 2, formatRate(w.c.flowRate, kind) + extra, w.selected);
+            const mid = pointAlong(w.pts, 0.5);
+            drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, w.type) + extra, w.selected);
         }
     }
 }
@@ -768,7 +726,7 @@ function drawNodeCard(n) {
     drawText(formatCount(count), x + w / 2, iconY + 44, C.text, 18, 700, "center");
 
     // Tiles down the edges, and the power tile when it is no slot.
-    if (n.powerTile && n.powerTile.tile && !findPort(n, n.powerTile.port, true)) drawPowerTile(n, n.powerTile.tile, null);
+    if (n.powerTile && n.powerTile.tile && !findPort(n, n.powerTile.port, true)) drawPowerTile(n, n.powerTile.tile, null, !n.isFlipped, true);
     for (const [list, isInput] of [[n.inputs || [], true], [n.outputs || [], false]]) {
         for (const port of list) if (port.tile) drawTile(n, port, isInput);
     }
@@ -782,7 +740,7 @@ function drawNodeCard(n) {
 function drawTile(n, port, isInput) {
     const index = parsePortIndex(port.portId), pin = portPos(n, index, isInput);
     const [tx, ty, tw, th] = port.tile, x = n.posX + tx, y = n.posY + ty, iconLeft = pin.x <= x;
-    if (isInput && n.powerTile && n.powerTile.port === index) drawPowerTile(n, port.tile, port);
+    if (port.power) drawPowerTile(n, port.tile, port, iconLeft, isInput);
     else {
         const tint = port.voided ? C.voided : port.wired || Math.abs(port.ratePerSec || 0) < 1e-9 ? null : isInput ? C.input : C.output;
         tileBox(x, y, tw, th, tint);
@@ -800,7 +758,7 @@ function drawTile(n, port, isInput) {
         ctx.fillRect(x + 1, y + 1, tw - 2, th - 2);
         ctx.globalAlpha = 1;
     }
-    drawPortPin(pin.x, pin.y, portColor(port));
+    if (!port.power) drawPortPin(pin.x, pin.y, portColor(port));
 }
 
 /** A tile's dark rounded box, tinted when tint is given. */
@@ -826,10 +784,13 @@ function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor) {
     drawText(truncateText(ctx, small, room), textX, y + 17.5, smallColor, 8, 400, align);
 }
 
-/** The power tile, last on the input side: a yellow bolt, "128 EU/t" over "Power · 4A", the steam it burns, or for a generator the EU over its steam. Like ClientRenderCard.powerTile. */
-function drawPowerTile(n, tile, steamPort) {
-    const p = n.powerTile, [tx, ty, tw, th] = tile, x = n.posX + tx, y = n.posY + ty, iconLeft = !n.isFlipped;
-    const maker = n.metrics && n.metrics.isGenerator;
+/**
+ * A power tile with a yellow bolt: last on the input side "128 EU/t" over "Power · 4A", the steam it burns, or for a generator the EU over its steam;
+ * on the output side the steam a boiler makes. Steam rates end in their pipe size when Pipes is on in the game. Like ClientRenderCard.powerTile.
+ */
+function drawPowerTile(n, tile, steamPort, iconLeft, isInput) {
+    const p = n.powerTile, [tx, ty, tw, th] = tile, x = n.posX + tx, y = n.posY + ty;
+    const maker = !isInput || n.metrics && n.metrics.isGenerator;
     tileBox(x, y, tw, th, C.wirePower);
     const sx = iconLeft ? x + 4 : x + tw - 20, sy = y + 4;
     ctx.fillStyle = C.slot;
@@ -841,9 +802,9 @@ function drawPowerTile(n, tile, steamPort) {
     ctx.beginPath();
     for (const [i, [px, py]] of [[10, 3], [5, 9], [8, 9], [6, 14], [11, 7], [8, 7]].entries()) ctx[i ? "lineTo" : "moveTo"](sx + px, sy + py);
     ctx.fill();
-    const eu = (maker ? "+" : "") + compactNumber(p.eut) + " EU/t", steam = steamPort && formatRate(steamPort.ratePerSec, "FLUID");
-    const big = steamPort && !maker ? steam : eu;
-    const small = steamPort ? (maker ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : "Power · " + trimZeros(p.amps.toFixed(2)) + "A";
+    const steam = steamPort && (isInput ? "" : "+") + formatRate(steamPort.ratePerSec, "FLUID") + (steamPort.pipeTag ? " " + steamPort.pipeTag : "");
+    const big = steamPort && (!maker || !isInput) ? steam : (maker ? "+" : "") + compactNumber(p.eut) + " EU/t";
+    const small = steamPort ? (maker && isInput ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : "Power · " + trimZeros(p.amps.toFixed(2)) + "A";
     tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
 }
 

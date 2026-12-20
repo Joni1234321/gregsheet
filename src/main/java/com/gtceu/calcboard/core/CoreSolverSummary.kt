@@ -2,7 +2,6 @@ package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreModelTypes.Energy
-import com.gtceu.calcboard.core.CoreModelTypes.Notify
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
@@ -66,8 +65,9 @@ object CoreSolverSummary {
                 t.fusion(n, count)
                 t.power(n)
             }
-            n.calculateEffectiveOutputRates(Notify.SILENT).forEach { (s, r) -> merge(made, s, r) }
-            n.calculateEffectiveInputRates(Notify.SILENT).forEach { (s, r) -> merge(used, s, r) }
+            // Steam for power goes through the page's steam pool (the Power section), not Inputs and Outputs.
+            for (i in n.outputs.indices) { if (!n.isPowerOutput(i)) merge(made, n.outputs[i], n.getOutputSlotRate(i, RateBasis.EFFECTIVE)) }
+            for (i in n.inputs.indices) { if (!n.isPowerInput(i)) merge(used, n.inputs[i], n.getInputSlotRate(i, RateBasis.EFFECTIVE)) }
             for (out in n.outputs.indices) {
                 if (!n.portVisibility.isOutputPortVoided(out)) { continue }
                 val rest = n.calculateSingleMachineOutputRate(n.outputs[out]) * n.machineCount * n.efficiency - takenFrom(graph, n.id, out)
@@ -228,33 +228,33 @@ object CoreSolverSummary {
     /** One card that makes or takes power. eut is for all its machines; a steam machine has its steam slot and rate too, and eut is what that steam is worth. */
     @JvmRecord data class PowerRow(val node: CoreModelNode, val flow: CoreModelTypes.PowerFlow, val eut: Double, val steam: Stack?, val steamRate: Double)
 
-    /** Who makes and takes power on the page: makers first, then takers, biggest first. */
+    /** Who makes and takes power on the page: makers first, then takers, biggest first. A boiler's row is the steam it makes, a steam machine's the steam it burns. */
     fun powerRows(graph: CoreModelGraph): List<PowerRow> {
         val rows = ArrayList<PowerRow>()
-        val railSources = LinkedHashSet<String>()
-        for (e in graph.connections) {
-            val from = graph.findNodeById(e.fromNodeId)
-            // A boiler makes the steam on the rail: one row per output that feeds it.
-            if (from == null || from.isJunction || !graph.isPowerWire(e) || !railSources.add(e.fromNodeId + "#" + e.outputIndex)) { continue }
-            val made = graph.getOutputPortStats(from, e.outputIndex).effectiveRate
-            rows.add(PowerRow(from, CoreModelTypes.PowerFlow.GENERATOR, made / TICKS_PER_SECOND / 2.0, from.outputs[e.outputIndex], made))
-        }
         for (node in graph.nodes) {
             if (node.isJunction) { continue }
-            var steam: Stack? = null
-            var steamRate = 0.0
-            for (i in node.inputs.indices) {
-                if (node.isGenerator) { break }
-                if (!node.isPowerInput(i)) { continue }
-                steam = node.inputs[i]
-                steamRate += graph.getInputPortStats(node, i).effectiveRate
-            }
+            val boil = node.outputs.indices.firstOrNull { node.isPowerOutput(it) }
+            val slot = if (node.isGenerator) -1 else node.powerSlot()
             // Single steam machines burn 2 steam per EU.
-            val eut = if (steam != null) steamRate / TICKS_PER_SECOND / 2.0 else if (node.energyType == Energy.ELECTRIC_EU) abs(node.effectiveTotalEUt) else 0.0
-            if (eut > EPS) { rows.add(PowerRow(node, if (node.isGenerator) CoreModelTypes.PowerFlow.GENERATOR else CoreModelTypes.PowerFlow.CONSUMER, eut, steam, steamRate)) }
+            val steamRate = if (boil != null) node.getOutputSlotRate(boil, RateBasis.EFFECTIVE) else if (slot >= 0) node.getInputSlotRate(slot, RateBasis.EFFECTIVE) else 0.0
+            val eut = if (boil != null || slot >= 0) steamRate / TICKS_PER_SECOND / 2.0 else if (node.energyType == Energy.ELECTRIC_EU) abs(node.effectiveTotalEUt) else 0.0
+            if (eut > EPS) { rows.add(PowerRow(node, if (node.isGenerator || boil != null) CoreModelTypes.PowerFlow.GENERATOR else CoreModelTypes.PowerFlow.CONSUMER, eut, if (boil != null) node.outputs[boil] else if (slot >= 0) node.inputs[slot] else null, steamRate)) }
         }
         rows.sortWith(compareBy<PowerRow> { it.flow == CoreModelTypes.PowerFlow.CONSUMER }.thenByDescending { it.eut })
         return rows
+    }
+
+    /** The page's steam pool: what its boilers make and its steam machines and turbines burn, per second; null when nothing makes or burns steam. */
+    @JvmRecord data class Steam(val stack: Stack, val made: Double, val burned: Double)
+    fun steam(graph: CoreModelGraph): Steam? {
+        var stack: Stack? = null
+        var made = 0.0
+        var burned = 0.0
+        for (n in graph.nodes) {
+            for (i in n.outputs.indices) { if (n.isPowerOutput(i)) { stack = n.outputs[i]; made += n.getOutputSlotRate(i, RateBasis.EFFECTIVE) } }
+            for (i in n.inputs.indices) { if (n.isPowerInput(i)) { stack = stack ?: n.inputs[i]; burned += n.getInputSlotRate(i, RateBasis.EFFECTIVE) } }
+        }
+        return stack?.let { Steam(it, made, burned) }
     }
 
     @JvmRecord data class Balance(val totalEUt: Double, val totalSU: Double, val totalFE: Double, val highestVoltageTier: Voltage, val totalMachineCount: Int, val machineBreakdown: Map<String, Int>, val rawInputs: Map<Stack, Double>, val netOutputs: Map<Stack, Double>, val fullyBalanced: Map<Stack, Double>, val totalProduction: Map<Stack, Double>, val totalConsumption: Map<Stack, Double>, val voidedOutputs: Map<Stack, Double>, val totalFusionStartupEU: Long, val fusionTierCounts: Map<Int, Int>, val fusionTierStartupEU: Map<Int, Long>, val peakEUt: Double) {

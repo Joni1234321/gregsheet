@@ -30,6 +30,7 @@ object ClientWebJson {
         if (graph != null) {
             val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
             overview.add("power", JsonArray().apply { for (row in CoreSolverSummary.powerRows(graph)) add(obj("node" to row.node.id, "name" to row.node.machineDisplayName, "maker" to (row.flow == PowerFlow.GENERATOR), "eut" to round3(row.eut), "amps" to round3(row.eut / or(row.node.targetTier, Voltage.LV).voltage), "tier" to or(row.node.targetTier, Voltage.LV).name, "steamPerSec" to row.steam?.let { round3(row.steamRate) })) })
+            CoreSolverSummary.steam(graph)?.let { overview.add("steam", obj("made" to round3(it.made), "burned" to round3(it.burned))) }
             root.add("overview", overview)
         }
         return root
@@ -59,6 +60,11 @@ object ClientWebJson {
                     p.addProperty("portId", "${dir}_$i")
                     p.addProperty("wired", "${node.id}|$dir|$i" in wired)
                     if (side == Side.OUTPUT && node.portVisibility.isOutputPortVoided(i)) p.addProperty("voided", true)
+                    // Steam goes through the page's steam pool: no wire, a power tile, and the pipe its rate needs.
+                    if (node.isPowerPort(side, i)) {
+                        p.addProperty("power", true)
+                        CompatPipes.fit(stacks[i], p.get("ratePerSec").asDouble)?.tag?.let { p.addProperty("pipeTag", it) }
+                    }
                     p.add("tile", rect(port.slotBounds, card))
                     p.add("anchor", JsonArray().apply { add(port.anchorX - card.x); add(port.anchorY - card.y) })
                     add(p)
@@ -112,7 +118,6 @@ object ClientWebJson {
         val out = graph.findNodeById(edge.fromNodeId)?.outputs?.getOrNull(edge.outputIndex)
         val rate = if (out != null) flowRate(graph, edge) else 0.0
         val o = obj("fromNode" to edge.fromNodeId, "fromPort" to "out_${edge.outputIndex}", "toNode" to edge.toNodeId, "toPort" to "in_${edge.inputIndex}", "flowRate" to round3(rate))
-        if (graph.isPowerWire(edge)) o.addProperty("power", true)
         out?.let { CompatPipes.fit(it, rate) }?.let { o.add("pipe", obj("step" to it.step, "count" to it.count, "text" to it.text, "tag" to it.tag)) }
         o.addProperty("unit", if (out?.isFluid == true) "L/s" else if (out?.isStressUnit == true) "su" else "items/s")
         o.addProperty("priority", edge.priority)

@@ -171,7 +171,7 @@ object ClientCheck {
         return "${wire.n} points, ${if (CoreLayout.Router.hits(wire.path, wire.n, listOf(floatArrayOf(card.posX.toFloat(), card.posY.toFloat(), card.getCardWidth().toFloat(), board.findWidgetForNode(card)!!.height.toFloat())))) "RUNS THROUGH the card" else "clear of the card"}"
     }
 
-    /** A boiler's steam into three steam Macerators in a line and a turbine: the rail as placed, after Arrange, and the Overview's Power rows. */
+    /** A boiler, three steam Macerators in a line and a turbine sharing the page's steam with no wires: as placed, after Arrange, and the Overview's Power rows. */
     fun power(out: Path): String {
         val g = CoreModelGraph()
         val boiler = machine(g, "gtceu:bronze_large_boiler", "Steam", 1.0, 0.0, 0.0, "minecraft:coal", "gtceu:tiny_ash_dust")
@@ -191,11 +191,13 @@ object ClientCheck {
             if (i > 0) g.addConnection(takers[i - 1].id, 0, n.id, 0)
         }
         machine(g, "gtceu:lv_assembler", "Electric", 4.0, W + 100, 460.0, "gtceu:copper_plate", "gtceu:resistor")
+        // Steam takes no wire: these are refused.
         for (n in takers) { for (i in n.inputs.indices) if (n.isPowerInput(i)) g.addConnection(boiler.id, 1, n.id, i) }
         g.addConnection(boiler.id, 1, turbine.id, 0)
         val report = StringBuilder()
         return onTempPage("Check: power", g, report, { it.actionHandler.fitToView() }, {
-            report.append("Power wires: ${g.connections.count(g::isPowerWire)} (expected 4)\n")
+            report.append("Steam wires: ${g.connections.count(g::isPowerWire)} (expected 0)\n")
+            CoreSolverSummary.steam(g)?.let { report.append(fmt("Steam pool: made %.1f/s, burned %.1f/s\n", it.made, it.burned)) }
             for (row in CoreSolverSummary.powerRows(g)) report.append("Power row: ${row.node.name} ${row.flow} ${fmt("%.2f EU/t", row.eut)}${if (row.steam != null) fmt(" steam %.1f/s", row.steamRate) else ""}\n")
         }) { board, pictures ->
             pictures.add(picture(out, "power"))
