@@ -544,7 +544,7 @@ A second rename later in 2026-12 changed the first words, and the table already 
 | `integration/emi/CalcBoardEmiPlugin` | `ViewerEmi` |
 | `integration/emi/EmiFavoritesDockImpl` | `ViewerEmiFavorites` |
 | `integration/emi/EmiFavoritesDockRenderer` | `ViewerEmiFavorites.Renderer` |
-| `integration/emi/EmiFavoritesNodeSpawner` | `ViewerEmi.FavoritesSpawner` |
+| `integration/emi/EmiFavoritesNodeSpawner` | `ViewerEmiFavorites` |
 | `integration/emi/EmiLifecycleHook` | `ViewerEmi.Lifecycle` |
 | `integration/emi/EmiPreviewWidgetHolder` | `ViewerEmi.PreviewWidget` |
 | `integration/emi/EmiRecipeConverter` | `ViewerEmi.Converter` |
