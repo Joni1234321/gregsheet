@@ -581,6 +581,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             val mc = Minecraft.getInstance()
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
+                // Pages loaded before the push still hold wires the new code refuses.
+                for (page in CoreStorage.getInstance().pageManager.pages) page.graph.dropPowerWires()
                 if (mc.screen is ClientGuiScreen) openScreen(mc.screen)
                 /** Restarted, so a web address added by the push (/api/...) answers; open web pages reconnect by themselves. */
                 if (ClientWeb.running == Toggle.ON) {

@@ -316,6 +316,8 @@ class CoreModelGraph {
     /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
     /** Steam goes through the page's steam pool, like EU, so no wire may carry it into a power slot or out of a boiler. */
     fun isPowerWire(edge: ConnectionEdge) = findNodeById(edge.toNodeId)?.isPowerInput(edge.inputIndex) == true || findNodeById(edge.fromNodeId)?.isPowerOutput(edge.outputIndex) == true
+    /** Drops steam wires that older versions made: on load, and on pages already open when new code is pushed. */
+    fun dropPowerWires() { if (edgeList.removeIf { isPowerWire(it) }) invalidatePortStatsCache() }
     fun getInputPortStats(node: CoreModelNode?, inputIndex: Int) = cachedPortStats(node, Side.INPUT, inputIndex)
     fun getOutputPortStats(node: CoreModelNode?, outputIndex: Int) = cachedPortStats(node, Side.OUTPUT, outputIndex)
 
@@ -469,7 +471,8 @@ class CoreModelGraph {
             val graph = CoreModelGraph()
             readList(tag, "nodes") { graph.addNode(CoreModelNode.deserializeNBT(it)) }
             readList(tag, "connections") { graph.edgeList.add(ConnectionEdge.deserializeNBT(it)) }
-            graph.edgeList.removeIf { !graph.nodeMap.containsKey(it.fromNodeId) || !graph.nodeMap.containsKey(it.toNodeId) || graph.isPowerWire(it) }
+            graph.edgeList.removeIf { !graph.nodeMap.containsKey(it.fromNodeId) || !graph.nodeMap.containsKey(it.toNodeId) }
+            graph.dropPowerWires()
             val boxes = ArrayList<CoreModelBox>()
             readList(tag, "frames") { boxes.add(CoreModelBox.deserializeNBT(it)) }
             readList(tag, "stickyNotes") { graph.noteList.add(CoreModelBox.Note.deserializeNBT(it)) }
