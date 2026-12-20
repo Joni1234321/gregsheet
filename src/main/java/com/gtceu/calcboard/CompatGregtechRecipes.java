@@ -214,12 +214,10 @@ public final class CompatGregtechRecipes {
             if (contentObj == null) return null;
             Object res = member(contentObj, new String[]{"content", "getContent", "getInner", "getStack", "getItems", "getItemStack", "getFluid", "getIngredient", "inner"}, "content", "inner", "stack", "itemStack", "ingredient", "fluid");
             Object inner = res != null ? res : contentObj;
-            // GregTech stores chances out of 10000.
-            double chance = readNumber(contentObj, "chance", 1.0, "chance", "getChance");
-            if (chance > 1.0) chance = chance / 10000.0;
-            chance = Math.max(0.0, Math.min(1.0, chance));
-            double tierChanceBoost = readNumber(contentObj, "tierChanceBoost", 0.0, "tierChanceBoost", "getTierChanceBoost", "tierBoost");
-            if (Math.abs(tierChanceBoost) > 1.0) tierChanceBoost = tierChanceBoost / 10000.0;
+            // GregTech's Content gives the chance and its per-tier boost out of maxChance (usually 10000).
+            double maxChance = Math.max(1.0, readNumber(contentObj, "maxChance", 10000.0, "maxChance", "getMaxChance"));
+            double chance = Math.max(0.0, Math.min(1.0, readNumber(contentObj, "chance", maxChance, "chance", "getChance") / maxChance));
+            double tierChanceBoost = readNumber(contentObj, "tierChanceBoost", 0.0, "tierChanceBoost", "getTierChanceBoost", "tierBoost") / maxChance;
             CoreModelRecipe.Stack is = convertToIngredientStack(inner, chance);
             if (is != null && Math.abs(tierChanceBoost) > 0.00001) is.tierChanceBoost = tierChanceBoost;
             return is;

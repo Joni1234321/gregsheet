@@ -185,6 +185,9 @@ public final class CompatGregtechAddons {
             if (tag.contains("TankCapacityMB")) this.tankCapacityMB = Math.max(0L, tag.getLong("TankCapacityMB"));
             if (tag.contains("IsME")) this.isME = tag.getBoolean("IsME");
             if (tag.contains("Abilities")) { for (String a : tag.getString("Abilities").split(";")) addAbility(a); }
+            // Older boards saved GregTech's bus and hatch sizes from a wrong table.
+            if (isME || !id.startsWith("gtceu:") || id.contains("steam")) return;
+            if (hatchType == HatchType.ITEM_INPUT || hatchType == HatchType.ITEM_OUTPUT) { slotCapacity = CompatGregtechHatches.Hatches.getBusSlotCount(tier); } else if (hatchType == HatchType.FLUID_INPUT || hatchType == HatchType.FLUID_OUTPUT) { tankCapacityMB = CompatGregtechHatches.Hatches.tankPerSlotMB(tier, slotCapacity) * slotCapacity; }
         }
     }
 

@@ -537,7 +537,7 @@ public final class CompatGregtechHatches {
             }
             HatchTypeAndCapacity parsed = isSteam ? resolveSteamHatch(path, abilities) : resolveHatchTypeAndCapacity(path, tier, isME, abilities);
             if (parsed == null) return null;
-            long baseTank = isSteam ? ((path.contains("hp_") || path.contains("high_pressure")) ? 16000L : 8000L) : calculateTankCapacityMB(tier);
+            long baseTank = isSteam ? ((path.contains("hp_") || path.contains("high_pressure")) ? 16000L : 8000L) : tankPerSlotMB(tier, parsed.hatchType == HatchType.FLUID_INPUT || parsed.hatchType == HatchType.FLUID_OUTPUT ? parsed.slotCapacity : 1);
             long tankCapacityMB = parsed.hatchType.isFluid ? baseTank * parsed.slotCapacity : 0L;
             GTHatchStats stats = new GTHatchStats(parsed.hatchType, tier, parsed.slotCapacity, tankCapacityMB, parsed.isME, Collections.unmodifiableSet(abilities));
             STATS_CACHE.put(id, stats);
@@ -600,19 +600,15 @@ public final class CompatGregtechHatches {
             }
         }
 
-        /** GTCEu bus slots: ULV 1, LV 4, MV 9, HV and up 16. */
+        /** GTCEu's ItemBusPartMachine.getInventorySize: (1 + tier, at most 9) squared, so ULV 1, LV 4, MV 9, HV 16 ... UHV and up 100. */
         public static int getBusSlotCount(CoreModelTypes.Voltage tier) {
             if (tier == null) return 1;
-            return switch (tier) {
-                case ULV -> 1;
-                case LV -> 4;
-                case MV -> 9;
-                default -> 16;
-            };
+            int side = 1 + Math.min(9, tier.ordinal());
+            return side * side;
         }
 
-        /** GTCEu hatch tank: 8000 mB doubled per tier. */
-        private static long calculateTankCapacityMB(CoreModelTypes.Voltage tier) { return 8000L * (1L << Math.min(15, tier.ordinal())); }
+        /** GTCEu's FluidHatchPartMachine.getTankCapacity (its class can't be compiled against here): one tank of a 1x, 4x or 9x hatch is 8000, 2000 or 1000 mB, doubled per tier up to UHV. */
+        static long tankPerSlotMB(CoreModelTypes.Voltage tier, int tanks) { return (tanks >= 9 ? 1000L : tanks >= 4 ? 2000L : 8000L) << Math.min(9, tier.ordinal()); }
 
         private static int extractMultiHatchSlots(String path) {
             if (path.contains("16x") || path.contains("hexadecatuple")) return 16;
@@ -636,7 +632,7 @@ public final class CompatGregtechHatches {
             return stats.hatchType().isFluid ? String.format(Locale.ROOT, "%s Fluid Hatch (%dx, %,d mB)", stats.tier().name, stats.slotCapacity(), stats.tankCapacityMB()) : String.format(Locale.ROOT, "%s Item Bus (%d Slots)", stats.tier().name, stats.slotCapacity());
         }
 
-        /** GTCEu's steam buses and hatches, every tier's buses and hatches, 4x/9x/16x hatches from EV/IV/LuV, and the ME parts. */
+        /** GTCEu's steam buses and hatches, every tier's buses and hatches, 4x/9x hatches from EV, and the ME parts. */
         private static void registerDefaultHatches(List<CoreCatalogAddon> collector) {
             steamPart(collector, "", true, true);
             steamPart(collector, "", true, false);
@@ -647,21 +643,18 @@ public final class CompatGregtechHatches {
                 }
             }
             registerDefaultHatch(collector, "gtceu:steam_hatch", "Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, CoreModelTypes.Voltage.ULV, 1, 16000L, false, "STEAM_IMPORT_FLUIDS");
-            CoreModelTypes.Voltage[] multiFrom = {null, CoreModelTypes.Voltage.EV, CoreModelTypes.Voltage.IV, CoreModelTypes.Voltage.LuV};
-            int[] multiSlots = {1, 4, 9, 16};
+            int[] multiSlots = {1, 4, 9};
             for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
                 String id = "gtceu:" + tier.name().toLowerCase(Locale.ROOT);
                 String name = tier.name;
                 int busSlots = getBusSlotCount(tier);
-                long tankMB = calculateTankCapacityMB(tier);
                 registerDefaultHatch(collector, id + "_input_bus", name + " Input Bus", name + " Input Bus (" + busSlots + " Slots)", HatchType.ITEM_INPUT, tier, busSlots, 0L, false, "IMPORT_ITEMS");
                 registerDefaultHatch(collector, id + "_output_bus", name + " Output Bus", name + " Output Bus (" + busSlots + " Slots)", HatchType.ITEM_OUTPUT, tier, busSlots, 0L, false, "EXPORT_ITEMS");
-                for (int i = 0; i < multiSlots.length; i++) {
-                    if (multiFrom[i] != null && tier.ordinal() < multiFrom[i].ordinal()) continue;
-                    int n = multiSlots[i];
+                for (int n : multiSlots) {
+                    if (n > 1 && tier.ordinal() < CoreModelTypes.Voltage.EV.ordinal()) continue;
                     String suffix = n == 1 ? "" : "_" + n + "x";
                     String sizeLabel = n == 1 ? "" : n + "x ";
-                    long tank = tankMB * n;
+                    long tank = tankPerSlotMB(tier, n) * n;
                     registerDefaultHatch(collector, id + "_input_hatch" + suffix, name + " " + sizeLabel + "Input Hatch", String.format(Locale.ROOT, "%s %sInput Hatch (%dx, %,d mB)", name, sizeLabel, n, tank), HatchType.FLUID_INPUT, tier, n, tank, false, "IMPORT_FLUIDS");
                     registerDefaultHatch(collector, id + "_output_hatch" + suffix, name + " " + sizeLabel + "Output Hatch", String.format(Locale.ROOT, "%s %sOutput Hatch (%dx, %,d mB)", name, sizeLabel, n, tank), HatchType.FLUID_OUTPUT, tier, n, tank, false, "EXPORT_FLUIDS");
                 }

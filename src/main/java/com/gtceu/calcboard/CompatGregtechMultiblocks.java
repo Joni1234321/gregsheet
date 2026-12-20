@@ -1,8 +1,8 @@
 package com.gtceu.calcboard;
-import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition;
 import com.gregtechceu.gtceu.api.pattern.*;
 import com.gregtechceu.gtceu.api.pattern.predicates.*;
+import com.gregtechceu.gtceu.common.block.CoilBlock;
 import com.gtceu.calcboard.CoreCatalogParts.*;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
@@ -346,7 +346,7 @@ public final class CompatGregtechMultiblocks {
                 for (Block b : collectPredicateBlocks(sp)) {
                     ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
                     if (id != null && !id.getPath().equals("air")) ctx.candidateBlocks.add(id);
-                    if (GTCEuAPI.HEATING_COILS.containsKey(b)) ctx.coilBlocks.add(b);
+                    if (b instanceof CoilBlock) ctx.coilBlocks.add(b);
                     blockAbilities.addAll(partAbilitiesOf(b));
                 }
                 ctx.abilities.addAll(blockAbilities);

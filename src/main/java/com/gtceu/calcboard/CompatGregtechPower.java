@@ -203,12 +203,11 @@ public final class CompatGregtechPower {
         return par;
     }
 
+    /** Today's number for the coil before the saved one, so boards saved with the old coil table load right. */
     private static int extractCoilSmelterParallel(CoreCatalogAddon addon) {
-        if (addon instanceof CompatGregtechAddons.Coil coil) return coil.smelterParallel;
         if (addon.category != CoreCatalogAddon.Category.COIL) return 0;
-        if (addon.smelterParallel > 0) return addon.smelterParallel;
         var stats = CompatGregtechHardware.Coils.getCoilStats(addon.id);
-        return stats != null && stats.smelterParallel() > 0 ? stats.smelterParallel() : 0;
+        return stats != null ? stats.smelterParallel() : addon.smelterParallel;
     }
 
     private static int calculateEnergyParallelCap(CoreModelNode node, int defaultCap) {
