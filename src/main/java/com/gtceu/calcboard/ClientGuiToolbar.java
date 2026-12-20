@@ -7,16 +7,19 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.*;
+import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 /** Top horizontal toolbar widget managing quick access buttons, layout modes, tools, and dropdown menus. */
 public class ClientGuiToolbar {
     private final ClientGuiScreen screen;
     public final ClientGuiActions.Toolbar actionHandler;
-    /** A button on the bar. Positions are worked out each frame. */
-    private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w) {}
+    /** A button on the bar, with an item drawn before its label when the icon is not empty. Positions are worked out each frame. */
+    private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w, ItemStack icon) {}
 
     /** A row in a menu. A null label draws a dividing line. A selected row is lit up. */
-    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen, boolean selected) {
+    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen, boolean selected, ItemStack icon) {
+        MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen, boolean selected) { this(label, shortcut, tooltipKey, action, keepOpen, selected, ItemStack.EMPTY); }
         MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen) { this(label, shortcut, tooltipKey, action, keepOpen, false); }
         static MenuItem divider() { return new MenuItem(null, null, null, null, false); }
         int height() { return label == null ? 5 : ROW_H; }
@@ -24,6 +27,10 @@ public class ClientGuiToolbar {
 
     private static final int ROW_H = 14;
     private static final int GAP = 3;
+    /** Width an item icon takes in a button or menu row. */
+    private static final int ICON_W = 13;
+    /** The item shown for each Pipes choice: the first of its ids the pack has. */
+    private static final Map<CoreModelTypes.PipeMod, ItemStack> PIPE_ICONS = new EnumMap<>(CoreModelTypes.PipeMod.class);
     private final List<Button> buttons = new ArrayList<>();
     private final List<MenuItem> menuItems = new ArrayList<>();
     public boolean menuOpen = false;
@@ -74,7 +81,7 @@ public class ClientGuiToolbar {
             if (!fitInMenu) x = add(font, x, text("gui.gtcalcboard.fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView);
             x = addMenu(font, x, Menu.RATE, ClientGuiFormat.getActiveTimeUnit().suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit");
             CoreModelTypes.PipeMod pipes = CoreStorage.getInstance().getPipeMod();
-            x = addMenu(font, x, Menu.PIPES, text("gui.gtcalcboard.settings.pipes") + (pipes == CoreModelTypes.PipeMod.OFF ? "" : ": " + pipes.getDisplayName()) + " ▼", "gui.gtcalcboard.tooltip.btn_pipes");
+            x = addMenu(font, x, Menu.PIPES, text("gui.gtcalcboard.settings.pipes") + " ▼", "gui.gtcalcboard.tooltip.btn_pipes", pipes == CoreModelTypes.PipeMod.OFF ? ItemStack.EMPTY : pipeIcon(pipes));
             x = add(font, x, text("gui.gtcalcboard.toolbar.settings"), "gui.gtcalcboard.tooltip.btn_settings", Theme.TEXT, screen.dialogManager::openSettingsDialog);
             x = addMenu(font, x, Menu.MORE, more, "gui.gtcalcboard.toolbar.more_tooltip");
             if (x <= rightStart) break;
@@ -85,17 +92,46 @@ public class ClientGuiToolbar {
         add(font, x, "✕", "gui.gtcalcboard.tooltip.btn_close", Theme.MUTED, screen::onClose);
     }
 
-    private int addMenu(Font font, int x, Menu menu, String label, String tooltipKey) {
+    private int addMenu(Font font, int x, Menu menu, String label, String tooltipKey) { return addMenu(font, x, menu, label, tooltipKey, ItemStack.EMPTY); }
+
+    private int addMenu(Font font, int x, Menu menu, String label, String tooltipKey, ItemStack icon) {
         menuBtnX[menu.ordinal()] = x;
-        int end = add(font, x, label, tooltipKey, menuOpen && openMenu == menu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(menu));
+        int end = add(font, x, label, tooltipKey, menuOpen && openMenu == menu ? Theme.SELECTED : Theme.TEXT, () -> toggleMenu(menu), icon);
         menuBtnW[menu.ordinal()] = end - GAP - x;
         return end;
     }
 
-    private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action) {
-        int w = Math.max(18, font.width(label) + 10);
-        buttons.add(new Button(label, tooltipKey, color, action, x, w));
+    private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action) { return add(font, x, label, tooltipKey, color, action, ItemStack.EMPTY); }
+
+    private int add(Font font, int x, String label, String tooltipKey, int color, Runnable action, ItemStack icon) {
+        int w = Math.max(18, font.width(label) + 10 + (icon.isEmpty() ? 0 : ICON_W));
+        buttons.add(new Button(label, tooltipKey, color, action, x, w, icon));
         return x + w + GAP;
+    }
+
+    private static ItemStack pipeIcon(CoreModelTypes.PipeMod mod) {
+        return PIPE_ICONS.computeIfAbsent(mod, m -> {
+            String[] ids = switch (m) {
+                case OFF -> new String[] {"minecraft:barrier"};
+                case GT -> new String[] {"gtceu:steel_normal_fluid_pipe", "gtceu:bronze_normal_fluid_pipe", "gtceu:wood_normal_fluid_pipe"};
+                case PIPEZ -> new String[] {"pipez:universal_pipe", "pipez:item_pipe"};
+                case AE2 -> new String[] {"ae2:import_bus"};
+            };
+            for (String id : ids) {
+                Item item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(id));
+                if (item != null && item != Items.AIR) return new ItemStack(item);
+            }
+            return ItemStack.EMPTY;
+        });
+    }
+
+    /** An item drawn at 12 or 10 pixels, so it fits a bar button or a menu row. */
+    private static void drawIcon(GuiGraphics graphics, ItemStack icon, int x, int y, float scale) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(scale, scale, scale);
+        graphics.renderItem(icon, 0, 0);
+        graphics.pose().popPose();
     }
 
     private void drawButton(GuiGraphics graphics, Font font, Button b, int mouseX, int mouseY) {
@@ -105,7 +141,9 @@ public class ClientGuiToolbar {
         int outline = hovered ? (close ? Theme.PROBLEM : Theme.HOVER_LINE) : Theme.LINE;
         graphics.fill(b.x(), tbY + 1, b.x() + b.w(), tbY + tbH - 1, fill);
         graphics.renderOutline(b.x(), tbY + 1, b.w(), tbH - 2, outline);
-        graphics.drawCenteredString(font, b.label(), b.x() + b.w() / 2, tbY + 5, hovered ? Theme.TEXT : b.color());
+        int iconW = b.icon().isEmpty() ? 0 : ICON_W;
+        if (iconW > 0) drawIcon(graphics, b.icon(), b.x() + 4, tbY + 3, 0.75f);
+        graphics.drawCenteredString(font, b.label(), b.x() + iconW + (b.w() - iconW) / 2, tbY + 5, hovered ? Theme.TEXT : b.color());
     }
 
     private void setTimeUnit(CoreModelTypes.RateUnit unit) {
@@ -160,7 +198,7 @@ public class ClientGuiToolbar {
                     menuItems.add(new MenuItem(mod.getDisplayName(), null, "gui.gtcalcboard.tooltip.pipes_" + mod.name().toLowerCase(Locale.ROOT), () -> {
                         storage.setPipeMod(mod);
                         storage.saveForCurrentContext();
-                    }, false, mod == storage.getPipeMod()));
+                    }, false, mod == storage.getPipeMod(), pipeIcon(mod)));
                 }
             }
             case MORE -> buildMoreMenu();
@@ -168,7 +206,7 @@ public class ClientGuiToolbar {
         Font font = Minecraft.getInstance().font;
         menuW = openMenu == Menu.MORE ? 160 : 0;
         for (MenuItem it : menuItems) {
-            if (it.label() != null) { menuW = Math.max(menuW, font.width(it.label()) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20); }
+            if (it.label() != null) { menuW = Math.max(menuW, font.width(it.label()) + (it.icon().isEmpty() ? 0 : ICON_W) + (it.shortcut() != null ? font.width(it.shortcut()) + 16 : 0) + 20); }
         }
         int contentH = contentHeight();
         menuH = Math.min(contentH, Math.max(60, screen.height - menuTop() - 24));
@@ -250,7 +288,8 @@ public class ClientGuiToolbar {
             MenuItem it = menuItems.get(i);
             if (it.label() == null) { graphics.fill(menuX + 4, y + 2, menuX + menuW - 4, y + 3, Theme.LINE); } else {
                 if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H);
-                graphics.drawString(font, it.label(), menuX + 6, y + 3, it.selected() ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
+                if (!it.icon().isEmpty()) drawIcon(graphics, it.icon(), menuX + 5, y + 2, 0.625f);
+                graphics.drawString(font, it.label(), menuX + 6 + (it.icon().isEmpty() ? 0 : ICON_W), y + 3, it.selected() ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
                 if (it.shortcut() != null) { graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, Theme.FAINT, false); }
             }
             y += it.height();
