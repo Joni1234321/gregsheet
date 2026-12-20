@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.security.ProtectionDomain;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,15 +65,6 @@ public final class HotPushAgent {
         if (loaded.isEmpty()) return "FAILED: the calculator mod is not loaded in this game.\n";
 
         Class<?> neighbour = loaded.values().iterator().next();
-        String saved;
-        try {
-            saved = (String) Class.forName(OUR_CLASSES + "ClientGuiScreen", true, neighbour.getClassLoader())
-                    .getMethod("beforeHotPush").invoke(null);
-        } catch (NoSuchMethodException e) {
-            saved = " The world was not saved first: the game runs a version from before that was added.";
-        } catch (Throwable e) {
-            saved = " The world was not saved first (" + e + ").";
-        }
         List<ClassDefinition> replacements = new ArrayList<>();
         Map<String, byte[]> added = new LinkedHashMap<>();
         for (Map.Entry<String, byte[]> entry : readClasses(patch).entrySet()) {
@@ -84,6 +76,20 @@ public final class HotPushAgent {
             } else {
                 added.put(entry.getKey(), entry.getValue());
             }
+        }
+        String rebuilt = System.getProperty("hotpush.startup") == null ? rebuiltByJava(replacements, instrumentation) : null;
+        if (rebuilt != null) {
+            return "RESTART NEEDED: this game was started without the push helper (dev/LIVE_UPDATES.md, The special Java), and this push would make Java rebuild "
+                    + rebuilt + ", which crashes the game. Nothing was changed.\n";
+        }
+        String saved;
+        try {
+            saved = (String) Class.forName(OUR_CLASSES + "ClientGuiScreen", true, neighbour.getClassLoader())
+                    .getMethod("beforeHotPush").invoke(null);
+        } catch (NoSuchMethodException e) {
+            saved = " The world was not saved first: the game runs a version from before that was added.";
+        } catch (Throwable e) {
+            saved = " The world was not saved first (" + e + ").";
         }
         // New classes go first, because swapped code may use them on the very next frame.
         defineAdded(added, neighbour, instrumentation);
@@ -99,6 +105,24 @@ public final class HotPushAgent {
             result += " Close and reopen the calculator to see it (" + e + ").";
         }
         return result + "\n";
+    }
+
+    /**
+     * The JetBrains Java also redefines every loaded subclass and implementor of a swapped class, rebuilding its bytes from memory.
+     * Without HotPushStartup it kept no method order for classes loaded before the first push, and that rebuild crashes the game.
+     * Lambdas are hidden from getAllLoadedClasses, so any swapped interface counts. Returns what would be rebuilt, or null.
+     */
+    private static String rebuiltByJava(List<ClassDefinition> replacements, Instrumentation instrumentation) {
+        Set<Class<?>> swapped = new HashSet<>();
+        for (ClassDefinition definition : replacements) swapped.add(definition.getDefinitionClass());
+        Class<?>[] all = instrumentation.getAllLoadedClasses();
+        for (Class<?> type : swapped) {
+            if (type.isInterface()) return "everything that implements " + type.getName();
+            for (Class<?> other : all) {
+                if (!swapped.contains(other) && type.isAssignableFrom(other)) return other.getName();
+            }
+        }
+        return null;
     }
 
     /**

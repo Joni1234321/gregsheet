@@ -45,6 +45,17 @@ function Get-PushAgent {
     $agent, $classes
 }
 
+# The game loads this jar at startup (-javaagent, see dev/LIVE_UPDATES.md), so it must never move, and it is only built when missing:
+# the game keeps it open while it runs.
+$StartupAgent = Join-Path $Root '.tools\hotpush\startup.jar'
+if (-not (Test-Path $StartupAgent)) {
+    $startupClasses = Join-Path $Root '.tools\hotpush\startup-classes'
+    & "$Java\bin\javac.exe" -d $startupClasses (Join-Path $PSScriptRoot 'hotpush\HotPushStartup.java')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not build the startup helper.' }
+    & "$Java\bin\jar.exe" cfm $StartupAgent (Join-Path $PSScriptRoot 'hotpush\startup-manifest.txt') -C $startupClasses .
+    if ($LASTEXITCODE -ne 0) { throw 'Could not package the startup helper.' }
+}
+
 function Get-InstalledJar {
     $jars = @(Get-ChildItem $Mods -Filter 'gtcalcboard-*.jar')
     if ($jars.Count -ne 1) { throw "Expected one calculator mod in the mods folder but found $($jars.Count)." }

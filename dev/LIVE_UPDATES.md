@@ -34,7 +34,7 @@ Push as soon as your change is merged into `dev`, without asking: the user said 
 | `OK: ... Close and reopen the calculator` | Done, but the reopen hook failed. The error is in brackets. |
 | `NOTE: web page changed` | The user refreshes the browser. |
 | `NOTE: images changed` | Those need an install and a restart. |
-| `RESTART NEEDED` | The change adds or removes methods or fields and this Java cannot do that. No existing code was swapped. |
+| `RESTART NEEDED` | Nothing was swapped. Either this Java cannot add or remove methods, or the game was started without the push helper and the push would crash it (see Why pushes crashed). |
 | `FAILED` | Read the error. Check that the game still responds before trying again. |
 | `No code or button text changes to push` | The game already has this code. |
 
@@ -56,9 +56,9 @@ Normal Java can only swap the inside of existing methods. The JetBrains Java 17 
 
 - CurseForge settings > Minecraft > Java 17: `.tools\jbrsdk-17.0.14-windows-x64-b1367.22\bin\javaw.exe` in this folder, as a full path.
 - Monifactory > Profile Options > Java Version: `Java 17`.
-- Monifactory > Profile Options > Additional Arguments: `-XX:+IgnoreUnrecognizedVMOptions -XX:+AllowEnhancedClassRedefinition`
+- Monifactory > Profile Options > Additional Arguments: `-XX:+IgnoreUnrecognizedVMOptions -XX:+AllowEnhancedClassRedefinition -javaagent:D:\active\monifactory-planner\gtcb\.tools\hotpush\startup.jar`
 
-The first argument matters: without it, normal Java refuses to start because it does not know the second one.
+The first argument matters: without it, normal Java refuses to start because it does not know the second one. The third is the push helper (`dev\hotpush\HotPushStartup.java`, built into `.tools\hotpush\startup.jar` by any script in `dev`). It does nothing but be there from the start, which stops the crashes below. If that file is missing, the game does not start: remove the argument or run any `dev` script to build it again.
 
 **Do not move, rename or delete `.tools`.** The game starts from it. To go back to normal Java, click the round arrow on the Java 17 row.
 
@@ -80,12 +80,19 @@ Files in the pack win over the files inside the mod. `install.ps1` and the helpe
 
 - Swapped code does not rerun setup. A new field is empty (`null`, `0` or `false`) in objects that already exist, and changed static values keep their old value. Reopening the calculator recreates the screen, but not long-lived objects such as `CoreStorage`.
 - If the game behaves oddly after several pushes, install and restart before looking for a bug.
-- Do not push a change that restructures many classes at once. On 2026-12-19 a push of all 48 Client files plus another change crashed the game inside the JVM (`VM_EnhancedRedefineClasses::do_topological_class_sorting`). Install with the game closed instead.
+- Do not push a change that restructures many classes at once. On 2026-12-19 a push of all 48 Client files plus another change crashed the game inside the JVM (`VM_EnhancedRedefineClasses::do_topological_class_sorting`, line 2384: one pushed class failed to parse and this Java reads the empty result instead of reporting the error). Install with the game closed instead.
+
+## Why pushes crashed (`JvmtiClassFileReconstituter::write_method_infos`)
+
+Found 2026-12-20 and reproduced outside the game with the Java in `.tools`. When a class is swapped, this Java also redefines every loaded subclass and implementor of it (a `Popup` subclass, a lambda of one of our interfaces), and rebuilds their bytes from memory. To do that it needs each class's original method order, which it only keeps once an agent has asked for redefinition. With no agent at startup, every class loaded before the first push has no order kept, so the rebuild reads past an empty array and writes to a wrong address: a crash at `jvmtiClassFileReconstituter.cpp:848`. It happened even for changes inside a method body, and in the test it crashed every time.
+
+The push helper (`-javaagent`, above) asks for redefinition at startup, so every class keeps its order and the rebuild works. A game started without it still takes pushes that swap only classes with no loaded subclass; anything else gets `RESTART NEEDED` (`HotPushAgent.rebuiltByJava`).
 
 ## How it works
 
 - `dev\common.ps1` finds the game, the mods folder and the Java, and builds the mod.
 - `dev\hotpush\HotPush.java` compares the new build with what this game session is running, and sends only the changed classes.
 - `dev\hotpush\HotPushAgent.java` runs inside the game and swaps the changed classes all at once.
+- `dev\hotpush\HotPushStartup.java` is the push helper the game loads at startup.
 - `.tools\hotpush\running-*.jar` records what the current game session is running. Do not edit or delete it while the game is open.
 - `.tools\hotpush\agent-<hash>.jar` is named after the push tool's sources, so a changed agent reaches the next game session. A game that already loaded the agent keeps its old code until it restarts.
