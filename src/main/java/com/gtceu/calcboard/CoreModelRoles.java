@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.util.*;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
@@ -99,7 +102,7 @@ public final class CoreModelRoles {
         private double externalSupplyRate = 0.0;
         public double externalDrainRate = 0.0;
         // Kept here until attached; afterwards the owner's properties are the source of truth.
-        private boolean isBuffer = false;
+        private Toggle buffering = Toggle.OFF;
         private double bufferSize = 0.0;
         private CoreModelTypes.SplitMode splitMode = CoreModelTypes.SplitMode.PROPORTIONAL;
         public CoreModelRecipe.Stack boundIngredient = null;
@@ -112,7 +115,7 @@ public final class CoreModelRoles {
 
         @Override public void attach(CoreModelNode owner) {
             this.owner = owner;
-            if (isBuffer) {
+            if (buffering == Toggle.ON) {
                 owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, true);
                 owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
             }
@@ -156,10 +159,10 @@ public final class CoreModelRoles {
         }
 
         public void setExternalDrainRate(double rate) { externalDrainRate = Math.max(0.0, rate); }
-        public boolean isBuffer() { return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_IS_BUFFER) : isBuffer; }
+        public boolean isBuffer() { return owner != null ? owner.properties.get(CoreModelProps.JUNCTION_IS_BUFFER) : buffering == Toggle.ON; }
 
         public void setBuffer(boolean buffer) {
-            isBuffer = buffer;
+            buffering = buffer ? Toggle.ON : Toggle.OFF;
             if (owner != null) owner.properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffer);
         }
 
@@ -194,7 +197,7 @@ public final class CoreModelRoles {
             if (supplyMode != CoreModelTypes.Supply.NONE) tag.putString("supplyMode", supplyMode.name());
             if (externalSupplyRate > 0.0) tag.putDouble("externalSupplyRate", externalSupplyRate);
             if (externalDrainRate > 0.0) tag.putDouble("externalDrainRate", externalDrainRate);
-            if (isBuffer) tag.putBoolean("isBuffer", true);
+            if (buffering == Toggle.ON) tag.putBoolean("isBuffer", true);
             if (bufferSize > 0.0) tag.putDouble("bufferSize", bufferSize);
             if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) tag.putString("splitMode", splitMode.name());
             if (boundIngredient != null) tag.put("boundIngredient", boundIngredient.serializeNBT());
@@ -217,7 +220,7 @@ public final class CoreModelRoles {
             supplyMode = readEnum(tag, "supplyMode", CoreModelTypes.Supply.class, supplyMode);
             if (tag.contains("externalSupplyRate")) externalSupplyRate = tag.getDouble("externalSupplyRate");
             if (tag.contains("externalDrainRate")) externalDrainRate = tag.getDouble("externalDrainRate");
-            if (tag.contains("isBuffer")) isBuffer = tag.getBoolean("isBuffer");
+            if (tag.contains("isBuffer")) buffering = tag.getBoolean("isBuffer") ? Toggle.ON : Toggle.OFF;
             if (tag.contains("bufferSize")) bufferSize = tag.getDouble("bufferSize");
             splitMode = readEnum(tag, "splitMode", CoreModelTypes.SplitMode.class, splitMode);
             if (tag.contains("boundIngredient")) boundIngredient = CoreModelRecipe.Stack.deserializeNBT(tag.getCompound("boundIngredient"));
@@ -241,7 +244,7 @@ public final class CoreModelRoles {
             cp.supplyMode = supplyMode;
             cp.externalSupplyRate = Math.max(0.0, externalSupplyRate);
             cp.externalDrainRate = Math.max(0.0, externalDrainRate);
-            cp.isBuffer = isBuffer();
+            cp.buffering = isBuffer() ? Toggle.ON : Toggle.OFF;
             cp.bufferSize = getBufferSize();
             cp.splitMode = getSplitMode();
             cp.boundIngredient = boundIngredient != null ? boundIngredient.copy() : null;
@@ -267,10 +270,10 @@ public final class CoreModelRoles {
         public int parallel = 1;
         public int customParallel = 0;
         public CoreModelTypes.Overclock overclockMode = CoreModelTypes.Overclock.STANDARD;
-        private boolean isGenerator = false;
+        private PowerFlow powerFlow = PowerFlow.CONSUMER;
         public double efficiency = 1.0;
         public CoreModelTypes.Energy energyType = null;
-        public boolean isMultiblock = false;
+        public Build build = Build.SINGLEBLOCK;
         public final List<CoreCatalogAddon> addons = new ArrayList<>();
         private transient CoreModelTypes.Overclock.OverclockResult cachedOverclockResult = null;
         public transient CoreMods.Adapter cachedModAdapter = null;
@@ -364,7 +367,7 @@ public final class CoreModelRoles {
         }
 
         private void sanitizeTargetTierWorkstation() {
-            if (isMultiblock || owner.isLargeTurbine()) return;
+            if (build == Build.MULTIBLOCK || owner.isLargeTurbine()) return;
             if (owner.getSteamMode().isSteam() || CoreCatalogMultiblocks.isMultiblock(machineIcon)) return;
             ResourceLocation ws = owner.getWorkstationForTier(targetTier);
             if (ws != null) setMachineIcon(ws);
@@ -379,8 +382,8 @@ public final class CoreModelRoles {
             markDirty();
         }
 
-        public boolean isGenerator() { return isGenerator && !CoreCatalogMultiblocks.isCoilMultiblock(machineIcon) && !CoreCatalogMultiblocks.isCoilRecipeCategory(recipeCategoryId); }
-        public void setGenerator(boolean generator) { isGenerator = generator; markDirty(); }
+        public boolean isGenerator() { return powerFlow == PowerFlow.GENERATOR && !CoreCatalogMultiblocks.isCoilMultiblock(machineIcon) && !CoreCatalogMultiblocks.isCoilRecipeCategory(recipeCategoryId); }
+        public void setGenerator(PowerFlow powerFlow) { this.powerFlow = powerFlow; markDirty(); }
         public void setEfficiency(double efficiency) { this.efficiency = Math.max(0.0, Math.min(1.0, efficiency)); }
 
         public CoreModelTypes.Energy getEnergyType() {
@@ -390,10 +393,10 @@ public final class CoreModelRoles {
 
         public void setEnergyType(CoreModelTypes.Energy energyType) { this.energyType = energyType; markDirty(); }
 
-        public void setMultiblock(boolean multiblock) {
-            if (isMultiblock == multiblock) return;
-            isMultiblock = multiblock;
-            if (owner != null) CoreModelNodeLogic.Multiblock.configureMultiblock(owner, multiblock);
+        public void setMultiblock(Build build) {
+            if (this.build == build) return;
+            this.build = build;
+            if (owner != null) CoreModelNodeLogic.Multiblock.configureMultiblock(owner, build);
             markDirty();
         }
 
@@ -485,8 +488,8 @@ public final class CoreModelRoles {
             if (parallel > 1) tag.putInt("parallel", parallel);
             if (customParallel > 0) tag.putInt("customParallel", customParallel);
             tag.putString("overclockMode", overclockMode.name());
-            if (isGenerator) tag.putBoolean("isGenerator", true);
-            if (isMultiblock) tag.putBoolean("isMultiblock", true);
+            if (powerFlow == PowerFlow.GENERATOR) tag.putBoolean("isGenerator", true);
+            if (build == Build.MULTIBLOCK) tag.putBoolean("isMultiblock", true);
             if (energyType != null) tag.putString("energyType", energyType.name());
             if (recipeCategoryId != null) tag.putString("recipeCategoryId", recipeCategoryId.toString());
             if (!addons.isEmpty()) {
@@ -511,8 +514,8 @@ public final class CoreModelRoles {
             if (tag.contains("parallel")) parallel = Math.max(1, tag.getInt("parallel"));
             if (tag.contains("customParallel")) customParallel = Math.max(0, tag.getInt("customParallel"));
             overclockMode = readEnum(tag, "overclockMode", CoreModelTypes.Overclock.class, overclockMode);
-            if (tag.contains("isGenerator")) isGenerator = tag.getBoolean("isGenerator");
-            if (tag.contains("isMultiblock")) isMultiblock = tag.getBoolean("isMultiblock");
+            if (tag.contains("isGenerator")) powerFlow = tag.getBoolean("isGenerator") ? PowerFlow.GENERATOR : PowerFlow.CONSUMER;
+            if (tag.contains("isMultiblock")) build = tag.getBoolean("isMultiblock") ? Build.MULTIBLOCK : Build.SINGLEBLOCK;
             energyType = readEnum(tag, "energyType", CoreModelTypes.Energy.class, energyType);
             if (tag.contains("recipeCategoryId")) recipeCategoryId = id(tag.getString("recipeCategoryId"));
             if (tag.contains("workstations")) {
@@ -558,10 +561,10 @@ public final class CoreModelRoles {
             cp.parallel = parallel;
             cp.customParallel = customParallel;
             cp.overclockMode = overclockMode;
-            cp.isGenerator = isGenerator;
+            cp.powerFlow = powerFlow;
             cp.efficiency = efficiency;
             cp.energyType = energyType;
-            cp.isMultiblock = isMultiblock;
+            cp.build = build;
             for (CoreCatalogAddon addon : addons) cp.addons.add(addon.copy());
             cp.markDirty();
             return cp;
@@ -578,7 +581,7 @@ public final class CoreModelRoles {
         public double baseEUt = 0.0;
         public double baseDurationTicks = 20.0;
         public CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.LV;
-        public boolean isGenerator = false;
+        public PowerFlow powerFlow = PowerFlow.CONSUMER;
         public CoreModelTypes.Energy energyType = CoreModelTypes.Energy.ELECTRIC_EU;
         public final CoreModelNodeLogic.PortOrigins portOriginManager = new CoreModelNodeLogic.PortOrigins();
         public SubPage() {}
@@ -610,7 +613,7 @@ public final class CoreModelRoles {
             }
             if (baseEUt != 0.0) tag.putDouble("baseEUt", baseEUt);
             if (baseDurationTicks != 20.0) tag.putDouble("baseDuration", baseDurationTicks);
-            if (isGenerator) tag.putBoolean("isGenerator", true);
+            if (powerFlow == PowerFlow.GENERATOR) tag.putBoolean("isGenerator", true);
             tag.putString("targetTier", targetTier.name());
             if (energyType != CoreModelTypes.Energy.ELECTRIC_EU) tag.putString("energyType", energyType.name());
             portOriginManager.serialize(tag);
@@ -624,7 +627,7 @@ public final class CoreModelRoles {
             else if (tag.contains("machineCount")) { scaleMultiplier = tag.getDouble("machineCount"); }
             if (tag.contains("baseEUt")) baseEUt = tag.getDouble("baseEUt");
             if (tag.contains("baseDuration")) baseDurationTicks = tag.getDouble("baseDuration");
-            if (tag.contains("isGenerator")) isGenerator = tag.getBoolean("isGenerator");
+            if (tag.contains("isGenerator")) powerFlow = tag.getBoolean("isGenerator") ? PowerFlow.GENERATOR : PowerFlow.CONSUMER;
             targetTier = readEnum(tag, "targetTier", CoreModelTypes.Voltage.class, targetTier);
             energyType = readEnum(tag, "energyType", CoreModelTypes.Energy.class, energyType);
             portOriginManager.deserialize(tag);
@@ -648,7 +651,7 @@ public final class CoreModelRoles {
             cp.baseEUt = baseEUt;
             cp.baseDurationTicks = baseDurationTicks;
             cp.targetTier = targetTier;
-            cp.isGenerator = isGenerator;
+            cp.powerFlow = powerFlow;
             cp.energyType = energyType;
             cp.portOriginManager.copyFrom(portOriginManager);
             if (subGraph != null && depth < 10) {

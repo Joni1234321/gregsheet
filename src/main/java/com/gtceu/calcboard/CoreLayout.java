@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import java.util.*;
 import java.util.function.Function;
 import static com.gtceu.calcboard.CoreUtil.or;
@@ -186,7 +187,7 @@ public final class CoreLayout {
         }
 
         // ------------------------------------------------ who belongs where
-        private static boolean isRigid(CoreModelBox box) { return box.isCompoundBox; }
+        private static boolean isRigid(CoreModelBox box) { return box.boxKind == BoxKind.COMPOUND; }
 
         /** The smallest box around a point, or null. */
         private CoreModelBox smallestBoxAt(double px, double py) {

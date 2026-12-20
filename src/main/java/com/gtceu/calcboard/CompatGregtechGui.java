@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import static com.gtceu.calcboard.CompatGui.*;
@@ -304,7 +305,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         k.text(text("gui.gtcalcboard.boiler_type_title"), x, y + 4, Theme.TEXT);
         CoreModelTypes.BoilerTier current = CoreModelTypes.BoilerTier.getBoilerTier(node);
         int throttle = node.getBoilerThrottle();
-        if (current.isMultiblock) {
+        if (current.build == Build.MULTIBLOCK) {
             int tx = x + w - 190;
             k.textRight(text("gui.gtcalcboard.boiler_throttle"), tx - 6, y + 4, Theme.MUTED);
             k.button("-", tx, y + 1, 14, 14, () -> node.setBoilerThrottle(Math.max(25, throttle - 5)));
@@ -320,10 +321,10 @@ public class CompatGregtechGui implements CompatGui.Handler {
         for (CoreModelTypes.BoilerTier tier : CoreModelTypes.BoilerTier.values()) {
             int next = option(k, tier.displayName, bx, y, 70, current == tier, () -> {
                 node.setMachineIcon(tier.getDefaultIcon(liquid));
-                node.setMultiblock(tier.isMultiblock);
+                node.setMultiblock(tier.build);
             });
             if (k.hover(bx, y + 18, next - 4 - bx, 16)) {
-                double mult = tier.isMultiblock ? throttle / 100.0 : 1.0;
+                double mult = tier.build == Build.MULTIBLOCK ? throttle / 100.0 : 1.0;
                 double steam = tier.getSteamRatePerSec(liquid) * mult;
                 d.deferredTooltip = List.of(line(Theme.TEXT, tier.displayName), line(Theme.MUTED, text("gui.gtcalcboard.summary.fuel_burn_speed", String.format(Locale.ROOT, "%.2f", tier.getSpeedMultiplier(liquid) * mult), mult < 1 ? " (" + text("gui.gtcalcboard.boiler_throttle") + " " + throttle + "%)" : "")), line(Theme.MUTED, text("gui.gtcalcboard.summary.steam_output", String.format(Locale.ROOT, "%,.0f", steam), String.format(Locale.ROOT, "%,.0f", steam / 20.0))));
             }

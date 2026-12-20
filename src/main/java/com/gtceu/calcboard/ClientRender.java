@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
@@ -614,7 +615,7 @@ public final class ClientRender {
         private static PortAnchor resolvePortAnchor(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets, CoreModelNode node, int portIndex, Side side) {
             if (node == null) { return new PortAnchor(0, 0, side == Side.INPUT ? -1.0f : 1.0f); }
             // Inputs point left and outputs right, mirrored when the card is flipped.
-            float dir = (side == Side.INPUT) == node.isFlipped ? 1.0f : -1.0f;
+            float dir = (side == Side.INPUT) == (node.facing == Facing.FLIPPED) ? 1.0f : -1.0f;
             ClientGuiCard widget = widgets.apply(node);
             if (widget != null) { return new PortAnchor(widget.portX(side, portIndex), widget.portY(side, portIndex), dir); }
             if (node.isJunction()) { return new PortAnchor((float) (node.posX + (dir > 0 ? 32 : 0)), (float) (node.posY + 16.0), dir); }

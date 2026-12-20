@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -117,7 +119,7 @@ public class ClientRenderCard {
     /** Flat card with a 1px edge. A top line marks modules, generators, fusion and the Balance target. */
     private static void renderCardBorder(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, boolean isOperational, boolean hovered) {
         graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : Theme.PROBLEM_FILL);
-        int accent = node.isBaseNode ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION : node.isGenerator() ? Theme.POWER : 0;
+        int accent = node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION : node.isGenerator() ? Theme.POWER : 0;
         if (accent != 0) graphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, accent);
         int outline;
         if (isNodeSelected(node)) {
@@ -194,7 +196,7 @@ public class ClientRenderCard {
             else smallButton(graphics, font, b.switchBtnBounds, "⟲", mx, my, Theme.INPUT, false);
             smallButton(graphics, font, b.flipBtnBounds, "⇄", mx, my, Theme.TEXT, false);
         }
-        if (showAll || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.isBaseNode || targetGlow); }
+        if (showAll || targetGlow) { smallButton(graphics, font, b.targetBtnBounds, "⌖", mx, my, Theme.SELECTED, node.anchoring == Anchoring.ANCHOR || targetGlow); }
         if (showAll || closeGlow) { smallButton(graphics, font, b.closeBtnBounds, "x", mx, my, Theme.PROBLEM, closeGlow); }
     }
 
@@ -372,11 +374,11 @@ public class ClientRenderCard {
         CoreModelNode node = widget.node;
         boolean isSelected = isNodeSelected(node);
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
-        boolean isFlipped = node.isFlipped;
+        Facing facing = node.facing;
         graphics.fill(x + 2, y + 2, x + 30, y + 30, isHovered ? Theme.ROW_HOVER : Theme.CARD);
         // Border by role, with a fainter second ring. Plain junctions have neither.
         boolean isGlow = ClientTutorial.INSTANCE.isJunctionGlowing(node.id);
-        boolean marked = isSelected || node.isBaseNode;
+        boolean marked = isSelected || node.anchoring == Anchoring.ANCHOR;
         int accent = isGlow ? ClientTutorial.getGlowBorderColor(Theme.SELECTED) : marked ? Theme.SELECTED : node.isVoidSink() ? Theme.VOIDED : node.isFixedDrain() ? Theme.OUTPUT : node.isInfiniteSupply() || node.isExternalSupply() ? Theme.INPUT : 0;
         graphics.renderOutline(x + 2, y + 2, 28, 28, accent != 0 ? accent : isHovered ? Theme.HOVER_LINE : Theme.CARD_LINE);
         if (accent != 0) graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(accent, isGlow ? 0xFF : marked ? 0x88 : 0x44));
@@ -393,15 +395,15 @@ public class ClientRenderCard {
         }
         else if (node.isFixedDrain()) { renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.getExternalDrainRate(), isFluid), x, y, Theme.OUTPUT); }
         else if (node.isExternalSupply()) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.getExternalSupplyRate(), isFluid), x, y, Theme.INPUT); }
-        if (node.isBaseNode) {
+        if (node.anchoring == Anchoring.ANCHOR) {
             graphics.fill(x + 1, y + 21, x + 11, y + 31, Theme.BAR);
             graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED);
             graphics.drawString(font, "⌖", x + 3, y + 22, Theme.SELECTED, false);
         }
-        renderSmallDot(graphics, isFlipped ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
-        renderSmallDot(graphics, isFlipped ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0);
+        renderSmallDot(graphics, facing == Facing.FLIPPED ? x + 28 : x, y, widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0);
+        renderSmallDot(graphics, facing == Facing.FLIPPED ? x : x + 28, y, widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0);
         if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8); }
-        else { graphics.drawString(font, isFlipped ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
+        else { graphics.drawString(font, facing == Facing.FLIPPED ? "⬅" : "➔", x + 12, y + 12, Theme.MUTED, false); }
         // Target amount: the inline editor, or the amount (shrunk when wide).
         ClientGuiEditors.TargetBatch batchEditor = widget.targetBatchEditor;
         if (batchEditor.editor.isEditing) {
@@ -522,8 +524,8 @@ public class ClientRenderCard {
             if (!dirty) return;
             CoreModelRoles.CalcSnapshot snapshot = (graph != null) ? graph.getNodeSnapshot(node.id) : CoreModelRoles.CalcSnapshot.EMPTY;
             boolean isOperational = snapshot != CoreModelRoles.CalcSnapshot.EMPTY ? snapshot.isOperational() : node.role.isOperational(graph);
-            title = (!isOperational ? "⚠ " : "") + (node.isBaseNode ? "★ " : "") + node.name;
-            titleColor = !isOperational ? Theme.PROBLEM : node.isBaseNode ? Theme.SELECTED : Theme.MUTED;
+            title = (!isOperational ? "⚠ " : "") + (node.anchoring == Anchoring.ANCHOR ? "★ " : "") + node.name;
+            titleColor = !isOperational ? Theme.PROBLEM : node.anchoring == Anchoring.ANCHOR ? Theme.SELECTED : Theme.MUTED;
             shared = graph != null && graph.isShared(node) ? sharedTagText(graph, node) : null;
             inputs.clear();
             outputs.clear();

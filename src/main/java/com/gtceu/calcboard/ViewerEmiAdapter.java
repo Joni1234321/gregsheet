@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.*;
 import dev.emi.emi.api.stack.*;
@@ -136,7 +137,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
         if (viewerRecipe instanceof EmiRecipe r) {
             var inputs = r.getInputs().stream().filter(in -> !in.isEmpty() && !in.getEmiStacks().isEmpty()).map(in -> in.getEmiStacks().get(0)).toList();
-            return Viewer.renderRowIcon(graphics, font, listX, rowY, inputs, false, r.getOutputs(), s -> (matchedOutputId != null && matchedOutputId.equals(s.getId())) || (matchedOutputName != null && s.getName() != null && matchedOutputName.equalsIgnoreCase(s.getName().getString())), (s, x) -> s.render(graphics, x, rowY + 8, 0));
+            return Viewer.renderRowIcon(graphics, font, listX, rowY, inputs, PowerFlow.CONSUMER, r.getOutputs(), s -> (matchedOutputId != null && matchedOutputId.equals(s.getId())) || (matchedOutputName != null && s.getName() != null && matchedOutputName.equalsIgnoreCase(s.getName().getString())), (s, x) -> s.render(graphics, x, rowY + 8, 0));
         }
         if (viewerRecipe instanceof CoreModelNode rn) { return Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName); }
         return 58;

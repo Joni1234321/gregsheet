@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -225,8 +226,8 @@ public final class ClientDialogPages {
                 ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier, hov, false);
                 if (hov) { k.tooltip = List.of(tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : ClientDialog.line(tier.name, String.format(Locale.ROOT, "%,d EU/t", tier.voltage), Theme.TEXT)); }
             }
-            if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches, () -> {
-                targetPage.autoEquipEnergyHatches = !targetPage.autoEquipEnergyHatches;
+            if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches == Toggle.ON, () -> {
+                targetPage.autoEquipEnergyHatches = targetPage.autoEquipEnergyHatches.other();
                 changed();
             })) { k.tooltip = List.of(Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip")); }
             int applicable = ClientGuiActions.countBatchApplicableNodes(parent.getGraph(), targetPage.defaultVoltageTier);

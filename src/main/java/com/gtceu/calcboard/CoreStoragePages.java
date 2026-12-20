@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -325,7 +326,7 @@ public class CoreStoragePages {
         public String parentPageId = "";
         public String parentModuleNodeId = "";
         public CoreModelTypes.Voltage defaultVoltageTier = null;
-        public boolean autoEquipEnergyHatches = true;
+        public Toggle autoEquipEnergyHatches = Toggle.ON;
         public final CoreModelGraph graph;
         public double panX = 40.0;
         public double panY = 40.0;
@@ -392,7 +393,7 @@ public class CoreStoragePages {
             }
             if (!representativeIcon.isEmpty()) tag.put("icon", representativeIcon.save(new CompoundTag()));
             if (defaultVoltageTier != null) tag.putString("defaultVoltageTier", defaultVoltageTier.name());
-            tag.putBoolean("autoEquipEnergyHatches", autoEquipEnergyHatches);
+            tag.putBoolean("autoEquipEnergyHatches", autoEquipEnergyHatches == Toggle.ON);
             tag.putDouble("panX", panX);
             tag.putDouble("panY", panY);
             tag.putDouble("zoom", zoom);
@@ -414,7 +415,7 @@ public class CoreStoragePages {
             if (tag.contains("defaultVoltageTier")) {
                 try { page.defaultVoltageTier = CoreModelTypes.Voltage.valueOf(tag.getString("defaultVoltageTier")); } catch (Throwable ignored) {}
             }
-            if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = tag.getBoolean("autoEquipEnergyHatches");
+            if (tag.contains("autoEquipEnergyHatches")) page.autoEquipEnergyHatches = tag.getBoolean("autoEquipEnergyHatches") ? Toggle.ON : Toggle.OFF;
             if (tag.contains("panX")) page.panX = tag.getDouble("panX");
             if (tag.contains("panY")) page.panY = tag.getDouble("panY");
             if (tag.contains("zoom")) page.setZoom(tag.getDouble("zoom"));

@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelNode.Naming;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraft.client.Minecraft;
@@ -23,7 +26,8 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private Tab activeTab;
     private CoreModelTypes.Supply selectedMode;
     private CoreModelTypes.SplitMode splitMode;
-    private boolean isAnchor, isBuffer;
+    private boolean isAnchor;
+    private Toggle buffering;
     private EditBox nameEditBox, rateEditBox, bufferSizeEditBox;
     private int scroll;
     private final List<Row> rows = new ArrayList<>();
@@ -73,14 +77,14 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         targetNode = node;
         selectedMode = node.getSupplyMode();
         splitMode = node.getJunctionSplitMode();
-        isBuffer = node.isJunctionBuffer();
-        isAnchor = node.isBaseNode;
+        buffering = node.isJunctionBuffer() ? Toggle.ON : Toggle.OFF;
+        isAnchor = node.anchoring == Anchoring.ANCHOR;
         activeTab = Tab.SUPPLY;
         scroll = 0;
         visible = true;
         nameEditBox = new EditBox(Minecraft.getInstance().font, 0, 0, w - 42, 16, Component.translatable("gui.gtcalcboard.junction.name_hint"));
         nameEditBox.setMaxLength(48);
-        nameEditBox.setValue(node.hasCustomName ? node.name : "");
+        nameEditBox.setValue(node.naming == Naming.CUSTOM ? node.name : "");
         updateNameHint();
         double rate = storedRate(selectedMode);
         rateEditBox = newBox(16, "supply_rate", rate > 0 ? formatRate(rate * timeFactor()) : "100.0");
@@ -271,8 +275,8 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private void drawAllocationTab(ClientDialog.Kit k, int x, int y) {
         double inflow = CoreSolver.output(parent.getGraph(), targetNode, 0);
         k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.getJunctionIngredient())), x + 14, y + 68, Theme.MUTED);
-        k.checkbox(tr(isBuffer ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, isBuffer, () -> isBuffer = !isBuffer);
-        if (isBuffer) {
+        k.checkbox(tr(buffering == Toggle.ON ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, buffering == Toggle.ON, () -> buffering = buffering.other());
+        if (buffering == Toggle.ON) {
             place(k, bufferSizeEditBox, x + w - 90, y + 83, 75);
             double size = num(bufferSizeEditBox);
             String duration = String.format(Locale.ROOT, "%.2fs", inflow > EPS && size > 0.0 ? size / inflow : 0.0);
@@ -411,12 +415,12 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         String entered = nameEditBox.getValue().trim();
         String oldName = targetNode.name;
         if (entered.isEmpty()) {
-            targetNode.hasCustomName = false;
+            targetNode.naming = Naming.AUTO;
             CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
             targetNode.setName(bound != null ? bound.getDisplayName() : "Reroute");
         } else if (!entered.equals(oldName)) {
             targetNode.setName(entered);
-            targetNode.hasCustomName = true;
+            targetNode.naming = Naming.CUSTOM;
             parent.recordCommand(CoreHistory.ModifyProperty.customName(targetNode.id, oldName, entered));
         }
         if (selectedMode == CoreModelTypes.Supply.FIXED_RATE) { targetNode.setExternalSupplyRate(parseRateInput()); }
@@ -428,10 +432,10 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             targetNode.asJunction().setLinkedSource("", "");
             targetNode.asJunction().setAllocatedInputRate(0.0);
         }
-        targetNode.setJunctionBuffer(isBuffer);
+        targetNode.setJunctionBuffer(buffering);
         targetNode.setJunctionBufferSize(Math.max(0.0, num(bufferSizeEditBox)));
         if (isAnchor && isRateMode(selectedMode)) { graph.setBaseNode(targetNode); }
-        else if (targetNode.isBaseNode) { graph.setBaseNode(null); }
+        else if (targetNode.anchoring == Anchoring.ANCHOR) { graph.setBaseNode(null); }
         var targets = new ArrayList<CoreModelTypes.Ports.CrossPageTarget>();
         for (Row row : rows) {
             int priority = Math.max(0, Math.min(99, (int) num(row.priority)));

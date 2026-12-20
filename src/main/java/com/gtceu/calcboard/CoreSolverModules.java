@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
@@ -264,7 +266,7 @@ public final class CoreSolverModules {
         }
         moduleNode.setContainedMachineCount(summary.totalMachineCount());
         moduleNode.setBaseEUt(Math.max(1.0, Math.abs(summary.totalEUt())));
-        moduleNode.setGenerator(summary.totalEUt() < -0.001);
+        moduleNode.setGenerator(summary.totalEUt() < -0.001 ? PowerFlow.GENERATOR : PowerFlow.CONSUMER);
         moduleNode.setTargetTier(summary.highestVoltageTier());
         applyAutoName(moduleNode, moduleNode.getDedicatedSubPage());
     }
@@ -272,7 +274,7 @@ public final class CoreSolverModules {
     /** A module nobody renamed is called after what it takes in and makes, and so is its page (null while it has none). */
     public static void applyAutoName(CoreModelNode module, CoreStoragePages.Page page) {
         String name = autoName(module);
-        if (module.hasCustomName || name.isEmpty()) return;
+        if (module.naming == Naming.CUSTOM || name.isEmpty()) return;
         module.setName(name);
         if (page != null) page.setName(name);
     }
@@ -290,7 +292,7 @@ public final class CoreSolverModules {
     /** A name typed for a module or for its page goes to both, and stays when the module changes. */
     public static void rename(CoreModelNode module, String name) {
         module.setName(name);
-        module.hasCustomName = true;
+        module.naming = Naming.CUSTOM;
         CoreStoragePages.Page page = module.getDedicatedSubPage();
         if (page != null) page.setName(name);
     }

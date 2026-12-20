@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
@@ -158,10 +159,10 @@ public class CompatNewAge implements CoreMods.Adapter {
     @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, false); }
     @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, true); }
 
-    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, PowerFlow powerFlow) {
         int rpm = node.getRpm();
         double baseDuration = node.getBaseDurationTicks();
-        if (isGenerator && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
+        if (powerFlow == PowerFlow.GENERATOR && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) {
             double generatedFePerTick = calculateTotalMagnetStrength(node) * Math.abs(rpm) * getSuToEnergyRatio();
             syncGeneratorCoilInput(node);
             return new CoreModelTypes.Overclock.OverclockResult(baseDuration, generatedFePerTick, 1.0, 0);
@@ -170,7 +171,7 @@ public class CompatNewAge implements CoreMods.Adapter {
         double speedFactor = Math.max(0.01, rpm / 32.0);
         double rawDuration = (baseDuration * node.getCombinedDurationMultiplier()) / speedFactor;
         double batchesPerTick = (rawDuration < 1.0 && rawDuration > 0.0) ? (1.0 / rawDuration) : 1.0;
-        double effectivePower = node.getBaseEUt() * (isGenerator ? 1.0 : speedFactor) * node.getCombinedEutMultiplier();
+        double effectivePower = node.getBaseEUt() * (powerFlow == PowerFlow.GENERATOR ? 1.0 : speedFactor) * node.getCombinedEutMultiplier();
         return new CoreModelTypes.Overclock.OverclockResult(Math.max(1.0, rawDuration), effectivePower, batchesPerTick, 0);
     }
 
@@ -341,23 +342,23 @@ public class CompatNewAge implements CoreMods.Adapter {
             var LV = CoreModelTypes.Voltage.LV;
             return switch (path) {
                 // 768 SU = 24 base stress x 32 RPM
-                case "generator_coil" -> node(itemId, name, 512.0, ULV, FE, true, "generator", -768.0);
-                case "carbon_brushes" -> node(itemId, name, 256.0, ULV, FE, true, "generator", -768.0);
-                case "basic_motor" -> node(itemId, name, 256.0, ULV, FE, false, "motor", 512.0);
-                case "advanced_motor" -> node(itemId, name, 1024.0, LV, FE, false, "motor", 2048.0);
-                case "reinforced_motor" -> node(itemId, name, 4096.0, CoreModelTypes.Voltage.MV, FE, false, "motor", 8192.0);
-                case "stirling_engine" -> node(itemId, name, 1024.0, LV, SU, true, "stirling_engine", 1024.0);
-                case "solar_heating_plate" -> node(itemId, name, 256.0, ULV, SU, true, "solar_heat", 256.0);
+                case "generator_coil" -> node(itemId, name, 512.0, ULV, FE, PowerFlow.GENERATOR, "generator", -768.0);
+                case "carbon_brushes" -> node(itemId, name, 256.0, ULV, FE, PowerFlow.GENERATOR, "generator", -768.0);
+                case "basic_motor" -> node(itemId, name, 256.0, ULV, FE, PowerFlow.CONSUMER, "motor", 512.0);
+                case "advanced_motor" -> node(itemId, name, 1024.0, LV, FE, PowerFlow.CONSUMER, "motor", 2048.0);
+                case "reinforced_motor" -> node(itemId, name, 4096.0, CoreModelTypes.Voltage.MV, FE, PowerFlow.CONSUMER, "motor", 8192.0);
+                case "stirling_engine" -> node(itemId, name, 1024.0, LV, SU, PowerFlow.GENERATOR, "stirling_engine", 1024.0);
+                case "solar_heating_plate" -> node(itemId, name, 256.0, ULV, SU, PowerFlow.GENERATOR, "solar_heat", 256.0);
                 default -> path.startsWith("energiser") || path.startsWith("energizer")
-                        ? node(itemId, name, 256.0, ULV, FE, false, "energising", 0.0) : null;
+                        ? node(itemId, name, 256.0, ULV, FE, PowerFlow.CONSUMER, "energising", 0.0) : null;
             };
         }
 
         /** A machine node; su is the SU it makes (positive) or takes (negative). */
-        private static CoreModelNode node(ResourceLocation itemId, String name, double eut, CoreModelTypes.Voltage tier, CoreModelTypes.Energy energy, boolean generator, String category, double su) {
+        private static CoreModelNode node(ResourceLocation itemId, String name, double eut, CoreModelTypes.Voltage tier, CoreModelTypes.Energy energy, PowerFlow powerFlow, String category, double su) {
             CoreModelNode node = CoreModelNode.create(name, 20.0, eut, tier);
             node.setEnergyType(energy);
-            node.setGenerator(generator);
+            node.setGenerator(powerFlow);
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(id(MOD_ID + ":" + category));
             if (su < 0) node.addInput(CoreModelRecipe.Stack.stressUnit(-su));

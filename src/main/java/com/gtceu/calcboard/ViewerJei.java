@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.lang.reflect.*;
 import java.util.*;
@@ -486,7 +488,7 @@ public class ViewerJei implements IModPlugin {
                 details.eut = 0.0;
                 details.energyType = CoreModelTypes.Energy.NONE;
             }
-            if (details.overrideOutputs && !details.customOutputs.isEmpty()) {
+            if (details.overrideOutputs == Toggle.ON && !details.customOutputs.isEmpty()) {
                 outputs.clear();
                 outputs.addAll(details.customOutputs);
             }
@@ -494,7 +496,7 @@ public class ViewerJei implements IModPlugin {
             String inputItemName = !inputs.isEmpty() ? inputs.get(0).getDisplayName() : (!outputs.isEmpty() ? outputs.get(0).getDisplayName() : null);
             String name = !catName.isEmpty() ? (inputItemName != null ? catName + " (" + inputItemName + ")" : catName) : inputItemName != null ? inputItemName + " Recipe" : "Recipe";
             CoreModelNode node = CoreModelNode.create(catId, name, details.durationTicks, details.eut, details.tier);
-            node.setGenerator(details.isGenerator);
+            node.setGenerator(details.powerFlow);
             if (details.energyType != null && details.energyType != CoreModelTypes.Energy.ELECTRIC_EU) node.setEnergyType(details.energyType);
             var workstations = node.getAvailableWorkstations();
             workstations.clear();
@@ -504,7 +506,7 @@ public class ViewerJei implements IModPlugin {
                 if (cap != null && !cap.availableWorkstations().isEmpty()) {
                     workstations.addAll(cap.availableWorkstations());
                     if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
-                        node.setMultiblock(true);
+                        node.setMultiblock(Build.MULTIBLOCK);
                         workstations.removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws));
                     }
                 }
@@ -532,7 +534,7 @@ public class ViewerJei implements IModPlugin {
             }
             boolean onlyMultiblocks = !workstations.isEmpty() && workstations.stream().allMatch(ws -> CoreCatalogMultiblocks.isMultiblock(ws));
             if (onlyMultiblocks) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 usePreferredMultiblockIcon(node);
             }
             CoreModelProps.Extractors.extractAll(recipe, CompatGregtechRecipes.Details.extractRecipeDataTag(recipe), catId, node.properties);
@@ -542,7 +544,7 @@ public class ViewerJei implements IModPlugin {
             if (details.backingRecipeTemp > 0) node.setRecipeTemperature(details.backingRecipeTemp);
             if (details.circuitNumber >= 0) node.setCircuitNumber(details.circuitNumber);
             if (node.isFusion()) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 node.setTargetTier(node.getMinFusionVoltageTier());
                 usePreferredMultiblockIcon(node);
             }

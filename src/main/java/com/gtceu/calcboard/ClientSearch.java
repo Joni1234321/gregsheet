@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.ClientSearchDialog.ContextualWireTarget;
 import java.util.*;
 import java.util.concurrent.*;
@@ -625,13 +626,13 @@ public class ClientSearch {
         public static List<CoreModelRecipe.Searchable> getTutorialDummyRecipes() {
             ResourceLocation steam = id("gtceu:steam");
             CoreModelNode turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV);
-            turbine.setGenerator(true);
+            turbine.setGenerator(PowerFlow.GENERATOR);
             turbine.addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 100.0, 1.0));
             CoreModelNode boiler = CoreModelNode.create("Boiler (Tutorial)", 20.0, 0.0, CoreModelTypes.Voltage.LV);
             boiler.setEnergyType(CoreModelTypes.Energy.HEAT_OR_SELF);
             boiler.addOutput(CoreModelRecipe.Stack.fluid(steam, "Steam", 500.0, 1.0));
             CoreModelNode engine = CoreModelNode.create("Steam Engine (Tutorial)", 20.0, 32.0, CoreModelTypes.Voltage.LV);
-            engine.setGenerator(true);
+            engine.setGenerator(PowerFlow.GENERATOR);
             engine.addInput(CoreModelRecipe.Stack.fluid(steam, "Steam", 200.0, 1.0));
             var list = new ArrayList<CoreModelRecipe.Searchable>();
             list.add(tutorialRecipe(turbine, "steam_turbine", "Steam Turbine"));

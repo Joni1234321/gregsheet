@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.util.*;
 import java.util.function.*;
 import net.minecraft.client.Minecraft;
@@ -91,13 +92,13 @@ public final class Viewer {
     }
 
     /** Search row icon for a recipe already turned into a board node: inputs, arrow, outputs. */
-    static int renderNodeRowIcon(GuiGraphics graphics, Font font, CoreModelNode rn, int listX, int rowY, ResourceLocation matchedId, String matchedName) { return renderRowIcon(graphics, font, listX, rowY, rn.inputs, rn.isGenerator(), rn.outputs, s -> (matchedId != null && matchedId.equals(s.id)) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())), (s, x) -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8)); }
+    static int renderNodeRowIcon(GuiGraphics graphics, Font font, CoreModelNode rn, int listX, int rowY, ResourceLocation matchedId, String matchedName) { return renderRowIcon(graphics, font, listX, rowY, rn.inputs, rn.isGenerator() ? PowerFlow.GENERATOR : PowerFlow.CONSUMER, rn.outputs, s -> (matchedId != null && matchedId.equals(s.id)) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())), (s, x) -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8)); }
 
     /**
      * Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs
      * for generators, which get a ⚡), the matched output first, with a "+n" badge for the rest.
      */
-    static <T> int renderRowIcon(GuiGraphics graphics, Font font, int listX, int rowY, List<T> inputs, boolean generator, List<T> outputs, Predicate<T> matched, ObjIntConsumer<T> draw) {
+    static <T> int renderRowIcon(GuiGraphics graphics, Font font, int listX, int rowY, List<T> inputs, PowerFlow powerFlow, List<T> outputs, Predicate<T> matched, ObjIntConsumer<T> draw) {
         int x = listX + 6;
         int shownInputs = Math.min(inputs.size(), 4);
         for (int i = 0; i < shownInputs; i++) {
@@ -112,7 +113,7 @@ public final class Viewer {
         }
         graphics.drawString(font, "➔", x + 2, rowY + 12, ClientGui.Theme.FAINT, false);
         x += 14;
-        if (generator) {
+        if (powerFlow == PowerFlow.GENERATOR) {
             graphics.drawString(font, "⚡", x + 2, rowY + 12, 0xFFFFD700, false);
             x += 16;
         }
@@ -124,7 +125,7 @@ public final class Viewer {
                 break;
             }
         }
-        int max = generator ? 2 : 3;
+        int max = powerFlow == PowerFlow.GENERATOR ? 2 : 3;
         for (int i = 0; i < Math.min(sorted.size(), max); i++) {
             if (sorted.get(i) != null) draw.accept(sorted.get(i), x);
             x += 18;

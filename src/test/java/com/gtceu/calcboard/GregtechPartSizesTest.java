@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import java.util.List;
 import java.util.stream.Stream;
@@ -31,7 +32,7 @@ class GregtechPartSizesTest {
         assertEquals(List.of(1.0, 8388608.0, 2.0), smelter(32, Voltage.UEV, true));
         CoreCatalogMultiblocks.registerCoilParallelMultiblock(ResourceLocation.tryParse("gtceu:multi_smelter"));
         CoreModelNode node = new CoreModelNode("smelter", "Multi Smelter", 128.0, 4.0, Voltage.LV);
-        node.setMultiblock(true);
+        node.setMultiblock(Build.MULTIBLOCK);
         node.setMachineIcon(ResourceLocation.tryParse("gtceu:multi_smelter"));
         node.setTargetTier(Voltage.LuV);
         node.getAddons().add(new CompatGregtechAddons.EnergyHatch("gtceu:luv_energy_input_hatch", "LuV Energy Hatch", "", null, Voltage.LuV, 2, false, false, false));

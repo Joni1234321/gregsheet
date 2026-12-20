@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -399,7 +400,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
     private void toggleMultiblock() {
         boolean nextMb = !node.isMultiblock();
-        node.setMultiblock(nextMb);
+        node.setMultiblock(nextMb ? Build.MULTIBLOCK : Build.SINGLEBLOCK);
         var adapter = CoreMods.getAdapterForNode(node);
         if (nextMb) {
             if (node.getSteamMode().isSteam()) node.setSteamMode(CoreModelTypes.SteamMode.NONE);
@@ -482,7 +483,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     /** Dialog for switching the machine (or multiblock controller) of a node. Machine presets are applied on selection. */
     public static class Picker extends ClientDialog.Popup {
         /** A machine row, with its tags and tooltip worked out once when the list is built. */
-        private record MachineEntry(ResourceLocation id, ItemStack itemStack, String displayName, boolean isMultiblock, boolean isSteam,
+        private record MachineEntry(ResourceLocation id, ItemStack itemStack, String displayName, Build build, boolean isSteam,
                                     CoreModelTypes.Voltage tier, boolean isCurrent, List<MachineBadge> badges, List<Component> tooltip) {}
 
         /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
@@ -554,7 +555,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             if (allEntries.isEmpty()) {
                 for (ResourceLocation ws : wsSet) { if (ws != null) allEntries.add(entry(ws, ItemStack.EMPTY, CoreModelNodeLogic.Workstations.formatId(ws), currentIcon)); }
             }
-            allEntries.sort(Comparator.comparing((MachineEntry e) -> !e.isMultiblock()).thenComparing(e -> !e.isSteam()).thenComparingInt(e -> e.tier() != null ? e.tier().ordinal() : -1).thenComparing(MachineEntry::displayName, String.CASE_INSENSITIVE_ORDER).thenComparing(e -> e.id().toString()));
+            allEntries.sort(Comparator.comparing((MachineEntry e) -> e.build() == Build.SINGLEBLOCK).thenComparing(e -> !e.isSteam()).thenComparingInt(e -> e.tier() != null ? e.tier().ordinal() : -1).thenComparing(MachineEntry::displayName, String.CASE_INSENSITIVE_ORDER).thenComparing(e -> e.id().toString()));
         }
 
         private void updateFilteredList(String query) {
@@ -597,7 +598,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             tag(b, t, parallelHatch, text("gui.gtcalcboard.parallel_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_parallel_hatch"));
             tag(b, t, parallel > 1, text("gui.gtcalcboard.parallel_badge", parallel), text("gui.gtcalcboard.tooltip.default_parallel", parallel));
             t.add(current ? line(Theme.POWER, text("gui.gtcalcboard.tooltip.currently_selected_machine")) : line(Theme.MUTED, text("gui.gtcalcboard.tooltip.apply_machine_preset")));
-            return new MachineEntry(ws, stack, name, multi, steam, tier, current, b, t);
+            return new MachineEntry(ws, stack, name, multi ? Build.MULTIBLOCK : Build.SINGLEBLOCK, steam, tier, current, b, t);
         }
 
         /** A tag after the name, with what it means as a tooltip line. */

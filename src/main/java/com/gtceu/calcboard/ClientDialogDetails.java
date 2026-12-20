@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.field;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.panelHeader;
@@ -89,9 +91,9 @@ public final class ClientDialogDetails {
             };
             labeledValue(k, x, y, tr("inspector.supply_mode"), supply, supplyCol);
             y += 36;
-            boolean isBuffer = node.isJunctionBuffer();
-            String buffer = isBuffer ? tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.getJunctionBufferSize(), isFluid) + ")" : tr("junction.mode_passthrough");
-            labeledValue(k, x, y, tr("inspector.buffer_mode"), buffer, isBuffer ? Theme.INPUT : Theme.MUTED);
+            Toggle buffering = node.isJunctionBuffer() ? Toggle.ON : Toggle.OFF;
+            String buffer = buffering == Toggle.ON ? tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.getJunctionBufferSize(), isFluid) + ")" : tr("junction.mode_passthrough");
+            labeledValue(k, x, y, tr("inspector.buffer_mode"), buffer, buffering == Toggle.ON ? Theme.INPUT : Theme.MUTED);
             y += 36;
             drawBatch(k, x, y, node, isFluid);
             y += 40;
@@ -171,8 +173,8 @@ public final class ClientDialogDetails {
             }
             y += 80;
             String autoHatch = k.font.plainSubstrByWidth(tr("page_settings.autohatch_toggle"), CONTENT_W - 24);
-            if (k.checkbox(autoHatch, x, y, CONTENT_W, 16, page.autoEquipEnergyHatches, () -> {
-                page.autoEquipEnergyHatches = !page.autoEquipEnergyHatches;
+            if (k.checkbox(autoHatch, x, y, CONTENT_W, 16, page.autoEquipEnergyHatches == Toggle.ON, () -> {
+                page.autoEquipEnergyHatches = page.autoEquipEnergyHatches.other();
                 CoreStorage.getInstance().saveForCurrentContext();
             })) { tooltip = Component.translatable("gui.gtcalcboard.page_settings.autohatch_tooltip"); }
             y += 22;
@@ -383,7 +385,7 @@ public final class ClientDialogDetails {
                 k.button("/2", x + 94, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 0.5));
                 k.button("x2", x + 118, cy, 22, 16, () -> ClientGuiCard.Interaction.scaleMachineCount(widget, screen, node, 2.0));
                 // The same mark as on the card; there is no room for the words.
-                boolean hov = k.tab("⌖", x + 142, cy, 18, 16, node.isBaseNode, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
+                boolean hov = k.tab("⌖", x + 142, cy, 18, 16, node.anchoring == Anchoring.ANCHOR, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node));
                 return hov ? Component.translatable("gui.gtcalcboard.tooltip.target_base") : null;
             }
 

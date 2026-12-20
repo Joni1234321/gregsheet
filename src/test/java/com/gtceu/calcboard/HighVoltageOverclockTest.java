@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -10,7 +11,7 @@ public class HighVoltageOverclockTest {
     public void testSingleblockIntegerTickTruncationAndZPMOverclock() {
         CoreModelNode barrel = CoreModelNode.create("Industrial Barrel", 80.0, 15.0, CoreModelTypes.Voltage.LV);
         barrel.setMachineIcon(ResourceLocation.tryParse("gtceu:industrial_barrel"));
-        barrel.setMultiblock(false);
+        barrel.setMultiblock(Build.SINGLEBLOCK);
 
         CoreModelRecipe.Stack water = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000);
         CoreModelRecipe.Stack greenFluid = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:chloroplatinic_acid"), "Acid", 1000);
@@ -30,7 +31,7 @@ public class HighVoltageOverclockTest {
     public void testSingleblockEarlyBreakBelowOneTick() {
         CoreModelNode barrel = CoreModelNode.create("Industrial Barrel", 80.0, 15.0, CoreModelTypes.Voltage.LV);
         barrel.setMachineIcon(ResourceLocation.tryParse("gtceu:industrial_barrel"));
-        barrel.setMultiblock(false);
+        barrel.setMultiblock(Build.SINGLEBLOCK);
 
         barrel.setTargetTier(CoreModelTypes.Voltage.UV);
 
@@ -43,7 +44,7 @@ public class HighVoltageOverclockTest {
     public void testMultiblockSubtickParallelOverclock() {
         CoreModelNode multiblock = CoreModelNode.create("Cracking Unit", 80.0, 15.0, CoreModelTypes.Voltage.LV);
         multiblock.setMachineIcon(ResourceLocation.tryParse("gtceu:cracker"));
-        multiblock.setMultiblock(true);
+        multiblock.setMultiblock(Build.MULTIBLOCK);
 
         CoreModelRecipe.Stack fluidIn = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("minecraft:water"), "Water", 1000);
         CoreModelRecipe.Stack fluidOut = CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:steam"), "Steam", 1000);

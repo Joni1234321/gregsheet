@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.function.BiFunction;
@@ -476,7 +477,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             double totalSu = capPerRpm * rpm;
             CoreModelNode node = CoreModelNode.create(name, 20.0, totalSu, CoreModelTypes.Voltage.LV);
             node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
-            node.setGenerator(true);
+            node.setGenerator(PowerFlow.GENERATOR);
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(id("create:kinetic_generation"));
             node.addOutput(CoreModelRecipe.Stack.stressUnit(totalSu));
@@ -518,8 +519,8 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
             if (namespace.equals("createaddition")) {
                 return switch (path) {
-                    case "alternator" -> feNode(itemId, name, 256.0, true, CoreModelRecipe.Stack.stressUnit(256.0));
-                    case "electric_motor" -> feNode(itemId, name, 512.0, false, CoreModelRecipe.Stack.stressUnit(1024.0));
+                    case "alternator" -> feNode(itemId, name, 256.0, PowerFlow.GENERATOR, CoreModelRecipe.Stack.stressUnit(256.0));
+                    case "electric_motor" -> feNode(itemId, name, 512.0, PowerFlow.CONSUMER, CoreModelRecipe.Stack.stressUnit(1024.0));
                     default -> null;
                 };
             }
@@ -527,13 +528,13 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         }
 
         /** An FE machine from Crafts & Additions: the alternator takes SU, the motor makes it. */
-        private static CoreModelNode feNode(ResourceLocation itemId, String name, double eut, boolean generator, CoreModelRecipe.Stack su) {
+        private static CoreModelNode feNode(ResourceLocation itemId, String name, double eut, PowerFlow powerFlow, CoreModelRecipe.Stack su) {
             CoreModelNode node = CoreModelNode.create(name, 20.0, eut, CoreModelTypes.Voltage.ULV);
             node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
-            node.setGenerator(generator);
+            node.setGenerator(powerFlow);
             node.setMachineIcon(itemId);
             node.setRecipeCategoryId(itemId);
-            if (generator) node.addInput(su);
+            if (powerFlow == PowerFlow.GENERATOR) node.addInput(su);
             else node.addOutput(su);
             return node;
         }
@@ -724,7 +725,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                     case "diesel_combustion" -> {
                         details.durationTicks = duration > 0 ? duration : 20;
                         details.energyType = CoreModelTypes.Energy.KINETIC_SU;
-                        details.isGenerator = true;
+                        details.powerFlow = PowerFlow.GENERATOR;
                         details.eut = deduceEngineSpec(ITEM_DIESEL_ENGINE, 96, 6144.0, 1.0).totalSu();
                         details.tier = CoreModelTypes.Voltage.LV;
                         details.extraOutputs.add(CoreModelRecipe.Stack.stressUnit(details.eut));
@@ -773,7 +774,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 String name = displayName != null && !displayName.isEmpty() ? displayName : CompatCreate.Recipes.getItemDisplayName(itemId, fallbackName);
                 CoreModelNode node = CoreModelNode.create(name, 20.0, spec.totalSu(), CoreModelTypes.Voltage.LV);
                 node.setEnergyType(CoreModelTypes.Energy.KINETIC_SU);
-                node.setGenerator(true);
+                node.setGenerator(PowerFlow.GENERATOR);
                 node.setRpm(spec.rpm());
                 node.properties.set(CompatCreate.Properties.BASE_GENERATOR_RPM, spec.rpm());
                 node.setMachineIcon(itemId);

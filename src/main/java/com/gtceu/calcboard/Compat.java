@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -107,21 +108,21 @@ public final class Compat {
         @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
         @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
 
-        @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+        @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, PowerFlow powerFlow) {
             int rpm = node.getRpm();
             double baseDuration = node.getBaseDurationTicks();
             double basePower = node.getBaseEUt();
             double speedFactor = Math.max(0.01, rpm / 32.0);
             double durationTicks;
             double batchesPerTick = 1.0;
-            if (isGenerator || isFanProcessingRecipe(node)) { durationTicks = Math.max(1.0, baseDuration); }
+            if (powerFlow == PowerFlow.GENERATOR || isFanProcessingRecipe(node)) { durationTicks = Math.max(1.0, baseDuration); }
             else {
                 double rawDuration = baseDuration / speedFactor;
                 durationTicks = Math.max(1.0, rawDuration);
                 if (rawDuration < 1.0 && rawDuration > 0.0) batchesPerTick = 1.0 / rawDuration;
             }
             double effectivePower = basePower * speedFactor;
-            if (isGenerator) {
+            if (powerFlow == PowerFlow.GENERATOR) {
                 int baseGenRpm = node.properties.get(CompatCreate.Properties.BASE_GENERATOR_RPM);
                 effectivePower = baseGenRpm > 0 && rpm > 0 ? basePower * ((double) rpm / baseGenRpm) : basePower;
             }

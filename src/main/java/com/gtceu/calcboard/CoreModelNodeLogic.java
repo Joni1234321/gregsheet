@@ -1,4 +1,8 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelNode.PortOrigin;
 import java.util.*;
@@ -64,9 +68,9 @@ public final class CoreModelNodeLogic {
         public static double getCombinedDurationMultiplier(List<CoreCatalogAddon> addons) { return counted(addons).mapToDouble(a -> a.durationMultiplier).reduce(1.0, (a, b) -> a * b); }
         public static double getCombinedEutMultiplier(List<CoreCatalogAddon> addons) { return counted(addons).mapToDouble(a -> a.eutMultiplier).reduce(1.0, (a, b) -> a * b); }
         public static int getCombinedParallelMultiplier(List<CoreCatalogAddon> addons) { return counted(addons).mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b); }
-        public static int getPowerConsumingParallelMultiplier(List<CoreCatalogAddon> addons) { return counted(addons).filter(a -> !a.powerConstant).mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b); }
-        public static int getPowerConstantParallelMultiplier(List<CoreCatalogAddon> addons) { return counted(addons).filter(a -> a.powerConstant && a.parallelMultiplier > 1).mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b); }
-        public static boolean hasPowerConstantAddon(List<CoreCatalogAddon> addons) { return addons.stream().anyMatch(a -> a.powerConstant); }
+        public static int getPowerConsumingParallelMultiplier(List<CoreCatalogAddon> addons) { return counted(addons).filter(a -> a.powerConstant == Toggle.OFF).mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b); }
+        public static int getPowerConstantParallelMultiplier(List<CoreCatalogAddon> addons) { return counted(addons).filter(a -> a.powerConstant == Toggle.ON && a.parallelMultiplier > 1).mapToInt(a -> a.parallelMultiplier).reduce(1, (a, b) -> a * b); }
+        public static boolean hasPowerConstantAddon(List<CoreCatalogAddon> addons) { return addons.stream().anyMatch(a -> a.powerConstant == Toggle.ON); }
     }
 
     /** Typed access to rotor, boiler, fusion and kinetic settings. */
@@ -113,7 +117,7 @@ public final class CoreModelNodeLogic {
             CoreMods.Adapter oldAdapter = CoreMods.getAdapterForNode(node);
             if (!isWorkstationCompatible(node, template)) {
                 node.setMachineIcon(template.getMachineIcon());
-                node.setMultiblock(template.isMultiblock());
+                node.setMultiblock(template.isMultiblock() ? Build.MULTIBLOCK : Build.SINGLEBLOCK);
             }
             updateWorkstations(node, template);
             clampVoltageTier(node);
@@ -124,7 +128,7 @@ public final class CoreModelNodeLogic {
             ResourceLocation oldIcon = node.getMachineIcon();
             CoreMods.Adapter oldAdapter = CoreMods.getAdapterForNode(node);
             node.setMachineIcon(newWs);
-            node.setMultiblock(CoreCatalogMultiblocks.isMultiblock(newWs));
+            node.setMultiblock(CoreCatalogMultiblocks.isMultiblock(newWs) ? Build.MULTIBLOCK : Build.SINGLEBLOCK);
             finishTransition(node, oldAdapter, oldIcon);
         }
 
@@ -220,7 +224,7 @@ public final class CoreModelNodeLogic {
             node.outputs.clear();
             node.inputs.add(stack.copy());
             node.outputs.add(stack.copy());
-            if (!node.hasCustomName) node.setName(stack.getDisplayName());
+            if (node.naming == Naming.AUTO) node.setName(stack.getDisplayName());
             if (stack.amount > 0.0) node.setTargetBatchAmount(stack.amount);
             // Spec copies the stacks itself.
             node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.id, node.getRecipeCategoryId(), 0.0, 0.0, List.of(stack), List.of(stack)));
@@ -229,7 +233,7 @@ public final class CoreModelNodeLogic {
         public static void unbindJunctionIngredient(CoreModelNode node) {
             node.inputs.clear();
             node.outputs.clear();
-            if (!node.hasCustomName) node.setName("Reroute");
+            if (node.naming == Naming.AUTO) node.setName("Reroute");
             node.setBaseSpecOnly(null);
         }
 
@@ -249,9 +253,9 @@ public final class CoreModelNodeLogic {
         private Multiblock() {}
         private static final Set<CoreCatalogAddon.Category> MULTIBLOCK_ONLY_ADDONS = Set.of(CoreCatalogAddon.Category.COIL, CoreCatalogAddon.Category.MULTIBLOCK_TRAIT, CoreCatalogAddon.Category.THREADING, CoreCatalogAddon.Category.PARALLEL);
 
-        public static void configureMultiblock(CoreModelNode node, boolean multiblock) {
+        public static void configureMultiblock(CoreModelNode node, Build build) {
             ResourceLocation icon = node.getMachineIcon();
-            if (multiblock) {
+            if (build == Build.MULTIBLOCK) {
                 node.setCustomParallel(0);
                 if (!CoreCatalogMultiblocks.isMultiblock(icon)) {
                     ResourceLocation mbWs = node.getMultiblockWorkstation();
@@ -297,7 +301,7 @@ public final class CoreModelNodeLogic {
 
         public static CoreModelTypes.Overclock.OverclockResult computeOverclockResult(CoreModelNode node) {
             try { MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PreCalculation(node)); } catch (Throwable ignored) {}
-            return CoreMods.getAdapterForNode(node).computeOverclock(node, node.getTargetTier(), node.isGenerator());
+            return CoreMods.getAdapterForNode(node).computeOverclock(node, node.getTargetTier(), node.isGenerator() ? PowerFlow.GENERATOR : PowerFlow.CONSUMER);
         }
 
         public static int computeTotalParallel(CoreModelNode node) {

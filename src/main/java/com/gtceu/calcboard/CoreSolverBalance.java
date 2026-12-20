@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
 import net.minecraftforge.common.MinecraftForge;
@@ -38,7 +39,7 @@ public final class CoreSolverBalance {
         var warnings = new LinkedHashMap<String, CoreModelProps.Divergence>();
         boolean[] clamped = {false};
         var otherAnchors = new HashMap<String, Double>();
-        for (CoreModelNode n : graph.getNodes()) if (n.isBaseNode && n != anchor) otherAnchors.put(n.id, n.getMachineCount());
+        for (CoreModelNode n : graph.getNodes()) if (n.anchoring == Anchoring.ANCHOR && n != anchor) otherAnchors.put(n.id, n.getMachineCount());
         double count = anchor.getMachineCount();
         boolean keepFraction = !integerCounts || Math.abs(count - Math.round(count)) > EPS && CoreStorage.getInstance().isPreserveFractionalAnchor();
         double target = anchor.isJunction() ? 1.0 : keepFraction ? round4(count) : quantize(graph, anchor, count, true, false);
@@ -249,7 +250,7 @@ public final class CoreSolverBalance {
                         out.addAll(groupOf(g, p));
                         continue;
                     }
-                    if (junctionSources && (p.isExternalSupply() || p.isInfiniteSupply() || p.isBaseNode)) out.add(p.id);
+                    if (junctionSources && (p.isExternalSupply() || p.isInfiniteSupply() || p.anchoring == Anchoring.ANCHOR)) out.add(p.id);
                     if (seen.add(p.id)) todo.add(p.id + ":0");
                 }
             }

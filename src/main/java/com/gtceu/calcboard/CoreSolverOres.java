@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Naming;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import com.gtceu.calcboard.CoreSolverOres.Items.*;
@@ -357,7 +358,7 @@ public final class CoreSolverOres {
         node.setCircuitNumber(recipe.getCircuitNumber());
         node.setRecipeTemperature(recipe.getRecipeTemperature());
         graph.switchNodeRecipe(node, withSelected(recipe, newId));
-        if (node.hasCustomName) node.setName(name);
+        if (node.naming == Naming.CUSTOM) node.setName(name);
         int[] inputs = matchSlots(oldInputs, node.inputs, material);
         inputs[change.inputIndex()] = indexOf(node.inputs, newId);
         int[] outputs = matchSlots(oldOutputs, node.outputs, material);

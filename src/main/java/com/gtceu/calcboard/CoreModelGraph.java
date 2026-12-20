@@ -1,4 +1,8 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelBox.BoxKind;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -96,7 +100,7 @@ public class CoreModelGraph {
     public void addBox(CoreModelBox box) { if (!boxes.contains(box)) boxes.add(box); }
 
     public void removeBox(CoreModelBox box) {
-        if (box.isCompoundBox && !box.compoundGroupId.isEmpty()) { deleteCompoundGroup(box.compoundGroupId); }
+        if (box.boxKind == BoxKind.COMPOUND && !box.compoundGroupId.isEmpty()) { deleteCompoundGroup(box.compoundGroupId); }
         else { boxes.remove(box); }
     }
 
@@ -155,7 +159,7 @@ public class CoreModelGraph {
     /** A recipe's machine and its settings, for shared machines and compound layers. New machine settings go here. */
     private static void copyHardware(CoreModelNode from, CoreModelNode to) {
         if (from.getMachineIcon() != null) to.setMachineIcon(from.getMachineIcon());
-        to.setMultiblock(from.isMultiblock());
+        to.setMultiblock(from.isMultiblock() ? Build.MULTIBLOCK : Build.SINGLEBLOCK);
         to.getAddons().clear();
         for (CoreCatalogAddon addon : from.getAddons()) to.getAddons().add(addon.copy());
         to.setTargetTier(from.getTargetTier());
@@ -220,7 +224,7 @@ public class CoreModelGraph {
     public CoreModelBox findCompoundBox(String compoundGroupId) {
         if (compoundGroupId.isEmpty()) return null;
         for (CoreModelBox f : boxes) {
-            if (f.isCompoundBox && compoundGroupId.equals(f.compoundGroupId)) { return f; }
+            if (f.boxKind == BoxKind.COMPOUND && compoundGroupId.equals(f.compoundGroupId)) { return f; }
         }
         return null;
     }
@@ -236,7 +240,7 @@ public class CoreModelGraph {
             n.setParentGraph(null);
         }
         connections.removeIf(edge -> siblingIds.contains(edge.fromNodeId) || siblingIds.contains(edge.toNodeId));
-        boxes.removeIf(f -> f.isCompoundBox && compoundGroupId.equals(f.compoundGroupId));
+        boxes.removeIf(f -> f.boxKind == BoxKind.COMPOUND && compoundGroupId.equals(f.compoundGroupId));
         for (CoreModelBox f : boxes) siblingIds.forEach(f::removeNode);
         invalidatePortStatsCache();
     }
@@ -263,7 +267,7 @@ public class CoreModelGraph {
         int sibLayerIndex = sibling.getCompoundLayerIndex();
         int sibTotalLayers = sibling.getCompoundTotalLayers();
         String sibMasterId = sibling.getCompoundMasterNodeId();
-        sibling.setGenerator(sourceNode.isGenerator());
+        sibling.setGenerator(sourceNode.isGenerator() ? PowerFlow.GENERATOR : PowerFlow.CONSUMER);
         sibling.properties.copyFrom(sourceNode.properties);
         sibling.setCompoundMetadata(groupId, sibLayerIndex, sibTotalLayers, sibMasterId);
         sibling.setMachineCount(sourceNode.getMachineCount());
@@ -315,12 +319,12 @@ public class CoreModelGraph {
     }
 
     public CoreModelNode findBaseNode() {
-        for (CoreModelNode n : nodes) { if (n.isBaseNode) return n; }
+        for (CoreModelNode n : nodes) { if (n.anchoring == Anchoring.ANCHOR) return n; }
         return null;
     }
 
     public void setBaseNode(CoreModelNode target) {
-        for (CoreModelNode n : nodes) { n.isBaseNode = n == target; }
+        for (CoreModelNode n : nodes) { n.anchoring = n == target ? Anchoring.ANCHOR : Anchoring.FREE; }
     }
 
     public void clear() {

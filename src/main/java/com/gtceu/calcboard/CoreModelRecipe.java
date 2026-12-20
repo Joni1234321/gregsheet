@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelBox.BoxKind;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import java.util.*;
 import java.util.function.Predicate;
 import net.minecraft.nbt.*;
@@ -199,13 +202,13 @@ public final class CoreModelRecipe {
         public double durationTicks = 20.0;
         public double eut = 0.0;
         public CoreModelTypes.Voltage tier = CoreModelTypes.Voltage.ULV;
-        public boolean isGenerator = false;
+        public PowerFlow powerFlow = PowerFlow.CONSUMER;
         public CoreModelTypes.Energy energyType = CoreModelTypes.Energy.NONE;
         public int backingRecipeTemp = 0;
         public int circuitNumber = -1;
         public List<Stack> extraInputs = new ArrayList<>();
         public List<Stack> extraOutputs = new ArrayList<>();
-        public boolean overrideOutputs = false;
+        public Toggle overrideOutputs = Toggle.OFF;
         public List<Stack> customOutputs = new ArrayList<>();
 
         public Details copy() {
@@ -213,7 +216,7 @@ public final class CoreModelRecipe {
             copy.durationTicks = durationTicks;
             copy.eut = eut;
             copy.tier = tier;
-            copy.isGenerator = isGenerator;
+            copy.powerFlow = powerFlow;
             copy.energyType = energyType;
             copy.backingRecipeTemp = backingRecipeTemp;
             copy.circuitNumber = circuitNumber;
@@ -304,7 +307,7 @@ public final class CoreModelRecipe {
                 createdNodes.add(node);
             }
             CoreModelBox box = CoreModelBox.createFromNodes("▦ " + baseMachineName + " (" + totalLayers + "-Layer)", createdNodes, CoreModelBox.COLOR_PURPLE);
-            box.isCompoundBox = true;
+            box.boxKind = BoxKind.COMPOUND;
             box.setCompoundGroupId(groupId);
             return new CompoundCluster(createdNodes, box, new ArrayList<>());
         }

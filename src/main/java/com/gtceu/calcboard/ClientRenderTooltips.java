@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Naming;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.*;
@@ -131,7 +133,7 @@ public final class ClientRenderTooltips {
 
         private static boolean renderWidgetHeaderButtons(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
             var b = widget.getLayoutBounds();
-            String key = b.closeBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.remove_node" : b.targetBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.target_base" : b.flipBtnBounds.contains(cx, cy) ? (widget.node.isFlipped ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right") : b.expandBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.expand_module" : b.switchBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.switch_recipe.button" : null;
+            String key = b.closeBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.remove_node" : b.targetBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.target_base" : b.flipBtnBounds.contains(cx, cy) ? (widget.node.facing == Facing.FLIPPED ? "gui.gtcalcboard.flip_direction.right_to_left" : "gui.gtcalcboard.flip_direction.left_to_right") : b.expandBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.tooltip.expand_module" : b.switchBtnBounds.contains(cx, cy) ? "gui.gtcalcboard.switch_recipe.button" : null;
             return key != null && show(graphics, font, screen, tr(key), mouseX, mouseY);
         }
 
@@ -436,7 +438,7 @@ public final class ClientRenderTooltips {
             CoreModelNode rNode = widget.node;
             if (!rNode.isJunction()) { return false; }
             CoreModelRecipe.Stack rStack = !rNode.inputs.isEmpty() ? rNode.inputs.get(0) : null;
-            if (rStack == null) { return show(graphics, font, screen, rNode.hasCustomName ? rNode.name : tr("gui.gtcalcboard.tooltip.reroute_junction"), mouseX, mouseY); }
+            if (rStack == null) { return show(graphics, font, screen, rNode.naming == Naming.CUSTOM ? rNode.name : tr("gui.gtcalcboard.tooltip.reroute_junction"), mouseX, mouseY); }
             boolean hasIncoming = graph != null && graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(rNode.id) && e.inputIndex() == 0);
             double upstreamSupply = CoreSolverWorkspace.calculateJunctionProduction(rNode, graph);
             double downstreamDemand = graph != null ? CoreSolver.portDemand(graph, rNode, 0, false) : 0.0;
@@ -451,10 +453,10 @@ public final class ClientRenderTooltips {
             }
             boolean hasSupply = hasIncoming || rNode.isExternalSupply() || rNode.isInfiniteSupply();
             boolean isInputSource = !hasSupply && !rNode.isVoidSink() && !rNode.isFixedDrain() && downstreamDemand > EPS;
-            Tip tip = new Tip().line(rNode.hasCustomName ? rNode.name : rStack.getDisplayName());
-            if (rNode.hasCustomName) tip.line(rStack.getDisplayName());
+            Tip tip = new Tip().line(rNode.naming == Naming.CUSTOM ? rNode.name : rStack.getDisplayName());
+            if (rNode.naming == Naming.CUSTOM) tip.line(rStack.getDisplayName());
             if (rNode.hasTargetBatch()) { tip.line(tr(isInputSource ? "gui.gtcalcboard.dt.tooltip.title" : "gui.gtcalcboard.eta.tooltip.title")); }
-            else if (!rNode.hasCustomName) { tip.line(tr("gui.gtcalcboard.tooltip.reroute_junction")); }
+            else if (rNode.naming == Naming.AUTO) { tip.line(tr("gui.gtcalcboard.tooltip.reroute_junction")); }
             if (rNode.isJunctionBuffer()) {
                 double chargeSec = rNode.getJunctionChargeDuration(graph);
                 tip.value(tr("gui.gtcalcboard.junction.mode_buffer"), ClientGuiFormat.formatBatchAmount(rNode.getJunctionBufferSize(), rStack.isFluid()));

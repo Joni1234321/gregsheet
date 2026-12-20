@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -30,7 +31,7 @@ public class BalanceBottleneckTest {
 
         // Forming Press (Anchor, Count 1): requires 1.0 Shard per cycle (1 cycle/s = 1.0 shard/s demand)
         CoreModelNode formingPress = CoreModelNode.create(ResourceLocation.tryParse("gtceu:forming_press"), "Forming Press", 20, 30, CoreModelTypes.Voltage.LV);
-        formingPress.isBaseNode = true;
+        formingPress.anchoring = Anchoring.ANCHOR;
         formingPress.setMachineCount(1.0);
         CoreModelRecipe.Stack formingIn = CoreModelRecipe.Stack.item(shardId, "Lightning Shard", 1.0);
         formingPress.inputs.add(formingIn);
@@ -74,7 +75,7 @@ public class BalanceBottleneckTest {
 
         // Consumer (Anchor, Count 1): requires 1.0 Item A and 1.0 Item B per second
         CoreModelNode consumer = CoreModelNode.create(ResourceLocation.tryParse("gtceu:forming_press"), "Forming Press", 20, 30, CoreModelTypes.Voltage.LV);
-        consumer.isBaseNode = true;
+        consumer.anchoring = Anchoring.ANCHOR;
         consumer.setMachineCount(1.0);
         consumer.inputs.add(CoreModelRecipe.Stack.item(itemA, "Item A", 1.0));
         consumer.inputs.add(CoreModelRecipe.Stack.item(itemB, "Item B", 1.0));
@@ -118,7 +119,7 @@ public class BalanceBottleneckTest {
 
         // Lapidary Stage 1 (Anchor): Diamond @ 1.875/s -> Steam1 @ 562.5/s
         CoreModelNode lap1 = CoreModelNode.create(ResourceLocation.tryParse("gtceu:lapidary_1"), "Lapidary Fuel 1", 20, 30, CoreModelTypes.Voltage.EV);
-        lap1.isBaseNode = true;
+        lap1.anchoring = Anchoring.ANCHOR;
         lap1.setMachineCount(1.0);
         lap1.inputs.add(CoreModelRecipe.Stack.item(diamondId, "Diamond", 1.875));
         lap1.outputs.add(CoreModelRecipe.Stack.fluid(steam1Id, "Steam 1", 562.5));
@@ -294,7 +295,7 @@ public class BalanceBottleneckTest {
 
         CoreModelNode end1 = CoreModelNode.create(idDtEnd, "DT End Heavy", 20, 30, CoreModelTypes.Voltage.EV);
         end1.setMachineCount(0.3);
-        end1.isBaseNode = true;
+        end1.anchoring = Anchoring.ANCHOR;
         end1.inputs.add(CoreModelRecipe.Stack.fluid(fluidCrackedHeavy, "Cracked Heavy", 0.25));
         graph.addNode(end1);
 

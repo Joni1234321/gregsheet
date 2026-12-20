@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
@@ -19,7 +20,7 @@ public class UndoRestoreTest {
         in.setAlternatives(List.of(IRON, WROUGHT));
         node.addInput(in);
         graph.addNode(node);
-        node.setMultiblock(true);
+        node.setMultiblock(Build.MULTIBLOCK);
         node.setTargetTier(CoreModelTypes.Voltage.HV);
         node.setCustomParallel(16);
         node.syncProjectedPorts();

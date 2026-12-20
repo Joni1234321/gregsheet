@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.*;
@@ -257,7 +260,7 @@ public class ClientTutorial {
                         furnace.addOutput(CoreModelRecipe.Stack.item(id("gtceu:steel_ingot"), "Steel Ingot", 1.0));
                         furnace.setPos(340, -50);
                         furnace.setMachineCount(1.0);
-                        furnace.setMultiblock(false);
+                        furnace.setMultiblock(Build.SINGLEBLOCK);
                         selectorNodeId = furnace.id;
                         graph.addNode(furnace);
                     }
@@ -308,7 +311,7 @@ public class ClientTutorial {
 
     static CoreModelNode newTurbine(double x, double y) {
         CoreModelNode turbine = CoreModelNode.create("Steam Turbine (Tutorial)", 20.0, 64.0, CoreModelTypes.Voltage.LV);
-        turbine.setGenerator(true);
+        turbine.setGenerator(PowerFlow.GENERATOR);
         turbine.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 100.0, 1.0));
         turbine.setPos(x, y);
         turbine.setMachineCount(1.0);
@@ -688,7 +691,7 @@ public class ClientTutorial {
         private void setupCh1Step2(CoreStoragePages.Page page) {
             if (ClientTutorial.findNode(page.graph, "Plate Bender") == null) setupCh1Step1(page);
             CoreModelNode bender = ClientTutorial.findNode(page.graph, "Plate Bender");
-            if (bender != null) bender.isBaseNode = true;
+            if (bender != null) bender.anchoring = Anchoring.ANCHOR;
         }
 
         private void setupCh1Step3(CoreStoragePages.Page page) {
@@ -700,7 +703,7 @@ public class ClientTutorial {
             assembler.addInput(item("gtceu:copper_single_wire", "Copper Wire", 3.0));
             assembler.addOutput(item("gtceu:copper_single_cable", "Copper Cable", 1.0));
             assembler.setMachineCount(1.0);
-            assembler.isBaseNode = true;
+            assembler.anchoring = Anchoring.ANCHOR;
             wire(fresh(page, wiremill, assembler), wiremill, assembler);
         }
 
@@ -810,7 +813,7 @@ public class ClientTutorial {
 
         private void setupCh3Step4(CoreStoragePages.Page page) {
             CoreModelNode furnace = CoreModelNode.create(id("gtceu:electric_blast_furnace"), "Electric Blast Furnace", 200.0, 120.0, CoreModelTypes.Voltage.LV);
-            furnace.setMultiblock(true);
+            furnace.setMultiblock(Build.MULTIBLOCK);
             furnace.setMachineCount(1.0);
             furnace.setPos(0, -40);
             fresh(page, furnace);

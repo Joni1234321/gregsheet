@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
@@ -207,23 +208,23 @@ public final class CoreCatalog {
         private final CoreModelTypes.Overclock overclockMode;
         private final int parallelLimit;
         private final CoreModelTypes.SteamMode steamMode;
-        private final boolean isMultiblock;
+        private final Build build;
         private final CoreModelProps.Store properties = new CoreModelProps.Store();
         private final List<CoreCatalogAddon> addons = new ArrayList<>();
 
         /** templateId is no longer used; kept so callers need not change. */
-        public Template(String templateId, String displayName, ResourceLocation machineId, CoreModelTypes.Voltage voltageTier, CoreModelTypes.Overclock overclockMode, int parallelLimit, CoreModelTypes.SteamMode steamMode, boolean isMultiblock) {
+        public Template(String templateId, String displayName, ResourceLocation machineId, CoreModelTypes.Voltage voltageTier, CoreModelTypes.Overclock overclockMode, int parallelLimit, CoreModelTypes.SteamMode steamMode, Build build) {
             this.displayName = displayName;
             this.machineId = machineId;
             this.voltageTier = or(voltageTier, CoreModelTypes.Voltage.LV);
             this.overclockMode = or(overclockMode, CoreModelTypes.Overclock.STANDARD);
             this.parallelLimit = Math.max(1, parallelLimit);
             this.steamMode = or(steamMode, CoreModelTypes.SteamMode.NONE);
-            this.isMultiblock = isMultiblock;
+            this.build = build;
         }
 
         public static Template fromNode(CoreModelNode node) {
-            Template template = new Template(null, node.getMachineDisplayName(), node.getMachineIcon(), node.getTargetTier(), node.getOverclockMode(), node.getParallel(), node.getSteamMode(), node.isMultiblock());
+            Template template = new Template(null, node.getMachineDisplayName(), node.getMachineIcon(), node.getTargetTier(), node.getOverclockMode(), node.getParallel(), node.getSteamMode(), node.isMultiblock() ? Build.MULTIBLOCK : Build.SINGLEBLOCK);
             template.properties.copyFrom(node.properties);
             template.addons.addAll(node.getAddons());
             return template;
@@ -239,7 +240,7 @@ public final class CoreCatalog {
             node.setOverclockMode(overclockMode);
             node.setParallel(parallelLimit);
             node.setSteamMode(steamMode);
-            node.setMultiblock(isMultiblock);
+            node.setMultiblock(build);
             node.properties.copyFrom(properties);
             node.getAddons().clear();
             node.getAddons().addAll(addons);
@@ -251,7 +252,7 @@ public final class CoreCatalog {
             parts.add(voltageTier.name());
             if (parallelLimit > 1) parts.add(parallelLimit + "x Parallel");
             if (overclockMode != CoreModelTypes.Overclock.STANDARD) parts.add(overclockMode.name());
-            if (isMultiblock) parts.add("Multiblock");
+            if (build == Build.MULTIBLOCK) parts.add("Multiblock");
             if (steamMode != CoreModelTypes.SteamMode.NONE) parts.add(steamMode.name());
             for (CoreCatalogAddon addon : addons) { if (addon.category == CoreCatalogAddon.Category.COIL) parts.add(addon.getName()); }
             return String.join(" / ", parts);

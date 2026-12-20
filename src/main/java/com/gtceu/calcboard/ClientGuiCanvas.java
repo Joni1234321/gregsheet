@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelBox.BoxKind;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -113,9 +115,9 @@ public final class ClientGuiCanvas {
         private void addFlip(ClientGuiCard widget) {
             add("gui.gtcalcboard.menu.flip_node", "F", () -> {
                 CoreModelNode node = widget.node;
-                boolean oldFlipped = node.isFlipped;
-                node.isFlipped = !oldFlipped;
-                screen.recordCommand(new CoreHistory.FlipNodes(node, oldFlipped, !oldFlipped));
+                Facing oldFacing = node.facing;
+                node.facing = oldFacing.other();
+                screen.recordCommand(new CoreHistory.FlipNodes(node, oldFacing, oldFacing.other()));
                 if (screen.getGraph() != null) screen.getGraph().cleanupInvalidConnections();
                 screen.markSummaryDirty();
                 widget.invalidateCache();
@@ -350,7 +352,7 @@ public final class ClientGuiCanvas {
         private boolean deleteBox(CoreModelBox box, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
-            if (box.isCompoundBox) {
+            if (box.boxKind == BoxKind.COMPOUND) {
                 var siblings = graph.findCompoundSiblingNodes(box.compoundGroupId);
                 Set<String> siblingIds = new HashSet<>();
                 for (CoreModelNode s : siblings) siblingIds.add(s.id);
@@ -436,7 +438,7 @@ public final class ClientGuiCanvas {
 
         private void captureBoxPositions(CoreModelBox box, CoreModelGraph graph, Map<String, double[]> positions) {
             putPos(positions, box.id, box.posX, box.posY);
-            if (box.isCompoundBox) {
+            if (box.boxKind == BoxKind.COMPOUND) {
                 for (CoreModelNode sn : graph.findCompoundSiblingNodes(box.compoundGroupId)) { putPos(positions, sn.id, sn.posX, sn.posY); }
             } else {
                 for (CoreModelNode sn : box.getEnclosedNodes(graph)) { if (!sn.isCompoundNode()) putPos(positions, sn.id, sn.posX, sn.posY); }

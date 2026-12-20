@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -34,7 +36,7 @@ public class CalculationTest {
 
         // 2. Generator: produces 512 EU/t (HV)
         CoreModelNode generator = CoreModelNode.create("Gas Turbine", 100.0, 512.0, CoreModelTypes.Voltage.HV);
-        generator.setGenerator(true);
+        generator.setGenerator(PowerFlow.GENERATOR);
         generator.setMachineCount(1.0); // Total generation: 512 EU/t
         graph.addNode(generator);
 
@@ -57,7 +59,7 @@ public class CalculationTest {
     public void testTurbineRotorEfficiencyScaling() {
         // Base: 40 ticks (2.0s), 32 EU/t (LV)
         CoreModelNode turbine = CoreModelNode.create("Large Gas Turbine", 40.0, 32.0, CoreModelTypes.Voltage.LV);
-        turbine.setGenerator(true);
+        turbine.setGenerator(PowerFlow.GENERATOR);
         turbine.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:nitrobenzene"), "Nitrobenzene", 1, 1.0));
 
         // 1. Standard Rotor (100%): 2.0s, 32 EU/t
@@ -196,7 +198,7 @@ public class CalculationTest {
         distTower.setMachineCount(2.0);
         distTower.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:wood_tar"), "Wood Tar", 1000, 1.0));
         distTower.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:creosote"), "Creosote", 500, 1.0));
-        distTower.isBaseNode = true;
+        distTower.anchoring = Anchoring.ANCHOR;
         graph.addNode(distTower);
 
         graph.addConnection(pyrolyse.id, 0, distTower.id, 0);
@@ -238,7 +240,7 @@ public class CalculationTest {
         graph.addConnection(nodeA.id, 1, nodeC.id, 0);
         graph.addConnection(nodeB.id, 0, nodeC.id, 0);
 
-        nodeA.isBaseNode = true;
+        nodeA.anchoring = Anchoring.ANCHOR;
         graph.balanceFromAnchor(nodeA);
 
         Assertions.assertEquals(1.0, nodeA.getMachineCount());
@@ -264,7 +266,7 @@ public class CalculationTest {
         middle.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:fuel"), "Fuel", 100.0, 1.0));
         middle.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:exhaust"), "Exhaust", 50.0, 1.0));
         middle.setMachineCount(4.0);
-        middle.isBaseNode = true;
+        middle.anchoring = Anchoring.ANCHOR;
         graph.addNode(middle);
 
         CoreModelNode consumer = CoreModelNode.create("Exhaust Filter", 20.0, 30.0, CoreModelTypes.Voltage.LV);

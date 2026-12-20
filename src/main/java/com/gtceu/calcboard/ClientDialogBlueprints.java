@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import static com.gtceu.calcboard.ClientDialog.text;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
@@ -357,7 +358,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                 if (baseNode == null && !basePage.graph.getNodes().isEmpty()) baseNode = basePage.graph.getNodes().get(0);
             }
             CoreCatalog.Template fromNode = baseNode != null ? CoreCatalog.Template.fromNode(baseNode) : null;
-            template = fromNode != null ? fromNode : new CoreCatalog.Template(null, "Standard", null, null, null, 1, null, false);
+            template = fromNode != null ? fromNode : new CoreCatalog.Template(null, "Standard", null, null, null, 1, null, Build.SINGLEBLOCK);
             visible = true;
             selectedRecipe = null;
             scroll.toTop();

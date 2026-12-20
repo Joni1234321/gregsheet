@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.lang.reflect.*;
 import java.util.*;
@@ -87,10 +89,10 @@ public class CompatThermal implements CoreMods.Adapter {
     /** The recipe's energy in RF, from getEnergy() or the energy field, or 0. */
     public static long extractEnergyRF(Object backing) { return CoreUtil.Reflect.call(backing, "getEnergy") instanceof Number num ? num.longValue() : CoreUtil.Reflect.get(backing, "energy") instanceof Number n ? n.longValue() : 0; }
 
-    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, PowerFlow powerFlow) {
         double scaleFactor = Math.max(1, node.getCombinedParallelMultiplier());
         double powerMult = Math.max(0.01, node.getCombinedEutMultiplier());
-        double rawDuration = isGenerator ? node.getBaseDurationTicks() * Math.max(0.01, node.getCombinedDurationMultiplier()) / (scaleFactor * powerMult) : node.getBaseDurationTicks() / (scaleFactor * node.getCombinedDurationMultiplier());
+        double rawDuration = powerFlow == PowerFlow.GENERATOR ? node.getBaseDurationTicks() * Math.max(0.01, node.getCombinedDurationMultiplier()) / (scaleFactor * powerMult) : node.getBaseDurationTicks() / (scaleFactor * node.getCombinedDurationMultiplier());
         double batchesPerTick = (rawDuration < 1.0 && rawDuration > 0.0) ? (1.0 / rawDuration) : 1.0;
         double finalEut = Math.max(1.0, node.getBaseEUt() * scaleFactor * powerMult);
         return new CoreModelTypes.Overclock.OverclockResult(Math.max(1.0, rawDuration), finalEut, batchesPerTick, 0);
@@ -211,7 +213,7 @@ public class CompatThermal implements CoreMods.Adapter {
             if (energyRF <= 0) return false;
             boolean isDynamo = Augments.isDynamoRecipe(backing) || (catId != null && Augments.isDynamoItem(catId));
             double basePowerRF = isDynamo ? Augments.getThermalDynamoBasePowerRF() : Augments.getThermalMachineBasePowerRF();
-            details.isGenerator = isDynamo;
+            details.powerFlow = isDynamo ? PowerFlow.GENERATOR : PowerFlow.CONSUMER;
             details.energyType = CoreModelTypes.Energy.ELECTRIC_FE;
             details.eut = basePowerRF;
             details.durationTicks = Math.max(1.0, (double) energyRF / basePowerRF);
@@ -229,12 +231,12 @@ public class CompatThermal implements CoreMods.Adapter {
         public AugmentAddon(String id, String name, String description, ResourceLocation itemIcon, int parallel, double durationMultiplier, double eutMultiplier, boolean isUpgradeKit, AugmentTarget target) {
             this(id, name, description, itemIcon);
             this.isUpgradeKit = isUpgradeKit;
-            upgradeTierKit = isUpgradeKit;
+            upgradeTierKit = isUpgradeKit ? Toggle.ON : Toggle.OFF;
             this.target = or(target, AugmentTarget.ALL);
             setParallelMultiplier(parallel);
             setDurationMultiplier(durationMultiplier);
             setEutMultiplier(eutMultiplier);
-            powerConstant = true; // Thermal keeps its scaled base power instead of GregTech overclocking
+            powerConstant = Toggle.ON; // Thermal keeps its scaled base power instead of GregTech overclocking
         }
 
         public AugmentAddon(String id, String name, String description, ResourceLocation itemIcon) {
@@ -509,7 +511,7 @@ public class CompatThermal implements CoreMods.Adapter {
 
         private static boolean isThermalUpgradeKit(CoreCatalogAddon addon) {
             if (addon == null) return false;
-            if ((addon instanceof AugmentAddon ta && ta.isUpgradeKit) || addon.upgradeTierKit) return true;
+            if ((addon instanceof AugmentAddon ta && ta.isUpgradeKit) || addon.upgradeTierKit == Toggle.ON) return true;
             return addon.category == CoreCatalogAddon.Category.THERMAL_AUGMENT && addon.parallelMultiplier > 1;
         }
 
@@ -560,13 +562,13 @@ public class CompatThermal implements CoreMods.Adapter {
                 tooltip.add(installed ? line("§c", "remove_kit") : line("§a", "install_kit"));
                 return;
             }
-            boolean isGenerator = node != null && (node.isGenerator() || isDynamoNode(node));
+            PowerFlow powerFlow = node != null && (node.isGenerator() || isDynamoNode(node)) ? PowerFlow.GENERATOR : PowerFlow.CONSUMER;
             double eutMult = addon.eutMultiplier;
             double durMult = addon.durationMultiplier;
             int parallel = addon.parallelMultiplier;
             if (parallel > 1) { tooltip.add(line("§d⚡ ", "scale_factor", parallel)); }
-            if (eutMult != 1.0) { tooltip.add(line("§b⚡ ", isGenerator ? "power_output" : "machine_power", String.format(Locale.ROOT, "%+d%%", (int) Math.round((eutMult - 1.0) * 100)), String.format(Locale.ROOT, "%.2fx", eutMult))); }
-            if (durMult != 1.0) { tooltip.add(line("§e⏱ ", isGenerator ? "fuel_energy" : "process_duration", String.format(Locale.ROOT, "%.2fx", durMult), String.format(Locale.ROOT, "%+d%%", (int) Math.round((durMult - 1.0) * 100)))); }
+            if (eutMult != 1.0) { tooltip.add(line("§b⚡ ", powerFlow == PowerFlow.GENERATOR ? "power_output" : "machine_power", String.format(Locale.ROOT, "%+d%%", (int) Math.round((eutMult - 1.0) * 100)), String.format(Locale.ROOT, "%.2fx", eutMult))); }
+            if (durMult != 1.0) { tooltip.add(line("§e⏱ ", powerFlow == PowerFlow.GENERATOR ? "fuel_energy" : "process_duration", String.format(Locale.ROOT, "%.2fx", durMult), String.format(Locale.ROOT, "%+d%%", (int) Math.round((durMult - 1.0) * 100)))); }
             long totalRegAugs = node != null ? augmentCount(node) : 0;
             int targetCount = node != null ? countOf(node, addon) : 0;
             if (targetCount > 1 && (eutMult != 1.0 || durMult != 1.0 || parallel > 1)) {

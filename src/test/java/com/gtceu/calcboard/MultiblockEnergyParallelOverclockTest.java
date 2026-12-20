@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -22,7 +23,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:molten_destabilizer");
         // Recipe consuming 245,760 EU/t (0.47 A UV), 42.0s duration
         CoreModelNode node = CoreModelNode.create(machineId, "Molten Destabilizing", 840.0, 245760.0, CoreModelTypes.Voltage.UV);
-        node.setMultiblock(true);
+        node.setMultiblock(Build.MULTIBLOCK);
         node.setTargetTier(CoreModelTypes.Voltage.UV);
 
         // Install 64x parallel hatch
@@ -58,7 +59,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
         // Recipe consuming 30 EU/t (LV), 5.0s duration (100 ticks)
         CoreModelNode node = CoreModelNode.create(machineId, "LV Recipe in EV Multiblock", 100.0, 30.0, CoreModelTypes.Voltage.LV);
-        node.setMultiblock(true);
+        node.setMultiblock(Build.MULTIBLOCK);
         node.setTargetTier(CoreModelTypes.Voltage.EV);
 
         // Install 64x parallel hatch
@@ -92,7 +93,7 @@ public class MultiblockEnergyParallelOverclockTest {
     public void testLVRecipeInLVMultiblockWith4AEnergyHatchAllows4xParallel() {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
         CoreModelNode node = CoreModelNode.create(machineId, "Ammonia Borane Dust", 80.0, 30.0, CoreModelTypes.Voltage.LV);
-        node.setMultiblock(true);
+        node.setMultiblock(Build.MULTIBLOCK);
         node.setTargetTier(CoreModelTypes.Voltage.LV);
 
         // Install 4x parallel hatch
@@ -122,7 +123,7 @@ public class MultiblockEnergyParallelOverclockTest {
         ResourceLocation machineId = ResourceLocation.tryParse("gtceu:large_chemical_reactor");
         // Recipe consuming 500 EU/t (HV tier, 512V)
         CoreModelNode node = CoreModelNode.create(machineId, "HV Recipe with Coil Discount", 100.0, 500.0, CoreModelTypes.Voltage.HV);
-        node.setMultiblock(true);
+        node.setMultiblock(Build.MULTIBLOCK);
         node.setTargetTier(CoreModelTypes.Voltage.HV);
 
         // Install 4x parallel hatch
@@ -164,7 +165,7 @@ public class MultiblockEnergyParallelOverclockTest {
         CoreCatalogMultiblocks.registerParallelHatchMultiblock(centrifugeId);
 
         CoreModelNode node = CoreModelNode.create(centrifugeId, "Sea Water Centrifuging", 50.0, 15.0, CoreModelTypes.Voltage.LV);
-        node.setMultiblock(true);
+        node.setMultiblock(Build.MULTIBLOCK);
         node.setTargetTier(CoreModelTypes.Voltage.HV);
 
         ResourceLocation parHatchId = ResourceLocation.tryParse("gtceu:advanced_parallel_hatch");

@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.concurrent.*;
@@ -199,16 +201,16 @@ public class CoreMods {
     public interface EnergySimulation extends Extension {
         default CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.ELECTRIC_EU; }
 
-        default CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+        default CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, PowerFlow powerFlow) {
             if (node == null) return new CoreModelTypes.Overclock.OverclockResult(0, 0, 1.0, 0);
-            if (isGenerator) return new CoreModelTypes.Overclock.OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0);
+            if (powerFlow == PowerFlow.GENERATOR) return new CoreModelTypes.Overclock.OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0);
             return node.getOverclockMode().calculate(node.getBaseDurationTicks(), node.getBaseEUt(), node.getTierDelta());
         }
 
         default double computeSingleMachinePower(CoreModelNode node) {
             if (node == null || !node.role.isOperational(null)) return 0.0;
-            if (node.isGenerator()) { return computeOverclock(node, node.getTargetTier(), true).eut() * computeEffectiveParallel(node); }
-            return computeOverclock(node, node.getTargetTier(), false).eut() * node.getCombinedEutMultiplier();
+            if (node.isGenerator()) { return computeOverclock(node, node.getTargetTier(), PowerFlow.GENERATOR).eut() * computeEffectiveParallel(node); }
+            return computeOverclock(node, node.getTargetTier(), PowerFlow.CONSUMER).eut() * node.getCombinedEutMultiplier();
         }
 
         default int computeEffectiveParallel(CoreModelNode node) { return node == null ? 1 : Math.max(1, node.getParallel() * node.getCombinedParallelMultiplier()); }
@@ -274,7 +276,7 @@ public class CoreMods {
         default void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) {
             if (node == null || addon == null) return;
             if (!node.isMultiblock() && node.hasMultiblockOption() && addon.category != CoreCatalogAddon.Category.CUSTOM && addon.category != CoreCatalogAddon.Category.THERMAL_AUGMENT) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 ResourceLocation mbWs = node.getMultiblockWorkstation();
                 if (mbWs != null) node.setMachineIcon(mbWs);
             }

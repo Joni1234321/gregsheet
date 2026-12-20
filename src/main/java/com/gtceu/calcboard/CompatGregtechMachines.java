@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CompatGregtechParts.IoKind;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
@@ -259,7 +261,7 @@ public final class CompatGregtechMachines {
         public record MachineCapabilities(
                 ResourceLocation id,
                 CompatGregtech.Archetype archetype,
-                boolean isMultiblock,
+                Build build,
                 Voltage turbineTier,
                 double turbineBaseEnergy,
                 boolean supportsParallelHatch,
@@ -295,7 +297,7 @@ public final class CompatGregtechMachines {
             int innatePar = CompatGregtechReflection.getDefaultParallel(def);
             if (archetype == CompatGregtech.Archetype.STEAM_MACHINE && innatePar <= 1) innatePar = 8;
             if (abilities.contains("COIL_PARALLEL") || CoreCatalogMultiblocks.isCoilParallelMultiblock(id)) { CoreCatalogMultiblocks.registerCoilParallelMultiblock(id); }
-            return new MachineCapabilities(id, archetype, isMb, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def));
+            return new MachineCapabilities(id, archetype, isMb ? Build.MULTIBLOCK : Build.SINGLEBLOCK, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def));
         }
 
         private static CompatGregtech.Archetype deductArchetype(ResourceLocation id, Object def, Class<?> mCls, Set<String> abilities, boolean isMb) {
@@ -327,20 +329,20 @@ public final class CompatGregtechMachines {
                 return;
             }
             if (CompatGregtechCombustion.isSingleblockCombustionGenerator(newIcon)) {
-                node.setMultiblock(false);
-                node.setGenerator(true);
+                node.setMultiblock(Build.SINGLEBLOCK);
+                node.setGenerator(PowerFlow.GENERATOR);
                 if (node.getSteamMode().isSteam()) node.setSteamMode(CoreModelTypes.SteamMode.NONE);
             } else if (CoreCatalogMultiblocks.isSteamMultiblock(newIcon)) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 node.setParallel(Math.max(1, CoreCatalogMultiblocks.getDefaultParallel(newIcon)));
                 node.setSteamMode(CoreModelTypes.SteamMode.HIGH_PRESSURE);
             } else if (CoreCatalogMultiblocks.isMultiblock(newIcon) || node.isFusion() || CompatGregtechCombustion.isCombustionEngine(newIcon)) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 if (node.getSteamMode().isSteam()) node.setSteamMode(CoreModelTypes.SteamMode.NONE);
                 int defPar = CoreCatalogMultiblocks.getDefaultParallel(newIcon);
                 if (defPar > 1 && node.getParallel() <= 1) node.setParallel(defPar);
             } else {
-                node.setMultiblock(false);
+                node.setMultiblock(Build.SINGLEBLOCK);
                 node.setCustomParallel(0);
                 if (node.getParallel() > 1 && CoreCatalogMultiblocks.isMultiblock(oldIcon)) node.setParallel(1);
                 if (!Capabilities.isSteamDefinition(CompatGregtechReflection.getMachineDefinition(newIcon), newIcon) && node.getSteamMode().isSteam()) { node.setSteamMode(CoreModelTypes.SteamMode.NONE); }
@@ -409,14 +411,14 @@ public final class CompatGregtechMachines {
         private static void applyMachinePresets(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon) {
             boolean isGen = CompatGregtechCombustion.isCombustionMachine(newIcon) || CompatGregtechTurbines.isTurbineMachine(newIcon) || isNodeRecipeGenerator(node);
             boolean wasGen = CompatGregtechCombustion.isCombustionMachine(oldIcon) || CompatGregtechTurbines.isTurbineMachine(oldIcon);
-            if (isGen) { node.setGenerator(true); }
-            else if (wasGen) { node.setGenerator(false); }
+            if (isGen) { node.setGenerator(PowerFlow.GENERATOR); }
+            else if (wasGen) { node.setGenerator(PowerFlow.CONSUMER); }
             boolean isPoc = CoreCatalogMultiblocks.isPerfectOverclockMachine(newIcon);
             boolean wasPoc = CoreCatalogMultiblocks.isPerfectOverclockMachine(oldIcon);
             if (isPoc && !wasPoc) { node.setOverclockMode(CoreModelTypes.Overclock.PERFECT); }
             else if (wasPoc && !isPoc && node.getOverclockMode() == CoreModelTypes.Overclock.PERFECT) { node.setOverclockMode(CoreModelTypes.Overclock.STANDARD); }
             if (CoreCatalogMultiblocks.isTurbineMachine(newIcon)) {
-                node.setGenerator(true);
+                node.setGenerator(PowerFlow.GENERATOR);
                 Voltage baseTier = CoreCatalogMultiblocks.getTurbineBaseTier(newIcon);
                 if (baseTier != null && (node.getTargetTier() == null || (CoreCatalogMultiblocks.requiresMinimumBaseTier(newIcon) && node.getTargetTier().ordinal() < baseTier.ordinal()))) { node.setTargetTier(baseTier); }
                 configureTurbineParallel(node, oldIcon, CoreCatalogMultiblocks.getDefaultParallel(newIcon));

@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
@@ -72,7 +75,7 @@ public final class CompatGregtechRecipes {
             // GregTech boilers make steam from water at a fixed rate: no EU, the steam and water are worked out here.
             if (backing != null) Details.extractGTRecipeDetails(backing, details);
             details.energyType = CoreModelTypes.Energy.HEAT_OR_SELF;
-            details.isGenerator = false;
+            details.powerFlow = PowerFlow.CONSUMER;
             details.eut = 0.0;
             details.tier = CoreModelTypes.Voltage.ULV;
             boolean isLiquidFuel = isLiquidFuelGTRecipe(backing) || (emi && EmiGTCEuHelper.isLiquidFuel(emiRecipeObj));
@@ -80,7 +83,7 @@ public final class CompatGregtechRecipes {
             double baseSteamPerTick = isLargeBoiler ? 800.0 : (isLiquidFuel ? 15.0 : 6.0);
             double totalSteam = baseSteamPerTick * Math.max(1.0, details.durationTicks);
             double totalWater = totalSteam / 160.0;
-            details.overrideOutputs = true;
+            details.overrideOutputs = Toggle.ON;
             details.customOutputs.clear();
             details.customOutputs.add(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", totalSteam));
             if (emi) EmiGTCEuHelper.enrichBucketOutputs(emiRecipeObj, details);
@@ -409,7 +412,7 @@ public final class CompatGregtechRecipes {
             if (categoryId != null) node.setRecipeCategoryId(categoryId);
             if (!workstations.isEmpty()) node.setAvailableWorkstations(new ArrayList<>(workstations));
             if (multiblockOnly) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 ResourceLocation targetWs = preferredWorkstation != null ? preferredWorkstation : CompatGregtechMachines.WorkstationSelector.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
                 if (targetWs != null) node.setMachineIcon(targetWs);
             }
@@ -469,7 +472,7 @@ public final class CompatGregtechRecipes {
                 details.eut = eut;
                 details.tier = CoreModelTypes.Voltage.getTierForVoltage((long) eut);
                 details.energyType = CoreModelTypes.Energy.ELECTRIC_EU;
-                details.isGenerator = outputEUt > 0.0;
+                details.powerFlow = outputEUt > 0.0 ? PowerFlow.GENERATOR : PowerFlow.CONSUMER;
             }
             int recipeTemp = extractRecipeTemperature(backing);
             if (recipeTemp > 0) details.backingRecipeTemp = recipeTemp;

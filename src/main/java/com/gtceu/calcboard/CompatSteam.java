@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
@@ -50,7 +52,7 @@ public class CompatSteam implements CoreMods.Adapter {
     }
 
     /** Dynamos scale RF/t with augments; boilers make none. Augments speed both up, fuel augments slow them. */
-    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
+    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, PowerFlow powerFlow) {
         double scaleFactor = Math.max(1, node.getCombinedParallelMultiplier());
         double powerMult = Math.max(0.01, node.getCombinedEutMultiplier());
         double fuelEnergyMult = Math.max(0.01, node.getCombinedDurationMultiplier());
@@ -138,12 +140,12 @@ public class CompatSteam implements CoreMods.Adapter {
             long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF <= 0) return false;
             double basePowerRF = STEAM_DYNAMO_BASE_POWER.getAsDouble();
-            details.isGenerator = true;
+            details.powerFlow = PowerFlow.GENERATOR;
             details.energyType = CoreModelTypes.Energy.ELECTRIC_FE;
             details.eut = basePowerRF;
             details.durationTicks = Math.max(1.0, (double) energyRF / basePowerRF);
             details.tier = CoreModelTypes.Voltage.LV;
-            details.overrideOutputs = false;
+            details.overrideOutputs = Toggle.OFF;
             return true;
         }
 
@@ -154,13 +156,13 @@ public class CompatSteam implements CoreMods.Adapter {
             if (effectiveCat == null || CompatGregtechPower.Boilers.isBoilerCategory(effectiveCat)) { effectiveCat = resolveEffectiveBoilerCategory(backing, catId); }
             double totalSteam = (double) energyRF * getSteamRatio(effectiveCat);
             double totalWater = totalSteam * getWaterToSteamRatio();
-            details.overrideOutputs = true;
+            details.overrideOutputs = Toggle.ON;
             details.customOutputs.clear();
             details.customOutputs.add(CoreModelRecipe.Stack.fluid(GT_STEAM, "Steam", totalSteam));
             CoreModelRecipe.Stack waterIn = CoreModelRecipe.Stack.fluid(WATER, "Water", totalWater);
             waterIn.setAlternatives(getAllBoilingFluidInputs());
             details.extraInputs.add(waterIn);
-            details.isGenerator = false;
+            details.powerFlow = PowerFlow.CONSUMER;
             details.eut = 0.0;
             details.energyType = CoreModelTypes.Energy.HEAT_OR_SELF;
             details.durationTicks = Math.max(1.0, totalSteam / getBaseSteamPerTick(effectiveCat));
@@ -290,7 +292,7 @@ public class CompatSteam implements CoreMods.Adapter {
                 node.addOutput(CoreModelRecipe.Stack.fluid(boiled.outputFluidId(), boiled.outputName(), totalSteam));
                 node.setMachineIcon(id("systeams:" + type + "_boiler"));
                 if (node.getRecipeCategoryId() == null || node.getRecipeCategoryId().getPath().equals("boiling")) { node.setRecipeCategoryId(id("thermal:" + type + "_fuel")); }
-                node.setGenerator(false);
+                node.setGenerator(PowerFlow.CONSUMER);
                 node.setEnergyType(CoreModelTypes.Energy.HEAT_OR_SELF);
                 node.setBaseEUt(0.0);
                 node.setBaseDurationTicks(durationTicks);
@@ -304,7 +306,7 @@ public class CompatSteam implements CoreMods.Adapter {
                 node.clearOutputs();
                 node.setMachineIcon(id("thermal:dynamo_" + type));
                 node.setRecipeCategoryId(id("thermal:" + type + "_fuel"));
-                node.setGenerator(true);
+                node.setGenerator(PowerFlow.GENERATOR);
                 node.setEnergyType(CoreModelTypes.Energy.ELECTRIC_FE);
                 node.setBaseEUt(basePowerRF);
                 node.setBaseDurationTicks(durationTicks);

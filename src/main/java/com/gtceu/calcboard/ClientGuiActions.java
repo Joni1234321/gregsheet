@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelNode.Naming;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -105,14 +108,14 @@ public class ClientGuiActions {
             for (int i = widgets.size() - 1; i >= 0 && nodeIds.isEmpty(); i--) { if (widgets.get(i).isPointInside(canvasX, canvasY)) nodeIds.add(widgets.get(i).node.id); }
         }
         if (nodeIds.isEmpty()) return;
-        var prevStates = new HashMap<String, Boolean>();
-        var newStates = new HashMap<String, Boolean>();
+        var prevStates = new HashMap<String, Facing>();
+        var newStates = new HashMap<String, Facing>();
         for (String id : nodeIds) {
             CoreModelNode node = screen.getGraph().findNodeById(id);
             if (node != null) {
-                prevStates.put(id, node.isFlipped);
-                newStates.put(id, !node.isFlipped);
-                node.isFlipped = !node.isFlipped;
+                prevStates.put(id, node.facing);
+                newStates.put(id, node.facing.other());
+                node.facing = node.facing.other();
             }
         }
         if (newStates.isEmpty()) return;
@@ -132,12 +135,12 @@ public class ClientGuiActions {
         ClientTutorial.INSTANCE.onMachineSwitched(node, newWs);
         String machineDisplayName = newMachineDisplayName != null && !newMachineDisplayName.isBlank() ? newMachineDisplayName : CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs);
         CoreModelGraph graph = screen.getGraph();
-        if (!node.hasCustomName) {
+        if (node.naming == Naming.AUTO) {
             node.setName(computeSwitchedNodeName(node.name, machineDisplayName));
             if (node.isCompoundNode() && graph != null) {
                 graph.syncCompoundParameters(node);
                 for (CoreModelNode sibling : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
-                    if (!sibling.id.equals(node.id) && !sibling.hasCustomName) { sibling.setName(computeSwitchedNodeName(sibling.name, machineDisplayName)); }
+                    if (!sibling.id.equals(node.id) && sibling.naming == Naming.AUTO) { sibling.setName(computeSwitchedNodeName(sibling.name, machineDisplayName)); }
                 }
             }
         }
@@ -527,7 +530,7 @@ public class ClientGuiActions {
         }
 
         private static void provisionMultiblock(CoreModelNode node, CoreStoragePages.Page page, CoreModelTypes.Voltage effectiveTier) {
-            if (page != null && !page.autoEquipEnergyHatches) return;
+            if (page != null && page.autoEquipEnergyHatches == Toggle.OFF) return;
             if (node.getAddons().stream().anyMatch(a -> a.category == CoreCatalogAddon.Category.ENERGY_HATCH)) return;
             ResourceLocation catId = node.getRecipeCategoryId();
             if (catId != null && CoreModelTypes.Presets.INSTANCE.hasPreset(catId)) {

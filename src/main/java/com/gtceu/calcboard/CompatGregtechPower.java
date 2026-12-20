@@ -26,10 +26,10 @@ public final class CompatGregtechPower {
     public static double computeSingleMachinePower(CoreModelNode node) {
         if (!node.role.isOperational(null)) return 0.0;
         if (node.isModule()) return node.getBaseEUt();
-        if (!node.isGenerator()) { return computeOverclock(node, node.getTargetTier(), false).eut() * computePowerEffectiveParallel(node); }
+        if (!node.isGenerator()) { return computeOverclock(node, node.getTargetTier(), PowerFlow.CONSUMER).eut() * computePowerEffectiveParallel(node); }
         boolean largeTurbine = CompatGregtechTurbines.isLargeTurbine(node);
         if (!largeTurbine && CompatGregtechCombustion.isCombustionEngine(node)) return computeCombustionPower(node);
-        double gen = computeOverclock(node, node.getTargetTier(), true).eut() * computeEffectiveParallel(node);
+        double gen = computeOverclock(node, node.getTargetTier(), PowerFlow.GENERATOR).eut() * computeEffectiveParallel(node);
         if (largeTurbine) {
             double boost = node.getAddons().stream().filter(a -> a.category != CoreCatalogAddon.Category.MULTIBLOCK_TRAIT).mapToDouble(a -> a.eutMultiplier).reduce(1.0, (a, b) -> a * b) * CompatGregtechTurbines.getTurbineBoostMultiplier(node);
             return (CompatGregtechTurbines.hasRotorAddon(node) ? Math.min(gen, CompatGregtechTurbines.getGeneratorMaxEUt(node)) : gen) * boost;
@@ -48,7 +48,7 @@ public final class CompatGregtechPower {
         return recipeEUt * baseParallels * mult;
     }
 
-    public static OverclockResult computeOverclock(CoreModelNode node, Voltage targetTier, boolean isGenerator) {
+    public static OverclockResult computeOverclock(CoreModelNode node, Voltage targetTier, PowerFlow powerFlow) {
         if (node.isModule()) { return new OverclockResult(Math.max(1.0, node.getBaseDurationTicks()), node.getBaseEUt(), 1.0, 0); }
         if (node.getEnergyType() == Energy.NONE) { return new OverclockResult(Math.max(1.0, (int) (node.getBaseDurationTicks() * node.getCombinedDurationMultiplier())), 0.0, 1.0, 0); }
         if (isSteam(node)) {
@@ -56,8 +56,8 @@ public final class CompatGregtechPower {
             return new OverclockResult(durationTicks, 0.0, 1.0, 0);
         }
         if (node.getEnergyType() == Energy.HEAT_OR_SELF) { return new OverclockResult(Math.max(1.0, node.getBaseDurationTicks() / Boilers.getBoilerSpeedMultiplier(node)), 0.0, 1.0, 0); }
-        OverclockResult baseRes = isGenerator ? new OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0) : calculateElectricOverclock(node);
-        boolean turbine = isGenerator && CompatGregtechTurbines.isLargeTurbine(node);
+        OverclockResult baseRes = powerFlow == PowerFlow.GENERATOR ? new OverclockResult(node.getBaseDurationTicks(), node.getBaseEUt(), 1.0, 0) : calculateElectricOverclock(node);
+        boolean turbine = powerFlow == PowerFlow.GENERATOR && CompatGregtechTurbines.isLargeTurbine(node);
         double duration;
         if (turbine) { duration = calculateLargeTurbineDuration(node, baseRes); }
         else {
@@ -222,7 +222,7 @@ public final class CompatGregtechPower {
             int nonCoilPowerConsumingMult = 1;
             for (CoreCatalogAddon a : node.getAddons()) {
                 coilPar = Math.max(coilPar, extractCoilSmelterParallel(a));
-                if (a.category != CoreCatalogAddon.Category.COIL && !a.powerConstant) { nonCoilPowerConsumingMult *= a.parallelMultiplier; }
+                if (a.category != CoreCatalogAddon.Category.COIL && a.powerConstant == Toggle.OFF) { nonCoilPowerConsumingMult *= a.parallelMultiplier; }
             }
             par = Math.max(1, (coilPar > 0 ? coilPar : effectiveBase) * nonCoilPowerConsumingMult);
         } else {
@@ -389,7 +389,7 @@ public final class CompatGregtechPower {
             CoreModelTypes.BoilerTier boilerTier = CoreModelTypes.BoilerTier.getBoilerTier(node);
             lines.add(Component.literal("§6♨ " + tr("gui.gtcalcboard.boiler_title")));
             lines.add(line("§7Boiler Type: %s%s", boilerTier.formatCode, boilerTier.displayName));
-            if (boilerTier.isMultiblock) lines.add(line("§7Throttle: §b%d%%", node.getBoilerThrottle()));
+            if (boilerTier.build == Build.MULTIBLOCK) lines.add(line("§7Throttle: §b%d%%", node.getBoilerThrottle()));
             lines.add(line("§7Speed Multiplier: §e%.2fx", Boilers.getBoilerSpeedMultiplier(node)));
             lines.add(durationLine(node, "%.2f", node.getEffectiveCyclesPerSecond()));
             return lines;
@@ -502,7 +502,7 @@ public final class CompatGregtechPower {
             if (node == null) return 1.0;
             CoreModelTypes.BoilerTier bt = CoreModelTypes.BoilerTier.getBoilerTier(node);
             double speed = bt.getSpeedMultiplier(isLiquidBoilerRecipe(node), isLargeBoilerRecipe(node));
-            if (bt.isMultiblock) {
+            if (bt.build == Build.MULTIBLOCK) {
                 int throttle = node.properties.get(CompatGregtech.Properties.BOILER_THROTTLE);
                 speed *= Math.max(25, Math.min(100, throttle)) / 100.0;
             }

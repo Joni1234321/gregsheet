@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import com.gtceu.calcboard.ClientDialog.Kit;
@@ -475,7 +476,7 @@ public final class ClientDialogEdit {
             double finalCount = count.getAsDouble();
             double oldC = targetNode.getMachineCount();
             targetNode.setMachineCount(finalCount);
-            targetNode.isBaseNode = true;
+            targetNode.anchoring = Anchoring.ANCHOR;
             if (targetNode.isCompoundNode() && parent.getGraph() != null) { parent.getGraph().syncCompoundParameters(targetNode); }
             parent.recordCommand(CoreHistory.ModifyProperty.machineCount(targetNode.id, oldC, finalCount));
             parent.markSummaryDirty();

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.Method;
 import java.util.*;
@@ -422,7 +423,7 @@ public final class CompatGregtechTurbines {
         if (!node.isTurbine()) return;
         boolean hasRotor = hasRotorAddon(node);
         if (node.isMultiblock() || hasRotor) {
-            if (hasRotor && !node.isMultiblock()) node.setMultiblock(true);
+            if (hasRotor && !node.isMultiblock()) node.setMultiblock(Build.MULTIBLOCK);
             ResourceLocation ws = node.getMultiblockWorkstation() != null ? node.getMultiblockWorkstation() : defaultWorkstation(node);
             if (ws != null) node.setMachineIcon(ws);
             return;

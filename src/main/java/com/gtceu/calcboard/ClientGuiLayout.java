@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientGuiLayout.Bounds.*;
 import java.util.*;
@@ -31,11 +32,11 @@ public final class ClientGuiLayout {
     private static Bounds computeJunctionLayout(CoreModelNode node, boolean targetBatchEditing) {
         int x = (int) node.posX;
         int y = (int) node.posY;
-        boolean isFlipped = node.isFlipped;
+        Facing facing = node.facing;
         Bounds b = smallSquare(x, y, JUNCTION_SIZE);
         if (node.hasTargetBatch() || targetBatchEditing) { b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28); }
-        b.inputPorts = sidePort(Side.INPUT, x, y, isFlipped);
-        b.outputPorts = sidePort(Side.OUTPUT, x, y, !isFlipped);
+        b.inputPorts = sidePort(Side.INPUT, x, y, facing == Facing.FLIPPED);
+        b.outputPorts = sidePort(Side.OUTPUT, x, y, facing == Facing.NORMAL);
         if (node.isLinkedJunction()) { b.linkedBadgeBounds = new RectBounds(x - 12, y - 13, 56, 12); }
         return b;
     }
@@ -81,8 +82,8 @@ public final class ClientGuiLayout {
         b.contentStartY = y + STRIP_HEIGHT;
         var visInputs = node.getVisibleInputIndices();
         var visOutputs = node.getVisibleOutputIndices();
-        b.inputPorts = cardPorts(visInputs, Side.INPUT, node.isFlipped, x, cardW, b.contentStartY);
-        b.outputPorts = cardPorts(visOutputs, Side.OUTPUT, !node.isFlipped, x, cardW, b.contentStartY);
+        b.inputPorts = cardPorts(visInputs, Side.INPUT, node.facing == Facing.FLIPPED, x, cardW, b.contentStartY);
+        b.outputPorts = cardPorts(visOutputs, Side.OUTPUT, node.facing == Facing.NORMAL, x, cardW, b.contentStartY);
         b.cardBounds = new RectBounds(x, y, cardW, h);
         b.resizeHandleBounds = new RectBounds(x + cardW - 8, y + h - 8, 8, 8);
         if (node.portVisibility.getTotalHiddenCount() > 0) {

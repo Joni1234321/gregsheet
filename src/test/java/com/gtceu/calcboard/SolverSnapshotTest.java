@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -135,7 +136,7 @@ public class SolverSnapshotTest {
         List<CoreModelNode> nodes = g.getNodes();
         for (int i = 0; i < nodes.size(); i++) {
             CoreModelNode n = nodes.get(i);
-            out.append("n").append(i).append(' ').append(n.name).append(n.isBaseNode ? " ANCHOR" : "").append(" count ").append(num(n.getMachineCount()));
+            out.append("n").append(i).append(' ').append(n.name).append(n.anchoring == Anchoring.ANCHOR ? " ANCHOR" : "").append(" count ").append(num(n.getMachineCount()));
             if (n.isJunction()) out.append(" junction ").append(n.getSupplyMode()).append(' ').append(n.getJunctionSplitMode()).append(" supply ").append(num(n.getExternalSupplyRate())).append(" drain ").append(num(n.getExternalDrainRate()));
             out.append('\n');
             for (int p = 0; p < n.inputs.size(); p++) out.append("  in").append(p).append(' ').append(n.inputs.get(p).id).append(" x").append(num(n.inputs.get(p).amount)).append(" rate ").append(num(n.getInputSlotRate(p, false))).append('\n');
@@ -216,7 +217,7 @@ public class SolverSnapshotTest {
                 g.addConnection(src.id, 0, m.id, in, 0, 0);
             }
         }
-        if (r.nextBoolean()) machines.get(r.nextInt(count)).isBaseNode = true;
+        if (r.nextBoolean()) machines.get(r.nextInt(count)).anchoring = Anchoring.ANCHOR;
         return g;
     }
 

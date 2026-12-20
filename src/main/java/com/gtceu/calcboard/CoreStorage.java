@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import java.io.File;
 import java.nio.file.*;
 import java.util.*;
@@ -75,12 +76,12 @@ public class CoreStorage {
     public CoreModelTypes.RateUnit getTimeUnit() { return settings.timeUnit; }
     public void setTimeUnit(CoreModelTypes.RateUnit unit) { settings.timeUnit = or(unit, CoreModelTypes.RateUnit.PER_SECOND); }
     public CoreModelTypes.RateUnit cycleTimeUnit() { return settings.timeUnit = settings.timeUnit.next(); }
-    public boolean hasSeenWelcomePrompt() { return settings.hasSeenWelcomePrompt; }
-    public void setHasSeenWelcomePrompt(boolean seen) { settings.hasSeenWelcomePrompt = seen; }
-    public boolean isPauseGameInSingleplayer() { return settings.pauseGameInSingleplayer; }
-    public void setPauseGameInSingleplayer(boolean pause) { settings.pauseGameInSingleplayer = pause; }
-    public boolean isSummaryOverlayCollapsed() { return settings.summaryOverlayCollapsed; }
-    public void setSummaryOverlayCollapsed(boolean collapsed) { settings.summaryOverlayCollapsed = collapsed; }
+    public boolean hasSeenWelcomePrompt() { return settings.hasSeenWelcomePrompt == Toggle.ON; }
+    public void setHasSeenWelcomePrompt(boolean seen) { settings.hasSeenWelcomePrompt = seen ? Toggle.ON : Toggle.OFF; }
+    public boolean isPauseGameInSingleplayer() { return settings.pauseGameInSingleplayer == Toggle.ON; }
+    public void setPauseGameInSingleplayer(boolean pause) { settings.pauseGameInSingleplayer = pause ? Toggle.ON : Toggle.OFF; }
+    public boolean isSummaryOverlayCollapsed() { return settings.summaryOverlayCollapsed == Toggle.ON; }
+    public void setSummaryOverlayCollapsed(boolean collapsed) { settings.summaryOverlayCollapsed = collapsed ? Toggle.ON : Toggle.OFF; }
     public Set<String> getCollapsedFolders() { return settings.collapsedFolders; }
     public String getDockTab() { return settings.dockTab; }
     public void setDockTab(String tab) { settings.dockTab = tab; }
@@ -109,16 +110,16 @@ public class CoreStorage {
     public void cycleWireStyle() { settings.wireStyle = settings.wireStyle.next(); }
     public CoreModelTypes.PipeMod getPipeMod() { return settings.pipeMod; }
     public void setPipeMod(CoreModelTypes.PipeMod mod) { settings.pipeMod = mod; }
-    public boolean isGridSnapEnabled() { return settings.gridSnapEnabled; }
-    public void setGridSnapEnabled(boolean enabled) { settings.gridSnapEnabled = enabled; }
+    public boolean isGridSnapEnabled() { return settings.gridSnapEnabled == Toggle.ON; }
+    public void setGridSnapEnabled(boolean enabled) { settings.gridSnapEnabled = enabled ? Toggle.ON : Toggle.OFF; }
     public int getGridSnapSize() { return settings.gridSnapSize; }
-    public boolean isShowDebugInfo() { return settings.showDebugInfo; }
-    public void setShowDebugInfo(boolean show) { settings.showDebugInfo = show; }
-    public void toggleDebugInfo() { settings.showDebugInfo = !settings.showDebugInfo; }
-    public boolean isBalanceFractionalDefault() { return settings.balanceFractionalDefault; }
-    public void setBalanceFractionalDefault(boolean fractional) { settings.balanceFractionalDefault = fractional; }
-    public boolean isPreserveFractionalAnchor() { return settings.preserveFractionalAnchor; }
-    public void setPreserveFractionalAnchor(boolean preserve) { settings.preserveFractionalAnchor = preserve; }
+    public boolean isShowDebugInfo() { return settings.showDebugInfo == Toggle.ON; }
+    public void setShowDebugInfo(boolean show) { settings.showDebugInfo = show ? Toggle.ON : Toggle.OFF; }
+    public void toggleDebugInfo() { settings.showDebugInfo = settings.showDebugInfo.other(); }
+    public boolean isBalanceFractionalDefault() { return settings.balanceFractionalDefault == Toggle.ON; }
+    public void setBalanceFractionalDefault(boolean fractional) { settings.balanceFractionalDefault = fractional ? Toggle.ON : Toggle.OFF; }
+    public boolean isPreserveFractionalAnchor() { return settings.preserveFractionalAnchor == Toggle.ON; }
+    public void setPreserveFractionalAnchor(boolean preserve) { settings.preserveFractionalAnchor = preserve ? Toggle.ON : Toggle.OFF; }
     public CoreModelTypes.GuiScale getBoardGuiScale() { return settings.boardGuiScale; }
 
     public CoreModelTypes.GuiScale cycleBoardGuiScale() {
@@ -127,8 +128,8 @@ public class CoreStorage {
         return settings.boardGuiScale;
     }
 
-    public boolean isAddonCatalogListView() { return settings.addonCatalogListView; }
-    public void setAddonCatalogListView(boolean listView) { settings.addonCatalogListView = listView; }
+    public boolean isAddonCatalogListView() { return settings.addonCatalogListView == Toggle.ON; }
+    public void setAddonCatalogListView(boolean listView) { settings.addonCatalogListView = listView ? Toggle.ON : Toggle.OFF; }
     public void setPageRemovalListener(Consumer<CoreStoragePages.Page> listener) { pageManager.pageRemovalListener = listener; }
 
     // Saving and loading
@@ -266,32 +267,32 @@ public class CoreStorage {
 
     /** User preferences and display settings for the Calculator Board. {@link CoreStorage} reads and writes the fields. */
     public static class Settings {
-        boolean hasSeenWelcomePrompt = false;
+        Toggle hasSeenWelcomePrompt = Toggle.OFF;
         CoreModelTypes.PowerDisplay powerDisplayMode = CoreModelTypes.PowerDisplay.EUT;
         CoreModelTypes.FluidUnit fluidUnitMode = CoreModelTypes.FluidUnit.AUTO;
         CoreModelTypes.RateUnit timeUnit = CoreModelTypes.RateUnit.PER_SECOND;
-        boolean pauseGameInSingleplayer = false;
-        boolean summaryOverlayCollapsed = false;
+        Toggle pauseGameInSingleplayer = Toggle.OFF;
+        Toggle summaryOverlayCollapsed = Toggle.OFF;
         /** The left dock's open tab (a ClientGuiDock.Tab name). Folded or not is summaryOverlayCollapsed. */
         String dockTab = "OVERVIEW";
         CoreModelTypes.GuiScale boardGuiScale = CoreModelTypes.GuiScale.AUTO;
         CoreModelTypes.ToolbarMode toolbarDisplayMode = CoreModelTypes.ToolbarMode.AUTO;
-        boolean addonCatalogListView = false;
-        boolean showGuideButton = true;
-        boolean showTutorialButton = true;
-        boolean showTimeUnitButton = true;
-        boolean showFluidUnitButton = true;
-        boolean showMultiblockBomButton = true;
+        Toggle addonCatalogListView = Toggle.OFF;
+        Toggle showGuideButton = Toggle.ON;
+        Toggle showTutorialButton = Toggle.ON;
+        Toggle showTimeUnitButton = Toggle.ON;
+        Toggle showFluidUnitButton = Toggle.ON;
+        Toggle showMultiblockBomButton = Toggle.ON;
         CoreModelTypes.WireAnimation wireAnimationMode = CoreModelTypes.WireAnimation.RATE_MODULATED;
         int maxHarmonizeScale = 16;
         double harmonizeSurplusTolerance = 0.02;
-        boolean gridSnapEnabled = false;
+        Toggle gridSnapEnabled = Toggle.OFF;
         CoreModelTypes.WireStyle wireStyle = CoreModelTypes.WireStyle.CURVED;
         CoreModelTypes.PipeMod pipeMod = CoreModelTypes.PipeMod.OFF;
         int gridSnapSize = 16;
-        boolean showDebugInfo = false;
-        boolean balanceFractionalDefault = false;
-        boolean preserveFractionalAnchor = true;
+        Toggle showDebugInfo = Toggle.OFF;
+        Toggle balanceFractionalDefault = Toggle.OFF;
+        Toggle preserveFractionalAnchor = Toggle.ON;
         /** Kept as one set for good: the page list screen holds on to it. */
         final Set<String> collapsedFolders = new LinkedHashSet<>();
 
@@ -303,31 +304,31 @@ public class CoreStorage {
         }
 
         public void serializeNBT(CompoundTag tag) {
-            tag.putBoolean("hasSeenWelcomePrompt", hasSeenWelcomePrompt);
+            tag.putBoolean("hasSeenWelcomePrompt", hasSeenWelcomePrompt == Toggle.ON);
             tag.putString("powerDisplayMode", powerDisplayMode.name());
             tag.putString("fluidUnitMode", fluidUnitMode.name());
             tag.putString("timeUnit", timeUnit.name());
-            tag.putBoolean("pauseGameInSingleplayer", pauseGameInSingleplayer);
-            tag.putBoolean("summaryOverlayCollapsed", summaryOverlayCollapsed);
+            tag.putBoolean("pauseGameInSingleplayer", pauseGameInSingleplayer == Toggle.ON);
+            tag.putBoolean("summaryOverlayCollapsed", summaryOverlayCollapsed == Toggle.ON);
             tag.putString("dockTab", dockTab);
             tag.putString("boardGuiScale", boardGuiScale.name());
             tag.putString("toolbarDisplayMode", toolbarDisplayMode.name());
-            tag.putBoolean("addonCatalogListView", addonCatalogListView);
-            tag.putBoolean("showGuideButton", showGuideButton);
-            tag.putBoolean("showTutorialButton", showTutorialButton);
-            tag.putBoolean("showTimeUnitButton", showTimeUnitButton);
-            tag.putBoolean("showFluidUnitButton", showFluidUnitButton);
-            tag.putBoolean("showMultiblockBomButton", showMultiblockBomButton);
+            tag.putBoolean("addonCatalogListView", addonCatalogListView == Toggle.ON);
+            tag.putBoolean("showGuideButton", showGuideButton == Toggle.ON);
+            tag.putBoolean("showTutorialButton", showTutorialButton == Toggle.ON);
+            tag.putBoolean("showTimeUnitButton", showTimeUnitButton == Toggle.ON);
+            tag.putBoolean("showFluidUnitButton", showFluidUnitButton == Toggle.ON);
+            tag.putBoolean("showMultiblockBomButton", showMultiblockBomButton == Toggle.ON);
             tag.putString("wireAnimationMode", wireAnimationMode.name());
             tag.putInt("maxHarmonizeScale", maxHarmonizeScale);
             tag.putDouble("harmonizeSurplusTolerance", harmonizeSurplusTolerance);
-            tag.putBoolean("gridSnapEnabled", gridSnapEnabled);
+            tag.putBoolean("gridSnapEnabled", gridSnapEnabled == Toggle.ON);
             tag.putString("wireStyle", wireStyle.name());
             tag.putString("pipeMod", pipeMod.name());
             tag.putInt("gridSnapSize", gridSnapSize);
-            tag.putBoolean("showDebugInfo", showDebugInfo);
-            tag.putBoolean("autoRatioFractionalDefault", balanceFractionalDefault);
-            tag.putBoolean("preserveFractionalAnchor", preserveFractionalAnchor);
+            tag.putBoolean("showDebugInfo", showDebugInfo == Toggle.ON);
+            tag.putBoolean("autoRatioFractionalDefault", balanceFractionalDefault == Toggle.ON);
+            tag.putBoolean("preserveFractionalAnchor", preserveFractionalAnchor == Toggle.ON);
             if (!collapsedFolders.isEmpty()) {
                 ListTag collapsedList = new ListTag();
                 for (String folder : collapsedFolders) collapsedList.add(StringTag.valueOf(folder));
@@ -337,38 +338,38 @@ public class CoreStorage {
 
         /** Missing keys and unknown enum names leave the current value. */
         public void deserializeNBT(CompoundTag t) {
-            hasSeenWelcomePrompt = bool(t, "hasSeenWelcomePrompt", hasSeenWelcomePrompt);
+            hasSeenWelcomePrompt = toggle(t, "hasSeenWelcomePrompt", hasSeenWelcomePrompt);
             powerDisplayMode = enumOf(t, "powerDisplayMode", powerDisplayMode);
             fluidUnitMode = enumOf(t, "fluidUnitMode", fluidUnitMode);
             timeUnit = enumOf(t, "timeUnit", timeUnit);
-            pauseGameInSingleplayer = bool(t, "pauseGameInSingleplayer", pauseGameInSingleplayer);
-            summaryOverlayCollapsed = bool(t, "summaryOverlayCollapsed", summaryOverlayCollapsed);
+            pauseGameInSingleplayer = toggle(t, "pauseGameInSingleplayer", pauseGameInSingleplayer);
+            summaryOverlayCollapsed = toggle(t, "summaryOverlayCollapsed", summaryOverlayCollapsed);
             if (t.contains("dockTab")) dockTab = t.getString("dockTab");
             boardGuiScale = enumOf(t, "boardGuiScale", boardGuiScale);
             toolbarDisplayMode = enumOf(t, "toolbarDisplayMode", toolbarDisplayMode);
-            addonCatalogListView = bool(t, "addonCatalogListView", addonCatalogListView);
-            showGuideButton = bool(t, "showGuideButton", showGuideButton);
-            showTutorialButton = bool(t, "showTutorialButton", showTutorialButton);
-            showTimeUnitButton = bool(t, "showTimeUnitButton", showTimeUnitButton);
-            showFluidUnitButton = bool(t, "showFluidUnitButton", showFluidUnitButton);
-            showMultiblockBomButton = bool(t, "showMultiblockBomButton", showMultiblockBomButton);
+            addonCatalogListView = toggle(t, "addonCatalogListView", addonCatalogListView);
+            showGuideButton = toggle(t, "showGuideButton", showGuideButton);
+            showTutorialButton = toggle(t, "showTutorialButton", showTutorialButton);
+            showTimeUnitButton = toggle(t, "showTimeUnitButton", showTimeUnitButton);
+            showFluidUnitButton = toggle(t, "showFluidUnitButton", showFluidUnitButton);
+            showMultiblockBomButton = toggle(t, "showMultiblockBomButton", showMultiblockBomButton);
             if (t.contains("wireAnimationMode")) { wireAnimationMode = enumOf(t, "wireAnimationMode", wireAnimationMode); }
             else if (t.contains("showWirePulseAnimation")) { wireAnimationMode = t.getBoolean("showWirePulseAnimation") ? CoreModelTypes.WireAnimation.RATE_MODULATED : CoreModelTypes.WireAnimation.DISABLED; }
             if (t.contains("maxHarmonizeScale")) maxHarmonizeScale = t.getInt("maxHarmonizeScale");
             if (t.contains("harmonizeSurplusTolerance")) harmonizeSurplusTolerance = t.getDouble("harmonizeSurplusTolerance");
-            gridSnapEnabled = bool(t, "gridSnapEnabled", gridSnapEnabled);
+            gridSnapEnabled = toggle(t, "gridSnapEnabled", gridSnapEnabled);
             wireStyle = enumOf(t, "wireStyle", wireStyle);
             pipeMod = enumOf(t, "pipeMod", pipeMod);
             if (t.contains("gridSnapSize")) gridSnapSize = t.getInt("gridSnapSize");
-            showDebugInfo = bool(t, "showDebugInfo", showDebugInfo);
-            balanceFractionalDefault = bool(t, "autoRatioFractionalDefault", balanceFractionalDefault);
-            preserveFractionalAnchor = bool(t, "preserveFractionalAnchor", preserveFractionalAnchor);
+            showDebugInfo = toggle(t, "showDebugInfo", showDebugInfo);
+            balanceFractionalDefault = toggle(t, "autoRatioFractionalDefault", balanceFractionalDefault);
+            preserveFractionalAnchor = toggle(t, "preserveFractionalAnchor", preserveFractionalAnchor);
             collapsedFolders.clear();
             ListTag collapsedList = t.getList("collapsedFolders", Tag.TAG_STRING);
             for (int i = 0; i < collapsedList.size(); i++) collapsedFolders.add(collapsedList.getString(i));
         }
 
-        private static boolean bool(CompoundTag t, String key, boolean current) { return t.contains(key) ? t.getBoolean(key) : current; }
+        private static Toggle toggle(CompoundTag t, String key, Toggle current) { return !t.contains(key) ? current : t.getBoolean(key) ? Toggle.ON : Toggle.OFF; }
 
         private static <E extends Enum<E>> E enumOf(CompoundTag t, String key, E current) {
             if (!t.contains(key)) return current;

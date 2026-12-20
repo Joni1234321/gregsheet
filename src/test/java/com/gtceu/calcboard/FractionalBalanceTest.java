@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
@@ -18,7 +19,7 @@ public class FractionalBalanceTest {
 
         // Slow consumer (1 plate per 12 seconds: 240 ticks duration, 1.0 amount) -> ~0.0833 demand/s
         CoreModelNode reactor = CoreModelNode.create(ResourceLocation.tryParse("gtceu:chemical_reactor"), "Reactor", 240, 30, CoreModelTypes.Voltage.LV);
-        reactor.isBaseNode = true;
+        reactor.anchoring = Anchoring.ANCHOR;
         reactor.setMachineCount(1.0);
         reactor.inputs.add(CoreModelRecipe.Stack.item(plateId, "Aerogel Sheet", 1.0));
         graph.addNode(reactor);
@@ -51,7 +52,7 @@ public class FractionalBalanceTest {
         ResourceLocation ingotFinal = ResourceLocation.tryParse("gtceu:ingot_final");
 
         CoreModelNode electromagnet = CoreModelNode.create(ResourceLocation.tryParse("gtceu:electromagnet"), "Large Electromagnet", 20, 30, CoreModelTypes.Voltage.LuV);
-        electromagnet.isBaseNode = true;
+        electromagnet.anchoring = Anchoring.ANCHOR;
         electromagnet.setMachineCount(1.0);
         electromagnet.outputs.add(CoreModelRecipe.Stack.item(dustA, "Dust A", 2.4));
         electromagnet.outputs.add(CoreModelRecipe.Stack.item(dustB, "Dust B", 1.2));

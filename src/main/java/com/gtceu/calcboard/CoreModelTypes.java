@@ -73,7 +73,7 @@ public final class CoreModelTypes {
 
     /** GregTech steam boiler types. */
     public enum BoilerTier {
-        LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, id("gtceu:lp_steam_solid_boiler"), id("gtceu:lp_steam_liquid_boiler"), false), HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, id("gtceu:hp_steam_solid_boiler"), id("gtceu:hp_steam_liquid_boiler"), false), LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, id("gtceu:bronze_large_boiler"), id("gtceu:bronze_large_boiler"), true), LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, id("gtceu:steel_large_boiler"), id("gtceu:steel_large_boiler"), true), LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, id("gtceu:titanium_large_boiler"), id("gtceu:titanium_large_boiler"), true), LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, id("gtceu:tungstensteel_large_boiler"), id("gtceu:tungstensteel_large_boiler"), true);
+        LP_BRONZE("LP Bronze", "§6", 1.0, 1.0, 120.0, 300.0, id("gtceu:lp_steam_solid_boiler"), id("gtceu:lp_steam_liquid_boiler"), Build.SINGLEBLOCK), HP_STEEL("HP Steel", "§7", 2.5, 2.0, 300.0, 600.0, id("gtceu:hp_steam_solid_boiler"), id("gtceu:hp_steam_liquid_boiler"), Build.SINGLEBLOCK), LARGE_BRONZE("L-Bronze", "§6", 800.0 / 6.0, 800.0 / 15.0, 16000.0, 16000.0, id("gtceu:bronze_large_boiler"), id("gtceu:bronze_large_boiler"), Build.MULTIBLOCK), LARGE_STEEL("L-Steel", "§7", 1800.0 / 6.0, 1800.0 / 15.0, 36000.0, 36000.0, id("gtceu:steel_large_boiler"), id("gtceu:steel_large_boiler"), Build.MULTIBLOCK), LARGE_TITANIUM("L-Titanium", "§b", 3200.0 / 6.0, 3200.0 / 15.0, 64000.0, 64000.0, id("gtceu:titanium_large_boiler"), id("gtceu:titanium_large_boiler"), Build.MULTIBLOCK), LARGE_TUNGSTENSTEEL("L-Tungsten", "§1", 6400.0 / 6.0, 6400.0 / 15.0, 128000.0, 128000.0, id("gtceu:tungstensteel_large_boiler"), id("gtceu:tungstensteel_large_boiler"), Build.MULTIBLOCK);
         public final String displayName;
         public final String formatCode;
         private final double speedMultiplierSolid;
@@ -82,9 +82,9 @@ public final class CoreModelTypes {
         private final double steamRatePerSecLiquid;
         private final ResourceLocation defaultSolidIcon;
         private final ResourceLocation defaultLiquidIcon;
-        public final boolean isMultiblock;
+        public final Build build;
 
-        BoilerTier(String displayName, String formatCode, double speedMultiplierSolid, double speedMultiplierLiquid, double steamRatePerSecSolid, double steamRatePerSecLiquid, ResourceLocation defaultSolidIcon, ResourceLocation defaultLiquidIcon, boolean isMultiblock) {
+        BoilerTier(String displayName, String formatCode, double speedMultiplierSolid, double speedMultiplierLiquid, double steamRatePerSecSolid, double steamRatePerSecLiquid, ResourceLocation defaultSolidIcon, ResourceLocation defaultLiquidIcon, Build build) {
             this.displayName = displayName;
             this.formatCode = formatCode;
             this.speedMultiplierSolid = speedMultiplierSolid;
@@ -93,7 +93,7 @@ public final class CoreModelTypes {
             this.steamRatePerSecLiquid = steamRatePerSecLiquid;
             this.defaultSolidIcon = defaultSolidIcon;
             this.defaultLiquidIcon = defaultLiquidIcon;
-            this.isMultiblock = isMultiblock;
+            this.build = build;
         }
 
         public double getSpeedMultiplier(boolean isLiquid) { return isLiquid ? speedMultiplierLiquid : speedMultiplierSolid; }
@@ -377,6 +377,18 @@ public final class CoreModelTypes {
 
         public boolean isSteam() { return this != NONE; }
     }
+
+    /** A plain on/off setting. */
+    public enum Toggle {
+        ON, OFF;
+        public Toggle other() { return this == ON ? OFF : ON; }
+    }
+
+    /** One machine block, or a multiblock structure. */
+    public enum Build { SINGLEBLOCK, MULTIBLOCK }
+
+    /** Whether a machine uses power or makes it. */
+    public enum PowerFlow { CONSUMER, GENERATOR }
 
     /** Which side of a machine a slot is on. */
     public enum Side { INPUT, OUTPUT }
@@ -697,7 +709,7 @@ public final class CoreModelTypes {
         public static class Preset {
             private final ResourceLocation categoryId;
             public ResourceLocation machineIcon;
-            public boolean isMultiblock = false;
+            public Build build = Build.SINGLEBLOCK;
             public CoreModelTypes.Voltage targetTier = CoreModelTypes.Voltage.ULV;
             public int parallel = 1;
             private CoreModelTypes.Overclock overclockMode = CoreModelTypes.Overclock.STANDARD;
@@ -711,7 +723,7 @@ public final class CoreModelTypes {
                 if (catId == null) return null;
                 Preset preset = new Preset(catId);
                 preset.machineIcon = node.getMachineIcon();
-                preset.isMultiblock = node.isMultiblock();
+                preset.build = node.isMultiblock() ? Build.MULTIBLOCK : Build.SINGLEBLOCK;
                 preset.targetTier = Objects.requireNonNullElse(node.getTargetTier(), CoreModelTypes.Voltage.ULV);
                 preset.parallel = Math.max(1, node.getParallel());
                 preset.overclockMode = Objects.requireNonNullElse(node.getOverclockMode(), CoreModelTypes.Overclock.STANDARD);
@@ -722,8 +734,8 @@ public final class CoreModelTypes {
             }
 
             public void applyTo(CoreModelNode node) {
-                if (!isMultiblock) node.setMultiblock(false);
-                else if (node.hasMultiblockOption()) node.setMultiblock(true);
+                if (build == Build.SINGLEBLOCK) node.setMultiblock(Build.SINGLEBLOCK);
+                else if (node.hasMultiblockOption()) node.setMultiblock(Build.MULTIBLOCK);
                 if (machineIcon != null) {
                     node.setMachineIcon(machineIcon);
                     if (!node.getAvailableWorkstations().contains(machineIcon)) node.getAvailableWorkstations().add(0, machineIcon);
@@ -745,7 +757,7 @@ public final class CoreModelTypes {
                 CompoundTag tag = new CompoundTag();
                 tag.putString("categoryId", categoryId.toString());
                 if (machineIcon != null) tag.putString("machineIcon", machineIcon.toString());
-                tag.putBoolean("isMultiblock", isMultiblock);
+                tag.putBoolean("isMultiblock", build == Build.MULTIBLOCK);
                 tag.putString("targetTier", targetTier.name());
                 tag.putInt("parallel", parallel);
                 tag.putString("overclockMode", overclockMode.name());
@@ -766,7 +778,7 @@ public final class CoreModelTypes {
                 if (catId == null) return null;
                 Preset preset = new Preset(catId);
                 if (tag.contains("machineIcon")) preset.machineIcon = id(tag.getString("machineIcon"));
-                preset.isMultiblock = tag.getBoolean("isMultiblock");
+                preset.build = tag.getBoolean("isMultiblock") ? Build.MULTIBLOCK : Build.SINGLEBLOCK;
                 preset.targetTier = readEnum(tag, "targetTier", CoreModelTypes.Voltage.class, preset.targetTier);
                 preset.parallel = Math.max(1, tag.getInt("parallel"));
                 preset.overclockMode = readEnum(tag, "overclockMode", CoreModelTypes.Overclock.class, preset.overclockMode);

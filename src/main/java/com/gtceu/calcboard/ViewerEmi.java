@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientSearch.ParsedQuery;
 import com.gtceu.calcboard.CoreUtil.Reflect;
@@ -487,7 +490,7 @@ public class ViewerEmi implements EmiPlugin {
                     }
                 }
             } catch (Throwable ignored) {}
-            if (!details.isGenerator && recipe.getCategory() != null && recipe.getCategory().getId() != null) { details.isGenerator = isGeneratorCategory(recipe.getCategory().getId()); }
+            if (details.powerFlow == PowerFlow.CONSUMER && recipe.getCategory() != null && recipe.getCategory().getId() != null) { details.powerFlow = isGeneratorCategory(recipe.getCategory().getId()) ? PowerFlow.GENERATOR : PowerFlow.CONSUMER; }
             return details;
         }
 
@@ -739,7 +742,7 @@ public class ViewerEmi implements EmiPlugin {
             if (catResId != null && Compat.Categories.isGeneratorOrBoilerCategory(catResId)) {
                 try {
                     CoreModelRecipe.Details details = Details.extractRecipeDetails(er);
-                    if (details.overrideOutputs) { for (var cos : details.customOutputs) indexBoardStack(cos, outSb, outputIds, outputNames); }
+                    if (details.overrideOutputs == Toggle.ON) { for (var cos : details.customOutputs) indexBoardStack(cos, outSb, outputIds, outputNames); }
                     for (var ein : details.extraInputs) indexBoardStack(ein, inSb, inputIds, inputNames);
                 } catch (Throwable ignored) {}
             }
@@ -847,12 +850,12 @@ public class ViewerEmi implements EmiPlugin {
             CoreModelRecipe.Details details = ViewerEmi.Details.extractRecipeDetails(recipe);
             ResourceLocation catId = recipe.getCategory() != null ? recipe.getCategory().getId() : null;
             CoreModelNode node = CoreModelNode.create(recipeName(recipe), details.durationTicks, details.eut, details.tier);
-            node.setGenerator(details.isGenerator);
+            node.setGenerator(details.powerFlow);
             if (details.energyType != null && details.energyType != CoreModelTypes.Energy.ELECTRIC_EU) { node.setEnergyType(details.energyType); }
             if (catId != null) {
                 node.setRecipeCategoryId(catId);
                 var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
-                if (cap != null && cap.hasMultiblockOption() && !cap.hasSingleblockOption()) node.setMultiblock(true);
+                if (cap != null && cap.hasMultiblockOption() && !cap.hasSingleblockOption()) node.setMultiblock(Build.MULTIBLOCK);
             }
             assignWorkstationsAndIcon(node, recipe, details);
             Object backing = ViewerEmi.Details.unwrapBackingRecipe(recipe);
@@ -944,7 +947,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             addMissingTickIngredients(tickOutputs, node.outputs, node::addOutput);
             // Composite recipes from mod adapters (e.g. Systeams water + fuel -> steam)
-            if (details.overrideOutputs && !details.customOutputs.isEmpty()) {
+            if (details.overrideOutputs == Toggle.ON && !details.customOutputs.isEmpty()) {
                 node.outputs.clear();
                 details.customOutputs.forEach(s -> node.addOutput(s.copy()));
             }
@@ -1015,7 +1018,7 @@ public class ViewerEmi implements EmiPlugin {
                 if (cap != null && !cap.availableWorkstations().isEmpty()) {
                     node.setAvailableWorkstations(new ArrayList<>(cap.availableWorkstations()));
                     if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
-                        node.setMultiblock(true);
+                        node.setMultiblock(Build.MULTIBLOCK);
                         node.getAvailableWorkstations().removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws));
                     }
                 }
@@ -1028,11 +1031,11 @@ public class ViewerEmi implements EmiPlugin {
                 else hasAnySingle = true;
             }
             if (hasAnyMulti && !hasAnySingle) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 usePreferredMultiblockIcon(node);
             }
             if (node.isFusion()) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 node.setTargetTier(node.getMinFusionVoltageTier());
                 usePreferredMultiblockIcon(node);
             }

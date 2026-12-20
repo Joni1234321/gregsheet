@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.Predicate;
@@ -22,7 +25,7 @@ public class ClientGuiCard {
     public final ClientRenderCard.TextCache textCache = new ClientRenderCard.TextCache();
     private long lastHeaderClickTime = 0;
     /** Everything the layout depends on; the layout is recomputed only when this changes. */
-    private record LayoutKey(double x, double y, int cardW, int cardH, boolean flipped, int inCount, int outCount, int hiddenIn, int hiddenOut, int addons, CoreModelTypes.Energy energy, boolean targetBatch, boolean module, int circuit, boolean targetBatchEditing, String countText) {}
+    private record LayoutKey(double x, double y, int cardW, int cardH, Facing facing, int inCount, int outCount, int hiddenIn, int hiddenOut, int addons, CoreModelTypes.Energy energy, boolean targetBatch, boolean module, int circuit, boolean targetBatchEditing, String countText) {}
     private ClientGuiLayout.Bounds layoutBounds;
     private LayoutKey layoutKey;
 
@@ -40,7 +43,7 @@ public class ClientGuiCard {
     public ClientGuiLayout.Bounds getLayoutBounds() {
         boolean targetBatchEditing = targetBatchEditor.editor.isEditing;
         String countText = countEditor.getDisplayText();
-        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.isFlipped, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch(), node.isModule(), node.getCircuitNumber(), targetBatchEditing, countText);
+        LayoutKey key = new LayoutKey(node.posX, node.posY, node.getCardWidth(), node.getCardHeight(), node.facing, node.inputs.size(), node.outputs.size(), node.portVisibility.getHiddenInputIndices().size(), node.portVisibility.getHiddenOutputIndices().size(), node.getAddons().size(), node.getEnergyType(), node.hasTargetBatch(), node.isModule(), node.getCircuitNumber(), targetBatchEditing, countText);
         if (layoutBounds == null || !key.equals(layoutKey)) {
             layoutBounds = ClientGuiLayout.compute(node, Minecraft.getInstance().font.width(countText), targetBatchEditing);
             layoutKey = key;
@@ -67,7 +70,7 @@ public class ClientGuiCard {
     public float portX(Side side, int index) {
         var port = getLayoutBounds().findPort(side, index);
         if (port != null) return port.anchorX();
-        boolean onRight = (side == Side.INPUT) == node.isFlipped;
+        boolean onRight = (side == Side.INPUT) == (node.facing == Facing.FLIPPED);
         if (node.isJunction()) return (float) (node.posX + (onRight ? 32 : 0));
         return (float) (node.posX + (onRight ? node.getCardWidth() - 6 : 6));
     }
@@ -233,9 +236,9 @@ public class ClientGuiCard {
                 return true;
             }
             if (widget.getLayoutBounds().flipBtnBounds.contains(mouseX, mouseY)) {
-                boolean oldFlipped = node.isFlipped;
-                node.isFlipped = !oldFlipped;
-                if (parent != null) { parent.recordCommand(new CoreHistory.FlipNodes(node, oldFlipped, !oldFlipped)); }
+                Facing oldFacing = node.facing;
+                node.facing = oldFacing.other();
+                if (parent != null) { parent.recordCommand(new CoreHistory.FlipNodes(node, oldFacing, oldFacing.other())); }
                 widget.invalidateCache();
                 playClickSound(1.1F);
                 return true;
@@ -299,7 +302,7 @@ public class ClientGuiCard {
 
         public static boolean handleTargetBaseToggle(ClientGuiScreen parent, CoreModelNode node) {
             if (parent == null || parent.getGraph() == null) return true;
-            boolean nowBase = !node.isBaseNode;
+            boolean nowBase = node.anchoring == Anchoring.FREE;
             parent.recordCommand(createBaseToggleCommand(parent.getGraph().findBaseNode(), node, nowBase));
             parent.getGraph().setBaseNode(nowBase ? node : null);
             parent.rebuildWidgets();
@@ -450,7 +453,7 @@ public class ClientGuiCard {
                 CoreModelTypes.BoilerTier[] vals = CoreModelTypes.BoilerTier.values();
                 CoreModelTypes.BoilerTier nextTier = vals[(CoreModelTypes.BoilerTier.getBoilerTier(node).ordinal() + direction + vals.length) % vals.length];
                 node.setMachineIcon(nextTier.getDefaultIcon());
-                node.setMultiblock(nextTier.isMultiblock);
+                node.setMultiblock(nextTier.build);
                 if (parent != null) parent.markSummaryDirty();
                 widget.invalidateCache();
                 return true;
@@ -567,7 +570,7 @@ public class ClientGuiCard {
             if (node.isTurbine() && !node.isMultiblock() && newIdx > CoreModelTypes.Voltage.HV.ordinal()) {
                 if (!node.hasMultiblockOption()) return false;
                 CoreModelTypes.Voltage newTier = CoreModelTypes.Voltage.getByIndex(newIdx);
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 node.setTargetTier(newTier);
                 CompatGregtechTurbines.setRotorHolderTier(node, newTier);
                 CompatGregtechTurbines.syncTurbineMachineIcon(node);

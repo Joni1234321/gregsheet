@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import com.google.gson.*;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
@@ -93,7 +94,7 @@ public final class ClientWebJson {
         double[] size = cardSize(node);
         o.addProperty("width", size[0]);
         o.addProperty("height", size[1]);
-        o.addProperty("isFlipped", node.isFlipped);
+        o.addProperty("isFlipped", node.facing == Facing.FLIPPED);
         var group = graph.sharedGroup(node);
         if (group.size() > 1) {
             JsonObject shared = new JsonObject();

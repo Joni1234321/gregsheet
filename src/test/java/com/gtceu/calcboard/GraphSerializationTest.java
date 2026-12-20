@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -61,7 +64,7 @@ public class GraphSerializationTest {
         macerator.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ore"), "Iron Ore", 1, 1.0));
         macerator.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2, 1.0));
         macerator.setMachineCount(3.5);
-        macerator.isBaseNode = true;
+        macerator.anchoring = Anchoring.ANCHOR;
         graph.addNode(macerator);
 
         CoreModelNode furnace = CoreModelNode.create("Electric Furnace", 60.0, 32.0, CoreModelTypes.Voltage.LV);
@@ -90,7 +93,7 @@ public class GraphSerializationTest {
         CoreModelNode loadedMacerator = imported.getNodes().get(0);
         Assertions.assertEquals("Macerator", loadedMacerator.name);
         Assertions.assertEquals(3.5, loadedMacerator.getMachineCount(), 0.001);
-        Assertions.assertTrue(loadedMacerator.isBaseNode);
+        Assertions.assertEquals(Anchoring.ANCHOR, loadedMacerator.anchoring);
     }
 
     @Test
@@ -173,8 +176,8 @@ public class GraphSerializationTest {
 
         CoreStoragePages.Page page3 = CoreStoragePages.Page.createDefault("Turbine Power Station");
         CoreModelNode turbine = CoreModelNode.create("Large Gas Turbine", 20.0, 30000.0, CoreModelTypes.Voltage.EV);
-        turbine.setMultiblock(true);
-        turbine.setGenerator(true);
+        turbine.setMultiblock(Build.MULTIBLOCK);
+        turbine.setGenerator(PowerFlow.GENERATOR);
         turbine.setMachineCount(1.0);
         page3.graph.addNode(turbine);
 
@@ -216,7 +219,7 @@ public class GraphSerializationTest {
 
         CoreModelNode furnace = CoreModelNode.create("Furnace", 200.0, 120.0, CoreModelTypes.Voltage.MV);
         furnace.setRecipeCategoryId(ResourceLocation.tryParse("gtceu:electric_blast_furnace"));
-        furnace.setMultiblock(true);
+        furnace.setMultiblock(Build.MULTIBLOCK);
         furnace.setParallel(8);
         furnace.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("gtceu:crushed_iron_ore"), "Crushed Iron Ore", 2.0));
         furnace.addOutput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 2.0));

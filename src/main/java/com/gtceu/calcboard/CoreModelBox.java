@@ -21,7 +21,10 @@ public class CoreModelBox {
     public double height;
     public String note = "";
     public final Set<String> containedNodeIds = new LinkedHashSet<>();
-    public boolean isCompoundBox = false;
+    /** A normal Box, or a compound one that moves as one piece. */
+    public enum BoxKind { NORMAL, COMPOUND }
+
+    public BoxKind boxKind = BoxKind.NORMAL;
     public String compoundGroupId = "";
     /** Read from old saves only: the page turns such a box into a shared group (see CoreModelGraph.deserializeNBT). */
     transient boolean legacySharedMachine = false;
@@ -140,7 +143,7 @@ public class CoreModelBox {
         tag.putDouble("width", width);
         tag.putDouble("height", height);
         tag.putString("note", note);
-        if (isCompoundBox) {
+        if (boxKind == BoxKind.COMPOUND) {
             tag.putBoolean("isCompoundFrame", true);
             if (!compoundGroupId.isEmpty()) tag.putString("compoundGroupId", compoundGroupId);
         }
@@ -154,7 +157,7 @@ public class CoreModelBox {
         CoreModelBox box = new CoreModelBox(tag.getString("id"), tag.getString("title"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"));
         box.setNote(tag.getString("note"));
         if (tag.getBoolean("isCompoundFrame")) {
-            box.isCompoundBox = true;
+            box.boxKind = BoxKind.COMPOUND;
             box.setCompoundGroupId(tag.getString("compoundGroupId"));
         }
         box.legacySharedMachine = tag.getBoolean("isSharedMachineFrame");

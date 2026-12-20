@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelRoles.*;
 import net.minecraft.nbt.CompoundTag;
@@ -10,15 +13,27 @@ import static com.gtceu.calcboard.CoreUtil.or;
 public class CoreModelNode {
     public String id;
     public String name;
-    public boolean hasCustomName = false;
+    /** Whether the card's name follows its recipe or was typed by the player. */
+    public enum Naming { AUTO, CUSTOM }
+
+    /** Inputs on the left (normal) or on the right (flipped). */
+    public enum Facing {
+        NORMAL, FLIPPED;
+        public Facing other() { return this == NORMAL ? FLIPPED : NORMAL; }
+    }
+
+    /** The anchor is the machine Balance works out all other counts from. */
+    public enum Anchoring { FREE, ANCHOR }
+
+    public Naming naming = Naming.AUTO;
     public double posX;
     public double posY;
     /** Width of the compact machine card, shared with the web board. */
     public static final int DEFAULT_CARD_WIDTH = 120;
     private int cardWidth = DEFAULT_CARD_WIDTH;
     private int cardHeight = 0;
-    public boolean isFlipped = false;
-    public boolean isBaseNode = false;
+    public Facing facing = Facing.NORMAL;
+    public Anchoring anchoring = Anchoring.FREE;
     public final List<CoreModelRecipe.Stack> inputs = new ArrayList<>();
     public final List<CoreModelRecipe.Stack> outputs = new ArrayList<>();
     public final CoreModelNodeLogic.PortVisibility portVisibility = new CoreModelNodeLogic.PortVisibility();
@@ -77,12 +92,12 @@ public class CoreModelNode {
     protected void copyFieldsFrom(CoreModelNode other, Set<CoreModelGraph> visitedGraphs, int depth) {
         this.posX = other.posX;
         this.posY = other.posY;
-        this.isFlipped = other.isFlipped;
-        this.isBaseNode = other.isBaseNode;
+        this.facing = other.facing;
+        this.anchoring = other.anchoring;
         this.baseSpec = other.baseSpec;
         setRole(other.role.copy(visitedGraphs, depth));
         this.name = other.name;
-        this.hasCustomName = other.hasCustomName;
+        this.naming = other.naming;
         this.cardWidth = other.cardWidth;
         this.cardHeight = other.cardHeight;
         copyStacks(other.inputs, inputs);
@@ -184,11 +199,11 @@ public class CoreModelNode {
     public void setParallel(int parallel) { if (role instanceof Machine m) m.setParallel(parallel); }
     public CoreModelTypes.Overclock getOverclockMode() { return role instanceof Machine m ? m.overclockMode : CoreModelTypes.Overclock.STANDARD; }
     public void setOverclockMode(CoreModelTypes.Overclock overclockMode) { if (role instanceof Machine m) m.setOverclockMode(overclockMode); }
-    public boolean isGenerator() { return role instanceof Machine m ? m.isGenerator() : role instanceof SubPage s && s.isGenerator; }
+    public boolean isGenerator() { return role instanceof Machine m ? m.isGenerator() : role instanceof SubPage s && s.powerFlow == PowerFlow.GENERATOR; }
 
-    public void setGenerator(boolean generator) {
-        if (role instanceof Machine m) m.setGenerator(generator);
-        else if (role instanceof SubPage s) s.isGenerator = generator;
+    public void setGenerator(PowerFlow powerFlow) {
+        if (role instanceof Machine m) m.setGenerator(powerFlow);
+        else if (role instanceof SubPage s) s.powerFlow = powerFlow;
     }
 
     public int getCircuitNumber() { return properties.get(CoreModelProps.CIRCUIT_NUMBER); }
@@ -267,9 +282,9 @@ public class CoreModelNode {
     // Junction settings live in the role; any other node keeps them in its properties.
     public boolean isJunctionBuffer() { return role instanceof Junction j ? j.isBuffer() : properties.get(CoreModelProps.JUNCTION_IS_BUFFER); }
 
-    public void setJunctionBuffer(boolean isBuffer) {
-        if (role instanceof Junction j) j.setBuffer(isBuffer);
-        else properties.set(CoreModelProps.JUNCTION_IS_BUFFER, isBuffer);
+    public void setJunctionBuffer(Toggle buffering) {
+        if (role instanceof Junction j) j.setBuffer(buffering == Toggle.ON);
+        else properties.set(CoreModelProps.JUNCTION_IS_BUFFER, buffering == Toggle.ON);
     }
 
     public double getJunctionBufferSize() { return role instanceof Junction j ? j.getBufferSize() : properties.get(CoreModelProps.JUNCTION_BUFFER_SIZE); }
@@ -298,12 +313,12 @@ public class CoreModelNode {
             sub.setBaseDurationTicks(m != null ? m.baseDurationTicks : 20.0);
             sub.setBaseEUt(m != null ? m.baseEUt : 0.0);
             sub.setTargetTier(m != null ? m.targetTier : CoreModelTypes.Voltage.LV);
-            sub.isGenerator = m != null && m.isGenerator();
+            sub.powerFlow = m != null && m.isGenerator() ? PowerFlow.GENERATOR : PowerFlow.CONSUMER;
             setRole(sub);
         } else {
             SubPage sub = asModule();
             Machine machine = new Machine(sub.baseDurationTicks, sub.baseEUt, sub.targetTier);
-            machine.setGenerator(sub.isGenerator);
+            machine.setGenerator(sub.powerFlow);
             setRole(machine);
         }
     }
@@ -422,7 +437,7 @@ public class CoreModelNode {
         captureOriginalRecipeSpec();
         double absEUt = Math.abs(eut);
         setBaseEUt(absEUt);
-        setGenerator(isGen);
+        setGenerator(isGen ? PowerFlow.GENERATOR : PowerFlow.CONSUMER);
         if (absEUt > 0.0) {
             CoreModelTypes.Voltage minTier = CoreModelTypes.Voltage.getTierForVoltage((long) absEUt);
             setRecipeTier(minTier);
@@ -466,7 +481,7 @@ public class CoreModelNode {
         CoreModelRecipe.Spec originalSpec = CoreModelRecipe.Spec.deserializeNBT(origTag);
         setBaseDurationTicks(originalSpec.baseDurationTicks());
         setBaseEUt(originalSpec.baseEUt());
-        if (origTag.contains("isGenerator")) setGenerator(origTag.getBoolean("isGenerator"));
+        if (origTag.contains("isGenerator")) setGenerator(origTag.getBoolean("isGenerator") ? PowerFlow.GENERATOR : PowerFlow.CONSUMER);
         if (origTag.contains("energyType")) {
             try { setEnergyType(CoreModelTypes.Energy.valueOf(origTag.getString("energyType"))); } catch (Throwable ignored) {}
         }
@@ -620,8 +635,8 @@ public class CoreModelNode {
     }
 
     public List<Component> getOperationalWarnings(CoreModelGraph graph) { return CoreModelNodeLogic.Multiblock.getOperationalWarnings(this, graph); }
-    public boolean isMultiblock() { return role instanceof Machine m && m.isMultiblock; }
-    public void setMultiblock(boolean multiblock) { if (role instanceof Machine m) m.setMultiblock(multiblock); }
+    public boolean isMultiblock() { return role instanceof Machine m && m.build == Build.MULTIBLOCK; }
+    public void setMultiblock(Build build) { if (role instanceof Machine m) m.setMultiblock(build); }
     public boolean hasMultiblockOption() { return CoreModelNodeLogic.Workstations.hasMultiblockOption(this); }
     public List<ResourceLocation> getMultiblockWorkstations() { return CoreModelNodeLogic.Workstations.getMultiblockWorkstations(this); }
     public ResourceLocation getMultiblockWorkstation() { return CoreModelNodeLogic.Workstations.getMultiblockWorkstation(this); }

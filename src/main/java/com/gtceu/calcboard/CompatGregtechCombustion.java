@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import static com.gtceu.calcboard.CoreModelTypes.Voltage.*;
 import com.gtceu.calcboard.CompatGregtechMultiblocks.Mcf.ModuleType;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
@@ -136,8 +138,8 @@ public final class CompatGregtechCombustion {
         ResourceLocation oldIcon = node.getMachineIcon();
         node.setTargetTier(targetTier);
         node.setMachineIcon(targetMachine);
-        node.setMultiblock(targetTier.ordinal() >= EV.ordinal());
-        node.setGenerator(true);
+        node.setMultiblock(targetTier.ordinal() >= EV.ordinal() ? Build.MULTIBLOCK : Build.SINGLEBLOCK);
+        node.setGenerator(PowerFlow.GENERATOR);
         String resolvedName = CoreCatalogParts.Names.resolve(targetMachine, null);
         if (resolvedName != null && !resolvedName.isBlank()) node.setName(resolvedName);
         var adapter = CoreMods.getAdapterForNode(node);

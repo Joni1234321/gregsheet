@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition;
 import com.gregtechceu.gtceu.api.pattern.*;
 import com.gregtechceu.gtceu.api.pattern.predicates.*;
@@ -45,7 +46,7 @@ public final class CompatGregtechMultiblocks {
             if (id == null) return;
             CompatGregtechMachines.Analyzer.MachineCapabilities caps = CompatGregtechMachines.Analyzer.analyze(id, def);
             if (caps == null) return;
-            if (caps.isMultiblock()) CoreCatalogMultiblocks.registerMultiblock(id);
+            if (caps.build() == Build.MULTIBLOCK) CoreCatalogMultiblocks.registerMultiblock(id);
             if (caps.isCoilWorkable()) CoreCatalogMultiblocks.registerCoilMultiblock(id, null);
             if (caps.isTurbine()) CoreCatalogMultiblocks.registerTurbine(id, null, caps.turbineTier(), caps.turbineBaseEnergy());
             if (caps.isSteam()) { CoreCatalogMultiblocks.registerSteamMultiblock(id, caps.defaultParallel(), caps.steamDrainRate()); }

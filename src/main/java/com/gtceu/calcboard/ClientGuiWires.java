@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -191,7 +192,7 @@ public final class ClientGuiWires {
             if (newNode == null) return 0;
             // Same machine settings as the template.
             if (templateNode.getMachineIcon() != null) newNode.setMachineIcon(templateNode.getMachineIcon());
-            newNode.setMultiblock(templateNode.isMultiblock());
+            newNode.setMultiblock(templateNode.isMultiblock() ? Build.MULTIBLOCK : Build.SINGLEBLOCK);
             newNode.setTargetTier(templateNode.getTargetTier());
             newNode.setSteamMode(templateNode.getSteamMode());
             newNode.setOverclockMode(templateNode.getOverclockMode());

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
 import java.util.*;
 import java.util.function.*;
 import java.util.stream.IntStream;
@@ -245,14 +246,14 @@ public final class CoreModelProps {
 
         /** The Balance loop warnings; clicking one makes the machine the anchor, unless it already is. */
         private static Badge divergenceBadge(CoreModelNode node, Store store, String name, String color, int text, int bg, int outline) {
-            boolean anchored = node.isBaseNode;
+            boolean anchored = node.anchoring == Anchoring.ANCHOR;
             return new Badge(tr(name), text, bg, outline, List.of(Component.literal(color + "§l[⚠ " + tr(name + "_title") + "]"), line("§7", name + "_desc"), line("§e💡 ", name + "_hint_1"), anchored ? line("§e💡 ", "divergence_warning_hint_2_anchored") : line("§e💡 ", name + "_hint_2"), anchored ? line("§e⚓ ", "divergence_warning_already_anchor") : Component.literal("§b§n[" + tr("divergence_warning_action") + "]")), true, anchored ? () -> {} : () -> clearWarning(node, store, true));
         }
 
         private static Badge anchorConflictBadge(CoreModelNode node, Store store) { return new Badge(tr("anchor_conflict"), 0xFFEF4444, 0xEE450A0A, 0xFFDC2626, List.of(Component.literal("§c§l[⚠ " + tr("anchor_conflict_title") + "]"), line("§7", "anchor_conflict_desc"), line("§e💡 ", "anchor_conflict_hint_1"), line("§e💡 ", "anchor_conflict_hint_2"), Component.literal("§b§n[" + tr("anchor_conflict_action") + "]")), true, () -> clearWarning(node, store, false)); }
 
         private static void clearWarning(CoreModelNode node, Store store, boolean anchor) {
-            node.isBaseNode = anchor;
+            node.anchoring = anchor ? Anchoring.ANCHOR : Anchoring.FREE;
             store.set(DIVERGENCE_WARNING, false);
             store.set(DIVERGENCE_REASON, Divergence.NONE);
         }

@@ -1,4 +1,7 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Facing;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.resources.ResourceLocation;
@@ -68,7 +71,7 @@ public class CoreHistory {
             for (CoreModelBox box : graph.getBoxes()) {
                 if (!boxIds.contains(box.id)) continue;
                 if (!removedBoxes.contains(box)) removedBoxes.add(box);
-                if (box.isCompoundBox) addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(box.compoundGroupId));
+                if (box.boxKind == BoxKind.COMPOUND) addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(box.compoundGroupId));
             }
             var removedNodes = keep(graph.getNodes(), n -> allTargetNodeIds.contains(n.id));
             var removedEdges = keep(graph.getConnections(), e -> allTargetNodeIds.contains(e.fromNodeId()) || allTargetNodeIds.contains(e.toNodeId()));
@@ -314,18 +317,18 @@ public class CoreHistory {
         @Override public String getDescription() { return "Group " + innerNodes.size() + " components into Module"; }
     }
 
-    public record FlipNodes(Map<String, Boolean> previousStates, Map<String, Boolean> newStates) implements TwoWay {
+    public record FlipNodes(Map<String, Facing> previousStates, Map<String, Facing> newStates) implements TwoWay {
         public FlipNodes {
             previousStates = new HashMap<>(previousStates);
             newStates = new HashMap<>(newStates);
         }
 
-        public FlipNodes(CoreModelNode node, boolean previousState, boolean newState) { this(Map.of(node.id, previousState), Map.of(node.id, newState)); }
+        public FlipNodes(CoreModelNode node, Facing previousState, Facing newState) { this(Map.of(node.id, previousState), Map.of(node.id, newState)); }
 
         @Override public void apply(CoreModelGraph graph, boolean redo) {
-            (redo ? newStates : previousStates).forEach((id, flipped) -> {
+            (redo ? newStates : previousStates).forEach((id, facing) -> {
                 CoreModelNode node = graph.findNodeById(id);
-                if (node != null) node.isFlipped = flipped;
+                if (node != null) node.facing = facing;
             });
         }
 
@@ -369,8 +372,8 @@ public class CoreHistory {
         /** Turning the anchor on takes it off every other node. */
         public static ModifyProperty<Boolean> baseAnchor(String nodeId, boolean oldVal, boolean newVal) {
             return new ModifyProperty<>(nodeId, "base anchor", oldVal, newVal, (g, n, v) -> {
-                if (!v) n.isBaseNode = false;
-                else for (CoreModelNode other : g.getNodes()) other.isBaseNode = other.id.equals(nodeId);
+                if (!v) n.anchoring = Anchoring.FREE;
+                else for (CoreModelNode other : g.getNodes()) other.anchoring = other.id.equals(nodeId) ? Anchoring.ANCHOR : Anchoring.FREE;
             });
         }
 

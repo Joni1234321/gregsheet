@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelNode.Naming;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -246,7 +247,7 @@ public class ClientGuiEditors {
             if (text.isEmpty() || text.equals(oldName)) return;
             if (node.isModule()) CoreSolverModules.rename(node, text);
             else node.setName(text);
-            node.hasCustomName = true;
+            node.naming = Naming.CUSTOM;
             if (widget.parent != null) { widget.parent.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text)); }
             ClientTutorial.INSTANCE.onNodeRenamed();
         }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
@@ -23,8 +24,8 @@ public class CoreCatalogAddon {
     public double durationMultiplier = 1.0;
     public double eutMultiplier = 1.0;
     public int parallelMultiplier = 1;
-    public boolean powerConstant = false;
-    public boolean upgradeTierKit = false;
+    public Toggle powerConstant = Toggle.OFF;
+    public Toggle upgradeTierKit = Toggle.OFF;
     public int magneticForce = 0;
     public String discoverySource;
     private transient String cachedResolvedName;
@@ -163,7 +164,7 @@ public class CoreCatalogAddon {
     public void setDurationMultiplier(double durationMultiplier) { this.durationMultiplier = Math.max(0.01, durationMultiplier); }
     public void setEutMultiplier(double eutMultiplier) { this.eutMultiplier = Math.max(0.0, eutMultiplier); }
     public void setParallelMultiplier(int parallelMultiplier) { this.parallelMultiplier = Math.max(1, parallelMultiplier); }
-    public boolean isThermalUpgradeKit() { return upgradeTierKit || (category == Category.THERMAL_AUGMENT && parallelMultiplier > 1); }
+    public boolean isThermalUpgradeKit() { return upgradeTierKit == Toggle.ON || (category == Category.THERMAL_AUGMENT && parallelMultiplier > 1); }
     public static boolean isTurbineMachine(CoreModelNode node) { return node.isTurbine(); }
     public static boolean isCombustionMachine(CoreModelNode node) { return CoreMods.getAdapterForNode(node).isCombustionMachine(node); }
     /** The addon as it behaves on this machine (its mod adapter may adjust the numbers). */
@@ -207,8 +208,8 @@ public class CoreCatalogAddon {
         if (Math.abs(durationMultiplier - 1.0) > EPS) tag.putDouble("durationMultiplier", durationMultiplier);
         if (Math.abs(eutMultiplier - 1.0) > EPS) tag.putDouble("eutMultiplier", eutMultiplier);
         if (parallelMultiplier != 0) tag.putInt("parallelMultiplier", parallelMultiplier);
-        if (powerConstant) tag.putBoolean("powerConstant", true);
-        if (upgradeTierKit) tag.putBoolean("upgradeTierKit", true);
+        if (powerConstant == Toggle.ON) tag.putBoolean("powerConstant", true);
+        if (upgradeTierKit == Toggle.ON) tag.putBoolean("upgradeTierKit", true);
         putNonZero(tag, "magneticForce", magneticForce);
         putNonZero(tag, "coilTemperature", coilTemperature);
         putNonZero(tag, "pyrolyseSpeedPercent", pyrolyseSpeedPercent);
@@ -235,9 +236,9 @@ public class CoreCatalogAddon {
         if (tag.contains("durationMultiplier")) setDurationMultiplier(tag.getDouble("durationMultiplier"));
         if (tag.contains("eutMultiplier")) setEutMultiplier(tag.getDouble("eutMultiplier"));
         if (tag.contains("parallelMultiplier")) setParallelMultiplier(tag.getInt("parallelMultiplier"));
-        if (tag.contains("powerConstant")) powerConstant = tag.getBoolean("powerConstant");
-        if (tag.contains("upgradeTierKit")) upgradeTierKit = tag.getBoolean("upgradeTierKit");
-        else if (tag.contains("isUpgradeKit")) upgradeTierKit = tag.getBoolean("isUpgradeKit");
+        if (tag.contains("powerConstant")) powerConstant = tag.getBoolean("powerConstant") ? Toggle.ON : Toggle.OFF;
+        if (tag.contains("upgradeTierKit")) upgradeTierKit = tag.getBoolean("upgradeTierKit") ? Toggle.ON : Toggle.OFF;
+        else if (tag.contains("isUpgradeKit")) upgradeTierKit = tag.getBoolean("isUpgradeKit") ? Toggle.ON : Toggle.OFF;
         if (tag.contains("magneticForce")) magneticForce = tag.getInt("magneticForce");
         if (tag.contains("coilTemperature")) coilTemperature = tag.getInt("coilTemperature");
         if (tag.contains("pyrolyseSpeedPercent")) pyrolyseSpeedPercent = tag.getInt("pyrolyseSpeedPercent");

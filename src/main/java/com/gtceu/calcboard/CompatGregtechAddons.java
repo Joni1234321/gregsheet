@@ -1,4 +1,6 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Build;
+import com.gtceu.calcboard.CoreModelTypes.Toggle;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.BiFunction;
@@ -204,7 +206,7 @@ public final class CompatGregtechAddons {
             this(id, name, description, itemIcon);
             this.isAbsolute = isAbsolute;
             setParallelMultiplier(parallel);
-            powerConstant = isAbsolute;
+            powerConstant = isAbsolute ? Toggle.ON : Toggle.OFF;
         }
 
         public ParallelHatch(String id, String name, String description, ResourceLocation itemIcon) {
@@ -224,7 +226,7 @@ public final class CompatGregtechAddons {
             super.deserializeAdditionalNBT(tag);
             if (tag.contains("isAbsolute")) {
                 isAbsolute = tag.getBoolean("isAbsolute");
-                powerConstant = isAbsolute;
+                powerConstant = isAbsolute ? Toggle.ON : Toggle.OFF;
             }
         }
     }
@@ -368,7 +370,7 @@ public final class CompatGregtechAddons {
             return false;
         }
 
-        private static void addTrait(List<CoreCatalogAddon> list, Set<String> seenIds, String path, CoreCatalogAddon.Category category, ResourceLocation icon, int parallel, double duration, double eut, boolean powerConstant, String source) {
+        private static void addTrait(List<CoreCatalogAddon> list, Set<String> seenIds, String path, CoreCatalogAddon.Category category, ResourceLocation icon, int parallel, double duration, double eut, Toggle powerConstant, String source) {
             String key = "gui.gtcalcboard.addon." + path;
             CoreCatalogAddon addon = new CoreCatalogAddon("gtceu:" + path, key, category, key + ".desc", icon);
             addon.setParallelMultiplier(parallel);
@@ -384,22 +386,22 @@ public final class CompatGregtechAddons {
             CoreCatalogAddon.Category trait = CoreCatalogAddon.Category.MULTIBLOCK_TRAIT;
             CoreCatalogAddon.Category maint = CoreCatalogAddon.Category.MAINTENANCE;
             String startSpec = "GTCEu / StarT Multiblock Trait Specification";
-            addTrait(list, seenIds, "throughput_boosting", trait, null, 4, 1.6, 0.95, true, startSpec + " (Throughput Boosting)");
-            addTrait(list, seenIds, "batch_processing", trait, null, 1, 1.0, 1.0, false, "GTCEu Multiblock Trait Specification");
-            addTrait(list, seenIds, "bulk_processing_4_3", trait, null, 4, 3.25, 1.0, true, startSpec + " (Bulk 4:3.25)");
-            addTrait(list, seenIds, "bulk_processing_8_6", trait, null, 8, 6.5, 1.0, true, startSpec + " (Bulk 8:6.5)");
-            addTrait(list, seenIds, "bulk_processing", trait, null, 16, 13.0, 1.0, true, startSpec);
-            addTrait(list, seenIds, "bulk_processing_32_26", trait, null, 32, 26.0, 1.0, true, startSpec + " (Bulk 32:26)");
-            addTrait(list, seenIds, "bulk_processing_64_52", trait, null, 64, 52.0, 1.0, true, startSpec + " (Bulk 64:52)");
-            addTrait(list, seenIds, "overpressure_autoclave", trait, id("gtceu:autoclave"), 8, 1.5, 1.25, false, "GTCEu Multiblock Trait Specification [gtceu:autoclave]");
-            addTrait(list, seenIds, "oxygen_boost", trait, CompatGregtechCombustion.LARGE_COMBUSTION_ENGINE, 2, 1.0, 1.5, false, "GTCEu Large Combustion Engine Oxygen Boost Specification");
-            addTrait(list, seenIds, "liquid_oxygen_boost", trait, CompatGregtechCombustion.EXTREME_COMBUSTION_ENGINE, 2, 1.0, 2.0, false, "GTCEu Extreme Combustion Engine Liquid Oxygen Boost Specification");
-            addTrait(list, seenIds, "maintenance_hatch", maint, id("gtceu:maintenance_hatch"), 1, 1.0, 1.0, false, "GTCEu Maintenance Hatch Specification");
-            addTrait(list, seenIds, "auto_maintenance_hatch", maint, id("gtceu:auto_maintenance_hatch"), 1, 1.0, 1.0, false, "GTCEu Auto Maintenance Hatch Specification");
-            addTrait(list, seenIds, "cleaning_maintenance_hatch", maint, id("gtceu:cleaning_maintenance_hatch"), 1, 1.0, 1.0, false, "GTCEu Cleaning Maintenance Hatch Specification");
+            addTrait(list, seenIds, "throughput_boosting", trait, null, 4, 1.6, 0.95, Toggle.ON, startSpec + " (Throughput Boosting)");
+            addTrait(list, seenIds, "batch_processing", trait, null, 1, 1.0, 1.0, Toggle.OFF, "GTCEu Multiblock Trait Specification");
+            addTrait(list, seenIds, "bulk_processing_4_3", trait, null, 4, 3.25, 1.0, Toggle.ON, startSpec + " (Bulk 4:3.25)");
+            addTrait(list, seenIds, "bulk_processing_8_6", trait, null, 8, 6.5, 1.0, Toggle.ON, startSpec + " (Bulk 8:6.5)");
+            addTrait(list, seenIds, "bulk_processing", trait, null, 16, 13.0, 1.0, Toggle.ON, startSpec);
+            addTrait(list, seenIds, "bulk_processing_32_26", trait, null, 32, 26.0, 1.0, Toggle.ON, startSpec + " (Bulk 32:26)");
+            addTrait(list, seenIds, "bulk_processing_64_52", trait, null, 64, 52.0, 1.0, Toggle.ON, startSpec + " (Bulk 64:52)");
+            addTrait(list, seenIds, "overpressure_autoclave", trait, id("gtceu:autoclave"), 8, 1.5, 1.25, Toggle.OFF, "GTCEu Multiblock Trait Specification [gtceu:autoclave]");
+            addTrait(list, seenIds, "oxygen_boost", trait, CompatGregtechCombustion.LARGE_COMBUSTION_ENGINE, 2, 1.0, 1.5, Toggle.OFF, "GTCEu Large Combustion Engine Oxygen Boost Specification");
+            addTrait(list, seenIds, "liquid_oxygen_boost", trait, CompatGregtechCombustion.EXTREME_COMBUSTION_ENGINE, 2, 1.0, 2.0, Toggle.OFF, "GTCEu Extreme Combustion Engine Liquid Oxygen Boost Specification");
+            addTrait(list, seenIds, "maintenance_hatch", maint, id("gtceu:maintenance_hatch"), 1, 1.0, 1.0, Toggle.OFF, "GTCEu Maintenance Hatch Specification");
+            addTrait(list, seenIds, "auto_maintenance_hatch", maint, id("gtceu:auto_maintenance_hatch"), 1, 1.0, 1.0, Toggle.OFF, "GTCEu Auto Maintenance Hatch Specification");
+            addTrait(list, seenIds, "cleaning_maintenance_hatch", maint, id("gtceu:cleaning_maintenance_hatch"), 1, 1.0, 1.0, Toggle.OFF, "GTCEu Cleaning Maintenance Hatch Specification");
             ResourceLocation configurable = id("gtceu:configurable_maintenance_hatch");
-            addTrait(list, seenIds, "configurable_maintenance_hatch_fast", maint, configurable, 1, 0.9, 1.0, false, "GTCEu Configurable Maintenance Hatch (Fast Mode)");
-            addTrait(list, seenIds, "configurable_maintenance_hatch_eco", maint, configurable, 1, 1.1, 1.0, false, "GTCEu Configurable Maintenance Hatch (Eco Mode)");
+            addTrait(list, seenIds, "configurable_maintenance_hatch_fast", maint, configurable, 1, 0.9, 1.0, Toggle.OFF, "GTCEu Configurable Maintenance Hatch (Fast Mode)");
+            addTrait(list, seenIds, "configurable_maintenance_hatch_eco", maint, configurable, 1, 1.1, 1.0, Toggle.OFF, "GTCEu Configurable Maintenance Hatch (Eco Mode)");
             // Muffler hatches LV and up. Checked against the list only, so they are not marked as seen.
             for (CoreModelTypes.Voltage tier : CoreModelTypes.Voltage.values()) {
                 if (tier.ordinal() < CoreModelTypes.Voltage.LV.ordinal()) continue;
@@ -711,7 +713,7 @@ public final class CompatGregtechAddons {
         public static void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return;
             if (!node.isMultiblock() && addon.category != CoreCatalogAddon.Category.CUSTOM && addon.category != CoreCatalogAddon.Category.THERMAL_AUGMENT) {
-                node.setMultiblock(true);
+                node.setMultiblock(Build.MULTIBLOCK);
                 if (node.getMultiblockWorkstation() != null) node.setMachineIcon(node.getMultiblockWorkstation());
             }
             applyAddonInstallation(node, addon);

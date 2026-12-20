@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelBox.BoxKind;
 import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
 import java.util.*;
@@ -82,7 +83,7 @@ public class ClientRenderBox {
         graphics.fill(x + 1, y + 1, x + w - 1, y + (int) CoreModelBox.HEADER_HEIGHT, Theme.alpha(color, 0x26));
         String title = box.title;
         if (title == null || title.isBlank()) { title = Component.translatable("gui.gtcalcboard.default_frame_name").getString(); }
-        String displayTitle = (box.isCompoundBox ? "▦ " : "") + title;
+        String displayTitle = (box.boxKind == BoxKind.COMPOUND ? "▦ " : "") + title;
         int btnCount = BUTTONS.length;
         int rightButtonsBoundary = x + w - (BTN_SIZE * btnCount + BTN_SPACING * (btnCount - 1) + 8);
         graphics.drawString(font, clip(font, displayTitle, rightButtonsBoundary - (x + 6) - 4), x + 6, y + 5, Theme.TEXT, false);

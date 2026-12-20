@@ -1,4 +1,8 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelBox.BoxKind;
+import com.gtceu.calcboard.CoreModelNode.Naming;
+import com.gtceu.calcboard.CoreModelNode.Anchoring;
+import com.gtceu.calcboard.CoreModelNode.Facing;
 import java.util.*;
 import java.util.function.Function;
 import net.minecraft.nbt.*;
@@ -11,13 +15,13 @@ public final class CoreStorageNodes {
         if (node == null) return tag;
         tag.putString("id", node.id);
         if (node.name != null && !node.name.isEmpty()) tag.putString("name", node.name);
-        if (node.hasCustomName) tag.putBoolean("hasCustomName", true);
+        if (node.naming == Naming.CUSTOM) tag.putBoolean("hasCustomName", true);
         tag.putDouble("posX", node.posX);
         tag.putDouble("posY", node.posY);
         if (node.getCardWidth() != CoreModelNode.DEFAULT_CARD_WIDTH) tag.putInt("cardWidth", node.getCardWidth());
         if (node.getCardHeight() > 0) tag.putInt("cardHeight", node.getCardHeight());
-        if (node.isFlipped) tag.putBoolean("isFlipped", true);
-        if (node.isBaseNode) tag.putBoolean("isBaseNode", true);
+        if (node.facing == Facing.FLIPPED) tag.putBoolean("isFlipped", true);
+        if (node.anchoring == Anchoring.ANCHOR) tag.putBoolean("isBaseNode", true);
         CompoundTag propTag = node.properties.serializeNBT();
         if (!propTag.isEmpty()) tag.put("properties", propTag);
         if (!node.isJunction() && node.getBaseSpec() != null) tag.put("baseSpec", node.getBaseSpec().serializeNBT());
@@ -57,7 +61,7 @@ public final class CoreStorageNodes {
         if (recipeTier == null) recipeTier = CoreModelTypes.Voltage.getTierForVoltage((long) baseEUt);
         CoreModelNode node = createNode(id, name, baseDuration, baseEUt, recipeTier, tag);
         if (node == null) return null;
-        node.hasCustomName = tag.getBoolean("hasCustomName");
+        node.naming = tag.getBoolean("hasCustomName") ? Naming.CUSTOM : Naming.AUTO;
         if (tag.contains("properties", Tag.TAG_COMPOUND)) { node.properties.deserializeNBT(tag.getCompound("properties")); }
         else if (tag.contains("threadingJson")) {
             CompoundTag legacyProps = new CompoundTag();
@@ -65,10 +69,10 @@ public final class CoreStorageNodes {
             node.properties.deserializeNBT(legacyProps);
         }
         restoreLegacyHardwareProperties(node, tag);
-        node.isBaseNode = tag.getBoolean("isBaseNode");
+        node.anchoring = tag.getBoolean("isBaseNode") ? Anchoring.ANCHOR : Anchoring.FREE;
         if (tag.contains("cardWidth")) node.setCardWidth(tag.getInt("cardWidth"));
         if (tag.contains("cardHeight")) node.setCardHeight(tag.getInt("cardHeight"));
-        node.isFlipped = tag.getBoolean("isFlipped");
+        node.facing = tag.getBoolean("isFlipped") ? Facing.FLIPPED : Facing.NORMAL;
         node.posX = tag.getDouble("posX");
         node.posY = tag.getDouble("posY");
         readStacks(tag, "inputs", node.inputs);
@@ -263,8 +267,8 @@ public final class CoreStorageNodes {
                 CoreModelBox orig = CoreModelBox.deserializeNBT(boxList.getCompound(i));
                 CoreModelBox newBox = new CoreModelBox(UUID.randomUUID().toString(), orig.title, orig.color, orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height);
                 newBox.setNote(orig.note);
-                if (orig.isCompoundBox) {
-                    newBox.isCompoundBox = true;
+                if (orig.boxKind == BoxKind.COMPOUND) {
+                    newBox.boxKind = BoxKind.COMPOUND;
                     newBox.setCompoundGroupId(compoundGroupRemap.getOrDefault(orig.compoundGroupId, orig.compoundGroupId));
                 }
                 for (String oldNid : orig.containedNodeIds) {

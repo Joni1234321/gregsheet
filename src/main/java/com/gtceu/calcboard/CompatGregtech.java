@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.PowerFlow;
 import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CompatGregtechMultiblocks.Mcf.ModuleType;
 import java.util.*;
@@ -116,7 +117,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         return addon;
     }
 
-    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) { return CompatGregtechPower.computeOverclock(node, targetTier, isGenerator); }
+    @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, PowerFlow powerFlow) { return CompatGregtechPower.computeOverclock(node, targetTier, powerFlow); }
     @Override public List<Component> buildEnergyTooltip(CoreModelNode node) { return CompatGregtechPower.buildEnergyTooltip(node); }
     @Override public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) { return CompatGregtechRecipes.Handler.adaptRecipeDetails(emiRecipeObj, backing, details); }
     @Override public CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundRecipe(Object recipeObj, Object backingRecipe,
