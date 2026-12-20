@@ -67,7 +67,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         return ws.stream().map(id -> {
             String locked = lock.apply(id);
             boolean current = id.equals(node.getMachineIcon());
-            return new Chip(shortLabel(id), current, locked != null, () -> pick.accept(id), () -> {
+            return new Chip(shortLabel(id), current ? Toggle.ON : Toggle.OFF, locked != null ? Toggle.ON : Toggle.OFF, () -> pick.accept(id), () -> {
                 var item = ForgeRegistries.ITEMS.getValue(id);
                 return List.of(line(Theme.TEXT, item != null && item != Items.AIR ? item.getDescription().getString() : id.getPath()), line(Theme.FAINT, id.toString()), chipState(locked, current ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.config.active_controller"), "gui.gtcalcboard.action.click_to_select"));
             });
@@ -171,7 +171,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         List<Chip> chips = new ArrayList<>();
         for (int t : CompatGregtechHardware.Reflectors.getAvailableReflectorTiers()) {
             boolean weak = required > 0 && t < required;
-            chips.add(new Chip(t == 0 ? text("gui.gtcalcboard.reflector.none") : "T" + t, t == installed, weak,
+            chips.add(new Chip(t == 0 ? text("gui.gtcalcboard.reflector.none") : "T" + t, t == installed ? Toggle.ON : Toggle.OFF, weak ? Toggle.ON : Toggle.OFF,
                     () -> CompatGregtechHardware.Reflectors.installReflector(node, t), () -> {
                 CoreCatalogAddon refl = t == 0 ? null : CompatGregtechHardware.Reflectors.getReflectorForTier(t);
                 String name = t == 0 ? text("gui.gtcalcboard.reflector.none") : refl != null ? refl.getName() : text("gui.gtcalcboard.addon.reflector_tier_name", t);
@@ -191,7 +191,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         int required = requiredCoilTemp(node);
         d.headerChips[1].draw(d, k, CompatGregtechHardware.Coils.getAllCoils().stream().map(coil -> {
             boolean current = coilTemp(coil) == installed, weak = required > 0 && coilTemp(coil) < required;
-            return new Chip(CompatGregtechHardware.Coils.getCoilShortLabel(coil), current, weak, () -> CompatGregtechHardware.Coils.installCoil(node, coil), () -> chipTooltip(coil.getName(), coil.getDescription(), chipState(weak ? text("gui.gtcalcboard.config.coil_req_tooltip", required) : null, current ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.coil_met"), "gui.gtcalcboard.action.click_to_equip")));
+            return new Chip(CompatGregtechHardware.Coils.getCoilShortLabel(coil), current ? Toggle.ON : Toggle.OFF, weak ? Toggle.ON : Toggle.OFF, () -> CompatGregtechHardware.Coils.installCoil(node, coil), () -> chipTooltip(coil.getName(), coil.getDescription(), chipState(weak ? text("gui.gtcalcboard.config.coil_req_tooltip", required) : null, current ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.coil_met"), "gui.gtcalcboard.action.click_to_equip")));
         }).toList(), x, y + 26, w, 12, 54);
     }
 
@@ -205,7 +205,7 @@ public class CompatGregtechGui implements CompatGui.Handler {
         d.headerChips[1].draw(d, k, HellForge.ALL_FLUIDS.stream().map(fluid -> {
             int temp = fluid.maxTempMK;
             boolean weak = required > 0 && temp < required;
-            return new Chip(String.format(Locale.ROOT, "%,d MK", temp), temp == current, weak, () -> HellForge.setOperatingTemperature(node, temp), () -> {
+            return new Chip(String.format(Locale.ROOT, "%,d MK", temp), temp == current ? Toggle.ON : Toggle.OFF, weak ? Toggle.ON : Toggle.OFF, () -> HellForge.setOperatingTemperature(node, temp), () -> {
                 var tt = new ArrayList<Component>(List.of(line(Theme.TEXT, fluid.getDisplayName()), line(Theme.MUTED, text("gui.gtcalcboard.hellforge.fluid_max_temp", String.format(Locale.ROOT, "%,d", temp), fluid.heatPerBucketMK))));
                 if (required > 0 && !weak) { tt.add(line(Theme.MUTED, text("gui.gtcalcboard.hellforge.infernal_parallel_tooltip", HellForge.computeInfernalParallelForTemp(required, temp), HellForge.computeExcessTiers(required, temp)))); }
                 tt.add(chipState(weak ? text("gui.gtcalcboard.node_warning.hellforge_temp_deficit", temp, required) : null, temp == current ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.hellforge.active_fluid"), "gui.gtcalcboard.action.click_to_select"));

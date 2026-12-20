@@ -50,16 +50,16 @@ public class ClientSearch {
     public enum Scope { ALL, INPUT, OUTPUT }
     public enum MatchType { GENERAL, MOD_ID, TAG, CATEGORY, MACHINE }
     /** A search word with its _ and space variants worked out once. */
-    public record QueryTerm(String text, MatchType type, Scope scope, boolean negated, String spaced, String under, String clean) {
-        QueryTerm(String text, MatchType type, Scope scope, Toggle negated) { this(text, type, scope, negated == Toggle.ON, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replaceAll("_+$", "").trim()); }
+    public record QueryTerm(String text, MatchType type, Scope scope, Toggle negated, String spaced, String under, String clean) {
+        QueryTerm(String text, MatchType type, Scope scope, Toggle negated) { this(text, type, scope, negated, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replaceAll("_+$", "").trim()); }
     }
     public record AndGroup(List<QueryTerm> terms) {}
-    public record ParsedQuery(List<AndGroup> orGroups, boolean isEmpty) {}
+    public record ParsedQuery(List<AndGroup> orGroups, Toggle isEmpty) {}
     private static final Pattern TOKEN_PATTERN = Pattern.compile("(!?(?:in:|input:|out:|output:|>|<|\\^|m:|ws:|machine:|workstation:))?\"([^\"]*)\"|\\[([^\\]]*)\\]|(\\S+)");
     /** A query prefix. needsMore: only counts when more text follows it. */
-    private record Prefix(String text, Scope scope, MatchType type, boolean needsMore) {}
-    private static final List<Prefix> SCOPE_PREFIXES = List.of(new Prefix("in:", Scope.INPUT, MatchType.GENERAL, false), new Prefix("input:", Scope.INPUT, MatchType.GENERAL, false), new Prefix(">", Scope.INPUT, MatchType.GENERAL, true), new Prefix("out:", Scope.OUTPUT, MatchType.GENERAL, false), new Prefix("output:", Scope.OUTPUT, MatchType.GENERAL, false), new Prefix("<", Scope.OUTPUT, MatchType.GENERAL, true), new Prefix("^", Scope.OUTPUT, MatchType.GENERAL, true));
-    private static final List<Prefix> TYPE_PREFIXES = List.of(new Prefix("@", Scope.ALL, MatchType.MOD_ID, true), new Prefix("#", Scope.ALL, MatchType.TAG, true), new Prefix("[", Scope.ALL, MatchType.CATEGORY, true), new Prefix("%", Scope.ALL, MatchType.CATEGORY, true), new Prefix("m:", Scope.ALL, MatchType.MACHINE, true), new Prefix("ws:", Scope.ALL, MatchType.MACHINE, true), new Prefix("machine:", Scope.ALL, MatchType.MACHINE, true), new Prefix("workstation:", Scope.ALL, MatchType.MACHINE, true));
+    private record Prefix(String text, Scope scope, MatchType type, Toggle needsMore) {}
+    private static final List<Prefix> SCOPE_PREFIXES = List.of(new Prefix("in:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF), new Prefix("input:", Scope.INPUT, MatchType.GENERAL, Toggle.OFF), new Prefix(">", Scope.INPUT, MatchType.GENERAL, Toggle.ON), new Prefix("out:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF), new Prefix("output:", Scope.OUTPUT, MatchType.GENERAL, Toggle.OFF), new Prefix("<", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON), new Prefix("^", Scope.OUTPUT, MatchType.GENERAL, Toggle.ON));
+    private static final List<Prefix> TYPE_PREFIXES = List.of(new Prefix("@", Scope.ALL, MatchType.MOD_ID, Toggle.ON), new Prefix("#", Scope.ALL, MatchType.TAG, Toggle.ON), new Prefix("[", Scope.ALL, MatchType.CATEGORY, Toggle.ON), new Prefix("%", Scope.ALL, MatchType.CATEGORY, Toggle.ON), new Prefix("m:", Scope.ALL, MatchType.MACHINE, Toggle.ON), new Prefix("ws:", Scope.ALL, MatchType.MACHINE, Toggle.ON), new Prefix("machine:", Scope.ALL, MatchType.MACHINE, Toggle.ON), new Prefix("workstation:", Scope.ALL, MatchType.MACHINE, Toggle.ON));
     private static final List<String> BARE_OPERATORS = List.of("&", "|", "!", "@", "#", "%", "[", "]", "in:", "input:", "out:", "output:", ">", "<", "^", "m:", "ws:", "machine:", "workstation:");
 
     public static CoreModelRecipe.Searchable buildIndex(Object recipe) {
@@ -101,7 +101,7 @@ public class ClientSearch {
         CoreModelRecipe.Searchable best = null;
         int maxScore = -1;
         for (CoreModelRecipe.Searchable sr : recipes) {
-            if (!sr.isSupported() || !sr.hasExactInput(inputId) || !filter.test(sr)) continue;
+            if (sr.isSupported() == Toggle.OFF || !sr.hasExactInput(inputId) || !filter.test(sr)) continue;
             int score = 0;
             if (sr.inputIds() != null) {
                 for (ResourceLocation inId : sr.inputIds()) { if (inId != null && !inId.equals(inputId) && templateInputIds.contains(inId)) score += 100; }
@@ -123,7 +123,7 @@ public class ClientSearch {
 
     /** Parses a search query into OR groups of AND terms. */
     public static ParsedQuery parseQuery(String query) {
-        if (query == null || query.trim().isEmpty()) { return new ParsedQuery(Collections.emptyList(), true); }
+        if (query == null || query.trim().isEmpty()) { return new ParsedQuery(Collections.emptyList(), Toggle.ON); }
         var orGroups = new ArrayList<AndGroup>();
         for (String part : query.split("\\|")) {
             String trimmedPart = part.trim();
@@ -137,7 +137,7 @@ public class ClientSearch {
             }
             if (!terms.isEmpty()) orGroups.add(new AndGroup(terms));
         }
-        return new ParsedQuery(orGroups, orGroups.isEmpty());
+        return new ParsedQuery(orGroups, orGroups.isEmpty() ? Toggle.ON : Toggle.OFF);
     }
 
     private static QueryTerm parseToken(String prefix, String quoted, String bracketed, String word) {
@@ -174,7 +174,7 @@ public class ClientSearch {
             // so 'in:m:x' stays a plain search for "m:x".
             String lower = token.toLowerCase(Locale.ROOT);
             for (Prefix p : SCOPE_PREFIXES) {
-                if (lower.startsWith(p.text()) && (!p.needsMore() || token.length() > p.text().length())) {
+                if (lower.startsWith(p.text()) && (p.needsMore() == Toggle.OFF || token.length() > p.text().length())) {
                     scope = p.scope();
                     token = token.substring(p.text().length());
                     break;
@@ -196,9 +196,9 @@ public class ClientSearch {
 
     /** True if any OR group has all its terms matching (negated terms must not match). */
     public static boolean matches(CoreModelRecipe.Searchable recipe, ParsedQuery query) {
-        if (query.isEmpty()) return true;
+        if (query.isEmpty() == Toggle.ON) return true;
         if (recipe == null) return false;
-        for (AndGroup group : query.orGroups()) { if (group.terms().stream().allMatch(term -> matchesTerm(recipe, term) != term.negated())) return true; }
+        for (AndGroup group : query.orGroups()) { if (group.terms().stream().allMatch(term -> matchesTerm(recipe, term) != (term.negated() == Toggle.ON))) return true; }
         return false;
     }
 
@@ -268,10 +268,10 @@ public class ClientSearch {
                 if (outName != null && outName.equalsIgnoreCase(contextName)) { return new MatchedOutputResult(outputId(recipe, i), outName, i); }
             }
         }
-        if (query == null || query.isEmpty() || recipe.outputNames() == null) return null;
+        if (query == null || query.isEmpty() == Toggle.ON || recipe.outputNames() == null) return null;
         for (AndGroup group : query.orGroups()) {
             for (QueryTerm term : group.terms()) {
-                if (term.negated() || term.scope() == Scope.INPUT || term.type() == MatchType.CATEGORY || term.type() == MatchType.MACHINE) continue;
+                if (term.negated() == Toggle.ON || term.scope() == Scope.INPUT || term.type() == MatchType.CATEGORY || term.type() == MatchType.MACHINE) continue;
                 MatchedOutputResult match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), Toggle.ON);
                 if (match == null) match = matchOutputTerm(recipe, term.text(), term.spaced(), term.under(), Toggle.OFF);
                 if (match != null) return match;
@@ -301,13 +301,13 @@ public class ClientSearch {
 
     /** Relevance score for sorting search results. */
     public static int calculateRelevanceScore(CoreModelRecipe.Searchable recipe, ParsedQuery query) {
-        if (query.isEmpty()) return 0;
+        if (query.isEmpty() == Toggle.ON) return 0;
         String dn = recipe.nameLower(), cat = recipe.categoryLower(), catId = recipe.categoryId();
         int score = 0;
         for (AndGroup group : query.orGroups()) {
             StringJoiner joined = new StringJoiner(" ");
             for (QueryTerm term : group.terms()) {
-                if (term.negated()) continue;
+                if (term.negated() == Toggle.ON) continue;
                 joined.add(term.text());
                 score += termScore(term, recipe, cat, catId, dn);
             }
@@ -546,7 +546,7 @@ public class ClientSearch {
             }, 50, TimeUnit.MILLISECONDS);
         }
 
-        private record ScoredRecipe(CoreModelRecipe.Searchable recipe, int score, int contextualScore, boolean isDefault, boolean isFavorite) {}
+        private record ScoredRecipe(CoreModelRecipe.Searchable recipe, int score, int contextualScore, Toggle isDefault, Toggle isFavorite) {}
         /** One machine tab above the results: a recipe type and how many matches it has. */
         public record Tab(String categoryId, String name, int count) {}
         /** The recipes to list (only the chosen tab's) and the tabs for every match. */
@@ -581,7 +581,7 @@ public class ClientSearch {
             this.currentContextualDefaultRecipeId = contextualDefaultId;
             List<ScoredRecipe> candidates = sourceList.parallelStream()
                     .filter(sr -> (!excludeCategories || !filterConfig.isCategoryExcluded(sr.categoryId()))
-                            && (!supportedOnly || sr.isSupported()) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId() != null && favoriteIds.contains(sr.recipeId()))) && matches(sr, parsedQuery)).map(sr -> {
+                            && (!supportedOnly || sr.isSupported() == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId() != null && favoriteIds.contains(sr.recipeId()))) && matches(sr, parsedQuery)).map(sr -> {
                         int contextualScore = hasContext ? contextualScore(sr, target, wantProducers ? Toggle.ON : Toggle.OFF, targetIdPath, targetName) : 0;
                         int totalScore = contextualScore;
                         String cat = sr.categoryId();
@@ -590,7 +590,7 @@ public class ClientSearch {
                         if (hasQuery) { totalScore += calculateRelevanceScore(sr, parsedQuery); }
                         else if (has(cat, "turbine", "generator", "boiler")) { totalScore += 50; }
                         boolean isFav = sr.recipeId() != null && favoriteIds.contains(sr.recipeId());
-                        return new ScoredRecipe(sr, totalScore, contextualScore, false, isFav);
+                        return new ScoredRecipe(sr, totalScore, contextualScore, Toggle.OFF, isFav ? Toggle.ON : Toggle.OFF);
                     })
                     .filter(sr -> !hasContext || sr.contextualScore() > 0).toList();
             var counts = new HashMap<String, Integer>();
@@ -608,7 +608,7 @@ public class ClientSearch {
             var resolved = new ArrayList<ScoredRecipe>(candidates.size());
             for (ScoredRecipe sr : candidates) {
                 boolean isDefault = CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(sr.recipe().recipe(), hasContext ? Toggle.ON : Toggle.OFF, contextualDefaultId, hasQuery ? Toggle.ON : Toggle.OFF, parsedQuery);
-                resolved.add(new ScoredRecipe(sr.recipe(), sr.score(), sr.contextualScore(), isDefault, sr.isFavorite()));
+                resolved.add(new ScoredRecipe(sr.recipe(), sr.score(), sr.contextualScore(), isDefault ? Toggle.ON : Toggle.OFF, sr.isFavorite()));
             }
             resolved.sort(Comparator.comparingInt(ScoredRecipe::score).reversed().thenComparing(ScoredRecipe::isDefault, Comparator.reverseOrder()).thenComparing(ScoredRecipe::isFavorite, Comparator.reverseOrder()).thenComparing(sr -> sr.recipe().displayName()));
             return new Results(resolved.stream().limit(150).map(ScoredRecipe::recipe).toList(), tabs);

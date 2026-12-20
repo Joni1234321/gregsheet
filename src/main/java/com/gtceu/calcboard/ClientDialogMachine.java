@@ -82,7 +82,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     /** Chips in a row that scrolls sideways. A chip is picked on release, so dragging does not pick one. */
     static final class ChipRow {
         /** problem chips are red: they can't run the recipe. The tooltip may be null. */
-        record Chip(String label, boolean selected, boolean problem, Runnable pick, Supplier<List<Component>> tooltip) {}
+        record Chip(String label, Toggle selected, Toggle problem, Runnable pick, Supplier<List<Component>> tooltip) {}
         private double scroll, max;
         /** Scroll to the selected chip at the next draw. */
         private Toggle reveal = Toggle.OFF;
@@ -97,7 +97,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             if (reveal == Toggle.ON) {
                 int at = 0;
                 for (int i = 0; i < widths.length; i++) {
-                    if (chips.get(i).selected()) scroll = Math.max(at + widths[i] - areaW, Math.min(scroll, at));
+                    if (chips.get(i).selected() == Toggle.ON) scroll = Math.max(at + widths[i] - areaW, Math.min(scroll, at));
                     at += widths[i] + 4;
                 }
                 reveal = Toggle.OFF;
@@ -115,11 +115,11 @@ public class ClientDialogMachine implements ClientDialog.Modal {
                 int from = Math.max(cx, left), to = Math.min(cx + widths[i], left + areaW);
                 if (to > from) {
                     boolean hov = k.hit(from, y, to - from, h, () -> d.press(this, c.pick()));
-                    if (c.problem()) {
-                        k.box(cx, y, widths[i], h, hov ? Theme.CARD_LINE : Theme.CARD, c.selected() ? Theme.SELECTED : Theme.PROBLEM);
+                    if (c.problem() == Toggle.ON) {
+                        k.box(cx, y, widths[i], h, hov ? Theme.CARD_LINE : Theme.CARD, c.selected() == Toggle.ON ? Theme.SELECTED : Theme.PROBLEM);
                         k.textCenter(c.label(), cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM);
                     }
-                    else { k.tab(c.label(), cx, y, widths[i], h, c.selected() ? Toggle.ON : Toggle.OFF, null); }
+                    else { k.tab(c.label(), cx, y, widths[i], h, c.selected(), null); }
                     if (hov && c.tooltip() != null) d.deferredTooltip = c.tooltip().get();
                 }
                 cx += widths[i] + 4;
@@ -259,7 +259,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         k.panel(x + 6, y + 70, w - 12, 54);
         activeAddonsView.draw(k, node, innerX, y + 70, innerW);
         k.box(x + 6, y + 128, w - 12, 20, Theme.CARD, Theme.LINE);
-        categoryChips.draw(this, k, addonCatalogView.categories(node).stream().map(cat -> new ChipRow.Chip(text(cat == null ? "gui.gtcalcboard.addon_cat.all" : cat.translatableKey), selectedCategory == cat, false, () -> setSelectedCategory(cat), null)).toList(), innerX, y + 130, innerW, 16, 0);
+        categoryChips.draw(this, k, addonCatalogView.categories(node).stream().map(cat -> new ChipRow.Chip(text(cat == null ? "gui.gtcalcboard.addon_cat.all" : cat.translatableKey), selectedCategory == cat ? Toggle.ON : Toggle.OFF, Toggle.OFF, () -> setSelectedCategory(cat), null)).toList(), innerX, y + 130, innerW, 16, 0);
         k.box(x + 6, y + 152, w - 12, f.h() - 158, Theme.SLOT, Theme.LINE);
         int bodyY = y + 156, bodyH = f.h() - 166;
         switch (body()) {
@@ -484,8 +484,8 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     /** Dialog for switching the machine (or multiblock controller) of a node. Machine presets are applied on selection. */
     public static class Picker extends ClientDialog.Popup {
         /** A machine row, with its tags and tooltip worked out once when the list is built. */
-        private record MachineEntry(ResourceLocation id, ItemStack itemStack, String displayName, Build build, boolean isSteam,
-                                    CoreModelTypes.Voltage tier, boolean isCurrent, List<MachineBadge> badges, List<Component> tooltip) {}
+        private record MachineEntry(ResourceLocation id, ItemStack itemStack, String displayName, Build build, Toggle isSteam,
+                                    CoreModelTypes.Voltage tier, Toggle isCurrent, List<MachineBadge> badges, List<Component> tooltip) {}
 
         /** A tag after a machine's name. A tier tag is drawn as the tier label instead of text. */
         private record MachineBadge(String text, int color, CoreModelTypes.Voltage tier) {
@@ -556,7 +556,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             if (allEntries.isEmpty()) {
                 for (ResourceLocation ws : wsSet) { if (ws != null) allEntries.add(entry(ws, ItemStack.EMPTY, CoreModelNodeLogic.Workstations.formatId(ws), currentIcon)); }
             }
-            allEntries.sort(Comparator.comparing((MachineEntry e) -> e.build() == Build.SINGLEBLOCK).thenComparing(e -> !e.isSteam()).thenComparingInt(e -> e.tier() != null ? e.tier().ordinal() : -1).thenComparing(MachineEntry::displayName, String.CASE_INSENSITIVE_ORDER).thenComparing(e -> e.id().toString()));
+            allEntries.sort(Comparator.comparing((MachineEntry e) -> e.build() == Build.SINGLEBLOCK).thenComparing(e -> e.isSteam() == Toggle.OFF).thenComparingInt(e -> e.tier() != null ? e.tier().ordinal() : -1).thenComparing(MachineEntry::displayName, String.CASE_INSENSITIVE_ORDER).thenComparing(e -> e.id().toString()));
         }
 
         private void updateFilteredList(String query) {
@@ -599,7 +599,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             tag(b, t, parallelHatch ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.parallel_hatch_badge"), text("gui.gtcalcboard.tooltip.supports_parallel_hatch"));
             tag(b, t, parallel > 1 ? Toggle.ON : Toggle.OFF, text("gui.gtcalcboard.parallel_badge", parallel), text("gui.gtcalcboard.tooltip.default_parallel", parallel));
             t.add(current ? line(Theme.POWER, text("gui.gtcalcboard.tooltip.currently_selected_machine")) : line(Theme.MUTED, text("gui.gtcalcboard.tooltip.apply_machine_preset")));
-            return new MachineEntry(ws, stack, name, multi ? Build.MULTIBLOCK : Build.SINGLEBLOCK, steam, tier, current, b, t);
+            return new MachineEntry(ws, stack, name, multi ? Build.MULTIBLOCK : Build.SINGLEBLOCK, steam ? Toggle.ON : Toggle.OFF, tier, current ? Toggle.ON : Toggle.OFF, b, t);
         }
 
         /** A tag after the name, with what it means as a tooltip line. */
@@ -639,7 +639,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
 
         /** One machine row; top and bottom are the part inside the list. Returns whether it is hovered. */
         private boolean drawRow(Kit k, MachineEntry e, int listX, int rowY, int listW, int top, int bottom) {
-            boolean hov = k.row(listX + 2, top, listW - 10, bottom - top, e.isCurrent() ? Toggle.ON : Toggle.OFF, () -> select(e));
+            boolean hov = k.row(listX + 2, top, listW - 10, bottom - top, e.isCurrent(), () -> select(e));
             if (ClientTutorial.INSTANCE.isMachineSelectorRowGlowing(e.id())) {
                 int border = ClientTutorial.getGlowBorderColor(Theme.SELECTED);
                 k.box(listX + 2, rowY, listW - 10, ROW_HEIGHT - 2, ClientTutorial.getGlowBgColor(Theme.CARD), border);
@@ -649,7 +649,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
             var badges = e.badges();
             int badgesW = 0;
             for (MachineBadge b : badges) badgesW += b.width() + 3;
-            k.text(ClientDialogAddons.ellipsize(k.font, e.displayName(), listW - 46 - badgesW), listX + 26, rowY + 7, e.isCurrent() ? Theme.POWER : hov ? Theme.TEXT : Theme.MUTED);
+            k.text(ClientDialogAddons.ellipsize(k.font, e.displayName(), listW - 46 - badgesW), listX + 26, rowY + 7, e.isCurrent() == Toggle.ON ? Theme.POWER : hov ? Theme.TEXT : Theme.MUTED);
             int badgeRight = listX + listW - 14;
             for (int i = badges.size() - 1; i >= 0; i--) {
                 MachineBadge b = badges.get(i);

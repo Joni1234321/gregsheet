@@ -54,7 +54,7 @@ public final class CoreModelRoles {
             for (int i = 0; i < owner.inputs.size(); i++) inRates.put(i, owner.getInputSlotRate(i, RateBasis.EFFECTIVE));
             var outRates = new HashMap<Integer, Double>();
             for (int i = 0; i < owner.outputs.size(); i++) outRates.put(i, owner.getOutputSlotRate(i, RateBasis.EFFECTIVE));
-            return new CalcSnapshot(owner.id, getRoleType(), 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, CoreModelTypes.Energy.NONE, true, false, List.of(), inRates, outRates, Map.of(), Map.of());
+            return new CalcSnapshot(owner.id, getRoleType(), 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1, CoreModelTypes.Energy.NONE, Toggle.ON, Toggle.OFF, List.of(), inRates, outRates, Map.of(), Map.of());
         }
 
         /** Snapshot of a working card (machine or module); the caller computes the numbers in its own order. */
@@ -73,7 +73,7 @@ public final class CoreModelRoles {
                 outRates.put(i, owner.getOutputSlotRate(i, RateBasis.EFFECTIVE));
                 effOutChances.put(i, owner.getEffectiveOutputChance(i));
             }
-            return new CalcSnapshot(owner.id, getRoleType(), nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op == Toggle.ON, effCps < nomCps * 0.999 && op == Toggle.ON, warnings, inRates, outRates, effInChances, effOutChances);
+            return new CalcSnapshot(owner.id, getRoleType(), nomCps, effCps, singlePower, totPower, totPower * efficiency, durSec, totPar, et, op, effCps < nomCps * 0.999 && op == Toggle.ON ? Toggle.ON : Toggle.OFF, warnings, inRates, outRates, effInChances, effOutChances);
         }
     }
 
@@ -676,8 +676,8 @@ public final class CoreModelRoles {
         double durationSeconds,
         int totalParallel,
         CoreModelTypes.Energy energyType,
-        boolean isOperational,
-        boolean isStarved,
+        Toggle isOperational,
+        Toggle isStarved,
         List<Component> operationalWarnings,
         Map<Integer, Double> inputPortRates,
         Map<Integer, Double> outputPortRates,
@@ -685,7 +685,7 @@ public final class CoreModelRoles {
         Map<Integer, Double> effectiveOutputChances
 
     ) {
-        public static final CalcSnapshot EMPTY = new CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, CoreModelTypes.Energy.ELECTRIC_EU, true, false, List.of(), Map.of(), Map.of(), Map.of(), Map.of());
+        public static final CalcSnapshot EMPTY = new CalcSnapshot("", Type.MACHINE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, CoreModelTypes.Energy.ELECTRIC_EU, Toggle.ON, Toggle.OFF, List.of(), Map.of(), Map.of(), Map.of(), Map.of());
         public CalcSnapshot {
             operationalWarnings = List.copyOf(operationalWarnings);
             inputPortRates = Map.copyOf(inputPortRates);

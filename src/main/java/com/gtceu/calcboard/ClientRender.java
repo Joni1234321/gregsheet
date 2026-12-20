@@ -525,7 +525,7 @@ public final class ClientRender {
         }
 
         private static void hudButton(GuiGraphics graphics, Font font, double bx, double by, double mx, double my, String icon, int color) { ClientRenderBox.drawBtn(graphics, font, icon, (int) bx, (int) by, 20, 20, mx, my, color, color); }
-        private record LoadingTask(String title, int percent, boolean indeterminate, String statusText, String subtitle) {}
+        private record LoadingTask(String title, int percent, Toggle indeterminate, String statusText, String subtitle) {}
 
         public static void renderCentralLoadingCard(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, Toggle anyModalOpen, ClientGuiWidgets.FavoritesDock favoritesDockWidget) {
             if (anyModalOpen == Toggle.ON) return;
@@ -535,14 +535,14 @@ public final class ClientRender {
             if (ClientSearch.Cache.IS_CACHING == Toggle.ON) {
                 var prog = ClientSearch.Cache.CACHING_PROGRESS;
                 int pct = prog.phase().number() * 100 / ClientSearch.Cache.LoadPhase.values().length;
-                tasks.add(new LoadingTask(recipesTitle, pct, false, pct + "%", Component.translatable(prog.phase().key()).getString()));
+                tasks.add(new LoadingTask(recipesTitle, pct, Toggle.OFF, pct + "%", Component.translatable(prog.phase().key()).getString()));
             }
-            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, true, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
+            else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, Toggle.ON, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
             if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning == Toggle.ON) {
                 int pct = (int) Math.round(CoreCatalogAddon.Catalog.getInstance().exhaustiveProgress * 100.0);
-                tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_addons").getString(), pct, false, pct + "%", Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()));
+                tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_addons").getString(), pct, Toggle.OFF, pct + "%", Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()));
             }
-            if (CoreCatalogParts.Structures.initialized == Toggle.OFF) { tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_multiblocks").getString(), 50, true, inProgress, Component.translatable("gui.gtcalcboard.status.indexing_multiblocks").getString())); }
+            if (CoreCatalogParts.Structures.initialized == Toggle.OFF) { tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_multiblocks").getString(), 50, Toggle.ON, inProgress, Component.translatable("gui.gtcalcboard.status.indexing_multiblocks").getString())); }
             if (tasks.isEmpty()) return;
             int cardW = 340;
             int rowH = 34;
@@ -567,7 +567,7 @@ public final class ClientRender {
                 graphics.fill(barX, barY, barX + barW, barY + 3, Theme.CARD_LINE);
                 int fillX = barX;
                 int fillW = (int) (barW * Math.max(0.05f, Math.min(1.0f, task.percent / 100.0f)));
-                if (task.indeterminate) {
+                if (task.indeterminate == Toggle.ON) {
                     fillW = 45;
                     fillX += (int) ((System.currentTimeMillis() % 1500) / 1500.0f * (barW - fillW));
                 }
@@ -581,7 +581,7 @@ public final class ClientRender {
     /** Draws wires with priority badges and pulse dots, and keeps the hover index. Wires are worked out only on change. */
     public static class Wires {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
-        record Wire(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, String source, float[] path, int n, float[] box, float[] mid, int color, float thickness, float sat, float fromEff, float badgeCode, boolean showPriority, String label, float labelX) {}
+        record Wire(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, String source, float[] path, int n, float[] box, float[] mid, int color, float thickness, float sat, float fromEff, float badgeCode, Toggle showPriority, String label, float labelX) {}
         /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         record Gap(int over, int under, float[] overPiece, float[] underPiece) {}
         /** A dot where wires p and q from one output part ways. */
@@ -712,7 +712,7 @@ public final class ClientRender {
                     int mult = Particles.getBatchMultiplier(fromNode);
                     if (mult > 1) badgeCode = mult;
                 }
-                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), Arrays.copyOf(path, 2 * n), n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority, label, labelX));
+                built.add(new Wire(edge, pts, fromNode, wire.to(), wire.source(), Arrays.copyOf(path, 2 * n), n, box, mid, color, thickness, sat, fromEff, badgeCode, showPriority ? Toggle.ON : Toggle.OFF, label, labelX));
             }
             wires = built;
             colors = new int[built.size()];
@@ -765,7 +765,7 @@ public final class ClientRender {
             }
             if (zoom < 0.28) return;
             for (Wire w : visible) {
-                if (!w.showPriority()) continue;
+                if (w.showPriority() == Toggle.OFF) continue;
                 graphics.pose().pushPose();
                 graphics.pose().translate(w.mid()[0], w.mid()[1], 0.0f);
                 graphics.pose().scale(0.65f, 0.65f, 1.0f);

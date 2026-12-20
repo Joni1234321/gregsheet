@@ -505,7 +505,7 @@ public class ViewerJei implements IModPlugin {
                 CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                 if (cap != null && !cap.availableWorkstations().isEmpty()) {
                     workstations.addAll(cap.availableWorkstations());
-                    if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
+                    if (cap.hasMultiblockOption() == Toggle.ON && cap.hasSingleblockOption() == Toggle.OFF) {
                         node.setMultiblock(Build.MULTIBLOCK);
                         workstations.removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws));
                     }

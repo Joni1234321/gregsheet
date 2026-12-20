@@ -52,12 +52,12 @@ public final class CompatGregtechMultiblocks {
             if (caps.isTurbine()) CoreCatalogMultiblocks.registerTurbine(id, null, caps.turbineTier(), caps.turbineBaseEnergy());
             if (caps.isSteam()) { CoreCatalogMultiblocks.registerSteamMultiblock(id, caps.defaultParallel(), caps.steamDrainRate()); }
             else if (caps.defaultParallel() > 1) { CoreCatalogMultiblocks.registerDefaultParallel(id, caps.defaultParallel()); }
-            if (caps.supportsParallelHatch()) CoreCatalogMultiblocks.registerParallelHatchMultiblock(id);
-            if (caps.supportsBatchMode()) CoreCatalogMultiblocks.registerBatchModeMultiblock(id);
-            if (caps.supportsThroughputBoosting()) CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(id);
-            if (caps.supportsBulkProcessing()) CoreCatalogMultiblocks.registerBulkProcessingMultiblock(id);
-            if (caps.supportsOverpressure()) CoreCatalogMultiblocks.registerOverpressureMultiblock(id);
-            if (caps.supportsLaserHatch()) CoreCatalogMultiblocks.registerLaserHatchMultiblock(id);
+            if (caps.supportsParallelHatch() == Toggle.ON) CoreCatalogMultiblocks.registerParallelHatchMultiblock(id);
+            if (caps.supportsBatchMode() == Toggle.ON) CoreCatalogMultiblocks.registerBatchModeMultiblock(id);
+            if (caps.supportsThroughputBoosting() == Toggle.ON) CoreCatalogMultiblocks.registerThroughputBoostingMultiblock(id);
+            if (caps.supportsBulkProcessing() == Toggle.ON) CoreCatalogMultiblocks.registerBulkProcessingMultiblock(id);
+            if (caps.supportsOverpressure() == Toggle.ON) CoreCatalogMultiblocks.registerOverpressureMultiblock(id);
+            if (caps.supportsLaserHatch() == Toggle.ON) CoreCatalogMultiblocks.registerLaserHatchMultiblock(id);
             if (caps.hasNativePerfectOverclock() == Toggle.ON) CoreCatalogMultiblocks.registerPerfectOverclockMachine(id);
             // Register the machine for each of its recipe types, and for the related category of each.
             for (Object rt : CompatGregtechReflection.getRecipeTypes(def)) {

@@ -437,7 +437,7 @@ public final class CompatGregtechRecipes {
             CoreMods.ViewerBridge bridge = CoreMods.ViewerBridges.getActiveBridge();
             if (bridge != null && recipeObj != null) bridge.findAllWorkstations(recipeObj).forEach(ws -> addUniqueWorkstation(workstations, ws));
             if (categoryId != null) { CompatGregtechMachines.Workstations.deductMultiblocksFromGTRegistries(categoryId).forEach(ws -> addUniqueWorkstation(workstations, ws)); }
-            if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) { workstations.removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws)); }
+            if (cap.hasMultiblockOption() == Toggle.ON && cap.hasSingleblockOption() == Toggle.OFF) { workstations.removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws)); }
             if (workstations.isEmpty()) addUniqueWorkstation(workstations, initialIcon);
             return workstations;
         }
@@ -446,7 +446,7 @@ public final class CompatGregtechRecipes {
 
         private static boolean isMultiblockOnly(ResourceLocation categoryId, List<ResourceLocation> workstations) {
             CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(categoryId);
-            if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) return true;
+            if (cap.hasMultiblockOption() == Toggle.ON && cap.hasSingleblockOption() == Toggle.OFF) return true;
             return !workstations.isEmpty() && workstations.stream().allMatch(CoreCatalogMultiblocks::isMultiblock);
         }
 

@@ -572,7 +572,7 @@ public final class CoreModelNodeLogic {
         public static boolean isMultiblockOnly(CoreModelNode node) {
             if (node.isModule()) return false;
             CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId());
-            return cap.hasMultiblockOption() && !cap.hasSingleblockOption();
+            return cap.hasMultiblockOption() == Toggle.ON && cap.hasSingleblockOption() == Toggle.OFF;
         }
 
         public static ResourceLocation getWorkstationForTier(CoreModelNode node, CoreModelTypes.Voltage tier) {
@@ -599,7 +599,7 @@ public final class CoreModelNodeLogic {
         public static boolean hasMultiblockOption(CoreModelNode node) {
             if (node.isModule()) return false;
             if (node.isMultiblock() || canUseCoils(node)) return true;
-            if (CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId()).hasMultiblockOption()) return true;
+            if (CoreCatalogCapabilities.INSTANCE.getCapability(node.getRecipeCategoryId()).hasMultiblockOption() == Toggle.ON) return true;
             return node.getAvailableWorkstations().stream().anyMatch(CoreCatalogMultiblocks::isMultiblock);
         }
 
@@ -639,7 +639,7 @@ public final class CoreModelNodeLogic {
             if (!CoreMods.getAdapterForNode(node).canUseCoils(node)) return false;
             if (node.getRecipeTemperature() > 0) return true;
             ResourceLocation catId = node.getRecipeCategoryId();
-            if (CoreCatalogCapabilities.INSTANCE.getCapability(catId).canUseCoils()) return true;
+            if (CoreCatalogCapabilities.INSTANCE.getCapability(catId).canUseCoils() == Toggle.ON) return true;
             if (CoreCatalogMultiblocks.isCoilMultiblock(node.getMachineIcon()) || CoreCatalogMultiblocks.isCoilRecipeCategory(catId)) return true;
             return node.getAvailableWorkstations().stream().anyMatch(CoreCatalogMultiblocks::isCoilMultiblock);
         }

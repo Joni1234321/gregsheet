@@ -43,13 +43,13 @@ public final class ClientGuiPages {
         private static final int INDENT = 8;
         private static final float ICON_SCALE = 0.625f;
         private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d+");
-        private record TreeItemRef(boolean isFolder, String idOrPath) {}
+        private record TreeItemRef(Toggle isFolder, String idOrPath) {}
 
         /** A row: a folder (page == null) or a page; a module page sits {@code sub} levels under its page. */
         private record Row(FolderTreeNode node, CoreStoragePages.Page page, int sub) {
             int depth() { return page == null ? node.depth - 1 : node.depth + sub; }
             boolean isModule() { return page != null && page.isModuleSubPage(); }
-            TreeItemRef ref() { return page == null ? new TreeItemRef(true, node.folderPath) : new TreeItemRef(false, page.id); }
+            TreeItemRef ref() { return page == null ? new TreeItemRef(Toggle.ON, node.folderPath) : new TreeItemRef(Toggle.OFF, page.id); }
         }
 
         private static final class FolderTreeNode {
@@ -82,9 +82,9 @@ public final class ClientGuiPages {
         private double archiveScrollY = 0;
 
         /** One scrolling part of the list: the pages, or the Archive below them. */
-        private record Section(List<Row> rows, int top, int bottom, boolean archive) {
-            int scroll(Browser b) { return (int) (archive ? b.archiveScrollY : b.scrollY); }
-            int maxScroll() { return Math.max(0, rows.size() * ROW_H + (archive ? 0 : ROW_H) - (bottom - top)); }
+        private record Section(List<Row> rows, int top, int bottom, Toggle archive) {
+            int scroll(Browser b) { return (int) (archive == Toggle.ON ? b.archiveScrollY : b.scrollY); }
+            int maxScroll() { return Math.max(0, rows.size() * ROW_H + (archive == Toggle.ON ? 0 : ROW_H) - (bottom - top)); }
         }
 
         /** The row being renamed and its text box, else null. */
@@ -130,7 +130,7 @@ public final class ClientGuiPages {
 
         public void onPagesDeleted(Collection<String> pageIds) {
             selectedPageIds.removeAll(pageIds);
-            if (cursor != null && !cursor.isFolder() && pageIds.contains(cursor.idOrPath())) cursor = null;
+            if (cursor != null && cursor.isFolder() == Toggle.OFF && pageIds.contains(cursor.idOrPath())) cursor = null;
         }
 
         private boolean inArea(double mouseX, double mouseY) { return hit(mouseX, mouseY, x, top, w, bottom - top); }
@@ -224,9 +224,9 @@ public final class ClientGuiPages {
         private List<Section> sections() {
             List<Row> rows = visibleRows();
             List<Row> archive = rows.stream().filter(Browser::inArchive).toList();
-            if (archive.isEmpty()) return List.of(new Section(rows, listTop(), bottom, false));
+            if (archive.isEmpty()) return List.of(new Section(rows, listTop(), bottom, Toggle.OFF));
             int split = bottom - Math.min(archive.size() * ROW_H, Math.max(ROW_H, (bottom - listTop()) / 3));
-            return List.of(new Section(rows.stream().filter(r -> !inArchive(r)).toList(), listTop(), split - 1, false), new Section(archive, split, bottom, true));
+            return List.of(new Section(rows.stream().filter(r -> !inArchive(r)).toList(), listTop(), split - 1, Toggle.OFF), new Section(archive, split, bottom, Toggle.ON));
         }
 
         private Section sectionAt(double mouseY) {
@@ -241,9 +241,9 @@ public final class ClientGuiPages {
             return i >= 0 && i < s.rows().size() ? s.rows().get(i) : null;
         }
 
-        private boolean isSelected(TreeItemRef ref) { return (ref.isFolder() ? selectedFolderPaths : selectedPageIds).contains(ref.idOrPath()); }
+        private boolean isSelected(TreeItemRef ref) { return (ref.isFolder() == Toggle.ON ? selectedFolderPaths : selectedPageIds).contains(ref.idOrPath()); }
         private int selectedCount() { return selectedFolderPaths.size() + selectedPageIds.size(); }
-        private void addToSelection(TreeItemRef ref) { (ref.isFolder() ? selectedFolderPaths : selectedPageIds).add(ref.idOrPath()); }
+        private void addToSelection(TreeItemRef ref) { (ref.isFolder() == Toggle.ON ? selectedFolderPaths : selectedPageIds).add(ref.idOrPath()); }
 
         private void selectOnly(TreeItemRef ref) {
             selectedFolderPaths.clear();
@@ -273,7 +273,7 @@ public final class ClientGuiPages {
                 int y = s.rows().stream().map(Row::ref).toList().indexOf(ref) * ROW_H;
                 if (y < 0) continue;
                 double scroll = Math.max(y + ROW_H - (s.bottom() - s.top()), Math.min(s.scroll(this), y));
-                if (s.archive()) archiveScrollY = scroll; else scrollY = scroll;
+                if (s.archive() == Toggle.ON) archiveScrollY = scroll; else scrollY = scroll;
             }
         }
 
@@ -371,13 +371,13 @@ public final class ClientGuiPages {
             Row under = inList(mouseX, mouseY) ? rowAt(mouseY) : null;
             String dropFolder = isDragging == Toggle.ON && inList(mouseX, mouseY) ? folderOf(under) : null;
             for (Section sec : sections) {
-                if (sec.archive()) graphics.fill(x, sec.top() - 1, x + w, sec.top(), ClientGui.Theme.LINE);
+                if (sec.archive() == Toggle.ON) graphics.fill(x, sec.top() - 1, x + w, sec.top(), ClientGui.Theme.LINE);
                 int max = sec.maxScroll();
-                if (sec.archive()) archiveScrollY = Math.max(0, Math.min(max, archiveScrollY)); else maxScrollY = max;
-                if (!sec.archive()) scrollY = Math.max(0, Math.min(max, scrollY));
+                if (sec.archive() == Toggle.ON) archiveScrollY = Math.max(0, Math.min(max, archiveScrollY)); else maxScrollY = max;
+                if (sec.archive() == Toggle.OFF) scrollY = Math.max(0, Math.min(max, scrollY));
                 int scroll = sec.scroll(this);
                 ClientGui.Scissor.enableScissor(graphics, x, sec.top(), x + w, sec.bottom());
-                if ("".equals(dropFolder) && !sec.archive()) graphics.fill(x, sec.top(), x + w, sec.bottom(), ClientGui.Theme.ROW_HOVER);
+                if ("".equals(dropFolder) && sec.archive() == Toggle.OFF) graphics.fill(x, sec.top(), x + w, sec.bottom(), ClientGui.Theme.ROW_HOVER);
                 for (int i = scroll / ROW_H; i < sec.rows().size(); i++) {
                     int y = sec.top() - scroll + i * ROW_H;
                     if (y > sec.bottom()) break;
@@ -463,7 +463,7 @@ public final class ClientGuiPages {
 
         private static String nameOf(TreeItemRef ref) {
             String id = ref.idOrPath();
-            return ref.isFolder() ? id.substring(id.lastIndexOf('/') + 1) : CoreStorage.PageRegistry.resolvePage(id).name;
+            return ref.isFolder() == Toggle.ON ? id.substring(id.lastIndexOf('/') + 1) : CoreStorage.PageRegistry.resolvePage(id).name;
         }
 
         // ---------------------------------------------------------------- actions
@@ -514,7 +514,7 @@ public final class ClientGuiPages {
             searchBox.setValue("");
             collapsedFolders.remove(folder);
             screen.pageTabBar.addPage(folder);
-            startRename(new TreeItemRef(false, pages().getActivePage().id));
+            startRename(new TreeItemRef(Toggle.OFF, pages().getActivePage().id));
         }
 
         /** A folder only exists while it holds a page, so a new folder starts with one. */
@@ -527,7 +527,7 @@ public final class ClientGuiPages {
             for (int n = 2; taken.contains(path); n++) path = base + " " + n;
             pages().notifyFolderCreated(path);
             screen.pageTabBar.addPage(path);
-            startRename(new TreeItemRef(true, path));
+            startRename(new TreeItemRef(Toggle.ON, path));
         }
 
         private void collapseAll() {
@@ -538,7 +538,7 @@ public final class ClientGuiPages {
         }
 
         private void startRename(TreeItemRef ref) {
-            if (ref.equals(new TreeItemRef(true, CoreStoragePages.ARCHIVE)) || (!ref.isFolder() && CoreStorage.PageRegistry.resolvePage(ref.idOrPath()).isModuleSubPage())) return;
+            if (ref.equals(new TreeItemRef(Toggle.ON, CoreStoragePages.ARCHIVE)) || (ref.isFolder() == Toggle.OFF && CoreStorage.PageRegistry.resolvePage(ref.idOrPath()).isModuleSubPage())) return;
             renaming = ref;
             renameBox = ClientGuiDock.newField(Component.empty(), 64);
             renameBox.setValue(nameOf(ref));
@@ -554,7 +554,7 @@ public final class ClientGuiPages {
             if (renaming == null) return;
             String name = renameBox.getValue().trim();
             String id = renaming.idOrPath();
-            boolean folder = renaming.isFolder();
+            boolean folder = renaming.isFolder() == Toggle.ON;
             renaming = null;
             renameBox = null;
             if (keep == Toggle.OFF || name.isEmpty()) return;
@@ -568,7 +568,7 @@ public final class ClientGuiPages {
             if (path.equals(id)) return;
             pages().renameFolder(id, path);
             for (String f : List.copyOf(collapsedFolders)) { if ((f + "/").startsWith(id + "/") && collapsedFolders.remove(f)) collapsedFolders.add(path + f.substring(id.length())); }
-            selectOnly(new TreeItemRef(true, path));
+            selectOnly(new TreeItemRef(Toggle.ON, path));
         }
 
         // ---------------------------------------------------------------- mouse and keys
@@ -614,7 +614,7 @@ public final class ClientGuiPages {
                 openRowMenu(mouseX, mouseY, row);
             } else if (button == 0) {
                 if (Screen.hasControlDown()) {
-                    flip(ref.isFolder() ? selectedFolderPaths : selectedPageIds, ref.idOrPath());
+                    flip(ref.isFolder() == Toggle.ON ? selectedFolderPaths : selectedPageIds, ref.idOrPath());
                     cursor = ref;
                 }
                 else if (Screen.hasShiftDown() && cursor != null) { selectRange(ref); }
@@ -642,7 +642,7 @@ public final class ClientGuiPages {
             if (isDragging == Toggle.OFF) {
                 // A plain click selects just that row once the mouse is released, and folds or unfolds a folder.
                 selectOnly(dragging);
-                if (dragging.isFolder()) flip(collapsedFolders, dragging.idOrPath());
+                if (dragging.isFolder() == Toggle.ON) flip(collapsedFolders, dragging.idOrPath());
             } else if (inList(mouseX, mouseY)) {
                 String target = folderOf(rowAt(mouseY));
                 if (!isSelected(dragging)) selectOnly(dragging);
@@ -665,7 +665,7 @@ public final class ClientGuiPages {
                 return;
             }
             Section sec = sectionAt(mouseY);
-            if (sec != null && sec.archive()) archiveScrollY = Math.max(0, Math.min(sec.maxScroll(), archiveScrollY - delta * 2 * ROW_H));
+            if (sec != null && sec.archive() == Toggle.ON) archiveScrollY = Math.max(0, Math.min(sec.maxScroll(), archiveScrollY - delta * 2 * ROW_H));
             else scrollY = Math.max(0, Math.min(maxScrollY, scrollY - delta * 2 * ROW_H));
         }
 
@@ -694,15 +694,15 @@ public final class ClientGuiPages {
             int i = rows.stream().map(Row::ref).toList().indexOf(cursor);
             if (i < 0) return false;
             String folder = rows.get(i).node().folderPath;
-            boolean onFolder = cursor.isFolder();
+            boolean onFolder = cursor.isFolder() == Toggle.ON;
             switch (keyCode) {
                 case GLFW.GLFW_KEY_UP -> reveal(rows.get(Math.max(0, i - 1)).ref());
                 case GLFW.GLFW_KEY_DOWN -> reveal(rows.get(Math.min(rows.size() - 1, i + 1)).ref());
                 case GLFW.GLFW_KEY_RIGHT -> { if (onFolder) collapsedFolders.remove(folder); }
                 case GLFW.GLFW_KEY_LEFT -> {
                     if (onFolder && !collapsedFolders.contains(folder)) collapsedFolders.add(folder);
-                    else if (onFolder && folder.contains("/")) reveal(new TreeItemRef(true, folder.substring(0, folder.lastIndexOf('/'))));
-                    else if (!onFolder && !folder.isEmpty()) reveal(new TreeItemRef(true, folder));
+                    else if (onFolder && folder.contains("/")) reveal(new TreeItemRef(Toggle.ON, folder.substring(0, folder.lastIndexOf('/'))));
+                    else if (!onFolder && !folder.isEmpty()) reveal(new TreeItemRef(Toggle.ON, folder));
                 }
                 case GLFW.GLFW_KEY_F2 -> startRename(cursor);
                 case GLFW.GLFW_KEY_DELETE -> {
@@ -747,7 +747,7 @@ public final class ClientGuiPages {
         /** As wide as the widest tier label, so the name starts at the same spot whatever the tier. */
         private static int tierSlot = 0;
         /** One tab as laid out this frame; x is before horizontal scrolling. */
-        private record Tab(int index, String name, boolean ae2, CoreModelTypes.Voltage tier, boolean active, int x, int w) {}
+        private record Tab(int index, String name, Toggle ae2, CoreModelTypes.Voltage tier, Toggle active, int x, int w) {}
         private final ClientGuiScreen screen;
         private int editingPageIndex = -1;
         public EditBox renameBox = null;
@@ -783,7 +783,7 @@ public final class ClientGuiPages {
                 String name = page != null ? page.name : "Page 1";
                 boolean ae2 = page != null && CompatAe2.Patterns.getInstance().isPageBound(page.id);
                 CoreModelTypes.Voltage tier = page != null ? page.defaultVoltageTier : null;
-                tabs.add(new Tab(i, name, ae2, tier, i == activeIdx, x, TAB_W));
+                tabs.add(new Tab(i, name, ae2 ? Toggle.ON : Toggle.OFF, tier, i == activeIdx ? Toggle.ON : Toggle.OFF, x, TAB_W));
                 x += TAB_W + 3;
             }
             return tabs;
@@ -803,7 +803,7 @@ public final class ClientGuiPages {
         /** The name after the tier, "AE2" first when linked to a pattern, cut with ".." to fit. True if cut. */
         private static boolean drawName(GuiGraphics graphics, Font font, Tab tab, int maxX, int y, int color) {
             int x = tab.x() + 4 + tierSlot(font) + 4;
-            if (tab.ae2()) x = graphics.drawString(font, "AE2 ", x, y, ClientGui.Theme.INPUT, false);
+            if (tab.ae2() == Toggle.ON) x = graphics.drawString(font, "AE2 ", x, y, ClientGui.Theme.INPUT, false);
             String full = tab.name();
             boolean cut = font.width(full) > maxX - x;
             graphics.drawString(font, cut ? font.plainSubstrByWidth(full, maxX - x - font.width("..")) + ".." : full, x, y, color, false);
@@ -866,7 +866,7 @@ public final class ClientGuiPages {
             int w = tab.w();
             boolean hover = hit(virtualMouseX, mouseY, x, tabY, w, TAB_HEIGHT);
             // Active tab: a raised panel joined to the bar below, amber along its top. Others are flat text.
-            if (tab.active()) {
+            if (tab.active() == Toggle.ON) {
                 graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT + 2, ClientGui.Theme.PANEL);
                 graphics.fill(x, tabY, x + 1, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
                 graphics.fill(x + w - 1, tabY, x + w, tabY + TAB_HEIGHT + 2, ClientGui.Theme.LINE);
@@ -878,7 +878,7 @@ public final class ClientGuiPages {
                 return;
             }
             drawTierBadge(graphics, tab.tier(), x + 4, tabY + 3, ClientGui.TierLabel.width(tab.tier()), overBadge(font, tab, virtualMouseX, mouseY, tabY) ? Toggle.ON : Toggle.OFF);
-            boolean cut = drawName(graphics, font, tab, x + w - (count > 1 ? 15 : 4), tabY + 5, tab.active() || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
+            boolean cut = drawName(graphics, font, tab, x + w - (count > 1 ? 15 : 4), tabY + 5, tab.active() == Toggle.ON || hover ? ClientGui.Theme.TEXT : ClientGui.Theme.MUTED);
             if (cut && hover) tip = tab.name();
             if (count > 1) {
                 int closeX = x + w - 12;

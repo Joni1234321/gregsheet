@@ -20,7 +20,7 @@ public final class CompatPipes {
     /** Fluid pipe mB/t and item pipe rate multipliers, smallest to Huge. */
     private static final int[] GT_FLUID_MULT = {1, 2, 6, 12, 24};
     private static final double[] GT_ITEM_MULT = {0, 0.5, 1, 2, 4};
-    private record Material(String name, double base, boolean gasProof, boolean cryoProof, int maxTemp) {}
+    private record Material(String name, double base, Toggle gasProof, Toggle cryoProof, int maxTemp) {}
     private static List<Material> fluidPipes = List.of(), itemPipes = List.of();
     private static final Map<String, Fit> CACHE = new HashMap<>();
 
@@ -52,7 +52,7 @@ public final class CompatPipes {
         Object state = Reflect.call(gtFluid, "getState");
         boolean gas = state != null ? !"LIQUID".equals(state.toString()) : gtFluid instanceof net.minecraft.world.level.material.Fluid f && f.getFluidType().isLighterThanAir();
         int temp = gtFluid instanceof net.minecraft.world.level.material.Fluid f ? f.getFluidType().getTemperature() : 300;
-        for (Material m : fluid ? fluidPipes : itemPipes) { if (!fluid || ((m.gasProof() || !gas) && m.maxTemp() >= temp && (m.cryoProof() || temp >= 120))) usable.add(m); }
+        for (Material m : fluid ? fluidPipes : itemPipes) { if (!fluid || ((m.gasProof() == Toggle.ON || !gas) && m.maxTemp() >= temp && (m.cryoProof() == Toggle.ON || temp >= 120))) usable.add(m); }
         if (usable.isEmpty()) return null;
         int step = -1;
         Material main = null;
@@ -90,9 +90,9 @@ public final class CompatPipes {
             String name = Reflect.call(material, "getLocalizedName") instanceof Component c ? c.getString() : String.valueOf(Reflect.call(material, "getName"));
             if (Boolean.TRUE.equals(Reflect.call(material, "hasProperty", fluidKey))) {
                 Object p = Reflect.call(material, "getProperty", fluidKey);
-                if (Reflect.call(p, "getThroughput") instanceof Integer t && Reflect.call(p, "getMaxFluidTemperature") instanceof Integer max) { fluids.add(new Material(name, t, Boolean.TRUE.equals(Reflect.call(p, "isGasProof")), Boolean.TRUE.equals(Reflect.call(p, "isCryoProof")), max)); }
+                if (Reflect.call(p, "getThroughput") instanceof Integer t && Reflect.call(p, "getMaxFluidTemperature") instanceof Integer max) { fluids.add(new Material(name, t, Boolean.TRUE.equals(Reflect.call(p, "isGasProof")) ? Toggle.ON : Toggle.OFF, Boolean.TRUE.equals(Reflect.call(p, "isCryoProof")) ? Toggle.ON : Toggle.OFF, max)); }
             }
-            if (Boolean.TRUE.equals(Reflect.call(material, "hasProperty", itemKey)) && Reflect.call(Reflect.call(material, "getProperty", itemKey), "getTransferRate") instanceof Float r) { items.add(new Material(name, r, true, true, Integer.MAX_VALUE)); }
+            if (Boolean.TRUE.equals(Reflect.call(material, "hasProperty", itemKey)) && Reflect.call(Reflect.call(material, "getProperty", itemKey), "getTransferRate") instanceof Float r) { items.add(new Material(name, r, Toggle.ON, Toggle.ON, Integer.MAX_VALUE)); }
         }
         fluids.sort(Comparator.comparingDouble(Material::base));
         items.sort(Comparator.comparingDouble(Material::base));

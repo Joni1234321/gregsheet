@@ -74,7 +74,7 @@ public final class CompatGregtechHatches {
 
     public static class EnergyHatches {
         private static final Map<ResourceLocation, EnergyHatchStats> STATS_CACHE = new ConcurrentHashMap<>();
-        private static final EnergyHatchStats NULL_STATS = new EnergyHatchStats(null, 0, false, false, false);
+        private static final EnergyHatchStats NULL_STATS = new EnergyHatchStats(null, 0, Toggle.OFF, Toggle.OFF, Toggle.OFF);
         private static final Map<ResourceLocation, EnergyHatchStats> KNOWN_HATCH_SPECS = buildKnownHatchSpecs();
         private static final Set<String> LASER_PART_NAMES = Set.of("LaserHatchPartMachine", "LaserTargetHatchPartMachine", "LaserSourceHatchPartMachine", "SubstationLaserTargetPartMachine");
         private static final Class<?> ENERGY_HATCH_PART_CLS = Reflect.cls("com.gregtechceu.gtceu.common.machine.multiblock.part.EnergyHatchPartMachine");
@@ -95,18 +95,18 @@ public final class CompatGregtechHatches {
                 for (boolean out : new boolean[] {false, true}) {
                     String dir = out ? "output" : "input";
                     String laser = out ? "source" : "target";
-                    map.put(t + "_energy_" + dir + "_hatch", new EnergyHatchStats(tier, 2, false, false, out));
-                    for (int amp : new int[] {4, 16}) map.put(t + "_energy_" + dir + "_hatch_" + amp + "a", new EnergyHatchStats(tier, amp, false, false, out));
-                    map.put(t + "_substation_" + dir + "_hatch_64a", new EnergyHatchStats(tier, 64, false, true, out));
-                    map.put(t + "_laser_" + laser + "_hatch", new EnergyHatchStats(tier, 256, true, false, out));
+                    map.put(t + "_energy_" + dir + "_hatch", new EnergyHatchStats(tier, 2, Toggle.OFF, Toggle.OFF, out ? Toggle.ON : Toggle.OFF));
+                    for (int amp : new int[] {4, 16}) map.put(t + "_energy_" + dir + "_hatch_" + amp + "a", new EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, out ? Toggle.ON : Toggle.OFF));
+                    map.put(t + "_substation_" + dir + "_hatch_64a", new EnergyHatchStats(tier, 64, Toggle.OFF, Toggle.ON, out ? Toggle.ON : Toggle.OFF));
+                    map.put(t + "_laser_" + laser + "_hatch", new EnergyHatchStats(tier, 256, Toggle.ON, Toggle.OFF, out ? Toggle.ON : Toggle.OFF));
                     for (int amp : new int[] {256, 1024, 4096}) {
-                        EnergyHatchStats stats = new EnergyHatchStats(tier, amp, true, false, out);
+                        EnergyHatchStats stats = new EnergyHatchStats(tier, amp, Toggle.ON, Toggle.OFF, out ? Toggle.ON : Toggle.OFF);
                         map.put(t + "_laser_" + laser + "_hatch_" + amp + "a", stats);
                         map.put(t + "_" + amp + "a_laser_" + laser + "_hatch", stats);
                     }
                 }
                 for (int amp : new int[] {64, 256, 1024, 4096, 16384}) {
-                    EnergyHatchStats dream = new EnergyHatchStats(tier, amp, false, false, false);
+                    EnergyHatchStats dream = new EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, Toggle.OFF);
                     String prefix = "start_core:" + tier.name().toLowerCase(Locale.ROOT) + "_" + amp + "a_dream_link";
                     map.put(prefix + "_energy_hatch", dream);
                     map.put(prefix + "_hatch", dream);
@@ -117,8 +117,8 @@ public final class CompatGregtechHatches {
             return Map.copyOf(byId);
         }
 
-        public record EnergyHatchStats(CoreModelTypes.Voltage tier, int amperage, boolean isLaser, boolean isSubstation, boolean isDynamo) {}
-        private static CompatGregtechAddons.EnergyHatch hatchAddon(ResourceLocation id, String name, EnergyHatchStats stats) { return new CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier(), stats.amperage(), stats.isLaser() ? Toggle.ON : Toggle.OFF, stats.isSubstation() ? Toggle.ON : Toggle.OFF, Toggle.OFF, stats.isDynamo() ? Toggle.ON : Toggle.OFF); }
+        public record EnergyHatchStats(CoreModelTypes.Voltage tier, int amperage, Toggle isLaser, Toggle isSubstation, Toggle isDynamo) {}
+        private static CompatGregtechAddons.EnergyHatch hatchAddon(ResourceLocation id, String name, EnergyHatchStats stats) { return new CompatGregtechAddons.EnergyHatch(id.toString(), name, formatHatchDescription(stats), id, stats.tier(), stats.amperage(), stats.isLaser(), stats.isSubstation(), Toggle.OFF, stats.isDynamo()); }
         private static void addIfAbsent(List<CoreCatalogAddon> collector, CoreCatalogAddon addon) { if (!CompatGregtechAddons.Crawler.containsAddonId(collector, addon.id)) collector.add(addon); }
 
         /** From GTCEu's machine registry and the item registry; the default set fills in when inputs or dynamos are missing. */
@@ -179,7 +179,7 @@ public final class CompatGregtechHatches {
         }
 
         private static String formatHatchDescription(EnergyHatchStats stats) {
-            String kind = stats.isDynamo() ? (stats.isLaser() ? "Laser Source Output" : "Dynamo Output Hatch") : (stats.isLaser() ? "Laser Target Input" : "Energy Input Hatch");
+            String kind = stats.isDynamo() == Toggle.ON ? (stats.isLaser() == Toggle.ON ? "Laser Source Output" : "Dynamo Output Hatch") : (stats.isLaser() == Toggle.ON ? "Laser Target Input" : "Energy Input Hatch");
             return String.format(Locale.ROOT, "%s (%s, %,dA)", kind, stats.tier().name, stats.amperage());
         }
 
@@ -194,7 +194,7 @@ public final class CompatGregtechHatches {
             EnergyHatchStats stats = getEnergyHatchStats(hatchId, Toggle.ON);
             int amp = stats != null ? stats.amperage() : 2;
             String name = targetTier.name + (isDynamo ? " Dynamo Hatch (" : " Energy Input Hatch (") + amp + "A)";
-            CompatGregtechAddons.Lifecycle.onAddonInstalled(node, hatchAddon(hatchId, name, new EnergyHatchStats(targetTier, amp, false, false, isDynamo)));
+            CompatGregtechAddons.Lifecycle.onAddonInstalled(node, hatchAddon(hatchId, name, new EnergyHatchStats(targetTier, amp, Toggle.OFF, Toggle.OFF, isDynamo ? Toggle.ON : Toggle.OFF)));
             node.setTargetTier(targetTier);
             node.markOverclockDirty();
             return true;
@@ -207,20 +207,20 @@ public final class CompatGregtechHatches {
             CoreModelTypes.Voltage[] tiers = CoreModelTypes.Voltage.values();
             for (CoreModelTypes.Voltage tier : tiers) {
                 ResourceLocation id = id("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_energy_" + dir + "_hatch");
-                addIfAbsent(collector, hatchAddon(id, tier.name + " " + labelBase + " (2A)", new EnergyHatchStats(tier, 2, false, false, isDynamo == Toggle.ON)));
+                addIfAbsent(collector, hatchAddon(id, tier.name + " " + labelBase + " (2A)", new EnergyHatchStats(tier, 2, Toggle.OFF, Toggle.OFF, isDynamo)));
             }
             for (int amp : new int[] {4, 16}) {
                 for (CoreModelTypes.Voltage tier : tiers) {
                     if (tier.ordinal() < CoreModelTypes.Voltage.EV.ordinal()) continue;
                     ResourceLocation id = id("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_energy_" + dir + "_hatch_" + amp + "a");
-                    addIfAbsent(collector, hatchAddon(id, tier.name + " " + amp + "A " + labelBase, new EnergyHatchStats(tier, amp, false, false, isDynamo == Toggle.ON)));
+                    addIfAbsent(collector, hatchAddon(id, tier.name + " " + amp + "A " + labelBase, new EnergyHatchStats(tier, amp, Toggle.OFF, Toggle.OFF, isDynamo)));
                 }
             }
             String subLabel = isDynamo == Toggle.ON ? "64A Substation Dynamo Hatch" : "64A Substation Input Hatch";
             for (CoreModelTypes.Voltage tier : tiers) {
                 if (tier.ordinal() < CoreModelTypes.Voltage.IV.ordinal()) continue;
                 ResourceLocation id = id("gtceu:" + tier.name().toLowerCase(Locale.ROOT) + "_substation_" + dir + "_hatch_64a");
-                addIfAbsent(collector, hatchAddon(id, tier.name + " " + subLabel, new EnergyHatchStats(tier, 64, false, true, isDynamo == Toggle.ON)));
+                addIfAbsent(collector, hatchAddon(id, tier.name + " " + subLabel, new EnergyHatchStats(tier, 64, Toggle.OFF, Toggle.ON, isDynamo)));
             }
             String kind = isDynamo == Toggle.ON ? "source" : "target";
             String label = isDynamo == Toggle.ON ? "Laser Source Hatch" : "Laser Target Hatch";
@@ -229,7 +229,7 @@ public final class CompatGregtechHatches {
                 String tierLower = tier.name().toLowerCase(Locale.ROOT);
                 for (int amp : new int[] {256, 1024, 4096}) {
                     String name = String.format(Locale.ROOT, "%s %,dA %s", tier.name, amp, label);
-                    EnergyHatchStats stats = new EnergyHatchStats(tier, amp, true, false, isDynamo == Toggle.ON);
+                    EnergyHatchStats stats = new EnergyHatchStats(tier, amp, Toggle.ON, Toggle.OFF, isDynamo);
                     addIfAbsent(collector, hatchAddon(id("gtceu:" + tierLower + "_laser_" + kind + "_hatch_" + amp + "a"), name, stats));
                     addIfAbsent(collector, hatchAddon(id("gtceu:" + tierLower + "_" + amp + "a_laser_" + kind + "_hatch"), name, stats));
                 }
@@ -246,7 +246,7 @@ public final class CompatGregtechHatches {
                 STATS_CACHE.put(id, or(stats, NULL_STATS));
             }
             if (stats == NULL_STATS) return null;
-            return (allowDynamo == Toggle.OFF && stats.isDynamo()) ? null : stats;
+            return (allowDynamo == Toggle.OFF && stats.isDynamo() == Toggle.ON) ? null : stats;
         }
 
         private static EnergyHatchStats queryStatsFromGTRegistries(ResourceLocation id) {
@@ -271,12 +271,12 @@ public final class CompatGregtechHatches {
             EnergyHatchStats knownSpec = id != null ? KNOWN_HATCH_SPECS.get(id) : null;
             if (!matchedAbility && !isEnergyPartClass && knownSpec == null) return null;
             boolean isDynamo = resolveIsDynamo(matchedAbility ? Toggle.ON : Toggle.OFF, outEnergy || outSub || outLaser ? Toggle.ON : Toggle.OFF, machine, simpleName, knownSpec);
-            boolean isLaser = inLaser || outLaser || isLaserClass || (knownSpec != null && knownSpec.isLaser());
-            boolean isSubstation = inSub || outSub || "SubstationLaserTargetPartMachine".equals(simpleName) || "SubstationLaserTarget".equals(simpleName) || (knownSpec != null && knownSpec.isSubstation());
+            boolean isLaser = inLaser || outLaser || isLaserClass || (knownSpec != null && knownSpec.isLaser() == Toggle.ON);
+            boolean isSubstation = inSub || outSub || "SubstationLaserTargetPartMachine".equals(simpleName) || "SubstationLaserTarget".equals(simpleName) || (knownSpec != null && knownSpec.isSubstation() == Toggle.ON);
             int tierInt = extractTierIndex(def);
             if (tierInt < 0 && machine != null) tierInt = extractTierIndex(machine);
             CoreModelTypes.Voltage tier = tierInt >= 0 && tierInt < CoreModelTypes.Voltage.values().length ? CoreModelTypes.Voltage.values()[tierInt] : knownSpec != null ? knownSpec.tier() : CoreModelTypes.Voltage.LV;
-            return new EnergyHatchStats(tier, resolveAmperage(def, machine, knownSpec, isLaser ? Toggle.ON : Toggle.OFF, isSubstation ? Toggle.ON : Toggle.OFF), isLaser, isSubstation, isDynamo);
+            return new EnergyHatchStats(tier, resolveAmperage(def, machine, knownSpec, isLaser ? Toggle.ON : Toggle.OFF, isSubstation ? Toggle.ON : Toggle.OFF), isLaser ? Toggle.ON : Toggle.OFF, isSubstation ? Toggle.ON : Toggle.OFF, isDynamo ? Toggle.ON : Toggle.OFF);
         }
 
         private static boolean resolveIsDynamo(Toggle matchedAbility, Toggle outAbility, Object machine, String simpleName, EnergyHatchStats knownSpec) {
@@ -285,7 +285,7 @@ public final class CompatGregtechHatches {
             Boolean ioOut = extractIoDirectionIsOut(machine);
             if (ioOut != null) return ioOut;
             if (machine != null && extractBoolean(machine, "isExport", "isOutput", "isDynamo")) return true;
-            return knownSpec != null && knownSpec.isDynamo();
+            return knownSpec != null && knownSpec.isDynamo() == Toggle.ON;
         }
 
         /** The part's IO direction, from getIo() or its io field. */
@@ -508,7 +508,7 @@ public final class CompatGregtechHatches {
 
     public static class Hatches {
         private static final Map<ResourceLocation, GTHatchStats> STATS_CACHE = new ConcurrentHashMap<>();
-        public record GTHatchStats(HatchType hatchType, CoreModelTypes.Voltage tier, int slotCapacity, long tankCapacityMB, boolean isME, Set<String> abilities) {}
+        public record GTHatchStats(HatchType hatchType, CoreModelTypes.Voltage tier, int slotCapacity, long tankCapacityMB, Toggle isME, Set<String> abilities) {}
 
         /** Input/output buses and hatches from GTCEu's machine registry; the default set when none are found. */
         public static void discoverGTCEuHatches(List<CoreCatalogAddon> collector) {
@@ -522,7 +522,7 @@ public final class CompatGregtechHatches {
             if (stats == null) return false;
             ItemStack stack = getItemStackForDef(id);
             String name = !stack.isEmpty() ? stack.getHoverName().getString() : formatDisplayName(id);
-            CompatGregtechAddons.Hatch addon = new CompatGregtechAddons.Hatch(id.toString(), name, formatHatchDescription(stats), id, stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME() ? Toggle.ON : Toggle.OFF);
+            CompatGregtechAddons.Hatch addon = new CompatGregtechAddons.Hatch(id.toString(), name, formatHatchDescription(stats), id, stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME());
             addon.setAbilities(stats.abilities());
             addon.setItemStackSample(stack);
             addon.discoverySource = "GTCEu Machine Registry [" + id + "]";
@@ -553,12 +553,12 @@ public final class CompatGregtechHatches {
             return stats;
         }
 
-        private record HatchTypeAndCapacity(HatchType hatchType, int slotCapacity, boolean isME) {}
+        private record HatchTypeAndCapacity(HatchType hatchType, int slotCapacity, Toggle isME) {}
 
         /** Fills in the default abilities when GTCEu gave none. */
         private static HatchTypeAndCapacity typed(Set<String> abilities, HatchType type, int slots, Toggle isME, String... defaultAbilities) {
             if (abilities.isEmpty()) abilities.addAll(List.of(defaultAbilities));
-            return new HatchTypeAndCapacity(type, slots, isME == Toggle.ON);
+            return new HatchTypeAndCapacity(type, slots, isME);
         }
 
         private static HatchTypeAndCapacity resolveHatchTypeAndCapacity(String path, CoreModelTypes.Voltage tier, Toggle isME, Set<String> abilities) {
@@ -637,7 +637,7 @@ public final class CompatGregtechHatches {
         private static String formatHatchDescription(GTHatchStats stats) {
             Set<String> abilities = stats.abilities();
             if (abilities.contains("STEAM_IMPORT_ITEMS") || abilities.contains("STEAM_EXPORT_ITEMS") || abilities.contains("STEAM_IMPORT_FLUIDS") || abilities.contains("STEAM_EXPORT_FLUIDS")) { return stats.hatchType().isFluid == Toggle.ON ? String.format(Locale.ROOT, "Steam Fluid Hatch (%,d mB)", stats.tankCapacityMB()) : String.format(Locale.ROOT, "Steam Item Bus (%d Slots)", stats.slotCapacity()); }
-            if (stats.isME()) return "ME Automation Hatch (" + stats.slotCapacity() + " Slots)";
+            if (stats.isME() == Toggle.ON) return "ME Automation Hatch (" + stats.slotCapacity() + " Slots)";
             return stats.hatchType().isFluid == Toggle.ON ? String.format(Locale.ROOT, "%s Fluid Hatch (%dx, %,d mB)", stats.tier().name, stats.slotCapacity(), stats.tankCapacityMB()) : String.format(Locale.ROOT, "%s Item Bus (%d Slots)", stats.tier().name, stats.slotCapacity());
         }
 

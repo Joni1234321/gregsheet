@@ -26,13 +26,13 @@ public final class ClientGuiCanvas {
         public ContextMenu(ClientGuiScreen screen) { this.screen = screen; }
 
         /** A menu row. A null labelKey draws a dividing line. */
-        private record Item(String labelKey, String shortcut, Runnable action, boolean danger) {
+        private record Item(String labelKey, String shortcut, Runnable action, Toggle danger) {
             int height() { return labelKey == null ? 5 : 18; }
         }
 
-        private void add(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, false)); }
-        private void addDanger(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, true)); }
-        private void addSeparator() { items.add(new Item(null, null, null, false)); }
+        private void add(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, Toggle.OFF)); }
+        private void addDanger(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, Toggle.ON)); }
+        private void addSeparator() { items.add(new Item(null, null, null, Toggle.OFF)); }
 
         private void show(double screenX, double screenY) {
             menuX = (int) screenX;
@@ -233,7 +233,7 @@ public final class ClientGuiCanvas {
                         it.action().run();
                     });
                     if (hovered) Theme.hoverBox(graphics, mx + 2, curY, menuW - 4, 17);
-                    k.text(ClientDialog.text(it.labelKey()), mx + 8, curY + 5, it.danger() ? Theme.PROBLEM : Theme.TEXT);
+                    k.text(ClientDialog.text(it.labelKey()), mx + 8, curY + 5, it.danger() == Toggle.ON ? Theme.PROBLEM : Theme.TEXT);
                     if (it.shortcut() != null) k.textRight(it.shortcut(), mx + menuW - 8, curY + 5, Theme.FAINT);
                 }
                 curY += it.height();

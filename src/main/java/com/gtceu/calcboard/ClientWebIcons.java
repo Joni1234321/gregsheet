@@ -32,7 +32,7 @@ public final class ClientWebIcons {
         private final Map<String, byte[]> memoryCache = new ConcurrentHashMap<>();
         private Path diskCacheDir = defaultCacheDir();
         private DiskCache() {}
-        public record IconResult(byte[] data, boolean isPlaceholder) {}
+        public record IconResult(byte[] data, Toggle isPlaceholder) {}
 
         /** Before the game is ready the folder is a stand-in under "build"; switch once the game folder is known. */
         private Path cacheDir() {
@@ -89,12 +89,12 @@ public final class ClientWebIcons {
                 if (data != null) { memoryCache.put(key, data); }
                 else {
                     data = render.get();
-                    if (data == null) return new IconResult(placeholder.get(), true);
+                    if (data == null) return new IconResult(placeholder.get(), Toggle.ON);
                     memoryCache.put(key, data);
                     writeToDisk(fileName, data);
                 }
             }
-            return new IconResult(data, false);
+            return new IconResult(data, Toggle.OFF);
         }
 
         private static byte[] placeholderIcon(String label, int bgColor, int fgColor) {
@@ -146,9 +146,9 @@ public final class ClientWebIcons {
 
     /** Renders icons the web page will need a few per tick, so the game does not stall. */
     public static final class Prewarmer {
-        private record Request(String id, Integer tint, boolean fluid) {
-            String key() { return fluid ? DiskCache.fluidKey(id, tint) : DiskCache.itemKey(id, null); }
-            String file() { return fluid ? DiskCache.fluidFile(id, tint) : DiskCache.itemFile(id, null); }
+        private record Request(String id, Integer tint, Toggle fluid) {
+            String key() { return fluid == Toggle.ON ? DiskCache.fluidKey(id, tint) : DiskCache.itemKey(id, null); }
+            String file() { return fluid == Toggle.ON ? DiskCache.fluidFile(id, tint) : DiskCache.itemFile(id, null); }
         }
 
         public static final Prewarmer INSTANCE = new Prewarmer();
@@ -173,7 +173,7 @@ public final class ClientWebIcons {
 
         private void enqueue(String id, Toggle fluid) {
             if (id.isBlank()) return;
-            Request req = new Request(id, null, fluid == Toggle.ON);
+            Request req = new Request(id, null, fluid);
             String key = req.key();
             if (failedKeys.contains(key) || DiskCache.INSTANCE.isCached(key, req.file())) return;
             if (queuedKeys.add(key)) queue.offer(req);
@@ -195,7 +195,7 @@ public final class ClientWebIcons {
                 queuedKeys.remove(key);
                 if (DiskCache.INSTANCE.isCached(key, req.file())) continue;
                 processed++;
-                NativeImage image = req.fluid() ? Renderer.renderFluidImageDirect(mc, req.id(), req.tint()) : Renderer.renderItemImageDirect(mc, req.id(), null);
+                NativeImage image = req.fluid() == Toggle.ON ? Renderer.renderFluidImageDirect(mc, req.id(), req.tint()) : Renderer.renderItemImageDirect(mc, req.id(), null);
                 if (image == null) {
                     CalcBoardMod.LOGGER.warn("[Prewarmer] Render failed (null image) for {}", key);
                     failedKeys.add(key);

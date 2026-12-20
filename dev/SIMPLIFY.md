@@ -83,8 +83,7 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 
 ## Enums instead of booleans
 
-The rule is in `CLAUDE.md`. Done 2026-12-20: fields and parameters. Left:
-- 55 boolean record parts in 23 records (`Chip`, `MenuItem`, `LayoutKey`, `EnergyHatchStats`, `MachineCapabilities`, `Capability`...). Changing one also changes its `x.part()` calls.
+The rule is in `CLAUDE.md`. Done 2026-12-20: fields, parameters and record parts. Left:
 - Flags that are really one state could be merged into one enum: the Overview's `hovered...` fields (`ClientGuiSummary`), the addon catalog's loading flags (`CoreCatalogAddon`), `initialized` / `initializing` pairs, the canvas drag flags, `EnergyHatch`'s `isLaser` / `isSubstation` / `isDynamo`.
 - Many call sites read `x ? Toggle.ON : Toggle.OFF` because the value comes from a question method. Where a real pair exists (`isFluid`: item or fluid, `isSteam`, `isMb`), a named enum with a method on the model (`stack.matter()`) would read better than `Toggle`.
 - `ViewerJei.CollectedSlot.setFluidRenderer` keeps its boolean: JEI's interface asks for it.

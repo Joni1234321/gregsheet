@@ -47,7 +47,7 @@ public class ClientSearchPreview {
             }
         }
         int cardW = Math.max(140, contentW + 16);
-        int cardH = contentH + 34 + (sr.isSupported() ? 0 : 24);
+        int cardH = contentH + 34 + (sr.isSupported() == Toggle.ON ? 0 : 24);
         int rightSpace = screenW - (dialogX + dialogW + 6);
         int leftSpace = dialogX - 6;
         int cardX;
@@ -74,7 +74,7 @@ public class ClientSearchPreview {
         Font font = Minecraft.getInstance().font;
         int[] bounds = calculatePreviewBounds(sr, dialogX, dialogY, dialogW, dialogH, hoveredRowY, screenW, screenH);
         if (isEmi(sr.recipe())) {
-            EmiPreviewRendererImpl.renderCard(graphics, font, sr.recipe(), bounds, title(sr, sr.displayName()), sr.isSupported() ? Toggle.OFF : Toggle.ON, mouseX, mouseY, partialTick, screenW, screenH);
+            EmiPreviewRendererImpl.renderCard(graphics, font, sr.recipe(), bounds, title(sr, sr.displayName()), sr.isSupported().other(), mouseX, mouseY, partialTick, screenW, screenH);
             return;
         }
         CoreModelNode rn = nodeOf(sr.recipe());
@@ -183,12 +183,12 @@ public class ClientSearchPreview {
             graphics.drawString(font, font.plainSubstrByWidth(slot.text(), slot.textW()), slot.textX(), slot.y() + 5, slot.color(), false);
         }
         // Footer: "20.00 s · 30 EU/t"
-        int footerY = cardY + cardH - 16 - (sr.isSupported() ? 0 : 24);
+        int footerY = cardY + cardH - 16 - (sr.isSupported() == Toggle.ON ? 0 : 24);
         graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, Theme.LINE);
         String energy = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(rn).formatEnergyStats(rn, CoreStorage.getInstance().getPowerDisplayMode()));
         String stats = String.format(Locale.ROOT, "%.2f s", rn.getBaseDurationTicks() / TICKS_PER_SECOND) + (energy.isEmpty() ? "" : " · " + energy);
         graphics.drawString(font, font.plainSubstrByWidth(stats, cardW - 8), cardX + 6, footerY + 2, Theme.MUTED, false);
-        if (!sr.isSupported()) drawUnsupportedWarning(graphics, font, b);
+        if (sr.isSupported() == Toggle.OFF) drawUnsupportedWarning(graphics, font, b);
         graphics.pose().popPose();
         if (hoveredIngredient != null) renderIngredientTooltip(graphics, font, hoveredIngredient, mouseX, mouseY, screenW, screenH);
     }

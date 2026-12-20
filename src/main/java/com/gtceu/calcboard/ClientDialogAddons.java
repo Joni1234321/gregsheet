@@ -109,7 +109,7 @@ public final class ClientDialogAddons {
     // ---- Catalog cards ----
     /** One catalog card, worked out once per page. name is the list or grid name, subtitle is empty in list view. */
     private record CardData(CoreCatalogAddon addon, ItemStack sample, String name, String badge, String subtitle,
-                            boolean installed, int count, boolean thermalFull, int maxSlots, int sameTypeTotal) {}
+                            Toggle installed, int count, Toggle thermalFull, int maxSlots, int sameTypeTotal) {}
 
     private static CardData buildCardData(Font font, CoreModelNode node, CoreCatalogAddon addon, int cardW, Toggle list) {
         int count = (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count();
@@ -132,7 +132,7 @@ public final class ClientDialogAddons {
             maxSlots = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node);
             sameTypeTotal = countAddons(node, addon.category);
         }
-        return new CardData(addon, addon.getRenderItemStack(), name, badge, subtitle, installed, count, thermalFull, maxSlots, sameTypeTotal);
+        return new CardData(addon, addon.getRenderItemStack(), name, badge, subtitle, installed ? Toggle.ON : Toggle.OFF, count, thermalFull ? Toggle.ON : Toggle.OFF, maxSlots, sameTypeTotal);
     }
 
     /** The text, cut with dots at the end when it is wider than maxW. */
@@ -142,9 +142,9 @@ public final class ClientDialogAddons {
         int right = bx + cardW - 4;
         if (list == Toggle.ON) {
             renderItem(k, card.sample(), bx + 2, by + 2);
-            k.text(card.name(), bx + 22, by + 6, card.installed() ? Theme.POWER : Theme.TEXT);
+            k.text(card.name(), bx + 22, by + 6, card.installed() == Toggle.ON ? Theme.POWER : Theme.TEXT);
             k.textRight(card.badge(), right - 28, by + 6, Theme.MUTED);
-            if (card.installed()) { k.textRight(hover == Toggle.ON ? "✕" : card.count() > 1 ? card.count() + "x" : "✔", right, by + 6, hover == Toggle.ON ? Theme.PROBLEM : Theme.POWER); }
+            if (card.installed() == Toggle.ON) { k.textRight(hover == Toggle.ON ? "✕" : card.count() > 1 ? card.count() + "x" : "✔", right, by + 6, hover == Toggle.ON ? Theme.PROBLEM : Theme.POWER); }
             else { k.textRight("+", right, by + 6, hover == Toggle.ON ? Theme.POWER : Theme.MUTED); }
             return;
         }
@@ -160,14 +160,14 @@ public final class ClientDialogAddons {
         int count = card.count();
         CoreCatalogAddon.Category cat = card.addon().category;
         boolean thermal = cat == CoreCatalogAddon.Category.THERMAL_AUGMENT && !card.addon().isThermalUpgradeKit();
-        if (cat != CoreCatalogAddon.Category.ENERGY_HATCH && cat != CoreCatalogAddon.Category.HATCH_BUS && !thermal) { if (card.installed()) k.textRight(hover == Toggle.ON ? "✕" : "✔", right, y, hover == Toggle.ON ? Theme.PROBLEM : Theme.POWER); }
+        if (cat != CoreCatalogAddon.Category.ENERGY_HATCH && cat != CoreCatalogAddon.Category.HATCH_BUS && !thermal) { if (card.installed() == Toggle.ON) k.textRight(hover == Toggle.ON ? "✕" : "✔", right, y, hover == Toggle.ON ? Theme.PROBLEM : Theme.POWER); }
         else if (count > 1) { k.textRight(count + "x", right, y, Theme.POWER); }
         else if (count == 1) {
             boolean canAddMore = cat != CoreCatalogAddon.Category.ENERGY_HATCH || card.sameTypeTotal() < card.maxSlots();
             k.textRight(hover == Toggle.OFF ? "✔" : canAddMore ? "+" : "✕", right, y, hover == Toggle.ON && !canAddMore ? Theme.PROBLEM : Theme.POWER);
         }
         else if (cat == CoreCatalogAddon.Category.HATCH_BUS && card.sameTypeTotal() >= card.maxSlots()) { k.textRight(card.sameTypeTotal() + "/" + card.maxSlots(), right, y, Theme.FAINT); }
-        else if (thermal && card.thermalFull()) { k.textRight("3/3", right, y, Theme.FAINT); }
+        else if (thermal && card.thermalFull() == Toggle.ON) { k.textRight("3/3", right, y, Theme.FAINT); }
     }
 
     private static List<Component> catalogTooltip(CoreModelNode node, CoreCatalogAddon addon) {
@@ -307,7 +307,7 @@ public final class ClientDialogAddons {
         /** What pageCardCache was built for: scroll, layout, result count and installed add-ons. */
         private List<Object> pageCardKey = null;
         /** Card layout for the current view mode and size. */
-        private record Grid(boolean list, int cols, int cardW, int cardH, int rowSpacing, int visibleRows,
+        private record Grid(Toggle list, int cols, int cardW, int cardH, int rowSpacing, int visibleRows,
                             int maxRows, int maxScroll, int cardsPerPage, int totalPages, int searchW) {}
 
         public CatalogView(ClientDialogMachine dialog) {
@@ -377,7 +377,7 @@ public final class ClientDialogAddons {
             int cardsPerPage = cols * visibleRows;
             int totalPages = Math.max(1, (int) Math.ceil((double) totalCards / cardsPerPage));
             int searchW = Math.max(50, width - 100 - (totalPages > 1 ? 76 : 0) - 48);
-            return new Grid(list, cols, cardW, cardH, rowSpacing, visibleRows, maxRows, Math.max(0, maxRows - visibleRows), cardsPerPage, totalPages, searchW);
+            return new Grid(list ? Toggle.ON : Toggle.OFF, cols, cardW, cardH, rowSpacing, visibleRows, maxRows, Math.max(0, maxRows - visibleRows), cardsPerPage, totalPages, searchW);
         }
 
         void draw(Kit k, CoreModelNode node, int startX, int startY, int width, int height) {
@@ -395,7 +395,7 @@ public final class ClientDialogAddons {
             // setValue runs the responder, which scrolls back to the top
             if (!searchBox.getValue().isEmpty()) k.closeBox(startX + gr.searchW() - 13, startY, () -> searchBox.setValue(""));
             int viewBtnX = startX + gr.searchW() + 4;
-            if (k.button(text(gr.list() ? "gui.gtcalcboard.config.view_mode.grid_btn" : "gui.gtcalcboard.config.view_mode.list_btn"), viewBtnX, startY, 32, 14, this::toggleListView)) { dialog.deferredTooltip = List.of(line(Theme.TEXT, text(gr.list() ? "gui.gtcalcboard.config.view_mode.list" : "gui.gtcalcboard.config.view_mode.grid"))); }
+            if (k.button(text(gr.list() == Toggle.ON ? "gui.gtcalcboard.config.view_mode.grid_btn" : "gui.gtcalcboard.config.view_mode.list_btn"), viewBtnX, startY, 32, 14, this::toggleListView)) { dialog.deferredTooltip = List.of(line(Theme.TEXT, text(gr.list() == Toggle.ON ? "gui.gtcalcboard.config.view_mode.list" : "gui.gtcalcboard.config.view_mode.grid"))); }
             if (gr.totalPages() > 1) {
                 int navX = viewBtnX + 36;
                 k.button("◀", navX, startY, 14, 14, () -> catalogScroll = Math.max(0, catalogScroll - gr.visibleRows()));
@@ -411,14 +411,14 @@ public final class ClientDialogAddons {
             updatePageCardCache(k.font, node, filtered, gr);
             for (int i = 0; i < pageCardCache.size(); i++) {
                 CardData card = pageCardCache.get(i);
-                int bx = startX + (gr.list() ? 2 : (i % gr.cols()) * (gr.cardW() + 4));
+                int bx = startX + (gr.list() == Toggle.ON ? 2 : (i % gr.cols()) * (gr.cardW() + 4));
                 int by = gridStartY + (i / gr.cols()) * gr.rowSpacing();
                 boolean hover = k.hit(bx, by, gr.cardW(), gr.cardH(), () -> handleCardClick(node, card.addon(), dialog.button));
-                boolean full = !card.installed() && card.thermalFull();
-                int fill = full ? Theme.SLOT : hover ? Theme.CARD_LINE : card.installed() ? Theme.CARD : Theme.SLOT;
-                int border = full ? Theme.LINE : card.installed() ? (hover ? Theme.PROBLEM : Theme.SELECTED) : (hover ? Theme.HOVER_LINE : Theme.SLOT_LINE);
+                boolean full = card.installed() == Toggle.OFF && card.thermalFull() == Toggle.ON;
+                int fill = full ? Theme.SLOT : hover ? Theme.CARD_LINE : card.installed() == Toggle.ON ? Theme.CARD : Theme.SLOT;
+                int border = full ? Theme.LINE : card.installed() == Toggle.ON ? (hover ? Theme.PROBLEM : Theme.SELECTED) : (hover ? Theme.HOVER_LINE : Theme.SLOT_LINE);
                 k.box(bx, by, gr.cardW(), gr.cardH(), fill, border);
-                renderCard(k, card, gr.list() ? Toggle.ON : Toggle.OFF, bx, by, gr.cardW(), gr.cardH(), hover ? Toggle.ON : Toggle.OFF);
+                renderCard(k, card, gr.list(), bx, by, gr.cardW(), gr.cardH(), hover ? Toggle.ON : Toggle.OFF);
                 if (hover) dialog.deferredTooltip = catalogTooltip(node, card.addon());
             }
             // After the cards, so the bar wins where a list card runs under it
@@ -475,7 +475,7 @@ public final class ClientDialogAddons {
             if (pageCardCache != null && key.equals(pageCardKey)) return;
             int startIndex = catalogScroll * gr.cols();
             pageCardCache = new ArrayList<>(gr.cardsPerPage());
-            for (int i = startIndex; i < Math.min(filtered.size(), startIndex + gr.cardsPerPage()); i++) { pageCardCache.add(buildCardData(font, node, filtered.get(i), gr.cardW(), gr.list() ? Toggle.ON : Toggle.OFF)); }
+            for (int i = startIndex; i < Math.min(filtered.size(), startIndex + gr.cardsPerPage()); i++) { pageCardCache.add(buildCardData(font, node, filtered.get(i), gr.cardW(), gr.list())); }
             pageCardKey = key;
         }
     }

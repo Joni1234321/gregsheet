@@ -100,7 +100,7 @@ public final class ClientDialogPages {
         private BiConsumer<String, String> onSelect;
         private final List<SourceCandidate> allCandidates = new ArrayList<>();
         public record SourceCandidate(CoreStoragePages.Page page, CoreModelNode junctionNode, CoreModelRecipe.Stack resource,
-                                      double surplus, boolean matchesTargetResource) {}
+                                      double surplus, Toggle matchesTargetResource) {}
         public SourceSearch(ClientGuiScreen parent) { super(parent, "gui.gtcalcboard.cross_page_search.", 400); }
 
         public void open(CoreModelNode consumerNode, String initialPageId, String initialNodeId, BiConsumer<String, String> onSelect) {
@@ -116,7 +116,7 @@ public final class ClientDialogPages {
                     if (!node.isJunction()) continue;
                     CoreModelRecipe.Stack stack = node.getJunctionIngredient();
                     double surplus = CoreSolverWorkspace.calculateSourceJunctionMetrics(page, node).availableSurplus();
-                    allCandidates.add(new SourceCandidate(page, node, stack, surplus, target != null && stack != null && target.matches(stack)));
+                    allCandidates.add(new SourceCandidate(page, node, stack, surplus, target != null && stack != null && target.matches(stack) ? Toggle.ON : Toggle.OFF));
                 }
             }
             open();
@@ -125,11 +125,11 @@ public final class ClientDialogPages {
         @Override protected void fillResults(String query) {
             boolean hideOthers = target != null && query.isEmpty();
             for (SourceCandidate c : allCandidates) {
-                if (hideOthers && !c.matchesTargetResource()) continue;
+                if (hideOthers && c.matchesTargetResource() == Toggle.OFF) continue;
                 if (query.isEmpty() || contains(c.page().name, query) || contains(c.page().folderPath, query) || contains(c.junctionNode().name, query) || (c.resource() != null && contains(c.resource().getDisplayName(), query))) { results.add(c); }
             }
             // Candidates carrying the wanted resource come first; the sort keeps the order otherwise.
-            results.sort(Comparator.comparing(c -> !c.matchesTargetResource()));
+            results.sort(Comparator.comparing(c -> c.matchesTargetResource() == Toggle.OFF));
         }
 
         @Override protected boolean isCurrent(SourceCandidate c) { return c.page().id.equals(selectedPageId) && c.junctionNode().id.equals(selectedNodeId); }

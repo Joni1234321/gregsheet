@@ -621,14 +621,14 @@ public final class CompatGregtechHardware {
         private static final Set<String> PARALLEL_FIELDS = Set.of("maxparallel", "currentparallel", "parallel");
         private static final Set<String> ABSOLUTE_FIELDS = Set.of("isabsolute", "isfixedenergy", "powerconstant", "energyfree");
         private static final Class<?> BASE_HATCH_CLS = Reflect.cls("com.gregtechceu.gtceu.common.machine.multiblock.part.ParallelHatchPartMachine");
-        public record ParallelStats(int maxParallel, boolean isAbsolute) { public static final ParallelStats DEFAULT = new ParallelStats(4, false); }
+        public record ParallelStats(int maxParallel, Toggle isAbsolute) { public static final ParallelStats DEFAULT = new ParallelStats(4, Toggle.OFF); }
 
         private static ParallelStats getParallelStats(ItemStack stack) {
             if (stack.isEmpty()) return null;
             CompoundTag tag = stack.getTag();
             if (tag != null) {
                 String key = tag.contains("Parallel") ? "Parallel" : tag.contains("MaxParallel") ? "MaxParallel" : null;
-                if (key != null && tag.getInt(key) > 0) return new ParallelStats(tag.getInt(key), tag.getBoolean("IsAbsolute"));
+                if (key != null && tag.getInt(key) > 0) return new ParallelStats(tag.getInt(key), tag.getBoolean("IsAbsolute") ? Toggle.ON : Toggle.OFF);
             }
             if (stack.getItem() instanceof BlockItem blockItem) {
                 Block block = blockItem.getBlock();
@@ -668,7 +668,7 @@ public final class CompatGregtechHardware {
             }
             int maxPar = CompatGregtechHatches.EnergyHatches.extractInt(machineDef, "getCurrentParallel", "getMaxParallel", "getParallel", "getMaxParallelAmount");
             boolean isAbsolute = CompatGregtechHatches.EnergyHatches.extractBoolean(machineDef, "isAbsolute", "isExact", "isFixedEnergy", "isPowerConstant");
-            return maxPar > 0 ? new ParallelStats(maxPar, isAbsolute) : null;
+            return maxPar > 0 ? new ParallelStats(maxPar, isAbsolute ? Toggle.ON : Toggle.OFF) : null;
         }
 
         /** Getters first, then fields up the class chain. A hatch class that overrides modifyRecipe counts as absolute. */
@@ -678,7 +678,7 @@ public final class CompatGregtechHardware {
             if (maxPar <= 0 && scanFields(machine, PARALLEL_FIELDS, v -> v instanceof Number n && n.intValue() > 0) instanceof Number n) maxPar = n.intValue();
             if (!isAbsolute) isAbsolute = scanFields(machine, ABSOLUTE_FIELDS, v -> v instanceof Boolean b && b) != null;
             if (!isAbsolute && BASE_HATCH_CLS != null && machine.getClass() != BASE_HATCH_CLS) { isAbsolute = Arrays.stream(machine.getClass().getMethods()).anyMatch(m -> m.getName().equals("modifyRecipe") && m.getDeclaringClass() != BASE_HATCH_CLS); }
-            return maxPar > 0 ? new ParallelStats(maxPar, isAbsolute) : null;
+            return maxPar > 0 ? new ParallelStats(maxPar, isAbsolute ? Toggle.ON : Toggle.OFF) : null;
         }
 
         private static Object scanFields(Object machine, Set<String> names, Predicate<Object> accept) {
@@ -696,8 +696,8 @@ public final class CompatGregtechHardware {
         }
 
         private static CompatGregtechAddons.ParallelHatch parallelAddon(ResourceLocation id, String name, ParallelStats stats, ItemStack sample, String source) {
-            String desc = Component.translatable(stats.isAbsolute() ? "gui.gtcalcboard.addon.absolute_parallel_hatch_desc" : "gui.gtcalcboard.addon.parallel_hatch_desc", String.valueOf(stats.maxParallel())).getString();
-            CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), name, desc, id, stats.maxParallel(), stats.isAbsolute() ? Toggle.ON : Toggle.OFF);
+            String desc = Component.translatable(stats.isAbsolute() == Toggle.ON ? "gui.gtcalcboard.addon.absolute_parallel_hatch_desc" : "gui.gtcalcboard.addon.parallel_hatch_desc", String.valueOf(stats.maxParallel())).getString();
+            CompatGregtechAddons.ParallelHatch addon = new CompatGregtechAddons.ParallelHatch(id.toString(), name, desc, id, stats.maxParallel(), stats.isAbsolute());
             if (sample != null) addon.setItemStackSample(sample);
             addon.discoverySource = source;
             return addon;

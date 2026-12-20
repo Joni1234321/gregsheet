@@ -198,7 +198,7 @@ public class ViewerEmi implements EmiPlugin {
         }
 
         /** Default for an output matching any positive term of the query. */
-        public static boolean isDefaultRecipe(Object recipeObj, Toggle hasContext, ResourceLocation finalContextualDefaultId, Toggle hasQuery, ParsedQuery parsedQuery) { return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups().stream().anyMatch(group -> group.terms().stream().anyMatch(term -> !term.negated() && matches(out, term.text())))); }
+        public static boolean isDefaultRecipe(Object recipeObj, Toggle hasContext, ResourceLocation finalContextualDefaultId, Toggle hasQuery, ParsedQuery parsedQuery) { return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> hasQuery == Toggle.OFF || parsedQuery == null || parsedQuery.orGroups().stream().anyMatch(group -> group.terms().stream().anyMatch(term -> term.negated() == Toggle.OFF && matches(out, term.text())))); }
 
         /** Default for an output matching the search box text. */
         public static boolean isDefaultRecipe(Object recipeObj, Toggle hasContext, ResourceLocation finalContextualDefaultId, Toggle hasQuery, String searchBoxValue) {
@@ -855,7 +855,7 @@ public class ViewerEmi implements EmiPlugin {
             if (catId != null) {
                 node.setRecipeCategoryId(catId);
                 var cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
-                if (cap != null && cap.hasMultiblockOption() && !cap.hasSingleblockOption()) node.setMultiblock(Build.MULTIBLOCK);
+                if (cap != null && cap.hasMultiblockOption() == Toggle.ON && cap.hasSingleblockOption() == Toggle.OFF) node.setMultiblock(Build.MULTIBLOCK);
             }
             assignWorkstationsAndIcon(node, recipe, details);
             Object backing = ViewerEmi.Details.unwrapBackingRecipe(recipe);
@@ -1017,7 +1017,7 @@ public class ViewerEmi implements EmiPlugin {
                 CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
                 if (cap != null && !cap.availableWorkstations().isEmpty()) {
                     node.setAvailableWorkstations(new ArrayList<>(cap.availableWorkstations()));
-                    if (cap.hasMultiblockOption() && !cap.hasSingleblockOption()) {
+                    if (cap.hasMultiblockOption() == Toggle.ON && cap.hasSingleblockOption() == Toggle.OFF) {
                         node.setMultiblock(Build.MULTIBLOCK);
                         node.getAvailableWorkstations().removeIf(ws -> !CoreCatalogMultiblocks.isMultiblock(ws));
                     }

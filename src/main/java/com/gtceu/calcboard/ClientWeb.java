@@ -277,7 +277,7 @@ public final class ClientWeb {
             o.addProperty("id", sr.recipeId().toString());
             o.addProperty("name", sr.displayName());
             o.addProperty("machine", sr.categoryName().isEmpty() ? sr.categoryId() : sr.categoryName());
-            o.addProperty("supported", sr.isSupported());
+            o.addProperty("supported", sr.isSupported() == Toggle.ON);
             o.add("inputs", stackIcons(sr.inputIds()));
             o.add("outputs", stackIcons(sr.outputIds()));
             recipes.add(o);
@@ -298,7 +298,7 @@ public final class ClientWeb {
         int port;
         try { port = Integer.parseInt(params.getOrDefault("port", "")); } catch (NumberFormatException e) { return null; }
         if (port < 0 || port >= stacks.size()) return null;
-        return new ClientSearchDialog.ContextualWireTarget(node, port, side, stacks.get(port), 0, 0, false);
+        return new ClientSearchDialog.ContextualWireTarget(node, port, side, stacks.get(port), 0, 0, Toggle.OFF);
     }
 
     /** Up to six different ids, each marked fluid or item so the page asks for the right icon. */
@@ -320,7 +320,7 @@ public final class ClientWeb {
 
     private static void sendIcon(HttpExchange exchange, ClientWebIcons.DiskCache.IconResult result) throws IOException {
         Headers headers = exchange.getResponseHeaders();
-        if (result.isPlaceholder()) {
+        if (result.isPlaceholder() == Toggle.ON) {
             headers.set("X-Icon-Placeholder", "true");
             headers.set("Cache-Control", "no-cache");
         }

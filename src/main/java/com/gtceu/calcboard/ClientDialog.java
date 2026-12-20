@@ -647,7 +647,7 @@ public class ClientDialog {
     /** A small right-click menu at the mouse, kept inside the given edges. Red rows delete. */
     static final class Menu {
         private static final int ROW_H = 14;
-        private record Item(String label, boolean danger, Runnable action) {}
+        private record Item(String label, Toggle danger, Runnable action) {}
         private final List<Item> items = new ArrayList<>();
         private int x, y, w;
         Toggle open = Toggle.OFF;
@@ -659,12 +659,12 @@ public class ClientDialog {
         }
 
         Menu add(String label, Runnable action) {
-            items.add(new Item(label, false, action));
+            items.add(new Item(label, Toggle.OFF, action));
             return this;
         }
 
         Menu addDanger(String label, Runnable action) {
-            items.add(new Item(label, true, action));
+            items.add(new Item(label, Toggle.ON, action));
             return this;
         }
 
@@ -696,7 +696,7 @@ public class ClientDialog {
                 Item it = items.get(i);
                 int ry = y + 2 + i * ROW_H;
                 if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, ROW_H);
-                int color = it.danger() ? Theme.PROBLEM : i == hovered ? Theme.TEXT : Theme.MUTED;
+                int color = it.danger() == Toggle.ON ? Theme.PROBLEM : i == hovered ? Theme.TEXT : Theme.MUTED;
                 graphics.drawString(font, it.label(), x + 6, ry + 3, color, false);
             }
             graphics.pose().popPose();

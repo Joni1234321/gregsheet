@@ -107,7 +107,7 @@ public class CoreCatalogCapabilities {
         boolean isCoil = CoreCatalogMultiblocks.isCoilRecipeCategory(categoryId);
         boolean isTurbine = CoreCatalogMultiblocks.isTurbineRecipeCategory(categoryId);
         Double prod = isTurbine ? CoreCatalogMultiblocks.getTurbineBaseProduction(categoryId) : null;
-        return new Capability(categoryId, Collections.emptyList(), null, true, isCoil || isTurbine, isCoil, isTurbine, isThermalNamespace(categoryId), false, false, null, null, isTurbine ? CoreCatalogMultiblocks.getTurbineBaseTier(categoryId) : null, or(prod, 0.0));
+        return new Capability(categoryId, Collections.emptyList(), null, Toggle.ON, isCoil || isTurbine ? Toggle.ON : Toggle.OFF, isCoil ? Toggle.ON : Toggle.OFF, isTurbine ? Toggle.ON : Toggle.OFF, isThermalNamespace(categoryId) ? Toggle.ON : Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, isTurbine ? CoreCatalogMultiblocks.getTurbineBaseTier(categoryId) : null, or(prod, 0.0));
     }
 
     /** Built-in categories, used in tests and until the recipe viewers have been read. Plain names are gtceu ids. */
@@ -141,7 +141,7 @@ public class CoreCatalogCapabilities {
         registerMockCategory(gtId(cat), List.copyOf(ws), gtId("lv_" + machine), Toggle.ON, multi, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.ON, Toggle.ON, gtId("lp_steam_" + machine), gtId("hp_steam_" + machine), null, 0.0);
     }
 
-    public void registerMockCategory(ResourceLocation catId, List<ResourceLocation> ws, ResourceLocation defWs, Toggle single, Toggle multi, Toggle coil, Toggle turbine, Toggle thermal, Toggle hasLp, Toggle hasHp, ResourceLocation lpWs, ResourceLocation hpWs, CoreModelTypes.Voltage tTier, double tProd) { capabilities.put(catId, new Capability(catId, ws, defWs, single == Toggle.ON, multi == Toggle.ON, coil == Toggle.ON, turbine == Toggle.ON, thermal == Toggle.ON, hasLp == Toggle.ON, hasHp == Toggle.ON, lpWs, hpWs, tTier, tProd)); }
+    public void registerMockCategory(ResourceLocation catId, List<ResourceLocation> ws, ResourceLocation defWs, Toggle single, Toggle multi, Toggle coil, Toggle turbine, Toggle thermal, Toggle hasLp, Toggle hasHp, ResourceLocation lpWs, ResourceLocation hpWs, CoreModelTypes.Voltage tTier, double tProd) { capabilities.put(catId, new Capability(catId, ws, defWs, single, multi, coil, turbine, thermal, hasLp, hasHp, lpWs, hpWs, tTier, tProd)); }
 
     private static Object queryMachineDefinition(ResourceLocation ws) {
         if (MACHINES_FIELD == null || GET_MACHINE_METHOD == null || ws == null) return null;
@@ -216,7 +216,7 @@ public class CoreCatalogCapabilities {
                 }
                 defaultWorkstation = best != null ? best : workstations.get(0);
             }
-            return new Capability(categoryId, Collections.unmodifiableList(workstations), defaultWorkstation != null ? defaultWorkstation : workstations.isEmpty() ? null : workstations.get(0), hasSingleblockOption == Toggle.ON, hasMultiblockOption == Toggle.ON, canUseCoils == Toggle.ON, isTurbine == Toggle.ON, isThermal == Toggle.ON, hasLowPressureSteamOption == Toggle.ON, hasHighPressureSteamOption == Toggle.ON, lowPressureWorkstation, highPressureWorkstation, turbineBaseTier, turbineBaseProduction);
+            return new Capability(categoryId, Collections.unmodifiableList(workstations), defaultWorkstation != null ? defaultWorkstation : workstations.isEmpty() ? null : workstations.get(0), hasSingleblockOption, hasMultiblockOption, canUseCoils, isTurbine, isThermal, hasLowPressureSteamOption, hasHighPressureSteamOption, lowPressureWorkstation, highPressureWorkstation, turbineBaseTier, turbineBaseProduction);
         }
 
         private static boolean isAdvanced(ResourceLocation id) {
@@ -230,31 +230,31 @@ public class CoreCatalogCapabilities {
             ResourceLocation categoryId,
             List<ResourceLocation> availableWorkstations,
             ResourceLocation defaultWorkstation,
-            boolean hasSingleblockOption,
-            boolean hasMultiblockOption,
-            boolean canUseCoils,
-            boolean isTurbine,
-            boolean isThermal,
-            boolean hasLowPressureSteamOption,
-            boolean hasHighPressureSteamOption,
+            Toggle hasSingleblockOption,
+            Toggle hasMultiblockOption,
+            Toggle canUseCoils,
+            Toggle isTurbine,
+            Toggle isThermal,
+            Toggle hasLowPressureSteamOption,
+            Toggle hasHighPressureSteamOption,
             ResourceLocation lowPressureWorkstation,
             ResourceLocation highPressureWorkstation,
             CoreModelTypes.Voltage turbineBaseTier,
             double turbineBaseProduction
 
     ) {
-        public static final Capability DEFAULT = new Capability(null, Collections.emptyList(), null, true, false, false, false, false, false, false, null, null, null, 0.0);
+        public static final Capability DEFAULT = new Capability(null, Collections.emptyList(), null, Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, null, 0.0);
         /** The addon tabs to show for this node. */
         public List<CoreCatalogAddon.Category> getActiveCategoriesForNode(CoreModelNode node) {
             if (node == null) return new ArrayList<>(CoreCatalogAddon.Category.values());
             var cats = new ArrayList<CoreCatalogAddon.Category>();
-            if (isThermal) {
+            if (isThermal == Toggle.ON) {
                 cats.add(CoreCatalogAddon.Category.THERMAL_AUGMENT);
                 cats.add(CoreCatalogAddon.Category.CUSTOM);
                 return cats;
             }
-            boolean isMb = node.isMultiblock() || node.hasMultiblockOption() || hasMultiblockOption;
-            boolean isTurbineNode = (isTurbine && (node.getMachineIcon() == null || CoreCatalogMultiblocks.isTurbineMachine(node.getMachineIcon()))) || node.isTurbine();
+            boolean isMb = node.isMultiblock() || node.hasMultiblockOption() || hasMultiblockOption == Toggle.ON;
+            boolean isTurbineNode = (isTurbine == Toggle.ON && (node.getMachineIcon() == null || CoreCatalogMultiblocks.isTurbineMachine(node.getMachineIcon()))) || node.isTurbine();
             if (isTurbineNode) {
                 if (!isMb) return List.of(CoreCatalogAddon.Category.CUSTOM);
                 cats.add(CoreCatalogAddon.Category.ROTOR);
@@ -276,7 +276,7 @@ public class CoreCatalogCapabilities {
                 if (!isSteamMb && !node.isTurbine() && energy != CoreModelTypes.Energy.NONE && energy != CoreModelTypes.Energy.KINETIC_SU) { cats.add(CoreCatalogAddon.Category.ENERGY_HATCH); }
                 cats.add(CoreCatalogAddon.Category.HATCH_BUS);
                 CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
-                boolean supportsCoil = (adapter == null || adapter.canUseCoils(node)) && !node.isGenerator() && (CoreCatalogMultiblocks.isCoilMultiblock(mbId) || (mbId == null && canUseCoils) || node.getRecipeTemperature() > 0);
+                boolean supportsCoil = (adapter == null || adapter.canUseCoils(node)) && !node.isGenerator() && (CoreCatalogMultiblocks.isCoilMultiblock(mbId) || (mbId == null && canUseCoils == Toggle.ON) || node.getRecipeTemperature() > 0);
                 if (supportsCoil) cats.add(CoreCatalogAddon.Category.COIL);
                 boolean supportsPar = mbId != null ? CoreCatalogMultiblocks.supportsParallelHatch(mbId) || (def != null && def.supportsAbility("PARALLEL_HATCH")) : CoreCatalogMultiblocks.supportsParallelHatch(null, node.getAvailableWorkstations(), node.getRecipeCategoryId());
                 if (!isSteamMb && supportsPar) cats.add(CoreCatalogAddon.Category.PARALLEL);
@@ -288,6 +288,6 @@ public class CoreCatalogCapabilities {
             cats.add(CoreCatalogAddon.Category.CUSTOM);
             return cats;
         }
-        public boolean supportsSteamMode() { return hasLowPressureSteamOption || hasHighPressureSteamOption; }
+        public boolean supportsSteamMode() { return hasLowPressureSteamOption == Toggle.ON || hasHighPressureSteamOption == Toggle.ON; }
     }
 }

@@ -225,7 +225,7 @@ public final class CompatGregtechParts {
                 if (addon instanceof CompatGregtechAddons.Hatch gh) { h = gh; }
                 else if (addon != null && addon.category == CoreCatalogAddon.Category.HATCH_BUS) {
                     var stats = CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, addon.itemIcon);
-                    h = stats != null ? new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon, stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME() ? Toggle.ON : Toggle.OFF) : new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon);
+                    h = stats != null ? new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon, stats.hatchType(), stats.tier(), stats.slotCapacity(), stats.tankCapacityMB(), stats.isME()) : new CompatGregtechAddons.Hatch(addon.id, addon.getName(), addon.getDescription(), addon.itemIcon);
                 }
                 else { continue; }
                 applyCustomHatch(h);

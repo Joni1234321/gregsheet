@@ -228,7 +228,7 @@ public final class ClientDialogEdit {
         private static final int NAME_W = 130;
         private record Row(OreChoice choice, ItemStack icon, String name) {}
         /** What the line makes after swapping to an ore, biggest first; failed when the line can't take it. */
-        private record Preview(List<Map.Entry<CoreModelRecipe.Stack, Double>> outputs, boolean failed) {}
+        private record Preview(List<Map.Entry<CoreModelRecipe.Stack, Double>> outputs, Toggle failed) {}
         private final List<Row> ores = new ArrayList<>();
         private final Map<String, Preview> previews = new HashMap<>();
         private final List<Row> results = new ArrayList<>();
@@ -325,7 +325,7 @@ public final class ClientDialogEdit {
                 k.text("...", x, rowY + 6, Theme.FAINT);
                 return;
             }
-            if (preview.failed()) {
+            if (preview.failed() == Toggle.ON) {
                 k.text(text("gui.gtcalcboard.swap_ore.cannot"), x, rowY + 6, Theme.FAINT);
                 return;
             }
@@ -348,13 +348,13 @@ public final class ClientDialogEdit {
             try {
                 CoreModelGraph copy = (module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph()).copy();
                 CoreModelNode machine = copy.findNodeById(slot.machine().id);
-                if (machine == null || new CoreSolverOres(copy, new ClientSearch.Source()).swap(new OreSlot(machine, slot.inputIndex()), choice.material()) == null) { return new Preview(List.of(), true); }
+                if (machine == null || new CoreSolverOres(copy, new ClientSearch.Source()).swap(new OreSlot(machine, slot.inputIndex()), choice.material()) == null) { return new Preview(List.of(), Toggle.ON); }
                 var outputs = new ArrayList<>(CoreSolverSummary.computeSummary(copy, Toggle.ON).netOutputs().entrySet());
                 outputs.sort(Map.Entry.<CoreModelRecipe.Stack, Double>comparingByValue().reversed());
-                return new Preview(outputs, false);
+                return new Preview(outputs, Toggle.OFF);
             } catch (RuntimeException e) {
                 CalcBoardMod.LOGGER.warn("[GTCalcBoard] Swap Ore preview failed for {}", choice.material(), e);
-                return new Preview(List.of(), true);
+                return new Preview(List.of(), Toggle.ON);
             }
         }
 

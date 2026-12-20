@@ -266,12 +266,12 @@ public final class CompatGregtechMachines {
                 Build build,
                 Voltage turbineTier,
                 double turbineBaseEnergy,
-                boolean supportsParallelHatch,
-                boolean supportsBatchMode,
-                boolean supportsThroughputBoosting,
-                boolean supportsBulkProcessing,
-                boolean supportsOverpressure,
-                boolean supportsLaserHatch,
+                Toggle supportsParallelHatch,
+                Toggle supportsBatchMode,
+                Toggle supportsThroughputBoosting,
+                Toggle supportsBulkProcessing,
+                Toggle supportsOverpressure,
+                Toggle supportsLaserHatch,
                 double steamDrainRate,
                 int defaultParallel,
                 Toggle hasNativePerfectOverclock
@@ -299,7 +299,7 @@ public final class CompatGregtechMachines {
             int innatePar = CompatGregtechReflection.getDefaultParallel(def);
             if (archetype == CompatGregtech.Archetype.STEAM_MACHINE && innatePar <= 1) innatePar = 8;
             if (abilities.contains("COIL_PARALLEL") || CoreCatalogMultiblocks.isCoilParallelMultiblock(id)) { CoreCatalogMultiblocks.registerCoilParallelMultiblock(id); }
-            return new MachineCapabilities(id, archetype, isMb ? Build.MULTIBLOCK : Build.SINGLEBLOCK, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null), abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null), abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id), abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id), abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id), abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null), archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def) ? Toggle.ON : Toggle.OFF);
+            return new MachineCapabilities(id, archetype, isMb ? Build.MULTIBLOCK : Build.SINGLEBLOCK, turbineTier, baseEnergy, abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, (List<ResourceLocation>) null) ? Toggle.ON : Toggle.OFF, abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, (List<ResourceLocation>) null) ? Toggle.ON : Toggle.OFF, abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id) ? Toggle.ON : Toggle.OFF, abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id) ? Toggle.ON : Toggle.OFF, abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id) ? Toggle.ON : Toggle.OFF, abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null) ? Toggle.ON : Toggle.OFF, archetype == CompatGregtech.Archetype.STEAM_MACHINE ? CompatGregtechReflection.getSteamDrainRate(def) : 0.0, innatePar, Overclock.hasNativePerfectOverclock(id, def) ? Toggle.ON : Toggle.OFF);
         }
 
         private static CompatGregtech.Archetype deductArchetype(ResourceLocation id, Object def, Class<?> mCls, Set<String> abilities, Toggle isMb) {
@@ -602,7 +602,7 @@ public final class CompatGregtechMachines {
             if (tier == null) return null;
             ResourceLocation catId = node.getRecipeCategoryId();
             CoreCatalogCapabilities.Capability cap = CoreCatalogCapabilities.INSTANCE.getCapability(catId);
-            if (!cap.hasSingleblockOption()) return null;
+            if (cap.hasSingleblockOption() == Toggle.OFF) return null;
             if (isSteamMode(node) || CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node)) return null;
             if (CompatGregtechCombustion.isCombustionFamily(node)) {
                 ResourceLocation combustionWs = CompatGregtechCombustion.getCombustionMachineForTier(tier);

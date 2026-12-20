@@ -21,7 +21,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private final ClientDialog.Kit kit = new ClientDialog.Kit();
     private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
     public record ContextualWireTarget(CoreModelNode sourceNode, int sourcePortIdx, Side sourceSide, CoreModelRecipe.Stack sourceStack,
-                                       double canvasX, double canvasY, boolean shiftBalance) {}
+                                       double canvasX, double canvasY, Toggle shiftBalance) {}
     private final ClientSearch.Query queryEngine = new ClientSearch.Query();
     private Toggle showFavoritesOnly = Toggle.OFF;
     private final List<CoreModelRecipe.Searchable> filteredRecipes = new ArrayList<>();
@@ -56,12 +56,12 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private static final int TAB_ARROW_W = 12;
 
     /** Where the dialog goes on the screen; the machine tab row only takes room when shown. */
-    private record Layout(int x, int y, int w, int h, boolean hasTabs, int helpW, int filterW) {
+    private record Layout(int x, int y, int w, int h, Toggle hasTabs, int helpW, int filterW) {
         int tabY() { return y + 51; }
         int listX() { return x + 12; }
-        int listY() { return y + (hasTabs ? 70 : 52); }
+        int listY() { return y + (hasTabs == Toggle.ON ? 70 : 52); }
         int listW() { return w - 24; }
-        int listH() { return h - (hasTabs ? 90 : 72); }
+        int listH() { return h - (hasTabs == Toggle.ON ? 90 : 72); }
         int filterBtnX() { return x + w - 12 - filterW; }
         int favBtnX() { return filterBtnX() - TOP_BTN_W - 3; }
         int helpBtnX() { return favBtnX() - helpW - 3; }
@@ -71,7 +71,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private Layout layout() {
         Font font = Minecraft.getInstance().font;
         int w = Math.min(460, parent.width - 24), h = Math.min(300, parent.height - 24);
-        return new Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, tabs.size() >= 2, font.width(ClientDialog.text("gui.gtcalcboard.search.help_btn")) + 12, font.width(ClientDialog.text("gui.gtcalcboard.filter.btn")) + 12);
+        return new Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, tabs.size() >= 2 ? Toggle.ON : Toggle.OFF, font.width(ClientDialog.text("gui.gtcalcboard.search.help_btn")) + 12, font.width(ClientDialog.text("gui.gtcalcboard.filter.btn")) + 12);
     }
 
     public ClientSearchDialog(ClientGuiScreen parent) {
@@ -84,7 +84,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     }
 
     public void openForContextualWire(CoreModelNode sourceNode, int sourcePortIdx, Side sourceSide, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, Toggle shiftBalance) {
-        this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceSide, sourceStack, canvasX, canvasY, shiftBalance == Toggle.ON);
+        this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceSide, sourceStack, canvasX, canvasY, shiftBalance);
         CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack != null ? sourceStack.getDisplayName() : "null", sourceSide);
         showAt(canvasX, canvasY);
     }
@@ -242,7 +242,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         if (visible == Toggle.OFF) return false;
         if (filterDialog.visible == Toggle.ON) return filterDialog.mouseScrolled(mouseX, mouseY, delta, parent.width, parent.height);
         Layout l = layout();
-        if (l.hasTabs() && ClientDialog.inside(mouseX, mouseY, l.listX(), l.tabY(), l.listW(), TAB_H)) {
+        if (l.hasTabs() == Toggle.ON && ClientDialog.inside(mouseX, mouseY, l.listX(), l.tabY(), l.listW(), TAB_H)) {
             tabScroll = Math.max(0, tabScroll - (int) Math.signum(delta) * 40); // the upper bound is applied when drawing
         }
         else if (kit.scroll(mouseX, mouseY, delta * 2)) { mouseCursor = Toggle.ON; }
@@ -336,7 +336,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             filterDialog.updateCategories(ClientSearch.discoverCategories(ClientSearch.Cache.getGlobalRecipes()));
             filterDialog.setVisible(Toggle.ON);
         });
-        if (l.hasTabs()) renderTabs(k, l);
+        if (l.hasTabs() == Toggle.ON) renderTabs(k, l);
         k.list(scroll, filteredRecipes, l.listX(), l.listY(), l.listW(), l.listH(), ROW_HEIGHT, (sr, i, x, y, w) -> {
             // Once the mouse moves, the row under it takes the light and shows its preview
             if (mouseCursor == Toggle.ON && k.hover(x, y, w, ROW_HEIGHT)) {
@@ -419,7 +419,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         String info = rowInfo(sr);
         if (!info.isEmpty()) second.add(info);
         if (matchedName != null && !matchedName.isEmpty() && !matchedName.equalsIgnoreCase(name)) second.add(matchedName);
-        String line1 = (sr.isSupported() ? "" : "[" + ClientDialog.text("gui.gtcalcboard.search.badge.unsupported") + "] ") + name;
+        String line1 = (sr.isSupported() == Toggle.ON ? "" : "[" + ClientDialog.text("gui.gtcalcboard.search.badge.unsupported") + "] ") + name;
         int starX = x + w - 20, starY = y + 7;
         int textX = x - 1 + Math.max(58, iconW + 4), maxTextW = starX - 4 - textX;
         if (maxTextW > 20) {
@@ -495,7 +495,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             graph.addConnection(fromId, fromIdx, toId, toIdx);
             Double oldMachineCount = null;
             Double newMachineCount = null;
-            if (target.shiftBalance()) {
+            if (target.shiftBalance() == Toggle.ON) {
                 oldMachineCount = node.getMachineCount();
                 double matched = forward ? CoreSolverBalance.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx(), node, idx) : CoreSolverBalance.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx());
                 newMachineCount = matched;
@@ -508,8 +508,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                 ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("✔ ").withStyle(s -> s.withColor(Theme.POWER))).append(Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", from.name, to.name)));
                 ClientGui.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
-            parent.recordCommand(new CoreHistory.ConnectWire(newEdge, target.shiftBalance() ? node.id : null, oldMachineCount, newMachineCount));
-            ClientTutorial.INSTANCE.onWireConnected(target.shiftBalance() ? Toggle.ON : Toggle.OFF);
+            parent.recordCommand(new CoreHistory.ConnectWire(newEdge, target.shiftBalance() == Toggle.ON ? node.id : null, oldMachineCount, newMachineCount));
+            ClientTutorial.INSTANCE.onWireConnected(target.shiftBalance());
         }
 
         public static CoreModelNode convertRecipeToNode(Object recipe) {

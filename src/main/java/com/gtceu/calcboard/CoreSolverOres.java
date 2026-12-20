@@ -74,7 +74,7 @@ public final class CoreSolverOres {
         OreItem current = first.ore();
         var byMaterial = new TreeMap<String, ResourceLocation>();
         for (CoreModelRecipe.Searchable recipe : recipes.inCategory(first.machine().getRecipeCategoryId())) {
-            if (!recipe.isSupported() || recipe.inputIds() == null) continue;
+            if (recipe.isSupported() == Toggle.OFF || recipe.inputIds() == null) continue;
             for (ResourceLocation id : recipe.inputIds()) {
                 OreItem ore = Items.parse(id);
                 if (ore == null || ore.form() != current.form() || ore.material().equals(current.material())) continue;
@@ -397,7 +397,7 @@ public final class CoreSolverOres {
         var otherInputs = new ArrayList<CoreModelRecipe.Stack>(node.inputs);
         otherInputs.remove(inputIndex);
         var matches = new ArrayList<CoreModelRecipe.Searchable>();
-        for (CoreModelRecipe.Searchable recipe : recipes.inCategory(node.getRecipeCategoryId())) { if (recipe.isSupported() && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) matches.add(recipe); }
+        for (CoreModelRecipe.Searchable recipe : recipes.inCategory(node.getRecipeCategoryId())) { if (recipe.isSupported() == Toggle.ON && recipe.hasExactInput(newId) && keepsAnOutput(node, recipe, material)) matches.add(recipe); }
         matches.sort(Comparator.comparingLong(recipe -> -otherInputs.stream().filter(in -> recipe.hasExactInput(in.id)).count()));
         var candidates = new ArrayList<Candidate>();
         for (CoreModelRecipe.Searchable match : matches.subList(0, Math.min(matches.size(), MAX_BUILT_CANDIDATES))) {

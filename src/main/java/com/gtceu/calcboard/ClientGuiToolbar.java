@@ -20,8 +20,8 @@ public class ClientGuiToolbar {
     private record Button(String label, String tooltipKey, int color, Runnable action, int x, int w, ItemStack icon) {}
 
     /** A row in a menu. A null label draws a dividing line. A selected row is lit up. */
-    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, boolean keepOpen, boolean selected, ItemStack icon) {
-        MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen, Toggle selected) { this(label, shortcut, tooltipKey, action, keepOpen == Toggle.ON, selected == Toggle.ON, ItemStack.EMPTY); }
+    private record MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen, Toggle selected, ItemStack icon) {
+        MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen, Toggle selected) { this(label, shortcut, tooltipKey, action, keepOpen, selected, ItemStack.EMPTY); }
         MenuItem(String label, String shortcut, String tooltipKey, Runnable action, Toggle keepOpen) { this(label, shortcut, tooltipKey, action, keepOpen, Toggle.OFF); }
         static MenuItem divider() { return new MenuItem(null, null, null, null, Toggle.OFF); }
         int height() { return label == null ? 5 : ROW_H; }
@@ -200,7 +200,7 @@ public class ClientGuiToolbar {
                     menuItems.add(new MenuItem(mod.getDisplayName(), null, "gui.gtcalcboard.tooltip.pipes_" + mod.name().toLowerCase(Locale.ROOT), () -> {
                         storage.setPipeMod(mod);
                         storage.saveForCurrentContext();
-                    }, false, mod == storage.getPipeMod(), pipeIcon(mod)));
+                    }, Toggle.OFF, mod == storage.getPipeMod() ? Toggle.ON : Toggle.OFF, pipeIcon(mod)));
                 }
             }
             case MORE -> buildMoreMenu();
@@ -292,7 +292,7 @@ public class ClientGuiToolbar {
             else {
                 if (i == hoveredRow) Theme.hoverBox(graphics, menuX + 2, y, menuW - 4, ROW_H);
                 if (!it.icon().isEmpty()) drawIcon(graphics, it.icon(), menuX + 5, y + 2, 0.625f);
-                graphics.drawString(font, it.label(), menuX + 6 + (it.icon().isEmpty() ? 0 : ICON_W), y + 3, it.selected() ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
+                graphics.drawString(font, it.label(), menuX + 6 + (it.icon().isEmpty() ? 0 : ICON_W), y + 3, it.selected() == Toggle.ON ? Theme.SELECTED : i == hoveredRow ? Theme.TEXT : Theme.MUTED, false);
                 if (it.shortcut() != null) { graphics.drawString(font, it.shortcut(), menuX + menuW - font.width(it.shortcut()) - 6, y + 3, Theme.FAINT, false); }
             }
             y += it.height();
@@ -332,7 +332,7 @@ public class ClientGuiToolbar {
             if (row >= 0) {
                 MenuItem it = menuItems.get(row);
                 playClickSound();
-                if (!it.keepOpen()) menuOpen = Toggle.OFF;
+                if (it.keepOpen() == Toggle.OFF) menuOpen = Toggle.OFF;
                 it.action().run();
                 if (menuOpen == Toggle.ON) buildMenu();
                 return true;
