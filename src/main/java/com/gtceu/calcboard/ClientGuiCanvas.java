@@ -9,6 +9,7 @@ import net.minecraft.sounds.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 public final class ClientGuiCanvas {
     private ClientGuiCanvas() {}
+
     public static class ContextMenu {
         private final ClientGuiScreen screen;
         public boolean open = false;
@@ -18,22 +19,27 @@ public final class ClientGuiCanvas {
         private final List<Item> items = new ArrayList<>();
         private final ClientDialog.Kit kit = new ClientDialog.Kit();
         public ContextMenu(ClientGuiScreen screen) { this.screen = screen; }
+
         /** A menu row. A null labelKey draws a dividing line. */
         private record Item(String labelKey, String shortcut, Runnable action, boolean danger) {
             int height() { return labelKey == null ? 5 : 18; }
         }
+
         private void add(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, false)); }
         private void addDanger(String labelKey, String shortcut, Runnable action) { items.add(new Item(labelKey, shortcut, action, true)); }
         private void addSeparator() { items.add(new Item(null, null, null, false)); }
+
         private void show(double screenX, double screenY) {
             menuX = (int) screenX;
             menuY = (int) screenY;
             open = true;
         }
+
         public void close() {
             open = false;
             items.clear();
         }
+
         public void openForCanvas(double screenX, double screenY, double canvasX, double canvasY) {
             items.clear();
             add("gui.gtcalcboard.menu.add_recipe", "Space", () -> { if (screen.dialogManager.searchDialog != null) screen.dialogManager.searchDialog.openAt(canvasX, canvasY); });
@@ -49,6 +55,7 @@ public final class ClientGuiCanvas {
             add("gui.gtcalcboard.menu.page_settings", "Alt+P", screen::openPageSettingsDialog);
             show(screenX, screenY);
         }
+
         public void openForNode(double screenX, double screenY, ClientGuiCard widget) {
             CoreModelNode node = widget.node;
             items.clear();
@@ -84,19 +91,23 @@ public final class ClientGuiCanvas {
             addDanger("gui.gtcalcboard.menu.delete_node", "Del", () -> screen.actionHandler.removeNode(widget));
             show(screenX, screenY);
         }
+
         private void addInspect(ClientGuiCard widget) {
             add("gui.gtcalcboard.menu.inspect_node", null, () -> {
                 screen.selectNode(widget.node.id, false);
                 screen.nodeInspectorPanel.setTargetWidget(widget);
             });
         }
+
         private void addBaseAnchorToggle(CoreModelNode node) { add("gui.gtcalcboard.menu.toggle_base_anchor", null, () -> ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node)); }
+
         private void addDuplicate(CoreModelNode node) {
             add("gui.gtcalcboard.menu.duplicate_node", "Ctrl+D", () -> {
                 screen.selectNode(node.id, false);
                 screen.duplicateSelection();
             });
         }
+
         private void addFlip(ClientGuiCard widget) {
             add("gui.gtcalcboard.menu.flip_node", "F", () -> {
                 CoreModelNode node = widget.node;
@@ -108,11 +119,13 @@ public final class ClientGuiCanvas {
                 widget.invalidateCache();
             });
         }
+
         /** The steady-state item, followed by a dividing line. */
         private void addSteadyState(String nodeId) {
             add("gui.gtcalcboard.menu.scale_steady_state", "Shift+R-Click", () -> screen.actionHandler.scaleLoopToSteadyState(nodeId));
             addSeparator();
         }
+
         public void openForSelection(double screenX, double screenY) {
             items.clear();
             if (screen.getEffectiveSelectedNodeIds().size() >= 2) { add("gui.gtcalcboard.menu.auto_connect", "Shift+C", screen::performAutoConnectForSelection); }
@@ -127,6 +140,7 @@ public final class ClientGuiCanvas {
             addDanger("gui.gtcalcboard.menu.delete_selection", "Del", screen::deleteSelection);
             show(screenX, screenY);
         }
+
         public void openForPort(double screenX, double screenY, ClientGuiCard widget, boolean isInput, int portIndex) {
             CoreModelNode node = widget.node;
             CoreModelGraph graph = screen.getGraph();
@@ -136,13 +150,10 @@ public final class ClientGuiCanvas {
             CoreSolver.PortFlowStats portStats = isInput && graph != null ? graph.getInputPortStats(node, portIndex) : null;
             if (portStats != null && portStats.isSteadyStateRecirculating()) { addSteadyState(node.id); }
             if (!isInput) {
-                add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "Shift+R-Click",
-                        () -> widget.toggleOutputPortVoid(portIndex));
+                add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "Shift+R-Click", () -> widget.toggleOutputPortVoid(portIndex));
                 add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click", () -> screen.dialogManager.openTargetOutputRateDialog(node, portIndex));
             }
-            if (isInput && portIndex >= 0 && portIndex < node.inputs.size() && node.inputs.get(portIndex).hasAlternatives()) {
-                add("gui.gtcalcboard.menu.cycle_alternative", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1));
-            }
+            if (isInput && portIndex >= 0 && portIndex < node.inputs.size() && node.inputs.get(portIndex).hasAlternatives()) { add("gui.gtcalcboard.menu.cycle_alternative", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1)); }
             CoreModelNode module = node.isModule() ? node : null;
             CoreSolverOres.OreSlot oreSlot = module != null ? CoreSolverOres.findModuleOreSlot(node, isInput, portIndex) : CoreSolverOres.findOreSlot(graph, node, isInput, portIndex);
             if (oreSlot != null) { add("gui.gtcalcboard.menu.swap_ore", null, () -> screen.dialogManager.openSwapOreDialog(oreSlot, module)); }
@@ -150,6 +161,7 @@ public final class ClientGuiCanvas {
             addDanger("gui.gtcalcboard.menu.hide_port", null, () -> widget.hidePortAndDisconnectWires(isInput, portIndex));
             show(screenX, screenY);
         }
+
         /** Searches recipes for one slot. The pick lands beside the card, already wired. */
         private void openSearchFromSlot(ClientGuiCard widget, boolean isInput, int portIndex) {
             if (screen.dialogManager.searchDialog == null) return;
@@ -160,6 +172,7 @@ public final class ClientGuiCanvas {
             double y = isInput ? widget.portY(true, portIndex) : widget.portY(false, portIndex);
             screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, isInput, stacks.get(portIndex), x, y, false);
         }
+
         public void openForFrame(double screenX, double screenY, CoreModelBox frame) {
             items.clear();
             CoreModelGraph graph = screen.getGraph();
@@ -180,13 +193,16 @@ public final class ClientGuiCanvas {
             });
             show(screenX, screenY);
         }
+
         private int left() { return Math.min(menuX, screen.width - menuW - 8); }
         private int top(int menuH) { return Math.min(menuY, screen.height - menuH - 8); }
+
         private int menuHeight() {
             int menuH = 6;
             for (Item it : items) menuH += it.height();
             return menuH;
         }
+
         public void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
             if (!open || items.isEmpty()) return;
             menuW = 160;
@@ -218,6 +234,7 @@ public final class ClientGuiCanvas {
             }
             graphics.pose().popPose();
         }
+
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (!open) return false;
             int menuH = menuHeight();
@@ -231,6 +248,7 @@ public final class ClientGuiCanvas {
             return true;
         }
     }
+
     public static class Boxes {
         private CoreModelBox draggingFrame = null;
         private CoreModelBox resizingFrame = null;
@@ -241,6 +259,7 @@ public final class ClientGuiCanvas {
         private long lastFrameHeaderClickTime = 0;
         private double dragStartMouseCanvasX, dragStartMouseCanvasY;
         private CoreModelBox lastClickedFrame = null;
+
         public boolean handleMouseClicked(double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
@@ -258,6 +277,7 @@ public final class ClientGuiCanvas {
             }
             return false;
         }
+
         private boolean executeFrameAction(ClientRenderBox.FrameAction action, CoreModelBox frame, double canvasMouseX, double canvasMouseY, ClientGuiScreen screen) {
             return switch (action) {
                 case RESIZE -> startFrameResize(frame, canvasMouseX, canvasMouseY);
@@ -278,14 +298,13 @@ public final class ClientGuiCanvas {
                 default -> false;
             };
         }
+
         /** Balance button on a box header: balances the machines in the box on their own. */
         private boolean autoRatioFrame(CoreModelBox frame, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
             CoreSolverBalance.Mode mode;
-            if (Screen.hasAltDown()) { mode = CoreSolverBalance.Mode.FRACTIONAL; } else if (Screen.hasShiftDown()) { mode = CoreSolverBalance.Mode.HARMONIZED; } else {
-                mode = CoreStorage.getInstance().isAutoRatioFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL;
-            }
+            if (Screen.hasAltDown()) { mode = CoreSolverBalance.Mode.FRACTIONAL; } else if (Screen.hasShiftDown()) { mode = CoreSolverBalance.Mode.HARMONIZED; } else { mode = CoreStorage.getInstance().isAutoRatioFractionalDefault() ? CoreSolverBalance.Mode.FRACTIONAL : CoreSolverBalance.Mode.INTEGER_CEIL; }
             Map<String, Double> oldCounts = machineCounts(graph.getNodes());
             int changed = CoreSolverBalance.Group.executeGroupAutoRatio(graph, frame, mode);
             if (changed <= 0) {
@@ -308,6 +327,7 @@ public final class ClientGuiCanvas {
             screen.rebuildWidgets();
             return true;
         }
+
         private boolean startFrameResize(CoreModelBox frame, double canvasMouseX, double canvasMouseY) {
             ClientRenderBox.ResizeDirection dir = ClientRenderBox.getResizeDirection(frame, canvasMouseX, canvasMouseY);
             if (dir == ClientRenderBox.ResizeDirection.NONE) return false;
@@ -321,6 +341,7 @@ public final class ClientGuiCanvas {
             origFrameHeight = frame.height;
             return true;
         }
+
         private boolean deleteFrame(CoreModelBox frame, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
@@ -344,6 +365,7 @@ public final class ClientGuiCanvas {
             playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.9F);
             return true;
         }
+
         private boolean autoFitFrame(CoreModelBox frame, ClientGuiScreen screen) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
@@ -358,6 +380,7 @@ public final class ClientGuiCanvas {
             }
             return true;
         }
+
         private boolean handleFrameHeaderClick(CoreModelBox frame, double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             long now = System.currentTimeMillis();
             if (now - lastFrameHeaderClickTime < 350 && frame.equals(lastClickedFrame)) {
@@ -368,23 +391,21 @@ public final class ClientGuiCanvas {
             }
             lastFrameHeaderClickTime = now;
             lastClickedFrame = frame;
-            if (Screen.hasShiftDown() || Screen.hasControlDown()) {
-                screen.selectionModel.toggleFrame(frame.id);
-            } else if (!screen.selectionModel.isFrameSelected(frame.id)) { screen.selectionModel.selectFrame(frame.id, false); }
+            if (Screen.hasShiftDown() || Screen.hasControlDown()) { screen.selectionModel.toggleFrame(frame.id); } else if (!screen.selectionModel.isFrameSelected(frame.id)) { screen.selectionModel.selectFrame(frame.id, false); }
             draggingFrame = frame;
             dragStartPositions.clear();
             dragStartMouseCanvasX = canvasMouseX;
             dragStartMouseCanvasY = canvasMouseY;
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return true;
-            if (screen.selectionModel.selectedFrameIds.contains(frame.id)) { captureSelectionPositions(graph, screen, dragStartPositions); } else {
-                captureFramePositions(frame, graph, dragStartPositions);
-            }
+            if (screen.selectionModel.selectedFrameIds.contains(frame.id)) { captureSelectionPositions(graph, screen, dragStartPositions); } else { captureFramePositions(frame, graph, dragStartPositions); }
             return true;
         }
+
         private static void putPos(Map<String, double[]> positions, String id, double x, double y) {
             positions.put(id, new double[]{x, y});
         }
+
         private void captureSelectionPositions(CoreModelGraph graph, ClientGuiScreen screen, Map<String, double[]> positions) {
             for (String fid : screen.selectionModel.selectedFrameIds) {
                 CoreModelBox f = graph.findFrameById(fid);
@@ -405,6 +426,7 @@ public final class ClientGuiCanvas {
                 if (note != null) putPos(positions, note.id, note.posX, note.posY);
             }
         }
+
         private void captureFramePositions(CoreModelBox frame, CoreModelGraph graph, Map<String, double[]> positions) {
             putPos(positions, frame.id, frame.posX, frame.posY);
             if (frame.isCompoundFrame) {
@@ -414,6 +436,7 @@ public final class ClientGuiCanvas {
                 for (CoreModelBox.Note sn : frame.getEnclosedNotes(graph)) { putPos(positions, sn.id, sn.posX, sn.posY); }
             }
         }
+
         public boolean handleMouseDragged(double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, double lastDragCanvasX, double lastDragCanvasY, Map<String, double[]> dragStartPositions) {
             if (resizingFrame != null) {
                 applyFrameResize(canvasMouseX, canvasMouseY, screen);
@@ -425,6 +448,7 @@ public final class ClientGuiCanvas {
             }
             return false;
         }
+
         private void applyFrameResize(double canvasMouseX, double canvasMouseY, ClientGuiScreen screen) {
             boolean isSnap = Screen.hasControlDown() || CoreStorage.getInstance().isGridSnapEnabled();
             int gridSize = gridSize();
@@ -461,21 +485,18 @@ public final class ClientGuiCanvas {
                 default -> {}
             }
         }
+
         private void applyFrameDrag(double curCanvasX, double curCanvasY, double lastDragCanvasX, double lastDragCanvasY, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return;
-            dragAll(graph, dragStartPositions, draggingFrame.id, draggingFrame.posX, draggingFrame.posY,
-                    curCanvasX - dragStartMouseCanvasX, curCanvasY - dragStartMouseCanvasY,
-                    curCanvasX - lastDragCanvasX, curCanvasY - lastDragCanvasY);
+            dragAll(graph, dragStartPositions, draggingFrame.id, draggingFrame.posX, draggingFrame.posY, curCanvasX - dragStartMouseCanvasX, curCanvasY - dragStartMouseCanvasY, curCanvasX - lastDragCanvasX, curCanvasY - lastDragCanvasY);
         }
+
         public boolean handleMouseReleased(double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             if (button != 0) return false;
             if (resizingFrame != null) {
                 if (origFrameX != resizingFrame.posX || origFrameY != resizingFrame.posY || origFrameWidth != resizingFrame.width || origFrameHeight != resizingFrame.height) {
-                    screen.recordCommand(new CoreHistory.ResizeFrame(resizingFrame.id,
-                            origFrameX, origFrameY, origFrameWidth, origFrameHeight,
-                            resizingFrame.posX, resizingFrame.posY, resizingFrame.width, resizingFrame.height,
-                            "Resize frame " + resizingFrame.title));
+                    screen.recordCommand(new CoreHistory.ResizeFrame(resizingFrame.id, origFrameX, origFrameY, origFrameWidth, origFrameHeight, resizingFrame.posX, resizingFrame.posY, resizingFrame.width, resizingFrame.height, "Resize frame " + resizingFrame.title));
                     screen.wireRenderer.markDirty();
                 }
                 resizingFrame = null;
@@ -490,12 +511,16 @@ public final class ClientGuiCanvas {
             return false;
         }
     }
+
     private static void playSound(SoundEvent sound, float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)); }
+
     private static int gridSize() {
         int gridSize = CoreStorage.getInstance().getGridSnapSize();
         return gridSize <= 0 ? 16 : gridSize;
     }
+
     private static double snap(double value, int gridSize) { return Math.round(value / (double) gridSize) * (double) gridSize; }
+
     /**
      * Moves every box, machine and note in {@code starts} with the mouse. With grid snap, the item under the mouse
      * (primaryId) snaps to the grid and the rest move by the same amount; otherwise each moves by the last mouse step.
@@ -509,6 +534,7 @@ public final class ClientGuiCanvas {
             starts.forEach((id, start) -> moveTo(graph, id, start[0] + dx, start[1] + dy, false));
         } else { for (String id : starts.keySet()) moveTo(graph, id, stepDx, stepDy, true); }
     }
+
     /** Moves the box, machine or note with this id: to (x, y), or by (x, y) when {@code relative}. */
     private static void moveTo(CoreModelGraph graph, String id, double x, double y, boolean relative) {
         CoreModelBox f = graph.findFrameById(id);
@@ -524,6 +550,7 @@ public final class ClientGuiCanvas {
         CoreModelBox.Note note = graph.findStickyNoteById(id);
         if (note != null) note.setPos(relative ? note.posX + x : x, relative ? note.posY + y : y);
     }
+
     /** Records one undo step for everything that moved since {@code starts} was captured, then clears it. */
     private static void recordMove(ClientGuiScreen screen, Map<String, double[]> starts) {
         CoreModelGraph graph = screen.getGraph();
@@ -557,6 +584,7 @@ public final class ClientGuiCanvas {
         }
         starts.clear();
     }
+
     public static class Notes {
         private CoreModelBox.Note draggingNote = null;
         private CoreModelBox.Note resizingNote = null;
@@ -565,6 +593,7 @@ public final class ClientGuiCanvas {
         private double dragStartMouseCanvasX, dragStartMouseCanvasY;
         private long lastNoteHeaderClickTime = 0;
         private CoreModelBox.Note lastClickedNote = null;
+
         public boolean handleMouseClicked(double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return false;
@@ -576,6 +605,7 @@ public final class ClientGuiCanvas {
             }
             return false;
         }
+
         private boolean executeNoteAction(ClientRender.Notes.NoteAction action, CoreModelBox.Note note, double canvasMouseX, double canvasMouseY, ClientGuiScreen screen) {
             switch (action) {
                 case RESIZE -> {
@@ -602,6 +632,7 @@ public final class ClientGuiCanvas {
             }
             return true;
         }
+
         private boolean handleNoteBodyClick(CoreModelBox.Note note, double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             long now = System.currentTimeMillis();
             if (now - lastNoteHeaderClickTime < 350 && note.equals(lastClickedNote)) {
@@ -639,6 +670,7 @@ public final class ClientGuiCanvas {
             }
             return true;
         }
+
         public boolean handleMouseDragged(double canvasMouseX, double canvasMouseY, ClientGuiScreen screen, double lastDragCanvasX, double lastDragCanvasY, Map<String, double[]> dragStartPositions) {
             if (resizingNote != null) {
                 double targetRightX = resizingNote.posX + origNoteWidth + (canvasMouseX - resizeNoteStartX);
@@ -653,23 +685,18 @@ public final class ClientGuiCanvas {
             }
             if (draggingNote != null) {
                 CoreModelGraph graph = screen.getGraph();
-                if (graph != null) {
-                    dragAll(graph, dragStartPositions, draggingNote.id, draggingNote.posX, draggingNote.posY,
-                            canvasMouseX - dragStartMouseCanvasX, canvasMouseY - dragStartMouseCanvasY,
-                            canvasMouseX - lastDragCanvasX, canvasMouseY - lastDragCanvasY);
-                }
+                if (graph != null) { dragAll(graph, dragStartPositions, draggingNote.id, draggingNote.posX, draggingNote.posY, canvasMouseX - dragStartMouseCanvasX, canvasMouseY - dragStartMouseCanvasY, canvasMouseX - lastDragCanvasX, canvasMouseY - lastDragCanvasY); }
                 return true;
             }
             return false;
         }
+
         public boolean handleMouseReleased(double canvasMouseX, double canvasMouseY, int button, ClientGuiScreen screen, Map<String, double[]> dragStartPositions) {
             if (button != 0) return false;
             if (resizingNote != null) {
                 double newW = resizingNote.width;
                 double newH = resizingNote.height;
-                if (Math.abs(origNoteWidth - newW) > 0.1 || Math.abs(origNoteHeight - newH) > 0.1) {
-                    screen.recordCommand(new CoreHistory.ResizeNote(resizingNote.id, origNoteWidth, origNoteHeight, newW, newH, "Resize sticky note"));
-                }
+                if (Math.abs(origNoteWidth - newW) > 0.1 || Math.abs(origNoteHeight - newH) > 0.1) { screen.recordCommand(new CoreHistory.ResizeNote(resizingNote.id, origNoteWidth, origNoteHeight, newW, newH, "Resize sticky note")); }
                 resizingNote = null;
                 screen.wireRenderer.markDirty();
                 return true;
@@ -682,17 +709,21 @@ public final class ClientGuiCanvas {
             return false;
         }
     }
+
     /** Handles canvas panning (middle/right-click dragging) and smooth cursor-anchored zooming. */
     public static class PanZoom {
         public boolean isPanning = false;
         private double panStartX = 0;
         private double panStartY = 0;
+
         public void startPan(double mouseX, double mouseY) {
             isPanning = true;
             panStartX = mouseX;
             panStartY = mouseY;
         }
+
         public void stopPan() { isPanning = false; }
+
         public boolean handleMouseDragged(double mouseX, double mouseY, int button, ClientGuiScreen screen) {
             if (!isPanning) return false;
             screen.setPanX(screen.panX + (mouseX - panStartX));
@@ -701,6 +732,7 @@ public final class ClientGuiCanvas {
             panStartY = mouseY;
             return true;
         }
+
         /** Zooms around the mouse pointer. */
         public boolean handleMouseScrolled(double mouseX, double mouseY, double delta, ClientGuiScreen screen) {
             double oldZoom = screen.zoom;
@@ -714,6 +746,7 @@ public final class ClientGuiCanvas {
             return true;
         }
     }
+
     /** Handles the contextual Quick Add Marker (+) triggered by empty-space double clicks or wire dragging onto empty canvas space. */
     public static class QuickAdd {
         private boolean hasQuickAddMarker = false;
@@ -727,11 +760,13 @@ public final class ClientGuiCanvas {
         public boolean quickAddWireIsInput = false;
         public CoreModelRecipe.Stack quickAddWireStack = null;
         public boolean quickAddWireShiftAutoRatio = false;
+
         /** The marker disappears on its own after four seconds. */
         public boolean hasQuickAddMarker() {
             if (hasQuickAddMarker && System.currentTimeMillis() - quickAddMarkerTime > 4000) clearQuickAddMarker();
             return hasQuickAddMarker;
         }
+
         public void checkMarkerCursorDistance(double canvasMouseX, double canvasMouseY) {
             if (!hasQuickAddMarker) return;
             // Distance from the mouse to the marker's 96x28 box.
@@ -741,11 +776,14 @@ public final class ClientGuiCanvas {
             long now = System.currentTimeMillis();
             if (dist <= 15.0) { lastMarkerHoverTime = now; } else if (dist > 60.0 || (dist > 35.0 && now - lastMarkerHoverTime > 350)) { clearQuickAddMarker(); }
         }
+
         public boolean hasQuickAddWireContext() { return quickAddWireSourceNode != null; }
+
         public void clearQuickAddMarker() {
             hasQuickAddMarker = false;
             setWire(null, -1, false, null, false);
         }
+
         public void triggerContextualMarker(double canvasX, double canvasY, CoreModelNode srcNode, int portIdx, boolean isInput, CoreModelRecipe.Stack stack, boolean shiftAutoRatio) {
             hasQuickAddMarker = true;
             quickAddMarkerCanvasX = canvasX;
@@ -753,6 +791,7 @@ public final class ClientGuiCanvas {
             quickAddMarkerTime = System.currentTimeMillis();
             setWire(srcNode, portIdx, isInput, stack, shiftAutoRatio);
         }
+
         private void setWire(CoreModelNode srcNode, int portIdx, boolean isInput, CoreModelRecipe.Stack stack, boolean shiftAutoRatio) {
             quickAddWireSourceNode = srcNode;
             quickAddWirePortIdx = portIdx;
@@ -761,23 +800,28 @@ public final class ClientGuiCanvas {
             quickAddWireShiftAutoRatio = shiftAutoRatio;
         }
     }
+
     /** Handles marquee / box selection of multiple canvas entities (nodes, group frames, sticky notes). */
     public static class Selection {
         public boolean isBoxSelecting = false;
         public double boxSelectStartX, boxSelectStartY;
         public double boxSelectCurX, boxSelectCurY;
+
         public void startBoxSelection(double canvasX, double canvasY) {
             isBoxSelecting = true;
             boxSelectStartX = boxSelectCurX = canvasX;
             boxSelectStartY = boxSelectCurY = canvasY;
         }
+
         public void updateBoxSelection(double canvasX, double canvasY) {
             if (isBoxSelecting) {
                 boxSelectCurX = canvasX;
                 boxSelectCurY = canvasY;
             }
         }
+
         public void stopBoxSelection() { isBoxSelecting = false; }
+
         public void finishBoxSelection(ClientGuiScreen screen, boolean shiftOrCtrlDown) {
             if (!isBoxSelecting) return;
             isBoxSelecting = false;
@@ -809,6 +853,7 @@ public final class ClientGuiCanvas {
                 if (note.posX < maxX && note.posX + note.width > minX && note.posY < maxY && note.posY + note.height > minY) { screen.selectionModel.selectNote(note.id, true); }
             }
         }
+
         public void renderMarquee(GuiGraphics graphics, ClientGuiScreen screen) {
             if (!isBoxSelecting) return;
             int minX = (int) Math.floor(Math.min(boxSelectStartX, boxSelectCurX));
@@ -832,6 +877,7 @@ public final class ClientGuiCanvas {
             graphics.fill(minX, minY, maxX, maxY, Theme.alpha(Theme.SELECTED, 0x18));
             graphics.renderOutline(minX, minY, maxX - minX, maxY - minY, Theme.SELECTED);
         }
+
         private boolean selectPorts(ClientGuiScreen screen, CoreModelNode n, ClientGuiCard w, boolean isInput, List<Integer> indices, double minX, double minY, double maxX, double maxY) {
             boolean matched = false;
             for (int idx : indices) {
@@ -843,11 +889,13 @@ public final class ClientGuiCanvas {
             return matched;
         }
     }
+
     private static Map<String, Double> machineCounts(List<CoreModelNode> nodes) {
         Map<String, Double> counts = new HashMap<>();
         for (CoreModelNode n : nodes) counts.put(n.id, n.getMachineCount());
         return counts;
     }
+
     /** One undo step per machine whose count moved since {@code oldCounts} was taken. */
     private static List<CoreHistory.Command> machineCountChanges(List<CoreModelNode> nodes, Map<String, Double> oldCounts) {
         List<CoreHistory.Command> subCmds = new ArrayList<>();

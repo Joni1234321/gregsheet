@@ -19,6 +19,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
     private boolean ready() { return isAvailable() && isRecipeBakingComplete(); }
+
     /** Recipes in EMI's multiblock preview categories (GregTech's "multiblock_info" and the like). */
     private static void forEachMultiblockRecipe(BiConsumer<ResourceLocation, EmiRecipe> action) {
         try {
@@ -32,6 +33,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             }
         } catch (Throwable ignored) {}
     }
+
     @Override public void discoverMultiblockStructures(Consumer<CoreCatalogParts.StructureDef> consumer) {
         if (!isAvailable()) return;
         if (!isRecipeBakingComplete()) {
@@ -44,6 +46,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         });
     }
     private record ControllerInfo(ResourceLocation id, String name) {}
+
     private CoreCatalogParts.StructureDef parseStructure(EmiRecipe recipe) {
         ControllerInfo controller = resolveController(recipe);
         if (controller == null) return null;
@@ -74,17 +77,13 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             if (p == null || p.itemId() == null) continue;
             candidateBlocks.add(p.itemId());
             String path = p.itemId().getPath().toLowerCase(Locale.ROOT);
-            if (path.startsWith("steam_import_") || path.startsWith("steam_export_") || path.startsWith("steam_input_")
-                    || path.startsWith("steam_output_") || path.equals("steam_bus") || path.equals("steam_hatch")) {
-                isSteam = true;
-            }
+            if (path.startsWith("steam_import_") || path.startsWith("steam_export_") || path.startsWith("steam_input_") || path.startsWith("steam_output_") || path.equals("steam_bus") || path.equals("steam_hatch")) { isSteam = true; }
         }
         // Coils only count on machines that take coils; elsewhere they are plain casings.
         boolean isCoilCapable = CoreCatalogMultiblocks.isCoilMultiblock(controller.id);
         if (!isCoilCapable) {
             slotCounts.coilSlots = 0;
-            parts.replaceAll(p -> p != null && p.category() == CoreCatalogParts.Category.COIL
-                    ? new CoreCatalogParts.StructurePart(p.itemId(), p.displayName(), p.amount(), CoreCatalogParts.Category.CASING) : p);
+            parts.replaceAll(p -> p != null && p.category() == CoreCatalogParts.Category.COIL ? new CoreCatalogParts.StructurePart(p.itemId(), p.displayName(), p.amount(), CoreCatalogParts.Category.CASING) : p);
         }
         Set<String> abilities = new HashSet<>();
         if (slotCounts.inputBusSlots > 0 || !isSteam) abilities.add(isSteam ? "STEAM_IMPORT_ITEMS" : "IMPORT_ITEMS");
@@ -110,6 +109,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 Collections.unmodifiableSet(abilities),
                 Collections.unmodifiableSet(candidateBlocks));
     }
+
     /** The controller is the recipe's output item, else the last part of the recipe ID ("gtceu:multiblock/ebf" gives "gtceu:ebf"). */
     private ControllerInfo resolveController(EmiRecipe recipe) {
         ResourceLocation id = null;
@@ -138,6 +138,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
         }
         return id != null ? new ControllerInfo(id, name) : null;
     }
+
     @Override public void discoverCategoryWorkstations(BiConsumer<ResourceLocation, ResourceLocation> workstationConsumer) {
         if (!ready()) return;
         try {
@@ -187,6 +188,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
             consumer.accept(is);
         }
     }
+
     @Override public void discoverMultiblockControllers(Consumer<ResourceLocation> controllerConsumer) {
         if (!ready()) return;
         forEachMultiblockRecipe((catId, recipe) -> {

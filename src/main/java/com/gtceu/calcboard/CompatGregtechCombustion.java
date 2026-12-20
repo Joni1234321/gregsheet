@@ -37,36 +37,32 @@ public final class CompatGregtechCombustion {
     public static final ResourceLocation FERROCENIUM_SUPEROXIDE = ResourceLocation.tryParse("gtceu:ferrocenium_superoxide");
     public static final ResourceLocation DISTILLED_WATER = ResourceLocation.tryParse("gtceu:distilled_water");
     public static final ResourceLocation DEIONIZED_WATER = ResourceLocation.tryParse("gtceu:deionized_water");
-    public static final Set<ResourceLocation> COMBUSTION_AUXILIARY_FLUIDS = Set.of(OXYGEN, LIQUID_OXYGEN, LUBRICANT, TUNGSTEN_DISULFIDE,
-            WHITE_FUMING_NITRIC_ACID, RED_FUMING_NITRIC_ACID, DIOXYGEN_DIFLUORIDE, FERROCENIUM_SUPEROXIDE, DISTILLED_WATER, DEIONIZED_WATER);
-    private static final Set<ResourceLocation> SINGLEBLOCK_COMBUSTION_GENERATORS = Set.of(LV_COMBUSTION, MV_COMBUSTION, HV_COMBUSTION,
-            LEGACY_LV_COMBUSTION_GENERATOR, LEGACY_MV_COMBUSTION_GENERATOR, LEGACY_HV_COMBUSTION_GENERATOR, COMBUSTION_GENERATOR);
-    private static final Set<ResourceLocation> COMBUSTION_ENGINES = Set.of(LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
-            START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_ROCKET, START_T4_ROCKET, START_MCF);
+    public static final Set<ResourceLocation> COMBUSTION_AUXILIARY_FLUIDS = Set.of(OXYGEN, LIQUID_OXYGEN, LUBRICANT, TUNGSTEN_DISULFIDE, WHITE_FUMING_NITRIC_ACID, RED_FUMING_NITRIC_ACID, DIOXYGEN_DIFLUORIDE, FERROCENIUM_SUPEROXIDE, DISTILLED_WATER, DEIONIZED_WATER);
+    private static final Set<ResourceLocation> SINGLEBLOCK_COMBUSTION_GENERATORS = Set.of(LV_COMBUSTION, MV_COMBUSTION, HV_COMBUSTION, LEGACY_LV_COMBUSTION_GENERATOR, LEGACY_MV_COMBUSTION_GENERATOR, LEGACY_HV_COMBUSTION_GENERATOR, COMBUSTION_GENERATOR);
+    private static final Set<ResourceLocation> COMBUSTION_ENGINES = Set.of(LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE, START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_ROCKET, START_T4_ROCKET, START_MCF);
     private static final Set<ResourceLocation> START_COMBUSTION_MODULES = Set.of(START_T1_COMBUSTION, START_T2_COMBUSTION);
     private static final Set<ResourceLocation> START_ROCKET_MODULES = Set.of(START_T3_ROCKET, START_T4_ROCKET);
     private static final Set<ResourceLocation> START_MODULES = Set.of(START_T1_COMBUSTION, START_T2_COMBUSTION, START_T3_ROCKET, START_T4_ROCKET);
-    private static final Map<ResourceLocation, Voltage> MACHINE_TIERS = Map.of(LV_COMBUSTION, LV, MV_COMBUSTION, MV, HV_COMBUSTION, HV,
-            LARGE_COMBUSTION_ENGINE, EV, EXTREME_COMBUSTION_ENGINE, IV, START_MCF, LuV,
-            START_T1_COMBUSTION, LuV, START_T2_COMBUSTION, ZPM, START_T3_ROCKET, UV, START_T4_ROCKET, UEV);
+    private static final Map<ResourceLocation, Voltage> MACHINE_TIERS = Map.of(LV_COMBUSTION, LV, MV_COMBUSTION, MV, HV_COMBUSTION, HV, LARGE_COMBUSTION_ENGINE, EV, EXTREME_COMBUSTION_ENGINE, IV, START_MCF, LuV, START_T1_COMBUSTION, LuV, START_T2_COMBUSTION, ZPM, START_T3_ROCKET, UV, START_T4_ROCKET, UEV);
     public static final ResourceLocation COMBUSTION_CATEGORY_ID = ResourceLocation.tryParse("gtceu:combustion_generator");
     public static final ResourceLocation ROCKET_CATEGORY_ID = ResourceLocation.tryParse("start_core:modular_rocket_module");
     private CompatGregtechCombustion() {}
     public static boolean isStarTRocketMachine(ResourceLocation icon) { return icon != null && START_ROCKET_MODULES.contains(icon); }
-    public static boolean isCombustionFamily(CoreModelNode node) {
-        return node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.getMachineIcon()) || COMBUSTION_CATEGORY_ID.equals(node.getRecipeCategoryId()));
-    }
+    public static boolean isCombustionFamily(CoreModelNode node) { return node != null && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.getMachineIcon()) || COMBUSTION_CATEGORY_ID.equals(node.getRecipeCategoryId())); }
     public static boolean isSingleblockCombustionGenerator(ResourceLocation icon) { return icon != null && SINGLEBLOCK_COMBUSTION_GENERATORS.contains(icon); }
     public static boolean isCombustionMachine(ResourceLocation icon) { return isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon); }
     public static boolean isCombustionEngine(ResourceLocation icon) { return icon != null && COMBUSTION_ENGINES.contains(icon); }
+
     public static boolean isCombustionEngine(CoreModelNode node) {
         if (node == null || isSingleblockCombustionGenerator(node.getMachineIcon())) return false;
         if (isCombustionEngine(node.getMachineIcon())) return true;
         if (node.isMultiblock() && isCombustionEngine(node.getMultiblockWorkstation())) return true;
         return isLargeCombustionEngine(node) || isExtremeCombustionEngine(node) || isStarTModule(node);
     }
+
     public static boolean isLargeCombustionEngine(CoreModelNode node) { return isGtEngine(node, LARGE_COMBUSTION_ENGINE, EV); }
     public static boolean isExtremeCombustionEngine(CoreModelNode node) { return isGtEngine(node, EXTREME_COMBUSTION_ENGINE, IV); }
+
     /** By icon, else by workstation, else a generic multiblock running combustion recipes at the engine's tier. */
     private static boolean isGtEngine(CoreModelNode node, ResourceLocation engine, Voltage tier) {
         if (node == null) return false;
@@ -76,9 +72,11 @@ public final class CompatGregtechCombustion {
         if (isCombustionEngine(icon) || !node.isMultiblock() || isStarTModule(node) || isModularCombustionFrame(node)) return false;
         return engine.equals(node.getMultiblockWorkstation()) || COMBUSTION_CATEGORY_ID.equals(node.getRecipeCategoryId()) && node.getTargetTier() == tier;
     }
+
     public static boolean isStarTCombustionModule(CoreModelNode node) { return isModuleOf(node, START_COMBUSTION_MODULES); }
     public static boolean isStarTRocketModule(CoreModelNode node) { return isModuleOf(node, START_ROCKET_MODULES); }
     public static boolean isStarTModule(CoreModelNode node) { return isModuleOf(node, START_MODULES); }
+
     private static boolean isModuleOf(CoreModelNode node, Set<ResourceLocation> modules) {
         if (node == null) return false;
         ResourceLocation icon = node.getMachineIcon();
@@ -87,23 +85,25 @@ public final class CompatGregtechCombustion {
         ResourceLocation workstation = node.getMultiblockWorkstation();
         return node.isMultiblock() && workstation != null && modules.contains(workstation);
     }
+
     public static boolean isModularCombustionFrame(CoreModelNode node) {
         if (node == null) return false;
         if (node.getMachineIcon() != null) return START_MCF.equals(node.getMachineIcon());
         return node.isMultiblock() && START_MCF.equals(node.getMultiblockWorkstation());
     }
+
     public static boolean isModularCombustionFrame(ResourceLocation icon) { return START_MCF.equals(icon); }
     public static Voltage getMinCombustionTier() { return LV; }
     public static Voltage getMaxCombustionTier() { return hasStarTCombustionModules() ? ZPM : IV; }
     private static boolean hasStarTCombustionModules() { return ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_T1_COMBUSTION); }
-    public static boolean hasModularCombustionFrame() {
-        return (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF)) || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF));
-    }
+    public static boolean hasModularCombustionFrame() { return (ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(START_MCF)) || (ForgeRegistries.BLOCKS != null && ForgeRegistries.BLOCKS.containsKey(START_MCF)); }
+
     public static List<Voltage> getAvailableCombustionTiers() {
         List<Voltage> list = new ArrayList<>(List.of(LV, MV, HV, EV, IV));
         if (hasStarTCombustionModules()) list.addAll(List.of(LuV, ZPM));
         return list;
     }
+
     public static ResourceLocation getCombustionMachineForTier(Voltage tier) {
         if (tier == null) return null;
         return switch (tier) {
@@ -117,13 +117,16 @@ public final class CompatGregtechCombustion {
             default -> null;
         };
     }
+
     public static Voltage getCombustionTierForMachine(ResourceLocation icon) { return icon == null ? null : MACHINE_TIERS.get(normalizeMachineIcon(icon)); }
+
     public static ResourceLocation normalizeMachineIcon(ResourceLocation icon) {
         if (LEGACY_LV_COMBUSTION_GENERATOR.equals(icon)) return LV_COMBUSTION;
         if (LEGACY_MV_COMBUSTION_GENERATOR.equals(icon)) return MV_COMBUSTION;
         if (LEGACY_HV_COMBUSTION_GENERATOR.equals(icon)) return HV_COMBUSTION;
         return icon;
     }
+
     public static boolean syncCombustionMachine(CoreModelNode node, Voltage targetTier) {
         if (node == null || targetTier == null) return false;
         ResourceLocation targetMachine = getCombustionMachineForTier(targetTier);
@@ -140,6 +143,7 @@ public final class CompatGregtechCombustion {
         syncCombustionInputs(node);
         return true;
     }
+
     public static double getCombustionPowerMultiplier(CoreModelNode node) {
         if (node == null) return 1.0;
         if (isLargeCombustionEngine(node)) return isOxygenBoosted(node) ? 1.5 : 1.0;
@@ -151,21 +155,25 @@ public final class CompatGregtechCombustion {
         }
         return isModularCombustionFrame(node) ? getFrameCoolantMultiplier(node) : 1.0;
     }
+
     public static int getCombustionParallelMultiplier(CoreModelNode node) {
         if (node == null) return 1;
         if (isLargeCombustionEngine(node) && isOxygenBoosted(node)) return 2;
         if (isExtremeCombustionEngine(node) && isLiquidOxygenBoosted(node)) return 2;
         return (isStarTCombustionModule(node) || isStarTRocketModule(node)) && isStarTModuleBoosted(node) ? 2 : 1;
     }
+
     public static long getBaseCombustionVoltage(CoreModelNode node) {
         ResourceLocation id = node == null ? null : node.getMachineIcon();
         if (!isCombustionEngine(id) || START_MCF.equals(id)) return 0L;
         return MACHINE_TIERS.get(id).voltage;
     }
+
     private static boolean isStarTModuleBoosted(CoreModelNode node) {
         String oxidizer = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE);
         return oxidizer != null && !oxidizer.isEmpty() && !"none".equalsIgnoreCase(oxidizer);
     }
+
     public static String getMCFCoolantType(CoreModelNode node) {
         if (node == null) return "none";
         String mcf = node.properties.get(CompatGregtech.Properties.MCF_COOLANT_TYPE);
@@ -173,21 +181,25 @@ public final class CompatGregtechCombustion {
         String comb = node.properties.get(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE);
         return (comb != null && !comb.isEmpty()) ? comb : "none";
     }
+
     public static void setMCFCoolantType(CoreModelNode node, String coolantType) {
         if (node == null) return;
         setCoolant(node, (coolantType != null && !coolantType.isBlank()) ? coolantType : "none");
         syncCombustionInputs(node);
     }
+
     private static void setCoolant(CoreModelNode node, String coolant) {
         node.properties.set(CompatGregtech.Properties.MCF_COOLANT_TYPE, coolant);
         node.properties.set(CompatGregtech.Properties.COMBUSTION_COOLANT_TYPE, coolant);
     }
+
     public static double getFrameCoolantMultiplier(CoreModelNode node) {
         String coolant = getMCFCoolantType(node);
         if ("deionized_water".equalsIgnoreCase(coolant)) return 1.4;
         if ("distilled_water".equalsIgnoreCase(coolant)) return 1.2;
         return isModularCombustionFrame(node) ? 0.9 : 1.0;
     }
+
     public static double computeMCFTotalPower(CoreModelNode node) {
         if (node == null) return 0.0;
         double rawTotal = 0.0;
@@ -197,7 +209,9 @@ public final class CompatGregtechCombustion {
         }
         return rawTotal * getFrameCoolantMultiplier(node);
     }
+
     public record LaserHatchRecommendation(Voltage tier, double amps, String label) {}
+
     public static LaserHatchRecommendation getLaserHatchRecommendation(double totalPowerEUt) {
         if (totalPowerEUt <= 0.0) return new LaserHatchRecommendation(IV, 0.0, "IV Laser Hatch, 0.0A");
         Voltage chosenTier = IV;
@@ -210,11 +224,13 @@ public final class CompatGregtechCombustion {
         double amps = totalPowerEUt / (double) chosenTier.voltage;
         return new LaserHatchRecommendation(chosenTier, amps, String.format(Locale.ROOT, "%s Laser Hatch, %.1fA", chosenTier.name(), amps));
     }
+
     public static double getCentralCoolantDemandMbPerSec(CoreModelNode node) {
         if (!isModularCombustionFrame(node) || "none".equalsIgnoreCase(getMCFCoolantType(node))) return 0.0;
         int activeModules = CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlotCount();
         return activeModules <= 0 ? 0.0 : activeModules * (500000.0 / 3600.0);
     }
+
     public static Map<CompatGregtechMultiblocks.Mcf.Fuel, Double> getMCFFuelDemandMbPerSec(CoreModelNode node) {
         Map<CompatGregtechMultiblocks.Mcf.Fuel, Double> fuelDemandMbPerSec = new LinkedHashMap<>();
         if (!isModularCombustionFrame(node)) return fuelDemandMbPerSec;
@@ -224,10 +240,12 @@ public final class CompatGregtechCombustion {
         }
         return fuelDemandMbPerSec;
     }
+
     public static boolean isOxygenBoosted(CoreModelNode node) { return node != null && Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.OXYGEN_BOOST)); }
     public static boolean isLiquidOxygenBoosted(CoreModelNode node) { return node != null && Boolean.TRUE.equals(node.properties.get(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST)); }
     public static boolean isOxidizerBoosted(CoreModelNode node) { return node != null && isStarTModuleBoosted(node); }
     public static boolean isCoolantBoosted(CoreModelNode node) { return !"none".equalsIgnoreCase(getMCFCoolantType(node)); }
+
     public static String getOxidizerDisplayName(String oxidizer) {
         if (oxidizer == null || "none".equalsIgnoreCase(oxidizer)) return "None";
         return switch (oxidizer.toLowerCase(Locale.ROOT)) {
@@ -238,6 +256,7 @@ public final class CompatGregtechCombustion {
             default -> oxidizer;
         };
     }
+
     public static String getCoolantDisplayName(String coolant) {
         if (coolant == null || "none".equalsIgnoreCase(coolant)) return "None";
         return switch (coolant.toLowerCase(Locale.ROOT)) {
@@ -246,6 +265,7 @@ public final class CompatGregtechCombustion {
             default -> coolant;
         };
     }
+
     public static double getCombustionAuxiliaryRate(CoreModelNode node, ResourceLocation fluidId) {
         if (node == null || fluidId == null || !COMBUSTION_AUXILIARY_FLUIDS.contains(fluidId) || !isCombustionEngine(node)) return 0.0;
         if (isLargeCombustionEngine(node)) return (OXYGEN.equals(fluidId) && isOxygenBoosted(node)) ? 20.0 : 0.0;
@@ -258,33 +278,38 @@ public final class CompatGregtechCombustion {
             return match ? getCentralCoolantDemandMbPerSec(node) : 0.0;
         }
         double rate = 0.0;
-        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
-            rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted, fluidId);
-        }
+        for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) { rate += moduleAuxiliaryRate(slot.moduleType, slot.oxidizerBoosted, fluidId); }
         return rate;
     }
+
     /** Lubricant always, oxidizer only when boosted. */
     private static double moduleAuxiliaryRate(ModuleType type, boolean boosted, ResourceLocation fluidId) {
         if (type == null) return 0.0;
         if (type.lubricantFluid.equals(fluidId)) return type.lubricantMbPerPeriod / 3.6;
         return boosted && type.oxidizerFluid.equals(fluidId) ? type.oxidizerMbPerPeriod / 3.6 : 0.0;
     }
+
     public static String getExpectedOxidizerAddonId(CoreModelNode node) {
         ModuleType type = moduleOfIcon(node);
         return type == null ? null : type.getOxidizerAddonId();
     }
+
     public static String getExpectedOxidizerPropertyType(CoreModelNode node) {
         ModuleType type = moduleOfIcon(node);
         return type == null ? null : type.oxidizerFluid.getPath();
     }
+
     private static ModuleType moduleOfIcon(CoreModelNode node) { return node == null ? null : ModuleType.fromMachineId(node.getMachineIcon()); }
     public static void syncCombustionInputs(CoreModelNode node) { if (isCombustionFamily(node)) node.syncProjectedPorts(); }
+
     public static void removeCombustionAuxiliaryInputs(CoreModelNode node) {
         if (node == null) return;
         node.restoreBaseRecipe();
         node.syncProjectedPorts();
     }
+
     public static void ensureCombustionInputs(CoreModelNode node) { if (isCombustionEngine(node) && areCombustionInputsOutOfSync(node)) syncCombustionInputs(node); }
+
     private static boolean areCombustionInputsOutOfSync(CoreModelNode node) {
         if (isLargeCombustionEngine(node)) return isOxygenBoosted(node) != hasAuxiliaryFluid(node, OXYGEN);
         if (isExtremeCombustionEngine(node)) return isLiquidOxygenBoosted(node) != hasAuxiliaryFluid(node, LIQUID_OXYGEN);
@@ -313,23 +338,29 @@ public final class CompatGregtechCombustion {
         }
         return isCoolantBoosted(node) != hasCoolant;
     }
+
     private static boolean hasAuxiliaryFluid(CoreModelNode node, ResourceLocation fluidId) {
         for (CoreModelRecipe.Stack in : node.inputs) { if (in.isFluid() && fluidId.equals(in.id)) return true; }
         return false;
     }
+
     /** Combustion engine addons: oxygen boosts, frame coolants and the Star Technology module oxidizers. */
     public static final class Addon {
         private Addon() {}
+
         public static boolean isCombustionBoostAddon(CoreCatalogAddon addon) {
             if (addon == null || addon.id == null) return false;
             String id = addon.id;
             return "gtceu:oxygen_boost".equals(id) || "gtceu:liquid_oxygen_boost".equals(id) || isCoolantAddon(addon) || isOxidizerAddon(addon);
         }
+
         public static boolean isCoolantAddon(CoreCatalogAddon addon) {
             if (addon == null || addon.id == null) return false;
             return "start_core:distilled_water_coolant".equals(addon.id) || "start_core:deionized_water_coolant".equals(addon.id);
         }
+
         public static boolean isOxidizerAddon(CoreCatalogAddon addon) { return addon != null && addon.id != null && addon.id.matches("start_core:t[1-4]_oxidizer_boost"); }
+
         public static boolean isCombustionBoostCompatible(CoreModelNode node, CoreCatalogAddon addon) {
             String id = addon.id;
             if (isLargeCombustionEngine(node)) return "gtceu:oxygen_boost".equals(id);
@@ -338,6 +369,7 @@ public final class CompatGregtechCombustion {
             ModuleType type = ModuleType.fromMachineId(node.getMachineIcon() != null ? node.getMachineIcon() : node.getMultiblockWorkstation());
             return type != null && type.getOxidizerAddonId().equals(id);
         }
+
         public static void applyCombustionBoostInstallation(CoreModelNode node, CoreCatalogAddon addon) {
             String id = addon.id;
             if ("gtceu:oxygen_boost".equals(id) || "gtceu:liquid_oxygen_boost".equals(id)) {
@@ -353,11 +385,10 @@ public final class CompatGregtechCombustion {
             }
             syncCombustionInputs(node);
         }
+
         public static void applyCombustionBoostRemoval(CoreModelNode node, CoreCatalogAddon addon) {
             String id = addon.id;
-            if ("gtceu:oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false); } else if ("gtceu:liquid_oxygen_boost".equals(id)) {
-                node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false);
-            } else if (isCoolantAddon(addon)) { setCoolant(node, "none"); } else if (isOxidizerAddon(addon)) { node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none"); }
+            if ("gtceu:oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.OXYGEN_BOOST, false); } else if ("gtceu:liquid_oxygen_boost".equals(id)) { node.properties.set(CompatGregtech.Properties.LIQUID_OXYGEN_BOOST, false); } else if (isCoolantAddon(addon)) { setCoolant(node, "none"); } else if (isOxidizerAddon(addon)) { node.properties.set(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE, "none"); }
             syncCombustionInputs(node);
         }
     }

@@ -20,6 +20,7 @@ import org.lwjgl.opengl.GL11;
 import com.gtceu.calcboard.ClientGui.Theme;
 public final class ClientRender {
     private ClientRender() {}
+
     /** Starts a batch of coloured quads drawn straight to the tesselator. */
     private static BufferBuilder beginQuads(GuiGraphics graphics) {
         graphics.flush();
@@ -32,31 +33,23 @@ public final class ClientRender {
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         return buffer;
     }
+
     private static void endQuads() {
         Tesselator.getInstance().end();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
     }
+
     private static void quad(BufferBuilder buffer, Matrix4f pose, float x0, float y0, float x1, float y1, float r, float g, float b, float a) {
         buffer.vertex(pose, x0, y0, 0.0f).color(r, g, b, a).endVertex();
         buffer.vertex(pose, x1, y0, 0.0f).color(r, g, b, a).endVertex();
         buffer.vertex(pose, x1, y1, 0.0f).color(r, g, b, a).endVertex();
         buffer.vertex(pose, x0, y1, 0.0f).color(r, g, b, a).endVertex();
     }
+
     /** Draws the board: frames, notes, wires, then cards with selected cards on top. */
     public static class Canvas {
-        public void renderCanvasScene(
-                GuiGraphics graphics,
-                ClientGuiScreen screen,
-                CoreModelGraph graph,
-                List<ClientGuiCard> nodeWidgets,
-                Wires wireRenderer,
-                ClientGuiInput canvasHandler,
-                double panX, double panY, double zoom,
-                int width, int height,
-                double mouseX, double mouseY,
-                float partialTicks
-        ) {
+        public void renderCanvasScene(GuiGraphics graphics, ClientGuiScreen screen, CoreModelGraph graph, List<ClientGuiCard> nodeWidgets, Wires wireRenderer, ClientGuiInput canvasHandler, double panX, double panY, double zoom, int width, int height, double mouseX, double mouseY, float partialTicks) {
             if (graph == null) return;
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -82,11 +75,7 @@ public final class ClientRender {
             RenderSystem.disableDepthTest();
             if (canvasHandler != null) {
                 canvasHandler.ctx.quickAdd.checkMarkerCursorDistance(canvasMouseX, canvasMouseY);
-                if (canvasHandler.ctx.quickAdd.hasQuickAddMarker()) {
-                    Hud.renderQuickAddMarker(graphics, Minecraft.getInstance().font,
-                            canvasHandler.ctx.quickAdd.quickAddMarkerCanvasX, canvasHandler.ctx.quickAdd.quickAddMarkerCanvasY,
-                            canvasMouseX, canvasMouseY, canvasHandler.ctx.quickAdd, graph);
-                }
+                if (canvasHandler.ctx.quickAdd.hasQuickAddMarker()) { Hud.renderQuickAddMarker(graphics, Minecraft.getInstance().font, canvasHandler.ctx.quickAdd.quickAddMarkerCanvasX, canvasHandler.ctx.quickAdd.quickAddMarkerCanvasY, canvasMouseX, canvasMouseY, canvasHandler.ctx.quickAdd, graph); }
                 graphics.pose().pushPose();
                 graphics.pose().translate(0.0f, 0.0f, topZ + 20.0f);
                 canvasHandler.renderMarquee(graphics);
@@ -97,37 +86,34 @@ public final class ClientRender {
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
             RenderSystem.disableDepthTest();
         }
-        private float renderNodeWidgets(GuiGraphics graphics, ClientGuiScreen screen, List<ClientGuiCard> nodeWidgets,
-                                        double canvasMouseX, double canvasMouseY,
-                                        double screenLeft, double screenRight, double screenTop, double screenBottom, float partialTicks) {
+
+        private float renderNodeWidgets(GuiGraphics graphics, ClientGuiScreen screen, List<ClientGuiCard> nodeWidgets, double canvasMouseX, double canvasMouseY, double screenLeft, double screenRight, double screenTop, double screenBottom, float partialTicks) {
             if (nodeWidgets == null || nodeWidgets.isEmpty()) return 1.0f;
             CoreModelGraph graph = screen.getGraph();
             List<ClientGuiCard> deferredSelected = new ArrayList<>();
             for (int i = 0; i < nodeWidgets.size(); i++) {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 String id = widget.node.id;
-                if (screen.selectionModel.isSelected(id)) { deferredSelected.add(widget); } else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) {
-                    renderSingleNode(graphics, widget, (float) (i * 0.5f + 1.0f), canvasMouseX, canvasMouseY, partialTicks);
-                }
+                if (screen.selectionModel.isSelected(id)) { deferredSelected.add(widget); } else if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) { renderSingleNode(graphics, widget, (float) (i * 0.5f + 1.0f), canvasMouseX, canvasMouseY, partialTicks); }
             }
             float topZ = (float) (nodeWidgets.size() * 0.5f + 1.0f);
             if (!deferredSelected.isEmpty()) {
                 float selectedBaseZ = topZ + 50.0f;
                 for (int i = 0; i < deferredSelected.size(); i++) {
                     ClientGuiCard widget = deferredSelected.get(i);
-                    if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) {
-                        renderSingleNode(graphics, widget, selectedBaseZ + (float) (i * 0.5f), canvasMouseX, canvasMouseY, partialTicks);
-                    }
+                    if (isWithinViewport(widget, screenLeft, screenRight, screenTop, screenBottom)) { renderSingleNode(graphics, widget, selectedBaseZ + (float) (i * 0.5f), canvasMouseX, canvasMouseY, partialTicks); }
                 }
                 topZ = selectedBaseZ + (float) (deferredSelected.size() * 0.5f);
             }
             return topZ;
         }
+
         private boolean isWithinViewport(ClientGuiCard widget, double left, double right, double top, double bottom) {
             double nx = widget.node.posX;
             double ny = widget.node.posY;
             return nx + widget.node.getCardWidth() >= left && nx <= right && ny + widget.getHeight() >= top && ny <= bottom;
         }
+
         private void renderSingleNode(GuiGraphics graphics, ClientGuiCard widget, float zOffset, double mouseX, double mouseY, float partialTicks) {
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -137,37 +123,44 @@ public final class ClientRender {
             graphics.pose().popPose();
         }
     }
+
     /** Render-thread-local presentation override; never changes the live board or its selection. */
     public static final class ExportScope implements AutoCloseable {
         private static final ThreadLocal<Boolean> ACTIVE = ThreadLocal.withInitial(() -> false);
         private final boolean previous = ACTIVE.get();
         public ExportScope() { ACTIVE.set(true); }
         public static boolean isActive() { return ACTIVE.get(); }
+
         @Override public void close() {
             if (previous) ACTIVE.set(true);
             else ACTIVE.remove();
         }
     }
+
     /** Pulse timing: fast recipes are batched into one dot, buffers charge, and slow machines slow their dots. */
     private static final class Particles {
         static final double BASE_TRAVEL_PERIOD_MS = 1600.0;
         private static final Map<String, Integer> BATCH_MULTIPLIER_CACHE = new ConcurrentHashMap<>();
         static void clearCache() { BATCH_MULTIPLIER_CACHE.clear(); }
+
         static int getBatchMultiplier(CoreModelNode node) {
             return BATCH_MULTIPLIER_CACHE.computeIfAbsent(node.id, id -> {
                 double cycleSec = node.role.getEffectiveDurationSeconds();
                 return cycleSec <= 0.0001 || cycleSec >= 1.0 ? 1 : (int) Math.ceil(1.0 / cycleSec);
             });
         }
+
         static float computeBufferAnimationPeriodMs(double chargeDurationSec) {
             if (chargeDurationSec <= 0.0001) return (float) BASE_TRAVEL_PERIOD_MS;
             return (float) Math.max(1000.0, chargeDurationSec * 1000.0);
         }
+
         static float computeDeratedTravelPeriodMs(float machineEfficiency) {
             float eff = Math.max(0.05f, Math.min(1.0f, machineEfficiency));
             return (float) (BASE_TRAVEL_PERIOD_MS / eff);
         }
     }
+
     /** Uniform grid over the wires so hover tests only check nearby ones. */
     public static final class WireIndex {
         private static final int CELL_SIZE = 128;
@@ -178,6 +171,7 @@ public final class ClientRender {
         private static long key(int cx, int cy) { return (((long) cx) << 32) | (cy & 0xFFFFFFFFL); }
         private static int cell(double v) { return (int) Math.floor(v / CELL_SIZE); }
         void clear() { grid.clear(); }
+
         void insert(CoreModelGraph.ConnectionEdge edge, float x1, float y1, float x2, float y2, float fromDirX, float toDirX, float lane) {
             Connections.bounds(path, Connections.path(x1, y1, x2, y2, fromDirX, toDirX, lane, path), 8.0f, box);
             IndexedWire indexed = new IndexedWire(edge, x1, y1, x2, y2, fromDirX, toDirX, lane);
@@ -185,6 +179,7 @@ public final class ClientRender {
                 for (int cy = cell(box[1]); cy <= cell(box[3]); cy++) { grid.computeIfAbsent(key(cx, cy), k -> new ArrayList<>()).add(indexed); }
             }
         }
+
         Collection<IndexedWire> queryCandidates(double mouseX, double mouseY, double radius) {
             Set<IndexedWire> candidates = new LinkedHashSet<>();
             for (int cx = cell(mouseX - radius); cx <= cell(mouseX + radius); cx++) {
@@ -196,6 +191,7 @@ public final class ClientRender {
             return candidates;
         }
     }
+
     /** Draws item and fluid icons, caching the sprite lookups. */
     public static final class Ingredients {
         private record CachedFluid(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, float r, float g, float b, float a) {}
@@ -205,6 +201,7 @@ public final class ClientRender {
         private static final Map<ResourceLocation, CachedItem> ITEM_RENDER_CACHE = new ConcurrentHashMap<>();
         private static final Map<Integer, ItemStack> PROGRAMMED_CIRCUIT_STACK_CACHE = new ConcurrentHashMap<>();
         private static final java.lang.reflect.Method INT_CIRCUIT_STACK_METHOD;
+
         static {
             java.lang.reflect.Method m = null;
             try {
@@ -213,7 +210,9 @@ public final class ClientRender {
             } catch (Throwable ignored) {}
             INT_CIRCUIT_STACK_METHOD = m;
         }
+
         private Ingredients() {}
+
         public static ItemStack getProgrammedCircuitStack(int circuit) {
             if (circuit < 0) return ItemStack.EMPTY;
             return PROGRAMMED_CIRCUIT_STACK_CACHE.computeIfAbsent(circuit, c -> {
@@ -229,6 +228,7 @@ public final class ClientRender {
                 return stack;
             });
         }
+
         public static void render(GuiGraphics graphics, CoreModelRecipe.Stack stack, int x, int y) {
             if (stack == null) return;
             try {
@@ -243,6 +243,7 @@ public final class ClientRender {
                 else graphics.fill(x, y, x + 16, y + 16, Theme.WIRE_ITEM);
             } catch (Throwable ignored) {}
         }
+
         private static boolean renderItem(GuiGraphics graphics, ResourceLocation id, int x, int y) {
             if (id == null) return false;
             CachedItem cached = ITEM_RENDER_CACHE.computeIfAbsent(id, Ingredients::computeItem);
@@ -250,6 +251,7 @@ public final class ClientRender {
             if (cached.sprite() != null) { graphics.blit(x, y, 0, 16, 16, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a()); } else { graphics.renderItem(cached.itemStack(), x, y); }
             return true;
         }
+
         public static boolean renderItemStack(GuiGraphics graphics, ItemStack stack, int x, int y) {
             if (stack == null || stack.isEmpty()) return false;
             if (!stack.hasTag()) {
@@ -259,6 +261,7 @@ public final class ClientRender {
             graphics.renderItem(stack, x, y);
             return true;
         }
+
         /** Flat single-layer items are drawn as a tinted sprite, which is much cheaper than a full item render. */
         private static CachedItem computeItem(ResourceLocation id) {
             try {
@@ -272,14 +275,13 @@ public final class ClientRender {
                 var mc = Minecraft.getInstance();
                 var model = mc.getItemRenderer().getModel(stack, null, null, 0);
                 var sprite = model == null || model.isGui3d() || model.isCustomRenderer() ? null : model.getParticleIcon(net.minecraftforge.client.model.data.ModelData.EMPTY);
-                if (sprite == null || hasMultipleTintLayers(model.getQuads(null, null, net.minecraft.util.RandomSource.create(42), net.minecraftforge.client.model.data.ModelData.EMPTY, null))) {
-                    return new CachedItem(stack, null, 1.0f, 1.0f, 1.0f, 1.0f);
-                }
+                if (sprite == null || hasMultipleTintLayers(model.getQuads(null, null, net.minecraft.util.RandomSource.create(42), net.minecraftforge.client.model.data.ModelData.EMPTY, null))) { return new CachedItem(stack, null, 1.0f, 1.0f, 1.0f, 1.0f); }
                 int tint = mc.getItemColors().getColor(stack, 0);
                 if (tint == -1) { return new CachedItem(stack, sprite, 1.0f, 1.0f, 1.0f, 1.0f); }
                 return new CachedItem(stack, sprite, ((tint >> 16) & 0xFF) / 255.0f, ((tint >> 8) & 0xFF) / 255.0f, (tint & 0xFF) / 255.0f, Math.max(0.01f, ((tint >> 24) & 0xFF) / 255.0f));
             } catch (Throwable ignored) { return null; }
         }
+
         private static boolean hasMultipleTintLayers(List<net.minecraft.client.renderer.block.model.BakedQuad> quads) {
             if (quads == null) return false;
             for (var quad : quads) {
@@ -287,6 +289,7 @@ public final class ClientRender {
             }
             return false;
         }
+
         public static boolean renderFluid(GuiGraphics graphics, ResourceLocation id, int x, int y, int size) {
             if (id == null) return false;
             CachedFluid cached = FLUID_RENDER_CACHE.computeIfAbsent(id, Ingredients::computeFluid);
@@ -294,6 +297,7 @@ public final class ClientRender {
             graphics.blit(x, y, 0, size, size, cached.sprite(), cached.r(), cached.g(), cached.b(), cached.a());
             return true;
         }
+
         private static Fluid resolveFluid(ResourceLocation id) {
             var fluid = ForgeRegistries.FLUIDS.getValue(id);
             if (fluid != null && fluid != Fluids.EMPTY) { return fluid; }
@@ -303,6 +307,7 @@ public final class ClientRender {
             }
             return null;
         }
+
         private static CachedFluid computeFluid(ResourceLocation id) {
             try {
                 var fluid = resolveFluid(id);
@@ -319,6 +324,7 @@ public final class ClientRender {
                 return new CachedFluid(sprite, ((tint >> 16) & 0xFF) / 255.0f, ((tint >> 8) & 0xFF) / 255.0f, (tint & 0xFF) / 255.0f, Math.max(0.01f, ((tint >> 24) & 0xFF) / 255.0f));
             } catch (Throwable ignored) { return null; }
         }
+
         private static class EmiRenderHelper {
             private static boolean renderEmi(GuiGraphics graphics, CoreModelRecipe.Stack stack, int x, int y) {
                 dev.emi.emi.api.stack.EmiStack emiStack = ViewerEmi.Stacks.toEmiStack(stack);
@@ -328,14 +334,16 @@ public final class ClientRender {
             }
         }
     }
+
     /** Sticky notes on the canvas. */
     public static class Notes {
         public enum NoteAction {
             NONE, COLOR, DELETE, RESIZE
         }
+
         private static final int BTN_SIZE = 14;
-        public static void renderNotes(GuiGraphics graphics, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, Set<String> selectedNoteIds,
-                                       double screenLeft, double screenRight, double screenTop, double screenBottom) {
+
+        public static void renderNotes(GuiGraphics graphics, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, Set<String> selectedNoteIds, double screenLeft, double screenRight, double screenTop, double screenBottom) {
             if (graph == null) return;
             Font font = Minecraft.getInstance().font;
             for (CoreModelBox.Note note : graph.getStickyNotes()) {
@@ -346,11 +354,11 @@ public final class ClientRender {
                 renderSingleNote(graphics, font, note, canvasMouseX, canvasMouseY, selectedNoteIds != null && selectedNoteIds.contains(note.id));
             }
         }
+
         /** Header buttons: 0 = delete, 1 = colour. */
         private static int buttonX(CoreModelBox.Note note, int i) { return (int) note.posX + (int) note.width - BTN_SIZE - 3 - i * (BTN_SIZE + 2); }
-        private static boolean overButton(CoreModelBox.Note note, int i, double mx, double my) {
-            return ClientRenderBox.isMouseOver(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE);
-        }
+        private static boolean overButton(CoreModelBox.Note note, int i, double mx, double my) { return ClientRenderBox.isMouseOver(mx, my, buttonX(note, i), (int) note.posY + 2, BTN_SIZE, BTN_SIZE); }
+
         private static void renderSingleNote(GuiGraphics graphics, Font font, CoreModelBox.Note note, double mouseX, double mouseY, boolean selected) {
             int x = (int) note.posX;
             int y = (int) note.posY;
@@ -386,11 +394,13 @@ public final class ClientRender {
                 graphics.fill(gx + 6, gy + 3, gx + 8, gy + 5, borderCol);
             }
         }
+
         private static boolean onHeader(CoreModelBox.Note note, double mx, double my) {
             int x = (int) note.posX;
             int y = (int) note.posY;
             return my >= y && my <= y + (int) CoreModelBox.Note.HEADER_HEIGHT && mx >= x && mx <= x + (int) note.width;
         }
+
         public static void renderNoteTooltips(GuiGraphics graphics, Font font, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
             if (graph == null) return;
             for (CoreModelBox.Note note : graph.getStickyNotes()) {
@@ -405,6 +415,7 @@ public final class ClientRender {
                 }
             }
         }
+
         public static NoteAction getClickedAction(CoreModelBox.Note note, double mouseX, double mouseY) {
             if (note == null) return NoteAction.NONE;
             int x = (int) note.posX;
@@ -419,6 +430,7 @@ public final class ClientRender {
             return NoteAction.NONE;
         }
     }
+
     /** Grid dots, empty-board watermark, the quick-add marker and the loading card. */
     public static class Hud {
         public static void renderGridBackground(GuiGraphics graphics, int width, int height, double panX, double panY, double zoom) {
@@ -446,13 +458,16 @@ public final class ClientRender {
             }
             endQuads();
         }
+
         private static final String[] EMPTY_START_KEYS = {"gui.gtcalcboard.empty.search", "gui.gtcalcboard.empty.import", "gui.gtcalcboard.empty.tutorial"};
         private static final int EMPTY_ROW_H = 18;
+
         private static int emptyStartWidth(Font font) {
             int w = 150;
             for (String key : EMPTY_START_KEYS) w = Math.max(w, font.width(Component.translatable(key)) + 20);
             return w;
         }
+
         /** Which start row of an empty page is under the mouse, or -1. */
         public static int emptyStartRowAt(Font font, int canvasLeft, int width, int height, double mouseX, double mouseY) {
             int w = emptyStartWidth(font);
@@ -460,6 +475,7 @@ public final class ClientRender {
             int row = (int) Math.floor((mouseY - height / 2.0) / EMPTY_ROW_H);
             return mouseX >= x && mouseX <= x + w && row >= 0 && row < EMPTY_START_KEYS.length ? row : -1;
         }
+
         /** An empty page shows three ways to start instead of a blank board. */
         public static void renderEmptyStart(GuiGraphics graphics, Font font, int canvasLeft, int width, int height, int mouseX, int mouseY) {
             int w = emptyStartWidth(font);
@@ -475,8 +491,8 @@ public final class ClientRender {
                 graphics.drawString(font, Component.translatable(EMPTY_START_KEYS[i]), x + 10, rowY + 4, i == hovered ? Theme.TEXT : Theme.MUTED, false);
             }
         }
-        static void renderQuickAddMarker(GuiGraphics graphics, Font font, double qx, double qy, double canvasMouseX, double canvasMouseY,
-                                         ClientGuiCanvas.QuickAdd markerHandler, CoreModelGraph graph) {
+
+        static void renderQuickAddMarker(GuiGraphics graphics, Font font, double qx, double qy, double canvasMouseX, double canvasMouseY, ClientGuiCanvas.QuickAdd markerHandler, CoreModelGraph graph) {
             graphics.fill((int) (qx - 47), (int) (qy - 13), (int) (qx + 48), (int) (qy + 13), Theme.PANEL);
             graphics.renderOutline((int) (qx - 47), (int) (qy - 13), 95, 26, Theme.LINE);
             hudButton(graphics, font, qx - 44, qy - 10, canvasMouseX, canvasMouseY, "?", Theme.TEXT);
@@ -499,10 +515,10 @@ public final class ClientRender {
             if (twoButtons) { hudButton(graphics, font, qx - 21, lowerY, canvasMouseX, canvasMouseY, isInput ? "↑" : "↓", isInput ? Theme.INPUT : Theme.OUTPUT); }
             hudButton(graphics, font, qx - 21, twoButtons ? qy - 58 : lowerY, canvasMouseX, canvasMouseY, isInput ? "∞" : "✕", isInput ? Theme.INPUT : Theme.VOIDED);
         }
-        private static void hudButton(GuiGraphics graphics, Font font, double bx, double by, double mx, double my, String icon, int color) {
-            ClientRenderBox.drawBtn(graphics, font, icon, (int) bx, (int) by, 20, 20, mx, my, color, color);
-        }
+
+        private static void hudButton(GuiGraphics graphics, Font font, double bx, double by, double mx, double my, String icon, int color) { ClientRenderBox.drawBtn(graphics, font, icon, (int) bx, (int) by, 20, 20, mx, my, color, color); }
         private record LoadingTask(String title, int percent, boolean indeterminate, String statusText, String subtitle) {}
+
         public static void renderCentralLoadingCard(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, boolean anyModalOpen, ClientGuiWidgets.FavoritesDock favoritesDockWidget) {
             if (anyModalOpen) return;
             List<LoadingTask> tasks = new ArrayList<>();
@@ -513,18 +529,12 @@ public final class ClientRender {
                 int pct = (prog != null && prog.totalPhases() > 0) ? (int) (prog.currentPhase() * 100.0 / prog.totalPhases()) : 0;
                 String sub = (prog != null && prog.phaseKey() != null) ? Component.translatable(prog.phaseKey()).getString() : "";
                 tasks.add(new LoadingTask(recipesTitle, pct, false, pct + "%", sub));
-            } else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) {
-                tasks.add(new LoadingTask(recipesTitle, 30, true, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString()));
-            }
+            } else if (favoritesDockWidget != null && favoritesDockWidget.isEmiLoading()) { tasks.add(new LoadingTask(recipesTitle, 30, true, inProgress, Component.translatable("gui.gtcalcboard.favorites_dock.loading_emi").getString())); }
             if (CoreCatalogAddon.Catalog.getInstance().isExhaustiveScanRunning) {
                 int pct = (int) Math.round(CoreCatalogAddon.Catalog.getInstance().exhaustiveProgress * 100.0);
-                tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_addons").getString(), pct, false, pct + "%",
-                        Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()));
+                tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_addons").getString(), pct, false, pct + "%", Component.translatable("gui.gtcalcboard.status.indexing_addons", pct).getString()));
             }
-            if (!CoreCatalogParts.Structures.initialized) {
-                tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_multiblocks").getString(), 50, true, inProgress,
-                        Component.translatable("gui.gtcalcboard.status.indexing_multiblocks").getString()));
-            }
+            if (!CoreCatalogParts.Structures.initialized) { tasks.add(new LoadingTask(Component.translatable("gui.gtcalcboard.status.task_multiblocks").getString(), 50, true, inProgress, Component.translatable("gui.gtcalcboard.status.indexing_multiblocks").getString())); }
             if (tasks.isEmpty()) return;
             int cardW = 340;
             int rowH = 34;
@@ -559,6 +569,7 @@ public final class ClientRender {
             graphics.pose().popPose();
         }
     }
+
     /** Draws the wires with their priority badges and pulse dots, and keeps the hover index. */
     public static class Wires {
         private record WireLabel(float x, float y, String text, boolean hovered) {}
@@ -569,34 +580,36 @@ public final class ClientRender {
         private final float[] box = new float[4];
         private final float[] mid = new float[2];
         private boolean spatialDirty = true;
+
         public void markDirty() {
             this.spatialDirty = true;
             Particles.clearCache();
         }
+
         public CoreModelGraph.ConnectionEdge findHoveredWire(double canvasMouseX, double canvasMouseY, double maxDist) {
             for (WireIndex.IndexedWire iw : wireSpatialIndex.queryCandidates(canvasMouseX, canvasMouseY, maxDist)) {
                 if (Connections.isPointNearWire(iw.x1(), iw.y1(), iw.x2(), iw.y2(), iw.fromDirX(), iw.toDirX(), iw.lane(), canvasMouseX, canvasMouseY, maxDist)) { return iw.edge(); }
             }
             return null;
         }
+
         public record ResolvedWireEndpoints(
                 float x1, float y1, float x2, float y2,
                 float fromDirX, float toDirX
         ) {}
         private record PortAnchor(float x, float y, float dirX) {}
+
         private static PortAnchor resolvePortAnchor(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets, CoreModelNode node, int portIndex, boolean isInput) {
             if (node == null) { return new PortAnchor(0, 0, isInput ? -1.0f : 1.0f); }
             // Inputs point left and outputs right, mirrored when the card is flipped.
             float dir = isInput == node.isFlipped ? 1.0f : -1.0f;
             ClientGuiCard widget = widgets.apply(node);
-            if (widget != null) {
-                return isInput
-                        ? new PortAnchor(widget.portX(true, portIndex), widget.portY(true, portIndex), dir) : new PortAnchor(widget.portX(false, portIndex), widget.portY(false, portIndex), dir);
-            }
+            if (widget != null) { return isInput ? new PortAnchor(widget.portX(true, portIndex), widget.portY(true, portIndex), dir) : new PortAnchor(widget.portX(false, portIndex), widget.portY(false, portIndex), dir); }
             if (node.isJunction()) { return new PortAnchor((float) (node.posX + (dir > 0 ? 32 : 0)), (float) (node.posY + 16.0), dir); }
             float x = isInput ? (float) node.posX : (float) (node.posX + node.getCardWidth());
             return new PortAnchor(x, (float) (node.posY + 20.0), dir);
         }
+
         public static ResolvedWireEndpoints resolveWireEndpointsForWidgets(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets, CoreModelGraph.ConnectionEdge edge) {
             CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
             CoreModelNode toNode = graph.findNodeById(edge.toNodeId());
@@ -605,6 +618,7 @@ public final class ClientRender {
             PortAnchor to = resolvePortAnchor(graph, widgets, toNode, edge.inputIndex(), true);
             return new ResolvedWireEndpoints(from.x(), from.y(), to.x(), to.y(), from.dirX(), to.dirX());
         }
+
         private void updateSpatialIndex(ClientGuiScreen screen, CoreModelGraph graph, Map<CoreModelGraph.ConnectionEdge, Float> lanes) {
             if (!spatialDirty) return;
             wireSpatialIndex.clear();
@@ -615,16 +629,15 @@ public final class ClientRender {
             }
             spatialDirty = false;
         }
+
         /** One wire for this frame: its ends, what it carries, and from where. Wires from the same output share a source. */
         private record Resolved(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, CoreModelRecipe.Stack carried, String source, double rate) {}
         /** A wire as drawn, for the gaps where wires cross and the dots where an output splits. */
         private record Drawn(float[] path, int n, float[] box, int color, float thickness, String source) {}
         /** Thicker with more flow, in five steps like GregTech's tiny to huge pipes, against the biggest flow of the same kind on the page. */
         private static float thicknessFor(double rate, double max) { return max <= 0 ? 1.5f : 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max))); }
-        public void renderWires(GuiGraphics graphics, ClientGuiScreen screen, CoreModelGraph graph,
-                                double canvasMouseX, double canvasMouseY,
-                                double screenLeft, double screenRight, double screenTop, double screenBottom,
-                                double zoom, Function<CoreModelNode, ClientGuiCard> widgets) {
+
+        public void renderWires(GuiGraphics graphics, ClientGuiScreen screen, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, double screenLeft, double screenRight, double screenTop, double screenBottom, double zoom, Function<CoreModelNode, ClientGuiCard> widgets) {
             boolean exporting = ExportScope.isActive();
             List<Resolved> all = new ArrayList<>();
             Map<String, Integer> wiresPerOutput = new HashMap<>();
@@ -744,6 +757,7 @@ public final class ClientRender {
                 }
             }
         }
+
         static float calculateSaturationRatio(CoreModelGraph graph, CoreModelNode toNode, int inputIndex) {
             var stats = graph.getInputPortStats(toNode, inputIndex);
             if (stats == null || !stats.isConnected()) return 1.0f;
@@ -752,6 +766,7 @@ public final class ClientRender {
             if (stats.connectedRate() <= 0.0001) return 0.0f;
             return (float) Math.min(1.0, stats.connectedRate() / targetReq);
         }
+
         /** Wire(s) following the mouse while dragging from a slot; all selected slots drag together. */
         private static void renderActiveWireDragging(ClientGuiScreen screen, CoreModelGraph graph, ClientGuiCard wireStart, double canvasMouseX, double canvasMouseY) {
             var canvasHandler = screen.canvasHandler;
@@ -767,24 +782,25 @@ public final class ClientRender {
             int color = Screen.hasShiftDown() ? Theme.POWER : Theme.SELECTED;
             addDragWire(screen, graph, wireStart.node, portIdx, isInput, canvasMouseX, canvasMouseY, color, 3.0f);
         }
-        private static void addDragWire(ClientGuiScreen screen, CoreModelGraph graph, CoreModelNode node, int portIdx, boolean isInput,
-                                        double canvasMouseX, double canvasMouseY, int color, float thickness) {
+
+        private static void addDragWire(ClientGuiScreen screen, CoreModelGraph graph, CoreModelNode node, int portIdx, boolean isInput, double canvasMouseX, double canvasMouseY, int color, float thickness) {
             PortAnchor anchor = resolvePortAnchor(graph, screen::findWidgetForNode, node, portIdx, isInput);
             float mx = (float) canvasMouseX;
             float my = (float) canvasMouseY;
-            if (isInput) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); } else {
-                Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness);
-            }
+            if (isInput) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); } else { Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness); }
         }
     }
+
     public static class Connections {
         private static BufferBuilder activeBatch = null;
         private static Matrix4f activePose = null;
         private static final float[] SCRATCH_RGB = new float[3];
+
         public static void beginBatch(GuiGraphics graphics) {
             activePose = graphics.pose().last().pose();
             activeBatch = beginQuads(graphics);
         }
+
         /** Room for the longest path: a curve sampled in up to 32 pieces. */
         public static final int PATH_SIZE = 2 * 33;
         /** How far a wire runs straight out of its slot before it turns, in Right Angles and Circuit. */
@@ -793,6 +809,7 @@ public final class ClientRender {
         private static final float[] SCRATCH_POINT = new float[2];
         /** How far a control point sits from its end: half the span, or a short loop when the wire runs backwards. */
         private static float controlOffset(float proj) { return proj >= 0.0f ? Math.max(30.0f, proj * 0.5f) : Math.min(65.0f, Math.max(30.0f, 20.0f + (float) Math.sqrt(-proj) * 2.2f)); }
+
         /**
          * Writes the wire from (x1, y1) to (x2, y2) into out as x, y pairs, in the Wire Style setting, and returns the number of points.
          * dir1X and dir2X are the sides the two slots face: 1 right, -1 left. lane is where the wire runs up or down (from lanes), NaN for halfway.
@@ -813,6 +830,7 @@ public final class ClientRender {
             }
             return pieces + 1;
         }
+
         /** Straight pieces: across, then up or down at 90 degrees (Right Angles) or 45 (Circuit), then across into the slot. */
         private static int corners(float x1, float y1, float x2, float y2, float d1, float d2, float lane, boolean circuit, float[] o) {
             float a = x1 + STUB * d1, b = x2 + STUB * d2;
@@ -846,9 +864,11 @@ public final class ClientRender {
             }
             return put(o, n, x2, y2) / 2;
         }
+
         private static boolean forward(float a, float b, float d1, float d2) { return d1 == -d2 && (b - a) * d1 >= 0; }
         /** Space between two wires from different outputs that run up or down side by side. */
         private static final float LANE_GAP = 6.0f;
+
         /**
          * For each wire, the x where it runs up or down, so wires from different outputs never share a line: halfway if that is free,
          * else the nearest free spot a few pixels to either side, within the straight stubs. NaN where there is no such run (curves, backwards wires).
@@ -883,6 +903,7 @@ public final class ClientRender {
             }
             return lane;
         }
+
         /** Where two wires from different outputs cross, the more upright one bridges a gap in the other, as on a wiring diagram. */
         static void addCrossingGaps(List<Wires.Drawn> drawn) {
             float[] hit = new float[2];
@@ -906,11 +927,13 @@ public final class ClientRender {
                 }
             }
         }
+
         /** A short piece of a wire's piece i, centred on c, reaching half each way. */
         private static void segment(float[] c, float[] p, int i, float half, int color, float thickness) {
             float len = pieceLength(p, i), ux = (p[2 * i] - p[2 * i - 2]) / len * half, uy = (p[2 * i + 1] - p[2 * i - 1]) / len * half;
             addPathToBatch(new float[] {c[0] - ux, c[1] - uy, c[0] + ux, c[1] + uy}, 2, color, thickness);
         }
+
         /** Whether pieces a-b and c-d cross away from their ends, with the point into out. */
         private static boolean crossing(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, float[] out) {
             float rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy, den = rx * sy - ry * sx;
@@ -922,6 +945,7 @@ public final class ClientRender {
             out[1] = ay + ry * t;
             return true;
         }
+
         /** A dot where wires from the same output part ways, so a split never looks like a crossing. */
         static void addSplitDots(List<Wires.Drawn> drawn) {
             float[] at = new float[2];
@@ -940,6 +964,7 @@ public final class ClientRender {
                 }
             }
         }
+
         /** Walks two paths that leave the same slot together, and writes where they stop running along the same line into out. */
         private static void partWays(float[] p, int pn, float[] q, int qn, float[] out) {
             float cx = p[0], cy = p[1];
@@ -959,12 +984,15 @@ public final class ClientRender {
             out[0] = cx;
             out[1] = cy;
         }
+
         private static int put(float[] o, int n, float x, float y) {
             o[n] = x;
             o[n + 1] = y;
             return n + 2;
         }
+
         private static float pieceLength(float[] p, int i) { return (float) Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]); }
+
         /** The point a fraction f of the way along the path, into out[0] and out[1]. */
         public static void pointAt(float[] p, int n, float f, float[] out) {
             float total = 0.0f;
@@ -976,6 +1004,7 @@ public final class ClientRender {
             out[0] = p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * t;
             out[1] = p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * t;
         }
+
         /** The path's box grown by pad: min x, min y, max x, max y. */
         public static void bounds(float[] p, int n, float pad, float[] out4) {
             out4[0] = out4[2] = p[0];
@@ -991,9 +1020,9 @@ public final class ClientRender {
             out4[2] += pad;
             out4[3] += pad;
         }
-        public static void addWireToBatch(float x1, float y1, float x2, float y2, float dir1X, float dir2X, int color, float thickness) {
-            addPathToBatch(SCRATCH_PATH, path(x1, y1, x2, y2, dir1X, dir2X, Float.NaN, SCRATCH_PATH), color, thickness);
-        }
+
+        public static void addWireToBatch(float x1, float y1, float x2, float y2, float dir1X, float dir2X, int color, float thickness) { addPathToBatch(SCRATCH_PATH, path(x1, y1, x2, y2, dir1X, dir2X, Float.NaN, SCRATCH_PATH), color, thickness); }
+
         /** One quad per piece, each stretched by half the thickness at both ends so corners close. */
         public static void addPathToBatch(float[] p, int n, int color, float thickness) {
             if (activeBatch == null || activePose == null) return;
@@ -1013,6 +1042,7 @@ public final class ClientRender {
                 activeBatch.vertex(activePose, x0 - ux + uy, y0 - uy - ux, 0.0f).color(r, g, b, a).endVertex();
             }
         }
+
         public static void endBatch() {
             if (activeBatch != null) {
                 endQuads();
@@ -1020,6 +1050,7 @@ public final class ClientRender {
                 activePose = null;
             }
         }
+
         /** Pulse dots for up to 80 wires; wires holds 10 floats per wire as written by Wires.renderWires. */
         static void renderPulseDotsBatch(GuiGraphics graphics, it.unimi.dsi.fastutil.floats.FloatList wires, CoreModelTypes.WireAnimation mode) {
             if (wires.isEmpty() || mode == CoreModelTypes.WireAnimation.DISABLED) return;
@@ -1039,9 +1070,7 @@ public final class ClientRender {
                 float fromEff = wires.getFloat(o + 7);
                 float badgeCode = wires.getFloat(o + 8);
                 float periodMs;
-                if (badgeCode == -1.0f) {
-                    periodMs = Particles.computeBufferAnimationPeriodMs(fromEff);
-                } else if (fromEff < 0.999f && fromEff > 0.0f) { periodMs = Particles.computeDeratedTravelPeriodMs(fromEff); } else { periodMs = (float) Particles.BASE_TRAVEL_PERIOD_MS; }
+                if (badgeCode == -1.0f) { periodMs = Particles.computeBufferAnimationPeriodMs(fromEff); } else if (fromEff < 0.999f && fromEff > 0.0f) { periodMs = Particles.computeDeratedTravelPeriodMs(fromEff); } else { periodMs = (float) Particles.BASE_TRAVEL_PERIOD_MS; }
                 float wirePulseTime = (now % (long) periodMs) / periodMs;
                 float pulseTime = computeEffectivePulseTime(wirePulseTime, ratio, mode);
                 if (pulseTime < 0.0f) continue;
@@ -1068,12 +1097,14 @@ public final class ClientRender {
                 graphics.pose().popPose();
             }
         }
+
         /** In rate-modulated mode a half-fed wire runs its dot over half the period and then waits. */
         private static float computeEffectivePulseTime(float baseTime, float ratio, CoreModelTypes.WireAnimation mode) {
             if (mode != CoreModelTypes.WireAnimation.RATE_MODULATED) return baseTime;
             if (ratio <= 0.001f) return -1.0f;
             return baseTime < ratio ? baseTime / ratio : 1.0f;
         }
+
         /** TEXT, or from PROBLEM to POWER as the wire gets fully fed. */
         private static void computePulseRgb(float ratio, CoreModelTypes.WireAnimation mode, float[] outRgb) {
             boolean byRate = mode == CoreModelTypes.WireAnimation.RATE_MODULATED;
@@ -1084,12 +1115,14 @@ public final class ClientRender {
                 outRgb[i] = (((Theme.PROBLEM >> shift) & 0xFF) * (1.0f - t) + ((full >> shift) & 0xFF) * t) / 255.0f;
             }
         }
+
         public static boolean isPointNearWire(float x1, float y1, float x2, float y2, float dir1X, float dir2X, float lane, double px, double py, double maxDist) {
             int n = path(x1, y1, x2, y2, dir1X, dir2X, lane, SCRATCH_PATH);
             float[] p = SCRATCH_PATH;
             for (int i = 1; i < n; i++) { if (distanceToSegmentSquared(px, py, p[2 * i - 2], p[2 * i - 1], p[2 * i], p[2 * i + 1]) <= maxDist * maxDist) return true; }
             return false;
         }
+
         private static double distanceToSegmentSquared(double px, double py, double x1, double y1, double x2, double y2) {
             double segDx = x2 - x1;
             double segDy = y2 - y1;

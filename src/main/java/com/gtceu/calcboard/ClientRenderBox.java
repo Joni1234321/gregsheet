@@ -10,17 +10,19 @@ public class ClientRenderBox {
     public enum FrameAction {
         NONE, COLOR, COLLAPSE, DELETE, RESIZE, AUTOFIT, AUTO_RATIO
     }
+
     public enum ResizeDirection {
         NONE, NORTH, SOUTH, WEST, EAST, NORTH_WEST, NORTH_EAST, SOUTH_WEST, SOUTH_EAST
     }
+
     private static final int BTN_SIZE = 16;
     private static final int BTN_SPACING = 3;
     private static final double RESIZE_MARGIN = 6.0;
     private static final double CORNER_SIZE = 14.0;
     // Header buttons, right to left.
     private static final FrameAction[] BUTTONS = {FrameAction.DELETE, FrameAction.COLLAPSE, FrameAction.AUTOFIT, FrameAction.COLOR, FrameAction.AUTO_RATIO};
-    public static void renderFrames(GuiGraphics graphics, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, String activeEditingFrameId, java.util.Set<String> selectedFrameIds,
-                                    double screenLeft, double screenRight, double screenTop, double screenBottom) {
+
+    public static void renderFrames(GuiGraphics graphics, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, String activeEditingFrameId, java.util.Set<String> selectedFrameIds, double screenLeft, double screenRight, double screenTop, double screenBottom) {
         if (graph == null) return;
         Font font = net.minecraft.client.Minecraft.getInstance().font;
         for (CoreModelBox frame : graph.getFrames()) {
@@ -32,7 +34,9 @@ public class ClientRenderBox {
             renderSingleFrame(graphics, font, graph, frame, canvasMouseX, canvasMouseY, isSelected);
         }
     }
+
     private static int buttonX(int x, int w, int i) { return x + w - BTN_SIZE - 5 - i * (BTN_SIZE + BTN_SPACING); }
+
     /** Index of the header button under the mouse, or -1. */
     private static int hoveredButton(CoreModelBox frame, double mx, double my) {
         int x = (int) frame.posX;
@@ -42,6 +46,7 @@ public class ClientRenderBox {
         for (int i = 0; i < count; i++) { if (isMouseOver(mx, my, buttonX(x, w, i), y + 4, BTN_SIZE, BTN_SIZE)) return i; }
         return -1;
     }
+
     /** Draws the header buttons right to left. */
     private static void drawHeaderButtons(GuiGraphics graphics, Font font, CoreModelBox frame, int x, int y, int w, int color, double mouseX, double mouseY) {
         FrameAction[] buttons = BUTTONS;
@@ -59,15 +64,15 @@ public class ClientRenderBox {
                 default -> "⚖";
             };
             drawBtn(graphics, font, icon, bx, by, BTN_SIZE, BTN_SIZE, mouseX, mouseY, Theme.MUTED, buttons[i] == FrameAction.DELETE ? Theme.PROBLEM : Theme.TEXT);
-            if (icon.equals("▦") && !ClientRender.ExportScope.isActive() && ClientTutorial.INSTANCE.isFrameCollapseButtonGlowing(frame.id)) {
-                graphics.renderOutline(bx, by, BTN_SIZE, BTN_SIZE, ClientTutorial.getGlowBorderColor(Theme.SELECTED));
-            }
+            if (icon.equals("▦") && !ClientRender.ExportScope.isActive() && ClientTutorial.INSTANCE.isFrameCollapseButtonGlowing(frame.id)) { graphics.renderOutline(bx, by, BTN_SIZE, BTN_SIZE, ClientTutorial.getGlowBorderColor(Theme.SELECTED)); }
         }
     }
+
     private static String clip(Font font, String text, int maxW) {
         if (maxW > 0 && font.width(text) > maxW) { return font.plainSubstrByWidth(text, Math.max(0, maxW - font.width("..."))) + "..."; }
         return text;
     }
+
     private static void renderSingleFrame(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double mouseX, double mouseY, boolean isSelected) {
         int x = (int) frame.posX;
         int y = (int) frame.posY;
@@ -89,6 +94,7 @@ public class ClientRenderBox {
         drawHeaderButtons(graphics, font, frame, x, y, w, color, mouseX, mouseY);
         renderGripsAndHighlight(graphics, frame, x, y, w, h, color, borderCol, mouseX, mouseY);
     }
+
     private static void renderGripsAndHighlight(GuiGraphics graphics, CoreModelBox frame, int x, int y, int w, int h, int color, int borderCol, double mouseX, double mouseY) {
         drawCornerGrip(graphics, x, y, borderCol, false, false);
         drawCornerGrip(graphics, x + w, y, borderCol, true, false);
@@ -97,18 +103,21 @@ public class ClientRenderBox {
         ResizeDirection hoverDir = getResizeDirection(frame, mouseX, mouseY);
         if (hoverDir != ResizeDirection.NONE) { renderResizeHighlight(graphics, x, y, w, h, color, hoverDir); }
     }
+
     public static void renderFrameTooltips(GuiGraphics graphics, Font font, CoreModelGraph graph, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         if (graph == null) return;
         for (CoreModelBox frame : graph.getFrames()) {
             if (renderSingleFrameTooltip(graphics, font, graph, frame, canvasMouseX, canvasMouseY, mouseX, mouseY)) { return; }
         }
     }
+
     private static boolean renderSingleFrameTooltip(GuiGraphics graphics, Font font, CoreModelGraph graph, CoreModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         int x = (int) frame.posX;
         int y = (int) frame.posY;
         if (canvasMouseY < y || canvasMouseY > y + (int) CoreModelBox.HEADER_HEIGHT || canvasMouseX < x || canvasMouseX > x + (int) frame.width) { return false; }
         return renderButtonTooltip(graphics, font, frame, canvasMouseX, canvasMouseY, mouseX, mouseY);
     }
+
     private static boolean renderButtonTooltip(GuiGraphics graphics, Font font, CoreModelBox frame, double canvasMouseX, double canvasMouseY, int mouseX, int mouseY) {
         int i = hoveredButton(frame, canvasMouseX, canvasMouseY);
         if (i < 0) return false;
@@ -128,21 +137,25 @@ public class ClientRenderBox {
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tip, mouseX, mouseY);
         return true;
     }
+
     static void drawColorCycleButton(GuiGraphics graphics, int bx, int by, int bw, int bh, boolean hover, int color) {
         graphics.fill(bx, by, bx + bw, by + bh, Theme.CARD);
         graphics.fill(bx + 2, by + 2, bx + bw - 2, by + bh - 2, color);
         graphics.renderOutline(bx, by, bw, bh, hover ? Theme.TEXT : Theme.CARD_LINE);
     }
+
     private static void drawResizeGrip(GuiGraphics graphics, int gx, int gy, int col) {
         graphics.fill(gx + 8, gy + 8, gx + 10, gy + 10, col);
         graphics.fill(gx + 4, gy + 8, gx + 6, gy + 10, col);
         graphics.fill(gx + 8, gy + 4, gx + 10, gy + 6, col);
     }
+
     private static void drawCornerGrip(GuiGraphics graphics, int cx, int cy, int col, boolean right, boolean bottom) {
         int sx = right ? cx - 8 : cx + 2;
         int sy = bottom ? cy - 8 : cy + 2;
         graphics.fill(sx, sy, sx + 6, sy + 6, Theme.alpha(col, 0x44));
     }
+
     private static void renderResizeHighlight(GuiGraphics graphics, int x, int y, int w, int h, int color, ResizeDirection hoverDir) {
         int c = Theme.alpha(color, 0xFF);
         switch (hoverDir) {
@@ -169,7 +182,9 @@ public class ClientRenderBox {
             default -> {}
         }
     }
+
     static boolean isMouseOver(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
+
     public static ResizeDirection getResizeDirection(CoreModelBox frame, double mouseX, double mouseY) {
         if (frame == null) return ResizeDirection.NONE;
         double x = frame.posX;
@@ -199,6 +214,7 @@ public class ClientRenderBox {
         if (mouseX >= x + w - RESIZE_MARGIN) return ResizeDirection.EAST;
         return ResizeDirection.NONE;
     }
+
     public static FrameAction getClickedAction(CoreModelBox frame, double mouseX, double mouseY) {
         if (frame == null) return FrameAction.NONE;
         int x = (int) frame.posX;
@@ -210,6 +226,7 @@ public class ClientRenderBox {
         if (getResizeDirection(frame, mouseX, mouseY) != ResizeDirection.NONE) { return FrameAction.RESIZE; }
         return FrameAction.NONE;
     }
+
     /** A small button on a box or note: its symbol is color, and hoverCol under the mouse. */
     static void drawBtn(GuiGraphics graphics, Font font, String text, int bx, int by, int bw, int bh, double mouseX, double mouseY, int color, int hoverCol) {
         boolean hover = isMouseOver(mouseX, mouseY, bx, by, bw, bh);

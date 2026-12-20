@@ -8,12 +8,14 @@ public class CoreHistory {
     private static final int MAX_HISTORY = 100;
     private final Deque<Command> undoStack = new ArrayDeque<>();
     private final Deque<Command> redoStack = new ArrayDeque<>();
+
     public void record(Command command) {
         if (command == null) return;
         undoStack.push(command);
         redoStack.clear();
         while (undoStack.size() > MAX_HISTORY) undoStack.removeLast();
     }
+
     public Command undo(CoreModelGraph graph) {
         if (undoStack.isEmpty() || graph == null) return null;
         Command cmd = undoStack.pop();
@@ -21,6 +23,7 @@ public class CoreHistory {
         redoStack.push(cmd);
         return cmd;
     }
+
     public Command redo(CoreModelGraph graph) {
         if (redoStack.isEmpty() || graph == null) return null;
         Command cmd = redoStack.pop();
@@ -28,16 +31,19 @@ public class CoreHistory {
         undoStack.push(cmd);
         return cmd;
     }
+
     public void clear() {
         undoStack.clear();
         redoStack.clear();
     }
+
     /** A reversible action on a board; the commands follow below. */
     public interface Command {
         void undo(CoreModelGraph graph);
         void redo(CoreModelGraph graph);
         String getDescription();
     }
+
     /**
      * Deletes machines, notes and boxes from a board, the same way for the in-game board and the web board.
      * Grouped machines go together with their box, and a module's sub-page goes with the module.
@@ -46,6 +52,7 @@ public class CoreHistory {
         /** {@code command} is null when nothing was deleted. It is already applied, so only record it. */
         public record Result(Command command, List<CoreModelNode> removedNodes) {}
         private Deleter() {}
+
         public static Result delete(CoreModelGraph graph, Set<String> nodeIds, Set<String> noteIds, Set<String> frameIds) {
             int count = nodeIds.size() + noteIds.size() + frameIds.size();
             List<CoreModelBox> removedFrames = new ArrayList<>();
@@ -79,29 +86,35 @@ public class CoreHistory {
             Command command = commands.isEmpty() ? null : commands.size() == 1 ? commands.get(0) : new CoreHistory.Compound(commands, "Delete " + count + " components");
             return new Result(command, removedNodes);
         }
+
         private static void addIds(Set<String> ids, List<CoreModelNode> nodes) { for (CoreModelNode n : nodes) ids.add(n.id); }
+
         private static <T> List<T> keep(Collection<T> all, java.util.function.Predicate<T> test) {
             List<T> out = new ArrayList<>();
             for (T t : all) if (test.test(t)) out.add(t);
             return out;
         }
     }
+
     /** Undo and redo are the same step, run with the old or the new values. */
     interface TwoWay extends CoreHistory.Command {
         void apply(CoreModelGraph graph, boolean redo);
         @Override default void undo(CoreModelGraph graph) { apply(graph, false); }
         @Override default void redo(CoreModelGraph graph) { apply(graph, true); }
     }
+
     /** Puts things on the board, or for the Remove commands takes them off, with the opposite on undo. */
     abstract static class Placement<T> implements CoreHistory.Command {
         final List<T> items;
         private final String description;
         private final boolean adds;
+
         Placement(List<T> items, String description, boolean adds) {
             this.items = new ArrayList<>(items);
             this.description = description;
             this.adds = adds;
         }
+
         abstract void put(CoreModelGraph graph);
         abstract void take(CoreModelGraph graph);
         @Override public void undo(CoreModelGraph graph) {
@@ -114,20 +127,25 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return description; }
     }
+
     private static void addMissing(CoreModelGraph graph, CoreModelNode node) { if (!graph.getNodes().contains(node)) graph.addNode(node); }
+
     private static <T> List<T> copyEach(List<T> list, UnaryOperator<T> copy) {
         List<T> out = new ArrayList<>(list.size());
         for (T t : list) out.add(copy.apply(t));
         return out;
     }
+
     private static void setAddons(CoreModelNode node, List<CoreCatalogAddon> addons) {
         node.getAddons().clear();
         for (CoreCatalogAddon a : addons) node.getAddons().add(a.copy());
     }
+
     private static void setPorts(List<CoreModelRecipe.Stack> ports, List<CoreModelRecipe.Stack> stacks) {
         ports.clear();
         for (CoreModelRecipe.Stack s : stacks) ports.add(s.copy());
     }
+
     public static class AddFrames extends Placement<CoreModelBox> {
         public AddFrames(List<CoreModelBox> frames, String description) { super(frames, description, true); }
         public AddFrames(CoreModelBox frame, String description) { this(List.of(frame), description); }
@@ -135,9 +153,11 @@ public class CoreHistory {
         @Override void put(CoreModelGraph graph) { items.forEach(graph::addFrame); }
         @Override void take(CoreModelGraph graph) { items.forEach(graph::removeFrame); }
     }
+
     public static class RemoveFrames extends AddFrames {
         public RemoveFrames(List<CoreModelBox> frames, String description) { super(frames, description, false); }
     }
+
     public static class AddNotes extends Placement<CoreModelBox.Note> {
         public AddNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, true); }
         public AddNotes(CoreModelBox.Note note, String description) { this(List.of(note), description); }
@@ -145,18 +165,22 @@ public class CoreHistory {
         @Override void put(CoreModelGraph graph) { items.forEach(graph::addStickyNote); }
         @Override void take(CoreModelGraph graph) { items.forEach(graph::removeStickyNote); }
     }
+
     public static class RemoveNotes extends AddNotes {
         public RemoveNotes(List<CoreModelBox.Note> notes, String description) { super(notes, description, false); }
     }
+
     /** Recipe nodes and their wires. */
     public static class AddNodes extends Placement<CoreModelNode> {
         final List<ConnectionEdge> edges;
         public AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description) { this(nodes, edges, description, true); }
         public AddNodes(CoreModelNode node, String description) { this(List.of(node), List.of(), description); }
+
         AddNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description, boolean adds) {
             super(nodes, description, adds);
             this.edges = edges != null ? new ArrayList<>(edges) : List.of();
         }
+
         @Override void put(CoreModelGraph graph) {
             for (CoreModelNode n : items) addMissing(graph, n);
             edges.forEach(graph::addConnection);
@@ -166,15 +190,18 @@ public class CoreHistory {
             items.forEach(graph::removeNode);
         }
     }
+
     /** Delete or cut; a deleted module takes its sub-page with it. */
     public static class RemoveNodes extends AddNodes {
         private final List<CoreStoragePages.Page> capturedSubPages = new ArrayList<>();
+
         public RemoveNodes(List<CoreModelNode> nodes, List<ConnectionEdge> edges, String description) {
             super(nodes, edges, description, false);
             for (CoreModelNode n : nodes) {
                 if (n.isModule() && n.getSubPageId() != null) { CoreStorage.getInstance().pageManager.getPage(n.getSubPageId()).ifPresent(capturedSubPages::add); }
             }
         }
+
         @Override void put(CoreModelGraph graph) {
             super.put(graph);
             for (CoreStoragePages.Page p : capturedSubPages) { if (CoreStorage.getInstance().pageManager.getPage(p.id).isEmpty()) CoreStorage.getInstance().pageManager.addPage(p); }
@@ -184,12 +211,13 @@ public class CoreHistory {
             capturedSubPages.forEach(CoreStorage.getInstance().pageManager::removePage);
         }
     }
+
     public record ChangeTiers(List<NodeTierSnapshot> previousSnapshots, List<NodeTierSnapshot> newSnapshots, CoreModelTypes.Voltage targetTier)
+
             implements TwoWay {
         public record NodeTierSnapshot(String nodeId, CoreModelTypes.Voltage targetTier, ResourceLocation machineIcon, List<CoreCatalogAddon> addons) {
-            public static NodeTierSnapshot of(CoreModelNode node) {
-                return new NodeTierSnapshot(node.id, node.getTargetTier(), node.getMachineIcon(), copyEach(node.getAddons(), CoreCatalogAddon::copy));
-            }
+            public static NodeTierSnapshot of(CoreModelNode node) { return new NodeTierSnapshot(node.id, node.getTargetTier(), node.getMachineIcon(), copyEach(node.getAddons(), CoreCatalogAddon::copy)); }
+
             public void applyTo(CoreModelNode node) {
                 setAddons(node, addons);
                 CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
@@ -214,18 +242,22 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Batch apply " + (targetTier != null ? targetTier.name : "tier") + " to " + newSnapshots.size() + " nodes"; }
     }
+
     /** Several commands as one step (Balance, auto-connect, Max Flow...). */
     public static class Compound implements CoreHistory.Command {
         private final List<CoreHistory.Command> commands;
         private final String description;
+
         public Compound(List<CoreHistory.Command> commands, String description) {
             this.commands = new ArrayList<>(commands);
             this.description = description;
         }
+
         @Override public void undo(CoreModelGraph graph) { for (int i = commands.size() - 1; i >= 0; i--) commands.get(i).undo(graph); }
         @Override public void redo(CoreModelGraph graph) { for (CoreHistory.Command cmd : commands) cmd.redo(graph); }
         @Override public String getDescription() { return description; }
     }
+
     /** A new wire, optionally with the machine count Shift-drag balanced. */
     public record ConnectWire(ConnectionEdge edge, String scaledNodeId, Double oldMachineCount, Double newMachineCount) implements TwoWay {
         public ConnectWire(ConnectionEdge edge) { this(edge, null, null, null); }
@@ -238,11 +270,13 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Connect wire"; }
     }
+
     public record DisconnectWire(ConnectionEdge edge) implements CoreHistory.Command {
         @Override public void undo(CoreModelGraph graph) { graph.addConnection(edge); }
         @Override public void redo(CoreModelGraph graph) { graph.removeConnection(edge); }
         @Override public String getDescription() { return "Disconnect wire"; }
     }
+
     /** Grouping into a module and expanding one: the module card on one side, its machines, wires, boxes and notes on the other. */
     abstract static class ModuleSwap implements CoreHistory.Command {
         final CoreModelNode moduleNode;
@@ -252,8 +286,8 @@ public class CoreHistory {
         final List<CoreModelBox> frames;
         final List<CoreModelBox.Note> notes;
         final CoreStoragePages.Page capturedSubPage;
-        ModuleSwap(CoreModelNode moduleNode, List<CoreModelNode> innerNodes, List<ConnectionEdge> innerEdges, List<ConnectionEdge> moduleEdges,
-                   List<CoreModelBox> frames, List<CoreModelBox.Note> notes, CoreStoragePages.Page capturedSubPage) {
+
+        ModuleSwap(CoreModelNode moduleNode, List<CoreModelNode> innerNodes, List<ConnectionEdge> innerEdges, List<ConnectionEdge> moduleEdges, List<CoreModelBox> frames, List<CoreModelBox.Note> notes, CoreStoragePages.Page capturedSubPage) {
             this.moduleNode = moduleNode;
             this.innerNodes = new ArrayList<>(innerNodes);
             this.innerEdges = new ArrayList<>(innerEdges);
@@ -262,6 +296,7 @@ public class CoreHistory {
             this.notes = new ArrayList<>(notes);
             this.capturedSubPage = capturedSubPage != null || moduleNode.getSubPageId() == null ? capturedSubPage : CoreStorage.PageRegistry.resolvePage(moduleNode.getSubPageId());
         }
+
         void showInside(CoreModelGraph graph) {
             graph.removeNode(moduleNode);
             moduleEdges.forEach(graph::removeConnection);
@@ -270,14 +305,13 @@ public class CoreHistory {
             frames.forEach(graph::addFrame);
             notes.forEach(graph::addStickyNote);
         }
+
         String subPageId() { return capturedSubPage != null ? capturedSubPage.id : moduleNode.getSubPageId(); }
         void restoreSubPage() { if (capturedSubPage != null) CoreStorage.PageRegistry.restoreModuleSubPage(capturedSubPage); }
     }
+
     public static class ExpandModule extends ModuleSwap {
-        public ExpandModule(CoreModelNode moduleNode, List<CoreModelNode> expandedNodes, List<ConnectionEdge> restoredEdges, List<ConnectionEdge> moduleEdges,
-                            List<CoreModelBox> expandedFrames, List<CoreModelBox.Note> expandedNotes, CoreStoragePages.Page capturedSubPage) {
-            super(moduleNode, expandedNodes, restoredEdges, moduleEdges, expandedFrames, expandedNotes, capturedSubPage);
-        }
+        public ExpandModule(CoreModelNode moduleNode, List<CoreModelNode> expandedNodes, List<ConnectionEdge> restoredEdges, List<ConnectionEdge> moduleEdges, List<CoreModelBox> expandedFrames, List<CoreModelBox.Note> expandedNotes, CoreStoragePages.Page capturedSubPage) { super(moduleNode, expandedNodes, restoredEdges, moduleEdges, expandedFrames, expandedNotes, capturedSubPage); }
         @Override public void undo(CoreModelGraph graph) {
             innerNodes.forEach(graph::removeNode);
             innerEdges.forEach(graph::removeConnection);
@@ -294,13 +328,9 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Expand Module into " + innerNodes.size() + " components"; }
     }
+
     public static class GroupModule extends ModuleSwap {
-        public GroupModule(List<CoreModelNode> groupedNodes, CoreModelNode moduleNode, List<ConnectionEdge> originalEdges, List<ConnectionEdge> rewires) {
-            super(moduleNode, groupedNodes, originalEdges, rewires,
-                    moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getFrames() : List.of(),
-                    moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getStickyNotes() : List.of(),
-                    null);
-        }
+        public GroupModule(List<CoreModelNode> groupedNodes, CoreModelNode moduleNode, List<ConnectionEdge> originalEdges, List<ConnectionEdge> rewires) { super(moduleNode, groupedNodes, originalEdges, rewires, moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getFrames() : List.of(), moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getStickyNotes() : List.of(), null); }
         @Override public void undo(CoreModelGraph graph) {
             showInside(graph);
             String subPageId = subPageId();
@@ -316,11 +346,13 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Group " + innerNodes.size() + " components into Module"; }
     }
+
     public record FlipNodes(Map<String, Boolean> previousStates, Map<String, Boolean> newStates) implements TwoWay {
         public FlipNodes {
             previousStates = new HashMap<>(previousStates);
             newStates = new HashMap<>(newStates);
         }
+
         public FlipNodes(CoreModelNode node, boolean previousState, boolean newState) { this(Map.of(node.id, previousState), Map.of(node.id, newState)); }
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             (redo ? newStates : previousStates).forEach((id, flipped) -> {
@@ -330,6 +362,7 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Flip " + newStates.size() + " nodes horizontally"; }
     }
+
     /** Title and colour of a box. */
     public record ModifyFrame(String frameId, String oldTitle, String newTitle, int oldColor, int newColor) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
@@ -340,16 +373,12 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Modify Frame Properties"; }
     }
+
     /** Shares or unshares machines: their group, and the machine settings that sharing copies between them. */
     public record SetSharedGroup(Map<String, SharedState> before, Map<String, SharedState> after, String description) implements TwoWay {
-        public record SharedState(String group, ResourceLocation icon, boolean multiblock, List<CoreCatalogAddon> addons,
-                                  CoreModelTypes.Voltage tier, CoreModelTypes.SteamMode steam, CoreModelTypes.Overclock overclock, int parallel,
-                                  String rotorName, int rotorEfficiency, int rotorPower, int boilerThrottle) {
-            static SharedState of(CoreModelNode n) {
-                return new SharedState(n.properties.get(CoreModelProps.SHARED_GROUP), n.getMachineIcon(), n.isMultiblock(),
-                        copyEach(n.getAddons(), CoreCatalogAddon::copy), n.getTargetTier(), n.getSteamMode(), n.getOverclockMode(),
-                        n.getParallel(), n.getRotorName(), n.getRotorEfficiency(), n.getRotorPower(), n.getBoilerThrottle());
-            }
+        public record SharedState(String group, ResourceLocation icon, boolean multiblock, List<CoreCatalogAddon> addons, CoreModelTypes.Voltage tier, CoreModelTypes.SteamMode steam, CoreModelTypes.Overclock overclock, int parallel, String rotorName, int rotorEfficiency, int rotorPower, int boilerThrottle) {
+            static SharedState of(CoreModelNode n) { return new SharedState(n.properties.get(CoreModelProps.SHARED_GROUP), n.getMachineIcon(), n.isMultiblock(), copyEach(n.getAddons(), CoreCatalogAddon::copy), n.getTargetTier(), n.getSteamMode(), n.getOverclockMode(), n.getParallel(), n.getRotorName(), n.getRotorEfficiency(), n.getRotorPower(), n.getBoilerThrottle()); }
+
             void restore(CoreModelNode n) {
                 n.properties.set(CoreModelProps.SHARED_GROUP, group);
                 n.setMachineIcon(icon);
@@ -367,11 +396,13 @@ public class CoreHistory {
                 n.markOverclockDirty();
             }
         }
+
         public static Map<String, SharedState> capture(Collection<CoreModelNode> nodes) {
             Map<String, SharedState> map = new LinkedHashMap<>();
             for (CoreModelNode n : nodes) map.put(n.id, SharedState.of(n));
             return map;
         }
+
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             (redo ? after : before).forEach((id, state) -> {
                 CoreModelNode node = graph.findNodeById(id);
@@ -381,7 +412,9 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return description; }
     }
+
     public record ModifyNote(String noteId, String oldTitle, String newTitle, String oldContent, String newContent, int oldColor, int newColor)
+
             implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelBox.Note note = graph.findStickyNoteById(noteId);
@@ -392,20 +425,16 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Modify Note Properties"; }
     }
+
     /** One setting of a node: count, tier, overclock, parallel, name or Balance anchor. */
     public record ModifyProperty<T>(String nodeId, String label, T oldValue, T newValue, Setter<T> setter) implements TwoWay {
         interface Setter<T> { void set(CoreModelGraph graph, CoreModelNode node, T value); }
-        public static ModifyProperty<Double> machineCount(String nodeId, double oldVal, double newVal) {
-            return new ModifyProperty<>(nodeId, "machine count", oldVal, newVal, (g, n, v) -> n.setMachineCount(v));
-        }
-        public static ModifyProperty<CoreModelTypes.Voltage> targetTier(String nodeId, CoreModelTypes.Voltage oldVal, CoreModelTypes.Voltage newVal) {
-            return new ModifyProperty<>(nodeId, "target tier", oldVal, newVal, (g, n, v) -> n.setTargetTier(v));
-        }
-        public static ModifyProperty<CoreModelTypes.Overclock> overclockMode(String nodeId, CoreModelTypes.Overclock oldVal, CoreModelTypes.Overclock newVal) {
-            return new ModifyProperty<>(nodeId, "overclock mode", oldVal, newVal, (g, n, v) -> n.setOverclockMode(v));
-        }
+        public static ModifyProperty<Double> machineCount(String nodeId, double oldVal, double newVal) { return new ModifyProperty<>(nodeId, "machine count", oldVal, newVal, (g, n, v) -> n.setMachineCount(v)); }
+        public static ModifyProperty<CoreModelTypes.Voltage> targetTier(String nodeId, CoreModelTypes.Voltage oldVal, CoreModelTypes.Voltage newVal) { return new ModifyProperty<>(nodeId, "target tier", oldVal, newVal, (g, n, v) -> n.setTargetTier(v)); }
+        public static ModifyProperty<CoreModelTypes.Overclock> overclockMode(String nodeId, CoreModelTypes.Overclock oldVal, CoreModelTypes.Overclock newVal) { return new ModifyProperty<>(nodeId, "overclock mode", oldVal, newVal, (g, n, v) -> n.setOverclockMode(v)); }
         public static ModifyProperty<Integer> parallel(String nodeId, int oldVal, int newVal) { return new ModifyProperty<>(nodeId, "parallel", oldVal, newVal, (g, n, v) -> n.setParallel(v)); }
         public static ModifyProperty<String> customName(String nodeId, String oldVal, String newVal) { return new ModifyProperty<>(nodeId, "custom name", oldVal, newVal, (g, n, v) -> n.setName(v)); }
+
         /** Turning the anchor on takes it off every other node. */
         public static ModifyProperty<Boolean> baseAnchor(String nodeId, boolean oldVal, boolean newVal) {
             return new ModifyProperty<>(nodeId, "base anchor", oldVal, newVal, (g, n, v) -> {
@@ -413,6 +442,7 @@ public class CoreHistory {
                 else for (CoreModelNode other : g.getNodes()) other.isBaseNode = other.id.equals(nodeId);
             });
         }
+
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             T val = redo ? newValue : oldValue;
             CoreModelNode node = graph.findNodeById(nodeId);
@@ -422,13 +452,16 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Modify " + label; }
     }
+
     /** Arrange, as one undo step: every position and box size before and after. */
     public record ArrangeBoard(CoreLayout.Positions before, CoreLayout.Positions after) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) { (redo ? after : before).restore(graph); }
         @Override public String getDescription() { return "Arrange"; }
     }
+
     /** Moves nodes, notes and frames by {dx, dy}. */
     public record MoveComponents(Map<String, double[]> nodeDeltas, Map<String, double[]> noteDeltas, Map<String, double[]> frameDeltas)
+
             implements TwoWay {
         public MoveComponents {
             nodeDeltas = nodeDeltas != null ? new HashMap<>(nodeDeltas) : Map.of();
@@ -455,6 +488,7 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Move " + (nodeDeltas.size() + noteDeltas.size() + frameDeltas.size()) + " components"; }
     }
+
     public record ResizeFrame(String frameId, double oldX, double oldY, double oldW, double oldH, double newX, double newY, double newW, double newH, String description) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelBox frame = graph.findFrameById(frameId);
@@ -466,6 +500,7 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return description; }
     }
+
     public record ResizeNote(String noteId, double oldW, double oldH, double newW, double newH, String description) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelBox.Note note = graph.findStickyNoteById(noteId);
@@ -475,8 +510,10 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return description; }
     }
+
     /** Picks an alternative ingredient on a slot. */
     public record SelectAlternative(String nodeId, int slotIndex, boolean isInput, ResourceLocation oldAlternativeId, ResourceLocation newAlternativeId)
+
             implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelNode node = graph.findNodeById(nodeId);
@@ -486,6 +523,7 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Select alternative ingredient"; }
     }
+
     /** Switches a node's machine and the settings that come with it. */
     public static class SetMachineIcon implements TwoWay {
         private record State(ResourceLocation icon, boolean multiblock, int parallel, CoreModelTypes.SteamMode steamMode,
@@ -493,13 +531,13 @@ public class CoreHistory {
         private final String nodeId;
         private final State before;
         private final State after;
-        public SetMachineIcon(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon,
-                              boolean oldMultiblock, int oldParallel, CoreModelTypes.SteamMode oldSteamMode, CoreModelTypes.Voltage oldTier,
-                              String oldName, String newName, List<CoreCatalogAddon> oldAddons) {
+
+        public SetMachineIcon(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon, boolean oldMultiblock, int oldParallel, CoreModelTypes.SteamMode oldSteamMode, CoreModelTypes.Voltage oldTier, String oldName, String newName, List<CoreCatalogAddon> oldAddons) {
             nodeId = node.id;
             before = new State(oldIcon, oldMultiblock, oldParallel, oldSteamMode, oldTier, oldName, oldAddons != null ? copyEach(oldAddons, CoreCatalogAddon::copy) : List.of());
             after = new State(newIcon, node.isMultiblock(), node.getParallel(), node.getSteamMode(), node.getTargetTier(), newName, copyEach(node.getAddons(), CoreCatalogAddon::copy));
         }
+
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelNode node = graph.findNodeById(nodeId);
             if (node == null) return;
@@ -517,12 +555,15 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Switch machine icon to " + (after.icon() != null ? after.icon().getPath() : "none"); }
     }
+
     /** Changes every machine, junction and module pin of an ore line at once, as a single undo step. */
     public record SwapOre(Map<String, NodeState> before, Map<String, NodeState> after, List<ConnectionEdge> edgesBefore, List<ConnectionEdge> edgesAfter)
+
             implements TwoWay {
         /** Everything a swap can change on one node. */
         public interface NodeState {
             void restore(CoreModelNode node);
+
             static NodeState of(CoreModelNode node) {
                 if (node.isJunction()) { return new JunctionState(node.getRawName(), copyOf(node.getRerouteIngredient()), node.getTargetBatchAmount()); }
                 CoreModelNodeLogic.PortVisibility visibility = new CoreModelNodeLogic.PortVisibility();
@@ -565,10 +606,9 @@ public class CoreHistory {
         @Override public String getDescription() { return "Swap ore"; }
         private static CoreModelRecipe.Stack copyOf(CoreModelRecipe.Stack stack) { return stack != null ? stack.copy() : null; }
     }
+
     /** Swap Ore on a module card: the swap on its page, the card's slots and the wires on the page the card sits on, as one undo step. */
-    public record SwapModuleOre(String moduleId, Command onPage, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore,
-                                List<CoreModelRecipe.Stack> inputsAfter, List<CoreModelRecipe.Stack> outputsAfter, List<ConnectionEdge> edgesBefore,
-                                List<ConnectionEdge> edgesAfter) implements TwoWay {
+    public record SwapModuleOre(String moduleId, Command onPage, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore, List<CoreModelRecipe.Stack> inputsAfter, List<CoreModelRecipe.Stack> outputsAfter, List<ConnectionEdge> edgesBefore, List<ConnectionEdge> edgesAfter) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelNode module = graph.findNodeById(moduleId);
             CoreModelGraph page = module != null ? CoreSolverModules.pageGraph(module) : null;
@@ -586,8 +626,10 @@ public class CoreHistory {
         }
         @Override public String getDescription() { return "Swap ore in module"; }
     }
+
     /** Switches a node to another recipe in place, keeping the wires whose ingredient still fits. */
     public record SwitchRecipe(String nodeId, RecipeSnapshot oldRecipe, RecipeSnapshot newRecipe, List<ConnectionEdge> oldEdges, List<ConnectionEdge> newEdges)
+
             implements TwoWay {
         public record RecipeSnapshot(
                 String name,
@@ -610,14 +652,7 @@ public class CoreHistory {
                 CoreModelProps.Store properties,
                 CoreModelRecipe.Spec baseSpec
         ) {
-            public static RecipeSnapshot of(CoreModelNode node) {
-                return new RecipeSnapshot(node.getRawName(), node.getBaseDurationTicks(), node.getBaseEUt(), node.getRecipeTier(),
-                        node.getRecipeCategoryId(), copyEach(node.inputs, CoreModelRecipe.Stack::copy),
-                        copyEach(node.outputs, CoreModelRecipe.Stack::copy), node.getMachineIcon(), node.isMultiblock(),
-                        node.getTargetTier(), copyEach(node.getAddons(), CoreCatalogAddon::copy), new ArrayList<>(node.getAvailableWorkstations()),
-                        node.getParallel(), node.getCustomParallel(), node.getSteamMode(), node.getOverclockMode(), node.isGenerator(),
-                        node.properties.copy(), node.getBaseSpec());
-            }
+            public static RecipeSnapshot of(CoreModelNode node) { return new RecipeSnapshot(node.getRawName(), node.getBaseDurationTicks(), node.getBaseEUt(), node.getRecipeTier(), node.getRecipeCategoryId(), copyEach(node.inputs, CoreModelRecipe.Stack::copy), copyEach(node.outputs, CoreModelRecipe.Stack::copy), node.getMachineIcon(), node.isMultiblock(), node.getTargetTier(), copyEach(node.getAddons(), CoreCatalogAddon::copy), new ArrayList<>(node.getAvailableWorkstations()), node.getParallel(), node.getCustomParallel(), node.getSteamMode(), node.getOverclockMode(), node.isGenerator(), node.properties.copy(), node.getBaseSpec()); }
             public void applyTo(CoreModelNode node) {
                 CoreMods.Adapter oldAdapter = CoreMods.getAdapterForNode(node);
                 if (baseSpec != null) { node.setBaseSpec(baseSpec); } else {

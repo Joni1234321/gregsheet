@@ -14,6 +14,7 @@ import org.lwjgl.glfw.GLFW;
  */
 final class ClientCheck {
     private ClientCheck() {}
+
     static String run(String name, Path out) throws Exception {
         Files.createDirectories(out);
         return switch (name) {
@@ -23,6 +24,7 @@ final class ClientCheck {
             default -> "FAILED: no check called '" + name + "'. Checks: screenshot, shared, module";
         };
     }
+
     /** Two LV Assembler recipes share one machine next to a Macerator of its own; pictures before and while hovering a tag, and the machine count the Overview uses. */
     private static String shared(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
@@ -48,6 +50,7 @@ final class ClientCheck {
             pictures.add(picture(out, "shared-hover"));
         }, report);
     }
+
     /** A wired Macerator and Ore Washer packed into a module: its name, its slots and a picture of the card. */
     private static String module(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
@@ -70,6 +73,7 @@ final class ClientCheck {
             }
         }, (board, pictures) -> pictures.add(picture(out, "module")), report);
     }
+
     // ---- Helpers ----
     /** Puts the board on a temporary page and opens the calculator on it, runs the steps a few frames apart, then puts everything back however it ends. */
     private static String onTempPage(String title, CoreModelGraph graph, Step setup, Step read, Shots shots, StringBuilder report) throws Exception {
@@ -101,10 +105,12 @@ final class ClientCheck {
             });
         }
     }
+
     private static ClientGuiScreen board() {
         if (Minecraft.getInstance().screen instanceof ClientGuiScreen board) return board;
         throw new IllegalStateException("the calculator did not open");
     }
+
     private static CoreModelNode machine(CoreModelGraph g, String machine, String name, double count, double x, double y, String in, String out) {
         CoreModelNode n = CoreModelNode.create(ResourceLocation.tryParse(machine), name, 100, 30, CoreModelTypes.Voltage.LV);
         n.addInput(CoreModelRecipe.Stack.item(ResourceLocation.tryParse(in), in, 1));
@@ -114,6 +120,7 @@ final class ClientCheck {
         g.addNode(n);
         return n;
     }
+
     /** Moves the real mouse over a board position, so hover effects show in the next picture. */
     private static void pointAt(ClientGuiScreen board, double canvasX, double canvasY) throws Exception {
         onGame(() -> {
@@ -123,17 +130,20 @@ final class ClientCheck {
             GLFW.glfwSetCursorPos(window.getWindow(), x, y);
         });
     }
+
     /** Saves what the game window showed in its last frame. */
     private static String picture(Path out, String name) throws Exception {
         Path file = out.resolve(name + ".png");
         try (NativeImage image = get(() -> Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget()))) { image.writeToFile(file); }
         return file.toString();
     }
+
     private interface Step { void run(ClientGuiScreen board) throws Exception; }
     private interface Shots { void take(ClientGuiScreen board, List<String> pictures) throws Exception; }
     private interface Action { void run() throws Exception; }
     /** Runs on the game's main thread and waits for it. */
     private static void onGame(Action action) throws Exception { get(() -> { action.run(); return null; }); }
+
     private static <T> T get(Callable<T> task) throws Exception {
         try { return Minecraft.getInstance().submit(() -> { try { return task.call(); } catch (Exception e) { throw new CompletionException(e); } }).get(20, TimeUnit.SECONDS); }
         catch (ExecutionException e) { throw e.getCause() instanceof Exception inner ? inner : e; }

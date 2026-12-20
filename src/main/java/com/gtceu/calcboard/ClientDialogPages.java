@@ -14,6 +14,7 @@ import org.lwjgl.glfw.GLFW;
 public final class ClientDialogPages {
     private ClientDialogPages() {}
     private static boolean contains(String text, String query) { return text != null && text.toLowerCase(Locale.ROOT).contains(query); }
+
     /** A searchable list pop-up: typing filters the list, arrow keys move the selection, and Enter or a click picks a row. Lang keys share the given prefix. */
     abstract static class PickList<T> extends ClientDialog.Popup {
         private static final int ROW_H = 20;
@@ -23,6 +24,7 @@ public final class ClientDialogPages {
         private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
         private int selectedIndex;
         protected final List<T> results = new ArrayList<>();
+
         PickList(ClientGuiScreen parent, String keyPrefix, int w) {
             super(parent, w, 220);
             this.keyPrefix = keyPrefix;
@@ -30,32 +32,38 @@ public final class ClientDialogPages {
             searchBox = ClientGuiDock.newField(Component.translatable(keyPrefix + "hint"), 64);
             searchBox.setResponder(s -> updateSearchResults());
         }
+
         /** Fills {@link #results} for the lowercase query. */
         protected abstract void fillResults(String query);
         /** Whether the row is the one currently in use, which is drawn green. */
         protected abstract boolean isCurrent(T item);
         protected abstract void drawRow(Kit k, T item, int x, int y, int w);
         protected abstract void onPick(T item);
+
         public void open() {
             fitSize(fullW, 220);
             visible = true;
             scroll.toTop();
             searchBox.setValue("");
         }
+
         private void updateSearchResults() {
             results.clear();
             fillResults(searchBox.getValue().trim().toLowerCase(Locale.ROOT));
             selectedIndex = 0;
         }
+
         private void pick(T item) {
             onPick(item);
             close();
         }
+
         /** The name and a fainter note on the same line, up to the given right edge. */
         protected void drawName(Kit k, String name, int nameColor, String note, int x, int y, int right) {
             int end = k.text(k.fit(name, right - x), x, y, nameColor);
             if (right - end > 24) k.text(k.fit(note, right - end - 8), end + 8, y, Theme.FAINT);
         }
+
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text(keyPrefix + "title"));
             searchBox.setFocused(true);
@@ -79,6 +87,7 @@ public final class ClientDialogPages {
             return true;
         }
     }
+
     /** Picks a source junction on another page; filters by page, folder, junction or resource name. */
     public static class SourceSearch extends PickList<SourceSearch.SourceCandidate> {
         private CoreModelRecipe.Stack target;
@@ -89,6 +98,7 @@ public final class ClientDialogPages {
         public record SourceCandidate(CoreStoragePages.Page page, CoreModelNode junctionNode, CoreModelRecipe.Stack resource,
                                       double surplus, boolean matchesTargetResource) {}
         public SourceSearch(ClientGuiScreen parent) { super(parent, "gui.gtcalcboard.cross_page_search.", 400); }
+
         public void open(CoreModelNode consumerNode, String initialPageId, String initialNodeId, BiConsumer<String, String> onSelect) {
             this.target = consumerNode != null ? consumerNode.getRerouteIngredient() : null;
             this.selectedPageId = initialPageId;
@@ -107,14 +117,12 @@ public final class ClientDialogPages {
             }
             open();
         }
+
         @Override protected void fillResults(String query) {
             boolean hideOthers = target != null && query.isEmpty();
             for (SourceCandidate c : allCandidates) {
                 if (hideOthers && !c.matchesTargetResource()) continue;
-                if (query.isEmpty() || contains(c.page().name, query) || contains(c.page().folderPath, query)
-                        || contains(c.junctionNode().name, query) || (c.resource() != null && contains(c.resource().getDisplayName(), query))) {
-                    results.add(c);
-                }
+                if (query.isEmpty() || contains(c.page().name, query) || contains(c.page().folderPath, query) || contains(c.junctionNode().name, query) || (c.resource() != null && contains(c.resource().getDisplayName(), query))) { results.add(c); }
             }
             // Candidates carrying the wanted resource come first; the sort keeps the order otherwise.
             results.sort(Comparator.comparing(c -> !c.matchesTargetResource()));
@@ -132,9 +140,11 @@ public final class ClientDialogPages {
         }
         @Override protected void onPick(SourceCandidate c) { if (onSelect != null) onSelect.accept(c.page().id, c.junctionNode().id); }
     }
+
     /** Jumps to a page by typing part of its name or folder. */
     public static class QuickSwitcher extends PickList<CoreStoragePages.Page> {
         public QuickSwitcher(ClientGuiScreen parent) { super(parent, "gui.gtcalcboard.quick_switcher.", 340); }
+
         @Override protected void fillResults(String query) {
             for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) { if (contains(page.name, query) || contains(page.folderPath, query)) results.add(page); }
         }
@@ -150,6 +160,7 @@ public final class ClientDialogPages {
             ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.switched_to_page", page.name));
         }
     }
+
     /** Moves pages to the Archive, or deletes them for good, and shows the page that is open after it. */
     static void delete(ClientGuiScreen screen, List<String> pageIds, boolean forGood) {
         CoreStoragePages pages = CoreStorage.getInstance().pageManager;
@@ -164,6 +175,7 @@ public final class ClientDialogPages {
         screen.rebuildWidgets();
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ITEM_BREAK, 1.0F));
     }
+
     /** Page settings: target voltage tier, energy hatch auto-provisioning, and applying the tier to existing machines. */
     public static class Settings extends ClientDialog.Popup {
         private static final int CHIP_COLS = 4;
@@ -171,14 +183,17 @@ public final class ClientDialogPages {
         private static final int CHIP_H = 16;
         private CoreStoragePages.Page targetPage;
         public Settings(ClientGuiScreen parent) { super(parent, 320, 230); }
+
         public void open(CoreStoragePages.Page page) {
             targetPage = page;
             visible = true;
         }
+
         private void changed() {
             CoreStorage.getInstance().saveForCurrentContext();
             ClientTutorial.INSTANCE.onPageSettingsConfigured();
         }
+
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text("gui.gtcalcboard.page_settings.title"));
             int innerX = x + 16;
@@ -199,11 +214,7 @@ public final class ClientDialogPages {
                     changed();
                 });
                 ClientDialogDetails.Sections.tierChip(k.g, k.font, tier, cx, cy, chipW, CHIP_H, targetPage.defaultVoltageTier == tier, hov, false);
-                if (hov) {
-                    k.tooltip = List.of(tier == null
-                            ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto")
-                            : ClientDialog.line(tier.name, String.format(Locale.ROOT, "%,d EU/t", tier.voltage), Theme.TEXT));
-                }
+                if (hov) { k.tooltip = List.of(tier == null ? Component.translatable("gui.gtcalcboard.page_settings.target_voltage_auto") : ClientDialog.line(tier.name, String.format(Locale.ROOT, "%,d EU/t", tier.voltage), Theme.TEXT)); }
             }
             if (k.checkbox(text("gui.gtcalcboard.page_settings.autohatch_toggle"), innerX, y + 158, innerW, 16, targetPage.autoEquipEnergyHatches, () -> {
                 targetPage.autoEquipEnergyHatches = !targetPage.autoEquipEnergyHatches;
@@ -219,16 +230,19 @@ public final class ClientDialogPages {
         }
         @Override public boolean closesOnOutsideClick() { return true; }
     }
+
     /** Shows and removes the link between a page and an AE2 autocrafting pattern. */
     public static class PatternBinding extends ClientDialog.Popup {
         private static final int BTN_W = 80;
         private CoreStoragePages.Page targetPage;
         public PatternBinding(ClientGuiScreen parent) { super(parent, 280, 130); }
+
         public void open(CoreStoragePages.Page page) {
             targetPage = page;
             w = Math.min(280, parent.width - 24);
             visible = true;
         }
+
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text("gui.gtcalcboard.ae2.pattern.bind_title"));
             k.text(k.fit(text("gui.gtcalcboard.ae2.pattern.page", targetPage.name), w - 24), x + 12, y + 28, Theme.TEXT);

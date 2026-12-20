@@ -6,6 +6,7 @@ import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.registries.*;
 public class ViewerEmiMenu extends AbstractContainerMenu {
     public ViewerEmiMenu(int containerId, Inventory playerInventory) { super(Types.BOARD_MENU.isPresent() ? Types.BOARD_MENU.get() : null, containerId); }
+
     @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
     @Override public boolean stillValid(Player player) { return true; }
     public static final class Types {

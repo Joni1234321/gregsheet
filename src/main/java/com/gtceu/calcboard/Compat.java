@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 /** Registers the built-in mod adapters. Loaded by name at run time. */
 public final class Compat {
     private Compat() {}
+
     public static void registerBuiltinAdapters() {
         CoreMods.register(new CompatSteam());     // Priority 110
         CoreMods.register(new CompatStarTech());  // Priority 105
@@ -17,6 +18,7 @@ public final class Compat {
         CoreMods.register(vanilla);               // Priority 0
         CoreMods.setFallbackAdapter(vanilla);
     }
+
     /** Whether one of the mods is loaded, or with orDev also in a dev run. Tests have no mod list and count as loaded. */
     static boolean anyModLoaded(boolean orDev, String... modIds) {
         try {
@@ -26,6 +28,7 @@ public final class Compat {
             return orDev && !net.minecraftforge.fml.loading.FMLLoader.isProduction();
         } catch (Throwable t) { return true; }
     }
+
     /** Reads an EMI recipe's category. Its own class, so EMI classes load only when it is used. */
     static final class EmiCategory {
         static ResourceLocation of(Object emiRecipe) {
@@ -33,6 +36,7 @@ public final class Compat {
             return null;
         }
     }
+
     public static final class Categories {
         private Categories() {}
         /** Generator categories whose path does not end in _generator, _turbine or _dynamo. */
@@ -50,12 +54,8 @@ public final class Compat {
                 ResourceLocation.tryParse("create_new_age:motor"),
                 ResourceLocation.tryParse("gtcalcboard:kinetic_generation")
         );
-        private static final Set<ResourceLocation> KINETIC_SEARCH_IDS = Set.of(
-                ResourceLocation.tryParse("create:stress_units"),
-                ResourceLocation.tryParse("create:cogwheel"),
-                ResourceLocation.tryParse("create:large_cogwheel"),
-                ResourceLocation.tryParse("create:shaft")
-        );
+        private static final Set<ResourceLocation> KINETIC_SEARCH_IDS = Set.of(ResourceLocation.tryParse("create:stress_units"), ResourceLocation.tryParse("create:cogwheel"), ResourceLocation.tryParse("create:large_cogwheel"), ResourceLocation.tryParse("create:shaft"));
+
         public static boolean isGeneratorOrBoilerCategory(ResourceLocation categoryId) {
             if (CompatGregtechPower.Boilers.isBoilerCategory(categoryId)) return true;
             if (categoryId == null) return false;
@@ -63,8 +63,10 @@ public final class Compat {
             String path = categoryId.getPath();
             return path.endsWith("_generator") || path.equals("generator") || path.endsWith("_turbine") || path.equals("turbine") || path.endsWith("_dynamo") || path.equals("dynamo");
         }
+
         public static boolean isKineticUnitOrGear(ResourceLocation id) { return id != null && KINETIC_SEARCH_IDS.contains(id); }
     }
+
     /** Fallback adapter for vanilla Minecraft and mods without their own adapter. */
     public static class Vanilla implements CoreMods.Adapter {
         private static final Set<String> VANILLA_CATEGORIES = Set.of("crafting", "smelting", "blasting", "smoking", "campfire_cooking", "stonecutting", "smithing", "brewing", "composting", "anvil");
@@ -82,16 +84,14 @@ public final class Compat {
         }
         @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }
         @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) { return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString(); }
-        @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
-            return List.of(
-                    Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()),
-                    Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())));
-        }
+        @Override public List<Component> buildEnergyTooltip(CoreModelNode node) { return List.of(Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()), Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.2fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))); }
     }
+
     /** Base adapter for Create-style kinetic (SU) machines: RPM-based speed, SU formatting and tooltips. */
     public abstract static class KineticAdapter implements CoreMods.Adapter {
         private static final Set<String> FAN_PROCESSING_PATHS = Set.of("splashing", "washing", "haunting", "smoking", "blasting");
         private static final Set<String> FAN_ICON_PATHS = Set.of("encased_fan", "fan");
+
         @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class); }
         public static boolean isFanProcessingRecipe(CoreModelNode node) {
             if (node == null) return false;
@@ -99,6 +99,7 @@ public final class Compat {
             ResourceLocation icon = node.getMachineIcon();
             return (catId != null && FAN_PROCESSING_PATHS.contains(catId.getPath().toLowerCase(Locale.ROOT))) || (icon != null && FAN_ICON_PATHS.contains(icon.getPath().toLowerCase(Locale.ROOT)));
         }
+
         @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CoreModelTypes.Energy.KINETIC_SU; }
         @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
         @Override public int computeEffectiveParallel(CoreModelNode node) { return node != null ? Math.max(1, node.getParallel()) : 1; }

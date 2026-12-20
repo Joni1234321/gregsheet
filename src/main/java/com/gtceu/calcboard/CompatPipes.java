@@ -22,6 +22,7 @@ public final class CompatPipes {
     private record Material(String name, double base, boolean gasProof, boolean cryoProof, int maxTemp) {}
     private static List<Material> fluidPipes = List.of(), itemPipes = List.of();
     private static final Map<String, Fit> CACHE = new HashMap<>();
+
     /** The pipe for this flow per second, or null with Pipes off, for stress, or when the mod has no pipe for it. */
     public static Fit fit(CoreModelRecipe.Stack stack, double rate) {
         CoreModelTypes.PipeMod mod = CoreStorage.getInstance().getPipeMod();
@@ -34,11 +35,13 @@ public final class CompatPipes {
             default -> gregtech(stack, rate);
         });
     }
+
     private static Fit steps(double rate, double[] caps, String mod) {
         for (int i = 0; i < caps.length; i++) { if (rate <= caps[i] + 1e-6) return new Fit(i, 1, tr(mod + "." + i)); }
         int count = (int) Math.ceil(rate / caps[caps.length - 1] - 1e-6);
         return new Fit(caps.length - 1, count, tr(mod + ".many", count));
     }
+
     /** The weakest material that can carry it, at its smallest size that does, then smaller pipes of stronger materials. */
     private static Fit gregtech(CoreModelRecipe.Stack stack, double rate) {
         loadGregtech();
@@ -69,9 +72,11 @@ public final class CompatPipes {
         }
         return new Fit(step, 1, String.join(tr("gt.or"), options));
     }
+
     private static String pipe(int size, Material m) { return tr("gt.pipe", tr("gt." + GT_SIZES[size]), m.name()); }
     /** Per second: mB for fluid pipes, items for item pipes. */
     private static double capacity(Material m, int size, boolean fluid) { return fluid ? m.base() * GT_FLUID_MULT[size] * 20 : m.base() * GT_ITEM_MULT[size] * 64; }
+
     /** Every GregTech material with a fluid or item pipe, weakest first. Read once the game has registered them. */
     private static void loadGregtech() {
         if (!fluidPipes.isEmpty() || !itemPipes.isEmpty()) return;
@@ -84,18 +89,15 @@ public final class CompatPipes {
             String name = Reflect.call(material, "getLocalizedName") instanceof Component c ? c.getString() : String.valueOf(Reflect.call(material, "getName"));
             if (Boolean.TRUE.equals(Reflect.call(material, "hasProperty", fluidKey))) {
                 Object p = Reflect.call(material, "getProperty", fluidKey);
-                if (Reflect.call(p, "getThroughput") instanceof Integer t && Reflect.call(p, "getMaxFluidTemperature") instanceof Integer max) {
-                    fluids.add(new Material(name, t, Boolean.TRUE.equals(Reflect.call(p, "isGasProof")), Boolean.TRUE.equals(Reflect.call(p, "isCryoProof")), max));
-                }
+                if (Reflect.call(p, "getThroughput") instanceof Integer t && Reflect.call(p, "getMaxFluidTemperature") instanceof Integer max) { fluids.add(new Material(name, t, Boolean.TRUE.equals(Reflect.call(p, "isGasProof")), Boolean.TRUE.equals(Reflect.call(p, "isCryoProof")), max)); }
             }
-            if (Boolean.TRUE.equals(Reflect.call(material, "hasProperty", itemKey)) && Reflect.call(Reflect.call(material, "getProperty", itemKey), "getTransferRate") instanceof Float r) {
-                items.add(new Material(name, r, true, true, Integer.MAX_VALUE));
-            }
+            if (Boolean.TRUE.equals(Reflect.call(material, "hasProperty", itemKey)) && Reflect.call(Reflect.call(material, "getProperty", itemKey), "getTransferRate") instanceof Float r) { items.add(new Material(name, r, true, true, Integer.MAX_VALUE)); }
         }
         fluids.sort(Comparator.comparingDouble(Material::base));
         items.sort(Comparator.comparingDouble(Material::base));
         fluidPipes = fluids;
         itemPipes = items;
     }
+
     private static String tr(String key, Object... args) { return Component.translatable("gui.gtcalcboard.pipes." + key, args).getString(); }
 }

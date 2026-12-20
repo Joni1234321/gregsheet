@@ -34,43 +34,38 @@ import java.util.function.Consumer;
 public class CalcBoard {
     public static final String MOD_ID = "gtcalcboard";
     public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
     public CalcBoard(FMLJavaModLoadingContext context) {
         // The mod is optional on both client and server.
         context.registerExtensionPoint(IExtensionPoint.DisplayTest.class, () -> new IExtensionPoint.DisplayTest(() -> IExtensionPoint.DisplayTest.IGNORESERVERONLY, (remoteVersion, isServer) -> true));
         ViewerEmiMenu.Types.MENUS.register(context.getModEventBus());
         context.registerConfig(ModConfig.Type.CLIENT, Config.SPEC, "gtcalcboard-client.toml");
     }
+
     public static final class Config {
         public static final ForgeConfigSpec SPEC;
         public static final ForgeConfigSpec.BooleanValue SHOW_WELCOME_CHAT_MESSAGE;
         public static final ForgeConfigSpec.BooleanValue ENABLE_LOCAL_WEB_SERVER;
         public static final ForgeConfigSpec.IntValue LOCAL_WEB_SERVER_PORT;
+
         static {
             ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
             builder.comment("Client-side configurations for GregTech Calculator Board").push("general");
-            SHOW_WELCOME_CHAT_MESSAGE = builder
-                    .comment("Whether to show a one-time welcome chat message upon first joining a world/server.",
-                            "If false, the welcome message will never be shown.")
-                    .define("showWelcomeChatMessage", true);
-            ENABLE_LOCAL_WEB_SERVER = builder
-                    .comment("Whether to enable the local embedded web server daemon for the live board viewer dashboard.",
-                            "Disabled by default to save system resources and prevent background port binding.")
-                    .define("enableLocalWebServer", false);
-            LOCAL_WEB_SERVER_PORT = builder
-                    .comment("Default port for the local embedded web server.",
-                            "If port is already occupied, the daemon automatically searches for available ports in 8080-8089.")
-                    .defineInRange("localWebServerPort", 8080, 1024, 65535);
+            SHOW_WELCOME_CHAT_MESSAGE = builder.comment("Whether to show a one-time welcome chat message upon first joining a world/server.", "If false, the welcome message will never be shown.").define("showWelcomeChatMessage", true);
+            ENABLE_LOCAL_WEB_SERVER = builder.comment("Whether to enable the local embedded web server daemon for the live board viewer dashboard.", "Disabled by default to save system resources and prevent background port binding.").define("enableLocalWebServer", false);
+            LOCAL_WEB_SERVER_PORT = builder.comment("Default port for the local embedded web server.", "If port is already occupied, the daemon automatically searches for available ports in 8080-8089.").defineInRange("localWebServerPort", 8080, 1024, 65535);
             builder.pop();
             SPEC = builder.build();
         }
     }
+
     public static class Keys {
         public static final String CATEGORY = "key.categories.gtcalcboard";
         public static final KeyMapping OPEN_BOARD = new KeyMapping("key.gtcalcboard.open_board", KeyConflictContext.UNIVERSAL, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY);
         /** Opens the page of an AE2 pattern. Keeps its old name: a renamed static field is null after a live push. */
-        public static final KeyMapping ADD_RECIPE_TO_BOARD = new KeyMapping("key.gtcalcboard.ae2_pattern_page",
-                KeyConflictContext.GUI, KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_A, CATEGORY);
+        public static final KeyMapping ADD_RECIPE_TO_BOARD = new KeyMapping("key.gtcalcboard.ae2_pattern_page", KeyConflictContext.GUI, KeyModifier.SHIFT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_A, CATEGORY);
     }
+
     public static final class ChatCommands {
         public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
             dispatcher.register(Commands.literal("gtcalcboard")
@@ -82,6 +77,7 @@ public class CalcBoard {
                     }))
                     .then(Commands.literal("web").executes(ctx -> openWeb())));
         }
+
         private static int openWeb() {
             Minecraft mc = Minecraft.getInstance();
             if (!Config.ENABLE_LOCAL_WEB_SERVER.get()) {
@@ -103,8 +99,10 @@ public class CalcBoard {
             });
             return 1;
         }
+
         private static void tell(Minecraft mc, Component msg) { if (mc.player != null) mc.player.sendSystemMessage(msg); }
     }
+
     @Mod.EventBusSubscriber(modid = MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static class Setup {
         @SubscribeEvent
@@ -120,11 +118,13 @@ public class CalcBoard {
                 ClientWeb.INSTANCE.start();
             });
         }
+
         @SubscribeEvent
         public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
             event.register(Keys.OPEN_BOARD);
             event.register(Keys.ADD_RECIPE_TO_BOARD);
         }
+
         @SubscribeEvent
         public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
             event.registerReloadListener((ResourceManagerReloadListener) resourceManager -> {
@@ -135,11 +135,13 @@ public class CalcBoard {
             });
         }
     }
+
     @Mod.EventBusSubscriber(modid = MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static class Events {
         private static int welcomeMessageDelayTicks = -1;
         @SubscribeEvent
         public static void onRegisterClientCommands(RegisterClientCommandsEvent event) { ChatCommands.register(event.getDispatcher()); }
+
         /** Opens the board from the welcome message link without sending a command to the server. */
         @SubscribeEvent
         public static void onScreenMouseClicked(ScreenEvent.MouseButtonPressed.Pre event) {
@@ -152,6 +154,7 @@ public class CalcBoard {
                 openBoardLater();
             }
         }
+
         @SubscribeEvent
         public static void onClientChat(ClientChatEvent event) {
             String msg = event.getMessage().trim();
@@ -160,17 +163,20 @@ public class CalcBoard {
                 openBoardLater();
             }
         }
+
         private static void openBoardLater() {
             Minecraft.getInstance().tell(() -> {
                 ClientGui.Prefs.INSTANCE.markWelcomeMessageSeen();
                 ClientGuiScreen.openScreen(null);
             });
         }
+
         private static void openBoard(Screen parent) {
             welcomeMessageDelayTicks = -1;
             ClientGui.Prefs.INSTANCE.markWelcomeMessageSeen();
             ClientGuiScreen.openScreen(parent);
         }
+
         @SubscribeEvent
         public static void onPlayerLoggedIn(ClientPlayerNetworkEvent.LoggingIn event) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] Client logged in to world/server. Reloading board data and preloading catalogs...");
@@ -187,11 +193,11 @@ public class CalcBoard {
             CoreCatalogParts.Structures.initializeAsync();
             cacheRecipesWhenViewerReady();
         }
+
         private static void cacheRecipesWhenViewerReady() {
-            if (CoreUtil.ModCompat.isEmiLoaded()) {
-                ViewerEmi.Lifecycle.runWhenEmiReady(() -> ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null));
-            } else { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null); }
+            if (CoreUtil.ModCompat.isEmiLoaded()) { ViewerEmi.Lifecycle.runWhenEmiReady(() -> ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)); } else { ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null); }
         }
+
         @SubscribeEvent
         public static void onPlayerLoggedOut(ClientPlayerNetworkEvent.LoggingOut event) {
             welcomeMessageDelayTicks = -1;
@@ -203,22 +209,26 @@ public class CalcBoard {
             if (CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset();
             try { ClientWeb.SyncBus.reset(); } catch (Throwable ignored) {}
         }
+
         @SubscribeEvent
         public static void onRecipesUpdated(RecipesUpdatedEvent event) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] RecipesUpdatedEvent received. Verifying recipe fingerprint in background...");
             rescanCatalogs();
             cacheRecipesWhenViewerReady();
         }
+
         @SubscribeEvent
         public static void onRecipesReady(CoreModelTypes.Events.CatalogLifecycle.RecipesReady event) {
             LOGGER.info("[GTCalcBoard] [Lifecycle] RecipesReady event received ({} recipes in {}ms). Triggering multiblock & addon deep scan...", event.recipeCount, event.elapsedMs);
             rescanCatalogs();
         }
+
         private static void rescanCatalogs() {
             CoreCatalogMultiblocks.initializeAsync();
             CoreCatalogParts.Structures.initializeAsync();
             CoreCatalogAddon.Catalog.getInstance().ensureFastLoadedAsync();
         }
+
         @SubscribeEvent
         public static void onScreenOpening(ScreenEvent.Opening event) {
             if (event.getNewScreen() instanceof ClientGuiScreen) {
@@ -229,8 +239,10 @@ public class CalcBoard {
                 CompatGui.InventoryProfiles.ensureIntegrationHintInstalled();
             }
         }
+
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void onScreenInitPost(ScreenEvent.Init.Post event) { if (event.getScreen() instanceof ClientGuiScreen boardScreen) boardScreen.clearForeignWidgets(); }
+
         @SubscribeEvent
         public static void onScreenKeyPressed(ScreenEvent.KeyPressed.Post event) {
             Minecraft mc = Minecraft.getInstance();
@@ -263,12 +275,11 @@ public class CalcBoard {
                 event.setCanceled(true);
             }
         }
+
         private static boolean isTyping(GuiEventListener listener, int depth) {
             if (listener == null || depth > 4) return false;
             if (listener instanceof EditBox editBox) return editBox.canConsumeInput() || editBox.isFocused();
-            if (listener instanceof ContainerEventHandler container) {
-                return isTyping(container.getFocused(), depth + 1) || container.children().stream().anyMatch(child -> child != container && child.isFocused() && isTyping(child, depth + 1));
-            }
+            if (listener instanceof ContainerEventHandler container) { return isTyping(container.getFocused(), depth + 1) || container.children().stream().anyMatch(child -> child != container && child.isFocused() && isTyping(child, depth + 1)); }
             if (!listener.isFocused() || listener instanceof AbstractButton) return false;
             // Other mods' text fields: anything with canConsumeInput(), or named like a search/text box.
             Class<?> cls = listener.getClass();
@@ -278,6 +289,7 @@ public class CalcBoard {
             }
             return TYPING_CLASS_NAME.get(cls);
         }
+
         private static final ClassValue<Optional<Method>> CAN_CONSUME_INPUT = new ClassValue<>() {
             @Override protected Optional<Method> computeValue(Class<?> type) {
                 try {
@@ -287,12 +299,14 @@ public class CalcBoard {
                 } catch (Throwable ignored) { return Optional.empty(); }
             }
         };
+
         private static final ClassValue<Boolean> TYPING_CLASS_NAME = new ClassValue<>() {
             @Override protected Boolean computeValue(Class<?> type) {
                 String name = type.getSimpleName().toLowerCase(Locale.ROOT);
                 return name.endsWith("editbox") || name.endsWith("textfield") || name.endsWith("searchbox") || name.endsWith("inputbox") || name.contains("search") || name.contains("filter");
             }
         };
+
         @SubscribeEvent
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
@@ -305,24 +319,23 @@ public class CalcBoard {
             if (welcomeMessageDelayTicks > 0 && --welcomeMessageDelayTicks == 0) sendWelcomeChatMessage(mc);
             while (Keys.OPEN_BOARD.consumeClick()) { if (mc.screen == null) openBoard(null); }
         }
+
         private static void sendWelcomeChatMessage(Minecraft mc) {
             if (mc.player == null || !Config.SHOW_WELCOME_CHAT_MESSAGE.get() || ClientGui.Prefs.INSTANCE.isWelcomeMessageSeen()) return;
             ClientGui.Prefs.INSTANCE.markWelcomeMessageSeen();
             var prefix = Component.translatable("gtcalcboard.chat.welcome.prefix").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
             var keyComponent = Component.keybind("key.gtcalcboard.open_board").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
             var text = Component.translatable("gtcalcboard.chat.welcome.text", keyComponent).withStyle(ChatFormatting.GRAY);
-            var openBtn = Component.translatable("gtcalcboard.chat.welcome.open_button").withStyle(style -> style
-                    .withColor(ChatFormatting.GREEN)
-                    .withUnderlined(true)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/gtcalcboard open"))
-                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gtcalcboard.chat.welcome.open_button.tooltip"))));
+            var openBtn = Component.translatable("gtcalcboard.chat.welcome.open_button").withStyle(style -> style.withColor(ChatFormatting.GREEN).withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/gtcalcboard open")).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gtcalcboard.chat.welcome.open_button.tooltip"))));
             mc.player.sendSystemMessage(Component.empty().append(prefix).append(" ").append(text).append(" ").append(openBtn));
         }
     }
+
     /** Client-only access to the level's recipes and the language. */
     public static final class LevelRecipes implements CoreCatalog.LevelRecipes {
         public static final LevelRecipes INSTANCE = new LevelRecipes();
         private LevelRecipes() {}
+
         @Override public boolean isRecipeBakingComplete() { return Minecraft.getInstance().level != null && Viewer.getActiveAdapter().isRecipeBakingComplete(); }
         @Override public void collectClientRecipes(Consumer<ItemStack> collector) {
             var level = Minecraft.getInstance().level;
@@ -349,6 +362,7 @@ public class CalcBoard {
             return level != null ? level.registryAccess() : null;
         }
     }
+
     public static final class Saves {
         public static File getClientSaveFile(File defaultSaveDir) {
             Minecraft mc = Minecraft.getInstance();
@@ -360,22 +374,27 @@ public class CalcBoard {
             if (current != null && current.ip != null && !current.ip.isEmpty()) { return boardFile(new File(defaultSaveDir, "servers/" + current.ip.replaceAll("[^a-zA-Z0-9.-]", "_"))); }
             return null;
         }
+
         private static File boardFile(File dir) {
             if (!dir.exists()) dir.mkdirs();
             return new File(dir, "personal_board.nbt");
         }
     }
+
     /** Key and sound helpers that stay quiet when there is no game window (tests). */
     public static final class Safety {
         public static boolean isShiftDown() {
             try { return Screen.hasShiftDown(); } catch (Throwable ignored) { return false; }
         }
+
         public static boolean isControlDown() {
             try { return Screen.hasControlDown(); } catch (Throwable ignored) { return false; }
         }
+
         public static long getWindowHandleSafely() {
             try { return Minecraft.getInstance().getWindow().getWindow(); } catch (Throwable ignored) { return 0L; }
         }
+
         public static void playSoundSafely(SoundInstance sound) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null) mc.getSoundManager().play(sound);

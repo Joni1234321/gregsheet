@@ -43,16 +43,19 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     private int hoveredFavRowY = 0;
     private EmiRecipe activePreviewRecipe = null;
     private int activePreviewRowY = 0;
+
     public ViewerEmiFavorites(ClientGuiScreen screen) {
         this.screen = screen;
         ClientSearchFilter.Config.getInstance().addChangeListener(this::onFilterConfigChanged);
     }
+
     private void onFilterConfigChanged() {
         clearCache();
         if (activeFlyoutFavorite == null) return;
         activeFlyoutRecipes = findRecipesForFavorite(activeFlyoutFavorite);
         if (activeFlyoutRecipes.isEmpty()) { closeFlyout(); } else { subScroll.fit(activeFlyoutRecipes.size() * SUB_ROW_HEIGHT, subListH()); }
     }
+
     // The list fills the dock's content area; the flyout opens right of the dock.
     private int dockW() { return screen.dock.width() - 1; }
     private int dockY() { return screen.dock.contentTop(); }
@@ -61,6 +64,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
     private int subX() { return screen.dock.width() + 3; }
     private int subH() { return Math.min(260, screen.dock.bottom() - dockY()); }
     private int subListH() { return subH() - HEADER_HEIGHT - 4; }
+
     @Override public void onHidden() {
         closeFlyout();
         scroll.dragging = false;
@@ -77,6 +81,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         activePreviewRecipe = null;
         hoveredFavorite = null;
     }
+
     @Override public boolean isEmiLoading() {
         try {
             if (!EmiReloadManager.isLoaded()) return true;
@@ -85,13 +90,16 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         } catch (Throwable ignored) { return false; }
     }
     public static void clearCache() { FAVORITE_RECIPES_CACHE.clear(); }
+
     /** Hidden by the search filter settings. */
     private static boolean isExcluded(EmiRecipeCategory category) {
         if (category == null || category.getId() == null) return false;
         ClientSearchFilter.Config config = ClientSearchFilter.Config.getInstance();
         return config.isCategoryExcluded(category.getId().toString()) || config.isCategoryExcluded(category.getId().getPath());
     }
+
     private static boolean isExcluded(EmiRecipe recipe) { return recipe != null && isExcluded(recipe.getCategory()); }
+
     /** EMI's favourites sidebar (or its favourites list), without recipe favourites from filtered categories. */
     private List<EmiFavorite> getFavorites() {
         List<EmiFavorite> raw = List.of();
@@ -103,6 +111,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         for (EmiFavorite fav : raw) { if (fav == null || !isExcluded(fav.getRecipe())) filtered.add(fav); }
         return filtered;
     }
+
     /** A recipe favourite gives its recipe. A stack favourite gives every recipe making it plus every recipe run by it as a machine, with EMI's default recipe for it first. */
     private List<EmiRecipe> findRecipesForFavorite(EmiFavorite fav) {
         if (fav == null) return List.of();
@@ -129,8 +138,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
                         for (EmiRecipeCategory cat : rm.getCategories()) {
                             var workstations = rm.getWorkstations(cat);
                             if (isExcluded(cat) || workstations == null) continue;
-                            boolean isMachine = workstations.stream().anyMatch(ws -> ws != null && ws.getEmiStacks() != null
-                                    && ws.getEmiStacks().stream().anyMatch(wsStack -> wsStack != null && wsStack.isEqual(stack)));
+                            boolean isMachine = workstations.stream().anyMatch(ws -> ws != null && ws.getEmiStacks() != null && ws.getEmiStacks().stream().anyMatch(wsStack -> wsStack != null && wsStack.isEqual(stack)));
                             if (isMachine) addRecipes(rm.getRecipes(cat), found);
                         }
                     } catch (Throwable ignored) {}
@@ -147,26 +155,29 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         FAVORITE_RECIPES_CACHE.put(fav, result);
         return result;
     }
+
     private static void addRecipes(List<EmiRecipe> recipes, Set<EmiRecipe> into) {
         if (recipes == null) return;
         for (EmiRecipe r : recipes) { if (r != null && !isExcluded(r)) into.add(r); }
     }
+
     // ---- Preview card: a hovered flyout row, else a hovered recipe favourite ----
     private EmiRecipe previewRecipe() {
         if (activePreviewRecipe != null) return activePreviewRecipe;
         return hoveredFavorite != null ? hoveredFavorite.getRecipe() : null;
     }
+
     private int previewRowY() { return activePreviewRecipe != null ? activePreviewRowY : hoveredFavRowY; }
     private int previewAnchorX() { return activeFlyoutFavorite != null ? subX() + SUB_WIDTH + 6 : dockW() + 6; }
     private int[] previewBounds(EmiRecipe recipe) { return ClientSearchPreview.calculateEmiPreviewBounds(recipe, previewAnchorX(), previewRowY(), screen.width, screen.height); }
-    private Object previewIngredientAt(EmiRecipe recipe, double mouseX, double mouseY) {
-        return ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(), previewRowY(), (int) mouseX, (int) mouseY, screen.width, screen.height);
-    }
+    private Object previewIngredientAt(EmiRecipe recipe, double mouseX, double mouseY) { return ClientSearchPreview.getEmiHoveredIngredient(recipe, previewAnchorX(), previewRowY(), (int) mouseX, (int) mouseY, screen.width, screen.height); }
     private static boolean inside(int[] b, double x, double y) { return b != null && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]; }
+
     private void spawnAtCenter(EmiRecipe recipe) {
         double[] pos = screen.getScreenCenterCanvasPosition();
         ViewerEmi.FavoritesSpawner.spawnRecipeNode(screen, recipe, pos[0], pos[1]);
     }
+
     private static void playClick(float pitch) { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), pitch)); }
     // ---- Input ----
     /** Over the preview card: R / U look up the hovered ingredient, Space / Enter add the recipe. */
@@ -234,6 +245,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         return true;
     }
     private static int rowTop(int listY, int index, int rowHeight, double scrollY) { return (int) (listY + (index * rowHeight) - scrollY); }
+
     /** Index of the visible row under the mouse in a list of the given x and width, or -1. */
     private static int rowAt(double mouseX, double mouseY, int x, int width, int listY, int listH, int rowHeight, double scrollY, int count) {
         for (int i = 0; i < count; i++) {
@@ -243,6 +255,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         return -1;
     }
+
     private void startDrag(EmiFavorite fav, EmiRecipe recipe, double mouseX, double mouseY) {
         draggingFavorite = fav;
         draggingFlyoutRecipe = recipe;
@@ -250,6 +263,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         dragStartY = mouseY;
         isDragging = false;
     }
+
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (button != 0) return false;
         if (scroll.dragging) {
@@ -275,9 +289,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         if (draggingFavorite == null && draggingFlyoutRecipe == null) return false;
         double[] pos = isDragging ? new double[]{screen.toCanvasX(mouseX), screen.toCanvasY(mouseY)} : screen.getScreenCenterCanvasPosition();
-        if (draggingFlyoutRecipe != null) { ViewerEmi.FavoritesSpawner.spawnRecipeNode(screen, draggingFlyoutRecipe, pos[0], pos[1]); } else if (isDragging || draggingFavorite.getRecipe() != null) {
-            ViewerEmi.FavoritesSpawner.spawnFavoriteNode(screen, draggingFavorite, pos[0], pos[1]);
-        } else {
+        if (draggingFlyoutRecipe != null) { ViewerEmi.FavoritesSpawner.spawnRecipeNode(screen, draggingFlyoutRecipe, pos[0], pos[1]); } else if (isDragging || draggingFavorite.getRecipe() != null) { ViewerEmi.FavoritesSpawner.spawnFavoriteNode(screen, draggingFavorite, pos[0], pos[1]); } else {
             activeFlyoutFavorite = draggingFavorite;
             activeFlyoutRecipes = findRecipesForFavorite(draggingFavorite);
             subScroll.y = 0;
@@ -320,8 +332,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         boolean mouseInPreview = inside(previewBounds, mouseX, mouseY);
         int right = activeFlyoutFavorite != null ? subX + SUB_WIDTH : dockW;
         boolean mouseInDockArea = mouseX >= 0 && mouseX <= right && mouseY >= dockY && mouseY <= screen.dock.bottom();
-        boolean mouseInBridge = activeFlyoutFavorite != null && previewBounds != null
-                && mouseX >= subX + SUB_WIDTH && mouseX <= previewBounds[0] && mouseY >= Math.min(dockY, previewBounds[1]) && mouseY <= Math.max(dockY + subH(), previewBounds[1] + previewBounds[3]);
+        boolean mouseInBridge = activeFlyoutFavorite != null && previewBounds != null && mouseX >= subX + SUB_WIDTH && mouseX <= previewBounds[0] && mouseY >= Math.min(dockY, previewBounds[1]) && mouseY <= Math.max(dockY + subH(), previewBounds[1] + previewBounds[3]);
         if (!scroll.dragging && !subScroll.dragging && !isDragging && !mouseInDockArea && !mouseInPreview && !mouseInBridge) { closeFlyout(); }
         if (favorites.isEmpty()) {
             if (loading) { drawCenteredLines(graphics, font, Component.translatable("gui.gtcalcboard.favorites_dock.syncing"), listY + 16, ClientGui.Theme.MUTED); } else {
@@ -345,6 +356,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             y += 11;
         }
     }
+
     private void renderFavoritesList(GuiGraphics graphics, Font font, List<EmiFavorite> favorites, int listY, int listH, boolean mouseInPreview, int mouseX, int mouseY) {
         int dockW = dockW();
         int totalH = favorites.size() * ROW_HEIGHT;
@@ -384,6 +396,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         boolean barHover = mouseX >= dockW - SCROLLBAR_HIT_WIDTH && mouseX <= dockW && mouseY >= listY && mouseY <= listY + listH;
         scroll.render(graphics, dockW, listY, listH, totalH, barHover);
     }
+
     /** The recipes of the hovered stack favourite, EMI's default one starred. */
     private void renderFlyout(GuiGraphics graphics, Font font, int subX, int subY, int subH, int mouseX, int mouseY) {
         int subW = SUB_WIDTH;
@@ -403,9 +416,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         boolean barDragging = scroll.dragging || subScroll.dragging;
         ClientGui.Scissor.enableScissor(graphics, subX, listY, subX + subW, listY + listH);
         ResourceLocation preferredWs = null;
-        if (!activeFlyoutFavorite.getEmiStacks().isEmpty() && activeFlyoutFavorite.getEmiStacks().get(0).getItemStack() != null) {
-            preferredWs = ForgeRegistries.ITEMS.getKey(activeFlyoutFavorite.getEmiStacks().get(0).getItemStack().getItem());
-        }
+        if (!activeFlyoutFavorite.getEmiStacks().isEmpty() && activeFlyoutFavorite.getEmiStacks().get(0).getItemStack() != null) { preferredWs = ForgeRegistries.ITEMS.getKey(activeFlyoutFavorite.getEmiStacks().get(0).getItemStack().getItem()); }
         for (int i = 0; i < activeFlyoutRecipes.size(); i++) {
             EmiRecipe recipe = activeFlyoutRecipes.get(i);
             int rowY = rowTop(listY, i, SUB_ROW_HEIGHT, subScroll.y);
@@ -436,6 +447,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         boolean barHover = mouseX >= right - SCROLLBAR_HIT_WIDTH && mouseX <= right && mouseY >= listY && mouseY <= listY + listH;
         subScroll.render(graphics, right, listY, listH, totalH, barHover);
     }
+
     @Override public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (isDragging) return false;
         int screenW = screen.width;
@@ -450,21 +462,14 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             ClientSearchPreview.renderEmiPreviewDirect(graphics, hoveredFavorite.getRecipe(), dockW() + 6, hoveredFavRowY, mouseX, mouseY, 0, screenW, screenH);
             return true;
         }
-        List<Component> tooltip = new ClientRenderTooltips.Tip()
-                .line(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite))
-                .line(ClientDialog.text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size()))
-                .hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.hover_flyout_hint"))
-                .hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.click_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.remove_hint"));
+        List<Component> tooltip = new ClientRenderTooltips.Tip().line(ViewerEmi.FavoritesSpawner.extractFavoriteName(hoveredFavorite)).line(ClientDialog.text("gui.gtcalcboard.recipes_count", findRecipesForFavorite(hoveredFavorite).size())).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.hover_flyout_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.click_hint")).hint(ClientDialog.text("gui.gtcalcboard.favorites_dock.remove_hint"));
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, font, tooltip, mouseX, mouseY, screenW, screenH);
         return true;
     }
     private static void renderFavoriteIcon(GuiGraphics graphics, EmiFavorite fav, int x, int y) {
-        if (fav.getRecipe() != null && !fav.getRecipe().getOutputs().isEmpty()) {
-            fav.getRecipe().getOutputs().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON);
-        } else if (!fav.getEmiStacks().isEmpty()) { fav.getEmiStacks().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON); } else {
-            graphics.fill(x, y, x + 16, y + 16, ClientGui.Theme.INPUT);
-        }
+        if (fav.getRecipe() != null && !fav.getRecipe().getOutputs().isEmpty()) { fav.getRecipe().getOutputs().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON); } else if (!fav.getEmiStacks().isEmpty()) { fav.getEmiStacks().get(0).render(graphics, x, y, 0, EmiIngredient.RENDER_ICON); } else { graphics.fill(x, y, x + 16, y + 16, ClientGui.Theme.INPUT); }
     }
+
     /** First output, else first input, else the favourited machine, else the category's first machine. */
     private static void renderRecipeIcon(GuiGraphics graphics, EmiRecipe recipe, int x, int y, ResourceLocation preferredWs) {
         if (!recipe.getOutputs().isEmpty() && !recipe.getOutputs().get(0).getEmiStacks().isEmpty()) {
@@ -487,6 +492,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         graphics.fill(x, y, x + 16, y + 16, ClientGui.Theme.INPUT);
     }
+
     private static String recipeRowName(EmiRecipe recipe, ResourceLocation preferredWs) {
         for (List<? extends EmiIngredient> slots : List.of(recipe.getOutputs(), recipe.getInputs())) {
             if (slots.isEmpty()) continue;
@@ -495,6 +501,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         }
         return preferredWs != null ? CoreUtil.RecipeConversion.formatName(preferredWs.getPath()) : workstationName(recipe);
     }
+
     private static String workstationName(EmiRecipe recipe) {
         EmiRecipeCategory cat = recipe.getCategory();
         if (cat != null) {
@@ -505,6 +512,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         String path = recipe.getId().getPath();
         return path.contains("/") ? path.substring(0, path.indexOf('/')) : path;
     }
+
     private static boolean isDefaultRecipe(EmiFavorite fav, EmiRecipe recipe) {
         if (fav == null || fav.getEmiStacks().isEmpty()) return false;
         try {
@@ -512,19 +520,23 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             return def != null && def.getId() != null && recipe.getId() != null && def.getId().equals(recipe.getId());
         } catch (Throwable ignored) { return false; }
     }
+
     /** Scroll position of one list and its draggable scroll bar. */
     private static final class Scroll {
         double y;
         double max;
         boolean dragging;
         private double grabOffset;
+
         void fit(int contentH, int viewH) {
             max = Math.max(0, contentH - viewH);
             y = clamp(y);
         }
+
         double clamp(double value) { return Math.max(0, Math.min(max, value)); }
         private static int thumbHeight(int listH, int totalH) { return Math.max(MIN_SCROLLBAR_HEIGHT, (int) ((float) listH / totalH * listH)); }
         private int thumbY(int listY, int listH, int thumbH) { return (int) (listY + (y / max) * (listH - thumbH)); }
+
         /** A press in the bar column left of {@code right}: grab the thumb, or jump so the thumb centres on the mouse. */
         boolean click(double mouseX, double mouseY, int right, int listY, int listH, int totalH) {
             if (max <= 0 || mouseX < right - SCROLLBAR_HIT_WIDTH || mouseX > right || mouseY < listY || mouseY > listY + listH) return false;
@@ -537,10 +549,12 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
             dragging = true;
             return true;
         }
+
         void drag(double mouseY, int listY, int listH, int totalH) {
             if (max <= 0) return;
             y = clamp((mouseY - listY - grabOffset) / Math.max(1.0, listH - thumbHeight(listH, totalH)) * max);
         }
+
         void render(GuiGraphics graphics, int right, int listY, int listH, int totalH, boolean hover) {
             if (max <= 0) return;
             int thumbH = thumbHeight(listH, totalH);

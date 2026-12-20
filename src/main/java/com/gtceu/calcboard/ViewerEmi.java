@@ -65,7 +65,9 @@ public class ViewerEmi implements EmiPlugin {
         String name = recipe.getId() != null ? recipe.getId().getPath() : "Recipe";
         Viewer.announceRecipeAdded(name.substring(name.lastIndexOf('/') + 1));
     }
+
     private static void playPickupSound() { Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F)); }
+
     /** Dropping a Create kinetic source from EMI onto the board adds it as a generator. */
     public static class DragDrop implements EmiDragDropHandler<ClientGuiScreen> {
         @Override public boolean dropStack(ClientGuiScreen screen, EmiIngredient ingredient, int x, int y) {
@@ -84,6 +86,7 @@ public class ViewerEmi implements EmiPlugin {
             return true;
         }
     }
+
     /** EMI's [+] button on recipes opened from the board adds the recipe to the board. */
     public static class RecipeHandler implements EmiRecipeHandler<ViewerEmiMenu> {
         @Override public EmiPlayerInventory getInventory(AbstractContainerScreen<ViewerEmiMenu> screen) { return new EmiPlayerInventory(List.of()); }
@@ -94,19 +97,16 @@ public class ViewerEmi implements EmiPlugin {
             addRecipeToBoard(recipe);
             return true;
         }
-        @Override public List<ClientTooltipComponent> getTooltip(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) {
-            return List.of(
-                ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_title").getVisualOrderText()),
-                ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_desc1").getVisualOrderText())
-            );
-        }
+        @Override public List<ClientTooltipComponent> getTooltip(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) { return List.of(ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_title").getVisualOrderText()), ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_desc1").getVisualOrderText())); }
     }
+
     /** Runs indexing work only after EMI has finished baking its recipes, polling on a background thread so Minecraft's own threads never wait. */
     public static class Lifecycle {
         private static final List<Runnable> PENDING_ACTIONS = new CopyOnWriteArrayList<>();
         private static final AtomicBoolean WATCHER_RUNNING = new AtomicBoolean(false);
         private static ScheduledExecutorService SCHEDULER = null;
         private static ScheduledFuture<?> CURRENT_POLL_TASK = null;
+
         private static synchronized ScheduledExecutorService getScheduler() {
             if (SCHEDULER == null || SCHEDULER.isShutdown()) {
                 SCHEDULER = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -117,6 +117,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return SCHEDULER;
         }
+
         public static boolean isEmiRecipeBakingComplete() {
             try {
                 if (!EmiReloadManager.isLoaded()) return false;
@@ -124,6 +125,7 @@ public class ViewerEmi implements EmiPlugin {
                 return rm != null && rm.getRecipes() != null && !rm.getRecipes().isEmpty();
             } catch (Throwable ignored) { return false; }
         }
+
         /** Runs the action on a background thread now if EMI is ready, else once it is (the same action is queued once). */
         public static void runWhenEmiReady(Runnable action) {
             if (action == null) return;
@@ -134,6 +136,7 @@ public class ViewerEmi implements EmiPlugin {
             if (!PENDING_ACTIONS.contains(action)) PENDING_ACTIONS.add(action);
             ensureWatcherRunning();
         }
+
         public static synchronized void reset() {
             if (CURRENT_POLL_TASK != null) {
                 CURRENT_POLL_TASK.cancel(true);
@@ -142,6 +145,7 @@ public class ViewerEmi implements EmiPlugin {
             WATCHER_RUNNING.set(false);
             PENDING_ACTIONS.clear();
         }
+
         /** Polls every 250 ms for up to 60 s; gives up after 5 s outside a world. */
         private static void ensureWatcherRunning() {
             if (!WATCHER_RUNNING.compareAndSet(false, true)) return;
@@ -171,6 +175,7 @@ public class ViewerEmi implements EmiPlugin {
             }, 100, 250, TimeUnit.MILLISECONDS);
         }
     }
+
     /** EMI's default recipes (the ones set in its recipe tree) for the search list. */
     public static final class Search {
         public static ResourceLocation resolveContextualDefaultRecipeId(CoreModelRecipe.Stack sourceStack, boolean targetIsFluid) {
@@ -191,16 +196,16 @@ public class ViewerEmi implements EmiPlugin {
                 return def != null ? def.getId() : null;
             } catch (Throwable ignored) { return null; }
         }
+
         /** Default for an output matching any positive term of the query. */
-        public static boolean isDefaultRecipe(Object recipeObj, boolean hasContext, ResourceLocation finalContextualDefaultId, boolean hasQuery, ParsedQuery parsedQuery) {
-            return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> !hasQuery || parsedQuery == null
-                    || parsedQuery.orGroups().stream().anyMatch(group -> group.terms().stream().anyMatch(term -> !term.negated() && matches(out, term.text()))));
-        }
+        public static boolean isDefaultRecipe(Object recipeObj, boolean hasContext, ResourceLocation finalContextualDefaultId, boolean hasQuery, ParsedQuery parsedQuery) { return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> !hasQuery || parsedQuery == null || parsedQuery.orGroups().stream().anyMatch(group -> group.terms().stream().anyMatch(term -> !term.negated() && matches(out, term.text())))); }
+
         /** Default for an output matching the search box text. */
         public static boolean isDefaultRecipe(Object recipeObj, boolean hasContext, ResourceLocation finalContextualDefaultId, boolean hasQuery, String searchBoxValue) {
             String q = searchBoxValue != null ? searchBoxValue.trim().toLowerCase(Locale.ROOT) : "";
             return isDefault(recipeObj, hasContext, finalContextualDefaultId, out -> q.isEmpty() || matches(out, q));
         }
+
         private static boolean isDefault(Object recipeObj, boolean hasContext, ResourceLocation contextualDefaultId, Predicate<EmiStack> queryMatch) {
             if (!(recipeObj instanceof EmiRecipe er)) return false;
             if (hasContext && contextualDefaultId != null) return er.getId() != null && er.getId().equals(contextualDefaultId);
@@ -213,6 +218,7 @@ public class ViewerEmi implements EmiPlugin {
             } catch (Throwable ignored) {}
             return false;
         }
+
         /** Name or ID contains the (lower-case) text. */
         private static boolean matches(EmiStack out, String text) {
             String name = out.getName() != null ? out.getName().getString().toLowerCase(Locale.ROOT) : "";
@@ -220,9 +226,11 @@ public class ViewerEmi implements EmiPlugin {
             return name.contains(text) || id.contains(text);
         }
     }
+
     public static final class Stacks {
         private static final Map<ResourceLocation, EmiStack> ITEM_EMI_CACHE = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, EmiStack> FLUID_EMI_CACHE = new ConcurrentHashMap<>();
+
         /** EMI stack for a board stack; Create stress units show as a cogwheel. */
         public static EmiStack toEmiStack(CoreModelRecipe.Stack ingredient) {
             if (ingredient == null || ingredient.id == null) return EmiStack.EMPTY;
@@ -258,6 +266,7 @@ public class ViewerEmi implements EmiPlugin {
             return EmiStack.EMPTY;
         }
     }
+
     /** Multi-step recipes (Create sequenced assembly and the like), built by the mod adapter that knows them. */
     public static final class StepDetector {
         /** The cluster of nodes for a multi-step recipe, or null for an ordinary one. */
@@ -274,15 +283,18 @@ public class ViewerEmi implements EmiPlugin {
             return null;
         }
     }
+
     /** Collects an EMI recipe's widgets so the search preview can draw them and find the hovered slot. */
     public static class PreviewWidget implements WidgetHolder {
         private final int width;
         private final int height;
         private final List<Widget> widgets = new ArrayList<>();
+
         public PreviewWidget(int width, int height) {
             this.width = Math.max(1, width);
             this.height = Math.max(1, height);
         }
+
         @Override public int getWidth() { return width; }
         @Override public int getHeight() { return height; }
         @Override public <T extends Widget> T add(T widget) {
@@ -296,6 +308,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return null;
         }
+
         public void render(GuiGraphics graphics, int originX, int originY, int mouseX, int mouseY, float partialTick) {
             int localMouseX = mouseX - originX;
             int localMouseY = mouseY - originY;
@@ -305,15 +318,14 @@ public class ViewerEmi implements EmiPlugin {
                 try {
                     widget.render(graphics, localMouseX, localMouseY, partialTick);
                     Bounds bounds = widget.getBounds();
-                    if (widget instanceof SlotWidget && bounds != null && bounds.contains(localMouseX, localMouseY)) {
-                        graphics.fill(bounds.x(), bounds.y(), bounds.x() + bounds.width(), bounds.y() + bounds.height(), 0x55FFFFFF);
-                    }
+                    if (widget instanceof SlotWidget && bounds != null && bounds.contains(localMouseX, localMouseY)) { graphics.fill(bounds.x(), bounds.y(), bounds.x() + bounds.width(), bounds.y() + bounds.height(), 0x55FFFFFF); }
                 } catch (Throwable ignored) {
                     // Other mods' widgets can throw while drawing outside their own screen.
                 }
             }
             graphics.pose().popPose();
         }
+
         public void renderTooltips(GuiGraphics graphics, Font font, int originX, int originY, int mouseX, int mouseY, int screenW, int screenH) {
             for (int i = widgets.size() - 1; i >= 0; i--) {
                 Widget widget = widgets.get(i);
@@ -326,6 +338,7 @@ public class ViewerEmi implements EmiPlugin {
                 }
             }
         }
+
         /** A slot's first stack: its item tooltip, else EMI's tooltip text, else its name and amount. */
         private static List<Component> tooltipFor(Widget widget) {
             if (!(widget instanceof SlotWidget slot)) return List.of();
@@ -345,15 +358,18 @@ public class ViewerEmi implements EmiPlugin {
             return fallback;
         }
     }
+
     /** A made-up EMI recipe holding every part of the parts list, set as EMI's craft goal. */
     public static class PartsRecipe implements EmiRecipe {
         private static final ResourceLocation ID = ResourceLocation.tryParse("gtcalcboard:factory_bom_project");
         private final List<EmiIngredient> inputs;
         private final List<EmiStack> outputs;
+
         private PartsRecipe(List<EmiIngredient> inputs, List<EmiStack> outputs) {
             this.inputs = inputs;
             this.outputs = outputs;
         }
+
         public static PartsRecipe createProjectRootRecipe(CoreCatalogParts.Summary summary) {
             List<EmiIngredient> inputs = new ArrayList<>();
             for (CoreCatalogParts.Summary.BOMItemEntry item : summary.aggregatedItems()) {
@@ -364,6 +380,7 @@ public class ViewerEmi implements EmiPlugin {
             projectStack.setHoverName(Component.literal("§6Factory Multiblock BOM (" + summary.totalMultiblockCount() + " Multiblocks, " + summary.totalUniqueItemTypes() + " Items)"));
             return new PartsRecipe(inputs, List.of(EmiStack.of(projectStack, 1)));
         }
+
         @Override public EmiRecipeCategory getCategory() { return VanillaEmiRecipeCategories.CRAFTING; }
         @Override public @Nullable ResourceLocation getId() { return ID; }
         @Override public List<EmiIngredient> getInputs() { return Collections.unmodifiableList(inputs); }
@@ -377,6 +394,7 @@ public class ViewerEmi implements EmiPlugin {
         @Override public boolean hideCraftable() { return false; }
         @Override public @Nullable Recipe<?> getBackingRecipe() { return null; }
     }
+
     /** Adding favourites from the favourites dock. */
     public static final class FavoritesSpawner {
         public static void spawnFavoriteNode(ClientGuiScreen screen, EmiFavorite fav, double canvasX, double canvasY) {
@@ -387,6 +405,7 @@ public class ViewerEmi implements EmiPlugin {
             screen.recordCommand(new CoreHistory.AddNodes(node, "Add from Favorites Dock"));
             announce(screen, extractFavoriteName(fav));
         }
+
         public static void spawnRecipeNode(ClientGuiScreen screen, EmiRecipe recipe, double canvasX, double canvasY) {
             var cluster = StepDetector.tryDetectAndBuild(recipe, null, canvasX, canvasY);
             if (cluster != null) {
@@ -402,12 +421,14 @@ public class ViewerEmi implements EmiPlugin {
             }
             announce(screen, extractRecipeDisplayName(recipe));
         }
+
         private static void announce(ClientGuiScreen screen, String name) {
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.recipe_added", name));
             playPickupSound();
             screen.rebuildWidgets();
             screen.markSummaryDirty();
         }
+
         /** A recipe favourite's recipe; for a stack favourite, EMI's default recipe for one of its stacks or the first recipe making it; else an empty node that outputs the stack. */
         private static CoreModelNode resolveRecipeNode(EmiFavorite fav) {
             if (fav.getRecipe() != null) return ViewerEmi.Converter.convert(fav.getRecipe());
@@ -439,11 +460,13 @@ public class ViewerEmi implements EmiPlugin {
             }
             return fallback;
         }
+
         public static String extractFavoriteName(EmiFavorite fav) {
             if (fav.getRecipe() != null) return extractRecipeDisplayName(fav.getRecipe());
             if (!fav.getEmiStacks().isEmpty()) return fav.getEmiStacks().get(0).getName().getString();
             return "Favorite";
         }
+
         public static String extractRecipeDisplayName(EmiRecipe recipe) {
             if (!recipe.getOutputs().isEmpty()) {
                 var stacks = recipe.getOutputs().get(0).getEmiStacks();
@@ -454,9 +477,11 @@ public class ViewerEmi implements EmiPlugin {
             return path.substring(path.lastIndexOf('/') + 1);
         }
     }
+
     /** Duration, power and other recipe details, read by the mod adapters from the recipe behind the EMI recipe. */
     public static final class Details {
         private static final Set<String> GENERATOR_CATEGORY_PATHS = Set.of("generator", "combustion_generator", "semi_fluid_generator", "gas_turbine", "steam_turbine", "plasma_generator");
+
         public static CoreModelRecipe.Details extractRecipeDetails(EmiRecipe recipe) {
             CoreModelRecipe.Details details = new CoreModelRecipe.Details();
             try {
@@ -479,14 +504,14 @@ public class ViewerEmi implements EmiPlugin {
             if (!details.isGenerator && recipe.getCategory() != null && recipe.getCategory().getId() != null) { details.isGenerator = isGeneratorCategory(recipe.getCategory().getId()); }
             return details;
         }
+
         /** Dynamos, turbines, generators and Thermal fuel categories. */
         private static boolean isGeneratorCategory(ResourceLocation catId) {
             String path = catId.getPath();
             String ns = catId.getNamespace();
-            return path.startsWith("dynamo") || path.endsWith("dynamo") || path.startsWith("turbine") || path.endsWith("turbine")
-                    || path.endsWith("_generator") || GENERATOR_CATEGORY_PATHS.contains(path)
-                    || (("thermal".equals(ns) || "thermal_expansion".equals(ns) || "systeams".equals(ns)) && (path.endsWith("fuel") || path.endsWith("fuels")));
+            return path.startsWith("dynamo") || path.endsWith("dynamo") || path.startsWith("turbine") || path.endsWith("turbine") || path.endsWith("_generator") || GENERATOR_CATEGORY_PATHS.contains(path) || (("thermal".equals(ns) || "thermal_expansion".equals(ns) || "systeams".equals(ns)) && (path.endsWith("fuel") || path.endsWith("fuels")));
         }
+
         /** The game recipe behind an EMI recipe: its backing recipe, else a recipe-like field or getter found by reflection, else the level's recipe with the same ID. */
         public static Object unwrapBackingRecipe(EmiRecipe recipe) {
             if (recipe == null) return null;
@@ -498,6 +523,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return lookupRecipeFromRecipeManager(recipe);
         }
+
         private static Object scanClass(EmiRecipe recipe, Class<?> cur) {
             for (String name : new String[]{"recipe", "gtRecipe", "backingRecipe", "originalRecipe", "target", "source", "value", "delegate"}) {
                 try {
@@ -524,6 +550,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return null;
         }
+
         private static Object lookupRecipeFromRecipeManager(EmiRecipe recipe) {
             ResourceLocation id = recipe.getId();
             if (id == null) return null;
@@ -545,6 +572,7 @@ public class ViewerEmi implements EmiPlugin {
             } catch (Throwable ignored) {}
             return null;
         }
+
         /** Follows up to three getRecipe() / value() / recipe() wrappers. */
         private static Object unwrapInnerRecipe(Object obj) {
             Object cur = obj;
@@ -563,9 +591,11 @@ public class ViewerEmi implements EmiPlugin {
             return cur;
         }
     }
+
     /** Output chances (and GregTech's per-tier chance boost) for each slot, read from the recipe behind the EMI recipe. */
     public static final class Chances {
         public record SlotChance(ResourceLocation id, double chance, double tierChanceBoost) {}
+
         /** Gives the stack the unused chance for its slot index, else the first unused chance with the same ID. */
         public static void applySlotChance(CoreModelRecipe.Stack stack, int index, List<Chances.SlotChance> chances, boolean[] used) {
             if (stack == null || stack.id == null) return;
@@ -577,6 +607,7 @@ public class ViewerEmi implements EmiPlugin {
             stack.tierChanceBoost = chances.get(match).tierChanceBoost();
             used[match] = true;
         }
+
         public static List<Chances.SlotChance> extractSlotChances(EmiRecipe recipe, boolean isInput) {
             List<Chances.SlotChance> list = new ArrayList<>();
             if (recipe == null) return list;
@@ -618,6 +649,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return list;
         }
+
         /** Field {@code name}, else {@code name()} or {@code getName()}, when it is a number. */
         private static double readNumber(Object obj, String name, double fallback) {
             Object v = Reflect.get(obj, name);
@@ -625,6 +657,7 @@ public class ViewerEmi implements EmiPlugin {
             if (!(v instanceof Number)) v = Reflect.call(obj, "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1));
             return v instanceof Number n ? n.doubleValue() : fallback;
         }
+
         /** Digs through content wrappers (up to five levels) for the item or fluid ID. */
         private static ResourceLocation contentResourceId(Object content) {
             try {
@@ -643,6 +676,7 @@ public class ViewerEmi implements EmiPlugin {
             } catch (Throwable ignored) {}
             return null;
         }
+
         private static ResourceLocation directResourceId(Object inner) {
             if (inner instanceof ItemStack is) return is.isEmpty() ? null : ForgeRegistries.ITEMS.getKey(is.getItem());
             if (inner instanceof Item it) return ForgeRegistries.ITEMS.getKey(it);
@@ -655,6 +689,7 @@ public class ViewerEmi implements EmiPlugin {
             if (inner.getClass().getName().contains("FluidStack") && Reflect.call(inner, "getFluid") instanceof Fluid fl) { return ForgeRegistries.FLUIDS.getKey(fl); }
             return null;
         }
+
         private static Object probe(Object inner) {
             for (String mName : new String[]{"content", "getContent", "getInner", "getStack", "getItems", "getMatchingStacks", "getItemStack", "getFluid", "getRawFluid", "getIngredient", "inner"}) {
                 Object next = Reflect.call(inner, mName);
@@ -667,6 +702,7 @@ public class ViewerEmi implements EmiPlugin {
             return null;
         }
     }
+
     /** Search index entries for EMI recipes. */
     public static final class Indexer {
         private record StackSearchData(String name, String searchText) {}
@@ -674,6 +710,7 @@ public class ViewerEmi implements EmiPlugin {
         private static final Map<ResourceLocation, StackSearchData> STACK_DATA_CACHE = new ConcurrentHashMap<>(4096);
         private static final Map<EmiRecipeCategory, String> CATEGORY_WS_TEXT_CACHE = new ConcurrentHashMap<>();
         private static final Map<EmiRecipeCategory, String> CATEGORY_NAME_CACHE = new ConcurrentHashMap<>();
+
         public static CoreModelRecipe.Searchable buildIndex(Object recipe) {
             if (!(recipe instanceof EmiRecipe er)) return null;
             ResourceLocation recipeId = er.getId();
@@ -742,6 +779,7 @@ public class ViewerEmi implements EmiPlugin {
                     wsText.trim()
             );
         }
+
         /** IDs and names of the category's machines, so searching a machine finds its recipes. */
         private static String workstationText(EmiRecipeCategory cat) {
             return CATEGORY_WS_TEXT_CACHE.computeIfAbsent(cat, c -> {
@@ -765,6 +803,7 @@ public class ViewerEmi implements EmiPlugin {
                 return sb.toString();
             });
         }
+
         private static void indexBoardStack(CoreModelRecipe.Stack stack, StringBuilder sb, List<ResourceLocation> ids, List<String> names) {
             if (stack == null || stack.id == null) return;
             ids.add(stack.id);
@@ -775,6 +814,7 @@ public class ViewerEmi implements EmiPlugin {
             sb.append(' ').append(stack.id.toString().toLowerCase(Locale.ROOT));
             sb.append(' ').append(stack.id.getPath().toLowerCase(Locale.ROOT));
         }
+
         private static String stackName(EmiStack stack) {
             if (stack == null || stack.getId() == null) return "";
             ResourceLocation id = stack.getId();
@@ -786,6 +826,7 @@ public class ViewerEmi implements EmiPlugin {
                 return id.getPath();
             });
         }
+
         private static void indexStack(EmiStack stack, StringBuilder sb, List<ResourceLocation> ids, List<String> names) {
             if (stack == null || stack.getId() == null) return;
             ResourceLocation id = stack.getId();
@@ -802,6 +843,7 @@ public class ViewerEmi implements EmiPlugin {
             sb.append(data.searchText());
             if (!data.name().isEmpty()) names.add(data.name());
         }
+
         private static String displayName(EmiRecipe recipe) {
             try {
                 if (recipe.getOutputs() != null && !recipe.getOutputs().isEmpty()) {
@@ -814,6 +856,7 @@ public class ViewerEmi implements EmiPlugin {
             return CoreUtil.RecipeConversion.formatName(path.substring(path.lastIndexOf('/') + 1));
         }
     }
+
     /** Turns an EMI recipe into a board node. */
         public static class Converter {
         public static CoreModelNode convert(EmiRecipe recipe) {
@@ -836,6 +879,7 @@ public class ViewerEmi implements EmiPlugin {
             finishTierAndSpec(node);
             return node;
         }
+
         /** "Category (First Input)", falling back to the recipe ID or the first input. */
         private static String recipeName(EmiRecipe recipe) {
             String catName = null;
@@ -853,6 +897,7 @@ public class ViewerEmi implements EmiPlugin {
             if (!isHash && !idPath.isEmpty()) return RecipeConversion.formatName(idPath);
             return hasInputName ? inputName + " Recipe" : "Recipe";
         }
+
         /** Lists the machines that can run the recipe and picks the one shown on the card. */
         private static void assignWorkstationsAndIcon(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details) {
             List<ResourceLocation> workstations = node.getAvailableWorkstations();
@@ -868,6 +913,7 @@ public class ViewerEmi implements EmiPlugin {
                 if (!workstations.contains(icon)) workstations.add(0, icon);
             } else if (!workstations.isEmpty()) { node.setMachineIcon(workstations.get(0)); }
         }
+
         /** Recipe properties: mod-specific values, temperature, RF energy and circuit number. */
         private static void applyRecipeProperties(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details, Object backing, ResourceLocation catId) {
             CoreModelProps.Extractors.extractAll(backing, CompatGregtechRecipes.Details.extractRecipeDataTag(backing), catId, node.properties);
@@ -876,12 +922,11 @@ public class ViewerEmi implements EmiPlugin {
             if (details.backingRecipeTemp > 0) node.setRecipeTemperature(details.backingRecipeTemp);
             if (details.energyType == CoreModelTypes.Energy.ELECTRIC_FE || (catId != null && (catId.getNamespace().equals("thermal") || catId.getNamespace().equals("systeams")))) {
                 long energyRF = CompatThermal.extractEnergyRF(backing);
-                if (energyRF > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF); } else if (details.durationTicks > 0 && details.eut > 0) {
-                    node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut);
-                }
+                if (energyRF > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, (double) energyRF); } else if (details.durationTicks > 0 && details.eut > 0) { node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, details.durationTicks * details.eut); }
             }
             if (details.circuitNumber >= 0) node.setCircuitNumber(details.circuitNumber);
         }
+
         /** Inputs and outputs, including per-tick GregTech ingredients and extras added by mod adapters. */
         private static void addIngredients(CoreModelNode node, EmiRecipe recipe, CoreModelRecipe.Details details, Object backing) {
             List<CoreModelRecipe.Stack> tickInputs = null;
@@ -920,6 +965,7 @@ public class ViewerEmi implements EmiPlugin {
             details.extraInputs.forEach(s -> node.addInput(s.copy()));
             details.extraOutputs.forEach(s -> node.addOutput(s.copy()));
         }
+
         private static void addMissingTickIngredients(List<CoreModelRecipe.Stack> tick, List<CoreModelRecipe.Stack> existing, Consumer<CoreModelRecipe.Stack> add) {
             if (tick == null) return;
             for (CoreModelRecipe.Stack t : tick) {
@@ -928,6 +974,7 @@ public class ViewerEmi implements EmiPlugin {
                 if (!present) add.accept(t.copy());
             }
         }
+
         /**
          * One input slot: the first usable stack, scaled to its per-tick GregTech amount, with every usable stack
          * (and fluid tag member) as an alternative. Also picks up the programmed circuit number.
@@ -967,6 +1014,7 @@ public class ViewerEmi implements EmiPlugin {
             primary.setAlternatives(altIds);
             return primary;
         }
+
         private static int circuitNumber(EmiStack stack) {
             CompoundTag nbt = stack.getNbt();
             if (nbt != null && nbt.contains("Configuration")) return nbt.getInt("Configuration");
@@ -974,6 +1022,7 @@ public class ViewerEmi implements EmiPlugin {
             if (is != null && is.hasTag() && is.getTag().contains("Configuration")) return is.getTag().getInt("Configuration");
             return -1;
         }
+
         /** Decides between single-block and multiblock machines, and handles fusion reactors. */
         private static void chooseMachineKind(CoreModelNode node, EmiRecipe recipe, ResourceLocation catId) {
             if (catId != null) {
@@ -1004,12 +1053,14 @@ public class ViewerEmi implements EmiPlugin {
                 usePreferredMultiblockIcon(node);
             }
         }
+
         private static void usePreferredMultiblockIcon(CoreModelNode node) {
             var adapter = CoreMods.getAdapterForNode(node);
             if (adapter == null) return;
             var preferredWs = adapter.getPreferredMultiblockWorkstation(node, node.getAvailableWorkstations());
             if (preferredWs != null) node.setMachineIcon(preferredWs);
         }
+
         /** Installs the coil, reflector, turbine parallel, default traits and saved preset the recipe needs. */
         private static void applyDefaultEquipment(CoreModelNode node) {
             int reqTemp = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE);
@@ -1024,6 +1075,7 @@ public class ViewerEmi implements EmiPlugin {
             CompatGregtechMachines.Lifecycle.ensureDefaultMachineTraits(node, node.getMachineIcon());
             CoreModelTypes.Presets.INSTANCE.applyPresetIfPresent(node);
         }
+
         private static void finishTierAndSpec(CoreModelNode node) {
             var adapter = CoreMods.getAdapterForNode(node);
             CoreModelTypes.Voltage tier = node.getTargetTier() != null ? node.getTargetTier() : node.getRecipeTier() != null ? node.getRecipeTier() : CoreModelTypes.Voltage.LV;
@@ -1035,6 +1087,7 @@ public class ViewerEmi implements EmiPlugin {
             node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), pureInputs, node.outputs));
             CompatGregtechCombustion.ensureCombustionInputs(node);
         }
+
         /** Machines EMI lists for the recipe: the recipe's own, its category's, and the recipe manager's, without repeats. */
         public static List<ResourceLocation> findAllWorkstations(EmiRecipe recipe) {
             List<ResourceLocation> list = new ArrayList<>();
@@ -1049,6 +1102,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return list;
         }
+
         private static void addWorkstations(Object workstations, List<ResourceLocation> list) {
             if (!(workstations instanceof List<?> wsList)) return;
             for (Object ws : wsList) {
@@ -1056,6 +1110,7 @@ public class ViewerEmi implements EmiPlugin {
                 for (EmiStack es : ei.getEmiStacks()) { if (es != null && !es.isEmpty() && es.getId() != null && !list.contains(es.getId())) list.add(es.getId()); }
             }
         }
+
         /** The machine to show: a listed single-block, else any listed machine, else an item named like the category. */
         public static ResourceLocation findMachineIcon(EmiRecipe recipe) {
             if (recipe == null) return null;
@@ -1074,6 +1129,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return null;
         }
+
         private static CoreModelRecipe.Stack convertEmiStack(EmiStack stack, long amount, float chance) {
             if (stack.isEmpty()) return null;
             ResourceLocation id = stack.getId();
@@ -1100,6 +1156,7 @@ public class ViewerEmi implements EmiPlugin {
             }
             return CoreModelRecipe.Stack.item(id, displayName, amount, chance);
         }
+
         private static ResourceLocation firstFluidInTag(ResourceLocation tagId) {
             try {
                 var tagKey = TagKey.create(Registries.FLUID, tagId);
@@ -1110,6 +1167,7 @@ public class ViewerEmi implements EmiPlugin {
                 return firstFluid != null && firstFluid != Fluids.EMPTY ? ForgeRegistries.FLUIDS.getKey(firstFluid) : tagId;
             } catch (Throwable ignored) { return null; }
         }
+
         private static CoreModelRecipe.Stack scaleToTickIngredient(CoreModelRecipe.Stack stack, List<CoreModelRecipe.Stack> tickList) {
             if (tickList == null || tickList.isEmpty()) return stack;
             CoreModelRecipe.Stack matchingTick = Handler.findMatchingTickIngredient(tickList, stack);

@@ -34,9 +34,7 @@ public class CompatSteam implements CoreMods.Adapter {
     @Override public void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) { CompatThermal.Augments.onThermalAddonInstalled(node, addon); }
     @Override public void handleInstallAddon(CoreModelNode node, CoreCatalogAddon addon, boolean shiftClick) { CompatThermal.Augments.handleInstallThermalAddon(node, addon, shiftClick); }
     @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) { CompatThermal.Augments.handleUninstallThermalAddon(node, addon, this::onAddonRemoved); }
-    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) {
-        CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip);
-    }
+    @Override public void buildAddonTooltip(CoreModelNode node, CoreCatalogAddon addon, boolean isActiveAddon, List<Component> tooltip) { CompatThermal.Augments.buildThermalAddonTooltip(node, addon, isActiveAddon, tooltip); }
     @Override public boolean adaptRecipeDetails(Object emiRecipeObj, Object backing, CoreModelRecipe.Details details) {
         ResourceLocation catId = CoreUtil.ModCompat.isEmiLoaded() ? Compat.EmiCategory.of(emiRecipeObj) : null;
         if (catId == null || !handlesCategory(catId)) return false;
@@ -58,11 +56,13 @@ public class CompatSteam implements CoreMods.Adapter {
     @Override public int computeEffectiveParallel(CoreModelNode node) { return Math.max(1, node.getParallel()); }
     @Override public double computeSingleMachinePower(CoreModelNode node) { return node == null ? 0.0 : node.getOverclockResult().eut(); }
     private static boolean isDynamoMode(CoreModelNode node) { return node.isGenerator() || node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE; }
+
     private static double steamRate(CoreModelNode node) {
         double steamRate = 0.0;
         for (var entry : node.calculateEffectiveOutputRates().entrySet()) { if (entry.getKey().isFluid() && CompatThermal.isSteamFluid(entry.getKey().id)) steamRate += entry.getValue(); }
         return steamRate;
     }
+
     @Override public String formatEnergyStats(CoreModelNode node, CoreModelTypes.PowerDisplay displayMode) {
         if (node == null) return "";
         if (isDynamoMode(node)) return CompatThermal.rfStats(node);
@@ -87,12 +87,8 @@ public class CompatSteam implements CoreMods.Adapter {
         lines.add(CompatThermal.durationLine(node));
         return lines;
     }
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-        return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate);
-    }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-        return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate);
-    }
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate); }
     /** Boiler and steam dynamo recipes, the boiler/dynamo switch, and Systeams' config values read by reflection. */
     public static class Recipes {
         private static final ResourceLocation WATER = ResourceLocation.tryParse("minecraft:water");
@@ -100,26 +96,16 @@ public class CompatSteam implements CoreMods.Adapter {
         private static final Set<String> DYNAMO_BOILER_TYPES = Set.of("lapidary", "stirling", "compression", "gourmand", "magmatic", "pneumatic", "disenchantment");
         /** Fuel categories, boilers, dynamos and boiling recipes, each to its systeams:type. */
         private static final Map<ResourceLocation, ResourceLocation> KNOWN_BOILER_CATEGORY_MAP = new HashMap<>();
+
         static {
             for (String type : DYNAMO_BOILER_TYPES) {
                 ResourceLocation target = ResourceLocation.tryParse("systeams:" + type);
-                for (String id : new String[]{"thermal:" + type + "_fuel", "systeams:" + type + "_boiler", "thermal:dynamo_" + type, "systeams:boiling/" + type}) {
-                    KNOWN_BOILER_CATEGORY_MAP.put(ResourceLocation.tryParse(id), target);
-                }
+                for (String id : new String[]{"thermal:" + type + "_fuel", "systeams:" + type + "_boiler", "thermal:dynamo_" + type, "systeams:boiling/" + type}) { KNOWN_BOILER_CATEGORY_MAP.put(ResourceLocation.tryParse(id), target); }
             }
         }
-        private static final Set<ResourceLocation> STEAM_DYNAMO_IDS = Set.of(
-                ResourceLocation.tryParse("thermal:dynamo_steam"),
-                ResourceLocation.tryParse("systeams:steam_dynamo"),
-                ResourceLocation.tryParse("thermal:steam"),
-                ResourceLocation.tryParse("systeams:steam"));
-        private static final Map<ResourceLocation, String> SYSTEAMS_FLUID_NAMES = Map.of(
-                ResourceLocation.tryParse("systeams:steamier"), "Warm Steam",
-                ResourceLocation.tryParse("systeams:steamiest"), "Hot Steam",
-                ResourceLocation.tryParse("systeams:steamiester"), "Superhot Steam",
-                ResourceLocation.tryParse("systeams:steamiestest"), "Plasma",
-                WATER, "Water",
-                GT_STEAM, "Steam");
+
+        private static final Set<ResourceLocation> STEAM_DYNAMO_IDS = Set.of(ResourceLocation.tryParse("thermal:dynamo_steam"), ResourceLocation.tryParse("systeams:steam_dynamo"), ResourceLocation.tryParse("thermal:steam"), ResourceLocation.tryParse("systeams:steam"));
+        private static final Map<ResourceLocation, String> SYSTEAMS_FLUID_NAMES = Map.of(ResourceLocation.tryParse("systeams:steamier"), "Warm Steam", ResourceLocation.tryParse("systeams:steamiest"), "Hot Steam", ResourceLocation.tryParse("systeams:steamiester"), "Superhot Steam", ResourceLocation.tryParse("systeams:steamiestest"), "Plasma", WATER, "Water", GT_STEAM, "Steam");
         private static final double DEFAULT_STEAM_DYNAMO_BASE_POWER = 400.0;
         private static final double DEFAULT_STEAM_RATIO = 0.5;
         private static final double DEFAULT_SPEED_MULTIPLIER = 15.0;
@@ -129,11 +115,13 @@ public class CompatSteam implements CoreMods.Adapter {
         private static final Class<?> SYSTEAMS_CONFIG = Reflect.cls("chiefarug.mods.systeams.SysteamsConfig");
         private static final DoubleSupplier STEAM_DYNAMO_BASE_POWER = configValue("STEAM_DYNAMO_BASE_POWER", DEFAULT_STEAM_DYNAMO_BASE_POWER);
         private static final Object BOILING_RECIPES = Reflect.callStatic(Reflect.cls("chiefarug.mods.systeams.recipe.BoilingRecipeManager"), "instance");
+
         /** Reads a Systeams config value each time, falling back to the default. */
         private static DoubleSupplier configValue(String fieldName, double defaultVal) {
             Object val = Reflect.getStatic(SYSTEAMS_CONFIG, fieldName);
             return () -> Reflect.call(val, "get") instanceof Number n ? n.doubleValue() : defaultVal;
         }
+
         private static boolean adaptSteamDynamoRecipe(Object backing, CoreModelRecipe.Details details) {
             long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF <= 0) return false;
@@ -146,6 +134,7 @@ public class CompatSteam implements CoreMods.Adapter {
             details.overrideOutputs = false;
             return true;
         }
+
         private static boolean adaptBoilerRecipe(Object backing, CoreModelRecipe.Details details, ResourceLocation catId) {
             long energyRF = CompatThermal.extractEnergyRF(backing);
             if (energyRF <= 0) return false;
@@ -166,12 +155,15 @@ public class CompatSteam implements CoreMods.Adapter {
             details.tier = CoreModelTypes.Voltage.LV;
             return true;
         }
+
         private static ResourceLocation resolveEffectiveBoilerCategory(Object backing, ResourceLocation fallbackCatId) {
             ResourceLocation mapped = fallbackCatId != null ? KNOWN_BOILER_CATEGORY_MAP.get(fallbackCatId) : null;
             if (mapped == null && backing instanceof net.minecraft.world.item.crafting.Recipe<?> recipe) { mapped = KNOWN_BOILER_CATEGORY_MAP.get(recipe.getId()); }
             return mapped != null ? mapped : fallbackCatId;
         }
+
         private record BoiledFluidResult(ResourceLocation outputFluidId, String outputName, double waterToSteamRatio) {}
+
         /** Water, plus Thermal steam and the Systeams steams that can be boiled further. */
         public static List<ResourceLocation> getAllBoilingFluidInputs() {
             List<ResourceLocation> list = new ArrayList<>();
@@ -182,6 +174,7 @@ public class CompatSteam implements CoreMods.Adapter {
             }
             return list;
         }
+
         /** What boiling this fluid gives: asked from Systeams, else the next steam up, else GregTech steam. */
         private static BoiledFluidResult getBoiledResult(ResourceLocation inputFluidId) {
             BoiledFluidResult modResult = extractBoiledResultFromMod(inputFluidId);
@@ -201,6 +194,7 @@ public class CompatSteam implements CoreMods.Adapter {
             }
             return new BoiledFluidResult(GT_STEAM, "Steam", getWaterToSteamRatio());
         }
+
         private static BoiledFluidResult extractBoiledResultFromMod(ResourceLocation inputFluidId) {
             if (BOILING_RECIPES == null) return null;
             var fluid = ForgeRegistries.FLUIDS.getValue(inputFluidId);
@@ -213,6 +207,7 @@ public class CompatSteam implements CoreMods.Adapter {
             if (out == null) out = Reflect.call(boiled, "fluid");
             return out instanceof FluidStack fs && !fs.isEmpty() ? new BoiledFluidResult(ForgeRegistries.FLUIDS.getKey(fs.getFluid()), fs.getDisplayName().getString(), ratio.doubleValue()) : null;
         }
+
         private static String getFluidDisplayName(ResourceLocation fluidId) {
             try {
                 var fluid = ForgeRegistries.FLUIDS.getValue(fluidId);
@@ -223,14 +218,14 @@ public class CompatSteam implements CoreMods.Adapter {
             } catch (Throwable ignored) {}
             return SYSTEAMS_FLUID_NAMES.getOrDefault(fluidId, fluidId.getPath());
         }
+
         /** A Thermal dynamo (or a boiler made from one) that Systeams can turn into a boiler and back. */
         public static boolean isDynamoToBoilerConvertible(CoreModelNode node) {
             if (node == null || !CoreUtil.ModCompat.isSysteamsLoaded()) return false;
-            if ((node.getMachineIcon() != null && STEAM_DYNAMO_IDS.contains(node.getMachineIcon())) || (node.getRecipeCategoryId() != null && STEAM_DYNAMO_IDS.contains(node.getRecipeCategoryId()))) {
-                return false;
-            }
+            if ((node.getMachineIcon() != null && STEAM_DYNAMO_IDS.contains(node.getMachineIcon())) || (node.getRecipeCategoryId() != null && STEAM_DYNAMO_IDS.contains(node.getRecipeCategoryId()))) { return false; }
             return getDynamoBoilerType(node) != null;
         }
+
         private static String getDynamoBoilerType(CoreModelNode node) {
             ResourceLocation mapped = node.getMachineIcon() != null ? KNOWN_BOILER_CATEGORY_MAP.get(node.getMachineIcon()) : null;
             if (mapped != null) return mapped.getPath();
@@ -240,6 +235,7 @@ public class CompatSteam implements CoreMods.Adapter {
             if (mapped != null) return mapped.getPath();
             return DYNAMO_BOILER_TYPES.contains(cat.getPath()) ? cat.getPath() : null;
         }
+
         /** The fuel energy behind the node, saved the first time it is needed. */
         private static double baseEnergyRF(CoreModelNode node, ResourceLocation catRef) {
             double energyRF = node.properties.get(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF);
@@ -251,12 +247,14 @@ public class CompatSteam implements CoreMods.Adapter {
             node.properties.set(CompatThermal.Properties.THERMAL_BASE_ENERGY_RF, energyRF);
             return energyRF;
         }
+
         private static void keepOnlyItemInputs(CoreModelNode node) {
             List<CoreModelRecipe.Stack> fuelInputs = new ArrayList<>();
             for (CoreModelRecipe.Stack in : node.inputs) { if (!in.isFluid()) fuelInputs.add(in.copy()); }
             node.clearInputs();
             fuelInputs.forEach(node::addInput);
         }
+
         /** Switches a dynamo to the matching Systeams boiler (water in, steam out), or a boiler back to its dynamo. */
         public static void toggleDynamoBoilerMode(CoreModelNode node) {
             if (!isDynamoToBoilerConvertible(node)) return;
@@ -304,6 +302,7 @@ public class CompatSteam implements CoreMods.Adapter {
                 node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), durationTicks, basePowerRF, node.inputs, node.outputs));
             }
         }
+
         /** Re-plans a boiler for another input fluid: steam can be boiled again into hotter steam. */
         public static void updateBoilerFluidRecipe(CoreModelNode node, ResourceLocation selectedFluidId) {
             if (node == null || selectedFluidId == null) return;
@@ -328,24 +327,27 @@ public class CompatSteam implements CoreMods.Adapter {
             node.setBaseDurationTicks(durationTicks);
             node.setBaseSpec(CoreModelRecipe.Spec.of(node.id, node.getRecipeCategoryId(), durationTicks, node.getBaseEUt(), node.inputs, node.outputs));
         }
+
         /** "stirling_fuel", "dynamo_stirling", "stirling_boiler" and so on all become "stirling". */
-        private static String boilerType(ResourceLocation catId) {
-            return catId.getPath().toLowerCase(Locale.ROOT).replace("_fuel", "").replace("dynamo_", "").replace("_boiler", "").replace("boiler_", "").replace("dynamo", "");
-        }
+        private static String boilerType(ResourceLocation catId) { return catId.getPath().toLowerCase(Locale.ROOT).replace("_fuel", "").replace("dynamo_", "").replace("_boiler", "").replace("boiler_", "").replace("dynamo", ""); }
+
         private static double getSteamRatio(ResourceLocation catId) {
             if (catId == null) return DEFAULT_STEAM_RATIO;
             return STEAM_RATIO_SUPPLIERS.computeIfAbsent(boilerType(catId), k -> configValue("STEAM_RATIO_" + k.toUpperCase(Locale.ROOT), DEFAULT_STEAM_RATIO)).getAsDouble();
         }
+
         private static double getSpeedMultiplier(ResourceLocation catId) {
             if (catId == null) return DEFAULT_SPEED_MULTIPLIER;
             String type = boilerType(catId);
             double fallback = "stirling".equals(type) ? 5.0 : DEFAULT_SPEED_MULTIPLIER;
             return SPEED_MULTIPLIER_SUPPLIERS.computeIfAbsent(type, k -> configValue("SPEED_" + k.toUpperCase(Locale.ROOT), fallback)).getAsDouble();
         }
+
         private static double getWaterToSteamRatio() {
             BoiledFluidResult boiled = extractBoiledResultFromMod(WATER);
             return boiled != null && boiled.waterToSteamRatio() > 0 ? boiled.waterToSteamRatio() : DEFAULT_WATER_TO_STEAM_RATIO;
         }
+
         /** Steam per tick: 20 x speed (a config above 50 is taken as ten times too big) x steam ratio. */
         private static double getBaseSteamPerTick(ResourceLocation catId) {
             double speedMult = getSpeedMultiplier(catId);

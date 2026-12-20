@@ -24,6 +24,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 /** AE2 screens: the crafting time banner, pattern tooltips, Shift+A pattern pages, and parts list to pattern. */
 public final class CompatAe2Gui {
     private CompatAe2Gui() {}
+
     static Class<?> resolveClass(String... candidates) {
         for (String candidate : candidates) {
             try { return Class.forName(candidate); } catch (Throwable ignored) {
@@ -31,10 +32,12 @@ public final class CompatAe2Gui {
         }
         return null;
     }
+
     private static void playClick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.6f, 1.0f);
     }
+
     /** On AE2's Crafting Confirm screen: a banner above it with the estimated time and the slowest step, which opens its linked page when clicked. Also adds a line to encoded pattern tooltips. */
     public static class CraftConfirm {
         /** Holds the link to the slowest step's page, as drawn last frame. */
@@ -47,6 +50,7 @@ public final class CompatAe2Gui {
         private static Method getWhatMethod;
         private static Object lastEvaluatedPlan;
         private static CompatAe2.PlanResult cachedPlanResult;
+
         static {
             Class<?> menuClass = resolveClass("appeng.menu.me.crafting.CraftConfirmMenu");
             if (menuClass != null) {
@@ -61,10 +65,13 @@ public final class CompatAe2Gui {
                 getWhatMethod = resolveMethod(entryClass, "getWhat");
             }
         }
+
         private static Method resolveMethod(Class<?> targetClass, String name) {
             try { return targetClass.getMethod(name); } catch (Throwable ignored) { return null; }
         }
+
         private static boolean isCraftConfirmScreen(Screen screen) { return craftConfirmScreenClass != null && craftConfirmScreenClass.isInstance(screen); }
+
         @SubscribeEvent
         public static void onScreenRender(ScreenEvent.Render.Post event) {
             if (!CoreUtil.ModCompat.isAe2Loaded() || !isCraftConfirmScreen(event.getScreen())) return;
@@ -73,21 +80,22 @@ public final class CompatAe2Gui {
             Kit k = kit.begin(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
             if (eta != null && eta.totalDurationTicks() > 0) renderEtaPanel(k, screen, eta);
         }
+
         @SubscribeEvent
         public static void onScreenMouseClicked(ScreenEvent.MouseButtonPressed.Pre event) {
             if (!CoreUtil.ModCompat.isAe2Loaded() || !isCraftConfirmScreen(event.getScreen())) return;
             if (kit.click(event.getMouseX(), event.getMouseY())) event.setCanceled(true);
         }
+
         @SubscribeEvent
         public static void onItemTooltip(ItemTooltipEvent event) {
             if (!CoreUtil.ModCompat.isAe2Loaded()) return;
             ItemStack stack = event.getItemStack();
             try { if (stack.isEmpty() || !PatternDetailsHelper.isEncodedPattern(stack)) return; } catch (Throwable ignored) { return; }
             Optional<CoreStoragePages.Page> bound = CompatAe2.Patterns.getInstance().getDirectBoundPage(CompatAe2.PatternId.of(stack));
-            event.getToolTip().add(bound.isPresent()
-                    ? line(Theme.INPUT, text("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().name))
-                    : line(Theme.MUTED, text("gui.gtcalcboard.ae2.tooltip.create_hint")));
+            event.getToolTip().add(bound.isPresent() ? line(Theme.INPUT, text("gui.gtcalcboard.ae2.tooltip.linked_page", bound.get().name)) : line(Theme.MUTED, text("gui.gtcalcboard.ae2.tooltip.create_hint")));
         }
+
         /** Reads the plan from AE2's menu by reflection; the estimate is cached until the plan changes. */
         private static CompatAe2.PlanResult evaluateFromMenu(AbstractContainerMenu menu) {
             if (menu == null || getPlanMethod == null || getEntriesMethod == null) return null;
@@ -106,6 +114,7 @@ public final class CompatAe2Gui {
                 return cachedPlanResult;
             } catch (Throwable t) { return null; }
         }
+
         private static void addEntry(Object entry, Map<CompatAe2.PatternId, Long> map) {
             try {
                 Method craftAmountMethod = getCraftAmountMethod != null ? getCraftAmountMethod : entry.getClass().getMethod("getCraftAmount");
@@ -124,7 +133,9 @@ public final class CompatAe2Gui {
             } catch (Throwable ignored) {
             }
         }
+
         private static boolean isLinked(String pageId) { return !pageId.isEmpty() && CompatAe2.Patterns.getInstance().isPageBound(pageId); }
+
         private static void renderEtaPanel(Kit k, AbstractContainerScreen<?> screen, CompatAe2.PlanResult eta) {
             int top = screen.getGuiTop();
             long linked = eta.steps().stream().filter(step -> isLinked(step.boundPageId())).count();
@@ -139,13 +150,13 @@ public final class CompatAe2Gui {
                 if (eta.coProcessors() > 0) lines.add(line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.coprocessors", eta.coProcessors())));
                 for (CompatAe2.PlanStep step : eta.steps()) {
                     boolean isLinked = isLinked(step.boundPageId());
-                    lines.add(line(Theme.MUTED, step.stepName() + " x" + step.totalCount() + ": " + CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks() / 20.0))
-                            .append(line(isLinked ? Theme.INPUT : Theme.FAINT, " (" + (isLinked ? step.boundPageName() : text("gui.gtcalcboard.ae2.eta.standard")) + ")")));
+                    lines.add(line(Theme.MUTED, step.stepName() + " x" + step.totalCount() + ": " + CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks() / 20.0)).append(line(isLinked ? Theme.INPUT : Theme.FAINT, " (" + (isLinked ? step.boundPageName() : text("gui.gtcalcboard.ae2.eta.standard")) + ")")));
                 }
                 lines.add(line(Theme.FAINT, text("gui.gtcalcboard.ae2.eta.disclaimer")));
                 k.g.renderComponentTooltip(k.font, lines, k.mouseX, k.mouseY);
             }
         }
+
         /** The slowest step's name; a click opens its linked page, if it has one. */
         private static void renderSlowestStep(Kit k, int x, int y, int w, CompatAe2.PlanResult eta) {
             String name = eta.bottleneckName().isEmpty() ? text("gui.gtcalcboard.ae2.eta.standard") : eta.bottleneckName();
@@ -164,9 +175,11 @@ public final class CompatAe2Gui {
             k.text(label, x + 2, y + 2, Theme.INPUT);
         }
     }
+
     /** Shift+A on a pattern or in the Pattern Encoding Terminal opens its page, making one first if needed. */
     public static class PatternTerm {
         private static final Class<?> patternTermScreenClass = resolveClass("appeng.client.gui.me.items.PatternEncodingTermScreen", "appeng.client.gui.me.PatternEncodingTermScreen");
+
         public static boolean tryHandlePatternShortcut(Screen screen, double mouseX, double mouseY) {
             if (!CoreUtil.ModCompat.isAe2Loaded() || !(screen instanceof AbstractContainerScreen<?> containerScreen)) return false;
             Slot hoveredSlot = containerScreen.getSlotUnderMouse();
@@ -189,12 +202,14 @@ public final class CompatAe2Gui {
             if (existing.isPresent()) { switchToPage(existing.get(), screen); } else { openNewPage(CompatAe2.PageGenerator.createPage(pattern), screen); }
             return true;
         }
+
         private static void openNewPage(CoreStoragePages.Page page, Screen screen) {
             Minecraft mc = Minecraft.getInstance();
             playClick();
             if (mc.player != null) mc.player.sendSystemMessage(Component.translatable("gui.gtcalcboard.ae2.pattern_page_created", page.name));
             ClientGuiScreen.openScreen(screen);
         }
+
         private static void switchToPage(CoreStoragePages.Page page, Screen screen) {
             CoreStorage.getInstance().pageManager.openPage(page.id);
             Minecraft mc = Minecraft.getInstance();
@@ -202,11 +217,14 @@ public final class CompatAe2Gui {
             if (mc.player != null) mc.player.sendSystemMessage(Component.translatable("gui.gtcalcboard.toast.switched_to_page", page.name));
             ClientGuiScreen.openScreen(screen);
         }
+
         public static boolean isPatternEncodingScreen(Screen screen) { return patternTermScreenClass != null && patternTermScreenClass.isInstance(screen); }
     }
+
     /** Puts the parts list (minus the parts marked ready) into the open Pattern Encoding Terminal as a processing pattern. */
     public static final class Transfer {
         private Transfer() {}
+
         public static boolean transferBoMToPatternTerminal(Screen screen, CoreCatalogParts.Summary summary, Set<ResourceLocation> preparedItemIds) {
             if (!CoreUtil.ModCompat.isAe2Loaded() || summary == null) return false;
             if (!(screen instanceof AbstractContainerScreen<?> containerScreen)) return false;

@@ -5,6 +5,7 @@ import net.minecraft.nbt.*;
 public final class CoreStorageNodes {
     private CoreStorageNodes() {}
     public static CompoundTag serialize(CoreModelNode node) { return serialize(node, Collections.newSetFromMap(new IdentityHashMap<>()), 0); }
+
     public static CompoundTag serialize(CoreModelNode node, Set<CoreModelGraph> visitedGraphs, int depth) {
         CompoundTag tag = new CompoundTag();
         if (node == null) return tag;
@@ -37,12 +38,15 @@ public final class CoreStorageNodes {
         if (node.getSteamMode() != null && node.getSteamMode() != CoreModelTypes.SteamMode.NONE) { tag.putString("steamMode", node.getSteamMode().name()); }
         return tag;
     }
+
     private static void putIndices(CompoundTag tag, String key, Set<Integer> indices) { if (!indices.isEmpty()) tag.putIntArray(key, indices.stream().mapToInt(Integer::intValue).toArray()); }
+
     static <T> ListTag listOf(Collection<T> items, Function<T, Tag> toTag) {
         ListTag list = new ListTag();
         for (T item : items) list.add(toTag.apply(item));
         return list;
     }
+
     public static CoreModelNode deserialize(CompoundTag tag) {
         if (tag == null) return null;
         String id = tag.getString("id");
@@ -76,9 +80,7 @@ public final class CoreStorageNodes {
         }
         if (node.isJunction()) {
             CoreModelRecipe.Stack bound = node.asJunction() != null ? node.asJunction().boundIngredient : null;
-            if (bound != null) { CoreModelNodeLogic.Junction.bindRerouteIngredient(node, bound); } else if (!node.inputs.isEmpty()) {
-                node.bindRerouteIngredient(node.inputs.get(0));
-            } else if (!node.outputs.isEmpty()) { node.bindRerouteIngredient(node.outputs.get(0)); }
+            if (bound != null) { CoreModelNodeLogic.Junction.bindRerouteIngredient(node, bound); } else if (!node.inputs.isEmpty()) { node.bindRerouteIngredient(node.inputs.get(0)); } else if (!node.outputs.isEmpty()) { node.bindRerouteIngredient(node.outputs.get(0)); }
         } else {
             if (tag.contains("baseSpec", Tag.TAG_COMPOUND)) { node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec"))); } else { reconstructLegacyBaseSpec(node); }
             node.syncProjectedPorts();
@@ -88,6 +90,7 @@ public final class CoreStorageNodes {
         for (int idx : tag.getIntArray("voidedOutputs")) node.setOutputPortVoided(idx, true);
         return node;
     }
+
     private static CoreModelNode createNode(String id, String name, double baseDuration, double baseEUt, CoreModelTypes.Voltage recipeTier, CompoundTag tag) {
         CoreModelRoles.Type type = null;
         // Modules used to have pin cards on their page; their slots are worked out now, so old pins are dropped.
@@ -116,18 +119,21 @@ public final class CoreStorageNodes {
                     new CoreModelRoles.Machine(baseDuration, baseEUt, recipeTier), tag, roleData);
         };
     }
+
     private static CoreModelNode withRole(CoreModelNode node, CoreModelRoles.Role role, CompoundTag tag, CompoundTag roleData) {
         role.deserializeRoleNBT(tag);
         if (roleData != null) role.deserializeRoleNBT(roleData);
         node.setRole(role);
         return node;
     }
+
     private static void readStacks(CompoundTag tag, String key, List<CoreModelRecipe.Stack> into) {
         if (!tag.contains(key, Tag.TAG_LIST)) return;
         into.clear();
         ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) into.add(CoreModelRecipe.Stack.deserializeNBT(list.getCompound(i)));
     }
+
     /** Old saves kept these machine settings as loose tags; properties saved since then win. */
     private static void restoreLegacyHardwareProperties(CoreModelNode node, CompoundTag tag) {
         var props = node.properties;
@@ -141,6 +147,7 @@ public final class CoreStorageNodes {
             else if (tag.contains("euToStart")) node.setEuToStart(tag.getLong("euToStart"));
         }
     }
+
     private static void reconstructLegacyBaseSpec(CoreModelNode node) {
         CoreMods.PortProjection provider = CoreMods.findExtension(node, CoreMods.PortProjection.class).orElse(null);
         if (provider == null) provider = CoreMods.getAdapterForNode(node);
@@ -149,26 +156,33 @@ public final class CoreStorageNodes {
         for (CoreModelRecipe.Stack out : node.outputs) coreOutputs.add(out.copy());
         node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.id, node.getRecipeCategoryId(), node.getBaseDurationTicks(), node.getBaseEUt(), coreInputs, coreOutputs));
     }
+
     private static Set<CoreModelGraph> copyVisitedGraphs(Set<CoreModelGraph> visitedGraphs) {
         if (visitedGraphs == null) return null;
         Set<CoreModelGraph> copy = Collections.newSetFromMap(new IdentityHashMap<>());
         copy.addAll(visitedGraphs);
         return copy;
     }
+
     public static class Clipboard {
         public static final Clipboard INSTANCE = new Clipboard();
+
         public record PasteResult(List<CoreModelNode> nodes, List<CoreModelBox.Note> notes, List<CoreModelBox> frames, List<CoreModelGraph.ConnectionEdge> edges) {
             public boolean isEmpty() { return size() == 0; }
             public int size() { return nodes.size() + notes.size() + frames.size(); }
         }
+
         private CompoundTag clipboardData = null;
         private Clipboard() {}
+
         public boolean hasContent() {
             if (clipboardData == null) return false;
             for (String key : List.of("nodes", "notes", "frames")) { if (!clipboardData.getList(key, Tag.TAG_COMPOUND).isEmpty()) return true; }
             return false;
         }
+
         public void copy(CoreModelGraph graph, Set<String> selectedNodeIds) { copy(graph, selectedNodeIds, Collections.emptySet(), Collections.emptySet()); }
+
         /** Selecting one layer of a compound machine copies all its layers and their frame. */
         public void copy(CoreModelGraph graph, Set<String> selectedNodeIds, Set<String> selectedNoteIds, Set<String> selectedFrameIds) {
             Set<String> nodeIds = new HashSet<>(selectedNodeIds);
@@ -199,11 +213,10 @@ public final class CoreStorageNodes {
             tag.put("nodes", listOf(nodes, CoreModelNode::serializeNBT));
             tag.put("notes", listOf(notes, CoreModelBox.Note::serializeNBT));
             tag.put("frames", listOf(frames, CoreModelBox::serializeNBT));
-            tag.put("connections", listOf(graph.getConnections().stream()
-                    .filter(e -> nodeIds.contains(e.fromNodeId()) && nodeIds.contains(e.toNodeId())).toList(),
-                    CoreModelGraph.ConnectionEdge::serializeNBT));
+            tag.put("connections", listOf(graph.getConnections().stream().filter(e -> nodeIds.contains(e.fromNodeId()) && nodeIds.contains(e.toNodeId())).toList(), CoreModelGraph.ConnectionEdge::serializeNBT));
             clipboardData = tag;
         }
+
         public PasteResult paste(CoreModelGraph graph, double targetCanvasX, double targetCanvasY) {
             if (graph == null || !hasContent()) return new PasteResult(List.of(), List.of(), List.of(), List.of());
             double offsetX = targetCanvasX - clipboardData.getDouble("centerX");
@@ -246,8 +259,7 @@ public final class CoreStorageNodes {
             }
             for (int i = 0; i < noteList.size(); i++) {
                 CoreModelBox.Note orig = CoreModelBox.Note.deserializeNBT(noteList.getCompound(i));
-                CoreModelBox.Note newNote = new CoreModelBox.Note(UUID.randomUUID().toString(), orig.title, orig.content, orig.color,
-                        orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height);
+                CoreModelBox.Note newNote = new CoreModelBox.Note(UUID.randomUUID().toString(), orig.title, orig.content, orig.color, orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height);
                 newNotes.add(newNote);
                 graph.addStickyNote(newNote);
             }

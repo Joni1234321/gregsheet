@@ -32,12 +32,14 @@ public final class ClientWeb {
     static final String EDIT_KEY_HEADER = "X-Edit-Key";
     private static final int MAX_EDIT_BYTES = 64 * 1024;
     private ClientWeb() {}
+
     public synchronized void start() {
         int port = 8080;
         try { if (CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER != null && !CalcBoard.Config.ENABLE_LOCAL_WEB_SERVER.get()) return; } catch (Throwable ignored) {}
         try { if (CalcBoard.Config.LOCAL_WEB_SERVER_PORT != null) port = CalcBoard.Config.LOCAL_WEB_SERVER_PORT.get(); } catch (Throwable ignored) {}
         start(port);
     }
+
     public synchronized boolean start(int preferredPort) {
         if (running) return true;
         for (int p = preferredPort; p <= preferredPort + 9 && server == null; p++) {
@@ -86,6 +88,7 @@ public final class ClientWeb {
         CalcBoard.LOGGER.info("[GTCalcBoard] Local Web Server started at http://127.0.0.1:{}/", boundPort);
         return true;
     }
+
     public synchronized void stop() {
         if (!running) return;
         running = false;
@@ -101,10 +104,13 @@ public final class ClientWeb {
         boundPort = 0;
         CalcBoard.LOGGER.info("[GTCalcBoard] Local Web Server stopped.");
     }
+
     public String getUrl() { return "http://127.0.0.1:" + boundPort + "/"; }
+
     private static HttpHandler get(HttpHandler handler) {
         return ex -> { if (checkRequest(ex, "GET")) handler.handle(ex); };
     }
+
     /** Lets a request through only if it comes for this PC and uses the expected method. */
     private static boolean checkRequest(HttpExchange exchange, String method) throws IOException {
         if (!isLocalHost(exchange.getRequestHeaders().getFirst("Host"))) {
@@ -117,6 +123,7 @@ public final class ClientWeb {
         }
         return true;
     }
+
     static boolean isLocalHost(String host) {
         if (host == null) return false;
         String name = host.trim().toLowerCase(Locale.ROOT);
@@ -127,6 +134,7 @@ public final class ClientWeb {
         } else if (name.indexOf(':') >= 0) { name = name.substring(0, name.indexOf(':')); }
         return name.equals("127.0.0.1") || name.equals("localhost") || name.equals("[::1]");
     }
+
     /** Browsers name the page that sent a request. Only our own page may edit. */
     static boolean isOwnPage(String origin) {
         if (origin == null) return true;
@@ -135,6 +143,7 @@ public final class ClientWeb {
         String host = lower.substring("http://".length());
         return !host.contains("/") && isLocalHost(host);
     }
+
     private static void sendError(HttpExchange exchange, int status, String message) throws IOException {
         byte[] msg = message.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
@@ -142,6 +151,7 @@ public final class ClientWeb {
         try (OutputStream os = exchange.getResponseBody()) { os.write(msg); }
         exchange.close();
     }
+
     private static void sendResponse(HttpExchange exchange, int statusCode, String contentType, byte[] data) throws IOException {
         exchange.getResponseHeaders().set("Content-Type", contentType);
         if (data == null || data.length == 0) {
@@ -151,22 +161,23 @@ public final class ClientWeb {
         exchange.sendResponseHeaders(statusCode, data.length);
         try (OutputStream os = exchange.getResponseBody()) { os.write(data); }
     }
+
     private static void sendJson(HttpExchange exchange, int status, JsonObject body) throws IOException {
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         sendResponse(exchange, status, JSON, GSON.toJson(body).getBytes(StandardCharsets.UTF_8));
     }
+
     private static Map<String, String> queryParams(HttpExchange exchange) {
         String query = exchange.getRequestURI().getQuery();
         Map<String, String> map = new HashMap<>();
         if (query == null) return map;
         for (String pair : query.split("&")) {
             int idx = pair.indexOf('=');
-            if (idx > 0) {
-                map.put(URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8), URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8));
-            } else if (!pair.isEmpty()) { map.put(URLDecoder.decode(pair, StandardCharsets.UTF_8), ""); }
+            if (idx > 0) { map.put(URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8), URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8)); } else if (!pair.isEmpty()) { map.put(URLDecoder.decode(pair, StandardCharsets.UTF_8), ""); }
         }
         return map;
     }
+
     private static void serveAsset(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String name;
@@ -187,12 +198,10 @@ public final class ClientWeb {
             sendResponse(exchange, 404, "text/plain; charset=UTF-8", "404 Not Found".getBytes(StandardCharsets.UTF_8));
             return;
         }
-        String mime = name.endsWith(".html") ? "text/html; charset=UTF-8"
-                : name.endsWith(".css") ? "text/css; charset=UTF-8"
-                : name.endsWith(".js") ? "application/javascript; charset=UTF-8"
-                : name.endsWith(".png") ? "image/png" : name.endsWith(".svg") ? "image/svg+xml" : name.endsWith(".json") ? JSON : "text/plain; charset=UTF-8";
+        String mime = name.endsWith(".html") ? "text/html; charset=UTF-8" : name.endsWith(".css") ? "text/css; charset=UTF-8" : name.endsWith(".js") ? "application/javascript; charset=UTF-8" : name.endsWith(".png") ? "image/png" : name.endsWith(".svg") ? "image/svg+xml" : name.endsWith(".json") ? JSON : "text/plain; charset=UTF-8";
         sendResponse(exchange, 200, mime, content);
     }
+
     private static void serveBoard(HttpExchange exchange) throws IOException {
         Map<String, String> params = queryParams(exchange);
         String pageId = params.get("pageId");
@@ -208,6 +217,7 @@ public final class ClientWeb {
         }
         sendResponse(exchange, 200, JSON, json.getBytes(StandardCharsets.UTF_8));
     }
+
     private static void servePages(HttpExchange exchange) throws IOException {
         CoreStorage bm = CoreStorage.getInstance();
         CoreStoragePages.Page active = bm.pageManager.getActivePage();
@@ -228,6 +238,7 @@ public final class ClientWeb {
         answer.add("pages", pages);
         sendResponse(exchange, 200, JSON, GSON.toJson(answer).getBytes(StandardCharsets.UTF_8));
     }
+
     private static void serveStatus(HttpExchange exchange) throws IOException {
         JsonObject status = new JsonObject();
         status.addProperty("status", "online");
@@ -249,7 +260,9 @@ public final class ClientWeb {
         status.add("pages", pages);
         sendResponse(exchange, 200, JSON, GSON.toJson(status).getBytes(StandardCharsets.UTF_8));
     }
+
     static final int MAX_RECIPE_RESULTS = 50;
+
     /**
      * Recipe search for the web board: ?q=text, and optionally page, node, port and side ("in" or "out")
      * for the slot a wire was dragged from, which puts the recipes that make or use its item first.
@@ -280,6 +293,7 @@ public final class ClientWeb {
         answer.add("recipes", recipes);
         sendJson(exchange, 200, answer);
     }
+
     private static ClientSearchDialog.ContextualWireTarget searchContext(Map<String, String> params) {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getPage(params.getOrDefault("page", "")).orElse(null);
         CoreModelNode node = page != null ? page.graph.findNodeById(params.getOrDefault("node", "")) : null;
@@ -291,6 +305,7 @@ public final class ClientWeb {
         if (port < 0 || port >= stacks.size()) return null;
         return new ClientSearchDialog.ContextualWireTarget(node, port, fromInput, stacks.get(port), 0, 0, false);
     }
+
     /** Up to six different ids, each marked fluid or item so the page asks for the right icon. */
     private static JsonArray stackIcons(ResourceLocation[] ids) {
         JsonArray list = new JsonArray();
@@ -307,6 +322,7 @@ public final class ClientWeb {
         }
         return list;
     }
+
     private static void sendIcon(HttpExchange exchange, ClientWebIcons.DiskCache.IconResult result) throws IOException {
         Headers headers = exchange.getResponseHeaders();
         if (result.isPlaceholder()) {
@@ -315,6 +331,7 @@ public final class ClientWeb {
         } else { headers.set("Cache-Control", "public, max-age=86400, immutable"); }
         sendResponse(exchange, 200, "image/png", result.data());
     }
+
     private static Integer parseTint(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String clean = raw.trim();
@@ -328,6 +345,7 @@ public final class ClientWeb {
         }
         try { return (int) Long.parseLong(clean, radix); } catch (NumberFormatException ignored) { return null; }
     }
+
     /** Applies one edit from the web board: {"page": id, "action": ...}. See {@link Edits}. Answers {"ok": true, "message": ..., "board": ...} or {"ok": false, "message": ...}. */
     private static void handleEdit(HttpExchange exchange) throws IOException {
         Headers headers = exchange.getRequestHeaders();
@@ -361,6 +379,7 @@ public final class ClientWeb {
         }
         sendJson(exchange, answer.get("ok").getAsBoolean() ? 200 : 400, answer);
     }
+
     private static JsonObject applyEdit(JsonObject edit) {
         String pageId = edit.has("page") && edit.get("page").isJsonPrimitive() ? edit.get("page").getAsString() : "";
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null);
@@ -381,21 +400,25 @@ public final class ClientWeb {
         answer.add("board", ClientWebJson.serializeToJson(page.graph, page.id, page.name, page.panX, page.panY, page.zoom));
         return answer;
     }
+
     private static JsonObject editAnswer(boolean ok, String message) {
         JsonObject answer = new JsonObject();
         answer.addProperty("ok", ok);
         answer.addProperty("message", message);
         return answer;
     }
+
     /** Applies one edit sent by the web board to a page, and records it in that page's undo history, which the in-game board shares. Must run on the game's main thread. */
     public static final class Edits {
         /** A request the board cannot carry out. The message is shown in the browser. */
         public static final class EditException extends Exception {
             public EditException(String message) { super(message); }
         }
+
         /** Machine counts above this are almost certainly typos. */
         static final double MAX_MACHINE_COUNT = 1_000_000;
         private Edits() {}
+
         /** Returns what was done, for example "Move 2 components". */
         public static String apply(CoreStoragePages.Page page, JsonObject edit) throws EditException {
             CoreModelGraph graph = page.graph;
@@ -420,6 +443,7 @@ public final class ClientWeb {
             history.record(command);
             return command.getDescription();
         }
+
         private static CoreHistory.Command move(CoreModelGraph graph, JsonObject edit) throws EditException {
             Map<String, double[]> deltas = new HashMap<>();
             for (Map.Entry<String, JsonElement> entry : field(edit, "nodes", JsonElement::isJsonObject).getAsJsonObject().entrySet()) {
@@ -438,6 +462,7 @@ public final class ClientWeb {
             });
             return new CoreHistory.MoveComponents(deltas);
         }
+
         private static CoreHistory.Command connect(CoreModelGraph graph, JsonObject edit) throws EditException {
             CoreModelGraph.ConnectionEdge wanted = wire(graph, edit);
             if (findWire(graph, wanted) != null) throw new EditException("These slots are already wired.");
@@ -448,12 +473,14 @@ public final class ClientWeb {
             graph.addConnection(wanted);
             return new CoreHistory.ConnectWire(wanted);
         }
+
         private static CoreHistory.Command disconnect(CoreModelGraph graph, JsonObject edit) throws EditException {
             CoreModelGraph.ConnectionEdge existing = findWire(graph, wire(graph, edit));
             if (existing == null) throw new EditException("There is no such wire.");
             graph.removeConnection(existing);
             return new CoreHistory.DisconnectWire(existing);
         }
+
         private static CoreHistory.Command delete(CoreModelGraph graph, JsonObject edit) throws EditException {
             Set<String> ids = new LinkedHashSet<>();
             for (JsonElement id : field(edit, "nodes", JsonElement::isJsonArray).getAsJsonArray()) { ids.add(node(graph, id.isJsonPrimitive() ? id.getAsString() : "").id); }
@@ -461,6 +488,7 @@ public final class ClientWeb {
             if (command == null) throw new EditException("Nothing to delete.");
             return command;
         }
+
         private static CoreHistory.Command setCount(CoreModelGraph graph, JsonObject edit) throws EditException {
             CoreModelNode node = node(graph, text(edit, "node"));
             if (!node.isMachine() && !node.isModule()) throw new EditException("Only machines and modules have a count.");
@@ -471,12 +499,14 @@ public final class ClientWeb {
             node.setMachineCount(count);
             return CoreHistory.ModifyProperty.machineCount(node.id, old, count);
         }
+
         private static CoreHistory.Command arrange(CoreModelGraph graph) throws EditException {
             if (graph.getNodes().isEmpty()) throw new EditException("Nothing to arrange.");
             CoreStorage storage = CoreStorage.getInstance();
             int grid = storage.isGridSnapEnabled() ? Math.max(16, storage.getGridSnapSize()) : 0;
             return CoreLayout.arrange(graph, node -> ClientWebJson.cardSize(node), grid);
         }
+
         /**
          * Adds a machine for a recipe from {@code /api/recipes} at x, y, the way the in-game search does.
          * With node, port and side ("in" or "out") it is also wired to that slot. One undo removes both.
@@ -484,8 +514,7 @@ public final class ClientWeb {
         private static CoreHistory.Command add(CoreStoragePages.Page page, JsonObject edit) throws EditException {
             CoreModelGraph graph = page.graph;
             String recipeId = text(edit, "recipe");
-            CoreModelRecipe.Searchable recipe = ClientSearch.Cache.getGlobalRecipes().stream()
-                    .filter(sr -> sr.recipeId() != null && sr.recipeId().toString().equals(recipeId)).findFirst().orElseThrow(() -> new EditException("That recipe is not in the game's recipe list."));
+            CoreModelRecipe.Searchable recipe = ClientSearch.Cache.getGlobalRecipes().stream().filter(sr -> sr.recipeId() != null && sr.recipeId().toString().equals(recipeId)).findFirst().orElseThrow(() -> new EditException("That recipe is not in the game's recipe list."));
             double x = finite(edit.get("x"));
             double y = finite(edit.get("y"));
             CoreModelNode source = edit.has("node") ? node(graph, text(edit, "node")) : null;
@@ -503,8 +532,7 @@ public final class ClientWeb {
                 CoreModelRecipe.Stack stack = (fromInput ? source.inputs : source.outputs).get(port);
                 int match = fromInput ? ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack) : ClientSearchDialog.Spawner.findMatchedInputIndex(node, stack);
                 if (match >= 0) {
-                    CoreModelGraph.ConnectionEdge edge = fromInput
-                            ? new CoreModelGraph.ConnectionEdge(node.id, match, source.id, port) : new CoreModelGraph.ConnectionEdge(source.id, port, node.id, match);
+                    CoreModelGraph.ConnectionEdge edge = fromInput ? new CoreModelGraph.ConnectionEdge(node.id, match, source.id, port) : new CoreModelGraph.ConnectionEdge(source.id, port, node.id, match);
                     CoreModelNode from = graph.findNodeById(edge.fromNodeId());
                     CoreModelNode to = graph.findNodeById(edge.toNodeId());
                     ClientGuiWires.Single.bindRerouteStacks(from, to, edge.outputIndex(), edge.inputIndex());
@@ -515,6 +543,7 @@ public final class ClientWeb {
             }
             return new CoreHistory.AddNodes(List.of(node), edges, "Add " + node.name);
         }
+
         private static CoreModelGraph.ConnectionEdge wire(CoreModelGraph graph, JsonObject edit) throws EditException {
             CoreModelNode from = node(graph, text(edit, "from"));
             CoreModelNode to = node(graph, text(edit, "to"));
@@ -523,31 +552,34 @@ public final class ClientWeb {
             if (from == to) throw new EditException("A machine cannot be wired to itself.");
             return new CoreModelGraph.ConnectionEdge(from.id, out, to.id, in);
         }
+
         private static CoreModelGraph.ConnectionEdge findWire(CoreModelGraph graph, CoreModelGraph.ConnectionEdge wanted) {
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (edge.fromNodeId().equals(wanted.fromNodeId()) && edge.outputIndex() == wanted.outputIndex()
-                        && edge.toNodeId().equals(wanted.toNodeId()) && edge.inputIndex() == wanted.inputIndex()) {
-                    return edge;
-                }
+                if (edge.fromNodeId().equals(wanted.fromNodeId()) && edge.outputIndex() == wanted.outputIndex() && edge.toNodeId().equals(wanted.toNodeId()) && edge.inputIndex() == wanted.inputIndex()) { return edge; }
             }
             return null;
         }
+
         private static CoreModelNode node(CoreModelGraph graph, String id) throws EditException {
             CoreModelNode node = graph.findNodeById(id);
             if (node == null) throw new EditException("That machine is no longer on this page. Reload the page.");
             return node;
         }
+
         private static JsonElement field(JsonObject edit, String key, Predicate<JsonElement> valid) throws EditException {
             JsonElement value = edit.get(key);
             if (value == null || !valid.test(value)) throw new EditException("Missing '" + key + "'.");
             return value;
         }
+
         private static String text(JsonObject edit, String key) throws EditException { return field(edit, key, JsonElement::isJsonPrimitive).getAsString(); }
+
         private static int index(JsonObject edit, String key, int size) throws EditException {
             double value = finite(edit.get(key));
             if (value != Math.rint(value) || value < 0 || value >= size) throw new EditException("That slot does not exist.");
             return (int) value;
         }
+
         private static double finite(JsonElement value) throws EditException {
             try {
                 double number = value.getAsDouble();
@@ -558,9 +590,11 @@ public final class ClientWeb {
             throw new EditException("Expected a number.");
         }
     }
+
     /** Runs web server work on the game's main thread, where boards may be read and changed safely. Without a running game (in tests) the work runs on the calling thread. */
     static final class GameThread {
         private GameThread() {}
+
         static <T> T call(Callable<T> work) throws Exception {
             Minecraft mc = gameOrNull();
             if (mc == null || mc.isSameThread()) return work.call();
@@ -572,20 +606,24 @@ public final class ClientWeb {
                 throw e;
             }
         }
+
         static Minecraft gameOrNull() {
             try {
                 if (java.awt.GraphicsEnvironment.isHeadless()) return null;
                 return Minecraft.getInstance();
             } catch (Throwable notInGame) { return null; }
         }
+
         private static final class WrappedException extends RuntimeException {
             private final Exception inner;
+
             WrappedException(Exception inner) {
                 super(inner);
                 this.inner = inner;
             }
         }
     }
+
     /** Sends live board updates to open web pages (Server-Sent Events). */
     public static final class SyncBus {
         public record SseClient(HttpExchange exchange, BlockingQueue<String> queue) {}
@@ -593,19 +631,23 @@ public final class ClientWeb {
         private static final List<SseClient> clients = new CopyOnWriteArrayList<>();
         private static volatile boolean active = true;
         private SyncBus() {}
+
         public static void publishSnapshot(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
             currentSnapshot.set(ClientWebJson.serialize(graph, pageId, pageTitle, panX, panY, zoom));
             ClientWebIcons.Prewarmer.INSTANCE.enqueue(graph);
             broadcastPageUpdated(pageId != null ? pageId : "default");
         }
+
         /** Tells open web pages that a page changed. The active page's stored copy is refreshed too. */
         public static void publishPageChanged(String pageId) {
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
             if (active != null && active.id.equals(pageId)) { publishCurrentBoard(); } else { broadcastPageUpdated(pageId != null ? pageId : ""); }
         }
+
         private static void broadcastPageUpdated(String pageId) {
             broadcast("board_updated", "{\"pageId\":" + new com.google.gson.JsonPrimitive(pageId) + ",\"timestamp\":" + System.currentTimeMillis() + "}");
         }
+
         public static void publishCurrentBoard() {
             if (!ClientWeb.INSTANCE.running) return;
             CoreStoragePages.Page active = CoreStorage.getInstance().pageManager.getActivePage();
@@ -616,10 +658,9 @@ public final class ClientWeb {
                     return;
                 }
             } catch (Throwable ignored) {}
-            if (active != null) { publishSnapshot(active.graph, active.id, active.name, active.panX, active.panY, active.zoom); } else {
-                publishSnapshot(new CoreModelGraph(), "default", "Untitled Page", 40.0, 40.0, 1.0);
-            }
+            if (active != null) { publishSnapshot(active.graph, active.id, active.name, active.panX, active.panY, active.zoom); } else { publishSnapshot(new CoreModelGraph(), "default", "Untitled Page", 40.0, 40.0, 1.0); }
         }
+
         public static String getCurrentSnapshotJson() {
             String json = currentSnapshot.get();
             if (!"{}".equals(json)) return json;
@@ -633,6 +674,7 @@ public final class ClientWeb {
             publishCurrentBoard();
             return currentSnapshot.get();
         }
+
         public static void handleSseConnection(HttpExchange exchange) throws IOException {
             active = true;
             Headers headers = exchange.getResponseHeaders();
@@ -659,10 +701,12 @@ public final class ClientWeb {
                 try { exchange.close(); } catch (Throwable ignored) {}
             }
         }
+
         public static void broadcast(String eventType, String data) {
             String msg = "event: " + eventType + "\ndata: " + data + "\n\n";
             for (SseClient client : clients) client.queue().offer(msg);
         }
+
         public static void reset() {
             active = false;
             for (SseClient client : clients) {

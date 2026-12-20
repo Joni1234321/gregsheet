@@ -21,8 +21,10 @@ import org.lwjgl.opengl.*;
 import com.google.gson.*;
 public final class ClientGui {
     private ClientGui() {}
+
     public static final class Scissor {
         private Scissor() {}
+
         public static void enableScissor(GuiGraphics graphics, int minX, int minY, int maxX, int maxY) {
             ViewportTransform transform = ClientGuiScreen.getCurrentTransform();
             if (transform != null && transform.isScaled()) {
@@ -34,11 +36,13 @@ public final class ClientGui {
             } else { graphics.enableScissor(minX, minY, Math.max(minX, maxX), Math.max(minY, maxY)); }
         }
     }
+
     /** Viewport transformation engine decoupling the Calculator Board coordinate space from Minecraft's global GUI scale. */
     public static class ViewportTransform {
         private double scaleRatio = 1.0;
         public int virtualWidth;
         public int virtualHeight;
+
         public void update(Minecraft mc) {
             if (mc == null || mc.getWindow() == null) return;
             int windowW = mc.getWindow().getWidth();
@@ -49,18 +53,22 @@ public final class ClientGui {
             this.virtualWidth = Math.max(320, (int) Math.floor((double) windowW / boardScale));
             this.virtualHeight = Math.max(240, (int) Math.floor((double) windowH / boardScale));
         }
+
         public boolean isScaled() { return Math.abs(scaleRatio - 1.0) > 1e-4; }
         public double toVirtualX(double rawX) { return rawX / scaleRatio; }
         public double toVirtualY(double rawY) { return rawY / scaleRatio; }
         public double toGameX(double virtualX) { return virtualX * scaleRatio; }
         public double toGameY(double virtualY) { return virtualY * scaleRatio; }
+
         public void applyPose(PoseStack pose) {
             if (isScaled()) { pose.scale((float) scaleRatio, (float) scaleRatio, 1.0f); }
         }
     }
+
     /** Utility helper to safely prompt a confirmation screen before opening external URIs in the platform browser. */
     public static final class ConfirmLink {
         private ConfirmLink() {}
+
         public static void openExternalLink(Screen parent, String url) {
             Minecraft mc = Minecraft.getInstance();
             Screen returnScreen = parent != null ? parent : mc.screen;
@@ -70,10 +78,12 @@ public final class ClientGui {
             }, url, true));
         }
     }
+
     public static final class RateParser {
         private static final Pattern FRACTION_PATTERN = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*/\\s*([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$");
         private static final Pattern STANDARD_PATTERN = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*(mb|b|su)?\\s*(?:/\\s*([a-zA-Z]+))?$");
         private RateParser() {}
+
         public static OptionalDouble parseRate(String input, boolean isFluid, CoreModelTypes.RateUnit defaultUnit) {
             if (input == null) return OptionalDouble.empty();
             String trimmed = input.trim().toLowerCase(Locale.ROOT);
@@ -91,6 +101,7 @@ public final class ClientGui {
             double multiplier = "b".equals(standard.group(2)) ? 1000.0 : 1.0;
             return OptionalDouble.of(Math.max(0.0001, value * multiplier / resolveTimeFactor(standard.group(3), defaultUnit)));
         }
+
         private static double resolveTimeFactor(String timeUnitStr, CoreModelTypes.RateUnit defaultUnit) {
             if (timeUnitStr == null || timeUnitStr.isEmpty()) {
                 if (defaultUnit == null || defaultUnit.isRecipeBatchMode()) { return 1.0; }
@@ -106,6 +117,7 @@ public final class ClientGui {
             };
         }
     }
+
     /** The board's colours, matching the web board's (web/style.css and C in web/js/draw.js). */
     public static final class Theme {
         public static final int CANVAS = 0xFF1C1C1E;
@@ -139,13 +151,16 @@ public final class ClientGui {
         /** Card and box fill of a machine that can't run. */
         public static final int PROBLEM_FILL = 0xFF2E2426;
         private Theme() {}
+
         /** Hover look for anything clickable: a lighter fill with a light outline. Draw it before the thing's text or icon. */
         public static void hoverBox(GuiGraphics g, int x, int y, int w, int h) {
             g.fill(x, y, x + w, y + h, ROW_HOVER);
             g.renderOutline(x, y, w, h, HOVER_LINE);
         }
+
         /** The same colour with a new alpha, 0 to 255. */
         public static int alpha(int color, int alpha) { return (alpha << 24) | (color & 0x00FFFFFF); }
+
         /** Tier colours as on the GTNH wiki's tier labels. */
         public static int tier(CoreModelTypes.Voltage tier) {
             return switch (tier == null ? "" : tier.name()) {
@@ -168,6 +183,7 @@ public final class ClientGui {
             };
         }
     }
+
     /**
      * Tier labels that look like the GTNH wiki's: light body with a thin grey border, a shaded stripe of the tier
      * colour on the left, and the name in bold dark text. Each tier's label is drawn once as a picture with Java's
@@ -184,6 +200,7 @@ public final class ClientGui {
         private TierLabel() {}
         /** Width in board pixels. */
         public static int width(CoreModelTypes.Voltage tier) { return picture(tier).width(); }
+
         /** Draws the label with its top left at x, y. Returns its width. */
         public static int draw(net.minecraft.client.gui.GuiGraphics graphics, CoreModelTypes.Voltage tier, int x, int y) {
             Picture picture = picture(tier);
@@ -194,7 +211,9 @@ public final class ClientGui {
             graphics.pose().popPose();
             return picture.width();
         }
+
         private static Picture picture(CoreModelTypes.Voltage tier) { return CACHE.computeIfAbsent(tier == null ? "Auto" : tier.name, n -> make(tier)); }
+
         private static Picture make(CoreModelTypes.Voltage tier) {
             String name = tier == null ? "Auto" : tier.name;
             java.awt.Font font = new java.awt.Font("Arial", java.awt.Font.BOLD, 8 * RES);
@@ -257,6 +276,7 @@ public final class ClientGui {
             return new Picture(width, List.copyOf(runs));
         }
     }
+
     public static final class Colors {
         private static final int LUT_STEPS = 256;
         private static int cachedDefColor = 0;
@@ -264,6 +284,7 @@ public final class ClientGui {
         private static int[] cachedWireLut = null;
         private Colors() {}
         public record Oklab(float L, float a, float b) {}
+
         public static int interpolateOklab(int colorA, int colorB, float t) {
             if (t <= 0.0f) return colorA;
             if (t >= 1.0f) return colorB;
@@ -278,6 +299,7 @@ public final class ClientGui {
             float b = (1.0f - t) * lab1.b() + t * lab2.b();
             return oklabToSRgb(alpha, l, a, b);
         }
+
         public static int[] createOklabLut(int colorA, int colorB, int steps) {
             int safeSteps = Math.max(2, steps);
             int[] lut = new int[safeSteps];
@@ -287,6 +309,7 @@ public final class ClientGui {
             }
             return lut;
         }
+
         public static synchronized int[] getWireColorLut(int defColor, int matchedColor) {
             if (cachedWireLut != null && cachedDefColor == defColor && cachedMatchedColor == matchedColor) { return cachedWireLut; }
             cachedDefColor = defColor;
@@ -294,6 +317,7 @@ public final class ClientGui {
             cachedWireLut = createOklabLut(defColor, matchedColor, LUT_STEPS);
             return cachedWireLut;
         }
+
         public static int getInterpolatedWireColor(int defColor, int matchedColor, float ratio) {
             if (ratio <= 0.0f) return defColor;
             if (ratio >= 1.0f) return matchedColor;
@@ -301,6 +325,7 @@ public final class ClientGui {
             int index = Math.min(LUT_STEPS - 1, Math.max(0, (int) (ratio * (LUT_STEPS - 1) + 0.5f)));
             return lut[index];
         }
+
         public static Oklab sRgbToOklab(int argb) {
             float r = ((argb >> 16) & 0xFF) / 255.0f;
             float g = ((argb >> 8) & 0xFF) / 255.0f;
@@ -319,6 +344,7 @@ public final class ClientGui {
             float bLab = 0.0259040371f * lRoot + 0.7827717662f * mRoot - 0.8086757660f * sRoot;
             return new Oklab(L, a, bLab);
         }
+
         public static int oklabToSRgb(int alpha, float L, float a, float b) {
             float lRoot = L + 0.3963377774f * a + 0.2158037573f * b;
             float mRoot = L - 0.1055613458f * a - 0.0638541728f * b;
@@ -334,10 +360,12 @@ public final class ClientGui {
             int bChannel = clampChannel(linearToSRgb(bLin));
             return (alpha << 24) | (r << 16) | (g << 8) | bChannel;
         }
+
         private static float sRgbToLinear(float c) { return (c <= 0.04045f) ? (c / 12.92f) : (float) Math.pow((c + 0.055f) / 1.055f, 2.4); }
         private static float linearToSRgb(float c) { return (c <= 0.0031308f) ? (12.92f * c) : (1.055f * (float) Math.pow(c, 1.0f / 2.4f) - 0.055f); }
         private static int clampChannel(float c) { return Math.min(255, Math.max(0, Math.round(c * 255.0f))); }
     }
+
     /** Real-time rendering and computation profiler for F3 Debug HUD. Tracks per-subsystem frame times using Exponential Moving Average (EMA). */
     public static class Profiler {
         public static final Profiler INSTANCE = new Profiler();
@@ -354,6 +382,7 @@ public final class ClientGui {
         private int frameCounter = 0;
         private long lastFpsUpdateNano = 0;
         private static class SubsystemTimer { double emaDurationMs; }
+
         public void startFrame() {
             long now = System.nanoTime();
             if (frameStartNano != 0) {
@@ -376,12 +405,14 @@ public final class ClientGui {
                 slowestThisSecondMs = 0.0;
             }
         }
+
         public void startSection(String sectionName) {
             long now = System.nanoTime();
             if (currentSectionName != null) { recordSection(currentSectionName, now - currentSectionStartNano); }
             currentSectionName = sectionName;
             currentSectionStartNano = now;
         }
+
         public void endSection() {
             long now = System.nanoTime();
             if (currentSectionName != null) {
@@ -390,6 +421,7 @@ public final class ClientGui {
             }
             currentSectionStartNano = now;
         }
+
         public void endFrame() {
             endSection();
             long now = System.nanoTime();
@@ -397,11 +429,13 @@ public final class ClientGui {
             lastBoardMs = frameMs;
             totalFrameTimeMs = totalFrameTimeMs == 0.0 ? frameMs : (totalFrameTimeMs * 0.85 + frameMs * 0.15);
         }
+
         private void recordSection(String name, long elapsedNano) {
             double ms = elapsedNano / 1_000_000.0;
             SubsystemTimer timer = timers.computeIfAbsent(name, k -> new SubsystemTimer());
             timer.emaDurationMs = timer.emaDurationMs == 0.0 ? ms : (timer.emaDurationMs * 0.85 + ms * 0.15);
         }
+
         public void render(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, int bottomOffset) {
             int panelW = 184;
             int rowH = 11;
@@ -428,6 +462,7 @@ public final class ClientGui {
             renderMetricRow(graphics, font, x, curY + 3 + rowH, panelW, Component.translatable("gui.gtcalcboard.debug.rest_of_game").getString(), restOfGameMs, 8.0, 16.0);
             renderMetricRow(graphics, font, x, curY + 3 + 2 * rowH, panelW, Component.translatable("gui.gtcalcboard.debug.slowest_frame").getString(), slowestMs, 8.0, 16.0);
         }
+
         /** Green below {@code greenMs}, yellow below {@code yellowMs}, red above. Whole frames are judged against 60 FPS (16 ms). */
         private void renderMetricRow(GuiGraphics graphics, Font font, int x, int y, int w, String label, double ms, double greenMs, double yellowMs) {
             int color = ms < greenMs ? Theme.POWER : ms < yellowMs ? Theme.CAUTION : Theme.PROBLEM;
@@ -436,11 +471,13 @@ public final class ClientGui {
             graphics.drawString(font, valStr, x + w - font.width(valStr) - 6, y, color, false);
         }
     }
+
     /** Identifies one slot of a machine. */
     public record PortRef(String nodeId, boolean isInput, int portIndex) {
         public PortRef { Objects.requireNonNull(nodeId, "nodeId cannot be null"); }
         public static PortRef of(String nodeId, boolean isInput, int portIndex) { return new PortRef(nodeId, isInput, portIndex); }
     }
+
     /** Pure geometry and allocation policy, independent of the window's GUI scale. */
     public static final class ImageBounds {
         public static final int SCALE = 2;
@@ -450,17 +487,15 @@ public final class ClientGui {
         private double top = Double.POSITIVE_INFINITY;
         private double right = Double.NEGATIVE_INFINITY;
         private double bottom = Double.NEGATIVE_INFINITY;
+
         public void include(double x, double y, double width, double height) {
-            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(width)
-                    || !Double.isFinite(height) || width < 0 || height < 0
-                    || !Double.isFinite(x + width) || !Double.isFinite(y + height)) {
-                throw new IllegalArgumentException("Invalid flow geometry");
-            }
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(width) || !Double.isFinite(height) || width < 0 || height < 0 || !Double.isFinite(x + width) || !Double.isFinite(y + height)) { throw new IllegalArgumentException("Invalid flow geometry"); }
             left = Math.min(left, x);
             top = Math.min(top, y);
             right = Math.max(right, x + width);
             bottom = Math.max(bottom, y + height);
         }
+
         public Plan plan(int maxTextureSize) {
             if (left == Double.POSITIVE_INFINITY) throw new IllegalArgumentException("empty");
             double x = Math.floor(left) - PADDING;
@@ -471,16 +506,20 @@ public final class ClientGui {
             if (w > maxTextureSize || h > maxTextureSize || w * h > MAX_PIXELS || w < 1 || h < 1) throw new IllegalArgumentException("too_large");
             return new Plan(x, y, (int) w, (int) h);
         }
+
         public record Plan(double left, double top, int width, int height) {}
     }
+
     /** Isolates desktop AWT from Minecraft's forced headless JVM, without external utilities. */
     public static final class PngClipboard {
         private static volatile Process owner;
         private static Path helper;
         private PngClipboard() {}
+
         static {
             Runtime.getRuntime().addShutdownHook(new Thread(() -> { if (owner != null) owner.destroy(); }, "gtcalcboard-clipboard-shutdown"));
         }
+
         public static synchronized void copy(byte[] png) throws IOException, InterruptedException {
             if (helper == null) {
                 Path directory = Files.createTempDirectory("gtcalcboard-clipboard-");
@@ -495,9 +534,7 @@ public final class ClientGui {
             }
             String executable = System.getProperty("os.name", "").startsWith("Windows") ? "java.exe" : "java";
             Path java = Path.of(System.getProperty("java.home"), "bin", executable);
-            Process next = new ProcessBuilder(java.toString(), "-Xmx256m", "-Djava.awt.headless=false",
-                    "-jar", helper.toString(), Long.toString(ProcessHandle.current().pid()))
-                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            Process next = new ProcessBuilder(java.toString(), "-Xmx256m", "-Djava.awt.headless=false", "-jar", helper.toString(), Long.toString(ProcessHandle.current().pid())).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             boolean ready = false;
             try {
                 try (OutputStream input = next.getOutputStream()) { input.write(png); }
@@ -516,17 +553,20 @@ public final class ClientGui {
             } finally { if (!ready) next.destroyForcibly(); }
         }
     }
+
     /** Off-screen full-page export. The live screen is never panned, resized, or deselected. */
     public static final class PngExporter {
         // Accessed only on the Minecraft thread; also prevents queued captures retaining large images.
         private static boolean busy;
         private PngExporter() {}
+
         public static void request(ClientGuiScreen screen) {
             if (busy) { toast("gui.gtcalcboard.png.busy"); return; }
             // Run at the start of a subsequent frame, outside the toolbar's active render batch.
             screen.requestPngCapture();
             toast("gui.gtcalcboard.png.working");
         }
+
         public static void capture(ClientGuiScreen screen) {
             if (busy) return;
             busy = true;
@@ -551,9 +591,7 @@ public final class ClientGui {
                 CompletableFuture.runAsync(() -> finish(image, plan));
             } catch (IllegalArgumentException e) {
                 busy = false;
-                if ("empty".equals(e.getMessage()) || "too_large".equals(e.getMessage())) {
-                    toast("empty".equals(e.getMessage()) ? "gui.gtcalcboard.png.empty" : "gui.gtcalcboard.png.too_large");
-                } else {
+                if ("empty".equals(e.getMessage()) || "too_large".equals(e.getMessage())) { toast("empty".equals(e.getMessage()) ? "gui.gtcalcboard.png.empty" : "gui.gtcalcboard.png.too_large"); } else {
                     CalcBoard.LOGGER.error("Invalid flow geometry during PNG capture", e);
                     toast("gui.gtcalcboard.png.failed");
                 }
@@ -563,6 +601,7 @@ public final class ClientGui {
                 toast("gui.gtcalcboard.png.failed");
             }
         }
+
         private static NativeImage render(ClientGuiScreen screen, List<ClientGuiCard> nodes, Map<String, ClientGuiCard> widgets, ImageBounds.Plan plan) {
             Minecraft mc = Minecraft.getInstance();
             Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -611,12 +650,14 @@ public final class ClientGui {
                 ClientRenderBox.renderFrames(graphics, graph, mouse, mouse, null, Set.of(), left, right, top, bottom);
                 ClientRender.Notes.renderNotes(graphics, graph, mouse, mouse, Set.of(), left, right, top, bottom);
                 new ClientRender.Wires().renderWires(graphics, screen, graph, mouse, mouse, left, right, top, bottom, ImageBounds.SCALE, n -> widgets.get(n.id));
+
                 for (int i = 0; i < nodes.size(); i++) {
                     graphics.pose().pushPose();
                     graphics.pose().translate(0, 0, 1 + i * Math.min(0.5f, 1000.0f / nodes.size()));
                     nodes.get(i).render(graphics, Integer.MIN_VALUE, Integer.MIN_VALUE, 0);
                     graphics.pose().popPose();
                 }
+
                 graphics.flush();
                 return Screenshot.takeScreenshot(target);
             } finally {
@@ -642,6 +683,7 @@ public final class ClientGui {
                 }
             }
         }
+
         private static void finish(NativeImage image, ImageBounds.Plan plan) {
             try (image) {
                 byte[] png = image.asByteArray();
@@ -662,9 +704,11 @@ public final class ClientGui {
                 notifyResult("gui.gtcalcboard.png.failed");
             } finally { Minecraft.getInstance().execute(() -> busy = false); }
         }
+
         private static void toast(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable(key, args)); }
         private static void notifyResult(String key, Object... args) { Minecraft.getInstance().execute(() -> toast(key, args)); }
     }
+
     /** Manages persistent client-wide preferences and one-time state flags across worlds and servers. */
     public static final class Prefs {
         public static final Prefs INSTANCE = new Prefs();
@@ -676,10 +720,12 @@ public final class ClientGui {
         private boolean loaded = false;
         private Prefs() {}
         public synchronized void ensureLoaded() { if (!loaded) load(); }
+
         public synchronized boolean isWelcomeMessageSeen() {
             ensureLoaded();
             return hasSeenWelcomeMessage;
         }
+
         public synchronized void markWelcomeMessageSeen() {
             ensureLoaded();
             if (!hasSeenWelcomeMessage) {
@@ -687,15 +733,18 @@ public final class ClientGui {
                 save();
             }
         }
+
         public synchronized boolean isPreserveUnitPreferences() {
             ensureLoaded();
             return preserveUnitPreferences;
         }
+
         public synchronized void setPreserveUnitPreferences(boolean preserve) {
             ensureLoaded();
             preserveUnitPreferences = preserve;
             save();
         }
+
         public synchronized void onTimeUnitChanged(CoreModelTypes.RateUnit unit) {
             ensureLoaded();
             if (preserveUnitPreferences && unit != null) {
@@ -703,6 +752,7 @@ public final class ClientGui {
                 save();
             }
         }
+
         public synchronized void onFluidUnitModeChanged(CoreModelTypes.FluidUnit mode) {
             ensureLoaded();
             if (preserveUnitPreferences && mode != null) {
@@ -710,6 +760,7 @@ public final class ClientGui {
                 save();
             }
         }
+
         public synchronized void applyPreferencesTo(CoreStorage bm) {
             ensureLoaded();
             if (preserveUnitPreferences) {
@@ -719,6 +770,7 @@ public final class ClientGui {
             ClientGuiFormat.setActiveTimeUnit(bm.getTimeUnit());
             ClientGuiFormat.setActiveFluidUnitMode(bm.getFluidUnitMode());
         }
+
         private void load() {
             loaded = true;
             File file = preferencesFile();
@@ -733,6 +785,7 @@ public final class ClientGui {
                 CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to load client preferences: {}", t.getMessage());
             }
         }
+
         private void save() {
             JsonObject json = new JsonObject();
             json.addProperty("hasSeenWelcomeMessage", hasSeenWelcomeMessage);
@@ -743,9 +796,11 @@ public final class ClientGui {
                 CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to save client preferences: {}", t.getMessage());
             }
         }
+
         /** getSaveDirectory() creates the folder, so save() needs no mkdirs. */
         private File preferencesFile() { return new File(CoreStorage.getInstance().getSaveDirectory(), "client_preferences.json"); }
     }
+
     /** Manages component selection state, bounding box marquee selection, and bulk operations (delete, copy, cut, paste, duplicate) for ClientGuiScreen. */
     public static class Selection {
         public final Set<String> selectedNodeIds = new HashSet<>();
@@ -765,19 +820,23 @@ public final class ClientGui {
         public void select(String id, boolean multi) { addAfterClear(selectedNodeIds, id, multi); }
         public void selectNote(String id, boolean multi) { addAfterClear(selectedNoteIds, id, multi); }
         public void selectFrame(String id, boolean multi) { addAfterClear(selectedFrameIds, id, multi); }
+
         private void addAfterClear(Set<String> set, String id, boolean multi) {
             if (!multi) clear();
             if (id != null) set.add(id);
         }
+
         public void deselectNode(String id) {
             if (id == null) return;
             selectedNodeIds.remove(id);
             selectedPorts.removeIf(p -> p.nodeId().equals(id));
         }
+
         public void toggle(String id) { flip(selectedNodeIds, id); }
         public void toggleNote(String id) { flip(selectedNoteIds, id); }
         public void toggleFrame(String id) { flip(selectedFrameIds, id); }
         private static void flip(Set<String> set, String id) { if (id != null && !set.remove(id)) set.add(id); }
+
         public void selectPort(String nodeId, boolean isInput, int portIndex, boolean multi) {
             if (!multi) clear();
             if (nodeId != null) {
@@ -785,6 +844,7 @@ public final class ClientGui {
                 selectedPorts.add(lastSelectedPort);
             }
         }
+
         public void togglePort(String nodeId, boolean isInput, int portIndex) {
             if (nodeId == null) return;
             ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, isInput, portIndex);
@@ -793,6 +853,7 @@ public final class ClientGui {
                 lastSelectedPort = ref;
             }
         }
+
         public void selectPortRange(String nodeId, boolean isInput, int targetPortIndex) {
             if (nodeId == null) return;
             if (lastSelectedPort != null && lastSelectedPort.nodeId().equals(nodeId) && lastSelectedPort.isInput() == isInput) {
@@ -801,10 +862,12 @@ public final class ClientGui {
                 for (int i = start; i <= end; i++) { selectedPorts.add(ClientGui.PortRef.of(nodeId, isInput, i)); }
             } else { selectPort(nodeId, isInput, targetPortIndex, true); }
         }
+
         public void clearPorts() {
             selectedPorts.clear();
             lastSelectedPort = null;
         }
+
         public void clear() {
             selectedNodeIds.clear();
             selectedNoteIds.clear();
@@ -812,6 +875,7 @@ public final class ClientGui {
             selectedPorts.clear();
             lastSelectedPort = null;
         }
+
         public void selectAll(ClientGuiScreen screen) {
             clear();
             CoreModelGraph graph = screen.getGraph();
@@ -822,6 +886,7 @@ public final class ClientGui {
             }
             ClientTutorial.INSTANCE.onSelectAll();
         }
+
         public void deleteSelection(ClientGuiScreen screen) {
             if (isEmpty()) return;
             CoreModelGraph graph = screen.getGraph();
@@ -835,6 +900,7 @@ public final class ClientGui {
             result.removedNodes().forEach(ClientTutorial.INSTANCE::onNodeRemoved);
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.deleted_components", String.valueOf(count)));
         }
+
         public void copySelection(ClientGuiScreen screen) {
             if (isEmpty()) {
                 screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.EXPORT);
@@ -846,6 +912,7 @@ public final class ClientGui {
             CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count)));
         }
+
         public void pasteSelection(ClientGuiScreen screen, double canvasX, double canvasY) {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return;
@@ -869,6 +936,7 @@ public final class ClientGui {
             ClientTutorial.INSTANCE.onPasted();
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.pasted_components", String.valueOf(res.size())));
         }
+
         public void cutSelection(ClientGuiScreen screen) {
             if (isEmpty()) return;
             CoreModelGraph graph = screen.getGraph();
@@ -897,6 +965,7 @@ public final class ClientGui {
             ClientTutorial.INSTANCE.onCut();
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.cut_components", String.valueOf(count)));
         }
+
         public void duplicateSelection(ClientGuiScreen screen, double mouseX, double mouseY) {
             if (isEmpty()) return;
             CoreModelGraph graph = screen.getGraph();
@@ -904,6 +973,7 @@ public final class ClientGui {
             CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
             pasteSelection(screen, screen.toCanvasX(mouseX) + 30.0, screen.toCanvasY(mouseY) + 30.0);
         }
+
         private static void recordAll(ClientGuiScreen screen, List<CoreHistory.Command> commands, String label) {
             if (commands.size() == 1) { screen.recordCommand(commands.get(0)); } else if (!commands.isEmpty()) { screen.recordCommand(new CoreHistory.Compound(commands, label)); }
         }

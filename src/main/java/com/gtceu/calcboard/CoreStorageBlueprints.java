@@ -8,6 +8,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.world.item.ItemStack;
 public final class CoreStorageBlueprints {
     private CoreStorageBlueprints() {}
+
     /** Writes "PREFIX[title:]base64", where base64 holds the compressed NBT. Returns "" on failure. */
     private static String encode(String prefix, String title, Supplier<CompoundTag> tag) {
         try {
@@ -20,6 +21,7 @@ public final class CoreStorageBlueprints {
             return "";
         }
     }
+
     /**
      * Reads "[title:]base64" (prefix already removed) and hands the NBT and title to {@code read}.
      * If the part after the last colon is not base64, the whole text is tried without a title.
@@ -45,22 +47,25 @@ public final class CoreStorageBlueprints {
         if (bytes == null || bytes.length == 0) return null;
         try { return read.apply(NbtIo.readCompressed(new ByteArrayInputStream(bytes)), title); } catch (Exception e) { return null; }
     }
+
     private static List<CoreModelRecipe.Stack> readStacks(CompoundTag tag, String key) {
         List<CoreModelRecipe.Stack> out = new ArrayList<>();
         ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) out.add(CoreModelRecipe.Stack.deserializeNBT(list.getCompound(i)));
         return out;
     }
+
     public static class Codec {
         private static final String PREFIX = "GTBOARD:";
+
         public static String exportToString(CoreModelGraph graph, String title, String description, String author, double panX, double panY, double zoom) {
             if (graph == null) return "";
             String cleanTitle = title != null ? title.replace("\r", "").replace("\n", " ").trim() : "";
-            return encode(PREFIX, cleanTitle, () -> new Bundle(
-                    Metadata.fromGraph(graph, cleanTitle.isEmpty() ? "Factory Blueprint" : cleanTitle, description, author),
-                    graph, panX, panY, zoom).serializeNBT());
+            return encode(PREFIX, cleanTitle, () -> new Bundle(Metadata.fromGraph(graph, cleanTitle.isEmpty() ? "Factory Blueprint" : cleanTitle, description, author), graph, panX, panY, zoom).serializeNBT());
         }
+
         public static String exportToString(CoreModelGraph graph, double panX, double panY, double zoom) { return exportToString(graph, "Factory Blueprint", "", "", panX, panY, zoom); }
+
         /** The "GTBOARD:" prefix is optional. A title in the code fills in a missing or generic title. */
         public static Bundle importPackageFromString(String code) {
             if (code == null) return null;
@@ -73,6 +78,7 @@ public final class CoreStorageBlueprints {
                 return pkg;
             });
         }
+
         public static CoreModelGraph importFromString(String code, double[] outViewport) {
             Bundle pkg = importPackageFromString(code);
             if (pkg == null) return null;
@@ -84,39 +90,44 @@ public final class CoreStorageBlueprints {
             return pkg.graph;
         }
     }
+
     /** Blueprint files (*.gtcb) in the blueprints folder. */
     public static class Disk {
         public static final String DEFAULT_EXTENSION = ".gtcb";
         public record SavedBlueprintEntry(File file, String fileName, long lastModified, long fileSize, Metadata metadata) {}
+
         public static File getBlueprintsDirectory() {
             File bpDir = new File(CoreStorage.getInstance().getSaveDirectory(), "blueprints");
             if (!bpDir.exists()) bpDir.mkdirs();
             return bpDir;
         }
+
         private static String sanitizeFilename(String name) {
             if (name == null) return "blueprint";
             String sanitized = name.trim().replaceAll("[\\\\/:*?\"<>|]+", "_").replaceAll("\\s+", " ").replaceAll("^[_\\s]+|[_\\s]+$", "").trim();
             return sanitized.isEmpty() ? "blueprint" : sanitized;
         }
+
         public static File saveBlueprint(String title, Bundle pkg) { return pkg == null ? null : save(title, pkg::serializeNBT); }
         public static File saveFolderBlueprint(String title, FolderBundle pkg) { return pkg == null ? null : save(title, pkg::serializeNBT); }
+
         /** Writes a temp file first, so a failed save never leaves a broken blueprint. Returns null on failure. */
         private static File save(String title, Supplier<CompoundTag> tag) {
             File file = new File(getBlueprintsDirectory(), sanitizeFilename(title) + DEFAULT_EXTENSION);
             try {
                 File tempFile = new File(file.getParentFile(), file.getName() + ".tmp");
                 NbtIo.writeCompressed(tag.get(), tempFile);
-                try {
-                    Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } catch (Exception e) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
+                try { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); } catch (Exception e) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
                 return file;
             } catch (Exception e) {
                 e.printStackTrace();
                 return null;
             }
         }
+
         public static FolderBundle loadFolderBlueprint(File file) { return load(file, FolderBundle::deserializeNBT, FolderCodec::importPackageFromString); }
         public static Bundle loadBlueprint(File file) { return load(file, Bundle::deserializeNBT, Codec::importPackageFromString); }
+
         /** Reads compressed NBT; a file that is not NBT may hold a pasted code as text. */
         private static <T> T load(File file, Function<CompoundTag, T> fromTag, Function<String, T> fromText) {
             if (file == null || !file.isFile()) return null;
@@ -127,6 +138,7 @@ public final class CoreStorageBlueprints {
                 } catch (Exception ignored) { return null; }
             }
         }
+
         public static List<SavedBlueprintEntry> listSavedBlueprints() {
             File[] files = getBlueprintsDirectory().listFiles((d, name) -> {
                 String lower = name.toLowerCase(java.util.Locale.ROOT);
@@ -159,11 +171,14 @@ public final class CoreStorageBlueprints {
             entries.sort(Comparator.comparingLong(SavedBlueprintEntry::lastModified).reversed());
             return entries;
         }
+
         public static boolean deleteBlueprint(File file) { return file != null && file.exists() && file.delete(); }
+
         public static void openBlueprintsFolder() {
             try { Util.getPlatform().openFile(getBlueprintsDirectory()); } catch (Throwable t) { t.printStackTrace(); }
         }
     }
+
     /** Title, author and summary numbers shown for a blueprint. */
     public static class Metadata {
         public String title = "Factory Blueprint";
@@ -178,6 +193,7 @@ public final class CoreStorageBlueprints {
         public double netSuPerTick;
         private final List<CoreModelRecipe.Stack> primaryInputs = new ArrayList<>();
         private final List<CoreModelRecipe.Stack> primaryOutputs = new ArrayList<>();
+
         public static Metadata fromGraph(CoreModelGraph graph, String title, String description, String author) {
             Metadata meta = new Metadata();
             meta.title = title != null && !title.trim().isEmpty() ? title.trim() : "Factory Blueprint";
@@ -196,6 +212,7 @@ public final class CoreStorageBlueprints {
             }
             return meta;
         }
+
         /** The six largest amounts, as stacks carrying that amount. */
         private static void addTopSix(Map<CoreModelRecipe.Stack, Double> amounts, List<CoreModelRecipe.Stack> into) {
             amounts.entrySet().stream()
@@ -206,9 +223,11 @@ public final class CoreStorageBlueprints {
                         into.add(base.isFluid() ? CoreModelRecipe.Stack.fluid(base.id, base.getDisplayName(), e.getValue()) : CoreModelRecipe.Stack.item(base.id, base.getDisplayName(), e.getValue()));
                     });
         }
+
         public int getMachineCount() { return machineCount > 0 ? machineCount : nodeCount; }
         public List<CoreModelRecipe.Stack> getPrimaryInputs() { return Collections.unmodifiableList(primaryInputs); }
         public List<CoreModelRecipe.Stack> getPrimaryOutputs() { return Collections.unmodifiableList(primaryOutputs); }
+
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
             tag.putString("title", title != null ? title : "");
@@ -225,6 +244,7 @@ public final class CoreStorageBlueprints {
             if (!primaryOutputs.isEmpty()) tag.put("primaryOutputs", CoreStorageNodes.listOf(primaryOutputs, CoreModelRecipe.Stack::serializeNBT));
             return tag;
         }
+
         public static Metadata deserializeNBT(CompoundTag tag) {
             Metadata meta = new Metadata();
             if (tag.contains("title")) meta.title = tag.getString("title");
@@ -243,6 +263,7 @@ public final class CoreStorageBlueprints {
             return meta;
         }
     }
+
     /** One blueprint: metadata, graph and view position. */
     public static class Bundle {
         public static final int CURRENT_VERSION = 2;
@@ -251,6 +272,7 @@ public final class CoreStorageBlueprints {
         public final double panX;
         public final double panY;
         public final double zoom;
+
         public Bundle(Metadata metadata, CoreModelGraph graph, double panX, double panY, double zoom) {
             this.metadata = metadata != null ? metadata : new Metadata();
             this.graph = graph != null ? graph : new CoreModelGraph();
@@ -258,6 +280,7 @@ public final class CoreStorageBlueprints {
             this.panY = panY;
             this.zoom = zoom;
         }
+
         public CompoundTag serializeNBT() {
             CompoundTag root = new CompoundTag();
             root.putInt("version", CURRENT_VERSION);
@@ -268,6 +291,7 @@ public final class CoreStorageBlueprints {
             root.put("graph", graph.serializeNBT(panX, panY, zoom));
             return root;
         }
+
         public static Bundle deserializeNBT(CompoundTag root) {
             if (root == null) return new Bundle(new Metadata(), new CoreModelGraph(), 40.0, 40.0, 1.0);
             double panX = root.contains("panX") ? root.getDouble("panX") : 40.0;
@@ -282,8 +306,10 @@ public final class CoreStorageBlueprints {
             return new Bundle(Metadata.fromGraph(graph, "Imported Factory", "", ""), graph, panX, panY, zoom);
         }
     }
+
     public static class FolderCodec {
         public static final String PREFIX = "GTFOLDER:";
+
         /** Packs every page in the folder and its subfolders; an empty path packs the whole board. */
         public static FolderBundle createFolderPackage(String folderPath, String title, String description, String author) {
             String targetFolder = folderPath != null ? folderPath.trim() : "";
@@ -292,9 +318,7 @@ public final class CoreStorageBlueprints {
             for (CoreStoragePages.Page page : CoreStorage.getInstance().pageManager.getPages()) {
                 String pFolder = page.folderPath.trim();
                 String relativePath;
-                if (targetFolder.isEmpty()) { relativePath = pFolder; } else if (pFolder.equalsIgnoreCase(targetFolder)) {
-                    relativePath = "";
-                } else if (pFolder.toLowerCase().startsWith(targetFolder.toLowerCase() + "/")) { relativePath = pFolder.substring(targetFolder.length() + 1); } else { continue; }
+                if (targetFolder.isEmpty()) { relativePath = pFolder; } else if (pFolder.equalsIgnoreCase(targetFolder)) { relativePath = ""; } else if (pFolder.toLowerCase().startsWith(targetFolder.toLowerCase() + "/")) { relativePath = pFolder.substring(targetFolder.length() + 1); } else { continue; }
                 pkg.pages.add(new FolderBundle.FolderPageEntry(page.name, relativePath, page.representativeIcon, page.panX, page.panY, page.zoom, page.graph));
             }
             for (String f : CoreStorage.getInstance().pageManager.getAllFolders()) {
@@ -302,7 +326,9 @@ public final class CoreStorageBlueprints {
             }
             return pkg;
         }
+
         public static String exportToString(FolderBundle pkg) { return pkg == null ? "" : encode(PREFIX, pkg.rootFolderName.replace(":", "-").trim(), pkg::serializeNBT); }
+
         /** Needs the "GTFOLDER:" prefix. A title in the code fills in a missing or generic folder name. */
         public static FolderBundle importPackageFromString(String code) {
             if (code == null) return null;
@@ -314,6 +340,7 @@ public final class CoreStorageBlueprints {
                 return pkg;
             });
         }
+
         /** Adds the pages under a new folder (renamed if taken). Returns the index of the first page, or -1. */
         public static int importFolderToBoardManager(FolderBundle pkg, String targetParentFolder) {
             if (pkg == null || pkg.pages.isEmpty()) return -1;
@@ -339,6 +366,7 @@ public final class CoreStorageBlueprints {
             return firstPageIndex;
         }
     }
+
     public static class FolderBundle {
         public static final String FORMAT = "gtcalcboard_folder_blueprint";
         public static final int CURRENT_VERSION = 1;
@@ -349,15 +377,18 @@ public final class CoreStorageBlueprints {
         public final List<FolderPageEntry> pages = new ArrayList<>();
         private final List<String> subFolders = new ArrayList<>();
         public record FolderPageEntry(String name, String relativeFolderPath, ItemStack icon, double panX, double panY, double zoom, CoreModelGraph graph) {}
+
         public FolderBundle(String rootFolderName, String description, String author, long createdAt) {
             this.rootFolderName = rootFolderName != null ? rootFolderName : "Folder";
             this.description = description != null ? description : "";
             this.author = author != null ? author : "";
             this.createdAt = createdAt > 0 ? createdAt : System.currentTimeMillis();
         }
+
         public void setRootFolderName(String name) { this.rootFolderName = name != null ? name : "Folder"; }
         public void setDescription(String description) { this.description = description != null ? description : ""; }
         private void addSubFolder(String relPath) { if (relPath != null && !relPath.trim().isEmpty() && !subFolders.contains(relPath.trim())) subFolders.add(relPath.trim()); }
+
         public CompoundTag serializeNBT() {
             CompoundTag tag = new CompoundTag();
             tag.putString("format", FORMAT);
@@ -384,6 +415,7 @@ public final class CoreStorageBlueprints {
             }));
             return tag;
         }
+
         /** @return null unless the tag is a folder blueprint */
         public static FolderBundle deserializeNBT(CompoundTag tag) {
             if (tag == null || !FORMAT.equals(tag.getString("format"))) return null;
@@ -393,8 +425,7 @@ public final class CoreStorageBlueprints {
                 CompoundTag pTag = pagesList.getCompound(i);
                 ItemStack icon = pTag.contains("icon") ? ItemStack.of(pTag.getCompound("icon")) : ItemStack.EMPTY;
                 CoreModelGraph graph = pTag.contains("graph") ? CoreModelGraph.deserializeNBT(pTag.getCompound("graph")) : new CoreModelGraph();
-                pkg.pages.add(new FolderPageEntry(pTag.getString("name"), pTag.getString("relPath"), icon,
-                        pTag.getDouble("panX"), pTag.getDouble("panY"), pTag.contains("zoom") ? pTag.getDouble("zoom") : 1.0, graph));
+                pkg.pages.add(new FolderPageEntry(pTag.getString("name"), pTag.getString("relPath"), icon, pTag.getDouble("panX"), pTag.getDouble("panY"), pTag.contains("zoom") ? pTag.getDouble("zoom") : 1.0, graph));
             }
             ListTag subsList = tag.getList("subFolders", Tag.TAG_COMPOUND);
             for (int i = 0; i < subsList.size(); i++) pkg.addSubFolder(subsList.getCompound(i).getString("path"));

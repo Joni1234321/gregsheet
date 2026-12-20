@@ -12,21 +12,25 @@ import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 public final class ClientTutorialUi {
     private ClientTutorialUi() {}
+
     /** Draws text wrapped to a width, at most {@code max} lines. */
     private static void wrapped(Kit k, Component text, int x, int y, int width, int lineH, int max, int color) {
         List<FormattedCharSequence> lines = k.font.split(text, width);
         for (int i = 0; i < Math.min(max, lines.size()); i++) { k.g.drawString(k.font, lines.get(i), x, y + i * lineH, color, false); }
     }
+
     /** A centred pop-up that shrinks to fit a small window. Welcome and Launcher are made before the screen exists, and get it through the screen field. */
     abstract static class Fitted extends ClientDialog.Popup {
         public ClientGuiScreen screen;
         private final int maxW, maxH;
+
         Fitted(ClientGuiScreen screen, int maxW, int maxH) {
             super(screen, maxW, maxH);
             this.screen = screen;
             this.maxW = maxW;
             this.maxH = maxH;
         }
+
         @Override public void renderModal(ClientDialog.ModalContext context) {
             w = Math.min(maxW, screen.width - 24);
             h = Math.min(maxH, screen.height - 24);
@@ -35,9 +39,11 @@ public final class ClientTutorialUi {
         @Override protected int x() { return (screen.width - w) / 2; }
         @Override protected int y() { return (screen.height - h) / 2; }
     }
+
     /** The tutorial card at the bottom of the board, with its Back, Skip and Next buttons. */
     public static class Overlay {
         private static final Kit KIT = new Kit();
+
         public static void render(GuiGraphics graphics, Font font, ClientGuiScreen screen, int screenW, int screenH, int mouseX, int mouseY) {
             ClientTutorial mgr = ClientTutorial.INSTANCE;
             if (!mgr.active) return;
@@ -65,9 +71,9 @@ public final class ClientTutorialUi {
             if (!completed) k.button(skipText, skipX, btnY, skipW, 18, mgr::stopTutorial);
             if (hasPrev) k.button(prevText, skipX - prevW - 6, btnY, prevW, 18, mgr::previousStep);
         }
-        public static boolean mouseClicked(ClientGuiScreen screen, int screenW, int screenH, double mouseX, double mouseY, int button) {
-            return ClientTutorial.INSTANCE.active && button == 0 && KIT.click(mouseX, mouseY);
-        }
+
+        public static boolean mouseClicked(ClientGuiScreen screen, int screenW, int screenH, double mouseX, double mouseY, int button) { return ClientTutorial.INSTANCE.active && button == 0 && KIT.click(mouseX, mouseY); }
+
         /** The card's title, with progress such as "Fast Track 2/4", "Chapter - 1/4" or "Step 3/13", and its text. */
         private static String[] titleAndText(ClientTutorial mgr) {
             ClientTutorial.Step step = mgr.currentStep;
@@ -105,11 +111,13 @@ public final class ClientTutorialUi {
             return new String[]{text("gui.gtcalcboard.tutorial.action_completed_tag") + " [" + progress + "] " + title, mgr.stepResultDescKey != null ? text(mgr.stepResultDescKey) : result};
         }
     }
+
     /** Shown the first time the board is opened: start the fast track or skip. */
     public static class Welcome extends Fitted {
         public Welcome() { super(null, 380, 180); }
         public void show() { visible = true; }
         public void hide() { visible = false; }
+
         @Override protected void draw(Kit k, int x, int y) {
             k.g.fill(0, 0, k.g.guiWidth(), k.g.guiHeight(), 0xAA000000);
             k.box(x, y, w, h, Theme.PANEL, Theme.POWER);
@@ -124,16 +132,20 @@ public final class ClientTutorialUi {
             });
         }
     }
+
     /** Asks before leaving the tutorial page, to switch to another page or make a new one. */
     public static class ExitConfirm extends Fitted {
         /** The open page to go to, or -1 to make a new page. */
         private int targetPageIndex = -1;
         public ExitConfirm(ClientGuiScreen parent) { super(parent, 340, 115); }
+
         public void openForSwitch(int targetPageIndex) {
             this.targetPageIndex = targetPageIndex;
             visible = true;
         }
+
         public void openForCreateNewPage() { openForSwitch(-1); }
+
         @Override public boolean closesOnOutsideClick() { return true; }
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.exit_dialog.title"));
@@ -152,16 +164,19 @@ public final class ClientTutorialUi {
             close();
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_OUT, 1.0F));
         }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
             else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) exitAndSwitch();
             return true;
         }
     }
+
     /** Picks the fast track or one of the academy chapters. */
     public static class Launcher extends Fitted {
         public Launcher() { super(null, 500, 320); }
         public void open() { visible = true; }
+
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.tutorial.launcher.title"));
             k.closeBox(x + w - 18, y + 3, this::close);
@@ -198,29 +213,36 @@ public final class ClientTutorialUi {
             k.button(text("gui.gtcalcboard.tutorial.launcher.view_hotkeys"), cx + cw - 124, fy, 124, 16, screen.hotkeyHudWidget::toggle);
         }
     }
+
     /** The in-game guide: topics on the left, scrollable text on the right. */
     public static class Guide extends Fitted {
         private static final int SIDEBAR_WIDTH = 145;
         private int activeCategoryIndex = 0;
         private int scrollOffset = 0;
+
         /** Lang keys are gui.gtcalcboard.guide.cat_NAME, NAME_title and NAME_desc. */
         public enum GuideCategory {
             BASICS, SEARCH, WIRING, MASTER, MODULE, PAGES, SHORTCUTS;
             private String lang(String prefix, String suffix) { return ClientDialog.text("gui.gtcalcboard.guide." + prefix + name().toLowerCase(java.util.Locale.ROOT) + suffix); }
         }
+
         public Guide(ClientGuiScreen parent) { super(parent, 500, 280); }
+
         public void open() {
             visible = true;
             scrollOffset = 0;
         }
+
         public void openCategory(GuideCategory category) {
             activeCategoryIndex = category.ordinal();
             open();
         }
+
         private void select(int index) {
             activeCategoryIndex = index;
             scrollOffset = 0;
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, "? " + text("gui.gtcalcboard.guide.modal_title"));

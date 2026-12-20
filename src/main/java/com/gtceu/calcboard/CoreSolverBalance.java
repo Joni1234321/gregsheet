@@ -11,16 +11,19 @@ public final class CoreSolverBalance {
     public static final double MAX_AUTO_RATIO_MACHINE_COUNT = 100_000.0;
     private CoreSolverBalance() {}
     public enum Mode { FRACTIONAL, INTEGER_CEIL, HARMONIZED }
+
     /** @param divergentNodeIds machines with a warning badge; @param clampedBySafetyLimit some count hit the 100,000 ceiling. */
     public record Result(int totalNodesUpdated, Set<String> divergentNodeIds, boolean clampedBySafetyLimit) {
         public static final Result EMPTY = new Result(0, Set.of(), false);
         public boolean hasDivergence() { return !divergentNodeIds.isEmpty() || clampedBySafetyLimit; }
     }
+
     /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
     public static double quantize(CoreModelGraph graph, CoreModelNode node, double raw, boolean whole, boolean down) {
         if (!whole || graph != null && graph.isShared(node)) return Math.max(0.0001, Math.round(raw * 10000.0) / 10000.0);
         return Math.max(1.0, down ? Math.floor(raw + 1e-6) : Math.ceil(raw - 1e-6));
     }
+
     public static Result autoRatioFromAnchor(CoreModelGraph graph, CoreModelNode anchor, boolean integerCounts) {
         if (graph == null || anchor == null || graph.getNodes().isEmpty()) return Result.EMPTY;
         post(new CoreModelTypes.Events.Graph.PreSolve(graph));
@@ -65,19 +68,23 @@ public final class CoreSolverBalance {
         post(new CoreModelTypes.Events.Graph.PostSolve(graph));
         return new Result(graph.getNodes().size(), Collections.unmodifiableSet(warnings.keySet()), clamped[0]);
     }
+
     private static void post(net.minecraftforge.eventbus.api.Event event) {
         try { MinecraftForge.EVENT_BUS.post(event); } catch (Throwable ignored) {}
     }
+
     private static void setCount(CoreModelGraph graph, CoreModelNode n, double count) {
         n.setMachineCount(count);
         if (n.isCompoundNode()) graph.syncCompoundParameters(n);
     }
+
     /** The anchor and the other layers of its compound recipe. */
     private static Set<String> groupOf(CoreModelGraph graph, CoreModelNode n) {
         Set<String> ids = new LinkedHashSet<>(List.of(n.id));
         if (n.isCompoundNode()) for (CoreModelNode s : graph.findCompoundSiblingNodes(n.getCompoundGroupId())) ids.add(s.id);
         return ids;
     }
+
     /**
      * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again with
      * demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
@@ -90,6 +97,7 @@ public final class CoreSolverBalance {
         for (String id : again.counts.keySet()) if (again.loop.containsKey(id) && !again.anchors.contains(id)) warnings.putIfAbsent(id, "recirculation_loop");
         return again.counts;
     }
+
     /** One Balance run's view of the board: wires by slot, the counts so far, and the loops. */
     private static final class Spread {
         final CoreModelGraph g;
@@ -100,6 +108,7 @@ public final class CoreSolverBalance {
         final boolean ignoreLoops;
         final Map<String, String> warnings;
         final boolean[] clamped;
+
         Spread(CoreModelGraph g, CoreModelNode anchor, boolean ignoreLoops, Map<String, String> warnings, boolean[] clamped) {
             this.g = g;
             this.ignoreLoops = ignoreLoops;
@@ -111,9 +120,7 @@ public final class CoreSolverBalance {
                 outs.computeIfAbsent(e.fromNodeId() + ":" + e.outputIndex(), k -> new ArrayList<>()).add(e);
                 outs.computeIfAbsent(e.fromNodeId(), k -> new ArrayList<>()).add(e);
             }
-            for (Set<String> part : CoreSolver.stronglyConnected(g)) {
-                if (part.size() > 1 || outs(part.iterator().next()).stream().anyMatch(e -> part.contains(e.toNodeId()))) for (String id : part) loop.put(id, part);
-            }
+            for (Set<String> part : CoreSolver.stronglyConnected(g)) { if (part.size() > 1 || outs(part.iterator().next()).stream().anyMatch(e -> part.contains(e.toNodeId()))) for (String id : part) loop.put(id, part); }
             anchors = groupOf(g, anchor);
             Set<String> suppliers = new HashSet<>();
             for (String id : anchors) feeders(id, null, suppliers, false);
@@ -123,10 +130,12 @@ public final class CoreSolverBalance {
             up.addAll(reach(from, false, id -> !anchors.contains(id) && !down.contains(id)));
             for (String id : anchors) counts.put(id, g.findNodeById(id).getMachineCount());
         }
+
         List<ConnectionEdge> ins(String key) { return ins.getOrDefault(key, List.of()); }
         List<ConnectionEdge> outs(String key) { return outs.getOrDefault(key, List.of()); }
         CoreModelNode node(String id) { return g.findNodeById(id); }
         double count(String id) { return counts.getOrDefault(id, node(id).getMachineCount()); }
+
         /** Repeats both passes until nothing moves; false if the counts were still moving at the end. */
         boolean run() {
             for (int pass = 0; pass < 500; pass++) {
@@ -170,6 +179,7 @@ public final class CoreSolverBalance {
             }
             return false;
         }
+
         /** Sets a count (and its compound layers), at most the safety ceiling; returns how far it moved, relative to its size. */
         double put(CoreModelNode n, double count) {
             if (count >= MAX_AUTO_RATIO_MACHINE_COUNT - 1e-4) {
@@ -184,11 +194,13 @@ public final class CoreSolverBalance {
             }
             return moved;
         }
+
         double supplyTo(String id, int in) {
             double total = 0;
             for (ConnectionEdge e : ins(id + ":" + in)) total += reaching(e, id + ":" + in, new HashSet<>());
             return total;
         }
+
         /** The part of a wire's source that ends up in the target slot, following junctions back to the machines and supplies before them. */
         double reaching(ConnectionEdge e, String target, Set<String> seen) {
             CoreModelNode p = node(e.fromNodeId());
@@ -201,6 +213,7 @@ public final class CoreSolverBalance {
             if (share > 1e-9) for (ConnectionEdge w : ins(p.id + ":0")) total += reaching(w, p.id + ":0", seen) * share;
             return total;
         }
+
         /** What part of a producer slot's output goes to one target slot: its part of what is asked, or an even part when nothing is asked. */
         double shareOf(String id, int out, String target) {
             double all = demandOn(id, out, 1.0, new HashSet<>(), null);
@@ -208,6 +221,7 @@ public final class CoreSolverBalance {
             List<ConnectionEdge> wires = outs(id + ":" + out).stream().filter(w -> !node(w.toNodeId()).isVoidSink()).toList();
             return wires.stream().anyMatch(w -> target.equals(w.toNodeId() + ":" + w.inputIndex())) ? 1.0 / wires.size() : 0.0;
         }
+
         /**
          * What consumers ask of a producer slot; through a junction its drain and export, less its own supply. A slot fed by several wires asks
          * each for an even part. With a target ("node:slot"), only that slot's part.
@@ -241,6 +255,7 @@ public final class CoreSolverBalance {
             }
             return total;
         }
+
         /** Machines feeding a slot (any slot when in is null), looking through junctions; supply junctions count too when asked. */
         void feeders(String id, Integer in, Set<String> out, boolean junctionSources) {
             Deque<String> todo = new ArrayDeque<>(List.of(in == null ? id : id + ":" + in));
@@ -257,19 +272,19 @@ public final class CoreSolverBalance {
                 }
             }
         }
+
         /** Everything reachable from these nodes along the wires (or against them), with compound layers, that passes the filter. */
         Set<String> reach(Set<String> start, boolean forward, java.util.function.Predicate<String> keep) {
             Set<String> found = new LinkedHashSet<>();
             Deque<String> todo = new ArrayDeque<>(start);
             while (!todo.isEmpty()) {
                 String id = todo.poll();
-                for (ConnectionEdge e : forward ? outs(id) : ins(id)) {
-                    for (String next : groupOf(g, node(forward ? e.toNodeId() : e.fromNodeId()))) if (keep.test(next) && found.add(next)) todo.add(next);
-                }
+                for (ConnectionEdge e : forward ? outs(id) : ins(id)) { for (String next : groupOf(g, node(forward ? e.toNodeId() : e.fromNodeId()))) if (keep.test(next) && found.add(next)) todo.add(next); }
             }
             return found;
         }
     }
+
     /** Whether a machine (or a draining junction) gets less than it needs at the current counts. */
     private static boolean hasUnmetDemand(CoreModelGraph graph, CoreModelNode n) {
         Spread s = new Spread(graph, n, false, new HashMap<>(), new boolean[1]);
@@ -280,6 +295,7 @@ public final class CoreSolverBalance {
         }
         return false;
     }
+
     /** No waste: the smallest anchor count (up to the setting's limit) at which every machine comes out whole, within the tolerance. */
     public static Result autoRatioHarmonized(CoreModelGraph graph, CoreModelNode anchor) {
         if (graph == null || anchor == null) return Result.EMPTY;
@@ -314,6 +330,7 @@ public final class CoreSolverBalance {
         anchor.setMachineCount(best);
         return autoRatioFromAnchor(graph, anchor, true);
     }
+
     /** How many consumers a new wire from this producer slot can keep busy, counting what already feeds that consumer slot. Rounded down. */
     public static double calculateConsumerMatchCount(CoreModelGraph graph, CoreModelNode producer, int out, CoreModelNode consumer, int in) {
         if (graph == null || producer == null || consumer == null || consumer.isJunction() || out < 0 || out >= producer.outputs.size() || in < 0 || in >= consumer.inputs.size()) return 1.0;
@@ -323,6 +340,7 @@ public final class CoreSolverBalance {
         if (single <= 1e-4) return 1.0;
         return quantize(graph, consumer, (made + otherSupply(graph, consumer, in, producer.id)) / single, !graph.isShared(consumer), true);
     }
+
     /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
     public static double calculateProducerMatchCount(CoreModelGraph graph, CoreModelNode producer, int out, CoreModelNode consumer, int in) {
         if (graph == null || producer == null || consumer == null || producer.isJunction() || out < 0 || out >= producer.outputs.size() || in < 0 || in >= consumer.inputs.size()) return 1.0;
@@ -332,6 +350,7 @@ public final class CoreSolverBalance {
         if (single <= 1e-4) return 1.0;
         return quantize(graph, producer, Math.max(0.0, need - otherSupply(graph, consumer, in, producer.id)) / single, !graph.isShared(producer), false);
     }
+
     private static double otherSupply(CoreModelGraph graph, CoreModelNode consumer, int in, String except) {
         double total = 0;
         for (ConnectionEdge e : graph.getConnections()) {
@@ -342,9 +361,11 @@ public final class CoreSolverBalance {
         }
         return total;
     }
+
     /** Balances a Box as one piece against what is wired to it from outside: only the machines outside it change. */
     public static final class Group {
         private Group() {}
+
         public static int executeGroupAutoRatio(CoreModelGraph graph, CoreModelBox frame, Mode mode) {
             if (graph == null || frame == null || graph.getNodes().isEmpty()) return 0;
             Set<String> inside = new LinkedHashSet<>();

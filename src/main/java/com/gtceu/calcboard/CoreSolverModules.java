@@ -6,6 +6,7 @@ import java.util.*;
  */
 public final class CoreSolverModules {
     private CoreSolverModules() {}
+
     public static int calculateNestingDepth(CoreStoragePages.Page page) {
         if (page == null) return 0;
         int depth = 0;
@@ -21,13 +22,17 @@ public final class CoreSolverModules {
         }
         return depth;
     }
+
     public static CoreStoragePages.Page findPageForGraph(CoreModelGraph graph) { return graph == null ? null : CoreStorage.PageRegistry.findPageForGraph(graph); }
+
     public static void removeModuleSubPageSafely(String subPageId) {
         if (subPageId == null || subPageId.isEmpty()) return;
         CoreStorage.PageRegistry.removeModuleSubPage(subPageId);
     }
+
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
     public static CoreModelNode groupIntoModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName) { return groupIntoModule(graph, targetNodeIds, moduleName, null); }
+
     public static CoreModelNode groupIntoModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame) {
         if (graph == null) return null;
         CoreStoragePages.Page parentPage = findPageForGraph(graph);
@@ -42,6 +47,7 @@ public final class CoreSolverModules {
         CoreStorage.PageRegistry.addModuleSubPage(subPageId, moduleNode.name, moduleNode.getSubGraph(), parentPage != null ? parentPage.id : "", moduleNode.id);
         return moduleNode;
     }
+
     /** A module that only lives for one calculation, used by Balance on a Box. It gets no page of its own. */
     public static CoreModelNode compressToVirtualModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName) {
         if (graph == null || targetNodeIds == null || targetNodeIds.isEmpty()) return null;
@@ -49,6 +55,7 @@ public final class CoreSolverModules {
         for (CoreModelNode n : graph.getNodes()) { if (targetNodeIds.contains(n.id)) selectedNodes.add(n); }
         return pack(graph, selectedNodes, moduleName, null, false);
     }
+
     /** Replaces the nodes with one module card. Wires that crossed the edge move to the module slot carrying the same item. */
     private static CoreModelNode pack(CoreModelGraph graph, List<CoreModelNode> selectedNodes, String moduleName, CoreModelBox primaryFrame, boolean takeFrames) {
         if (selectedNodes.isEmpty()) return null;
@@ -81,9 +88,7 @@ public final class CoreSolverModules {
             }
             int port = (toInside ? moduleNode.inputs : moduleNode.outputs).indexOf(edgeStack(graph, edge));
             if (port < 0) continue;
-            outside.add(toInside
-                    ? new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), moduleNode.id, port, edge.fixedFlowLimit(), edge.priority(), edge.weight())
-                    : new CoreModelGraph.ConnectionEdge(moduleNode.id, port, edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority(), edge.weight()));
+            outside.add(toInside ? new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), moduleNode.id, port, edge.fixedFlowLimit(), edge.priority(), edge.weight()) : new CoreModelGraph.ConnectionEdge(moduleNode.id, port, edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority(), edge.weight()));
         }
         selectedNodes.forEach(graph::removeNode);
         graph.addNode(moduleNode);
@@ -91,6 +96,7 @@ public final class CoreSolverModules {
         graph.addConnections(outside);
         return moduleNode;
     }
+
     /** The item a wire carries: the source's slot, or the target's when the source is a junction. */
     private static CoreModelRecipe.Stack edgeStack(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge) {
         CoreModelNode from = graph.findNodeById(edge.fromNodeId());
@@ -99,6 +105,7 @@ public final class CoreSolverModules {
         if (to != null && !to.isJunction() && edge.inputIndex() < to.inputs.size()) return to.inputs.get(edge.inputIndex());
         return null;
     }
+
     private static void transferFramesAndNotes(CoreModelGraph graph, CoreModelGraph subGraph, CoreModelBox primaryFrame, List<CoreModelNode> selectedNodes, Set<String> selectedIdSet) {
         List<CoreModelBox> capturedFrames = new ArrayList<>();
         if (primaryFrame != null) {
@@ -122,6 +129,7 @@ public final class CoreSolverModules {
             subGraph.addStickyNote(note);
         }
     }
+
     private static void collectCapturedFramesFromCandidates(List<CoreModelBox> candidateFrames, List<CoreModelBox> capturedFrames) {
         if (candidateFrames.isEmpty()) return;
         CoreModelBox tightestFrame = findTightestFrame(candidateFrames);
@@ -131,9 +139,9 @@ public final class CoreSolverModules {
             if (!cf.equals(tightestFrame) && isFrameStrictlyInside(cf, tightestFrame)) { capturedFrames.add(cf); }
         }
     }
-    private static boolean isFrameStrictlyInside(CoreModelBox inner, CoreModelBox outer) {
-        return inner.posX >= outer.posX - 5 && inner.posY >= outer.posY - 5 && inner.posX + inner.width <= outer.posX + outer.width + 5 && inner.posY + inner.height <= outer.posY + outer.height + 5;
-    }
+
+    private static boolean isFrameStrictlyInside(CoreModelBox inner, CoreModelBox outer) { return inner.posX >= outer.posX - 5 && inner.posY >= outer.posY - 5 && inner.posX + inner.width <= outer.posX + outer.width + 5 && inner.posY + inner.height <= outer.posY + outer.height + 5; }
+
     private static List<CoreModelBox> findCandidateFrames(CoreModelGraph graph, Set<String> selectedIdSet) {
         List<CoreModelBox> candidateFrames = new ArrayList<>();
         for (CoreModelBox f : graph.getFrames()) {
@@ -142,12 +150,14 @@ public final class CoreSolverModules {
         }
         return candidateFrames;
     }
+
     private static boolean isAllEnclosedNodesSelected(List<CoreModelNode> enclosed, Set<String> selectedIdSet) {
         for (CoreModelNode n : enclosed) {
             if (!selectedIdSet.contains(n.id)) { return false; }
         }
         return true;
     }
+
     private static CoreModelBox findTightestFrame(List<CoreModelBox> frames) {
         CoreModelBox tightest = null;
         double minArea = Double.MAX_VALUE;
@@ -160,6 +170,7 @@ public final class CoreSolverModules {
         }
         return tightest;
     }
+
     private static Set<CoreModelBox.Note> findSpatiallyEnclosedNotes(CoreModelGraph graph, List<CoreModelNode> selectedNodes) {
         Set<CoreModelBox.Note> notes = new HashSet<>();
         double selMinX = Double.MAX_VALUE, selMinY = Double.MAX_VALUE;
@@ -175,11 +186,13 @@ public final class CoreSolverModules {
         }
         return notes;
     }
+
     public static void syncModulePortsFromSubPage(CoreModelNode moduleNode, CoreStoragePages.Page subPage) {
         if (moduleNode == null || subPage == null) return;
         CoreStoragePages.Page parentPage = CoreStorage.PageRegistry.resolvePage(subPage.parentPageId);
         syncModule(parentPage != null ? parentPage.graph : null, moduleNode, subPage.graph);
     }
+
     /** Refreshes the module's slots from its page and keeps the parent page's wires on their items. */
     public static void syncModule(CoreModelGraph parentGraph, CoreModelNode moduleNode, CoreModelGraph subGraph) {
         List<CoreModelRecipe.Stack> inputsBefore = List.copyOf(moduleNode.inputs);
@@ -187,6 +200,7 @@ public final class CoreSolverModules {
         syncModulePortsFromSubGraph(moduleNode, subGraph);
         if (parentGraph != null) rewireMovedModulePorts(parentGraph, moduleNode, inputsBefore, outputsBefore);
     }
+
     /** Saves from when modules had pin cards: the pins are dropped on load, so the module's slots point at missing nodes. */
     static boolean pointsAtMissingNodes(CoreModelNode moduleNode, CoreModelGraph subGraph) {
         for (List<List<CoreModelNode.PortOrigin>> side : List.of(moduleNode.getModuleInputOrigins(), moduleNode.getModuleOutputOrigins())) {
@@ -196,6 +210,7 @@ public final class CoreSolverModules {
         }
         return false;
     }
+
     /** Refreshes the module card on the parent page after its page changed. */
     public static void syncParentModule(CoreStoragePages.Page subPage) {
         if (subPage == null || !subPage.isModuleSubPage()) return;
@@ -203,6 +218,7 @@ public final class CoreSolverModules {
         if (parentPage == null) return;
         syncModulePortsFromSubPage(parentPage.graph.findNodeById(subPage.parentModuleNodeId), subPage);
     }
+
     /** Slots can appear, go away or move when the page changes. Wires on the parent page stay on the slot with their item, and are dropped when that item is no longer a slot. */
     private static void rewireMovedModulePorts(CoreModelGraph parentGraph, CoreModelNode moduleNode, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore) {
         List<CoreModelGraph.ConnectionEdge> edges = new ArrayList<>(parentGraph.getConnections());
@@ -217,10 +233,12 @@ public final class CoreSolverModules {
         parentGraph.clearConnections();
         parentGraph.addConnections(rewired);
     }
+
     private static int movedPort(int portIndex, List<CoreModelRecipe.Stack> before, List<CoreModelRecipe.Stack> after) {
         if (portIndex < 0 || portIndex >= before.size()) return -1;
         return after.indexOf(before.get(portIndex));
     }
+
     /**
      * Sets the module's slots from its page: inputs are what the page needs from outside, outputs what is left over
      * (voided slots excluded), as the Overview shows them. Slots already on the card keep their place.
@@ -248,6 +266,7 @@ public final class CoreSolverModules {
         moduleNode.setTargetTier(summary.highestVoltageTier());
         applyAutoName(moduleNode, moduleNode.getDedicatedSubPage());
     }
+
     /** A module nobody renamed is called after what it takes in and makes, and so is its page (null while it has none). */
     public static void applyAutoName(CoreModelNode module, CoreStoragePages.Page page) {
         String name = autoName(module);
@@ -255,16 +274,17 @@ public final class CoreSolverModules {
         module.setName(name);
         if (page != null) page.setName(name);
     }
+
     /** "Raw Iron → Iron Dust": the main input and output, items before fluids, then the biggest rate. Empty when the module has neither. */
     public static String autoName(CoreModelNode module) {
         String in = main(module.inputs).map(CoreModelRecipe.Stack::getDisplayName).orElse("");
         String out = main(module.outputs).map(CoreModelRecipe.Stack::getDisplayName).orElse("");
         return in.isEmpty() || out.isEmpty() ? in + out : in + " → " + out;
     }
+
     /** The slot a module is mostly about: items before fluids, then the biggest rate. */
-    public static Optional<CoreModelRecipe.Stack> main(List<CoreModelRecipe.Stack> slots) {
-        return slots.stream().max(Comparator.comparing((CoreModelRecipe.Stack s) -> !s.isFluid()).thenComparingDouble(s -> s.amount));
-    }
+    public static Optional<CoreModelRecipe.Stack> main(List<CoreModelRecipe.Stack> slots) { return slots.stream().max(Comparator.comparing((CoreModelRecipe.Stack s) -> !s.isFluid()).thenComparingDouble(s -> s.amount)); }
+
     /** A name typed for a module or for its page goes to both, and stays when the module changes. */
     public static void rename(CoreModelNode module, String name) {
         module.setName(name);
@@ -272,6 +292,7 @@ public final class CoreSolverModules {
         CoreStoragePages.Page page = module.getDedicatedSubPage();
         if (page != null) page.setName(name);
     }
+
     /** Items already on the card first, then new ones in the order the page's machines list them. */
     private static List<CoreModelRecipe.Stack> slotOrder(List<CoreModelRecipe.Stack> current, Map<CoreModelRecipe.Stack, Double> rates, CoreModelGraph subGraph, boolean inputs) {
         Set<CoreModelRecipe.Stack> order = new LinkedHashSet<>();
@@ -282,12 +303,14 @@ public final class CoreSolverModules {
         order.addAll(rates.keySet());
         return new ArrayList<>(order);
     }
+
     private static CoreModelRecipe.Stack port(CoreModelRecipe.Stack stack, double ratePerSecond) {
         CoreModelRecipe.Stack port = stack.withAmount(ratePerSecond);
         port.setChance(1.0);
         port.tierChanceBoost = 0.0;
         return port;
     }
+
     /** The machine slots behind a module slot, so Unpack can wire them back up: inputs that don't get all they need from inside, and outputs that have some left over. */
     private static List<CoreModelNode.PortOrigin> origins(CoreModelGraph subGraph, CoreModelRecipe.Stack stack, boolean input) {
         List<CoreModelNode.PortOrigin> origins = new ArrayList<>();
@@ -305,12 +328,14 @@ public final class CoreSolverModules {
         }
         return origins;
     }
+
     /** The module's own page graph, from the card or else from the page list. */
     public static CoreModelGraph pageGraph(CoreModelNode moduleNode) {
         if (moduleNode.getSubGraph() != null || moduleNode.getSubPageId().isEmpty()) return moduleNode.getSubGraph();
         CoreStoragePages.Page page = CoreStorage.PageRegistry.resolvePage(moduleNode.getSubPageId());
         return page != null ? page.graph : null;
     }
+
     public static void scaleModuleSubPage(CoreModelNode moduleNode, double newCount) {
         if (moduleNode == null || !moduleNode.isModule() || newCount <= 0.0) return;
         double oldCount = moduleNode.getMachineCount();
@@ -333,6 +358,7 @@ public final class CoreSolverModules {
             syncModulePortsFromSubGraph(moduleNode, subGraph);
         }
     }
+
     private static void scaleGraphInternalNodes(CoreModelGraph graph, double factor) {
         if (graph == null || factor <= 0.0) return;
         for (CoreModelNode node : graph.getNodes()) {
@@ -341,6 +367,7 @@ public final class CoreSolverModules {
             node.setMachineCount(Math.max(0.0001, updated));
         }
     }
+
     /** Expands a Compound Module back into its constituent sub-graph nodes, frames, and N:N connections. */
     public static boolean expandModule(CoreModelGraph graph, CoreModelNode moduleNode) {
         if (graph == null || moduleNode == null || !moduleNode.isModule() || moduleNode.getSubGraph() == null) { return false; }
@@ -361,9 +388,7 @@ public final class CoreSolverModules {
         List<CoreModelGraph.ConnectionEdge> currentEdges = new ArrayList<>(graph.getConnections());
         List<CoreModelGraph.ConnectionEdge> rewiredEdges = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : currentEdges) {
-            if (edge.toNodeId().equals(moduleNode.id)) {
-                rewireModuleIncomingEdge(edge, moduleNode, rewiredEdges);
-            } else if (edge.fromNodeId().equals(moduleNode.id)) { rewireModuleOutgoingEdge(edge, moduleNode, rewiredEdges); } else { rewiredEdges.add(edge); }
+            if (edge.toNodeId().equals(moduleNode.id)) { rewireModuleIncomingEdge(edge, moduleNode, rewiredEdges); } else if (edge.fromNodeId().equals(moduleNode.id)) { rewireModuleOutgoingEdge(edge, moduleNode, rewiredEdges); } else { rewiredEdges.add(edge); }
         }
         graph.removeNode(moduleNode);
         for (CoreModelNode n : subGraph.getNodes()) {
@@ -384,20 +409,18 @@ public final class CoreSolverModules {
         }
         return true;
     }
+
     private static void rewireModuleIncomingEdge(CoreModelGraph.ConnectionEdge edge, CoreModelNode moduleNode, List<CoreModelGraph.ConnectionEdge> rewiredEdges) {
         int mInIdx = edge.inputIndex();
         if (mInIdx >= moduleNode.getModuleInputOrigins().size()) return;
         List<CoreModelNode.PortOrigin> origins = moduleNode.getModuleInputOrigins().get(mInIdx);
-        for (CoreModelNode.PortOrigin orig : origins) {
-            rewiredEdges.add(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), orig.internalNodeId(), orig.internalPortIndex(), edge.fixedFlowLimit(), edge.priority()));
-        }
+        for (CoreModelNode.PortOrigin orig : origins) { rewiredEdges.add(new CoreModelGraph.ConnectionEdge(edge.fromNodeId(), edge.outputIndex(), orig.internalNodeId(), orig.internalPortIndex(), edge.fixedFlowLimit(), edge.priority())); }
     }
+
     private static void rewireModuleOutgoingEdge(CoreModelGraph.ConnectionEdge edge, CoreModelNode moduleNode, List<CoreModelGraph.ConnectionEdge> rewiredEdges) {
         int mOutIdx = edge.outputIndex();
         if (mOutIdx >= moduleNode.getModuleOutputOrigins().size()) return;
         List<CoreModelNode.PortOrigin> origins = moduleNode.getModuleOutputOrigins().get(mOutIdx);
-        for (CoreModelNode.PortOrigin orig : origins) {
-            rewiredEdges.add(new CoreModelGraph.ConnectionEdge(orig.internalNodeId(), orig.internalPortIndex(), edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority()));
-        }
+        for (CoreModelNode.PortOrigin orig : origins) { rewiredEdges.add(new CoreModelGraph.ConnectionEdge(orig.internalNodeId(), orig.internalPortIndex(), edge.toNodeId(), edge.inputIndex(), edge.fixedFlowLimit(), edge.priority())); }
     }
 }

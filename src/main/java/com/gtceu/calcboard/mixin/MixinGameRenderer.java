@@ -11,7 +11,5 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer {
     @Inject(method = "renderLevel", at = @At("HEAD"), cancellable = true)
-    private void gtcalcboard$skipWorldBehindBoard(float partialTicks, long finishNanoTime, PoseStack poseStack, CallbackInfo ci) {
-        if (Minecraft.getInstance().screen instanceof ClientGuiScreen) ci.cancel();
-    }
+    private void gtcalcboard$skipWorldBehindBoard(float partialTicks, long finishNanoTime, PoseStack poseStack, CallbackInfo ci) { if (Minecraft.getInstance().screen instanceof ClientGuiScreen) ci.cancel(); }
 }

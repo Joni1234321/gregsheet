@@ -4,13 +4,14 @@ import java.util.*;
 /** Turns a board page into the JSON the web dashboard reads. */
 public final class ClientWebJson {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
     public static String serialize(CoreStoragePages.Page page) {
         if (page == null) return "{}";
         return serialize(page.graph, page.id, page.name, page.panX, page.panY, page.zoom);
     }
-    public static String serialize(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
-        return GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom));
-    }
+
+    public static String serialize(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) { return GSON.toJson(serializeToJson(graph, pageId, pageTitle, panX, panY, zoom)); }
+
     public static JsonObject serializeToJson(CoreModelGraph graph, String pageId, String pageTitle, double panX, double panY, double zoom) {
         JsonObject root = new JsonObject();
         root.addProperty("version", 1);
@@ -53,6 +54,7 @@ public final class ClientWebJson {
         if (graph != null) root.add("overview", overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph)));
         return root;
     }
+
     /** The page totals shown in the web Overview panel. Rates are per second. */
     private static JsonObject overview(CoreSolverSummary.Balance balance) {
         JsonObject o = new JsonObject();
@@ -63,17 +65,20 @@ public final class ClientWebJson {
         o.addProperty("totalEUt", round3(balance.totalEUt()));
         return o;
     }
+
     private static JsonArray totals(Map<CoreModelRecipe.Stack, Double> rates, int sign) {
         JsonArray list = new JsonArray();
         if (rates == null) return list;
         rates.entrySet().stream().sorted((a, b) -> Double.compare(Math.abs(b.getValue()), Math.abs(a.getValue()))).forEach(e -> list.add(stack(e.getKey(), sign * Math.abs(e.getValue()))));
         return list;
     }
+
     /** A card's {width, height} on the board. */
     public static double[] cardSize(CoreModelNode node) {
         if (node.isJunction()) return new double[]{32, 32};
         return new double[]{node.getCardWidth(), node.getDisplayHeight()};
     }
+
     private static JsonObject node(CoreModelNode node, CoreModelGraph graph, Set<String> wired) {
         JsonObject o = new JsonObject();
         o.addProperty("id", node.id);
@@ -141,6 +146,7 @@ public final class ClientWebJson {
         }
         return o;
     }
+
     private static JsonObject linkedSource(CoreModelNode node, CoreModelGraph graph) {
         JsonObject link = new JsonObject();
         String srcPageId = node.getLinkedSourcePageId();
@@ -168,16 +174,19 @@ public final class ClientWebJson {
         }
         return link;
     }
+
     private static String pageName(CoreStoragePages.Page page, String fallbackId) {
         if (page != null && page.name != null && !page.name.isEmpty()) return page.name;
         return fallbackId != null ? fallbackId : "";
     }
+
     static String machineId(CoreModelNode node) {
         if (node.isModule()) return CoreSolverModules.main(node.outputs).filter(s -> !s.isFluid() && s.id != null).map(s -> s.id.toString()).orElse("");
         if (node.getMachineIcon() != null) return node.getMachineIcon().toString();
         if (node.getAvailableWorkstations() != null && !node.getAvailableWorkstations().isEmpty()) { return node.getAvailableWorkstations().get(0).toString(); }
         return node.getRecipeCategoryId() != null ? node.getRecipeCategoryId().toString() : "";
     }
+
     private static JsonObject stack(CoreModelRecipe.Stack stack, double rate) {
         JsonObject p = new JsonObject();
         p.addProperty("type", stack.isFluid() ? "FLUID" : stack.isStressUnit() ? "STRESS" : "ITEM");
@@ -187,6 +196,7 @@ public final class ClientWebJson {
         p.addProperty("ratePerSec", round3(rate));
         return p;
     }
+
     private static JsonObject connection(CoreModelGraph.ConnectionEdge edge, CoreModelGraph graph) {
         JsonObject o = new JsonObject();
         o.addProperty("fromNode", edge.fromNodeId());
@@ -216,14 +226,11 @@ public final class ClientWebJson {
         o.addProperty("weight", edge.weight());
         return o;
     }
+
     /** How much goes along one wire, per second: the output's rate, split between its wires by weight, and capped by the wire's limit. */
     static double flowRate(CoreModelGraph graph, CoreModelGraph.ConnectionEdge edge, CoreModelNode from) {
         double rate;
-        if (!from.isJunction()) {
-            rate = CoreModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true);
-        } else if (from.isInfiniteSupply()) { rate = 999999.0; } else if (from.isExternalSupply()) {
-            rate = from.getExternalSupplyRate();
-        } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.id))) { rate = CoreSolverSummary.Eta.calculateNetInflowRate(graph, from, 0); } else { rate = 0.0; }
+        if (!from.isJunction()) { rate = CoreModelNodeLogic.Rates.getOutputSlotRate(from, edge.outputIndex(), true); } else if (from.isInfiniteSupply()) { rate = 999999.0; } else if (from.isExternalSupply()) { rate = from.getExternalSupplyRate(); } else if (graph.getConnections().stream().anyMatch(e -> e.toNodeId().equals(from.id))) { rate = CoreSolverSummary.Eta.calculateNetInflowRate(graph, from, 0); } else { rate = 0.0; }
         List<CoreModelGraph.ConnectionEdge> siblings = graph.getConnections().stream().filter(e -> e.fromNodeId().equals(edge.fromNodeId()) && e.outputIndex() == edge.outputIndex()).toList();
         if (siblings.size() > 1) {
             double totalWeight = siblings.stream().mapToDouble(CoreModelGraph.ConnectionEdge::weight).sum();
@@ -231,6 +238,7 @@ public final class ClientWebJson {
         }
         return edge.fixedFlowLimit() > 0 ? Math.min(rate, edge.fixedFlowLimit()) : rate;
     }
+
     private static JsonObject frame(CoreModelBox frame) {
         JsonObject o = new JsonObject();
         o.addProperty("id", frame.id);
@@ -242,5 +250,6 @@ public final class ClientWebJson {
         o.addProperty("height", frame.height);
         return o;
     }
+
     private static double round3(double val) { return Math.round(val * 1000.0) / 1000.0; }
 }

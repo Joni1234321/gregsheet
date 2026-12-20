@@ -13,6 +13,7 @@ public final class Viewer {
     private static final Adapter FALLBACK_ADAPTER = new Vanilla();
     private static volatile List<Adapter> adapters;
     private Viewer() {}
+
     private static List<Adapter> adapters() {
         if (adapters == null) {
             synchronized (Viewer.class) {
@@ -27,21 +28,25 @@ public final class Viewer {
         }
         return adapters;
     }
+
     private static void load(List<Adapter> list, String className) {
         try { list.add((Adapter) Class.forName(className).getConstructor().newInstance()); } catch (Throwable t) {
             CalcBoard.LOGGER.warn("[GTCalcBoard] Failed to instantiate {}: {}", className, t.getMessage());
         }
     }
+
     public static Adapter getActiveAdapter() {
         for (Adapter adapter : adapters()) { if (adapter.isAvailable()) return adapter; }
         return FALLBACK_ADAPTER;
     }
+
     public static boolean isAnySearchFocused() {
         for (Adapter adapter : adapters()) {
             try { if (adapter.isAvailable() && adapter.isSearchFieldFocused()) return true; } catch (Throwable ignored) {}
         }
         return false;
     }
+
     /** Adds a node from a recipe viewer to the active page at {@code pos}, set up like a node from search. */
     static void addNodeToActivePage(CoreModelNode node, double[] pos) {
         node.posX = pos[0];
@@ -49,6 +54,7 @@ public final class Viewer {
         ClientGuiActions.Provisioning.provision(node, CoreStorage.getInstance().pageManager.getActivePage());
         CoreStorage.getInstance().pageManager.getActiveGraph().addNode(node);
     }
+
     /** "Recipe added" notice and sound; refreshes the board if it is open. */
     static void announceRecipeAdded(String name) {
         Minecraft mc = Minecraft.getInstance();
@@ -59,13 +65,10 @@ public final class Viewer {
             boardScreen.markSummaryDirty();
         }
     }
+
     /** Search row icon for a recipe already turned into a board node: inputs, arrow, outputs. */
-    static int renderNodeRowIcon(GuiGraphics graphics, Font font, CoreModelNode rn, int listX, int rowY, ResourceLocation matchedId, String matchedName) {
-        return renderRowIcon(graphics, font, listX, rowY, rn.inputs,
-                rn.isGenerator(), rn.outputs,
-                s -> (matchedId != null && matchedId.equals(s.id)) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())),
-                (s, x) -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8));
-    }
+    static int renderNodeRowIcon(GuiGraphics graphics, Font font, CoreModelNode rn, int listX, int rowY, ResourceLocation matchedId, String matchedName) { return renderRowIcon(graphics, font, listX, rowY, rn.inputs, rn.isGenerator(), rn.outputs, s -> (matchedId != null && matchedId.equals(s.id)) || (matchedName != null && matchedName.equalsIgnoreCase(s.getDisplayName())), (s, x) -> ClientRender.Ingredients.render(graphics, s, x, rowY + 8)); }
+
     /**
      * Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs
      * for generators, which get a ⚡), the matched output first, with a "+n" badge for the rest.
@@ -109,6 +112,7 @@ public final class Viewer {
         }
         return x - listX;
     }
+
     /** What the board needs from a recipe viewer (EMI, JEI, or the vanilla fallback). */
     public interface Adapter {
         String getViewerId();
@@ -123,6 +127,7 @@ public final class Viewer {
         Set<ResourceLocation> getFavoriteRecipeIds();
         boolean isFavorite(Object viewerRecipe);
         void toggleFavorite(Object viewerRecipe);
+
         /** Clicking an ingredient in the search preview: put its name in the search box. */
         default boolean handleHoveredIngredientClick(Object hoveredIngredient, EditBox searchBox) {
             if (hoveredIngredient instanceof CoreModelRecipe.Stack is) {
@@ -135,12 +140,14 @@ public final class Viewer {
             }
             return false;
         }
+
         boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes);
         int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName);
         boolean isBoMGoalRegistrationSupported();
         void registerBoMGoal(CoreCatalogParts.Summary summary);
         default boolean isSearchFieldFocused() { return false; }
     }
+
     public static class Vanilla implements Adapter {
         @Override public String getViewerId() { return "vanilla"; }
         @Override public boolean isAvailable() { return true; }
@@ -172,9 +179,7 @@ public final class Viewer {
         @Override public boolean isFavorite(Object viewerRecipe) { return false; }
         @Override public void toggleFavorite(Object viewerRecipe) {}
         @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) { return false; }
-        @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
-            return viewerRecipe instanceof CoreModelNode rn ? renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58;
-        }
+        @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) { return viewerRecipe instanceof CoreModelNode rn ? renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName) : 58; }
         @Override public boolean isBoMGoalRegistrationSupported() { return false; }
         @Override public void registerBoMGoal(CoreCatalogParts.Summary summary) {}
     }

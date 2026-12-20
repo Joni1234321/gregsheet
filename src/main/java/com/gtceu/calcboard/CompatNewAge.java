@@ -16,9 +16,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     private static final ResourceLocation ITEM_GENERATOR_COIL = ResourceLocation.tryParse("create_new_age:generator_coil");
     private static final int MAX_MAGNETS = 12;
     static { CoreCatalogAddon.Factories.register(CoreCatalogAddon.Category.MAGNET, (id, name, desc, icon, tag) -> new MagnetAddon(id, name, desc, icon, 0)); }
-    @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
-        return Set.of(CoreMods.HardwareAddons.class, CoreMods.PartsProvider.class, CoreMods.EnergySimulation.class, CoreMods.CapabilityMatrixProvider.class);
-    }
+    @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.HardwareAddons.class, CoreMods.PartsProvider.class, CoreMods.EnergySimulation.class, CoreMods.CapabilityMatrixProvider.class); }
     @Override public String getModId() { return MOD_ID; }
     @Override public int getPriority() { return 105; }
     @Override public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID); }
@@ -32,14 +30,13 @@ public class CompatNewAge implements CoreMods.Adapter {
         ResourceLocation icon = node.getMachineIcon();
         return CAT_GENERATOR.equals(node.getRecipeCategoryId()) || ITEM_GENERATOR_COIL.equals(icon) || ITEM_CARBON_BRUSHES.equals(icon);
     }
-    @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
-        return supportsAddons(node) ? List.of(CoreCatalogAddon.Category.MAGNET, CoreCatalogAddon.Category.CUSTOM) : List.of();
-    }
+    @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) { return supportsAddons(node) ? List.of(CoreCatalogAddon.Category.MAGNET, CoreCatalogAddon.Category.CUSTOM) : List.of(); }
     private static boolean isMagnetCategory(CoreCatalogAddon addon) { return addon.category.equals(CoreCatalogAddon.Category.MAGNET); }
     /** A magnet by category, or any addon that has a magnetic force. */
     static boolean isMagnet(CoreCatalogAddon addon) { return isMagnetCategory(addon) || addon.magneticForce > 0; }
     private static long magnetCount(CoreModelNode node) { return node.getAddons().stream().filter(CompatNewAge::isMagnetCategory).count(); }
     private static int countOf(CoreModelNode node, CoreCatalogAddon addon) { return (int) node.getAddons().stream().filter(a -> a.id.equals(addon.id)).count(); }
+
     @Override public boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         if (!isAddonCompatible(node, addon)) return false;
         return !isMagnetCategory(addon) || magnetCount(node) < MAX_MAGNETS;
@@ -76,6 +73,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     private static void addCopies(CoreModelNode node, CoreCatalogAddon addon, int count) {
         for (int k = 0; k < count; k++) { node.addAddon(addon.copy()); }
     }
+
     @Override public void handleUninstallAddon(CoreModelNode node, CoreCatalogAddon addon) {
         if (node == null || addon == null) return;
         if (isMagnetCategory(addon)) { node.removeSingleAddon(addon.id); } else { node.removeAddon(addon.id); }
@@ -106,24 +104,25 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
     private static Component line(String color, String key, Object... args) { return Component.literal(color).append(Component.translatable("gui.gtcalcboard.cna." + key, args)); }
     @Override public void populateExtraBOMParts(CoreModelNode node, List<CoreCatalogParts.StructurePart> parts) {
-        if (node != null && ITEM_CARBON_BRUSHES.equals(node.getMachineIcon())) {
-            parts.add(new CoreCatalogParts.StructurePart(ITEM_GENERATOR_COIL, "Generator Coil", 1, CoreCatalogParts.Category.COIL));
-        }
+        if (node != null && ITEM_CARBON_BRUSHES.equals(node.getMachineIcon())) { parts.add(new CoreCatalogParts.StructurePart(ITEM_GENERATOR_COIL, "Generator Coil", 1, CoreCatalogParts.Category.COIL)); }
     }
     static int calculateTotalMagnetStrength(CoreModelNode node) { return node.getAddons().stream().filter(CompatNewAge::isMagnet).mapToInt(a -> a.magneticForce).sum(); }
     /** SU a generator coil takes: (24 + total magnet force) x RPM. */
     private static double calculateGeneratorCoilSuRequired(CoreModelNode node) { return (24.0 + calculateTotalMagnetStrength(node)) * Math.abs(node.getRpm()); }
+
     private static void syncGeneratorCoilInput(CoreModelNode node) {
         if (!node.inputs.isEmpty() && node.inputs.get(0).isStressUnit()) {
             double req = calculateGeneratorCoilSuRequired(node);
             if (Math.abs(node.inputs.get(0).amount - req) > 1e-6) { node.inputs.set(0, CoreModelRecipe.Stack.stressUnit(req)); }
         }
     }
+
     private static boolean isGeneratorCoil(CoreModelNode node) {
         if (node.isGenerator() && node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_FE) return true;
         ResourceLocation icon = node.getMachineIcon();
         return ITEM_GENERATOR_COIL.equals(icon) || ITEM_CARBON_BRUSHES.equals(icon);
     }
+
     /** The SU input of a generator coil follows its magnets and RPM, scaled like the default rate. */
     private static double coilSuRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate, boolean singleMachine) {
         if (node == null || stack == null || !isInput || !stack.isStressUnit() || !isGeneratorCoil(node)) return defaultRate;
@@ -131,12 +130,9 @@ public class CompatNewAge implements CoreMods.Adapter {
         double scale = baseAmount > 0.0001 ? defaultRate / baseAmount : singleMachine ? node.getTotalParallel() : node.getMachineCount() * node.getTotalParallel() * node.getEfficiency();
         return calculateGeneratorCoilSuRequired(node) * scale;
     }
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-        return coilSuRate(node, stack, isInput, defaultRate, false);
-    }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-        return coilSuRate(node, stack, isInput, defaultRate, true);
-    }
+
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return coilSuRate(node, stack, isInput, defaultRate, false); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return coilSuRate(node, stack, isInput, defaultRate, true); }
     @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         int rpm = node.getRpm();
         double baseDuration = node.getBaseDurationTicks();
@@ -185,11 +181,13 @@ public class CompatNewAge implements CoreMods.Adapter {
         Object common = Reflect.callStatic(Reflect.cls("org.antarcticgardens.newage.config.NewAgeConfig"), "getCommon");
         return Reflect.call(Reflect.get(common, "suToEnergy"), "get") instanceof Number n ? n.doubleValue() : 15.0 / 512.0;
     }
+
     @Override public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) { Recipes.collectNativeCatalogRecipes(collector); }
     /** Finds New Age magnets by item tag, block tag, or the IMagneticBlock interface, and reads their strength. */
     public static class Crawler {
         private static final String[] STRENGTH_METHODS = {"getStrength", "getMagneticForce", "getForce", "getMagnetForce", "strength", "force"};
         private static final String[] STRENGTH_NBT_KEYS = {"Strength", "strength", "MagneticForce", "magnetic_force"};
+
         public static void discoverMagnets(List<CoreCatalogAddon> collector) {
             Set<String> seenIds = new HashSet<>();
             for (CoreCatalogAddon existing : collector) seenIds.add(existing.id);
@@ -215,10 +213,12 @@ public class CompatNewAge implements CoreMods.Adapter {
                 }
             } catch (Throwable ignored) {}
         }
+
         private static boolean implementsMagneticBlock(Class<?> blockClass) {
             for (Class<?> iface : blockClass.getInterfaces()) { if ("IMagneticBlock".equals(iface.getSimpleName()) || iface.getName().endsWith(".IMagneticBlock")) return true; }
             return false;
         }
+
         /** Strength from a getter on the block or item, then a strength tag on the block, then the item's NBT. */
         private static int extractMagneticForce(Item item, ItemStack stack, Block block) {
             int force = invokeGetStrength(block);
@@ -232,6 +232,7 @@ public class CompatNewAge implements CoreMods.Adapter {
             }
             return 0;
         }
+
         private static int extractForceFromBlockTags(Block block) {
             if (block == null) return 0;
             try {
@@ -246,11 +247,13 @@ public class CompatNewAge implements CoreMods.Adapter {
             } catch (Throwable ignored) {}
             return 0;
         }
+
         private static int invokeGetStrength(Object obj) {
             if (obj == null) return 0;
             for (String mName : STRENGTH_METHODS) { if (Reflect.call(obj, mName) instanceof Number num && num.intValue() > 0) return num.intValue(); }
             return 0;
         }
+
         private static String formatDisplayName(String path) {
             if (path.isEmpty()) return "Magnet";
             StringBuilder sb = new StringBuilder();
@@ -262,9 +265,11 @@ public class CompatNewAge implements CoreMods.Adapter {
             return sb.toString();
         }
     }
+
     /** New Age recipe details and the generator, motor and energiser nodes. */
     public static class Recipes {
         public static final String MOD_ID = "create_new_age";
+
         public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
             ResourceLocation catId = CoreUtil.ModCompat.isEmiLoaded() ? Compat.EmiCategory.of(emiRecipe) : null;
             if (catId == null || !catId.getNamespace().equals(MOD_ID)) return false;
@@ -285,17 +290,20 @@ public class CompatNewAge implements CoreMods.Adapter {
             details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(128.0 * (100.0 / 20.0)));
             return true;
         }
+
         /** The number a no-argument method gives, else the number in a field, else the fallback. */
         private static double number(Object target, String method, String field, double fallback) {
             Object v = Reflect.call(target, method);
             if (!(v instanceof Number)) v = Reflect.get(target, field);
             return v instanceof Number n ? n.doubleValue() : fallback;
         }
+
         public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
             if (stack == null || stack.isEmpty()) return null;
             ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
             return itemId == null ? null : createKineticGeneratorNode(itemId, stack.getHoverName().getString());
         }
+
         public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
             if (itemId == null || !itemId.getNamespace().equals(MOD_ID)) return null;
             String path = itemId.getPath();
@@ -317,6 +325,7 @@ public class CompatNewAge implements CoreMods.Adapter {
                         ? node(itemId, name, 256.0, ULV, FE, false, "energising", 0.0) : null;
             };
         }
+
         /** A machine node; su is the SU it makes (positive) or takes (negative). */
         private static CoreModelNode node(ResourceLocation itemId, String name, double eut, CoreModelTypes.Voltage tier, CoreModelTypes.Energy energy, boolean generator, String category, double su) {
             CoreModelNode node = CoreModelNode.create(name, 20.0, eut, tier);
@@ -328,6 +337,7 @@ public class CompatNewAge implements CoreMods.Adapter {
             else if (su > 0) node.addOutput(CoreModelRecipe.Stack.stressUnit(su));
             return node;
         }
+
         public static void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
             if (!CoreUtil.ModCompat.isCreateNewAgeLoaded()) return;
             addRecipe(collector, "generator_coil", "Generator Coil", CompatCreate.Kinetic.ALTERNATOR);
@@ -337,10 +347,10 @@ public class CompatNewAge implements CoreMods.Adapter {
             addRecipe(collector, "reinforced_motor", "Reinforced Motor", CompatCreate.Kinetic.MOTOR);
             addRecipe(collector, "stirling_engine", "Stirling Engine", CompatCreate.Kinetic.FUEL_ENGINE);
         }
-        private static void addRecipe(List<CoreModelRecipe.Searchable> collector, String path, String defaultName, CompatCreate.Kinetic category) {
-            CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, path, defaultName, category, Recipes::createKineticGeneratorNode);
-        }
+
+        private static void addRecipe(List<CoreModelRecipe.Searchable> collector, String path, String defaultName, CompatCreate.Kinetic category) { CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, path, defaultName, category, Recipes::createKineticGeneratorNode); }
     }
+
     /** A New Age magnet in a generator coil ring. Its force multiplies the FE output. */
     public static class MagnetAddon extends CoreCatalogAddon {
         public MagnetAddon(String id, String name, String description, ResourceLocation itemIcon, int magneticForce) {
@@ -349,6 +359,7 @@ public class CompatNewAge implements CoreMods.Adapter {
             this.magneticForce = magneticForce;
             setEutMultiplier(Math.max(1.0, (double) magneticForce));
         }
+
         @Override public CoreCatalogAddon forMachine(CoreModelNode node) {
             MagnetAddon cp = new MagnetAddon(id, getName(), description, itemIcon, magneticForce);
             cp.modId = getModId();

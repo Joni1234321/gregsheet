@@ -19,6 +19,7 @@ public class ClientGuiDock {
         final String key;
         Tab(String key) { this.key = key; }
     }
+
     private static final int MAX_W = 240;
     private static final int STRIP_W = 14;
     private static final int HEADER_H = 22;
@@ -29,6 +30,7 @@ public class ClientGuiDock {
     /** Folded only to make room for the Details panel on a narrow window: unfolds again when it closes. */
     private boolean foldedForDetails;
     private Tab hoveredTab;
+
     public ClientGuiDock(ClientGuiScreen screen) {
         this.screen = screen;
         CoreStorage storage = CoreStorage.getInstance();
@@ -36,16 +38,19 @@ public class ClientGuiDock {
         this.tab = Tab.OVERVIEW;
         for (Tab t : tabs()) if (t.name().equals(storage.getDockTab())) tab = t;
     }
+
     // ---------------------------------------------------------------- state
     public Tab tab() { return tab; }
     public boolean isFolded() { return folded; }
     /** Open on this tab. */
     public boolean shows(Tab t) { return !folded && tab == t; }
+
     private List<Tab> tabs() {
         List<Tab> list = new ArrayList<>(List.of(Tab.OVERVIEW, Tab.PAGES));
         if (screen.favoritesDockWidget.available()) list.add(Tab.FAVORITES);
         return list;
     }
+
     public void setFolded(boolean folded) {
         if (this.folded == folded) return;
         if (folded) leave(tab);
@@ -53,6 +58,7 @@ public class ClientGuiDock {
         CoreStorage.getInstance().setSummaryOverlayCollapsed(folded);
         if (!folded) enter(tab);
     }
+
     /** Unfolds the dock on this tab. */
     public void show(Tab t) {
         foldedForDetails = false;
@@ -66,8 +72,10 @@ public class ClientGuiDock {
         }
         if (changed) enter(t);
     }
+
     /** Tab key: the Pages tab, or back to the Overview when it already shows. */
     public void togglePages() { show(shows(Tab.PAGES) ? Tab.OVERVIEW : Tab.PAGES); }
+
     /** A click on the open tab folds the dock; a click on another one switches to it. */
     private void clickTab(Tab t) {
         if (tab == t) {
@@ -75,22 +83,27 @@ public class ClientGuiDock {
             setFolded(true);
         } else { show(t); }
     }
+
     private void enter(Tab t) { if (t == Tab.PAGES) ClientTutorial.INSTANCE.onPagesTabOpened(); }
+
     private void leave(Tab t) {
         if (t == Tab.PAGES) screen.pageBrowserDrawer.onHidden();
         if (t == Tab.FAVORITES) screen.favoritesDockWidget.onHidden();
         if (t == Tab.OVERVIEW) screen.summaryOverlay.clearHover();
     }
+
     public void onDetailsOpened() {
         if (screen.width < 760 && !folded) {
             setFolded(true);
             foldedForDetails = true;
         }
     }
+
     public void onDetailsClosed() {
         if (foldedForDetails) setFolded(false);
         foldedForDetails = false;
     }
+
     // ---------------------------------------------------------------- geometry
     public int top() { return screen.getHeaderBottomY(); }
     public int bottom() { return screen.height - ClientGuiWidgets.StatusBar.BAR_HEIGHT; }
@@ -101,6 +114,7 @@ public class ClientGuiDock {
     /** Where the open tab's content starts, under the tab buttons. */
     public int contentTop() { return top() + HEADER_H; }
     public boolean isMouseOver(double mouseX, double mouseY) { return mouseX >= 0 && mouseX <= reservedWidth() && mouseY >= top() && mouseY <= bottom(); }
+
     // ---------------------------------------------------------------- drawing
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         kit.begin(graphics, mouseX, mouseY);
@@ -132,6 +146,7 @@ public class ClientGuiDock {
         if (tab != Tab.OVERVIEW) screen.summaryOverlay.clearHover();
         graphics.pose().popPose();
     }
+
     /** The tab buttons share the header; each gets its word plus an even part of the space left. */
     private void renderTabs(int w, int top) {
         List<Tab> tabs = tabs();
@@ -148,22 +163,21 @@ public class ClientGuiDock {
             x += tw + gap;
         }
     }
+
     private String label(Tab t) {
         String text = Component.translatable(t.key).getString();
         int selected = screen.selectionModel.selectedNodeIds.size();
         return t == Tab.OVERVIEW && selected > 0 ? text + " (" + selected + ")" : text;
     }
+
     /** Draws the dock's tooltips. Returns true when the mouse is on the dock or something it opened, so the board shows none. */
     public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.renderTooltips(graphics, font, mouseX, mouseY)) return true;
         if (!isMouseOver(mouseX, mouseY)) return false;
-        if (folded) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.unfold_hint"), mouseX, mouseY); } else if (hoveredTab == tab) {
-            ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.fold_hint"), mouseX, mouseY);
-        } else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY); } else if (tab == Tab.PAGES) {
-            screen.pageBrowserDrawer.renderTooltips(graphics, font, mouseX, mouseY);
-        }
+        if (folded) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.unfold_hint"), mouseX, mouseY); } else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, font, Component.translatable("gui.gtcalcboard.dock.fold_hint"), mouseX, mouseY); } else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, font, mouseX, mouseY); } else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, font, mouseX, mouseY); }
         return true;
     }
+
     // ---------------------------------------------------------------- input
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseClicked(mouseX, mouseY, button)) return true;
@@ -173,13 +187,10 @@ public class ClientGuiDock {
         if (shows(Tab.OVERVIEW)) screen.summaryOverlay.mouseClicked(mouseX, mouseY, button);
         return true; // the rest of the dock swallows clicks, so they don't reach the board
     }
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseReleased(mouseX, mouseY, button));
-    }
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY))
-                || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY));
-    }
+
+    public boolean mouseReleased(double mouseX, double mouseY, int button) { return (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouseX, mouseY, button)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseReleased(mouseX, mouseY, button)); }
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) { return (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouseX, mouseY, button, dragX, dragY)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY)); }
+
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseScrolled(mouseX, mouseY, delta)) return true;
         if (!isMouseOver(mouseX, mouseY)) return false;
@@ -187,13 +198,13 @@ public class ClientGuiDock {
         if (shows(Tab.OVERVIEW)) screen.summaryOverlay.mouseScrolled(mouseX, mouseY, delta);
         return true;
     }
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.keyPressed(keyCode, scanCode, modifiers));
-    }
+
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) { return (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(keyCode, scanCode, modifiers)) || (shows(Tab.FAVORITES) && screen.favoritesDockWidget.keyPressed(keyCode, scanCode, modifiers)); }
     public boolean charTyped(char codePoint, int modifiers) { return shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(codePoint, modifiers); }
     /** The Pages tab's search or name box while it has the keyboard, else null. */
     public EditBox getFocusedEditBox() { return shows(Tab.PAGES) ? screen.pageBrowserDrawer.getFocusedEditBox() : null; }
     public void tick() { if (shows(Tab.PAGES)) screen.pageBrowserDrawer.tick(); }
+
     // ---------------------------------------------------------------- shared parts for the dock's tabs
     /** A text box to draw with {@link #field}. */
     static EditBox newField(Component hint, int maxLength) {
@@ -202,6 +213,7 @@ public class ClientGuiDock {
         box.setMaxLength(maxLength);
         return box;
     }
+
     /** Draws a text box in the board's colours instead of the game's black one, and moves it there. */
     static void field(GuiGraphics graphics, EditBox box, int x, int y, int w, int h, int mouseX, int mouseY, float partialTicks) {
         graphics.fill(x, y, x + w, y + h, Theme.SLOT);

@@ -23,6 +23,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     private static volatile Method ingredientIsFilterFocusedMethod = null;
     private static volatile Method bookmarkHasKeyboardFocusMethod = null;
     private static volatile boolean focusMethodsResolved = false;
+
     public static void setJeiRuntime(IJeiRuntime runtime) {
         synchronized (READY_CALLBACKS) {
             jeiRuntime = runtime;
@@ -33,6 +34,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             READY_CALLBACKS.clear();
         }
     }
+
     @Override public String getViewerId() { return "jei"; }
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isJeiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return jeiRuntime != null; }
@@ -119,6 +121,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
             return true;
         } catch (Throwable ignored) { return false; }
     }
+
     /** JEI has no recipe favourites of its own; these live only for the session. */
     @Override public Set<ResourceLocation> getFavoriteRecipeIds() { return Collections.unmodifiableSet(FAVORITE_RECIPES); }
     @Override public boolean isFavorite(Object viewerRecipe) {
@@ -134,6 +137,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         if (viewerRecipe instanceof CoreModelNode rn) return rn.getRecipeCategoryId();
         return null;
     }
+
     @Override public boolean handleHoveredIngredientLookup(Object hoveredIngredient, boolean isRecipes) {
         if (!(hoveredIngredient instanceof CoreModelRecipe.Stack is)) return false;
         return isRecipes ? displayRecipes(is) : displayUses(is);
@@ -145,8 +149,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
     @Override public boolean isBoMGoalRegistrationSupported() { return ViewerJei.PlusPlus.isJeiPlusPlusLoaded() || ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime); }
     @Override public void registerBoMGoal(CoreCatalogParts.Summary summary) {
         if (summary == null) return;
-        boolean success = ViewerJei.PlusPlus.isJeiPlusPlusLoaded() ? ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary)
-                : ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime) && ViewerJei.Unofficial.registerBoMGroup(jeiRuntime, summary);
+        boolean success = ViewerJei.PlusPlus.isJeiPlusPlusLoaded() ? ViewerJei.PlusPlus.registerBoMGoal(jeiRuntime, summary) : ViewerJei.Unofficial.isJeiUnofficialLoaded(jeiRuntime) && ViewerJei.Unofficial.registerBoMGroup(jeiRuntime, summary);
         Minecraft mc = Minecraft.getInstance();
         if (success && mc.player != null) { mc.player.displayClientMessage(Component.translatable("message.gtcalcboard.bom_registered_jei", summary.totalUniqueItemTypes()), true); }
     }
@@ -175,6 +178,7 @@ public class ViewerJeiAdapter implements Viewer.Adapter {
         } catch (Throwable ignored) { return false; }
     }
     private static boolean isTrue(Method m, Object target) throws ReflectiveOperationException { return m != null && target != null && Boolean.TRUE.equals(m.invoke(target)); }
+
     private static Method publicMethod(Class<?> clazz, String name) {
         try { return clazz.getMethod(name); } catch (Throwable ignored) { return null; }
     }

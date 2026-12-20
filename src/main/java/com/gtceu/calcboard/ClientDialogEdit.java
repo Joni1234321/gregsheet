@@ -19,29 +19,36 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
 public final class ClientDialogEdit {
     private ClientDialogEdit() {}
+
     private static EditBox input(int w, int h, int maxLength, String value) {
         EditBox box = new EditBox(Minecraft.getInstance().font, 0, 0, w, h, Component.empty());
         box.setMaxLength(maxLength);
         box.setValue(value);
         return box;
     }
+
     /** Moves a text box to where it is drawn this frame, so its clicks land there too. */
     private static void place(AbstractWidget box, Kit k, int x, int y) {
         box.setX(x);
         box.setY(y);
         box.render(k.g, k.mouseX, k.mouseY, 0);
     }
+
     private static void field(EditBox box, Kit k, int x, int y, int w) { ClientGuiDock.field(k.g, box, x, y, w, box.getHeight(), k.mouseX, k.mouseY, 0); }
+
     private static void focus(GuiEventListener on, GuiEventListener off) {
         on.setFocused(true);
         off.setFocused(false);
     }
+
     private static boolean isEnter(int keyCode) { return keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER; }
+
     /** Pop-up frame with a strip in the colour being picked under the title. */
     private static void editorFrame(Kit k, int x, int y, int w, int h, int color, String titleKey) {
         k.frame(x, y, w, h, text(titleKey));
         k.g.fill(x, y + 18, x + w, y + 20, Theme.alpha(color, 255));
     }
+
     private static void swatches(Kit k, int[] palette, int x, int y, int selected, IntConsumer pick) {
         for (int i = 0; i < palette.length; i++) {
             int color = palette[i], sx = x + i * 19;
@@ -50,11 +57,13 @@ public final class ClientDialogEdit {
             if (color == selected) k.g.renderOutline(sx - 1, y - 1, 16, 16, Theme.SELECTED);
         }
     }
+
     /** The [Save] [Cancel] pair in the bottom-right corner. */
     private static void saveCancel(Kit k, int right, int y, Runnable save, Runnable cancel) {
         k.button(text("gui.gtcalcboard.save"), right - 158, y, 70, 18, Kit.Style.PRIMARY, save);
         k.button(text("gui.gtcalcboard.cancel"), right - 82, y, 70, 18, cancel);
     }
+
     /** Pop-up for a Box's title and colour. */
     public static class Box extends ClientDialog.Popup {
         private CoreModelBox targetFrame;
@@ -63,6 +72,7 @@ public final class ClientDialogEdit {
         private String initialTitle;
         private int initialColor;
         public Box(ClientGuiScreen parent) { super(parent, 300, 132); }
+
         public void open(CoreModelBox frame) {
             targetFrame = frame;
             selectedColor = initialColor = frame.color;
@@ -71,6 +81,7 @@ public final class ClientDialogEdit {
             titleInput = input(w - 32, 18, 64, initialTitle);
             titleInput.setFocused(true);
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
         @Override protected void draw(Kit k, int x, int y) {
             editorFrame(k, x, y, w, h, selectedColor, "gui.gtcalcboard.frame_edit_title");
@@ -107,6 +118,7 @@ public final class ClientDialogEdit {
             close();
         }
     }
+
     /** Pop-up for a note's title, text and colour. */
     public static class Note extends ClientDialog.Popup {
         private CoreModelBox.Note targetNote;
@@ -117,6 +129,7 @@ public final class ClientDialogEdit {
         private String initialTitle;
         private String initialContent;
         public Note(ClientGuiScreen parent) { super(parent, 320, 240); }
+
         public void open(CoreModelBox.Note note) {
             targetNote = note;
             selectedColor = initialColor = note.color;
@@ -129,6 +142,7 @@ public final class ClientDialogEdit {
             contentInput.setValue(initialContent);
             focus(contentInput, titleInput);
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
         @Override protected void draw(Kit k, int x, int y) {
             editorFrame(k, x, y, w, h, selectedColor, "gui.gtcalcboard.note_edit_title");
@@ -147,9 +161,7 @@ public final class ClientDialogEdit {
             return true;
         }
         @Override public boolean mouseReleased(double mouseX, double mouseY, int button) { return contentInput.mouseReleased(mouseX, mouseY, button); }
-        @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) {
-            return contentInput.mouseDragged(mouseX, mouseY, button, dragX, dragY);
-        }
+        @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, int screenWidth, int screenHeight) { return contentInput.mouseDragged(mouseX, mouseY, button, dragX, dragY); }
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             contentInput.mouseScrolled(mouseX, mouseY, delta);
             return true;
@@ -187,6 +199,7 @@ public final class ClientDialogEdit {
             close();
         }
     }
+
     /** Searchable list of the ores a processing line can be swapped to. */
     public static class SwapOre extends ClientDialog.Popup {
         private static final int ROW_HEIGHT = 20;
@@ -207,6 +220,7 @@ public final class ClientDialogEdit {
         private int selectedIndex;
         private int scroll;
         public SwapOre(ClientGuiScreen parent) { super(parent, 440, 250); }
+
         public void open(OreSlot slot, CoreModelNode module) {
             this.slot = slot;
             this.module = module;
@@ -220,6 +234,7 @@ public final class ClientDialogEdit {
             ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null);
             loadWhenReady();
         }
+
         @Override public void tick() { if (loading) loadWhenReady(); }
         private void loadWhenReady() {
             if (ClientSearch.Cache.GLOBAL_CACHED) {
@@ -235,6 +250,7 @@ public final class ClientDialogEdit {
             }
             updateResults();
         }
+
         private void updateResults() {
             String query = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
             results.clear();
@@ -242,6 +258,7 @@ public final class ClientDialogEdit {
             selectedIndex = 0;
             scroll = 0;
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.swap_ore.title"));
@@ -299,20 +316,17 @@ public final class ClientDialogEdit {
                 }
                 var out = preview.outputs().get(i);
                 ClientRender.Ingredients.render(k.g, out.getKey(), ix, rowY + 1);
-                if (k.hover(ix, rowY + 1, 16, 16)) {
-                    k.tooltip = List.of(line(Theme.TEXT, out.getKey().getDisplayName()), line(Theme.OUTPUT, ClientGuiFormat.formatRate(out.getValue(), out.getKey())));
-                }
+                if (k.hover(ix, rowY + 1, 16, 16)) { k.tooltip = List.of(line(Theme.TEXT, out.getKey().getDisplayName()), line(Theme.OUTPUT, ClientGuiFormat.formatRate(out.getValue(), out.getKey()))); }
                 ix += 18;
             }
         }
+
         /** Swaps a copy of the page to the ore and reads what the line makes then; the real page is not touched. */
         private Preview preview(OreChoice choice) {
             try {
                 CoreModelGraph copy = (module != null ? CoreSolverModules.pageGraph(module) : parent.getGraph()).copy();
                 CoreModelNode machine = copy.findNodeById(slot.machine().id);
-                if (machine == null || new CoreSolverOres(copy, new ClientSearch.Source()).swap(new OreSlot(machine, slot.inputIndex()), choice.material()) == null) {
-                    return new Preview(List.of(), true);
-                }
+                if (machine == null || new CoreSolverOres(copy, new ClientSearch.Source()).swap(new OreSlot(machine, slot.inputIndex()), choice.material()) == null) { return new Preview(List.of(), true); }
                 var outputs = new ArrayList<>(CoreSolverSummary.computeSummary(copy, true).netOutputs().entrySet());
                 outputs.sort(Map.Entry.<CoreModelRecipe.Stack, Double>comparingByValue().reversed());
                 return new Preview(outputs, false);
@@ -321,11 +335,13 @@ public final class ClientDialogEdit {
                 return new Preview(List.of(), true);
             }
         }
+
         @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             scrollTo(scroll - (int) Math.signum(delta));
             return true;
         }
         private void scrollTo(int row) { scroll = Math.max(0, Math.min(Math.max(0, results.size() - VISIBLE_ROWS), row)); }
+
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             switch (keyCode) {
                 case GLFW.GLFW_KEY_ESCAPE -> close();
@@ -350,6 +366,7 @@ public final class ClientDialogEdit {
             if (selectedIndex < scroll) scrollTo(selectedIndex);
             else if (selectedIndex >= scroll + VISIBLE_ROWS) scrollTo(selectedIndex - VISIBLE_ROWS + 1);
         }
+
         private void confirm() {
             if (selectedIndex >= results.size()) return;
             Row row = results.get(selectedIndex);
@@ -357,11 +374,13 @@ public final class ClientDialogEdit {
             if (module != null) { parent.actionHandler.swapModuleOre(module, slot, row.choice(), row.name()); } else { parent.actionHandler.swapOre(slot, row.choice(), row.name()); }
         }
     }
+
     public static class TargetRate extends ClientDialog.Popup {
         private CoreModelNode targetNode;
         private int outputIndex = -1;
         private EditBox rateEditBox;
         public TargetRate(ClientGuiScreen parent) { super(parent, 280, 155); }
+
         public void open(CoreModelNode node, int outputIndex) {
             if (node == null || outputIndex < 0 || outputIndex >= node.outputs.size()) return;
             this.targetNode = node;
@@ -373,6 +392,7 @@ public final class ClientDialogEdit {
             double currentRate = singleMachineRate(node, outStack) * node.getMachineCount();
             this.rateEditBox.setValue(currentRate <= 0.0001 ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack));
         }
+
         @Override public void close() {
             super.close();
             this.targetNode = null;
@@ -382,6 +402,7 @@ public final class ClientDialogEdit {
             double singleCps = node.getEffectiveCyclesPerSecond() / Math.max(0.0001, node.getMachineCount());
             return stack.amount * stack.chance * singleCps;
         }
+
         /** Machine count that gives the typed rate, rounded to 4 decimals; empty when the text is not a rate. */
         private OptionalDouble requiredCount(CoreModelRecipe.Stack stack) {
             OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), stack.isFluid(), ClientGuiFormat.getActiveTimeUnit());
@@ -389,6 +410,7 @@ public final class ClientDialogEdit {
             if (parsed.isEmpty() || singleRate <= 0.00001) return OptionalDouble.empty();
             return OptionalDouble.of(Math.max(0.0001, Math.round(parsed.getAsDouble() / singleRate * 10000.0) / 10000.0));
         }
+
         @Override protected void draw(Kit k, int x, int y) {
             k.frame(x, y, w, h, text("gui.gtcalcboard.editor.target_rate_title"));
             CoreModelRecipe.Stack stack = targetNode.outputs.get(outputIndex);
@@ -399,15 +421,11 @@ public final class ClientDialogEdit {
             k.text(text("gui.gtcalcboard.editor.target_rate_current", String.format(Locale.ROOT, "%.4f", targetNode.getMachineCount())), x + 16, y + 60, Theme.MUTED);
             field(rateEditBox, k, x + 16, y + 80, w - 32);
             OptionalDouble count = requiredCount(stack);
-            if (count.isPresent()) {
-                k.text(text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER);
-            } else { k.text(text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT); }
+            if (count.isPresent()) { k.text(text("gui.gtcalcboard.editor.target_rate_preview", String.format(Locale.ROOT, "%.4f", count.getAsDouble())), x + 16, y + 102, Theme.POWER); } else { k.text(text("gui.gtcalcboard.editor.target_rate_hint"), x + 16, y + 102, Theme.FAINT); }
             k.button(text("gui.gtcalcboard.apply_btn"), x + w - 120, y + h - 26, 54, 18, Kit.Style.PRIMARY, this::apply);
             k.button(text("gui.gtcalcboard.cancel_btn"), x + w - 60, y + h - 26, 48, 18, this::close);
         }
-        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            return visible && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button));
-        }
+        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) { return visible && (rateEditBox.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button)); }
         @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!visible) return false;
             if (isEnter(keyCode)) {

@@ -18,6 +18,7 @@ import java.util.*;
 public class ViewerEmiAdapter implements Viewer.Adapter {
     private static final Field SEARCH_IS_FOCUSED_FIELD = privateField("dev.emi.emi.screen.widget.EmiSearchWidget", "isFocused");
     private static final Field SEARCH_HIGHLIGHT_FIELD = privateField("dev.emi.emi.screen.widget.EmiSearchWidget", "highlight");
+
     private static Field privateField(String className, String name) {
         try {
             Field f = Class.forName(className).getDeclaredField(name);
@@ -25,6 +26,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
             return f;
         } catch (Throwable ignored) { return null; }
     }
+
     @Override public String getViewerId() { return "emi"; }
     @Override public boolean isAvailable() { return CoreUtil.ModCompat.isEmiLoaded(); }
     @Override public boolean isRecipeBakingComplete() { return ViewerEmi.Lifecycle.isEmiRecipeBakingComplete(); }
@@ -34,6 +36,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
         EmiRecipeManager rm = EmiApi.getRecipeManager();
         return rm == null || rm.getRecipes() == null ? List.of() : rm.getRecipes();
     }
+
     @Override public CoreModelRecipe.Fingerprint computeFingerprint() {
         try {
             List<EmiRecipe> recipes = bakedRecipes();
@@ -73,6 +76,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
             return true;
         } catch (Throwable ignored) { return false; }
     }
+
     /** Recipes favourited in EMI, plus every recipe making a favourited stack. */
     @Override public Set<ResourceLocation> getFavoriteRecipeIds() {
         Set<ResourceLocation> ids = new HashSet<>();
@@ -130,10 +134,7 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
     @Override public int renderRowIcon(GuiGraphics graphics, Font font, Object viewerRecipe, int listX, int rowY, ResourceLocation matchedOutputId, String matchedOutputName) {
         if (viewerRecipe instanceof EmiRecipe r) {
             List<EmiStack> inputs = r.getInputs().stream().filter(in -> !in.isEmpty() && !in.getEmiStacks().isEmpty()).map(in -> in.getEmiStacks().get(0)).toList();
-            return Viewer.renderRowIcon(graphics, font, listX, rowY, inputs, false, r.getOutputs(),
-                    s -> (matchedOutputId != null && matchedOutputId.equals(s.getId()))
-                            || (matchedOutputName != null && s.getName() != null && matchedOutputName.equalsIgnoreCase(s.getName().getString())),
-                    (s, x) -> s.render(graphics, x, rowY + 8, 0));
+            return Viewer.renderRowIcon(graphics, font, listX, rowY, inputs, false, r.getOutputs(), s -> (matchedOutputId != null && matchedOutputId.equals(s.getId())) || (matchedOutputName != null && s.getName() != null && matchedOutputName.equalsIgnoreCase(s.getName().getString())), (s, x) -> s.render(graphics, x, rowY + 8, 0));
         }
         if (viewerRecipe instanceof CoreModelNode rn) { return Viewer.renderNodeRowIcon(graphics, font, rn, listX, rowY, matchedOutputId, matchedOutputName); }
         return 58;
@@ -173,13 +174,12 @@ public class ViewerEmiAdapter implements Viewer.Adapter {
             if (mc.player != null) { mc.player.displayClientMessage(Component.literal("§c[GTCalcBoard] Failed to register EMI BoM: " + t.getMessage()), false); }
         }
     }
+
     @Override public boolean isSearchFieldFocused() {
         try { if (EmiApi.isSearchFocused()) return true; } catch (Throwable ignored) {}
         try {
             var search = EmiScreenManager.search;
-            return search != null && (search.isFocused() || search.canConsumeInput()
-                    || (SEARCH_IS_FOCUSED_FIELD != null && Boolean.TRUE.equals(SEARCH_IS_FOCUSED_FIELD.get(search)))
-                    || (SEARCH_HIGHLIGHT_FIELD != null && Boolean.TRUE.equals(SEARCH_HIGHLIGHT_FIELD.get(search))));
+            return search != null && (search.isFocused() || search.canConsumeInput() || (SEARCH_IS_FOCUSED_FIELD != null && Boolean.TRUE.equals(SEARCH_IS_FOCUSED_FIELD.get(search))) || (SEARCH_HIGHLIGHT_FIELD != null && Boolean.TRUE.equals(SEARCH_HIGHLIGHT_FIELD.get(search))));
         } catch (Throwable ignored) { return false; }
     }
 }

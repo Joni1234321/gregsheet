@@ -21,6 +21,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     private static final ResourceLocation ITEM_FLUID_TANK = ResourceLocation.tryParse("create:fluid_tank");
     private static final ResourceLocation ITEM_STEAM_ENGINE = ResourceLocation.tryParse("create:steam_engine");
     private static final ResourceLocation ITEM_BLAZE_BURNER = ResourceLocation.tryParse("create:blaze_burner");
+
     static {
         Properties.init();
         CoreCatalogAddon.Factories.register(CoreCatalogAddon.Category.HEATER, (id, name, desc, icon, tag) -> {
@@ -28,9 +29,8 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             return new HeaterAddon(id, name, desc, icon, heat);
         });
     }
-    @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() {
-        return Set.of(CoreMods.EnergySimulation.class, CoreMods.CompoundRecipes.class, CoreMods.CapabilityMatrixProvider.class, CoreMods.HardwareAddons.class, CoreMods.PartsProvider.class);
-    }
+
+    @Override public Set<Class<? extends CoreMods.Extension>> getSupportedExtensions() { return Set.of(CoreMods.EnergySimulation.class, CoreMods.CompoundRecipes.class, CoreMods.CapabilityMatrixProvider.class, CoreMods.HardwareAddons.class, CoreMods.PartsProvider.class); }
     @Override public String getModId() { return MOD_ID; }
     @Override public int getPriority() { return 90; }
     @Override public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID, MOD_ID_ADDITION); }
@@ -54,15 +54,14 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         String machineName = preferredWorkstation != null ? CoreUtil.RecipeConversion.formatName(preferredWorkstation.getPath()) : "Sequenced Assembly";
         return Sequenced.buildCompoundCluster(backingRecipe, machineName, preferredWorkstation, CoreModelTypes.Voltage.ULV, startX, startY);
     }
-    @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) {
-        return Properties.isCreateBoiler(node) ? List.of(CoreCatalogAddon.Category.HEATER, CoreCatalogAddon.Category.CUSTOM) : List.of();
-    }
+
+    @Override public List<CoreCatalogAddon.Category> getApplicableAddonCategories(CoreModelNode node) { return Properties.isCreateBoiler(node) ? List.of(CoreCatalogAddon.Category.HEATER, CoreCatalogAddon.Category.CUSTOM) : List.of(); }
     /** A blaze burner addon for the steam boiler: heated (1 heat) or superheated (2 heat). */
     static HeaterAddon newHeater(boolean superheated) {
         String key = superheated ? "create_superheated_heater" : "create_heater";
-        return new HeaterAddon(superheated ? "create:blaze_burner_superheated" : "create:blaze_burner_heated",
-                "gui.gtcalcboard.addon." + key, "gui.gtcalcboard.addon." + key + "_desc", ITEM_BLAZE_BURNER, superheated ? 2 : 1);
+        return new HeaterAddon(superheated ? "create:blaze_burner_superheated" : "create:blaze_burner_heated", "gui.gtcalcboard.addon." + key, "gui.gtcalcboard.addon." + key + "_desc", ITEM_BLAZE_BURNER, superheated ? 2 : 1);
     }
+
     @Override public void discoverAddons(List<CoreCatalogAddon> collector, List<ItemStack> recipeOutputStacks) {
         collector.add(newHeater(false));
         collector.add(newHeater(true));
@@ -87,18 +86,15 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
         CoreModelNode node = Recipes.createKineticGeneratorNode(stack);
         if (node == null) node = CompatNewAge.Recipes.createKineticGeneratorNode(stack);
-        if (node == null && stack != null && !stack.isEmpty()) {
-            node = CompatCreate.Diesel.Recipes.createKineticGeneratorNode(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getHoverName().getString());
-        }
+        if (node == null && stack != null && !stack.isEmpty()) { node = CompatCreate.Diesel.Recipes.createKineticGeneratorNode(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getHoverName().getString()); }
         return node;
     }
+
     @Override public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) { Recipes.collectNativeCatalogRecipes(collector); }
     @Override public void populateExtraBOMParts(CoreModelNode node, List<CoreCatalogParts.StructurePart> parts) {
         if (!Properties.isCreateBoiler(node)) return;
         int sizeBlocks = node.properties.get(Properties.BOILER_SIZE_BLOCKS);
-        if (sizeBlocks > 0) {
-            parts.add(new CoreCatalogParts.StructurePart(ITEM_FLUID_TANK, CoreCatalogParts.Names.resolve(ITEM_FLUID_TANK, "Fluid Tank"), sizeBlocks, CoreCatalogParts.Category.CASING));
-        }
+        if (sizeBlocks > 0) { parts.add(new CoreCatalogParts.StructurePart(ITEM_FLUID_TANK, CoreCatalogParts.Names.resolve(ITEM_FLUID_TANK, "Fluid Tank"), sizeBlocks, CoreCatalogParts.Category.CASING)); }
         int requiredEngines = node.properties.get(Properties.BOILER_LEVEL);
         if (requiredEngines <= 1) return;
         for (int i = 0; i < parts.size(); i++) {
@@ -116,9 +112,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
     }
     @Override public void onDetach(CoreModelNode node) {
         if (node == null) return;
-        for (var key : List.of(Properties.IS_CREATE_BOILER, Properties.BOILER_HEAT_LEVEL, Properties.BOILER_SIZE_BLOCKS, Properties.BOILER_WATER_MB_TICK, Properties.BOILER_LEVEL)) {
-            node.properties.remove(key);
-        }
+        for (var key : List.of(Properties.IS_CREATE_BOILER, Properties.BOILER_HEAT_LEVEL, Properties.BOILER_SIZE_BLOCKS, Properties.BOILER_WATER_MB_TICK, Properties.BOILER_LEVEL)) { node.properties.remove(key); }
     }
     /** Create's saved node settings: RPM, steam boiler and windmill. The key names are saved in boards. */
     public static final class Properties {
@@ -136,12 +130,15 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         private Properties() {}
         /** Loading the class registers the keys. */
         public static void init() {}
+
         public static boolean isCreateBoiler(CoreModelNode node) {
             if (node == null || !node.isGenerator() || node.getEnergyType() != CoreModelTypes.Energy.KINETIC_SU) return false;
             return Boolean.TRUE.equals(node.properties.get(IS_CREATE_BOILER)) || Stress.isSteamEngine(Stress.findBlock(node.getMachineIcon()));
         }
+
         public static int getSizeLevel(int sizeBlocks) { return Math.max(0, Math.min(18, sizeBlocks / 4)); }
         private static int getWaterLevel(int waterMbTick) { return Math.max(0, Math.min(18, waterMbTick / 10)); }
+
         /** The boiler level: -1 when too small or dry, 0 when unheated (passive). */
         public static int calculateEffectiveLevel(int sizeBlocks, int heatLevel, int waterMbTick) {
             int sizeLvl = getSizeLevel(sizeBlocks);
@@ -150,6 +147,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             if (heatLevel <= 0) return 0;
             return Math.min(sizeLvl, Math.min(waterLvl, heatLevel));
         }
+
         public static BoilerBottleneck getBottleneck(int sizeBlocks, int heatLevel, int waterMbTick) {
             int eff = calculateEffectiveLevel(sizeBlocks, heatLevel, waterMbTick);
             if (eff < 0) return BoilerBottleneck.INACTIVE;
@@ -161,6 +159,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             if (heatLevel == eff && (sizeLvl > eff || waterLvl > eff)) return BoilerBottleneck.HEAT;
             return BoilerBottleneck.NONE;
         }
+
         private static void recalculateAndApplyBoiler(CoreModelNode node) {
             int eff = calculateEffectiveLevel(node.properties.get(BOILER_SIZE_BLOCKS), node.properties.get(BOILER_HEAT_LEVEL), node.properties.get(BOILER_WATER_MB_TICK));
             boolean inactive = eff < 0;
@@ -178,6 +177,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             if (node.inputs.isEmpty()) node.addInput(water);
             else node.inputs.set(0, water);
         }
+
         public static void applyBoilerLevel(CoreModelNode node, int level) {
             if (node == null) return;
             int clamped = Math.max(0, Math.min(18, level));
@@ -186,25 +186,31 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             node.properties.set(BOILER_WATER_MB_TICK, Math.max(1, clamped) * 10);
             recalculateAndApplyBoiler(node);
         }
+
         public static void setBoilerSize(CoreModelNode node, int sizeBlocks) {
             node.properties.set(BOILER_SIZE_BLOCKS, Math.max(4, Math.min(72, sizeBlocks)));
             recalculateAndApplyBoiler(node);
         }
+
         public static void setBoilerHeat(CoreModelNode node, int heatLevel) {
             node.properties.set(BOILER_HEAT_LEVEL, Math.max(0, Math.min(18, heatLevel)));
             recalculateAndApplyBoiler(node);
         }
+
         public static void setBoilerWater(CoreModelNode node, int waterMbTick) {
             node.properties.set(BOILER_WATER_MB_TICK, Math.max(10, Math.min(180, waterMbTick)));
             recalculateAndApplyBoiler(node);
         }
+
         /** Steps the boiler level, wrapping between 0 and 18. */
         public static void cycleBoilerLevel(CoreModelNode node, int direction) { applyBoilerLevel(node, Math.floorMod(node.properties.get(BOILER_LEVEL) + direction, 19)); }
+
         public static int calculateTotalHeatFromAddons(CoreModelNode node) {
             int heat = 0;
             for (CoreCatalogAddon addon : node.getAddons()) { if (addon instanceof HeaterAddon heater) heat += heater.heatLevel; }
             return Math.min(18, heat);
         }
+
         /** Moves the RPM to the next standard speed, starting from the nearest one and wrapping around. */
         public static void cycleRpm(CoreModelNode node, int direction) {
             int closestIdx = 3;
@@ -218,11 +224,12 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
             node.setRpm(STANDARD_RPMS[Math.floorMod(closestIdx + direction, STANDARD_RPMS.length)]);
         }
+
         public static boolean isWindmill(CoreModelNode node) {
             if (node == null || !node.isGenerator()) return false;
-            return node.properties.has(WINDMILL_SAILS)
-                    || (node.getMachineIcon() != null && "create".equals(node.getMachineIcon().getNamespace()) && "windmill_bearing".equals(node.getMachineIcon().getPath()));
+            return node.properties.has(WINDMILL_SAILS) || (node.getMachineIcon() != null && "create".equals(node.getMachineIcon().getNamespace()) && "windmill_bearing".equals(node.getMachineIcon().getPath()));
         }
+
         public static void applyWindmillSails(CoreModelNode node, int sails) {
             int clamped = Math.max(8, Math.min(128, sails));
             node.properties.set(WINDMILL_SAILS, clamped);
@@ -234,25 +241,31 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             node.addOutput(CoreModelRecipe.Stack.stressUnit(stats.totalSu()));
         }
     }
+
     /** The calculator's own search categories for kinetic sources, engines, motors and alternators. */
     public enum Kinetic {
         SOURCE("kinetic_source"), FUEL_ENGINE("fuel_kinetic_engine"), MOTOR("electric_motor"), ALTERNATOR("kinetic_alternator");
         public final String langKey;
         public final ResourceLocation categoryId;
+
         Kinetic(String id) {
             this.langKey = "category.gtcalcboard." + id;
             this.categoryId = ResourceLocation.tryParse("gtcalcboard:" + id);
         }
     }
+
     /** A blaze burner heating a Create steam boiler. */
     public static class HeaterAddon extends CoreCatalogAddon {
         public final int heatLevel;
+
         public HeaterAddon(String id, String name, String description, ResourceLocation itemIcon, int heatLevel) {
             super(id, name, CoreCatalogAddon.Category.HEATER, description, itemIcon);
             modId = "create";
             this.heatLevel = heatLevel;
         }
+
         public boolean isSuperheated() { return heatLevel >= 2; }
+
         @Override public CoreCatalogAddon forMachine(CoreModelNode node) {
             HeaterAddon cp = new HeaterAddon(id, getName(), description, itemIcon, heatLevel);
             cp.modId = getModId();
@@ -274,6 +287,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             return tag;
         }
     }
+
     /** Gives Create family recipes a default of 32 RPM. */
     public static class RpmExtractor implements CoreModelProps.Extractor {
         @Override public String getModId() { return "create"; }
@@ -282,6 +296,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             if (!store.hasById("kinetic_rpm")) { store.setById("kinetic_rpm", 32); }
         }
     }
+
     /** Stress capacity, impact and generated RPM, read from Create's API by reflection. */
     public static final class Stress {
         public record KineticStats(double capacityPerRpm, int rpm, double totalSu) {}
@@ -294,6 +309,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         private static final Method REGISTRY_GET_METHOD;
         private static final Method RPM_VALUE_METHOD;
         private static final List<Class<?>> STEAM_ENGINE_CLASSES = new ArrayList<>();
+
         static {
             Method getCap = null;
             Method getImp = null;
@@ -323,7 +339,9 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 }
             }
         }
+
         private Stress() {}
+
         @SuppressWarnings("deprecation")
         public static Block findBlock(ResourceLocation id) {
             if (id == null) return null;
@@ -331,6 +349,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
             return null;
         }
+
         private static double invokePositive(Method method, Block block, double fallback) {
             if (block == null || method == null) return fallback;
             try {
@@ -338,8 +357,10 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 return value > 0.0 ? value : fallback;
             } catch (Throwable ignored) { return fallback; }
         }
+
         private static double getCapacity(Block block, double fallback) { return invokePositive(GET_CAPACITY_METHOD, block, fallback); }
         public static double getImpact(Block block, double fallback) { return invokePositive(GET_IMPACT_METHOD, block, fallback); }
+
         private static int getGeneratedRpm(Block block, int fallback) {
             if (block == null || RPM_REGISTRY == null || REGISTRY_GET_METHOD == null || RPM_VALUE_METHOD == null) return fallback;
             try {
@@ -349,6 +370,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
             return fallback;
         }
+
         private static KineticStats deduceGeneratorStats(ResourceLocation itemId, double fallbackCapacityPerRpm, int fallbackRpm) {
             Block block = findBlock(itemId);
             if (isSteamEngine(block)) { return new KineticStats(STEAM_ENGINE_TOTAL_SU / STEAM_ENGINE_RPM, STEAM_ENGINE_RPM, STEAM_ENGINE_TOTAL_SU); }
@@ -356,7 +378,9 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             int rpm = getGeneratedRpm(block, fallbackRpm);
             return new KineticStats(cap, rpm, cap * rpm);
         }
+
         private static boolean isSteamEngine(Block block) { return block != null && STEAM_ENGINE_CLASSES.stream().anyMatch(cls -> cls.isInstance(block)); }
+
         private static KineticStats calculateWindmillStats(int sails) {
             int clampedSails = Math.max(8, Math.min(128, sails));
             int rpm = Math.max(1, Math.min(16, clampedSails / 8));
@@ -364,6 +388,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             return new KineticStats(totalSu / rpm, rpm, totalSu);
         }
     }
+
     /** Create recipe details and the kinetic generator nodes. */
     public static class Recipes {
         private record KineticCategorySpec(int defaultDurationTicks, double baseStressAt32Rpm) {}
@@ -371,6 +396,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
         private static final Map<String, KineticCategorySpec> CATEGORY_SPEC_MAP = new HashMap<>();
         private static final KineticCategorySpec DEFAULT_SPEC = new KineticCategorySpec(100, 128.0);
         private static void spec(int ticks, double stress, String... paths) { for (String p : paths) CATEGORY_SPEC_MAP.put(p, new KineticCategorySpec(ticks, stress)); }
+
         static {
             spec(150, 128.0, "splashing", "washing", "haunting", "smoking", "blasting");
             spec(200, 256.0, "pressing", "compacting", "curving");
@@ -379,6 +405,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             spec(100, 64.0, "polishing");
             spec(100, 128.0, "milling", "vibrating", "centrifugation");
         }
+
         public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
             ResourceLocation catId = CoreUtil.ModCompat.isEmiLoaded() ? Compat.EmiCategory.of(emiRecipe) : null;
             if (catId == null || !CoreUtil.ModCompat.isCreateFamilyNamespace(catId.getNamespace())) return false;
@@ -394,6 +421,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(details.eut));
             return true;
         }
+
         /** The first of these no-argument int methods that works, or 0. */
         private static int reflectInt(Object target, String... methodNames) {
             for (String name : methodNames) {
@@ -402,11 +430,13 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
             return 0;
         }
+
         public static CoreModelNode createKineticGeneratorNode(ItemStack stack) {
             if (stack == null || stack.isEmpty()) return null;
             ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
             return itemId == null ? null : createKineticGeneratorNode(itemId, stack.getHoverName().getString());
         }
+
         /** The item's in-game name, else the fallback, else the id path. */
         public static String getItemDisplayName(ResourceLocation itemId, String fallback) {
             if (itemId != null) {
@@ -420,10 +450,12 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
             return fallback != null ? fallback : (itemId != null ? itemId.getPath() : "");
         }
+
         private static CoreModelNode buildKineticNode(ResourceLocation itemId, String name, double fallbackCap, int fallbackRpm) {
             Stress.KineticStats stats = Stress.deduceGeneratorStats(itemId, fallbackCap, fallbackRpm);
             return buildDynamicKineticNode(itemId, name, stats.capacityPerRpm(), stats.rpm(), false);
         }
+
         private static CoreModelNode buildDynamicKineticNode(ResourceLocation itemId, String name, double capPerRpm, int rpm, boolean isSteam) {
             double totalSu = capPerRpm * rpm;
             CoreModelNode node = CoreModelNode.create(name, 20.0, totalSu, CoreModelTypes.Voltage.LV);
@@ -443,6 +475,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             node.properties.set(Properties.BASE_GENERATOR_RPM, rpm);
             return node;
         }
+
         public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
             if (itemId == null) return null;
             String path = itemId.getPath();
@@ -476,6 +509,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             }
             return null;
         }
+
         /** An FE machine from Crafts & Additions: the alternator takes SU, the motor makes it. */
         private static CoreModelNode feNode(ResourceLocation itemId, String name, double eut, boolean generator, CoreModelRecipe.Stack su) {
             CoreModelNode node = CoreModelNode.create(name, 20.0, eut, CoreModelTypes.Voltage.ULV);
@@ -487,6 +521,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             else node.addOutput(su);
             return node;
         }
+
         public static void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
             if (!CoreUtil.ModCompat.isCreateLoaded() && !CoreUtil.ModCompat.isCreateAdditionsLoaded()) return;
             BiFunction<ResourceLocation, String, CoreModelNode> factory = Recipes::createKineticGeneratorNode;
@@ -499,12 +534,12 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             addNativeRecipe(collector, "createaddition", "alternator", "Alternator", Kinetic.ALTERNATOR, factory);
             addNativeRecipe(collector, "createaddition", "electric_motor", "Electric Motor", Kinetic.MOTOR, factory);
         }
+
         /**
          * Adds one generator to recipe search. With the real mod loaded, missing or hidden items are skipped and the
          * in-game name is used. Shared by the Create, New Age and Diesel Generators adapters.
          */
-        static void addNativeRecipe(List<CoreModelRecipe.Searchable> collector, String modId, String path, String defaultName,
-                                    Kinetic category, BiFunction<ResourceLocation, String, CoreModelNode> factory) {
+        static void addNativeRecipe(List<CoreModelRecipe.Searchable> collector, String modId, String path, String defaultName, Kinetic category, BiFunction<ResourceLocation, String, CoreModelNode> factory) {
             ResourceLocation itemId = ResourceLocation.tryParse(modId + ":" + path);
             String name = defaultName;
             if (isRealModLoaded(modId)) {
@@ -516,9 +551,9 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             String finalName = name;
             CoreModelNode templateNode = factory.apply(itemId, finalName);
             if (templateNode == null) return;
-            collector.add(CoreCatalog.NativeSearch.createRecipe(templateNode, itemId, category.categoryId.toString(),
-                    Component.translatable(category.langKey).getString(), () -> factory.apply(itemId, finalName)));
+            collector.add(CoreCatalog.NativeSearch.createRecipe(templateNode, itemId, category.categoryId.toString(), Component.translatable(category.langKey).getString(), () -> factory.apply(itemId, finalName)));
         }
+
         public static boolean isRealModLoaded(String modId) {
             try {
                 var list = ModList.get();
@@ -526,30 +561,23 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             } catch (Throwable t) { return false; }
         }
     }
+
     /** Turns a Create sequenced assembly recipe into a compound of one step per card, read by reflection. */
     public static final class Sequenced {
         private static final String SEQUENCED_RECIPE_CLASS = "com.simibubi.create.content.processing.sequenced.SequencedAssemblyRecipe";
-        private static final Map<ResourceLocation, ResourceLocation> SEQUENCED_STEP_MACHINES = Map.of(
-                ResourceLocation.tryParse("create:deploying"), ResourceLocation.tryParse("create:deployer"),
-                ResourceLocation.tryParse("create:filling"), ResourceLocation.tryParse("create:spout"),
-                ResourceLocation.tryParse("create:pressing"), ResourceLocation.tryParse("create:mechanical_press"),
-                ResourceLocation.tryParse("create:cutting"), ResourceLocation.tryParse("create:mechanical_saw"));
-        private static final Map<String, ResourceLocation> STEP_CLASS_SIMPLE_NAME_MACHINES = Map.of(
-                "DeployerApplicationRecipe", ResourceLocation.tryParse("create:deployer"),
-                "FillingRecipe", ResourceLocation.tryParse("create:spout"),
-                "PressingRecipe", ResourceLocation.tryParse("create:mechanical_press"),
-                "CuttingRecipe", ResourceLocation.tryParse("create:mechanical_saw"));
+        private static final Map<ResourceLocation, ResourceLocation> SEQUENCED_STEP_MACHINES = Map.of(ResourceLocation.tryParse("create:deploying"), ResourceLocation.tryParse("create:deployer"), ResourceLocation.tryParse("create:filling"), ResourceLocation.tryParse("create:spout"), ResourceLocation.tryParse("create:pressing"), ResourceLocation.tryParse("create:mechanical_press"), ResourceLocation.tryParse("create:cutting"), ResourceLocation.tryParse("create:mechanical_saw"));
+        private static final Map<String, ResourceLocation> STEP_CLASS_SIMPLE_NAME_MACHINES = Map.of("DeployerApplicationRecipe", ResourceLocation.tryParse("create:deployer"), "FillingRecipe", ResourceLocation.tryParse("create:spout"), "PressingRecipe", ResourceLocation.tryParse("create:mechanical_press"), "CuttingRecipe", ResourceLocation.tryParse("create:mechanical_saw"));
         private static final ResourceLocation DEFAULT_STEP_MACHINE = ResourceLocation.tryParse("create:deployer");
         private Sequenced() {}
         private static Object call(Object target, String method) throws ReflectiveOperationException { return target.getClass().getMethod(method).invoke(target); }
+
         private static Object callOrNull(Object target, String method) {
             try { return call(target, method); } catch (Throwable ignored) { return null; }
         }
-        private static CoreModelRecipe.Stack itemStack(ItemStack st) {
-            return CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(st.getItem()), st.getHoverName().getString(), st.getCount() > 0 ? st.getCount() : 1);
-        }
-        public static CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(Object backingRecipe, String defaultMachineName,
-                ResourceLocation defaultMachineIcon, CoreModelTypes.Voltage tier, double startX, double startY) {
+
+        private static CoreModelRecipe.Stack itemStack(ItemStack st) { return CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(st.getItem()), st.getHoverName().getString(), st.getCount() > 0 ? st.getCount() : 1); }
+
+        public static CoreModelRecipe.CompoundBuilder.CompoundCluster buildCompoundCluster(Object backingRecipe, String defaultMachineName, ResourceLocation defaultMachineIcon, CoreModelTypes.Voltage tier, double startX, double startY) {
             if (backingRecipe == null) return null;
             try {
                 if (!Class.forName(SEQUENCED_RECIPE_CLASS).isInstance(backingRecipe)) return null;
@@ -557,9 +585,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 if (!(call(backingRecipe, "getSequence") instanceof List<?> rawSteps) || rawSteps.isEmpty()) return null;
                 Ingredient baseIngredient = callOrNull(backingRecipe, "getIngredient") instanceof Ingredient ing ? ing : null;
                 List<CoreModelRecipe.Stack> finalOutputs = new ArrayList<>();
-                if (callOrNull(backingRecipe, "getResultItem") instanceof ItemStack resStack && !resStack.isEmpty()) {
-                    finalOutputs.add(CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(resStack.getItem()), resStack.getHoverName().getString(), resStack.getCount()));
-                }
+                if (callOrNull(backingRecipe, "getResultItem") instanceof ItemStack resStack && !resStack.isEmpty()) { finalOutputs.add(CoreModelRecipe.Stack.item(ForgeRegistries.ITEMS.getKey(resStack.getItem()), resStack.getHoverName().getString(), resStack.getCount())); }
                 List<CoreModelRecipe.CompoundBuilder.LayerSpec> layers = new ArrayList<>();
                 double totalDurationTicks = 0.0;
                 double baseSU = 128.0;
@@ -583,12 +609,10 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                     }
                 }
                 if (layers.isEmpty()) return null;
-                return CoreModelRecipe.CompoundBuilder.build(
-                        defaultMachineName != null ? defaultMachineName : "Sequenced Assembly",
-                        defaultMachineIcon != null ? defaultMachineIcon : ResourceLocation.tryParse("create:sequenced_assembly"),
-                        totalDurationTicks, baseSU, tier != null ? tier : CoreModelTypes.Voltage.ULV, layers, startX, startY);
+                return CoreModelRecipe.CompoundBuilder.build(defaultMachineName != null ? defaultMachineName : "Sequenced Assembly", defaultMachineIcon != null ? defaultMachineIcon : ResourceLocation.tryParse("create:sequenced_assembly"), totalDurationTicks, baseSU, tier != null ? tier : CoreModelTypes.Voltage.ULV, layers, startX, startY);
             } catch (Throwable ignored) { return null; }
         }
+
         /** Adds the step's extra items (the first ingredient is the item being assembled) and its fluids. */
         private static void extractSubRecipeInputs(Object subRecipe, List<CoreModelRecipe.Stack> collector) {
             if (callOrNull(subRecipe, "getIngredients") instanceof List<?> ingList) {
@@ -605,12 +629,14 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 }
             }
         }
+
         private static ResourceLocation extractFluidId(Object fIng) {
             if (!(callOrNull(fIng, "getMatchingFluidStacks") instanceof List<?> fStacks) || fStacks.isEmpty()) return null;
             Object fStack = fStacks.get(0);
             if (fStack != null && callOrNull(fStack, "getFluid") instanceof net.minecraft.world.level.material.Fluid fluid) { return ForgeRegistries.FLUIDS.getKey(fluid); }
             return null;
         }
+
         @SuppressWarnings("deprecation")
         private static ResourceLocation extractStepMachineIcon(Object subRecipe) {
             ResourceLocation classMatch = STEP_CLASS_SIMPLE_NAME_MACHINES.get(subRecipe.getClass().getSimpleName());
@@ -624,10 +650,12 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             return DEFAULT_STEP_MACHINE;
         }
     }
+
     /** Create: Diesel Generators: diesel engines, distillation and basin fermenting. */
         public static class Diesel extends Compat.KineticAdapter {
         public static final String MOD_ID = "createdieselgenerators";
         private static final Set<String> PASSIVE_PATHS = Set.of("basin_fermenting", "bulk_fermenting", "casting", "distillation", "hammering", "wire_cutting");
+
         @Override public String getModId() { return MOD_ID; }
         @Override public int getPriority() { return 95; }
         @Override public boolean isLoaded() { return Compat.anyModLoaded(true, MOD_ID); }
@@ -646,11 +674,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             return super.formatEnergyStats(node, displayMode);
         }
         @Override public List<Component> buildEnergyTooltip(CoreModelNode node) {
-            if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) {
-                return new ArrayList<>(List.of(
-                        Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()),
-                        Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond()))));
-            }
+            if (node != null && getEnergyType(node) == CoreModelTypes.Energy.NONE) { return new ArrayList<>(List.of(Component.literal("§a~ " + Component.translatable("gui.gtcalcboard.energy_passive_stat").getString()), Component.literal(String.format(Locale.ROOT, "§7Duration: §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), node.getEffectiveCyclesPerSecond())))); }
             return super.buildEnergyTooltip(node);
         }
         @Override public void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) { Recipes.collectNativeCatalogRecipes(collector); }
@@ -662,6 +686,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
             private static final ResourceLocation ITEM_HUGE_DIESEL_ENGINE = ResourceLocation.tryParse("createdieselgenerators:huge_diesel_engine");
             private static final ResourceLocation FLUID_DIESEL = ResourceLocation.tryParse("createdieselgenerators:diesel");
             private static final ResourceKey<? extends Registry<?>> FUEL_TYPE_REGISTRY_KEY = ResourceKey.createRegistryKey(ResourceLocation.tryParse("createdieselgenerators:fuel_type"));
+
             public static boolean adaptRecipeDetails(Object emiRecipe, Object backingRecipe, CoreModelRecipe.Details details) {
                 ResourceLocation catId = Compat.EmiCategory.of(emiRecipe);
                 if (catId == null || !MOD_ID.equals(catId.getNamespace())) return false;
@@ -691,7 +716,9 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 }
                 return true;
             }
+
             private record EngineSpec(int rpm, double totalSu, double fuelMbPerSec) {}
+
             private static RegistryAccess getRegistryAccess() {
                 var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
                 if (server != null) return server.registryAccess();
@@ -701,6 +728,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 } catch (Throwable ignored) {}
                 return null;
             }
+
             private static EngineSpec deduceEngineSpec(ResourceLocation itemId, int fallbackRpm, double fallbackSu, double fallbackBurnMbPerSec) {
                 EngineSpec fallback = new EngineSpec(fallbackRpm, fallbackSu, fallbackBurnMbPerSec);
                 if (!CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded()) return fallback;
@@ -713,11 +741,9 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 String engine = ITEM_MODULAR_DIESEL_ENGINE.equals(itemId) ? "modular" : ITEM_HUGE_DIESEL_ENGINE.equals(itemId) ? "huge" : "normal";
                 Object propObj = Reflect.call(fuelObj, engine);
                 if (propObj == null) return fallback;
-                return new EngineSpec(
-                        Reflect.call(propObj, "speed") instanceof Number speed ? Math.round(speed.floatValue()) : fallbackRpm,
-                        Reflect.call(propObj, "strength") instanceof Number su ? su.doubleValue() : fallbackSu,
-                        Reflect.call(propObj, "burn") instanceof Number burn ? burn.doubleValue() * 20.0 : fallbackBurnMbPerSec);
+                return new EngineSpec(Reflect.call(propObj, "speed") instanceof Number speed ? Math.round(speed.floatValue()) : fallbackRpm, Reflect.call(propObj, "strength") instanceof Number su ? su.doubleValue() : fallbackSu, Reflect.call(propObj, "burn") instanceof Number burn ? burn.doubleValue() * 20.0 : fallbackBurnMbPerSec);
             }
+
             public static CoreModelNode createKineticGeneratorNode(ResourceLocation itemId, String displayName) {
                 if (itemId == null) return null;
                 return switch (itemId.getPath()) {
@@ -727,6 +753,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                     default -> null;
                 };
             }
+
             private static CoreModelNode buildEngineNode(ResourceLocation itemId, String displayName, String fallbackName, EngineSpec spec) {
                 String name = displayName != null && !displayName.isEmpty() ? displayName : CompatCreate.Recipes.getItemDisplayName(itemId, fallbackName);
                 CoreModelNode node = CoreModelNode.create(name, 20.0, spec.totalSu(), CoreModelTypes.Voltage.LV);
@@ -740,6 +767,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                 node.addInput(CoreModelRecipe.Stack.fluid(FLUID_DIESEL, "Diesel", spec.fuelMbPerSec(), 1.0));
                 return node;
             }
+
             public static void collectNativeCatalogRecipes(List<CoreModelRecipe.Searchable> collector) {
                 if (!CoreUtil.ModCompat.isCreateDieselGeneratorsLoaded()) return;
                 CompatCreate.Recipes.addNativeRecipe(collector, MOD_ID, "diesel_engine", "Diesel Engine", CompatCreate.Kinetic.FUEL_ENGINE, Recipes::createKineticGeneratorNode);

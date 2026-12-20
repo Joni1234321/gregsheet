@@ -27,25 +27,31 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     private List<SavedBlueprintEntry> files = List.of();
     /** What the Import and Export tabs show; the import is null until there is something to import. */
     private Subject importing, exporting;
+
     public ClientDialogBlueprints(ClientGuiScreen parent) {
         super(parent, 440, 270);
         searchBox.setResponder(s -> scroll.toTop());
     }
+
     /** One page or one folder: the other is null. */
     private record Subject(Bundle page, FolderBundle folder) {
         private static Subject of(Bundle page, FolderBundle folder) { return page == null && folder == null ? null : new Subject(page, folder); }
+
         static Subject fromFile(File file) {
             FolderBundle folder = Disk.loadFolderBlueprint(file);
             return of(folder == null ? Disk.loadBlueprint(file) : null, folder);
         }
+
         static Subject fromClipboard() {
             String code = Minecraft.getInstance().keyboardHandler.getClipboard();
             FolderBundle folder = FolderCodec.importPackageFromString(code);
             return of(folder == null ? Codec.importPackageFromString(code) : null, folder);
         }
+
         String title() { return folder != null ? folder.rootFolderName : page.metadata.title; }
         String author() { return folder != null ? folder.author : page.metadata.author; }
         String description() { return folder != null ? folder.description : page.metadata.description; }
+
         void describe(String title, String description) {
             if (folder != null) {
                 folder.setRootFolderName(title);
@@ -55,9 +61,11 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                 page.metadata.description = description;
             }
         }
+
         String code() { return folder != null ? FolderCodec.exportToString(folder) : Codec.exportToString(page.graph, title(), description(), author(), page.panX, page.panY, page.zoom); }
         File save() { return folder != null ? Disk.saveFolderBlueprint(title(), folder) : Disk.saveBlueprint(title(), page); }
     }
+
     // ---------------------------------------------------------------- opening
     public void open(Tab t) {
         visible = true;
@@ -66,12 +74,14 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         searchBox.setValue("");
         showTab(t);
     }
+
     /** Export, with every page of a folder; an empty path is the whole board. */
     public void openExportFolder(String folderPath) {
         open(Tab.FILES);
         exporting = new Subject(null, FolderCodec.createFolderPackage(folderPath, folderPath, "", author()));
         showTab(Tab.EXPORT);
     }
+
     private void showTab(Tab t) {
         tab = t;
         scroll.toTop();
@@ -89,6 +99,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             descBox.setFocused(false);
         }
     }
+
     private static String author() { return Minecraft.getInstance().player.getScoreboardName(); }
     private static String dlg(String key, Object... args) { return text("gui.gtcalcboard.dialog." + key, args); }
     private static void notice(String key, Object... args) { ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard." + key, args)); }
@@ -110,6 +121,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     }
     /** Where the row of main buttons starts, above the hint line. */
     private int buttonY() { return y() + h - 40; }
+
     private void drawFiles(Kit k, int x, int y, int w) {
         String query = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
         List<SavedBlueprintEntry> rows = files.stream().filter(f -> titleOf(f).toLowerCase(Locale.ROOT).contains(query) || f.fileName().toLowerCase(Locale.ROOT).contains(query)).toList();
@@ -128,7 +140,9 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         k.button(dlg("btn_open_folder"), x + w - 160, by, 80, 20, Disk::openBlueprintsFolder);
         k.button(dlg("btn_refresh"), x + w - 76, by, 76, 20, () -> showTab(Tab.FILES));
     }
+
     private static String titleOf(SavedBlueprintEntry file) { return file.metadata().title; }
+
     private void openFileMenu(SavedBlueprintEntry file) {
         openMenu(menu -> menu
                 .add(dlg("bp_tab_import"), () -> importFile(file))
@@ -144,18 +158,21 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
                             sound(SoundEvents.ITEM_BREAK, 1.0F);
                         })));
     }
+
     /** Null, with a message, if the file is not a blueprint. */
     private Subject readFile(SavedBlueprintEntry file) {
         Subject subject = Subject.fromFile(file.file());
         if (subject == null) notice("import_fail");
         return subject;
     }
+
     private void importFile(SavedBlueprintEntry file) {
         Subject subject = readFile(file);
         if (subject == null) return;
         importing = subject;
         showTab(Tab.IMPORT);
     }
+
     private void drawImport(Kit k, int x, int y, int w) {
         int by = buttonY();
         if (importing == null) {
@@ -175,6 +192,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             k.button(dlg("btn_import_new_page"), x + w - 130, by, 130, 20, Kit.Style.PRIMARY, this::enter);
         }
     }
+
     private void drawExport(Kit k, int x, int y, int w) {
         k.text(dlg("bp_title_label"), x, y + 4, Theme.MUTED);
         k.input(titleBox, x + 76, y, w - 76, 16);
@@ -185,6 +203,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         k.button(dlg("btn_save_to_disk"), x, by, 130, 20, this::exportToFile);
         k.button(dlg("btn_copy_clipboard"), x + w - 130, by, 130, 20, Kit.Style.PRIMARY, this::enter);
     }
+
     /** What is in the blueprint: the list of pages of a folder, or the size, power and main items of one page. */
     private void drawContents(Kit k, Subject subject, int x, int y, int w, int h) {
         if (subject.folder != null) {
@@ -204,9 +223,11 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         drawIcons(k, dlg("bp_inputs"), meta.getPrimaryInputs(), x + 8, y + 36);
         drawIcons(k, dlg("bp_outputs"), meta.getPrimaryOutputs(), x + 8, y + 58);
     }
+
     private static String count(int n, String what) { return n + " " + dlg("bp_" + what + (n == 1 ? "" : "s")); }
     /** "6 cards, 23 machines": a card can stand for several machines. */
     private static String counts(Metadata meta) { return count(meta.nodeCount, "card") + ", " + count(meta.getMachineCount(), "machine"); }
+
     /** Net power: EU first, then FE, then SU. A positive EU value is a drain. */
     private static void drawPower(Kit k, int x, int y, Metadata meta) {
         boolean eu = Math.abs(meta.netEuPerTick) > 0.01, fe = Math.abs(meta.netFePerTick) > 0.01, su = Math.abs(meta.netSuPerTick) > 0.01;
@@ -214,6 +235,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         String unit = eu || (!fe && !su) ? "EU/t" : fe ? "FE/t" : "SU";
         k.text(String.format(Locale.ROOT, "%s%,.1f %s", made > 0 ? "+" : "", made, unit), x, y, made > 0 ? Theme.POWER : made < 0 ? Theme.OUTPUT : Theme.MUTED);
     }
+
     /** A label and up to six item icons, with the rate in a tooltip. */
     private static void drawIcons(Kit k, String label, List<CoreModelRecipe.Stack> stacks, int x, int y) {
         k.text(label, x, y + 4, Theme.MUTED);
@@ -226,6 +248,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             ix += 20;
         }
     }
+
     // ---------------------------------------------------------------- actions
     @Override protected void enter() {
         if (tab == Tab.IMPORT && importing != null) {
@@ -242,15 +265,18 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         if (copied == null) notice("import_fail");
         else importing = copied;
     }
+
     private static void copy(Subject subject) {
         Minecraft.getInstance().keyboardHandler.setClipboard(subject.code());
         notice("copy_success");
         sound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F);
     }
+
     private void applyTitle() {
         String title = titleBox.getValue().trim();
         exporting.describe(title.isEmpty() ? exporting.title() : title, descBox.getValue().trim());
     }
+
     private void exportToFile() {
         applyTitle();
         File saved = exporting.save();
@@ -262,6 +288,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         sound(SoundEvents.PLAYER_LEVELUP, 1.2F);
         close();
     }
+
     private void importFolder() {
         int first = FolderCodec.importFolderToBoardManager(importing.folder, "");
         if (first >= 0) {
@@ -271,6 +298,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         }
         close();
     }
+
     private void importAsPage() {
         Bundle pkg = importing.page;
         CoreStoragePages.Page page = new CoreStoragePages.Page(importing.title());
@@ -283,10 +311,12 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         pages.switchPage(pages.getPages().size() - 1);
         imported(pkg);
     }
+
     private void importOverPage() {
         parent.getGraph().copyFrom(importing.page.graph);
         imported(importing.page);
     }
+
     private void imported(Bundle pkg) {
         parent.setPanX(pkg.panX);
         parent.setPanY(pkg.panY);
@@ -297,6 +327,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         sound(SoundEvents.PLAYER_LEVELUP, 1.1F);
         close();
     }
+
     /** Makes a new page from a recipe, set up like the base machine of a page. */
     public static class TemplateClone extends ClientDialog.Popup {
         private final EditBox recipeSearchBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.template_clone.search_hint"), 64);
@@ -306,10 +337,12 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         private CoreModelRecipe.Searchable selectedRecipe = null;
         private final List<CoreModelRecipe.Searchable> searchResults = new ArrayList<>();
         private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
+
         public TemplateClone(ClientGuiScreen parent) {
             super(parent, 380, 270);
             recipeSearchBox.setResponder(s -> updateRecipeSearch());
         }
+
         /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
         public void open(CoreStoragePages.Page page) {
             CoreStoragePages.Page basePage = page != null ? page : CoreStorage.getInstance().pageManager.getActivePage();
@@ -330,22 +363,22 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             pageNameBox.setValue("");
             pageNameBox.setFocused(false);
         }
+
         /** Up to 100 recipes whose name, category or mod contains the search text. */
         private void updateRecipeSearch() {
             searchResults.clear();
             scroll.toTop();
             String query = recipeSearchBox.getValue().trim().toLowerCase(Locale.ROOT);
-            ClientSearch.Cache.getGlobalRecipes().stream()
-                    .filter(r -> query.isEmpty() || r.displayName().toLowerCase(Locale.ROOT).contains(query)
-                            || (r.categoryName() != null && r.categoryName().toLowerCase(Locale.ROOT).contains(query))
-                            || r.modId().toLowerCase(Locale.ROOT).contains(query))
-                    .limit(100).forEach(searchResults::add);
+            ClientSearch.Cache.getGlobalRecipes().stream().filter(r -> query.isEmpty() || r.displayName().toLowerCase(Locale.ROOT).contains(query) || (r.categoryName() != null && r.categoryName().toLowerCase(Locale.ROOT).contains(query)) || r.modId().toLowerCase(Locale.ROOT).contains(query)).limit(100).forEach(searchResults::add);
         }
+
         private boolean canCreate() { return selectedRecipe != null && !pageNameBox.getValue().trim().isEmpty(); }
+
         private void select(CoreModelRecipe.Searchable recipe) {
             selectedRecipe = recipe;
             if (pageNameBox.getValue().trim().isEmpty()) pageNameBox.setValue(recipe.displayName() + " Line");
         }
+
         @Override public boolean closesOnOutsideClick() { return true; }
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, text("gui.gtcalcboard.template_clone.title"));

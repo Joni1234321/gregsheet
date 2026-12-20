@@ -14,6 +14,7 @@ public class CoreStorage {
     private final Map<String, CompoundTag> pendingExtensionTags = new ConcurrentHashMap<>();
     private static volatile Function<File, File> customSaveDirectoryProvider = null;
     private boolean autoLoaded = false;
+
     private CoreStorage() {
         // Keep the collapsed-folder list in step when folders are renamed or deleted.
         pageManager.addFolderChangeListener(event -> {
@@ -29,22 +30,26 @@ public class CoreStorage {
             if (renamed && newPath != null && !newPath.isEmpty()) { for (String f : hit) collapsed.add(newPath + f.substring(old.length())); }
         });
     }
+
     public static CoreStorage getInstance() {
         INSTANCE.ensureLoaded();
         return INSTANCE;
     }
+
     public void registerStorageExtension(String key, Extension extension) {
         if (key == null || extension == null) return;
         storageExtensions.put(key, extension);
         CompoundTag pending = pendingExtensionTags.remove(key);
         if (pending != null) extension.deserialize(pending);
     }
+
     public void ensureLoaded() {
         if (autoLoaded) return;
         autoLoaded = true;
         File defaultFile = getDefaultSaveFile();
         if (defaultFile.exists()) loadFromFile(defaultFile);
     }
+
     public void resetToDefault() {
         pageManager.resetToDefault();
         settings.resetToDefault();
@@ -52,11 +57,13 @@ public class CoreStorage {
         for (Extension ext : storageExtensions.values()) ext.onReset();
         autoLoaded = true;
     }
+
     public void reloadForCurrentContext() {
         resetToDefault();
         autoLoaded = false;
         ensureLoaded();
     }
+
     public void saveForCurrentContext() { if (autoLoaded) saveToFile(getDefaultSaveFile()); }
     // Settings
     public CoreModelTypes.PowerDisplay getPowerDisplayMode() { return settings.powerDisplayMode; }
@@ -83,6 +90,7 @@ public class CoreStorage {
     public void setMaxHarmonizeScale(int scale) { settings.maxHarmonizeScale = Math.max(1, Math.min(256, scale)); }
     public double getHarmonizeSurplusTolerance() { return settings.harmonizeSurplusTolerance; }
     public void setHarmonizeSurplusTolerance(double tolerance) { settings.harmonizeSurplusTolerance = Math.max(0.0, Math.min(0.5, tolerance)); }
+
     public double cycleHarmonizeSurplusTolerance() {
         double[] steps = {0.0, 0.01, 0.02, 0.05, 0.10, 0.20};
         double next = steps[0];
@@ -95,6 +103,7 @@ public class CoreStorage {
         setHarmonizeSurplusTolerance(next);
         return next;
     }
+
     public CoreModelTypes.WireStyle getWireStyle() { return settings.wireStyle; }
     public void cycleWireStyle() { settings.wireStyle = settings.wireStyle.next(); }
     public CoreModelTypes.PipeMod getPipeMod() { return settings.pipeMod; }
@@ -110,19 +119,23 @@ public class CoreStorage {
     public boolean isPreserveFractionalAnchor() { return settings.preserveFractionalAnchor; }
     public void setPreserveFractionalAnchor(boolean preserve) { settings.preserveFractionalAnchor = preserve; }
     public CoreModelTypes.GuiScale getBoardGuiScale() { return settings.boardGuiScale; }
+
     public CoreModelTypes.GuiScale cycleBoardGuiScale() {
         settings.boardGuiScale = settings.boardGuiScale.next();
         saveForCurrentContext();
         return settings.boardGuiScale;
     }
+
     public boolean isAddonCatalogListView() { return settings.addonCatalogListView; }
     public void setAddonCatalogListView(boolean listView) { settings.addonCatalogListView = listView; }
     public void setPageRemovalListener(Consumer<CoreStoragePages.Page> listener) { pageManager.pageRemovalListener = listener; }
+
     // Saving and loading
     public boolean saveToFile(File file) {
         CoreStoragePages.Page active = pageManager.getActivePage();
         return saveToFile(file, active.panX, active.panY, active.zoom);
     }
+
     public boolean saveToFile(File file, double panX, double panY, double zoom) {
         try {
             if (file == null) return false;
@@ -143,23 +156,20 @@ public class CoreStorage {
             // Write a temp file first, so a crash mid-save never leaves a broken board file.
             File tempFile = new File(file.getParentFile(), file.getName() + ".tmp");
             NbtIo.writeCompressed(rootTag, tempFile);
-            try {
-                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
+            try { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); } catch (AtomicMoveNotSupportedException e) { Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
             return true;
         } catch (Exception e) {
             e.printStackTrace();
             return false;
         }
     }
+
     public boolean loadFromFile(File file) {
         try {
             if (file == null || !file.exists()) return false;
             CompoundTag rootTag = NbtIo.readCompressed(file);
             settings.deserializeNBT(rootTag);
-            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) {
-                CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets"));
-            } else { CoreModelTypes.Presets.INSTANCE.clearAll(); }
+            if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) { CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets")); } else { CoreModelTypes.Presets.INSTANCE.clearAll(); }
             for (Map.Entry<String, Extension> entry : storageExtensions.entrySet()) {
                 if (rootTag.contains(entry.getKey(), Tag.TAG_COMPOUND)) { entry.getValue().deserialize(rootTag.getCompound(entry.getKey())); } else { entry.getValue().onReset(); }
             }
@@ -172,6 +182,7 @@ public class CoreStorage {
             return false;
         }
     }
+
     public File getSaveDirectory() {
         File gameDir;
         try { gameDir = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile(); } catch (Throwable t) { gameDir = new File("build/tmp"); }
@@ -179,7 +190,9 @@ public class CoreStorage {
         if (!dir.exists()) dir.mkdirs();
         return dir;
     }
+
     public static void setCustomSaveDirectoryProvider(Function<File, File> provider) { customSaveDirectoryProvider = provider; }
+
     public File getDefaultSaveFile() {
         if (customSaveDirectoryProvider != null) {
             try {
@@ -189,6 +202,7 @@ public class CoreStorage {
         }
         return new File(getSaveDirectory(), "calcboard_save.nbt");
     }
+
     /** Lets an optional part (AE2) keep its own data in the board save without the core knowing about it. */
     public interface Extension {
         void onReset();
@@ -196,6 +210,7 @@ public class CoreStorage {
         CompoundTag serialize();
         void deserialize(CompoundTag tag);
     }
+
     @FunctionalInterface
     public interface FolderListener {
         enum FolderAction { CREATED, RENAMED, MOVED, DELETED }
@@ -203,6 +218,7 @@ public class CoreStorage {
         record FolderChangeEvent(FolderAction action, String oldPath, String newPath) {}
         void onFolderChanged(FolderChangeEvent event);
     }
+
     public interface PageListener {
         default void onPageAdded(CoreStoragePages.Page page, int index) {}
         /** previousPage is null when there was none. */
@@ -213,18 +229,22 @@ public class CoreStorage {
         /** The tab was closed; the page itself still exists. */
         default void onTabClosed(CoreStoragePages.Page page, String pageId) {}
     }
+
     public enum PageType { STANDARD, MODULE }
+
     /** Looks up board pages and manages the subpages that hold module contents. */
     public static final class PageRegistry {
         private PageRegistry() {}
         /** @return the page with this ID, or null if there is none */
         public static CoreStoragePages.Page resolvePage(String pageId) { return CoreStorage.getInstance().pageManager.getPage(pageId).orElse(null); }
+
         /** @return the page that owns the graph, or the active page if none does */
         public static CoreStoragePages.Page findPageForGraph(CoreModelGraph graph) {
             if (graph == null) return null;
             CoreStorage bm = CoreStorage.getInstance();
             return bm.pageManager.getPages().stream().filter(p -> p.graph == graph).findFirst().orElse(bm.pageManager.getActivePage());
         }
+
         public static void addModuleSubPage(String subPageId, String title, CoreModelGraph subGraph, String parentPageId, String parentModuleNodeId) {
             CoreStoragePages.Page subPage = new CoreStoragePages.Page(subPageId, title, subGraph);
             subPage.setPageType(PageType.MODULE);
@@ -232,12 +252,15 @@ public class CoreStorage {
             subPage.setParentModuleNodeId(parentModuleNodeId);
             CoreStorage.getInstance().pageManager.addPage(subPage);
         }
+
         public static void removeModuleSubPage(String subPageId) { CoreStorage.getInstance().pageManager.removePage(subPageId); }
+
         /** Puts a removed subpage back, for undo. */
         public static void restoreModuleSubPage(CoreStoragePages.Page page) {
             if (page != null && CoreStorage.getInstance().pageManager.getPage(page.id).isEmpty()) { CoreStorage.getInstance().pageManager.addPage(page); }
         }
     }
+
     /** User preferences and display settings for the Calculator Board. {@link CoreStorage} reads and writes the fields. */
     public static class Settings {
         boolean hasSeenWelcomePrompt = false;
@@ -268,12 +291,14 @@ public class CoreStorage {
         boolean preserveFractionalAnchor = true;
         /** Kept as one set for good: the page list screen holds on to it. */
         final Set<String> collapsedFolders = new LinkedHashSet<>();
+
         public void resetToDefault() {
             // A fresh instance writes every field (and no collapsed folders), so reading it back restores all defaults.
             CompoundTag defaults = new CompoundTag();
             new Settings().serializeNBT(defaults);
             deserializeNBT(defaults);
         }
+
         public void serializeNBT(CompoundTag tag) {
             tag.putBoolean("hasSeenWelcomePrompt", hasSeenWelcomePrompt);
             tag.putString("powerDisplayMode", powerDisplayMode.name());
@@ -306,6 +331,7 @@ public class CoreStorage {
                 tag.put("collapsedFolders", collapsedList);
             }
         }
+
         /** Missing keys and unknown enum names leave the current value. */
         public void deserializeNBT(CompoundTag t) {
             hasSeenWelcomePrompt = bool(t, "hasSeenWelcomePrompt", hasSeenWelcomePrompt);
@@ -323,9 +349,7 @@ public class CoreStorage {
             showTimeUnitButton = bool(t, "showTimeUnitButton", showTimeUnitButton);
             showFluidUnitButton = bool(t, "showFluidUnitButton", showFluidUnitButton);
             showMultiblockBomButton = bool(t, "showMultiblockBomButton", showMultiblockBomButton);
-            if (t.contains("wireAnimationMode")) { wireAnimationMode = enumOf(t, "wireAnimationMode", wireAnimationMode); } else if (t.contains("showWirePulseAnimation")) {
-                wireAnimationMode = t.getBoolean("showWirePulseAnimation") ? CoreModelTypes.WireAnimation.RATE_MODULATED : CoreModelTypes.WireAnimation.DISABLED;
-            }
+            if (t.contains("wireAnimationMode")) { wireAnimationMode = enumOf(t, "wireAnimationMode", wireAnimationMode); } else if (t.contains("showWirePulseAnimation")) { wireAnimationMode = t.getBoolean("showWirePulseAnimation") ? CoreModelTypes.WireAnimation.RATE_MODULATED : CoreModelTypes.WireAnimation.DISABLED; }
             if (t.contains("maxHarmonizeScale")) maxHarmonizeScale = t.getInt("maxHarmonizeScale");
             if (t.contains("harmonizeSurplusTolerance")) harmonizeSurplusTolerance = t.getDouble("harmonizeSurplusTolerance");
             gridSnapEnabled = bool(t, "gridSnapEnabled", gridSnapEnabled);
@@ -339,7 +363,9 @@ public class CoreStorage {
             ListTag collapsedList = t.getList("collapsedFolders", Tag.TAG_STRING);
             for (int i = 0; i < collapsedList.size(); i++) collapsedFolders.add(collapsedList.getString(i));
         }
+
         private static boolean bool(CompoundTag t, String key, boolean current) { return t.contains(key) ? t.getBoolean(key) : current; }
+
         private static <E extends Enum<E>> E enumOf(CompoundTag t, String key, E current) {
             if (!t.contains(key)) return current;
             try { return Enum.valueOf(current.getDeclaringClass(), t.getString(key)); } catch (Exception e) { return current; }
