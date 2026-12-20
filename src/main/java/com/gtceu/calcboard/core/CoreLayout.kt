@@ -1,7 +1,9 @@
 package com.gtceu.calcboard.core
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelBox.BoxKind
+import com.gtceu.calcboard.core.CoreModelTypes.WireStyle
 import java.util.ArrayDeque
+import java.util.PriorityQueue
 import java.util.function.Function
 /**
  * Arrange: lays a page out left to right along its wires.
@@ -448,5 +450,230 @@ object CoreLayout {
 
         fun snapUp(v: Double) = if (grid > 0) Math.ceil(v / grid - 1e-9) * grid else v
         fun snapDown(v: Double) = if (grid > 0) Math.floor(v / grid + 1e-9) * grid else v
+    }
+
+    /**
+     * Finds a way round the cards for a wire whose plain shape runs through one: A* on a 10-unit grid from just outside one slot to just outside the other,
+     * leaving and entering sideways. Cards, grown by MARGIN, are walls. A step costs its length, a turn costs more (in Circuit a 45 degree turn costs less than
+     * a right angle), and a cell another output's wire runs through costs extra, so wires spread out. Pure, so it is tested without the game. Make one per
+     * rebuild of the board's wires: it caps how much searching one frame does.
+     */
+    class Router(val style: WireStyle) {
+        /** Search steps left for this frame. */
+        var steps = 4 * MAX_STEPS
+        /** Whether this frame's searching is used up: later wires keep their plain shape until the next frame. */
+        fun tired() = steps < MAX_STEPS
+
+        /**
+         * The corner points (x, y pairs) from the slot at (x1, y1) facing d1 (1 right, -1 left) to the slot at (x2, y2) facing d2, running straight out of
+         * each slot for stub first, round the cards (x, y, w, h) from near, and off cells another output has in taken. Null when there is no way within the caps.
+         */
+        fun route(x1: Float, y1: Float, d1: Float, x2: Float, y2: Float, d2: Float, stub: Float, cards: List<FloatArray>, taken: Map<Long, String>, source: String): FloatArray? {
+            val sx = cell(x1 + stub * d1)
+            val sy = cell(y1)
+            val ex = cell(x2 + stub * d2)
+            val ey = cell(y2)
+            var ox = Math.min(sx, ex) - PAD
+            var oy = Math.min(sy, ey) - PAD
+            var mx = Math.max(sx, ex) + PAD
+            var my = Math.max(sy, ey) + PAD
+            for (r in cards) {
+                ox = Math.min(ox, cell(r[0]) - 2)
+                oy = Math.min(oy, cell(r[1]) - 2)
+                mx = Math.max(mx, cell(r[0] + r[2]) + 2)
+                my = Math.max(my, cell(r[1] + r[3]) + 2)
+            }
+            val w = mx - ox + 1
+            val h = my - oy + 1
+            if (w * h > MAX_CELLS) return null
+            // Per cell: 0 free, 1 another output's wire runs there, 2 inside a card.
+            val kind = ByteArray(w * h)
+            for (j in 0 until h) { for (i in 0 until w) { if (source != (taken[key(ox + i, oy + j)] ?: source)) kind[j * w + i] = 1 } }
+            for (r in cards) {
+                val i0 = Math.ceil(((r[0] - MARGIN) / CELL - 0.5f).toDouble()).toInt() - ox
+                val i1 = Math.floor(((r[0] + r[2] + MARGIN) / CELL - 0.5f).toDouble()).toInt() - ox
+                val j0 = Math.ceil(((r[1] - MARGIN) / CELL - 0.5f).toDouble()).toInt() - oy
+                val j1 = Math.floor(((r[1] + r[3] + MARGIN) / CELL - 0.5f).toDouble()).toInt() - oy
+                for (j in Math.max(0, j0)..Math.min(h - 1, j1)) { for (i in Math.max(0, i0)..Math.min(w - 1, i1)) kind[j * w + i] = 2 }
+            }
+            val start = (sy - oy) * w + sx - ox
+            val goal = (ey - oy) * w + ex - ox
+            val first = start * 8 + (if (d1 > 0) 0 else 4)
+            val last = if (d2 > 0) 4 else 0
+            kind[start] = 0
+            kind[goal] = 0
+            // Per cell and heading: the cheapest cost found, the state it came from, and whether it is done. Queued as cost estimate bits, then state.
+            val g = FloatArray(w * h * 8) { Float.MAX_VALUE }
+            val from = IntArray(w * h * 8)
+            val done = BooleanArray(w * h * 8)
+            g[first] = 0f
+            val open = PriorityQueue<Long>()
+            open.add(first.toLong())
+            var left = MAX_STEPS
+            while (!open.isEmpty() && left > 0) {
+                val s = open.poll().toInt()
+                val c = s / 8
+                val hd = s % 8
+                val cx = c % w
+                val cy = c / w
+                if (c == goal && hd == last) {
+                    val cells = ArrayList<Int>()
+                    var t = s
+                    while (t != first) {
+                        cells.add(t / 8)
+                        t = from[t]
+                    }
+                    cells.add(start)
+                    cells.reverse()
+                    val p = FloatArray(2 * cells.size + 4)
+                    p[0] = x1
+                    p[1] = y1
+                    for (k in cells.indices) {
+                        p[2 * k + 2] = (cells[k] % w + ox + 0.5f) * CELL
+                        p[2 * k + 3] = (cells[k] / w + oy + 0.5f) * CELL
+                    }
+                    p[p.size - 2] = x2
+                    p[p.size - 1] = y2
+                    return straighten(p, y1, y2)
+                }
+                if (!done[s]) {
+                    done[s] = true
+                    for (nh in 0 until 8 step (if (style == WireStyle.CIRCUIT) 1 else 2)) {
+                        val turn = Math.min(Math.abs(nh - hd), 8 - Math.abs(nh - hd))
+                        val nx = cx + DX[nh]
+                        val ny = cy + DY[nh]
+                        // No sharp turns, no cards, and no slant across a card's corner.
+                        if (turn > 2 || nx < 0 || ny < 0 || nx >= w || ny >= h || kind[ny * w + nx].toInt() == 2 || nh % 2 == 1 && (kind[cy * w + nx].toInt() == 2 || kind[ny * w + cx].toInt() == 2)) continue
+                        val n = (ny * w + nx) * 8 + nh
+                        val dx = Math.abs(nx + ox - ex)
+                        val dy = Math.abs(ny + oy - ey)
+                        val cost = g[s] + (if (nh % 2 == 1) DIAGONAL else 1f) + (if (kind[ny * w + nx].toInt() == 1) TAKEN else 0f) + (if (turn == 1) TURN_45 else if (turn == 2) TURN_90 else 0f)
+                        if (cost >= g[n]) continue
+                        g[n] = cost
+                        from[n] = s
+                        val estimate = cost + (if (style == WireStyle.CIRCUIT) Math.max(dx, dy) + (DIAGONAL - 1) * Math.min(dx, dy) else (dx + dy).toFloat())
+                        open.add((java.lang.Float.floatToIntBits(estimate).toLong() shl 32) or n.toLong())
+                    }
+                }
+                left--
+                steps--
+            }
+            return null
+        }
+
+        companion object {
+            const val CELL = 10
+            const val PAD = 12
+            const val MAX_CELLS = 40_000
+            const val MAX_STEPS = 20_000
+            const val MARGIN = 5f
+            const val TURN_45 = 1.5f
+            const val TURN_90 = 4f
+            const val TAKEN = 3f
+            const val DIAGONAL = 1.4142f
+            const val RADIUS = 14f
+            /** Headings: east, then clockwise in 45 degree steps (y grows down). Right Angles and Curved use the even ones. */
+            val DX = intArrayOf(1, 1, 0, -1, -1, -1, 0, 1)
+            val DY = intArrayOf(0, 1, 1, 1, 0, -1, -1, -1)
+            fun cell(v: Float) = Math.floor((v / CELL).toDouble()).toInt()
+            fun key(cx: Int, cy: Int) = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
+            /** The cards (x, y, w, h) near a wire between these two points: the ones a search between them can meet. */
+            @JvmStatic fun near(x1: Float, y1: Float, x2: Float, y2: Float, cards: List<FloatArray>): List<FloatArray> = cards.filter { r -> r[0] < Math.max(x1, x2) + PAD * CELL && r[0] + r[2] > Math.min(x1, x2) - PAD * CELL && r[1] < Math.max(y1, y2) + PAD * CELL && r[1] + r[3] > Math.min(y1, y2) - PAD * CELL }
+            /** Whether the first n points of the path (x, y pairs) run through the inside of any of the cards. Slots on a card's edge do not count. */
+            @JvmStatic fun hits(p: FloatArray, n: Int, cards: List<FloatArray>) = cards.any { r -> (1 until n).any { k -> crosses(p[2 * k - 2], p[2 * k - 1], p[2 * k], p[2 * k + 1], r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1) } }
+
+            /** Whether the piece a-b runs through the box (x0, y0)-(x1, y1), by clipping it to the box. */
+            fun crosses(ax: Float, ay: Float, bx: Float, by: Float, x0: Float, y0: Float, x1: Float, y1: Float): Boolean {
+                var t0 = 0f
+                var t1 = 1f
+                val dir = floatArrayOf(ax - bx, bx - ax, ay - by, by - ay)
+                val room = floatArrayOf(ax - x0, x1 - ax, ay - y0, y1 - ay)
+                for (i in 0 until 4) {
+                    if (dir[i] == 0f) {
+                        if (room[i] < 0) return false
+                        continue
+                    }
+                    val t = room[i] / dir[i]
+                    if (dir[i] < 0) { t0 = Math.max(t0, t) }
+                    else { t1 = Math.min(t1, t) }
+                    if (t0 > t1) return false
+                }
+                return true
+            }
+
+            /** Notes the cells the path runs through as taken by its output, where no other output has them yet. */
+            @JvmStatic fun mark(p: FloatArray, source: String, taken: MutableMap<Long, String>) {
+                for (k in 1 until p.size / 2) {
+                    val dx = p[2 * k] - p[2 * k - 2]
+                    val dy = p[2 * k + 1] - p[2 * k - 1]
+                    val len = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    var t = 0f
+                    while (t < len) {
+                        taken.putIfAbsent(key(cell(p[2 * k - 2] + dx * t / len), cell(p[2 * k - 1] + dy * t / len)), source)
+                        t += CELL / 2f
+                    }
+                }
+            }
+
+            /**
+             * Puts the first and last straight runs of a path through cell middles on the slots' own heights, keeping slants at 45 degrees, and keeps only the corners.
+             * Null when the whole path is one run, which only a jog at the slot could fit.
+             */
+            fun straighten(p: FloatArray, y1: Float, y2: Float): FloatArray? {
+                val n = p.size / 2
+                var a = 1
+                var b = n - 2
+                while (a < n - 1 && p[2 * a + 1] == p[3]) a++
+                while (b > 0 && p[2 * b + 1] == p[2 * n - 3]) b--
+                if (a == n - 1) return null
+                for (k in 1 until a) p[2 * k + 1] = y1
+                for (k in b + 1 until n - 1) p[2 * k + 1] = y2
+                if (p[2 * a] != p[2 * a - 2]) { p[2 * a - 2] = p[2 * a] - Math.signum(p[2 * a] - p[2 * a - 2]) * Math.abs(p[2 * a + 1] - y1) }
+                if (p[2 * b + 2] != p[2 * b]) { p[2 * b + 2] = p[2 * b] + Math.signum(p[2 * b + 2] - p[2 * b]) * Math.abs(p[2 * b + 1] - y2) }
+                val q = FloatArray(p.size)
+                var m = 0
+                for (k in 0 until n) {
+                    val x = p[2 * k]
+                    val y = p[2 * k + 1]
+                    if (m > 0 && Math.abs(x - q[2 * m - 2]) < 0.01f && Math.abs(y - q[2 * m - 1]) < 0.01f) continue
+                    // A point in line with the two before it replaces the middle one.
+                    if (m > 1 && Math.abs((q[2 * m - 2] - q[2 * m - 4]) * (y - q[2 * m - 1]) - (q[2 * m - 1] - q[2 * m - 3]) * (x - q[2 * m - 2])) < 0.5f) m--
+                    q[2 * m] = x
+                    q[2 * m + 1] = y
+                    m++
+                }
+                return q.copyOf(2 * m)
+            }
+
+            /** Rounds each corner of the path into a short curve, for the Curved style. */
+            @JvmStatic fun smooth(p: FloatArray): FloatArray {
+                val n = p.size / 2
+                var m = 1
+                val q = FloatArray(12 * n - 20)
+                q[0] = p[0]
+                q[1] = p[1]
+                for (k in 1 until n - 1) {
+                    val cx = p[2 * k]
+                    val cy = p[2 * k + 1]
+                    val la = Math.hypot((p[2 * k - 2] - cx).toDouble(), (p[2 * k - 1] - cy).toDouble()).toFloat()
+                    val lb = Math.hypot((p[2 * k + 2] - cx).toDouble(), (p[2 * k + 3] - cy).toDouble()).toFloat()
+                    val r = Math.min(RADIUS, Math.min(la, lb) / 2)
+                    val ax = cx + (p[2 * k - 2] - cx) / la * r
+                    val ay = cy + (p[2 * k - 1] - cy) / la * r
+                    val bx = cx + (p[2 * k + 2] - cx) / lb * r
+                    val by = cy + (p[2 * k + 3] - cy) / lb * r
+                    for (i in 0..5) {
+                        val t = i / 5f
+                        val u = 1 - t
+                        q[2 * m] = u * u * ax + 2 * u * t * cx + t * t * bx
+                        q[2 * m + 1] = u * u * ay + 2 * u * t * cy + t * t * by
+                        m++
+                    }
+                }
+                q[2 * m] = p[2 * n - 2]
+                q[2 * m + 1] = p[2 * n - 1]
+                return q
+            }
+        }
     }
 }

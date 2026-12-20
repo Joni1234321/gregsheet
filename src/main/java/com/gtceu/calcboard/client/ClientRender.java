@@ -803,16 +803,16 @@ public final class ClientRender {
                 ResolvedWireEndpoints e = wire.pts();
                 int n = power.contains(wire.edge()) ? Connections.rail(e.x1(), e.y1(), e.x2(), e.y2(), e.fromDirX(), e.toDirX(), railTop.get(wire.source()), path) : Connections.path(e.x1(), e.y1(), e.x2(), e.y2(), e.fromDirX(), e.toDirX(), laneOf[w], path);
                 shapes[w] = Arrays.copyOf(path, 2 * n);
-                List<float[]> near = CoreLayoutRouter.near(e.x1(), e.y1(), e.x2(), e.y2(), cards);
-                if (power.contains(wire.edge()) || !CoreLayoutRouter.hits(shapes[w], n, near)) {
-                    CoreLayoutRouter.mark(shapes[w], wire.source(), taken);
+                List<float[]> near = CoreLayout.Router.near(e.x1(), e.y1(), e.x2(), e.y2(), cards);
+                if (power.contains(wire.edge()) || !CoreLayout.Router.hits(shapes[w], n, near)) {
+                    CoreLayout.Router.mark(shapes[w], wire.source(), taken);
                     continue;
                 }
                 keys[w] = new float[7 + 4 * near.size()];
                 System.arraycopy(new float[]{e.x1(), e.y1(), e.x2(), e.y2(), e.fromDirX(), e.toDirX(), style.ordinal()}, 0, keys[w], 0, 7);
                 for (int k = 0; k < near.size(); k++) System.arraycopy(near.get(k), 0, keys[w], 7 + 4 * k, 4);
             }
-            var router = new CoreLayoutRouter(style);
+            var router = new CoreLayout.Router(style);
             for (int w = 0; w < all.size(); w++) {
                 if (keys[w] == null) continue;
                 Resolved wire = all.get(w);
@@ -823,12 +823,12 @@ public final class ClientRender {
                         kept = null;
                         dirty = Toggle.ON;
                     } else {
-                        float[] found = router.route(e.x1(), e.y1(), e.fromDirX(), e.x2(), e.y2(), e.toDirX(), Connections.STUB, CoreLayoutRouter.near(e.x1(), e.y1(), e.x2(), e.y2(), cards), taken, wire.source());
-                        routes.put(wire.edge(), kept = new Route(keys[w], found != null && style == CoreModelTypes.WireStyle.CURVED ? CoreLayoutRouter.smooth(found) : found));
+                        float[] found = router.route(e.x1(), e.y1(), e.fromDirX(), e.x2(), e.y2(), e.toDirX(), Connections.STUB, CoreLayout.Router.near(e.x1(), e.y1(), e.x2(), e.y2(), cards), taken, wire.source());
+                        routes.put(wire.edge(), kept = new Route(keys[w], found != null && style == CoreModelTypes.WireStyle.CURVED ? CoreLayout.Router.smooth(found) : found));
                     }
                 }
                 if (kept != null && kept.path() != null) shapes[w] = kept.path();
-                CoreLayoutRouter.mark(shapes[w], wire.source(), taken);
+                CoreLayout.Router.mark(shapes[w], wire.source(), taken);
             }
             routes.keySet().retainAll(new HashSet<>(all.stream().map(Resolved::edge).toList()));
             return shapes;
