@@ -21,6 +21,7 @@ import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 /** AE2 screens: the crafting time banner, pattern tooltips, Shift+A pattern pages, and parts list to pattern. */
 public final class CompatAe2Gui {
     private CompatAe2Gui() {}
@@ -38,7 +39,7 @@ public final class CompatAe2Gui {
         if (mc.player != null) mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.6f, 1.0f);
     }
 
-    /** On AE2's Crafting Confirm screen: a banner above it with the estimated time and the slowest step, which opens its linked page when clicked. Also adds a line to encoded pattern tooltips. */
+    /** AE2 Crafting Confirm banner: time and slowest step (click opens its page); also a pattern tooltip line. */
     public static class CraftConfirm {
         /** Holds the link to the slowest step's page, as drawn last frame. */
         private static final Kit kit = new Kit();
@@ -150,7 +151,7 @@ public final class CompatAe2Gui {
                 if (eta.coProcessors() > 0) lines.add(line(Theme.MUTED, text("gui.gtcalcboard.ae2.eta.coprocessors", eta.coProcessors())));
                 for (CompatAe2.PlanStep step : eta.steps()) {
                     boolean isLinked = isLinked(step.boundPageId());
-                    lines.add(line(Theme.MUTED, step.stepName() + " x" + step.totalCount() + ": " + CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks() / 20.0)).append(line(isLinked ? Theme.INPUT : Theme.FAINT, " (" + (isLinked ? step.boundPageName() : text("gui.gtcalcboard.ae2.eta.standard")) + ")")));
+                    lines.add(line(Theme.MUTED, step.stepName() + " x" + step.totalCount() + ": " + CompatAe2.PlanEvaluator.formatEtaDuration(step.totalDurationTicks() / TICKS_PER_SECOND)).append(line(isLinked ? Theme.INPUT : Theme.FAINT, " (" + (isLinked ? step.boundPageName() : text("gui.gtcalcboard.ae2.eta.standard")) + ")")));
                 }
                 lines.add(line(Theme.FAINT, text("gui.gtcalcboard.ae2.eta.disclaimer")));
                 k.g.renderComponentTooltip(k.font, lines, k.mouseX, k.mouseY);

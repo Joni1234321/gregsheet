@@ -203,7 +203,7 @@ public class ClientGuiCard {
                 playClickSound(1.1F);
                 return true;
             }
-            if (node.isJunction()) { return handleRerouteClick(widget, mouseX, mouseY, button); }
+            if (node.isJunction()) { return handleJunctionClick(widget, mouseX, mouseY, button); }
             // Clicking the machine in the middle of the card picks another machine, as in the author's mod.
             if (button == 0 && parent != null && widget.getLayoutBounds().machineIconBounds.contains(mouseX, mouseY)) {
                 parent.selectNode(node.id, false);
@@ -270,14 +270,14 @@ public class ClientGuiCard {
             CoreModelGraph sub = node.getSubGraph();
             List<CoreModelNode> subNodes = sub != null ? new ArrayList<>(sub.getNodes()) : Collections.emptyList();
             List<CoreModelGraph.ConnectionEdge> subEdges = sub != null ? new ArrayList<>(sub.getConnections()) : Collections.emptyList();
-            List<CoreModelBox> subFrames = sub != null ? new ArrayList<>(sub.getFrames()) : Collections.emptyList();
+            List<CoreModelBox> subBoxes = sub != null ? new ArrayList<>(sub.getBoxes()) : Collections.emptyList();
             List<CoreModelBox.Note> subNotes = sub != null ? new ArrayList<>(sub.getStickyNotes()) : Collections.emptyList();
             CoreStoragePages.Page subPage = node.getSubPageId() != null ? CoreStorage.getInstance().pageManager.getPage(node.getSubPageId()).orElse(null) : null;
             if (CoreSolverModules.expandModule(parent.getGraph(), node)) {
                 Set<String> subNodeIds = new HashSet<>();
                 for (CoreModelNode sn : subNodes) subNodeIds.add(sn.id);
                 List<CoreModelGraph.ConnectionEdge> restoredEdges = edgesTouching(parent.getGraph(), subNodeIds::contains);
-                parent.recordCommand(new CoreHistory.ExpandModule(node, subNodes, restoredEdges, moduleEdges, subFrames, subNotes, subPage));
+                parent.recordCommand(new CoreHistory.ExpandModule(node, subNodes, restoredEdges, moduleEdges, subBoxes, subNotes, subPage));
                 parent.rebuildWidgets();
                 parent.markSummaryDirty();
                 ClientTutorial.INSTANCE.onModuleExpanded();
@@ -310,7 +310,7 @@ public class ClientGuiCard {
         }
 
         private static String getBaseDisplayName(CoreModelNode node) {
-            CoreModelRecipe.Stack stack = node.isJunction() ? node.getRerouteIngredient() : null;
+            CoreModelRecipe.Stack stack = node.isJunction() ? node.getJunctionIngredient() : null;
             return stack != null ? stack.getDisplayName() : node.name;
         }
 
@@ -366,7 +366,7 @@ public class ClientGuiCard {
             widget.invalidateCache();
         }
 
-        private static boolean handleRerouteClick(ClientGuiCard widget, double mouseX, double mouseY, int button) {
+        private static boolean handleJunctionClick(ClientGuiCard widget, double mouseX, double mouseY, int button) {
             CoreModelNode node = widget.node;
             ClientGuiScreen parent = widget.parent;
             if (widget.getHoveredInputPortIndex(mouseX, mouseY) >= 0 || widget.getHoveredOutputPortIndex(mouseX, mouseY) >= 0) { return false; }

@@ -13,12 +13,14 @@ import net.minecraft.network.chat.Component;
 import java.util.function.*;
 import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 public final class ClientDialogDetails {
     private static final int PW = ClientGuiWidgets.DetailsPanel.PANEL_WIDTH;
     private static final int CONTENT_W = PW - 16;
     private ClientDialogDetails() {}
 
-    public interface SubInspector {
+    public interface Section {
         void bind(ClientGuiCard targetWidget);
         void render(GuiGraphics graphics, Font font, int px, int py, int ph, int mouseX, int mouseY);
         boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button);
@@ -33,8 +35,8 @@ public final class ClientDialogDetails {
         k.text(k.font.plainSubstrByWidth(value, CONTENT_W - 8), x + 5, y + 18, color);
     }
 
-    /** An inspector that owns a Kit: it draws its parts with their click actions, and a left click runs the part under the mouse. */
-    abstract static class Base implements SubInspector {
+    /** A Details section with its own Kit; a left click runs the part under the mouse. */
+    abstract static class Base implements Section {
         protected final ClientGuiScreen screen;
         protected final Kit kit = new Kit();
         protected ClientGuiCard targetWidget;
@@ -45,7 +47,7 @@ public final class ClientDialogDetails {
         @Override public Component getPendingTooltip() { return pendingTooltip; }
         @Override public void render(GuiGraphics graphics, Font font, int px, int py, int ph, int mouseX, int mouseY) { pendingTooltip = draw(kit.begin(graphics, mouseX, mouseY), px, py); }
         @Override public boolean mouseClicked(int px, int py, double mouseX, double mouseY, int button) { return button == 0 && kit.click(mouseX, mouseY); }
-        /** Draws the inspector and its click actions; returns the tooltip of the hovered part, or null. */
+        /** Draws the section and its click actions; returns the tooltip of the hovered part, or null. */
         abstract Component draw(Kit k, int px, int py);
         /** The bound node, or null when nothing is bound. */
         CoreModelNode node() { return targetWidget != null ? targetWidget.node : null; }
@@ -62,7 +64,7 @@ public final class ClientDialogDetails {
         @Override Component draw(Kit k, int px, int py) {
             CoreModelNode node = node();
             if (node == null) return null;
-            var boundStack = node.getRerouteIngredient();
+            var boundStack = node.getJunctionIngredient();
             String title = boundStack != null ? boundStack.getDisplayName() : tr("inspector.junction_title");
             panelHeader(k, px, py, PW, title, boundStack == null ? null : () -> ClientRender.Ingredients.render(k.g, boundStack, px + 4, py + 3));
             int x = px + 8;
@@ -100,7 +102,7 @@ public final class ClientDialogDetails {
             double netRate = inRate - outRate;
             statRow(k, x, y + 6, CONTENT_W, tr("inspector.inflow_rate"), "+" + ClientGuiFormat.formatRate(inRate, boundStack), Theme.POWER);
             statRow(k, x, y + 20, CONTENT_W, tr("inspector.outflow_rate"), "-" + ClientGuiFormat.formatRate(outRate, boundStack), Theme.OUTPUT);
-            int netCol = Math.abs(netRate) < 1e-4 ? Theme.MUTED : (netRate > 0 ? Theme.INPUT : Theme.PROBLEM);
+            int netCol = Math.abs(netRate) < EPS ? Theme.MUTED : (netRate > 0 ? Theme.INPUT : Theme.PROBLEM);
             statRow(k, x, y + 34, CONTENT_W, tr("inspector.net_rate"), (netRate >= 0 ? "+" : "") + ClientGuiFormat.formatRate(netRate, boundStack), netCol);
             return null;
         }
@@ -238,7 +240,7 @@ public final class ClientDialogDetails {
             k.closeBox(x + w - 17, y + 4, null);
         }
 
-        /** The Details panel of a machine: a title bar, then the parts that apply to the machine, top to bottom. Each part draws itself with its click actions, which run on the next click. */
+        /** A machine's Details panel: a title bar, then the parts that apply to it. */
         static class MachineParts extends ClientDialogDetails.Base {
             private static final int PW = ClientGuiWidgets.DetailsPanel.PANEL_WIDTH;
             private static final String[] BACTERIA_LABELS = {"5/1", "5/5", "1/5"};
@@ -392,11 +394,11 @@ public final class ClientDialogDetails {
 
             static int tierControlsHeight(CoreModelNode node) {
                 if (node.getTargetTier() == null) return 0;
-                int count = inspectorTiers(node).size();
+                int count = detailsTiers(node).size();
                 return count == 0 ? 0 : ((count + 3) / 4) * 20 - 4;
             }
 
-            static List<CoreModelTypes.Voltage> inspectorTiers(CoreModelNode node) {
+            static List<CoreModelTypes.Voltage> detailsTiers(CoreModelNode node) {
                 if (CompatGregtechCombustion.isCombustionFamily(node)) { return CompatGregtechCombustion.getAvailableCombustionTiers(); }
                 if (node.isTurbine()) {
                     if (!node.isMultiblock()) { return List.of(CoreModelTypes.Voltage.LV, CoreModelTypes.Voltage.MV, CoreModelTypes.Voltage.HV); }
@@ -438,7 +440,7 @@ public final class ClientDialogDetails {
                 CoreModelTypes.Voltage currentTier = node.getTargetTier();
                 // An energy hatch decides the tier, so the chips are locked.
                 boolean locked = CompatGregtechHatches.EnergyCalculator.hasEnergyHatch(node);
-                int i = tierGrid(k, inspectorTiers(node), x, y + 12, w, currentTier, locked ? null : this::applyTier);
+                int i = tierGrid(k, detailsTiers(node), x, y + 12, w, currentTier, locked ? null : this::applyTier);
                 if (!locked || i < 0) return null;
                 return Component.translatable("gui.gtcalcboard.inspector.tier_locked_by_energy_hatch", currentTier != null ? currentTier.name : "Unknown");
             }
@@ -477,7 +479,7 @@ public final class ClientDialogDetails {
                 int color = hatch != null ? Theme.POWER : Theme.PROBLEM;
                 k.box(x, y + 12, w, 20, Theme.CARD, color);
                 k.text(k.font.plainSubstrByWidth(banner, w - 8), x + 6, y + 18, color);
-                List<CoreModelTypes.Voltage> tiers = inspectorTiers(node);
+                List<CoreModelTypes.Voltage> tiers = detailsTiers(node);
                 CoreModelTypes.Voltage current = hatch != null ? hatch.tier : null;
                 int i = tierGrid(k, tiers, x, y + 36, w, current, t -> {
                     if (t != current && CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, t)) {
@@ -524,7 +526,7 @@ public final class ClientDialogDetails {
                 }
                 field(k, x, y + 34, w, 18, null);
                 double ratePerTick = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), curMode) : (node.getBaseEUt() > 0 ? node.getBaseEUt() : 4.0) * 2.0;
-                String flowText = tr("inspector.steam_flow", String.format(Locale.ROOT, "%.1f", ratePerTick), String.format(Locale.ROOT, "%,.0f", ratePerTick * 20.0));
+                String flowText = tr("inspector.steam_flow", String.format(Locale.ROOT, "%.1f", ratePerTick), String.format(Locale.ROOT, "%,.0f", ratePerTick * TICKS_PER_SECOND));
                 k.g.drawCenteredString(k.font, flowText, x + w / 2, y + 39, Theme.TEXT);
                 return null;
             }

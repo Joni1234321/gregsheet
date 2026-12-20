@@ -2,6 +2,8 @@ package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import com.gtceu.calcboard.CoreModelGraph.PortKey;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 /**
  * The steady state of one board: how fast each machine runs and how much each wire carries.
  * Every machine starts at full speed; then, until nothing changes, each wire gets its share of what its producer makes and
@@ -10,7 +12,6 @@ import java.util.*;
  */
 public final class CoreSolver {
     private CoreSolver() {}
-    static final double EPS = 1e-4;
 
     /** What one slot needs or makes, and what its wires bring or take. */
     public record PortFlowStats(double requiredOrProducedRate, double connectedRate, int connectionCount, boolean isConnected, double effectiveRate, boolean isUpstreamThrottled, boolean isSteadyStateRecirculating, double externalSupplyRate, double loopSupplyRate, double recirculationRatio, boolean isUnfedDampedLoop) {
@@ -35,7 +36,7 @@ public final class CoreSolver {
         public boolean isSurplus() { return isInputSurplus(); }
     }
 
-    /** A loop on the board (a strongly connected part): its members, how much of what goes round comes back, and how fast its slowest machine runs. */
+    /** A loop on the board: its members, how much comes back round, and its slowest machine's speed. */
     public record Loop(Set<String> nodeIds, double gain, double speed) {
         public boolean contains(CoreModelNode n) { return n != null && nodeIds.contains(n.id); }
         /** Runs below full speed: Fit Loop scales its machines down to that speed. */
@@ -73,7 +74,7 @@ public final class CoreSolver {
     /** How a producer slot's output would be shared over its wires, by the split rules. */
     public static Map<ConnectionEdge, Double> share(CoreModelGraph g, CoreModelNode p, int out, double total) { return flow(g).allocate(p, flow(g).outs(p.id, out), total, Map.of()); }
 
-    /** Fit Loop: scales a slowed loop's machines down to the speed it can keep. Returns each changed machine's old and new count. */
+    /** Fit Loop: slows a loop's machines to the speed it can keep. Returns old and new counts. */
     public static Map<String, double[]> fitLoop(CoreModelGraph g, CoreModelNode n) {
         Map<String, double[]> changed = new LinkedHashMap<>();
         Loop loop = loopOf(g, n);
@@ -81,7 +82,7 @@ public final class CoreSolver {
         for (String id : loop.nodeIds()) {
             CoreModelNode m = g.findNodeById(id);
             double before = m.getMachineCount(), after = Math.max(0.001, before * loop.speed());
-            if (m.isJunction() || Math.abs(before - after) <= 0.0001) continue;
+            if (m.isJunction() || Math.abs(before - after) <= EPS) continue;
             m.setMachineCount(after);
             changed.put(id, new double[]{before, after});
         }
@@ -226,7 +227,7 @@ public final class CoreSolver {
             return s;
         }
 
-        /** What a producer slot sends out. A junction passes on what comes in, plus its own supply, minus its drain; a plain one with nothing coming in supplies what is asked. */
+        /** What a producer slot sends. A junction: what comes in + supply - drain; alone, what is asked. */
         double output(CoreModelNode p, int out) {
             if (p == null || out < 0) return 0.0;
             if (!p.isJunction()) return out < p.outputs.size() ? p.getOutputSlotRate(out, false) * speed(p) : 0.0;
@@ -237,7 +238,7 @@ public final class CoreSolver {
             return ins(p.id, 0).isEmpty() ? portDemand(p, 0, true) : in;
         }
 
-        /** What a consumer slot takes: a machine at its speed (or full speed); a junction its drain and export plus what follows it, less its own supply. */
+        /** What a consumer slot takes: a machine at its speed; a junction its drain and what follows, less supply. */
         double demand(CoreModelNode c, int in, boolean effective) { return demand(c, in, effective, new HashSet<>()); }
 
         private double demand(CoreModelNode c, int in, boolean effective, Set<String> visiting) {
@@ -262,7 +263,7 @@ public final class CoreSolver {
             return total;
         }
 
-        /** What a slot fed by several wires asks of one: what the others do not bring (as of the last round), but at least an even part. */
+        /** What a slot fed by several wires asks of one: what the others don't bring, at least an even part. */
         double asked(ConnectionEdge e) {
             double need = demand(node(e.toNodeId()), e.inputIndex(), true);
             List<ConnectionEdge> feeds = ins(e.toNodeId(), e.inputIndex());
@@ -282,7 +283,7 @@ public final class CoreSolver {
             allocate(p, wires, total, virtual).forEach(flow::put);
         }
 
-        /** How a producer's output would be shared over these wires; virtual ones (links to other pages) ask for their given demand. */
+        /** How a producer's output is shared over these wires; links to other pages ask their given demand. */
         Map<ConnectionEdge, Double> allocate(CoreModelNode p, List<ConnectionEdge> wires, double total, Map<ConnectionEdge, Double> virtual) {
             if (wires.size() == 1 && !wires.get(0).hasFixedLimit()) {
                 ConnectionEdge e = wires.get(0);
@@ -295,7 +296,7 @@ public final class CoreSolver {
             return s.alloc;
         }
 
-        /** The rules for sharing: fixed limits first, then by priority, then by demand (Proportional), evenly (Equal) or by wire weight (Weighted); void sinks take what is left. */
+        /** Sharing: fixed limits, then priority, then Proportional / Equal / Weighted; voids take the rest. */
         final class Splitter {
             final List<ConnectionEdge> wires;
             final Map<ConnectionEdge, Double> demand;
@@ -483,7 +484,7 @@ public final class CoreSolver {
 
         private static String key(CoreModelRecipe.Stack s) { return s.type + ":" + s.id; }
 
-        /** Input slot numbers for the screen: what it needs at full and current speed, what its wires bring, and what of that comes round a loop. */
+        /** Input slot numbers: need at full and current speed, what wires bring, and what comes round a loop. */
         PortFlowStats inputStats(CoreModelNode n, int in) {
             if (n == null || in < 0 || (n.isJunction() ? in != 0 : in >= n.inputs.size())) return PortFlowStats.NONE;
             double drain = n.isFixedDrain() ? n.getExternalDrainRate() : 0.0;
@@ -562,7 +563,7 @@ public final class CoreSolver {
         parts.add(part);
     }
 
-    /** A finite batch run worked out from the board's steady state: how long it takes, what goes in and comes out, and the energy it uses. */
+    /** A finite batch run from the board's steady state: time, ins and outs, and energy. */
     public static final class Batch {
         private Batch() {}
 
@@ -571,7 +572,7 @@ public final class CoreSolver {
             double rate = findReferenceRate(summary, ref, isInputRef);
             if (!(rate > 1e-9) || Double.isInfinite(rate)) return Result.empty(summary, ref, amount, isInputRef, Double.POSITIVE_INFINITY);
             double seconds = amount / rate;
-            return new Result(ref, amount, isInputRef, seconds, Math.round(seconds * 20.0), scale(summary.rawInputs(), seconds, isInputRef ? ref : null, amount), scale(summary.netOutputs(), seconds, isInputRef ? null : ref, amount), scale(summary.voidedOutputs(), seconds, null, 0.0), seconds * 20.0 * summary.totalEUt(), seconds * 20.0 * summary.totalFE(), seconds * summary.totalSU(), tier(summary), summary.totalMachineCount());
+            return new Result(ref, amount, isInputRef, seconds, Math.round(seconds * TICKS_PER_SECOND), scale(summary.rawInputs(), seconds, isInputRef ? ref : null, amount), scale(summary.netOutputs(), seconds, isInputRef ? null : ref, amount), scale(summary.voidedOutputs(), seconds, null, 0.0), seconds * 20.0 * summary.totalEUt(), seconds * 20.0 * summary.totalFE(), seconds * summary.totalSU(), tier(summary), summary.totalMachineCount());
         }
 
         public static double findReferenceRate(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack ref, boolean isInputRef) {

@@ -28,7 +28,7 @@ public class ClientDialog {
     public ClientTutorialUi.ExitConfirm tutorialExitDialog;
     public ClientDialogAllPages allPagesDialog;
     public ClientDialogBlueprints blueprintsDialog;
-    public ClientDialogEdit.Box frameEditDialog;
+    public ClientDialogEdit.Box boxEditDialog;
     public ClientDialogEdit.Note noteEditDialog;
     public ClientDialogTools.Settings settingsDialog;
     public ClientDialogTools.AutoConnect autoConnectDialog;
@@ -51,7 +51,7 @@ public class ClientDialog {
         if (tutorialExitDialog == null) tutorialExitDialog = new ClientTutorialUi.ExitConfirm(screen);
         if (allPagesDialog == null) allPagesDialog = new ClientDialogAllPages(screen);
         if (blueprintsDialog == null) blueprintsDialog = new ClientDialogBlueprints(screen);
-        if (frameEditDialog == null) frameEditDialog = new ClientDialogEdit.Box(screen);
+        if (boxEditDialog == null) boxEditDialog = new ClientDialogEdit.Box(screen);
         if (noteEditDialog == null) noteEditDialog = new ClientDialogEdit.Note(screen);
         if (settingsDialog == null) settingsDialog = new ClientDialogTools.Settings(screen);
         if (autoConnectDialog == null) autoConnectDialog = new ClientDialogTools.AutoConnect(screen);
@@ -65,7 +65,7 @@ public class ClientDialog {
         welcomeDialog.screen = screen;
         tutorialLauncherDialog.screen = screen;
         allModals.clear();
-        for (Modal modal : new Modal[] {quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineSelectorDialog, machineConfigDialog, tutorialExitDialog, blueprintsDialog, frameEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog}) { trackModal(modal); }
+        for (Modal modal : new Modal[] {quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineSelectorDialog, machineConfigDialog, tutorialExitDialog, blueprintsDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog}) { trackModal(modal); }
     }
 
     private void trackModal(Modal modal) { if (modal != null && !allModals.contains(modal)) allModals.add(modal); }
@@ -237,9 +237,9 @@ public class ClientDialog {
         push(machineConfigDialog);
     }
 
-    public void openFrameEditDialog(CoreModelBox frame) {
-        if (frame == null) return;
-        frameEditDialog = show(frameEditDialog, () -> new ClientDialogEdit.Box(screen), d -> d.open(frame));
+    public void openBoxEditDialog(CoreModelBox box) {
+        if (box == null) return;
+        boxEditDialog = show(boxEditDialog, () -> new ClientDialogEdit.Box(screen), d -> d.open(box));
     }
 
     public void openNoteEditDialog(CoreModelBox.Note note) {
@@ -374,7 +374,7 @@ public class ClientDialog {
             return was;
         }
 
-        /** A scrolling list: striped rows cut off at the edges, the mouse wheel and a scroll bar to drag. Keep one Scroll per list; the row drawer gets each row in view, with its place and width. */
+        /** A scrolling list with striped rows, wheel and draggable bar. Keep one Scroll per list. */
         <T> void list(Scroll s, List<T> items, int x, int y, int w, int h, int rowH, RowDrawer<T> rows) {
             box(x, y, w, h, Theme.SLOT, Theme.SLOT_LINE);
             s.place(x + 1, y + 1, w - 2, h - 2, rowH, items.size());
@@ -640,7 +640,7 @@ public class ClientDialog {
         }
     }
 
-    /** A small right-click menu of words. Red rows are for deleting. It opens at the mouse and stays inside the given right and bottom edges. */
+    /** A small right-click menu at the mouse, kept inside the given edges. Red rows delete. */
     static final class Menu {
         private static final int ROW_H = 14;
         private record Item(String label, boolean danger, Runnable action) {}

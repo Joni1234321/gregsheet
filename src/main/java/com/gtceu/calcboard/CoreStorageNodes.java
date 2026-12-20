@@ -29,7 +29,7 @@ public final class CoreStorageNodes {
         CoreModelRoles.Role role = node.role;
         if (role != null) {
             tag.putString("roleType", role.getRoleType().name());
-            // Written flat on the node tag, which every version reads. Saves from before also hold a "roleData" copy, still read on load.
+            // Written flat on the node tag. Older saves also have a "roleData" copy, still read on load.
             role.serializeRoleNBT(tag, visitedGraphs, depth);
         }
         if (node.getSteamMode() != null && node.getSteamMode() != CoreModelTypes.SteamMode.NONE) { tag.putString("steamMode", node.getSteamMode().name()); }
@@ -77,7 +77,7 @@ public final class CoreStorageNodes {
         }
         if (node.isJunction()) {
             CoreModelRecipe.Stack bound = node.asJunction() != null ? node.asJunction().boundIngredient : null;
-            if (bound != null) { CoreModelNodeLogic.Junction.bindRerouteIngredient(node, bound); } else if (!node.inputs.isEmpty()) { node.bindRerouteIngredient(node.inputs.get(0)); } else if (!node.outputs.isEmpty()) { node.bindRerouteIngredient(node.outputs.get(0)); }
+            if (bound != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(node, bound); } else if (!node.inputs.isEmpty()) { node.bindJunctionIngredient(node.inputs.get(0)); } else if (!node.outputs.isEmpty()) { node.bindJunctionIngredient(node.outputs.get(0)); }
         } else {
             if (tag.contains("baseSpec", Tag.TAG_COMPOUND)) { node.setBaseSpecOnly(CoreModelRecipe.Spec.deserializeNBT(tag.getCompound("baseSpec"))); } else { reconstructLegacyBaseSpec(node); }
             node.syncProjectedPorts();
@@ -157,9 +157,9 @@ public final class CoreStorageNodes {
     public static class Clipboard {
         public static final Clipboard INSTANCE = new Clipboard();
 
-        public record PasteResult(List<CoreModelNode> nodes, List<CoreModelBox.Note> notes, List<CoreModelBox> frames, List<CoreModelGraph.ConnectionEdge> edges) {
+        public record PasteResult(List<CoreModelNode> nodes, List<CoreModelBox.Note> notes, List<CoreModelBox> boxes, List<CoreModelGraph.ConnectionEdge> edges) {
             public boolean isEmpty() { return size() == 0; }
-            public int size() { return nodes.size() + notes.size() + frames.size(); }
+            public int size() { return nodes.size() + notes.size() + boxes.size(); }
         }
 
         private CompoundTag clipboardData = null;
@@ -173,22 +173,22 @@ public final class CoreStorageNodes {
 
         public void copy(CoreModelGraph graph, Set<String> selectedNodeIds) { copy(graph, selectedNodeIds, Collections.emptySet(), Collections.emptySet()); }
 
-        /** Selecting one layer of a compound machine copies all its layers and their frame. */
-        public void copy(CoreModelGraph graph, Set<String> selectedNodeIds, Set<String> selectedNoteIds, Set<String> selectedFrameIds) {
+        /** Selecting one layer of a compound machine copies all its layers and their Box. */
+        public void copy(CoreModelGraph graph, Set<String> selectedNodeIds, Set<String> selectedNoteIds, Set<String> selectedBoxIds) {
             Set<String> nodeIds = new HashSet<>(selectedNodeIds);
             for (CoreModelNode n : graph.getNodes()) {
                 if (selectedNodeIds.contains(n.id) && n.isCompoundNode()) { for (CoreModelNode sib : graph.findCompoundSiblingNodes(n.getCompoundGroupId())) nodeIds.add(sib.id); }
             }
             List<CoreModelNode> nodes = graph.getNodes().stream().filter(n -> nodeIds.contains(n.id)).toList();
             List<CoreModelBox.Note> notes = graph.getStickyNotes().stream().filter(n -> selectedNoteIds.contains(n.id)).toList();
-            Set<String> frameIds = new HashSet<>(selectedFrameIds);
+            Set<String> boxIds = new HashSet<>(selectedBoxIds);
             for (CoreModelNode n : nodes) {
                 if (!n.isCompoundNode()) continue;
-                CoreModelBox compoundFrame = graph.findCompoundFrame(n.getCompoundGroupId());
-                if (compoundFrame != null) frameIds.add(compoundFrame.id);
+                CoreModelBox compoundBox = graph.findCompoundBox(n.getCompoundGroupId());
+                if (compoundBox != null) boxIds.add(compoundBox.id);
             }
-            List<CoreModelBox> frames = graph.getFrames().stream().filter(f -> frameIds.contains(f.id)).toList();
-            int count = nodes.size() + notes.size() + frames.size();
+            List<CoreModelBox> boxes = graph.getBoxes().stream().filter(f -> boxIds.contains(f.id)).toList();
+            int count = nodes.size() + notes.size() + boxes.size();
             if (count == 0) {
                 clipboardData = null;
                 return;
@@ -196,13 +196,13 @@ public final class CoreStorageNodes {
             double sumX = 0, sumY = 0;
             for (CoreModelNode n : nodes) { sumX += n.posX; sumY += n.posY; }
             for (CoreModelBox.Note n : notes) { sumX += n.posX; sumY += n.posY; }
-            for (CoreModelBox f : frames) { sumX += f.posX; sumY += f.posY; }
+            for (CoreModelBox f : boxes) { sumX += f.posX; sumY += f.posY; }
             CompoundTag tag = new CompoundTag();
             tag.putDouble("centerX", sumX / count);
             tag.putDouble("centerY", sumY / count);
             tag.put("nodes", listOf(nodes, CoreModelNode::serializeNBT));
             tag.put("notes", listOf(notes, CoreModelBox.Note::serializeNBT));
-            tag.put("frames", listOf(frames, CoreModelBox::serializeNBT));
+            tag.put("frames", listOf(boxes, CoreModelBox::serializeNBT));
             tag.put("connections", listOf(graph.getConnections().stream().filter(e -> nodeIds.contains(e.fromNodeId()) && nodeIds.contains(e.toNodeId())).toList(), CoreModelGraph.ConnectionEdge::serializeNBT));
             clipboardData = tag;
         }
@@ -213,12 +213,12 @@ public final class CoreStorageNodes {
             double offsetY = targetCanvasY - clipboardData.getDouble("centerY");
             ListTag nodeList = clipboardData.getList("nodes", Tag.TAG_COMPOUND);
             ListTag noteList = clipboardData.getList("notes", Tag.TAG_COMPOUND);
-            ListTag frameList = clipboardData.getList("frames", Tag.TAG_COMPOUND);
+            ListTag boxList = clipboardData.getList("frames", Tag.TAG_COMPOUND);
             ListTag edgeList = clipboardData.getList("connections", Tag.TAG_COMPOUND);
             Map<String, CoreModelNode> idMap = new HashMap<>();
             List<CoreModelNode> newNodes = new ArrayList<>();
             List<CoreModelBox.Note> newNotes = new ArrayList<>();
-            List<CoreModelBox> newFrames = new ArrayList<>();
+            List<CoreModelBox> newBoxes = new ArrayList<>();
             // Pasted compound machines get a new group, keeping their master layer.
             Map<String, String> compoundGroupRemap = new HashMap<>();
             Map<String, String> compoundMasterRemap = new HashMap<>();
@@ -253,20 +253,20 @@ public final class CoreStorageNodes {
                 newNotes.add(newNote);
                 graph.addStickyNote(newNote);
             }
-            for (int i = 0; i < frameList.size(); i++) {
-                CoreModelBox orig = CoreModelBox.deserializeNBT(frameList.getCompound(i));
-                CoreModelBox newFrame = new CoreModelBox(UUID.randomUUID().toString(), orig.title, orig.color, orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height);
-                newFrame.setNote(orig.note);
-                if (orig.isCompoundFrame) {
-                    newFrame.isCompoundFrame = true;
-                    newFrame.setCompoundGroupId(compoundGroupRemap.getOrDefault(orig.compoundGroupId, orig.compoundGroupId));
+            for (int i = 0; i < boxList.size(); i++) {
+                CoreModelBox orig = CoreModelBox.deserializeNBT(boxList.getCompound(i));
+                CoreModelBox newBox = new CoreModelBox(UUID.randomUUID().toString(), orig.title, orig.color, orig.posX + offsetX, orig.posY + offsetY, orig.width, orig.height);
+                newBox.setNote(orig.note);
+                if (orig.isCompoundBox) {
+                    newBox.isCompoundBox = true;
+                    newBox.setCompoundGroupId(compoundGroupRemap.getOrDefault(orig.compoundGroupId, orig.compoundGroupId));
                 }
                 for (String oldNid : orig.containedNodeIds) {
                     CoreModelNode mapped = idMap.get(oldNid);
-                    if (mapped != null) newFrame.addNode(mapped.id);
+                    if (mapped != null) newBox.addNode(mapped.id);
                 }
-                newFrames.add(newFrame);
-                graph.addFrame(newFrame);
+                newBoxes.add(newBox);
+                graph.addBox(newBox);
             }
             List<CoreModelGraph.ConnectionEdge> newEdges = new ArrayList<>();
             for (int i = 0; i < edgeList.size(); i++) {
@@ -278,7 +278,7 @@ public final class CoreStorageNodes {
                 graph.addConnection(edge);
                 newEdges.add(edge);
             }
-            return new PasteResult(newNodes, newNotes, newFrames, newEdges);
+            return new PasteResult(newNodes, newNotes, newBoxes, newEdges);
         }
     }
 }

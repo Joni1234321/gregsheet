@@ -9,14 +9,14 @@ import net.minecraftforge.registries.ForgeRegistries;
  */
 public final class CompatPipes {
     private CompatPipes() {}
-    /** step 0 to 4 is the size, upgrade or card count (it sets the wire's thickness); count is how many are needed side by side; text says what to build. */
+    /** step 0-4 is the size or card count (sets wire thickness); count is how many side by side. */
     public record Fit(int step, int count, String text) {}
     /** Per extracting pipe end, from pipez-server.toml: items every 20 ticks, and fluid mB per tick, times 20. */
     private static final double[] PIPEZ_ITEMS = {16, 32, 64, 128, 256}, PIPEZ_FLUID = {1000, 2000, 5000, 10000, 20000};
-    /** An import or export bus works at most every 5 ticks: 1, 8, 32, 64 or 96 items per go for 0 to 4 cards, and 125 mB of fluid per item. */
+    /** An AE2 bus works every 5 ticks: 1, 8, 32, 64 or 96 items for 0-4 cards; 125 mB per item. */
     private static final double[] AE2_ITEMS = {4, 32, 128, 256, 384}, AE2_FLUID = {500, 4000, 16000, 32000, 48000};
     private static final String[] GT_SIZES = {"tiny", "small", "normal", "large", "huge"};
-    /** Fluid pipes carry the material's mB per tick times these, Tiny to Huge; item pipes 64 items/s times the material's rate times these, Small to Huge. */
+    /** Fluid pipe mB/t and item pipe rate multipliers, smallest to Huge. */
     private static final int[] GT_FLUID_MULT = {1, 2, 6, 12, 24};
     private static final double[] GT_ITEM_MULT = {0, 0.5, 1, 2, 4};
     private record Material(String name, double base, boolean gasProof, boolean cryoProof, int maxTemp) {}

@@ -35,7 +35,7 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(nodeA.id, 0, nodeB.id, 0);
         graph.addConnection(nodeB.id, 0, nodeC.id, 0);
 
-        graph.autoRatioFromAnchor(nodeC, true);
+        graph.balanceFromAnchor(nodeC, true);
         assertEquals(2.0, nodeA.getMachineCount(), 1e-4);
         assertEquals(4.0, nodeB.getMachineCount(), 1e-4);
         assertEquals(2.0, nodeC.getMachineCount(), 1e-4);
@@ -63,7 +63,7 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(nodeA.id, 0, nodeB.id, 0);
         graph.addConnection(nodeB.id, 1, nodeA.id, 1);
 
-        graph.autoRatioFromAnchor(nodeA, true);
+        graph.balanceFromAnchor(nodeA, true);
         assertEquals(2.0, nodeA.getMachineCount(), 1e-4);
         assertEquals(2.0, nodeB.getMachineCount(), 1e-4);
     }
@@ -117,8 +117,8 @@ class TwoStageLinearFlowSolverTest {
         graph.addNode(hammer);
 
         // Drain Junction requiring 1.0 star/s
-        CoreModelNode drainJunction = CoreModelNode.createReroute(100.0, 100.0);
-        drainJunction.bindRerouteIngredient(CoreModelRecipe.Stack.item(star, "Nether Star", 1.0, 1.0));
+        CoreModelNode drainJunction = CoreModelNode.createJunction(100.0, 100.0);
+        drainJunction.bindJunctionIngredient(CoreModelRecipe.Stack.item(star, "Nether Star", 1.0, 1.0));
         drainJunction.setSupplyMode(CoreModelTypes.Supply.FIXED_DRAIN);
         drainJunction.setExternalDrainRate(1.0);
         graph.addNode(drainJunction);
@@ -135,7 +135,7 @@ class TwoStageLinearFlowSolverTest {
         
 
         // CoreSolverBalance fallback propagates upstream without resetting machine counts to 0.01 / 1.0
-        com.gtceu.calcboard.CoreSolverBalance.Result arResult = com.gtceu.calcboard.CoreSolverBalance.autoRatioFromAnchor(graph, drainJunction, false);
+        com.gtceu.calcboard.CoreSolverBalance.Result arResult = com.gtceu.calcboard.CoreSolverBalance.balanceFromAnchor(graph, drainJunction, false);
         assertTrue(arResult.hasDivergence(), "Divergence warnings should be recorded for deficit loops");
         assertTrue(comp.getMachineCount() > 1.0, "Implosion compressor count should reflect upstream scale, not minimum clamp");
     }

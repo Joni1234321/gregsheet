@@ -3,6 +3,8 @@ import java.util.*;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 public final class CoreModelRoles {
     private CoreModelRoles() {}
 
@@ -114,7 +116,7 @@ public final class CoreModelRoles {
                 owner.properties.set(CoreModelProps.JUNCTION_BUFFER_SIZE, bufferSize);
             }
             if (splitMode != CoreModelTypes.SplitMode.PROPORTIONAL) { owner.properties.set(CoreModelProps.JUNCTION_SPLIT_MODE, splitMode); }
-            if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindRerouteIngredient(owner, boundIngredient); } else if (owner.getRerouteIngredient() != null) { boundIngredient = owner.getRerouteIngredient().copy(); }
+            if (boundIngredient != null) { CoreModelNodeLogic.Junction.bindJunctionIngredient(owner, boundIngredient); } else if (owner.getJunctionIngredient() != null) { boundIngredient = owner.getJunctionIngredient().copy(); }
         }
 
         public void setSupplyMode(CoreModelTypes.Supply supplyMode) {
@@ -175,12 +177,12 @@ public final class CoreModelRoles {
 
         public void bindIngredient(CoreModelRecipe.Stack stack) {
             boundIngredient = stack != null ? stack.copy() : null;
-            if (owner != null) CoreModelNodeLogic.Junction.bindRerouteIngredient(owner, stack);
+            if (owner != null) CoreModelNodeLogic.Junction.bindJunctionIngredient(owner, stack);
         }
 
         public void unbindIngredient() {
             boundIngredient = null;
-            if (owner != null) CoreModelNodeLogic.Junction.unbindRerouteIngredient(owner);
+            if (owner != null) CoreModelNodeLogic.Junction.unbindJunctionIngredient(owner);
         }
 
         public double getChargeDuration(CoreModelGraph graph) { return owner == null ? 0.0 : CoreModelNodeLogic.Junction.getJunctionChargeDuration(owner, graph); }
@@ -451,7 +453,7 @@ public final class CoreModelRoles {
             return cachedOverclockResult;
         }
 
-        @Override public double getEffectiveDurationSeconds() { return getOverclockResult().durationTicks() / 20.0; }
+        @Override public double getEffectiveDurationSeconds() { return getOverclockResult().durationTicks() / TICKS_PER_SECOND; }
 
         public int getTotalParallel() {
             if (owner != null && owner.isMultiblock() && (customParallel <= 1 || CoreModelNodeLogic.Addons.getCombinedParallelMultiplier(owner.getAddons()) > 1)) { customParallel = 0; }
@@ -474,7 +476,7 @@ public final class CoreModelRoles {
             if (baseEUt != 0.0) tag.putDouble("baseEUt", baseEUt);
             tag.putString("recipeTier", recipeTier.name());
             if (targetTier != null && targetTier != recipeTier) tag.putString("targetTier", targetTier.name());
-            if (Math.abs(machineCount - 1.0) > 0.0001) tag.putDouble("machineCount", machineCount);
+            if (Math.abs(machineCount - 1.0) > EPS) tag.putDouble("machineCount", machineCount);
             if (parallel > 1) tag.putInt("parallel", parallel);
             if (customParallel > 0) tag.putInt("customParallel", customParallel);
             tag.putString("overclockMode", overclockMode.name());
@@ -579,7 +581,7 @@ public final class CoreModelRoles {
         @Override public Type getRoleType() { return Type.MODULE; }
         @Override public double getSingleMachinePower() { return baseEUt; }
         @Override public double getTotalPower() { return baseEUt * scaleMultiplier; }
-        @Override public double getEffectiveDurationSeconds() { return baseDurationTicks / 20.0; }
+        @Override public double getEffectiveDurationSeconds() { return baseDurationTicks / TICKS_PER_SECOND; }
         @Override public double getCyclesPerSecond() { return baseDurationTicks > 0.0 ? (20.0 / baseDurationTicks) * scaleMultiplier : 1.0; }
         @Override public int getDefaultCardWidth() { return CoreModelNode.DEFAULT_CARD_WIDTH; }
         @Override public int getDefaultCardHeight() { return 0; }

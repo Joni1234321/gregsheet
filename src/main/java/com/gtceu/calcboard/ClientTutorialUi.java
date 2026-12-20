@@ -19,7 +19,7 @@ public final class ClientTutorialUi {
         for (int i = 0; i < Math.min(max, lines.size()); i++) { k.g.drawString(k.font, lines.get(i), x, y + i * lineH, color, false); }
     }
 
-    /** A centred pop-up that shrinks to fit a small window. Welcome and Launcher are made before the screen exists, and get it through the screen field. */
+    /** A centred pop-up that shrinks to fit. Welcome and Launcher get the screen through its field. */
     abstract static class Fitted extends ClientDialog.Popup {
         public ClientGuiScreen screen;
         private final int maxW, maxH;

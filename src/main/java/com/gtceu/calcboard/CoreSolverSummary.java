@@ -1,7 +1,9 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
-/** The Overview: what a board takes in and puts out, its power and machines; per-cycle slot amounts; time estimates; and the totals over many pages. */
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+/** The Overview: inputs, outputs, power and machines; per-cycle slot amounts; time estimates; all-page totals. */
 public final class CoreSolverSummary {
     private CoreSolverSummary() {}
     private static final int MAX_MODULE_DEPTH = 16;
@@ -9,7 +11,7 @@ public final class CoreSolverSummary {
     public static CoreSolver.PortFlowStats getOutputPortStats(CoreModelGraph graph, CoreModelNode node, int out) { return CoreSolver.flow(graph).outputStats(node, out); }
     /** Works out every machine's speed again, then sums up the board. */
     public static Balance computeSummary(CoreModelGraph graph) { return computeSummary(graph, true); }
-    /** Sums up with the speeds the machines already have, for a selection or a module page that must not slow its machines on its own. */
+    /** Sums with the machines' current speeds, for a selection or module page that must not slow itself. */
     public static Balance computeSummaryPreservingEfficiencies(CoreModelGraph graph) { return computeSummary(graph, false); }
 
     public static Balance computeSubsetSummary(CoreModelGraph graph, Set<String> ids) {
@@ -57,7 +59,7 @@ public final class CoreSolverSummary {
             for (int out = 0; out < n.outputs.size(); out++) {
                 if (!n.portVisibility.isOutputPortVoided(out)) continue;
                 double rest = n.calculateSingleMachineOutputRate(n.outputs.get(out)) * n.getMachineCount() * n.getEfficiency() - takenFrom(graph, n.id, out);
-                if (rest > 0.0001) merge(voided, n.outputs.get(out), rest);
+                if (rest > EPS) merge(voided, n.outputs.get(out), rest);
             }
         }
         Map<CoreModelRecipe.Stack, Double> raw = new LinkedHashMap<>(), net = new LinkedHashMap<>(), balanced = new LinkedHashMap<>(), voidedOut = new LinkedHashMap<>();
@@ -66,9 +68,9 @@ public final class CoreSolverSummary {
         stacks.addAll(voided.keySet());
         for (CoreModelRecipe.Stack s : stacks) {
             double p = made.getOrDefault(s, 0.0), surplus = p - used.getOrDefault(s, 0.0), v = Math.min(Math.max(0.0, surplus), voided.getOrDefault(s, 0.0));
-            if (v > 0.0001) voidedOut.put(s, v);
+            if (v > EPS) voidedOut.put(s, v);
             double delta = surplus - v;
-            if (Math.abs(delta) < 0.0001) balanced.put(s, p); else if (delta > 0) net.put(s, delta); else raw.put(s, -delta);
+            if (Math.abs(delta) < EPS) balanced.put(s, p); else if (delta > 0) net.put(s, delta); else raw.put(s, -delta);
         }
         graph.captureSnapshot();
         return new Balance(t.usedEUt - t.madeEUt, t.madeSU - t.usedSU, t.madeFE - t.usedFE, t.tier, t.machineCount, t.breakdown, raw, net, balanced, made, used, voidedOut, t.fusionEU, t.fusionCounts, t.fusionStartEU, t.peakUsedEUt - t.peakMadeEUt);
@@ -86,14 +88,14 @@ public final class CoreSolverSummary {
     }
 
     private static void addJunction(CoreModelGraph graph, CoreModelNode n, Map<CoreModelRecipe.Stack, Double> made, Map<CoreModelRecipe.Stack, Double> used, Map<CoreModelRecipe.Stack, Double> voided) {
-        CoreModelRecipe.Stack item = n.getRerouteIngredient();
+        CoreModelRecipe.Stack item = n.getJunctionIngredient();
         if (n.isVoidSink()) {
             for (ConnectionEdge e : graph.getConnections()) {
                 if (!e.toNodeId().equals(n.id)) continue;
                 CoreModelNode p = graph.findNodeById(e.fromNodeId());
                 if (p == null || e.outputIndex() >= p.outputs.size()) continue;
                 double rest = CoreSolver.output(graph, p, e.outputIndex()) - takenFrom(graph, p.id, e.outputIndex());
-                if (rest > 0.0001) merge(voided, p.outputs.get(e.outputIndex()), rest);
+                if (rest > EPS) merge(voided, p.outputs.get(e.outputIndex()), rest);
             }
             return;
         }
@@ -173,7 +175,7 @@ public final class CoreSolverSummary {
             double made = p.role.isOperational(null) ? batchMade(graph, p, e.outputIndex(), new HashSet<>()) : 0.0;
             if (made <= 0.00001) continue;
             double asked = batchAsked(graph, p, e.outputIndex());
-            got += asked > 0.0001 ? made * need / asked : made / outs(graph, p.id, e.outputIndex());
+            got += asked > EPS ? made * need / asked : made / outs(graph, p.id, e.outputIndex());
         }
         return new CoreSolver.PortFlowStats(need, got, count, count > 0);
     }
@@ -190,7 +192,7 @@ public final class CoreSolverSummary {
             double need = c.role.isOperational(null) ? batchNeed(graph, c, e.inputIndex(), new HashSet<>()) : 0.0;
             if (need <= 0.00001) continue;
             double into = batchInto(graph, c, e.inputIndex());
-            taken += into > 0.0001 ? need * made / into : need / ins(graph, c.id, e.inputIndex());
+            taken += into > EPS ? need * made / into : need / ins(graph, c.id, e.inputIndex());
         }
         return new CoreSolver.PortFlowStats(made, taken, count, count > 0);
     }
@@ -253,7 +255,7 @@ public final class CoreSolverSummary {
             Map<CoreModelRecipe.Stack, Double> result = new LinkedHashMap<>();
             totalProduction.forEach((s, made) -> {
                 double inside = Math.min(made, totalConsumption.getOrDefault(s, 0.0));
-                if (inside > 0.0001) result.put(s, inside);
+                if (inside > EPS) result.put(s, inside);
             });
             return result;
         }
@@ -299,7 +301,7 @@ public final class CoreSolverSummary {
         private static double wholeCycles(double amount, double rate, double cycle) {
             if (amount <= 0.0) return 0.0;
             if (rate <= 1e-9) return Double.POSITIVE_INFINITY;
-            if (cycle > 0.0001 && rate * cycle > 1e-9) return Math.ceil(amount / (rate * cycle) - 1e-7) * cycle;
+            if (cycle > EPS && rate * cycle > 1e-9) return Math.ceil(amount / (rate * cycle) - 1e-7) * cycle;
             return amount / rate;
         }
 
@@ -338,7 +340,7 @@ public final class CoreSolverSummary {
                     if (!n.isJunction() && !n.isGenerator() && n.role.isOperational(graph)) eut += n.role.getTotalPower() * n.getEfficiency();
                 }
             }
-            return eut * 20.0 * seconds;
+            return eut * TICKS_PER_SECOND * seconds;
         }
     }
 
@@ -371,9 +373,9 @@ public final class CoreSolverSummary {
                 for (CoreModelRecipe.Stack st : s.totalConsumption().keySet()) if (find(stacks, st) == null) stacks.add(st);
                 for (CoreModelRecipe.Stack st : stacks) {
                     double p = rate(s.totalProduction(), st), c = rate(s.totalConsumption(), st);
-                    if (p > 0.0001) add(made, st, p);
-                    if (c > 0.0001) add(used, st, c);
-                    if (p <= 0.0001 && c <= 0.0001) continue;
+                    if (p > EPS) add(made, st, p);
+                    if (c > EPS) add(used, st, c);
+                    if (p <= EPS && c <= EPS) continue;
                     CoreModelRecipe.Stack key = find(byItem.keySet(), st);
                     byItem.computeIfAbsent(key != null ? key : st, k -> new ArrayList<>()).add(new GlobalSummary.PageContribution(page.id, page.name, p, c));
                 }
@@ -384,7 +386,7 @@ public final class CoreSolverSummary {
             for (CoreModelRecipe.Stack st : used.keySet()) if (find(all, st) == null) all.add(st);
             for (CoreModelRecipe.Stack st : all) {
                 double delta = rate(made, st) - rate(used, st);
-                if (Math.abs(delta) < 0.0001) balanced.put(st, rate(made, st)); else if (delta > 0) net.put(st, delta); else raw.put(st, -delta);
+                if (Math.abs(delta) < EPS) balanced.put(st, rate(made, st)); else if (delta > 0) net.put(st, delta); else raw.put(st, -delta);
             }
             return new GlobalSummary(new ArrayList<>(pages), madeEUt, usedEUt, usedEUt - madeEUt, tier, machines, breakdown, made, used, net, raw, balanced, byItem);
         }
@@ -411,8 +413,8 @@ public final class CoreSolverSummary {
     public record GlobalSummary(List<CoreStoragePages.Page> selectedPages, double totalGeneratedEUt, double totalConsumedEUt, double netEUt, CoreModelTypes.Voltage highestVoltageTier, int totalMachineCount, Map<String, Integer> machineBreakdown, Map<CoreModelRecipe.Stack, Double> totalProduction, Map<CoreModelRecipe.Stack, Double> totalConsumption, Map<CoreModelRecipe.Stack, Double> netOutputs, Map<CoreModelRecipe.Stack, Double> rawInputs, Map<CoreModelRecipe.Stack, Double> fullyBalanced, Map<CoreModelRecipe.Stack, List<PageContribution>> itemContributions) {
         public record PageContribution(String pageId, String pageName, double producedRate, double consumedRate) {
             public double netRate() { return producedRate - consumedRate; }
-            public boolean hasProduction() { return producedRate > 0.0001; }
-            public boolean hasConsumption() { return consumedRate > 0.0001; }
+            public boolean hasProduction() { return producedRate > EPS; }
+            public boolean hasConsumption() { return consumedRate > EPS; }
         }
 
         public static GlobalSummary empty() { return new GlobalSummary(List.of(), 0.0, 0.0, 0.0, CoreModelTypes.Voltage.ULV, 0, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()); }

@@ -4,10 +4,10 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-public class FractionalAutoRatioTest {
+public class FractionalBalanceTest {
 
     @Test
-    public void testFractionalAutoRatioExactDecimals() {
+    public void testFractionalBalanceExactDecimals() {
         CoreModelGraph graph = new CoreModelGraph();
         ResourceLocation plateId = ResourceLocation.tryParse("gtceu:aerogel_sheet");
 
@@ -25,22 +25,22 @@ public class FractionalAutoRatioTest {
 
         graph.addConnection(extractor.id, 0, reactor.id, 0);
 
-        // 1. Fractional Auto-Ratio
-        CoreSolverBalance.autoRatioFromAnchor(graph, reactor, false);
+        // 1. Fractional Balance
+        CoreSolverBalance.balanceFromAnchor(graph, reactor, false);
 
         // Extractor should be ~0.08333 machines, not rounded up to 1.0!
         double expectedCount = 1.0 / 12.0;
         Assertions.assertEquals(expectedCount, extractor.getMachineCount(), 0.005,
                 "Extractor machine count must be ~0.0833 without integer ceil! Actual: " + extractor.getMachineCount());
 
-        // 2. Compare with regular integer Auto-Ratio
-        graph.autoRatioFromAnchor(reactor);
+        // 2. Compare with regular whole-number Balance
+        graph.balanceFromAnchor(reactor);
         Assertions.assertEquals(1.0, extractor.getMachineCount(), 0.001,
                 "Standard autoRatioFromAnchor must round up to integer 1.0! Actual: " + extractor.getMachineCount());
     }
 
     @Test
-    public void testDownstreamMachineCountGreaterThanOneCeilsInIntegerAutoRatio() {
+    public void testDownstreamMachineCountGreaterThanOneCeilsInIntegerBalance() {
         CoreModelGraph graph = new CoreModelGraph();
         ResourceLocation dustA = ResourceLocation.tryParse("gtceu:dust_a");
         ResourceLocation dustB = ResourceLocation.tryParse("gtceu:dust_b");
@@ -95,7 +95,7 @@ public class FractionalAutoRatioTest {
         graph.addConnection(ecrMid.id, 0, ecrRight.id, 0);
         graph.addConnection(ecrRight.id, 0, rotaryHearth.id, 0);
 
-        CoreSolverBalance.autoRatioFromAnchor(graph, electromagnet, false);
+        CoreSolverBalance.balanceFromAnchor(graph, electromagnet, false);
         Assertions.assertEquals(0.25, centrifugal.getMachineCount(), 0.01);
         Assertions.assertEquals(0.25, electrolysis.getMachineCount(), 0.01);
         Assertions.assertEquals(0.24, ecrBottom.getMachineCount(), 0.01);
@@ -103,7 +103,7 @@ public class FractionalAutoRatioTest {
         Assertions.assertEquals(0.33, ecrRight.getMachineCount(), 0.01);
         Assertions.assertEquals(1.64, rotaryHearth.getMachineCount(), 0.02);
 
-        graph.autoRatioFromAnchor(electromagnet);
+        graph.balanceFromAnchor(electromagnet);
         Assertions.assertEquals(1.0, electromagnet.getMachineCount(), 0.001);
         Assertions.assertEquals(1.0, centrifugal.getMachineCount(), 0.001);
         Assertions.assertEquals(1.0, electrolysis.getMachineCount(), 0.001);

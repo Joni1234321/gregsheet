@@ -52,7 +52,7 @@ public final class CoreSolverOres {
         this.recipes = recipes;
     }
 
-    /** The ore slot behind a clicked slot, or null when it has nothing to do with ore. An output leads to the ore input of its own machine, or else to the machine it is wired to. */
+    /** The ore slot behind a clicked slot, or null. An output leads to its machine's ore input or its target. */
     public static OreSlot findOreSlot(CoreModelGraph graph, CoreModelNode node, boolean isInput, int portIndex) {
         if (!isPlainMachine(node)) return null;
         List<CoreModelRecipe.Stack> ports = isInput ? node.inputs : node.outputs;
@@ -115,7 +115,7 @@ public final class CoreSolverOres {
     }
 
     // ---------------------------------------------------------------- modules
-    /** A machine on a module's page that takes the ore stage on a module slot, or null when the slot has nothing to do with ore. */
+    /** A machine on a module's page taking the ore on a module slot, or null. */
     public static OreSlot findModuleOreSlot(CoreModelNode module, boolean isInput, int portIndex) {
         List<CoreModelRecipe.Stack> ports = isInput ? module.inputs : module.outputs;
         CoreModelGraph page = module.isModule() ? CoreSolverModules.pageGraph(module) : null;
@@ -158,7 +158,7 @@ public final class CoreSolverOres {
         return new ModuleResult(command, result.changedMachines(), null, cut);
     }
 
-    /** The first card on the page that kept the old ore: left without a wire, a machine still taking it, or a module inside with it on a slot. */
+    /** The first card that kept the old ore: unwired, still taking it, or a module with it on a slot. */
     private String findBlocker(String old, Set<String> leftBehind) {
         for (String id : leftBehind) {
             CoreModelNode node = graph.findNodeById(id);
@@ -328,7 +328,7 @@ public final class CoreSolverOres {
         CoreModelRecipe.Stack from = own != null ? own.copy() : change.from();
         CoreModelRecipe.Stack bound = createStack(change.to().id, from);
         double targetBatch = node.getTargetBatchAmount();
-        node.bindRerouteIngredient(bound);
+        node.bindJunctionIngredient(bound);
         node.setTargetBatchAmount(targetBatch);
         changed.put(node.id, new SlotMoves(sameSlots(1), sameSlots(1)));
         for (ConnectionEdge edge : oldEdges) { if (edge.fromNodeId().equals(node.id)) enqueue(edge, from, bound); }
@@ -427,7 +427,7 @@ public final class CoreSolverOres {
 
     private static double ratio(double a, double b) { return Math.abs(Math.log((Math.abs(a) + 1.0) / (Math.abs(b) + 1.0))); }
 
-    /** A recipe continues the line when it makes the counterpart of something the machine made before. Without this, copper ingots could turn a hopper assembler into any copper recipe. */
+    /** A recipe continues the line only if it makes the counterpart of an old output; else any copper recipe would match. */
     private static boolean keepsAnOutput(CoreModelNode node, CoreModelRecipe.Searchable recipe, MaterialChange material) {
         if (!namesItsOutputs(node, material)) return true;
         for (CoreModelRecipe.Stack output : node.outputs) {
@@ -490,7 +490,7 @@ public final class CoreSolverOres {
 
     private static boolean accepts(CoreModelNode target, int input, CoreModelRecipe.Stack item) {
         if (input < 0) return false;
-        if (target.isJunction() && target.getRerouteIngredient() == null) return true;
+        if (target.isJunction() && target.getJunctionIngredient() == null) return true;
         CoreModelRecipe.Stack slot = stackAt(target, true, input);
         return item != null && slot != null && isSameIngredient(slot, item);
     }
@@ -539,7 +539,7 @@ public final class CoreSolverOres {
 
     private static CoreModelRecipe.Stack stackAt(CoreModelNode node, boolean isInput, int index) {
         if (node == null) return null;
-        if (node.isJunction()) return node.getRerouteIngredient();
+        if (node.isJunction()) return node.getJunctionIngredient();
         List<CoreModelRecipe.Stack> ports = isInput ? node.inputs : node.outputs;
         return index >= 0 && index < ports.size() ? ports.get(index) : null;
     }

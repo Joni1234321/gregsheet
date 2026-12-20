@@ -284,7 +284,7 @@ public final class CoreCatalog {
 
         public static boolean isRecipeBakingComplete() { return levelRecipeProvider.isRecipeBakingComplete(); }
 
-        /** Recipe outputs from the recipe viewers, GregTech and the client recipe book that could be machine addons, without repeats. */
+        /** Recipe outputs that could be machine addons, from every source, without repeats. */
         public static List<ItemStack> collectAllActiveItemStacks() {
             List<ItemStack> stacks = new ArrayList<>();
             Set<String> seenItemKeys = new HashSet<>();
@@ -371,7 +371,7 @@ public final class CoreCatalog {
             return new ArrayList<>(unique.values());
         }
 
-        /** Digs item stacks out of whatever a mod's recipe holds: stacks, ingredients, maps, lists, arrays and wrapper objects. */
+        /** Digs item stacks out of any recipe object: stacks, ingredients, maps, lists, arrays, wrappers. */
         public static void extractItemStacks(Object obj, List<ItemStack> outputStacks) {
             if (obj == null) return;
             if (obj instanceof ItemStack is) {

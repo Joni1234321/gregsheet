@@ -46,7 +46,7 @@ public final class CoreLayout {
             Positions p = new Positions();
             for (CoreModelNode n : graph.getNodes()) p.nodes.put(n.id, new double[]{n.posX, n.posY});
             for (CoreModelBox.Note n : graph.getStickyNotes()) p.notes.put(n.id, new double[]{n.posX, n.posY});
-            for (CoreModelBox b : graph.getFrames()) p.boxes.put(b.id, new double[]{b.posX, b.posY, b.width, b.height});
+            for (CoreModelBox b : graph.getBoxes()) p.boxes.put(b.id, new double[]{b.posX, b.posY, b.width, b.height});
             return p;
         }
 
@@ -59,7 +59,7 @@ public final class CoreLayout {
                 double[] v = notes.get(n.id);
                 if (v != null) n.setPos(v[0], v[1]);
             }
-            for (CoreModelBox b : graph.getFrames()) {
+            for (CoreModelBox b : graph.getBoxes()) {
                 double[] v = boxes.get(b.id);
                 if (v == null) continue;
                 b.setPos(v[0], v[1]);
@@ -160,7 +160,7 @@ public final class CoreLayout {
         }
 
         void run(Positions before) {
-            if (graph.getNodes().isEmpty() && graph.getFrames().isEmpty() && graph.getStickyNotes().isEmpty()) return;
+            if (graph.getNodes().isEmpty() && graph.getBoxes().isEmpty() && graph.getStickyNotes().isEmpty()) return;
             findBoxParents();
             findNodeOwners();
             Map<CoreModelBox.Note, Object> noteFollows = new HashMap<>();
@@ -185,12 +185,12 @@ public final class CoreLayout {
         }
 
         // ------------------------------------------------ who belongs where
-        private static boolean isRigid(CoreModelBox box) { return box.isCompoundFrame; }
+        private static boolean isRigid(CoreModelBox box) { return box.isCompoundBox; }
 
         /** The smallest box around a point, or null. */
         private CoreModelBox smallestBoxAt(double px, double py) {
             CoreModelBox best = null;
-            for (CoreModelBox b : graph.getFrames()) { if (b.isPointInside(px, py) && (best == null || area(b) < area(best))) best = b; }
+            for (CoreModelBox b : graph.getBoxes()) { if (b.isPointInside(px, py) && (best == null || area(b) < area(best))) best = b; }
             return best;
         }
 
@@ -198,16 +198,16 @@ public final class CoreLayout {
 
         /** The smallest larger box around each box's centre is its parent. */
         private void findBoxParents() {
-            for (CoreModelBox b : graph.getFrames()) {
+            for (CoreModelBox b : graph.getBoxes()) {
                 double cx = b.posX + b.width / 2, cy = b.posY + b.height / 2;
                 CoreModelBox best = null;
-                for (CoreModelBox c : graph.getFrames()) {
+                for (CoreModelBox c : graph.getBoxes()) {
                     if (c == b || area(c) <= area(b) || !c.isPointInside(cx, cy)) continue;
                     if (best == null || area(c) < area(best)) best = c;
                 }
                 if (best != null) parentOf.put(b, best);
             }
-            for (CoreModelBox b : graph.getFrames()) {
+            for (CoreModelBox b : graph.getBoxes()) {
                 CoreModelBox outerRigid = null;
                 for (CoreModelBox a = b; a != null; a = parentOf.get(a)) { if (isRigid(a)) outerRigid = a; }
                 movesWith.put(b, outerRigid != null ? outerRigid : b);
@@ -216,7 +216,7 @@ public final class CoreLayout {
 
         /** Rigid boxes keep their own members. Anything else belongs to the smallest box around its centre. */
         private void findNodeOwners() {
-            for (CoreModelBox b : graph.getFrames()) {
+            for (CoreModelBox b : graph.getBoxes()) {
                 if (movesWith.get(b) != b || !isRigid(b)) continue;
                 for (CoreModelNode n : b.getEnclosedNodes(graph)) ownerOf.put(n, b);
             }
@@ -259,7 +259,7 @@ public final class CoreLayout {
         private List<Item> itemsInside(CoreModelBox box) {
             List<Item> items = new ArrayList<>();
             for (CoreModelNode n : graph.getNodes()) { if (ownerOf.get(n) == box) items.add(new NodeItem(n, sizeOf.apply(n))); }
-            for (CoreModelBox b : graph.getFrames()) {
+            for (CoreModelBox b : graph.getBoxes()) {
                 if (parentOf.get(b) != box || movesWith.get(b) != b) continue;
                 items.add(isRigid(b) ? rigidItem(b) : boxItem(b));
             }
@@ -268,7 +268,7 @@ public final class CoreLayout {
 
         private Item rigidItem(CoreModelBox box) {
             RigidBox item = new RigidBox(box);
-            for (CoreModelBox b : graph.getFrames()) { if (movesWith.get(b) == box) item.boxes.add(b); }
+            for (CoreModelBox b : graph.getBoxes()) { if (movesWith.get(b) == box) item.boxes.add(b); }
             for (Map.Entry<CoreModelNode, CoreModelBox> e : ownerOf.entrySet()) {
                 if (e.getValue() != box) continue;
                 item.nodes.add(e.getKey());

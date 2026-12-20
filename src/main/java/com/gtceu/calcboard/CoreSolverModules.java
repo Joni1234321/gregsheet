@@ -1,5 +1,6 @@
 package com.gtceu.calcboard;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /**
  * Compound modules: packing machines into one card, keeping its slots in step with its page, and unpacking it.
  * A module's slots are its page's Overview: what the page needs from outside comes in, what is left over goes out.
@@ -33,14 +34,14 @@ public final class CoreSolverModules {
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
     public static CoreModelNode groupIntoModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName) { return groupIntoModule(graph, targetNodeIds, moduleName, null); }
 
-    public static CoreModelNode groupIntoModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame) {
+    public static CoreModelNode groupIntoModule(CoreModelGraph graph, Set<String> targetNodeIds, String moduleName, CoreModelBox primaryBox) {
         if (graph == null) return null;
         CoreStoragePages.Page parentPage = findPageForGraph(graph);
         if (parentPage != null && calculateNestingDepth(parentPage) >= 3) return null;
         Set<String> ids = targetNodeIds != null && !targetNodeIds.isEmpty() ? targetNodeIds : null;
         List<CoreModelNode> selectedNodes = new ArrayList<>();
         for (CoreModelNode n : graph.getNodes()) { if (ids == null || ids.contains(n.id)) selectedNodes.add(n); }
-        CoreModelNode moduleNode = pack(graph, selectedNodes, moduleName, primaryFrame, true);
+        CoreModelNode moduleNode = pack(graph, selectedNodes, moduleName, primaryBox, true);
         if (moduleNode == null) return null;
         String subPageId = UUID.randomUUID().toString();
         moduleNode.setSubPageId(subPageId);
@@ -56,8 +57,8 @@ public final class CoreSolverModules {
         return pack(graph, selectedNodes, moduleName, null, false);
     }
 
-    /** Replaces the nodes with one module card. Wires that crossed the edge move to the module slot carrying the same item. */
-    private static CoreModelNode pack(CoreModelGraph graph, List<CoreModelNode> selectedNodes, String moduleName, CoreModelBox primaryFrame, boolean takeFrames) {
+    /** Replaces the nodes with one module card; crossing wires move to the slot with their item. */
+    private static CoreModelNode pack(CoreModelGraph graph, List<CoreModelNode> selectedNodes, String moduleName, CoreModelBox primaryBox, boolean takeBoxes) {
         if (selectedNodes.isEmpty()) return null;
         CoreSolverSummary.computeSummary(graph);
         Set<String> selected = new HashSet<>();
@@ -76,7 +77,7 @@ public final class CoreSolverModules {
         moduleNode.setSubGraph(subGraph);
         moduleNode.setPos(sumX / selectedNodes.size(), sumY / selectedNodes.size());
         syncModulePortsFromSubGraph(moduleNode, subGraph);
-        if (takeFrames) transferFramesAndNotes(graph, subGraph, primaryFrame, selectedNodes, selected);
+        if (takeBoxes) transferBoxesAndNotes(graph, subGraph, primaryBox, selectedNodes, selected);
         List<CoreModelGraph.ConnectionEdge> outside = new ArrayList<>();
         for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
             boolean fromInside = selected.contains(edge.fromNodeId());
@@ -106,23 +107,23 @@ public final class CoreSolverModules {
         return null;
     }
 
-    private static void transferFramesAndNotes(CoreModelGraph graph, CoreModelGraph subGraph, CoreModelBox primaryFrame, List<CoreModelNode> selectedNodes, Set<String> selectedIdSet) {
-        List<CoreModelBox> capturedFrames = new ArrayList<>();
-        if (primaryFrame != null) {
-            capturedFrames.add(primaryFrame);
-            for (CoreModelBox f : graph.getFrames()) {
-                if (!f.equals(primaryFrame) && isFrameStrictlyInside(f, primaryFrame)) { capturedFrames.add(f); }
+    private static void transferBoxesAndNotes(CoreModelGraph graph, CoreModelGraph subGraph, CoreModelBox primaryBox, List<CoreModelNode> selectedNodes, Set<String> selectedIdSet) {
+        List<CoreModelBox> capturedBoxes = new ArrayList<>();
+        if (primaryBox != null) {
+            capturedBoxes.add(primaryBox);
+            for (CoreModelBox f : graph.getBoxes()) {
+                if (!f.equals(primaryBox) && isBoxStrictlyInside(f, primaryBox)) { capturedBoxes.add(f); }
             }
         } else {
-            List<CoreModelBox> candidateFrames = findCandidateFrames(graph, selectedIdSet);
-            collectCapturedFramesFromCandidates(candidateFrames, capturedFrames);
+            List<CoreModelBox> candidateBoxes = findCandidateBoxes(graph, selectedIdSet);
+            collectCapturedBoxesFromCandidates(candidateBoxes, capturedBoxes);
         }
         Set<CoreModelBox.Note> capturedNotes = new HashSet<>();
-        for (CoreModelBox f : capturedFrames) { capturedNotes.addAll(f.getEnclosedNotes(graph)); }
+        for (CoreModelBox f : capturedBoxes) { capturedNotes.addAll(f.getEnclosedNotes(graph)); }
         if (!selectedNodes.isEmpty()) { capturedNotes.addAll(findSpatiallyEnclosedNotes(graph, selectedNodes)); }
-        for (CoreModelBox f : capturedFrames) {
-            graph.removeFrame(f);
-            subGraph.addFrame(f);
+        for (CoreModelBox f : capturedBoxes) {
+            graph.removeBox(f);
+            subGraph.addBox(f);
         }
         for (CoreModelBox.Note note : capturedNotes) {
             graph.removeStickyNote(note);
@@ -130,25 +131,25 @@ public final class CoreSolverModules {
         }
     }
 
-    private static void collectCapturedFramesFromCandidates(List<CoreModelBox> candidateFrames, List<CoreModelBox> capturedFrames) {
-        if (candidateFrames.isEmpty()) return;
-        CoreModelBox tightestFrame = findTightestFrame(candidateFrames);
-        if (tightestFrame == null) return;
-        capturedFrames.add(tightestFrame);
-        for (CoreModelBox cf : candidateFrames) {
-            if (!cf.equals(tightestFrame) && isFrameStrictlyInside(cf, tightestFrame)) { capturedFrames.add(cf); }
+    private static void collectCapturedBoxesFromCandidates(List<CoreModelBox> candidateBoxes, List<CoreModelBox> capturedBoxes) {
+        if (candidateBoxes.isEmpty()) return;
+        CoreModelBox tightestBox = findTightestBox(candidateBoxes);
+        if (tightestBox == null) return;
+        capturedBoxes.add(tightestBox);
+        for (CoreModelBox cf : candidateBoxes) {
+            if (!cf.equals(tightestBox) && isBoxStrictlyInside(cf, tightestBox)) { capturedBoxes.add(cf); }
         }
     }
 
-    private static boolean isFrameStrictlyInside(CoreModelBox inner, CoreModelBox outer) { return inner.posX >= outer.posX - 5 && inner.posY >= outer.posY - 5 && inner.posX + inner.width <= outer.posX + outer.width + 5 && inner.posY + inner.height <= outer.posY + outer.height + 5; }
+    private static boolean isBoxStrictlyInside(CoreModelBox inner, CoreModelBox outer) { return inner.posX >= outer.posX - 5 && inner.posY >= outer.posY - 5 && inner.posX + inner.width <= outer.posX + outer.width + 5 && inner.posY + inner.height <= outer.posY + outer.height + 5; }
 
-    private static List<CoreModelBox> findCandidateFrames(CoreModelGraph graph, Set<String> selectedIdSet) {
-        List<CoreModelBox> candidateFrames = new ArrayList<>();
-        for (CoreModelBox f : graph.getFrames()) {
+    private static List<CoreModelBox> findCandidateBoxes(CoreModelGraph graph, Set<String> selectedIdSet) {
+        List<CoreModelBox> candidateBoxes = new ArrayList<>();
+        for (CoreModelBox f : graph.getBoxes()) {
             List<CoreModelNode> enclosed = f.getEnclosedNodes(graph);
-            if (!enclosed.isEmpty() && isAllEnclosedNodesSelected(enclosed, selectedIdSet)) { candidateFrames.add(f); }
+            if (!enclosed.isEmpty() && isAllEnclosedNodesSelected(enclosed, selectedIdSet)) { candidateBoxes.add(f); }
         }
-        return candidateFrames;
+        return candidateBoxes;
     }
 
     private static boolean isAllEnclosedNodesSelected(List<CoreModelNode> enclosed, Set<String> selectedIdSet) {
@@ -158,10 +159,10 @@ public final class CoreSolverModules {
         return true;
     }
 
-    private static CoreModelBox findTightestFrame(List<CoreModelBox> frames) {
+    private static CoreModelBox findTightestBox(List<CoreModelBox> boxes) {
         CoreModelBox tightest = null;
         double minArea = Double.MAX_VALUE;
-        for (CoreModelBox f : frames) {
+        for (CoreModelBox f : boxes) {
             double area = f.width * f.height;
             if (area < minArea) {
                 minArea = area;
@@ -219,7 +220,7 @@ public final class CoreSolverModules {
         syncModulePortsFromSubPage(parentPage.graph.findNodeById(subPage.parentModuleNodeId), subPage);
     }
 
-    /** Slots can appear, go away or move when the page changes. Wires on the parent page stay on the slot with their item, and are dropped when that item is no longer a slot. */
+    /** Slots follow the page. Parent wires stay on the slot with their item, or go when it is gone. */
     private static void rewireMovedModulePorts(CoreModelGraph parentGraph, CoreModelNode moduleNode, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore) {
         List<CoreModelGraph.ConnectionEdge> edges = new ArrayList<>(parentGraph.getConnections());
         List<CoreModelGraph.ConnectionEdge> rewired = new ArrayList<>();
@@ -275,7 +276,7 @@ public final class CoreSolverModules {
         if (page != null) page.setName(name);
     }
 
-    /** "Raw Iron → Iron Dust": the main input and output, items before fluids, then the biggest rate. Empty when the module has neither. */
+    /** "Raw Iron → Iron Dust": main input and output, items first, then biggest rate. */
     public static String autoName(CoreModelNode module) {
         String in = main(module.inputs).map(CoreModelRecipe.Stack::getDisplayName).orElse("");
         String out = main(module.outputs).map(CoreModelRecipe.Stack::getDisplayName).orElse("");
@@ -311,7 +312,7 @@ public final class CoreSolverModules {
         return port;
     }
 
-    /** The machine slots behind a module slot, so Unpack can wire them back up: inputs that don't get all they need from inside, and outputs that have some left over. */
+    /** The machine slots behind a module slot, so Unpack can rewire them. */
     private static List<CoreModelNode.PortOrigin> origins(CoreModelGraph subGraph, CoreModelRecipe.Stack stack, boolean input) {
         List<CoreModelNode.PortOrigin> origins = new ArrayList<>();
         for (CoreModelNode n : subGraph.getNodes()) {
@@ -323,7 +324,7 @@ public final class CoreSolverModules {
                 double rate = input ? n.getInputSlotRate(i, false) : n.getOutputSlotRate(i, false);
                 var stats = input ? CoreSolverSummary.getInputPortStats(subGraph, n, i) : CoreSolverSummary.getOutputPortStats(subGraph, n, i);
                 double wired = stats != null ? stats.connectedRate() : 0.0;
-                if (rate - wired > 0.0001) origins.add(new CoreModelNode.PortOrigin(n.id, i));
+                if (rate - wired > EPS) origins.add(new CoreModelNode.PortOrigin(n.id, i));
             }
         }
         return origins;
@@ -336,7 +337,7 @@ public final class CoreSolverModules {
         return page != null ? page.graph : null;
     }
 
-    /** Expands a Compound Module back into its constituent sub-graph nodes, frames, and N:N connections. */
+    /** Expands a Compound Module back into its constituent sub-graph nodes, Boxes, and N:N connections. */
     public static boolean expandModule(CoreModelGraph graph, CoreModelNode moduleNode) {
         if (graph == null || moduleNode == null || !moduleNode.isModule() || moduleNode.getSubGraph() == null) { return false; }
         CoreModelGraph subGraph = moduleNode.getSubGraph();
@@ -367,9 +368,9 @@ public final class CoreSolverModules {
         rewiredEdges.addAll(subGraph.getConnections());
         graph.clearConnections();
         graph.addConnections(rewiredEdges);
-        for (CoreModelBox f : subGraph.getFrames()) {
+        for (CoreModelBox f : subGraph.getBoxes()) {
             f.moveBy(offsetX, offsetY);
-            graph.addFrame(f);
+            graph.addBox(f);
         }
         for (CoreModelBox.Note note : subGraph.getStickyNotes()) {
             note.moveBy(offsetX, offsetY);

@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
-/** GregTech Modern turbines: rotor holder capacity, separate dynamo tier and amps, rotor wear and lifespan, and flow deficits. */
+/** GregTech turbines: rotor holders, dynamo tier and amps, rotor wear, flow deficits. */
 public final class CompatGregtechTurbines {
     private CompatGregtechTurbines() {}
     private static final CoreModelTypes.Voltage HV = CoreModelTypes.Voltage.HV;

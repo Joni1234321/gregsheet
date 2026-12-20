@@ -1,7 +1,7 @@
 package com.gtceu.calcboard;
 import java.util.*;
 import net.minecraft.nbt.*;
-/** A box on the board around machines: a plain group or a compound frame. */
+/** A box on the board around machines: a plain group or a compound machine. */
 public class CoreModelBox {
     public static final int COLOR_BLUE = 0xFF3B82F6;
     public static final int COLOR_EMERALD = 0xFF10B981;
@@ -21,7 +21,7 @@ public class CoreModelBox {
     public double height;
     public String note = "";
     public final Set<String> containedNodeIds = new LinkedHashSet<>();
-    public boolean isCompoundFrame = false;
+    public boolean isCompoundBox = false;
     public String compoundGroupId = "";
     /** Read from old saves only: the page turns such a box into a shared group (see CoreModelGraph.deserializeNBT). */
     transient boolean legacySharedMachine = false;
@@ -46,15 +46,15 @@ public class CoreModelBox {
     public static CoreModelBox createFromNodes(String title, Collection<CoreModelNode> nodes, int color) { return createFromElements(title, nodes, Collections.emptyList(), color); }
 
     public static CoreModelBox createFromElements(String title, Collection<CoreModelNode> nodes, Collection<Note> notes, int color) {
-        CoreModelBox frame = new CoreModelBox(UUID.randomUUID().toString(), title, color, 0, 0, MIN_WIDTH, MIN_HEIGHT);
+        CoreModelBox box = new CoreModelBox(UUID.randomUUID().toString(), title, color, 0, 0, MIN_WIDTH, MIN_HEIGHT);
         double[] bounds = emptyBounds();
         for (CoreModelNode n : nodes) {
-            frame.addNode(n.id);
+            box.addNode(n.id);
             grow(bounds, n.posX, n.posY, n.getCardWidth(), n.getDisplayHeight());
         }
         for (Note note : notes) grow(bounds, note.posX, note.posY, note.width, note.height);
-        frame.fitAround(bounds, DEFAULT_PADDING);
-        return frame;
+        box.fitAround(bounds, DEFAULT_PADDING);
+        return box;
     }
 
     /** {minX, minY, maxX, maxY}; minX stays at MAX_VALUE while nothing was added. */
@@ -140,7 +140,7 @@ public class CoreModelBox {
         tag.putDouble("width", width);
         tag.putDouble("height", height);
         tag.putString("note", note);
-        if (isCompoundFrame) {
+        if (isCompoundBox) {
             tag.putBoolean("isCompoundFrame", true);
             if (!compoundGroupId.isEmpty()) tag.putString("compoundGroupId", compoundGroupId);
         }
@@ -151,18 +151,18 @@ public class CoreModelBox {
     }
 
     public static CoreModelBox deserializeNBT(CompoundTag tag) {
-        CoreModelBox frame = new CoreModelBox(tag.getString("id"), tag.getString("title"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"));
-        frame.setNote(tag.getString("note"));
+        CoreModelBox box = new CoreModelBox(tag.getString("id"), tag.getString("title"), tag.getInt("color"), tag.getDouble("posX"), tag.getDouble("posY"), tag.getDouble("width"), tag.getDouble("height"));
+        box.setNote(tag.getString("note"));
         if (tag.getBoolean("isCompoundFrame")) {
-            frame.isCompoundFrame = true;
-            frame.setCompoundGroupId(tag.getString("compoundGroupId"));
+            box.isCompoundBox = true;
+            box.setCompoundGroupId(tag.getString("compoundGroupId"));
         }
-        frame.legacySharedMachine = tag.getBoolean("isSharedMachineFrame");
+        box.legacySharedMachine = tag.getBoolean("isSharedMachineFrame");
         if (tag.contains("nodes", Tag.TAG_LIST)) {
             ListTag list = tag.getList("nodes", Tag.TAG_STRING);
-            for (int i = 0; i < list.size(); i++) frame.addNode(list.getString(i));
+            for (int i = 0; i < list.size(); i++) box.addNode(list.getString(i));
         }
-        return frame;
+        return box;
     }
 
     public CoreModelBox copy() { return deserializeNBT(serializeNBT()); }

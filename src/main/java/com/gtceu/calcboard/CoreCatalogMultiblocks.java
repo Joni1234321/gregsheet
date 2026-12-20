@@ -460,7 +460,7 @@ public class CoreCatalogMultiblocks {
 
     private static boolean isHelixPart(ResourceLocation itemId) { return CoreModelTypes.ThreadingHelix.fromId(itemId) != null; }
 
-    /** The id of a recipe type object from any mod: Forge registry, registryName field, getRegistryName/getId, GT registry, then toString. */
+    /** A recipe type's id from any mod: Forge registry, fields, getters, GT registry, then toString. */
     public static ResourceLocation extractRecipeTypeId(Object rt) {
         if (rt == null) return null;
         if (rt instanceof ResourceLocation rl) return rl;

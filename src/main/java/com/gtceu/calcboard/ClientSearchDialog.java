@@ -11,14 +11,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
-/** Recipe search, drawn with {@link ClientDialog.Kit}: search box, help/favourites/filter buttons, machine tabs and the result list. */
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+/** Recipe search: search box, help/favourites/filter buttons, machine tabs and results. */
 public class ClientSearchDialog implements ClientDialog.Modal {
     private final ClientGuiScreen parent;
     private final EditBox searchBox;
     private final ClientDialog.Kit kit = new ClientDialog.Kit();
     private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
     public record ContextualWireTarget(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack,
-                                       double canvasX, double canvasY, boolean shiftAutoRatio) {}
+                                       double canvasX, double canvasY, boolean shiftBalance) {}
     private final ClientSearch.Query queryEngine = new ClientSearch.Query();
     private boolean showFavoritesOnly = false;
     private final List<CoreModelRecipe.Searchable> filteredRecipes = new ArrayList<>();
@@ -80,8 +81,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         ClientSearch.Cache.registerFavoritesListener(refreshIfVisible);
     }
 
-    public void openForContextualWire(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftAutoRatio) {
-        this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, canvasX, canvasY, shiftAutoRatio);
+    public void openForContextualWire(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftBalance) {
+        this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, canvasX, canvasY, shiftBalance);
         CalcBoard.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack != null ? sourceStack.getDisplayName() : "null", sourceIsInput);
         showAt(canvasX, canvasY);
     }
@@ -279,7 +280,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             try { node = Spawner.convertRecipeToNode(k.recipe()); } catch (RuntimeException e) { return ""; }
             if (node == null) return "";
             List<String> parts = new ArrayList<>();
-            double seconds = node.getBaseDurationTicks() / 20.0;
+            double seconds = node.getBaseDurationTicks() / TICKS_PER_SECOND;
             if (seconds > 0) { parts.add((seconds == Math.rint(seconds) ? String.valueOf((long) seconds) : String.format(Locale.ROOT, "%.2f", seconds)) + " s"); }
             double power = Math.abs(node.getBaseEUt());
             if (power > 0) {
@@ -403,7 +404,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         ResourceLocation matchedId = matched != null ? matched.id() : null;
         String matchedName = matched != null ? matched.name() : null;
         int iconW = Viewer.getActiveAdapter().renderRowIcon(k.g, k.font, sr.recipe(), x - 1, y - 1, matchedId, matchedName);
-        // Name on the first line. Second line: the recipe type (unless its tab is picked), time and power, and the matched output.
+        // Name first. Second line: recipe type (unless its tab is open), time and power, matched output.
         String name = sr.displayName();
         List<String> second = new ArrayList<>();
         String cat = !sr.categoryName().isEmpty() ? sr.categoryName() : sr.categoryId();
@@ -487,7 +488,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
             graph.addConnection(fromId, fromIdx, toId, toIdx);
             Double oldMachineCount = null;
             Double newMachineCount = null;
-            if (target.shiftAutoRatio()) {
+            if (target.shiftBalance()) {
                 oldMachineCount = node.getMachineCount();
                 double matched = forward ? CoreSolverBalance.calculateConsumerMatchCount(graph, sourceNode, target.sourcePortIdx(), node, idx) : CoreSolverBalance.calculateProducerMatchCount(graph, node, idx, sourceNode, target.sourcePortIdx());
                 newMachineCount = matched;
@@ -500,8 +501,8 @@ public class ClientSearchDialog implements ClientDialog.Modal {
                 ClientGuiWidgets.Notice.show(Component.empty().append(Component.literal("✔ ").withStyle(s -> s.withColor(Theme.POWER))).append(Component.translatable("gui.gtcalcboard.toast.drag_auto_connected", from.name, to.name)));
                 CalcBoard.Safety.playSoundSafely(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F));
             }
-            parent.recordCommand(new CoreHistory.ConnectWire(newEdge, target.shiftAutoRatio() ? node.id : null, oldMachineCount, newMachineCount));
-            ClientTutorial.INSTANCE.onWireConnected(target.shiftAutoRatio());
+            parent.recordCommand(new CoreHistory.ConnectWire(newEdge, target.shiftBalance() ? node.id : null, oldMachineCount, newMachineCount));
+            ClientTutorial.INSTANCE.onWireConnected(target.shiftBalance());
         }
 
         public static CoreModelNode convertRecipeToNode(Object recipe) {

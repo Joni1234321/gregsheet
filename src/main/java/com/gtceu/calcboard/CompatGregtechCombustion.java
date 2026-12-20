@@ -5,7 +5,8 @@ import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.ForgeRegistries;
-/** Combustion generators and engines, singleblock to Star Technology modules: machine ids, old saved board ids, oxygen/oxidizer/coolant boosts and the Modular Combustion Frame. */
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+/** Combustion generators and engines up to Star Technology's Modular Combustion Frame, and their boosts. */
 public final class CompatGregtechCombustion {
     public static final ResourceLocation LV_COMBUSTION = ResourceLocation.tryParse("gtceu:lv_combustion");
     public static final ResourceLocation MV_COMBUSTION = ResourceLocation.tryParse("gtceu:mv_combustion");
@@ -236,7 +237,7 @@ public final class CompatGregtechCombustion {
         if (!isModularCombustionFrame(node)) return fuelDemandMbPerSec;
         for (CompatGregtechMultiblocks.Mcf.Slot slot : CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).getActiveSlots()) {
             double demandPerTick = ((double) slot.moduleType.tier.voltage * (slot.oxidizerBoosted ? 2 : 1)) / slot.fuel.energyPerMb;
-            fuelDemandMbPerSec.merge(slot.fuel, demandPerTick * 20.0, Double::sum);
+            fuelDemandMbPerSec.merge(slot.fuel, demandPerTick * TICKS_PER_SECOND, Double::sum);
         }
         return fuelDemandMbPerSec;
     }

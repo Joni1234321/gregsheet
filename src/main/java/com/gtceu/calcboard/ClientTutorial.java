@@ -259,9 +259,9 @@ public class ClientTutorial {
                     }
                 }
                 case STEP_7_MACHINE_CONFIG -> turbine.setMachineCount(5.0);
-                case STEP_8_GROUP_FRAME -> graph.clearFrames();
+                case STEP_8_GROUP_BOX -> graph.clearBoxes();
                 case STEP_9_COMPOUND_MODULE -> {
-                    if (graph.getFrames().isEmpty()) { graph.addFrame(CoreModelBox.createFromNodes(Component.translatable("gui.gtcalcboard.default_frame_name").getString(), List.of(boiler, turbine), CoreModelBox.COLOR_BLUE)); }
+                    if (graph.getBoxes().isEmpty()) { graph.addBox(CoreModelBox.createFromNodes(Component.translatable("gui.gtcalcboard.default_frame_name").getString(), List.of(boiler, turbine), CoreModelBox.COLOR_BLUE)); }
                     if (currentScreen != null) currentScreen.dock.show(ClientGuiDock.Tab.OVERVIEW);
                 }
                 default -> { }
@@ -285,8 +285,8 @@ public class ClientTutorial {
 
     /** A junction right of the boiler, carrying its first output and wired from it. */
     private static CoreModelNode addJunctionAfter(CoreModelGraph graph, CoreModelNode boiler) {
-        CoreModelNode junction = CoreModelNode.createReroute(boiler.posX + 180, boiler.posY + 20);
-        if (!boiler.outputs.isEmpty()) junction.bindRerouteIngredient(boiler.outputs.get(0).copy());
+        CoreModelNode junction = CoreModelNode.createJunction(boiler.posX + 180, boiler.posY + 20);
+        if (!boiler.outputs.isEmpty()) junction.bindJunctionIngredient(boiler.outputs.get(0).copy());
         graph.addNode(junction);
         graph.addConnection(boiler.id, 0, junction.id, 0);
         return junction;
@@ -336,7 +336,7 @@ public class ClientTutorial {
 
     public void onWireConnected(boolean shiftDown) { if (!completeFastTrack(1) && !complete(Step.STEP_2_DRAG_TO_SEARCH)) complete(Step.STEP_4_SHIFT_WIRING); }
     private void onJunctionInserted() { if (!completeChapter("ch2_wiring", 0)) complete(Step.STEP_3_JUNCTION); }
-    public void onAutoRatioTriggered() { if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING); }
+    public void onBalanceTriggered() { if (!completeFastTrack(2) && !completeChapter("ch1_solver", 1) && !completeChapter("ch1_solver", 3)) complete(Step.STEP_4_SHIFT_WIRING); }
     public void onRateUnitToggled() { completeFastTrack(3); }
     public void onIntegerRatioTriggered() { completeChapter("ch1_solver", 2); }
     public void onFractionalRatioTriggered() { if (!completeChapter("ch1_solver", 2)) completeChapter("ch1_solver", 3); }
@@ -351,7 +351,7 @@ public class ClientTutorial {
     public void onTargetBatchConfigured(CoreModelNode node, double amount) { complete(Step.STEP_5_JUNCTION_ETA); }
     public void onMachineSwitched(CoreModelNode node, ResourceLocation newWs) { if (node != null && (node.isMultiblock() || ELECTRIC_BLAST_FURNACE_ID.equals(newWs))) complete(Step.STEP_6_MACHINE_SELECTOR); }
     public void onMachineConfigOpened() { complete(Step.STEP_7_MACHINE_CONFIG); }
-    public void onGroupFramed() { complete(Step.STEP_8_GROUP_FRAME); }
+    public void onBoxCreated() { complete(Step.STEP_8_GROUP_BOX); }
     public void onModuleGrouped() { if (!completeChapter("ch3_packaging", 1)) complete(Step.STEP_9_COMPOUND_MODULE); }
     public void onModuleExpanded() { complete(Step.STEP_9_COMPOUND_MODULE); }
     public void onShared() { completeChapter("ch3_packaging", 0); }
@@ -376,7 +376,7 @@ public class ClientTutorial {
     public boolean isMachineConfigButtonGlowing(String nodeId) { return waiting() && currentStep == Step.STEP_7_MACHINE_CONFIG && turbineNodeId != null && turbineNodeId.equals(nodeId); }
     /** The junction step of the old advanced tutorial no longer exists, so no junction glows. */
     public boolean isJunctionGlowing(String nodeId) { return false; }
-    public boolean isFrameCollapseButtonGlowing(String frameId) { return waiting() && currentStep == Step.STEP_9_COMPOUND_MODULE; }
+    public boolean isBoxCollapseButtonGlowing(String boxId) { return waiting() && currentStep == Step.STEP_9_COMPOUND_MODULE; }
 
     public boolean isWireGlowing(String fromNodeId, String toNodeId) {
         if (!waiting()) return false;
@@ -445,9 +445,9 @@ public class ClientTutorial {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
     }
 
-    /** Steps of the basic tutorial. It ends after STEP_9; the later steps belonged to an advanced tutorial that nothing starts any more, but they still count in the "Step n/13" shown on the card. */
+    /** Tutorial steps. It ends after STEP_9; the rest are from an old tutorial but count in "Step n/13". */
     public enum Step {
-        STEP_1_ADD_RECIPE(1, "step1"), STEP_2_DRAG_TO_SEARCH(2, "step2"), STEP_3_JUNCTION(3, "step3"), STEP_4_SHIFT_WIRING(4, "step4"), STEP_5_JUNCTION_ETA(5, "step5_junction"), STEP_6_MACHINE_SELECTOR(6, "step5_selector"), STEP_7_MACHINE_CONFIG(7, "step5"), STEP_8_GROUP_FRAME(8, "step6"), STEP_9_COMPOUND_MODULE(9, "step7"), STEP_10_SHARED_MACHINE(10, "step8"), STEP_11_BOM_INSPECTION(11, "step9"), STEP_12_JUNCTION_SUPPLY(12, "step10"), STEP_13_FOLDER_BROWSER(13, "step11"), COMPLETED(14, "completed");
+        STEP_1_ADD_RECIPE(1, "step1"), STEP_2_DRAG_TO_SEARCH(2, "step2"), STEP_3_JUNCTION(3, "step3"), STEP_4_SHIFT_WIRING(4, "step4"), STEP_5_JUNCTION_ETA(5, "step5_junction"), STEP_6_MACHINE_SELECTOR(6, "step5_selector"), STEP_7_MACHINE_CONFIG(7, "step5"), STEP_8_GROUP_BOX(8, "step6"), STEP_9_COMPOUND_MODULE(9, "step7"), STEP_10_SHARED_MACHINE(10, "step8"), STEP_11_BOM_INSPECTION(11, "step9"), STEP_12_JUNCTION_SUPPLY(12, "step10"), STEP_13_FOLDER_BROWSER(13, "step11"), COMPLETED(14, "completed");
         public final int stepNumber;
         private final String key;
 
@@ -728,8 +728,8 @@ public class ClientTutorial {
         private void setupCh2Step2(CoreStoragePages.Page page) {
             CoreModelNode pump = machine("Primary Pump", 20.0, 16.0, -200, -40);
             pump.addOutput(fluid("gtceu:water", "Water", 1000.0));
-            CoreModelNode junction = CoreModelNode.createReroute(0, -40);
-            junction.bindRerouteIngredient(fluid("gtceu:water", "Water", 1000.0));
+            CoreModelNode junction = CoreModelNode.createJunction(0, -40);
+            junction.bindJunctionIngredient(fluid("gtceu:water", "Water", 1000.0));
             CoreModelNode lineA = machine("Line A (Priority)", 20.0, 16.0, 200, -90);
             lineA.addInput(fluid("gtceu:water", "Water", 600.0));
             CoreModelNode lineB = machine("Line B (Surplus)", 20.0, 16.0, 200, 30);
@@ -774,10 +774,10 @@ public class ClientTutorial {
         }
 
         private void setupCh3Step2(CoreStoragePages.Page page) {
-            if (!page.graph.getFrames().isEmpty()) return;
+            if (!page.graph.getBoxes().isEmpty()) return;
             CoreModelNode a = machine("Module Step A", 20.0, 30.0, -120, -40);
             CoreModelNode b = machine("Module Step B", 20.0, 30.0, 120, -40);
-            fresh(page, a, b).addFrame(CoreModelBox.createFromNodes("Factory Block", List.of(a, b), CoreModelBox.COLOR_BLUE));
+            fresh(page, a, b).addBox(CoreModelBox.createFromNodes("Factory Block", List.of(a, b), CoreModelBox.COLOR_BLUE));
         }
 
         private void setupCh3Step3(CoreStoragePages.Page page) {

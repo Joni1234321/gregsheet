@@ -17,6 +17,8 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.round4;
 public final class ClientDialogEdit {
     private ClientDialogEdit() {}
 
@@ -66,17 +68,17 @@ public final class ClientDialogEdit {
 
     /** Pop-up for a Box's title and colour. */
     public static class Box extends ClientDialog.Popup {
-        private CoreModelBox targetFrame;
+        private CoreModelBox targetBox;
         private EditBox titleInput;
         private int selectedColor;
         private String initialTitle;
         private int initialColor;
         public Box(ClientGuiScreen parent) { super(parent, 300, 132); }
 
-        public void open(CoreModelBox frame) {
-            targetFrame = frame;
-            selectedColor = initialColor = frame.color;
-            initialTitle = frame.title != null ? frame.title : "";
+        public void open(CoreModelBox box) {
+            targetBox = box;
+            selectedColor = initialColor = box.color;
+            initialTitle = box.title != null ? box.title : "";
             visible = true;
             titleInput = input(w - 32, 18, 64, initialTitle);
             titleInput.setFocused(true);
@@ -115,9 +117,9 @@ public final class ClientDialogEdit {
             String newTitle = titleInput.getValue().trim();
             if (newTitle.isEmpty()) newTitle = initialTitle;
             if (!initialTitle.equals(newTitle) || initialColor != selectedColor) {
-                targetFrame.setTitle(newTitle);
-                targetFrame.color = selectedColor;
-                parent.recordCommand(new CoreHistory.ModifyFrame(targetFrame.id, initialTitle, newTitle, initialColor, selectedColor));
+                targetBox.setTitle(newTitle);
+                targetBox.color = selectedColor;
+                parent.recordCommand(new CoreHistory.ModifyBox(targetBox.id, initialTitle, newTitle, initialColor, selectedColor));
                 parent.markSummaryDirty();
             }
             close();
@@ -409,7 +411,7 @@ public final class ClientDialogEdit {
             this.rateEditBox.setFocused(true);
             CoreModelRecipe.Stack outStack = node.outputs.get(outputIndex);
             double currentRate = singleMachineRate(node, outStack) * node.getMachineCount();
-            this.rateEditBox.setValue(currentRate <= 0.0001 ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack));
+            this.rateEditBox.setValue(currentRate <= EPS ? "1.0/s" : ClientGuiFormat.formatRate(currentRate, outStack));
         }
 
         @Override public void close() {
@@ -419,7 +421,7 @@ public final class ClientDialogEdit {
         }
 
         private static double singleMachineRate(CoreModelNode node, CoreModelRecipe.Stack stack) {
-            double singleCps = node.getEffectiveCyclesPerSecond() / Math.max(0.0001, node.getMachineCount());
+            double singleCps = node.getEffectiveCyclesPerSecond() / Math.max(EPS, node.getMachineCount());
             return stack.amount * stack.chance * singleCps;
         }
 
@@ -428,7 +430,7 @@ public final class ClientDialogEdit {
             OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), stack.isFluid(), ClientGuiFormat.getActiveTimeUnit());
             double singleRate = singleMachineRate(targetNode, stack);
             if (parsed.isEmpty() || singleRate <= 0.00001) return OptionalDouble.empty();
-            return OptionalDouble.of(Math.max(0.0001, Math.round(parsed.getAsDouble() / singleRate * 10000.0) / 10000.0));
+            return OptionalDouble.of(round4(parsed.getAsDouble() / singleRate));
         }
 
         @Override protected void draw(Kit k, int x, int y) {

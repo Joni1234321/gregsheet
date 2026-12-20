@@ -7,7 +7,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
-/** Handles keyboard input routing, dialog escapes, global shortcuts (Undo/Redo, Cut/Copy/Paste/Duplicate/Group), and EMI recipe lookups for ClientGuiScreen. */
+/** Keyboard: Esc for pop-ups, board shortcuts, and EMI recipe lookups. */
 public final class ClientGuiHotkeys {
     private ClientGuiHotkeys() {}
 
@@ -58,7 +58,7 @@ public final class ClientGuiHotkeys {
             }
             case GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_N -> {
                 if (!noMods) break;
-                if (keyCode == GLFW.GLFW_KEY_J) screen.actionHandler.addRerouteNodeAt(mx, my);
+                if (keyCode == GLFW.GLFW_KEY_J) screen.actionHandler.addJunctionAt(mx, my);
                 else screen.actionHandler.createNoteAt(mx, my);
                 return true;
             }
@@ -183,7 +183,7 @@ public final class ClientGuiHotkeys {
             case GLFW.GLFW_KEY_A -> screen.selectAll();
             case GLFW.GLFW_KEY_G -> {
                 if (shift) screen.toolbarWidget.actionHandler.performGroupIntoModule();
-                else screen.actionHandler.createFrameFromSelection();
+                else screen.actionHandler.createBoxFromSelection();
             }
             case GLFW.GLFW_KEY_S -> {
                 if (!shift) return false;
@@ -204,7 +204,7 @@ public final class ClientGuiHotkeys {
     private static boolean handleAltHotkeys(ClientGuiScreen screen, int keyCode, boolean isShift) {
         if (keyCode == GLFW.GLFW_KEY_R) {
             closePopups(screen);
-            if (isShift) { screen.toolbarWidget.actionHandler.performAutoRatio(false, true); } else { screen.toolbarWidget.actionHandler.performDefaultAutoRatio(); }
+            if (isShift) { screen.toolbarWidget.actionHandler.performBalance(false, true); } else { screen.toolbarWidget.actionHandler.performDefaultBalance(); }
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_P) {

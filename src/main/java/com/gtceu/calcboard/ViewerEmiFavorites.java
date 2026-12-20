@@ -114,7 +114,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         return filtered;
     }
 
-    /** A recipe favourite gives its recipe. A stack favourite gives every recipe making it plus every recipe run by it as a machine, with EMI's default recipe for it first. */
+    /** A recipe favourite: its recipe. A stack: recipes making it or run by it, EMI's default first. */
     private List<EmiRecipe> findRecipesForFavorite(EmiFavorite fav) {
         if (fav == null) return List.of();
         List<EmiRecipe> cached = FAVORITE_RECIPES_CACHE.get(fav);
@@ -286,7 +286,7 @@ public class ViewerEmiFavorites implements ClientGuiWidgets.FavoritesDockHandler
         return false;
     }
 
-    /** Ends a drag: a dragged row lands where it was dropped; a click adds a recipe at the screen centre, or opens the flyout for a stack favourite. */
+    /** Drop moves a dragged row; a click adds the recipe at screen centre, or opens a stack's flyout. */
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == 0 && (scroll.dragging || subScroll.dragging)) {
             scroll.dragging = false;

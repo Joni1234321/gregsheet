@@ -2,7 +2,7 @@ package com.gtceu.calcboard;
 import java.util.Locale;
 import java.util.regex.*;
 import com.gtceu.calcboard.CoreModelTypes.*;
-/** Formats numbers, rates and amounts with SI prefixes, the active time unit (/t, /s, /min, /h, /d or per recipe) and the fluid unit mode (Auto, Always mB, Always B). */
+/** Numbers, rates and amounts in the chosen time unit and fluid unit. */
 public final class ClientGuiFormat {
     private static final Pattern BATCH_AMOUNT_PATTERN = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$");
     // Fallbacks for when the settings storage cannot load (e.g. in tests).

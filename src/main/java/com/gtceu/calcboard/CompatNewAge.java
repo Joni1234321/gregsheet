@@ -8,6 +8,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 /** Create: New Age: generator coils with magnets, electric motors, the stirling engine and energising. */
 public class CompatNewAge implements CoreMods.Adapter {
     public static final String MOD_ID = "create_new_age";
@@ -139,7 +141,7 @@ public class CompatNewAge implements CoreMods.Adapter {
     private static double coilSuRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate, boolean singleMachine) {
         if (node == null || stack == null || !isInput || !stack.isStressUnit() || !isGeneratorCoil(node)) return defaultRate;
         double baseAmount = stack.amount;
-        double scale = baseAmount > 0.0001 ? defaultRate / baseAmount : singleMachine ? node.getTotalParallel() : node.getMachineCount() * node.getTotalParallel() * node.getEfficiency();
+        double scale = baseAmount > EPS ? defaultRate / baseAmount : singleMachine ? node.getTotalParallel() : node.getMachineCount() * node.getTotalParallel() * node.getEfficiency();
         return calculateGeneratorCoilSuRequired(node) * scale;
     }
 
@@ -304,7 +306,7 @@ public class CompatNewAge implements CoreMods.Adapter {
             details.tier = CoreModelTypes.Voltage.ULV;
             details.durationTicks = 100;
             details.eut = 128.0;
-            details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(128.0 * (100.0 / 20.0)));
+            details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(128.0 * (100.0 / TICKS_PER_SECOND)));
             return true;
         }
 

@@ -2,11 +2,11 @@ package com.gtceu.calcboard;
 import com.gtceu.calcboard.ClientGuiLayout.Bounds.*;
 import java.util.*;
 public final class ClientGuiLayout {
-    private static final int REROUTE_SIZE = 32;
+    private static final int JUNCTION_SIZE = 32;
     private ClientGuiLayout() {}
 
     public static Bounds compute(CoreModelNode node, int fontCountBoxW, boolean targetBatchEditing) {
-        if (node.isJunction()) { return computeRerouteLayout(node, targetBatchEditing); }
+        if (node.isJunction()) { return computeJunctionLayout(node, targetBatchEditing); }
         return computeStandardLayout(node, fontCountBoxW);
     }
 
@@ -27,11 +27,11 @@ public final class ClientGuiLayout {
         return b;
     }
 
-    private static Bounds computeRerouteLayout(CoreModelNode node, boolean targetBatchEditing) {
+    private static Bounds computeJunctionLayout(CoreModelNode node, boolean targetBatchEditing) {
         int x = (int) node.posX;
         int y = (int) node.posY;
         boolean isFlipped = node.isFlipped;
-        Bounds b = smallSquare(x, y, REROUTE_SIZE);
+        Bounds b = smallSquare(x, y, JUNCTION_SIZE);
         if (node.hasTargetBatch() || targetBatchEditing) { b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28); }
         b.inputPorts = sidePort(true, x, y, isFlipped);
         b.outputPorts = sidePort(false, x, y, !isFlipped);

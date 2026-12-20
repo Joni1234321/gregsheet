@@ -7,7 +7,8 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import java.util.*;
 import java.util.function.IntConsumer;
-/** Pop-up for a Junction/Reroute node: the external supply mode on one tab; buffer, split mode and the priority, weight and cap of each output and other-page target on the other (RFC-020). */
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+/** Junction pop-up: supply mode on one tab; buffer, split mode and per-output priority, weight and cap on the other. */
 public class ClientDialogJunction extends ClientDialog.Popup {
     private static final CoreModelTypes.SplitMode[] SPLIT_MODES = {
             CoreModelTypes.SplitMode.PROPORTIONAL, CoreModelTypes.SplitMode.EQUAL, CoreModelTypes.SplitMode.WEIGHTED};
@@ -37,7 +38,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
             this.pageId = pageId;
             this.priority = newBox(6, "priority_label", String.valueOf(priority));
             this.weight = newBox(8, "weight_label", formatWeight(weight));
-            this.limit = newBox(16, "fixed_limit", limit > 0.0001 ? String.format(Locale.ROOT, "%.2f", limit) : "0.0");
+            this.limit = newBox(16, "fixed_limit", limit > EPS ? String.format(Locale.ROOT, "%.2f", limit) : "0.0");
         }
     }
 
@@ -89,7 +90,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     }
 
     private void updateNameHint() {
-        CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
+        CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
         String defaultName = bound != null ? bound.getDisplayName() : tr("tooltip.reroute_junction");
         nameEditBox.setHint(line(Theme.FAINT, defaultName));
     }
@@ -104,7 +105,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         shown.clear();
         k.frame(x, y, w, h, tr("junction.dialog_title"));
         k.closeBox(x + w - 18, y + 3, this::close);
-        CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
+        CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
         if (bound != null) ClientRender.Ingredients.render(k.g, bound, x + 10, y + 24);
         int nameX = bound != null ? 32 : 10;
         place(k, nameEditBox, x + nameX, y + 24, w - 10 - nameX);
@@ -149,7 +150,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         k.text(unit, unitX, optY + 3, Theme.MUTED);
         if (k.hover(unitX, optY, unitW, 14)) tip(k, "junction.supply_rate_unit_tooltip");
         if (k.button(tr("junction.match_btn"), matchX, optY, 42, 14, () -> rateEditBox.setValue(formatRate(matchRate() * timeFactor())))) {
-            CoreModelRecipe.Stack stack = targetNode.getRerouteIngredient();
+            CoreModelRecipe.Stack stack = targetNode.getJunctionIngredient();
             String formatted = ClientGuiFormat.formatRate(matchRate(), stack != null && stack.isFluid());
             tip(k, selectedMode == CoreModelTypes.Supply.FIXED_RATE ? "junction.match_demand_tooltip" : "junction.match_inflow_tooltip", formatted);
         }
@@ -158,7 +159,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     private double matchRate() { return selectedMode == CoreModelTypes.Supply.FIXED_RATE ? downstreamDemand() : upstreamInflow(); }
 
     private String rateUnitLabel() {
-        CoreModelRecipe.Stack stack = targetNode.getRerouteIngredient();
+        CoreModelRecipe.Stack stack = targetNode.getJunctionIngredient();
         if (stack != null && stack.isStressUnit()) return "SU";
         String suffix = ClientGuiFormat.getActiveTimeUnit().suffix;
         if (stack != null && stack.isFluid()) { return (ClientGuiFormat.getActiveFluidUnitMode() == CoreModelTypes.FluidUnit.ALWAYS_B ? "B" : "mB") + suffix; }
@@ -184,13 +185,13 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     private void drawSourceStatus(ClientDialog.Kit k, int sx, int sy, CoreStoragePages.Page page, CoreModelNode junction) {
         if (page == null || junction == null) return;
-        CoreModelRecipe.Stack stack = junction.getRerouteIngredient();
+        CoreModelRecipe.Stack stack = junction.getJunctionIngredient();
         CoreSolverWorkspace.SourceJunctionMetrics metrics = CoreSolverWorkspace.calculateSourceJunctionMetrics(page, junction);
         double supply = metrics.totalProduction();
         double demand = metrics.totalUsage();
         double net = supply - demand;
-        int color = net > 0.0001 ? Theme.POWER : net < -0.0001 ? Theme.PROBLEM : Theme.MUTED;
-        String status = (net > 0.0001 ? "+" : net < -0.0001 ? "-" : "") + ClientGuiFormat.formatRate(color == Theme.MUTED ? 0 : Math.abs(net), stack);
+        int color = net > EPS ? Theme.POWER : net < -EPS ? Theme.PROBLEM : Theme.MUTED;
+        String status = (net > EPS ? "+" : net < -EPS ? "-" : "") + ClientGuiFormat.formatRate(color == Theme.MUTED ? 0 : Math.abs(net), stack);
         k.text(tr("junction.source_net"), sx, sy, Theme.MUTED);
         k.text(status, x() + 122, sy, color);
         if (k.hover(sx, sy - 2, x() + 122 + k.font.width(status) - sx, 12)) {
@@ -210,8 +211,8 @@ public class ClientDialogJunction extends ClientDialog.Popup {
     /** Junctions on the page that carry the same ingredient (or any junction if either side is unbound). */
     private List<CoreModelNode> getCandidateJunctions(CoreStoragePages.Page page) {
         if (page == null || page.graph == null) return List.of();
-        CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
-        return page.graph.getNodes().stream().filter(n -> n.isJunction() && (bound == null || n.getRerouteIngredient() == null || bound.matches(n.getRerouteIngredient()))).toList();
+        CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
+        return page.graph.getNodes().stream().filter(n -> n.isJunction() && (bound == null || n.getJunctionIngredient() == null || bound.matches(n.getJunctionIngredient()))).toList();
     }
 
     /** The linked source page, falling back to the first candidate. */
@@ -234,7 +235,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     private void syncBoundIngredientFromLinkedSource() {
         CoreModelNode src = sourceJunction(sourcePage());
-        if (src != null && src.getRerouteIngredient() != null) { targetNode.bindRerouteIngredient(src.getRerouteIngredient().copy()); }
+        if (src != null && src.getJunctionIngredient() != null) { targetNode.bindJunctionIngredient(src.getJunctionIngredient().copy()); }
     }
 
     private void cycleSourcePage(int dir) {
@@ -265,12 +266,12 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     private void drawAllocationTab(ClientDialog.Kit k, int x, int y) {
         double inflow = CoreSolver.output(parent.getGraph(), targetNode, 0);
-        k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.getRerouteIngredient())), x + 14, y + 68, Theme.MUTED);
+        k.text(tr("junction.total_inflow", ClientGuiFormat.formatRate(inflow, targetNode.getJunctionIngredient())), x + 14, y + 68, Theme.MUTED);
         k.checkbox(tr(isBuffer ? "junction.mode_buffer" : "junction.mode_passthrough"), x + 10, y + 84, 190, 14, isBuffer, () -> isBuffer = !isBuffer);
         if (isBuffer) {
             place(k, bufferSizeEditBox, x + w - 90, y + 83, 75);
             double size = num(bufferSizeEditBox);
-            String duration = String.format(Locale.ROOT, "%.2fs", inflow > 0.0001 && size > 0.0 ? size / inflow : 0.0);
+            String duration = String.format(Locale.ROOT, "%.2fs", inflow > EPS && size > 0.0 ? size / inflow : 0.0);
             k.text(tr("junction.charge_duration", duration), x + 175, y + 68, Theme.MUTED);
         }
         int modeY = y + 102;
@@ -408,7 +409,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
         String oldName = targetNode.name;
         if (entered.isEmpty()) {
             targetNode.hasCustomName = false;
-            CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
+            CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
             targetNode.setName(bound != null ? bound.getDisplayName() : "Reroute");
         } else if (!entered.equals(oldName)) {
             targetNode.setName(entered);
@@ -447,7 +448,7 @@ public class ClientDialogJunction extends ClientDialog.Popup {
 
     /** The typed rate per second: a rate with its own unit, or a plain number in the unit shown on screen. */
     private double parseRateInput() {
-        CoreModelRecipe.Stack bound = targetNode.getRerouteIngredient();
+        CoreModelRecipe.Stack bound = targetNode.getJunctionIngredient();
         OptionalDouble parsed = ClientGui.RateParser.parseRate(rateEditBox.getValue(), bound != null && bound.isFluid(), ClientGuiFormat.getActiveTimeUnit());
         return Math.max(0.0, parsed.isPresent() ? parsed.getAsDouble() : num(rateEditBox) / timeFactor());
     }

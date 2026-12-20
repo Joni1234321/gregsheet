@@ -10,12 +10,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.*;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 public final class CompatGregtechHardware {
     private CompatGregtechHardware() {}
 
     public static class Coils {
         private static final Map<String, CoilStats> STATS_CACHE = new ConcurrentHashMap<>();
-        /** Used only when GregTech has no such block: GTCEu's eight coils and Star Technology's three, as their ICoilType gives them. */
+        /** Fallback when GregTech lacks the block: GTCEu's 8 coils and Star Technology's 3, as ICoilType gives them. */
         private static final Map<String, CoilStats> FALLBACK = new HashMap<>();
 
         private static void registerCoil(String key, int temp, int tier, int level) {
@@ -85,11 +86,11 @@ public final class CompatGregtechHardware {
             return heat > 0 ? statsFor(heat, extractInt(coilTypeObj, "getTier"), extractInt(coilTypeObj, "getLevel")) : null;
         }
 
-        /** GTRecipeModifiers' coil bonuses: the multi smelter runs 32 per coil level, the pyrolyse oven, cracker and (Star Technology) chemical reactor follow the coil tier. */
+        /** GTRecipeModifiers' coil bonuses: smelter 32 per coil level; pyrolyse, cracker and chemical reactor by tier. */
         static CoilStats statsFor(int heat, int tier, int level) {
             int pyroSpeed = tier == 0 ? 75 : 50 * (tier + 1);
             double crackDiscount = tier <= 9 ? tier * 0.1 : 0.9 + (tier - 9) * 0.025;
-            int crackEnergyPercent = Math.max(1, (int) Math.floor((1.0 - crackDiscount) * 100.0 + 0.0001));
+            int crackEnergyPercent = Math.max(1, (int) Math.floor((1.0 - crackDiscount) * 100.0 + EPS));
             return new CoilStats(heat, pyroSpeed, crackEnergyPercent, 75 + tier * 25, Math.max(50, 100 - tier * 5), 32 * Math.max(1, level));
         }
 
@@ -253,7 +254,7 @@ public final class CompatGregtechHardware {
         }
     }
 
-    /** Works out how a GTCEu coil machine uses its coil, from its class, its recipe modifiers and recipe types, with a list of known machines as fallback. */
+    /** How a coil machine uses its coil: class, modifiers and recipe types, else a known list. */
     public static final class CoilModifiers {
         private CoilModifiers() {}
 
@@ -323,7 +324,7 @@ public final class CompatGregtechHardware {
             return null;
         }
 
-        /** By the modifier's registered name, else by a text dump of the object (KubeJS modifiers are wrapped in Rhino objects). */
+        /** By the modifier's name, else its text (KubeJS modifiers are wrapped in Rhino objects). */
         private static CoilMachineKind classifyModifierObject(Object modifier) {
             String modId = CompatGregtechReflection.getRecipeModifierName(modifier);
             if (modId != null && !modId.isBlank()) {

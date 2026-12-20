@@ -45,12 +45,12 @@ public class SharedMachineTest {
         members.add(StringTag.valueOf(a.id));
         members.add(StringTag.valueOf(b.id));
         box.put("nodes", members);
-        ListTag frames = new ListTag();
-        frames.add(box);
-        tag.put("frames", frames);
+        ListTag boxes = new ListTag();
+        boxes.add(box);
+        tag.put("frames", boxes);
 
         CoreModelGraph loaded = CoreModelGraph.deserializeNBT(tag);
-        Assertions.assertTrue(loaded.getFrames().isEmpty());
+        Assertions.assertTrue(loaded.getBoxes().isEmpty());
         Assertions.assertTrue(loaded.isShared(loaded.findNodeById(a.id)));
         Assertions.assertEquals(2, loaded.sharedGroup(loaded.findNodeById(b.id)).size());
         Assertions.assertEquals(1, loaded.computeSummary().totalMachineCount());

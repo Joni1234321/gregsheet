@@ -9,6 +9,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 // CoreMods.getAdapterForNode never returns null (it falls back to the default adapter).
 public final class CoreModelNodeLogic {
     private CoreModelNodeLogic() {}
@@ -206,11 +207,11 @@ public final class CoreModelNodeLogic {
         }
     }
 
-    /** Reroute binding and junction buffer charging. */
+    /** Junction binding and buffer charging. */
     public static final class Junction {
         private Junction() {}
 
-        public static void bindRerouteIngredient(CoreModelNode node, CoreModelRecipe.Stack stack) {
+        public static void bindJunctionIngredient(CoreModelNode node, CoreModelRecipe.Stack stack) {
             if (stack == null) return;
             node.inputs.clear();
             node.outputs.clear();
@@ -222,7 +223,7 @@ public final class CoreModelNodeLogic {
             node.setBaseSpecOnly(new CoreModelRecipe.Spec(node.id, node.getRecipeCategoryId(), 0.0, 0.0, List.of(stack), List.of(stack)));
         }
 
-        public static void unbindRerouteIngredient(CoreModelNode node) {
+        public static void unbindJunctionIngredient(CoreModelNode node) {
             node.inputs.clear();
             node.outputs.clear();
             if (!node.hasCustomName) node.setName("Reroute");
@@ -232,11 +233,11 @@ public final class CoreModelNodeLogic {
         public static double getJunctionChargeDuration(CoreModelNode node, CoreModelGraph graph) {
             if (!node.isJunctionBuffer() || graph == null) return 0.0;
             double bufferSize = node.getJunctionBufferSize();
-            if (bufferSize <= 0.0001) return 0.0;
+            if (bufferSize <= EPS) return 0.0;
             var stats = graph.getInputPortStats(node, 0);
             double inRate = stats.isConnected() ? stats.connectedRate() : 0.0;
-            if (inRate <= 0.0001 && node.isExternalSupply()) inRate = node.getExternalSupplyRate();
-            return inRate > 0.0001 ? bufferSize / inRate : 0.0;
+            if (inRate <= EPS && node.isExternalSupply()) inRate = node.getExternalSupplyRate();
+            return inRate > EPS ? bufferSize / inRate : 0.0;
         }
     }
 
@@ -438,12 +439,12 @@ public final class CoreModelNodeLogic {
             return CoreMods.getAdapterForNode(node).computeEffectiveIngredientRate(node, s, input, r);
         }
 
-        /** All slots summed per ingredient. Reroutes report their external drain or supply instead. */
+        /** All slots summed per ingredient. Junctions report their external drain or supply instead. */
         private static Map<CoreModelRecipe.Stack, Double> sumRates(CoreModelNode node, boolean input, boolean effective, boolean postEvent) {
             Map<CoreModelRecipe.Stack, Double> rates = new LinkedHashMap<>();
             if (node.isJunction() && (effective || !input)) {
                 double rate = input ? (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0) : (node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0);
-                if (rate > 0.0 && node.getRerouteIngredient() != null) rates.put(node.getRerouteIngredient(), rate);
+                if (rate > 0.0 && node.getJunctionIngredient() != null) rates.put(node.getJunctionIngredient(), rate);
                 return rates;
             }
             double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();

@@ -9,6 +9,7 @@ import org.lwjgl.glfw.GLFW;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import static com.gtceu.calcboard.ClientDialog.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 public final class ClientGuiWidgets {
     private ClientGuiWidgets() {}
     private static void renderTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, Component text, int mouseX, int mouseY) { ClientRenderTooltips.Board.renderTooltip(graphics, font, text, mouseX, mouseY, screen.width, screen.height); }
@@ -126,7 +127,7 @@ public final class ClientGuiWidgets {
         }
     }
 
-    /** The Favorites tab of the left dock ({@link ClientGuiDock}). The EMI part lives behind {@link FavoritesDockHandler}, so this class loads without EMI; without EMI the tab is not shown. */
+    /** The Favorites tab. EMI code sits behind FavoritesDockHandler, so this loads without EMI. */
     public static class FavoritesDock {
         /** Only set when EMI is loaded. */
         private final FavoritesDockHandler handler;
@@ -150,7 +151,7 @@ public final class ClientGuiWidgets {
         public boolean mouseScrolled(double mouseX, double mouseY, double delta) { return handler != null && handler.mouseScrolled(mouseX, mouseY, delta); }
     }
 
-    /** The Favorites tab's recipe-viewer side (EMI). It draws in the dock's content area and may open a flyout right of it. */
+    /** The EMI side of the Favorites tab; may open a flyout right of the dock. */
     public interface FavoritesDockHandler {
         void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick);
         /** Returns true when it drew one, or the mouse is on the flyout, so the board shows none. */
@@ -367,7 +368,7 @@ public final class ClientGuiWidgets {
             graphics.disableScissor();
             graphics.fill(px + 6, footerY, right - 6, footerY + 1, Theme.LINE);
             k.text(text("gui.gtcalcboard.global_balance.net_total"), px + 8, footerY + 9, Theme.MUTED);
-            k.textRight((netRate > 0.0001 ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack.isFluid()), right - 8, footerY + 9, netRate < -0.0001 ? Theme.PROBLEM : Theme.POWER);
+            k.textRight((netRate > EPS ? "+" : "") + ClientGuiFormat.formatRate(netRate, targetStack.isFluid()), right - 8, footerY + 9, netRate < -EPS ? Theme.PROBLEM : Theme.POWER);
             graphics.pose().popPose();
         }
 
@@ -419,7 +420,7 @@ public final class ClientGuiWidgets {
 
         public SelectionBar(ClientGuiScreen screen) {
             this.screen = screen;
-            this.actions = List.of(action("auto_connect", Kit.Style.NORMAL, screen::performAutoConnectForSelection, () -> screen.getEffectiveSelectedNodeIds().size() >= 2), action("frame", Kit.Style.NORMAL, () -> screen.actionHandler.createFrameFromSelection(), () -> true), action("module", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performGroupIntoModule(), () -> true), action("shared_frame", Kit.Style.NORMAL, () -> screen.actionHandler.shareSelection(), () -> true), action("auto_ratio", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performAutoRatio(), () -> true), action("delete", Kit.Style.DANGER, screen::deleteSelection, () -> true));
+            this.actions = List.of(action("auto_connect", Kit.Style.NORMAL, screen::performAutoConnectForSelection, () -> screen.getEffectiveSelectedNodeIds().size() >= 2), action("frame", Kit.Style.NORMAL, () -> screen.actionHandler.createBoxFromSelection(), () -> true), action("module", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performGroupIntoModule(), () -> true), action("shared_frame", Kit.Style.NORMAL, () -> screen.actionHandler.shareSelection(), () -> true), action("auto_ratio", Kit.Style.NORMAL, () -> screen.toolbarWidget.actionHandler.performBalance(), () -> true), action("delete", Kit.Style.DANGER, screen::deleteSelection, () -> true));
         }
 
         private static BarAction action(String key, Kit.Style style, Runnable action, BooleanSupplier available) { return new BarAction(text("gui.gtcalcboard.floating_bar." + key), "gui.gtcalcboard.floating_bar.tooltip." + key, action, style, available); }
@@ -463,12 +464,12 @@ public final class ClientGuiWidgets {
             barX = Math.max(screen.getCanvasLeft() + 6, Math.min(maxAllowedX, targetX));
         }
 
-        private int selectedTotal() { return screen.selectionModel.selectedNodeIds.size() + screen.selectionModel.selectedFrameIds.size() + screen.selectionModel.selectedNoteIds.size(); }
+        private int selectedTotal() { return screen.selectionModel.selectedNodeIds.size() + screen.selectionModel.selectedBoxIds.size() + screen.selectionModel.selectedNoteIds.size(); }
 
         /** Canvas bounds {minX, minY, maxX, maxY} of the selected machines, boxes and notes, or null. */
         private double[] selectionBounds() {
             Set<String> selNodes = screen.selectionModel.selectedNodeIds;
-            Set<String> selFrames = screen.selectionModel.selectedFrameIds;
+            Set<String> selBoxes = screen.selectionModel.selectedBoxIds;
             Set<String> selNotes = screen.selectionModel.selectedNoteIds;
             double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
             for (ClientGuiCard nw : screen.nodeWidgets) {
@@ -476,7 +477,7 @@ public final class ClientGuiWidgets {
                 if (selNodes.contains(n.id)) grow(b, n.posX, n.posY, nw.node.getCardWidth(), nw.getHeight());
             }
             if (screen.getGraph() != null) {
-                for (CoreModelBox f : screen.getGraph().getFrames()) { if (selFrames.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height); }
+                for (CoreModelBox f : screen.getGraph().getBoxes()) { if (selBoxes.contains(f.id)) grow(b, f.posX, f.posY, f.width, f.height); }
                 for (CoreModelBox.Note note : screen.getGraph().getStickyNotes()) { if (selNotes.contains(note.id)) grow(b, note.posX, note.posY, note.width, note.height); }
             }
             return b[0] == Double.MAX_VALUE ? null : b;
@@ -499,15 +500,15 @@ public final class ClientGuiWidgets {
         private boolean visible = false;
         private boolean pageSettingsMode = false;
         private Component pendingTooltip = null;
-        private final ClientDialogDetails.Machine machineInspector;
-        private final ClientDialogDetails.Junction junctionInspector;
-        private final ClientDialogDetails.PageSettings pageSettingsInspector;
+        private final ClientDialogDetails.Machine machineSection;
+        private final ClientDialogDetails.Junction junctionSection;
+        private final ClientDialogDetails.PageSettings pageSettingsSection;
 
         public DetailsPanel(ClientGuiScreen screen) {
             this.screen = screen;
-            this.machineInspector = new ClientDialogDetails.Machine(screen);
-            this.junctionInspector = new ClientDialogDetails.Junction(screen);
-            this.pageSettingsInspector = new ClientDialogDetails.PageSettings(screen, this::close);
+            this.machineSection = new ClientDialogDetails.Machine(screen);
+            this.junctionSection = new ClientDialogDetails.Junction(screen);
+            this.pageSettingsSection = new ClientDialogDetails.PageSettings(screen, this::close);
         }
 
         /** Visible, and its machine is still on the page. */
@@ -521,12 +522,12 @@ public final class ClientGuiWidgets {
 
         public void openPageSettings() {
             boolean wasVisible = this.visible;
-            unbindAllSubInspectors();
+            unbindAllSections();
             this.targetWidget = null;
             this.pageSettingsMode = true;
             this.visible = true;
-            pageSettingsInspector.bind(null);
-            if (!wasVisible) screen.onNodeInspectorOpened();
+            pageSettingsSection.bind(null);
+            if (!wasVisible) screen.onDetailsOpened();
         }
 
         public void setTargetWidget(ClientGuiCard widget) {
@@ -535,12 +536,12 @@ public final class ClientGuiWidgets {
             this.pageSettingsMode = false;
             this.visible = widget != null;
             if (visible) {
-                ClientDialogDetails.SubInspector active = getActiveInspector();
+                ClientDialogDetails.Section active = getActiveSection();
                 if (active != null) active.bind(widget);
-                if (!wasVisible) screen.onNodeInspectorOpened();
+                if (!wasVisible) screen.onDetailsOpened();
             } else {
-                unbindAllSubInspectors();
-                if (wasVisible) screen.onNodeInspectorClosed();
+                unbindAllSections();
+                if (wasVisible) screen.onDetailsClosed();
             }
         }
 
@@ -550,14 +551,14 @@ public final class ClientGuiWidgets {
             this.targetWidget = null;
             this.pageSettingsMode = false;
             this.pendingTooltip = null;
-            unbindAllSubInspectors();
-            screen.onNodeInspectorClosed();
+            unbindAllSections();
+            screen.onDetailsClosed();
         }
 
-        private void unbindAllSubInspectors() {
-            machineInspector.bind(null);
-            junctionInspector.bind(null);
-            pageSettingsInspector.bind(null);
+        private void unbindAllSections() {
+            machineSection.bind(null);
+            junctionSection.bind(null);
+            pageSettingsSection.bind(null);
         }
 
         public int getPanelWidth() { return isVisible() ? PANEL_WIDTH : 0; }
@@ -569,19 +570,19 @@ public final class ClientGuiWidgets {
 
         private int getPanelHeight() {
             int minH = Math.max(160, screen.height - panelY() - 32);
-            if (pageSettingsMode) return Math.max(pageSettingsInspector.getContentHeight(), Math.min(250, minH));
+            if (pageSettingsMode) return Math.max(pageSettingsSection.getContentHeight(), Math.min(250, minH));
             if (targetWidget == null) return minH;
             CoreModelNode node = targetWidget.node;
-            if (node.isJunction()) return Math.max(minH, getActiveInspector().getContentHeight());
-            return Math.max(minH, machineInspector.calculateContentHeight(node));
+            if (node.isJunction()) return Math.max(minH, getActiveSection().getContentHeight());
+            return Math.max(minH, machineSection.calculateContentHeight(node));
         }
 
-        private ClientDialogDetails.SubInspector getActiveInspector() {
-            if (pageSettingsMode) return pageSettingsInspector;
+        private ClientDialogDetails.Section getActiveSection() {
+            if (pageSettingsMode) return pageSettingsSection;
             if (targetWidget == null) return null;
             CoreModelNode node = targetWidget.node;
-            if (node.isJunction()) return junctionInspector;
-            return machineInspector;
+            if (node.isJunction()) return junctionSection;
+            return machineSection;
         }
 
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
@@ -594,7 +595,7 @@ public final class ClientGuiWidgets {
             graphics.pose().translate(0, 0, 350.0f);
             graphics.fill(px, py, px + PANEL_WIDTH, py + ph, Theme.PANEL);
             graphics.renderOutline(px, py, PANEL_WIDTH, ph, Theme.LINE);
-            ClientDialogDetails.SubInspector active = getActiveInspector();
+            ClientDialogDetails.Section active = getActiveSection();
             if (active != null) {
                 active.bind(targetWidget);
                 active.render(graphics, Minecraft.getInstance().font, px, py, ph, mouseX, mouseY);
@@ -612,7 +613,7 @@ public final class ClientGuiWidgets {
                     close();
                     return true;
                 }
-                ClientDialogDetails.SubInspector active = getActiveInspector();
+                ClientDialogDetails.Section active = getActiveSection();
                 if (active != null) {
                     active.bind(targetWidget);
                     active.mouseClicked(px, py, mouseX, mouseY, button);

@@ -336,7 +336,7 @@ public final class ClientWeb {
         try { return (int) Long.parseLong(clean, radix); } catch (NumberFormatException ignored) { return null; }
     }
 
-    /** Applies one edit from the web board: {"page": id, "action": ...}. See {@link Edits}. Answers {"ok": true, "message": ..., "board": ...} or {"ok": false, "message": ...}. */
+    /** Applies one web board edit ({"page", "action", ...}; see Edits) and answers ok, message and board. */
     private static void handleEdit(HttpExchange exchange) throws IOException {
         Headers headers = exchange.getRequestHeaders();
         if (!isOwnPage(headers.getFirst("Origin"))) {
@@ -398,7 +398,7 @@ public final class ClientWeb {
         return answer;
     }
 
-    /** Applies one edit sent by the web board to a page, and records it in that page's undo history, which the in-game board shares. Must run on the game's main thread. */
+    /** Applies one web edit to a page and records it in the page's undo history. Main thread only. */
     public static final class Edits {
         /** A request the board cannot carry out. The message is shown in the browser. */
         public static final class EditException extends Exception {
@@ -458,7 +458,7 @@ public final class ClientWeb {
             if (findWire(graph, wanted) != null) throw new EditException("These slots are already wired.");
             CoreModelNode from = graph.findNodeById(wanted.fromNodeId());
             CoreModelNode to = graph.findNodeById(wanted.toNodeId());
-            ClientGuiWires.Single.bindRerouteStacks(from, to, wanted.outputIndex(), wanted.inputIndex());
+            ClientGuiWires.Single.bindJunctionStacks(from, to, wanted.outputIndex(), wanted.inputIndex());
             ClientGuiWires.Single.alignAlternativeFluids(from, to, wanted.outputIndex(), wanted.inputIndex(), null, null);
             graph.addConnection(wanted);
             return new CoreHistory.ConnectWire(wanted);
@@ -525,7 +525,7 @@ public final class ClientWeb {
                     CoreModelGraph.ConnectionEdge edge = fromInput ? new CoreModelGraph.ConnectionEdge(node.id, match, source.id, port) : new CoreModelGraph.ConnectionEdge(source.id, port, node.id, match);
                     CoreModelNode from = graph.findNodeById(edge.fromNodeId());
                     CoreModelNode to = graph.findNodeById(edge.toNodeId());
-                    ClientGuiWires.Single.bindRerouteStacks(from, to, edge.outputIndex(), edge.inputIndex());
+                    ClientGuiWires.Single.bindJunctionStacks(from, to, edge.outputIndex(), edge.inputIndex());
                     ClientGuiWires.Single.alignAlternativeFluids(from, to, edge.outputIndex(), edge.inputIndex(), null, null);
                     graph.addConnection(edge);
                     edges.add(edge);
@@ -581,7 +581,7 @@ public final class ClientWeb {
         }
     }
 
-    /** Runs web server work on the game's main thread, where boards may be read and changed safely. Without a running game (in tests) the work runs on the calling thread. */
+    /** Runs work on the game's main thread, or on this thread when there is no game (tests). */
     static final class GameThread {
         private GameThread() {}
 

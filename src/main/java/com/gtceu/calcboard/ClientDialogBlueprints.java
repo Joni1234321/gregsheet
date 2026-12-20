@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
-/** The Blueprints pop-up: Files (saved on this PC), Import and Export. A blueprint is one page or a whole folder of pages. */
+/** The Blueprints pop-up: Files, Import and Export, for one page or a whole folder. */
 public class ClientDialogBlueprints extends ClientDialog.Popup {
     public enum Tab { FILES, IMPORT, EXPORT }
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm");

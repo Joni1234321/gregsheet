@@ -94,9 +94,9 @@ public class SolverSnapshotTest {
             if (nodes.isEmpty()) continue;
             CoreModelNode anchor = b.findBaseNode() != null ? b.findBaseNode() : nodes.get(0);
             CoreSolverBalance.Result r = switch (mode) {
-                case "whole" -> b.autoRatioFromAnchor(anchor, true);
-                case "exact" -> b.autoRatioFromAnchor(anchor, false);
-                default -> b.autoRatioHarmonized(anchor);
+                case "whole" -> b.balanceFromAnchor(anchor, true);
+                case "exact" -> b.balanceFromAnchor(anchor, false);
+                default -> b.balanceHarmonized(anchor);
             };
             out.append("balance ").append(mode).append(" anchor n").append(nodes.indexOf(anchor)).append(" divergent ").append(r.hasDivergence()).append('\n');
             for (int i = 0; i < nodes.size(); i++) out.append("  n").append(i).append(" count ").append(num(nodes.get(i).getMachineCount())).append('\n');
@@ -219,8 +219,8 @@ public class SolverSnapshotTest {
     }
 
     private static CoreModelNode junction(CoreModelGraph g, Random r, CoreModelRecipe.Stack stack) {
-        CoreModelNode j = CoreModelNode.createReroute(0, 0);
-        j.bindRerouteIngredient(stack.copy());
+        CoreModelNode j = CoreModelNode.createJunction(0, 0);
+        j.bindJunctionIngredient(stack.copy());
         CoreModelTypes.Supply[] modes = {CoreModelTypes.Supply.NONE, CoreModelTypes.Supply.NONE, CoreModelTypes.Supply.NONE, CoreModelTypes.Supply.FIXED_RATE,
                 CoreModelTypes.Supply.INFINITE, CoreModelTypes.Supply.FIXED_DRAIN};
         j.setSupplyMode(modes[r.nextInt(modes.length)]);

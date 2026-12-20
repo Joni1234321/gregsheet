@@ -10,7 +10,7 @@ import java.util.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 import com.gtceu.calcboard.ClientRenderTooltips.Tip;
 import static com.gtceu.calcboard.ClientDialog.text;
-/** The Overview tab of the left dock ({@link ClientGuiDock}): the page's power, inputs, outputs, what is used inside, what is voided, and its machines. */
+/** The Overview tab: the page's power, inputs, outputs, used inside, voided, and machines. */
 public class ClientGuiSummary {
     private final ClientGuiScreen screen;
     /** Where the dock last drew this tab. */

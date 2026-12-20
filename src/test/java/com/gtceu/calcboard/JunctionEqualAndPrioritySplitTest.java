@@ -15,7 +15,7 @@ public class JunctionEqualAndPrioritySplitTest {
     void testPrioritySplitCascadeSequential() {
         CoreModelGraph graph = new CoreModelGraph();
 
-        CoreModelNode junction = CoreModelNode.createReroute(0, 0);
+        CoreModelNode junction = CoreModelNode.createJunction(0, 0);
         junction.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 1));
         graph.addNode(junction);
 
@@ -68,7 +68,7 @@ public class JunctionEqualAndPrioritySplitTest {
     void testPrioritySplitSurplusWithVoidSink() {
         CoreModelGraph graph = new CoreModelGraph();
 
-        CoreModelNode junction = CoreModelNode.createReroute(0, 0);
+        CoreModelNode junction = CoreModelNode.createJunction(0, 0);
         junction.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron", 1));
         graph.addNode(junction);
 
@@ -80,7 +80,7 @@ public class JunctionEqualAndPrioritySplitTest {
         m2.inputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron", 60));
         graph.addNode(m2);
 
-        CoreModelNode voidSink = CoreModelNode.createReroute(0, 0);
+        CoreModelNode voidSink = CoreModelNode.createJunction(0, 0);
         voidSink.setSupplyMode(CoreModelTypes.Supply.VOID_SINK);
         graph.addNode(voidSink);
 
@@ -117,7 +117,7 @@ public class JunctionEqualAndPrioritySplitTest {
     void testEqualSplitUnequalDemands() {
         CoreModelGraph graph = new CoreModelGraph();
 
-        CoreModelNode junction = CoreModelNode.createReroute(0, 0);
+        CoreModelNode junction = CoreModelNode.createJunction(0, 0);
         junction.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron", 1));
         junction.setJunctionSplitMode(CoreModelTypes.SplitMode.EQUAL);
         graph.addNode(junction);
@@ -156,7 +156,7 @@ public class JunctionEqualAndPrioritySplitTest {
     void testPrioritySplitWithCapAndCascade() {
         CoreModelGraph graph = new CoreModelGraph();
 
-        CoreModelNode junction = CoreModelNode.createReroute(0, 0);
+        CoreModelNode junction = CoreModelNode.createJunction(0, 0);
         junction.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron", 1));
         graph.addNode(junction);
 
@@ -184,7 +184,7 @@ public class JunctionEqualAndPrioritySplitTest {
     void testEqualSplitWithFixedLimits() {
         CoreModelGraph graph = new CoreModelGraph();
 
-        CoreModelNode junction = CoreModelNode.createReroute(0, 0);
+        CoreModelNode junction = CoreModelNode.createJunction(0, 0);
         junction.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:copper_ingot"), "Copper", 1));
         junction.setJunctionSplitMode(CoreModelTypes.SplitMode.EQUAL);
         graph.addNode(junction);
@@ -218,7 +218,7 @@ public class JunctionEqualAndPrioritySplitTest {
     void testEqualSplitWithPriorityTiers() {
         CoreModelGraph graph = new CoreModelGraph();
 
-        CoreModelNode junction = CoreModelNode.createReroute(0, 0);
+        CoreModelNode junction = CoreModelNode.createJunction(0, 0);
         junction.outputs.add(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:iron_ingot"), "Iron Ingot", 1));
         junction.setJunctionSplitMode(CoreModelTypes.SplitMode.EQUAL);
         graph.addNode(junction);

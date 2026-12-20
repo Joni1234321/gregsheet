@@ -5,7 +5,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
-/** Inline text editing: cursor, selection, Home/End, Shift-selection, Ctrl word jumps, Delete/Backspace and Ctrl+A/C/V/X. */
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+/** Text editing: cursor, selection, word jumps, and the usual Ctrl keys. */
 public class ClientGuiEditors {
     private final StringBuilder text = new StringBuilder();
     private int cursorPos = 0;
@@ -187,7 +188,7 @@ public class ClientGuiEditors {
             double oldVal = node.getMachineCount();
             double parsed;
             try { parsed = Double.parseDouble(text); } catch (NumberFormatException e) { return; }
-            if (parsed <= 0 || Math.abs(parsed - oldVal) <= 0.0001) return;
+            if (parsed <= 0 || Math.abs(parsed - oldVal) <= EPS) return;
             node.setMachineCount(parsed);
             var parent = widget.parent;
             if (parent == null) return;
@@ -278,7 +279,7 @@ public class ClientGuiEditors {
         @Override String idleText() { return Component.translatable("gui.gtcalcboard.parallel", String.valueOf(widget.node.getParallel())).getString(); }
     }
 
-    /** Target batch amount on reroute and goal nodes. Escape cancels. */
+    /** Target batch amount on junctions and goal nodes. Escape cancels. */
     public static class TargetBatch extends Field {
         public TargetBatch(ClientGuiCard widget) { super(widget, new ClientGuiEditors(24, c -> Character.isDigit(c) || c == '.' || c == ' ' || Character.isLetter(c)), false); }
         public void startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.getTargetBatchAmount(), isFluid())); }
@@ -286,7 +287,7 @@ public class ClientGuiEditors {
         @Override void apply(String text) {
             CoreModelNode node = widget.node;
             double parsed = ClientGuiFormat.parseBatchAmount(text, isFluid());
-            if (parsed < 0 || Math.abs(parsed - node.getTargetBatchAmount()) <= 0.0001) return;
+            if (parsed < 0 || Math.abs(parsed - node.getTargetBatchAmount()) <= EPS) return;
             node.setTargetBatchAmount(parsed);
             if (widget.parent != null) widget.parent.markSummaryDirty();
             ClientTutorial.INSTANCE.onTargetBatchConfigured(node, parsed);

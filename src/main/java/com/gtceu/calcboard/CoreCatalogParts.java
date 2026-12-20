@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** Parts list (bill of materials) for the multiblocks on a board. Each mod adapter says which parts its machines need. */
 public class CoreCatalogParts {
     private static final Summary EMPTY = new Summary(List.of(), List.of(), 0, 0);
@@ -68,7 +69,7 @@ public class CoreCatalogParts {
             }
             String shared = node.properties.get(CoreModelProps.SHARED_GROUP);
             boolean renameShared = !scope.isEmpty() && !shared.isEmpty();
-            if (Math.abs(multiplier - 1.0) > 0.0001 || renameShared) {
+            if (Math.abs(multiplier - 1.0) > EPS || renameShared) {
                 CoreModelNode scaled = node.copy();
                 scaled.setMachineCount(node.getMachineCount() * multiplier);
                 if (renameShared) scaled.properties.set(CoreModelProps.SHARED_GROUP, scope + shared);
@@ -229,7 +230,7 @@ public class CoreCatalogParts {
         ) {}
     }
 
-    /** Multiblock shapes by controller id, read from the mod adapters (GregTech's machine registry) and the recipe viewers. */
+    /** Multiblock shapes by controller id, from the mod adapters and recipe viewers. */
     public static class Structures {
         private static final Map<ResourceLocation, StructureDef> STRUCTURES = new ConcurrentHashMap<>();
         private static final Map<ResourceLocation, List<StructureDef>> STRUCTURE_VARIANTS = new ConcurrentHashMap<>();

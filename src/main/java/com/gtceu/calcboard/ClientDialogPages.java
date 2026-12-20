@@ -11,11 +11,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 public final class ClientDialogPages {
     private ClientDialogPages() {}
     private static boolean contains(String text, String query) { return text != null && text.toLowerCase(Locale.ROOT).contains(query); }
 
-    /** A searchable list pop-up: typing filters the list, arrow keys move the selection, and Enter or a click picks a row. Lang keys share the given prefix. */
+    /** A list pop-up that filters as you type; arrows move, Enter or a click picks. Lang keys share the prefix. */
     abstract static class PickList<T> extends ClientDialog.Popup {
         private static final int ROW_H = 20;
         private final String keyPrefix;
@@ -102,7 +103,7 @@ public final class ClientDialogPages {
         public SourceSearch(ClientGuiScreen parent) { super(parent, "gui.gtcalcboard.cross_page_search.", 400); }
 
         public void open(CoreModelNode consumerNode, String initialPageId, String initialNodeId, BiConsumer<String, String> onSelect) {
-            this.target = consumerNode != null ? consumerNode.getRerouteIngredient() : null;
+            this.target = consumerNode != null ? consumerNode.getJunctionIngredient() : null;
             this.selectedPageId = initialPageId;
             this.selectedNodeId = initialNodeId;
             this.onSelect = onSelect;
@@ -112,7 +113,7 @@ public final class ClientDialogPages {
                 if (page == active || page.graph == null) continue;
                 for (CoreModelNode node : page.graph.getNodes()) {
                     if (!node.isJunction()) continue;
-                    CoreModelRecipe.Stack stack = node.getRerouteIngredient();
+                    CoreModelRecipe.Stack stack = node.getJunctionIngredient();
                     double surplus = CoreSolverWorkspace.calculateSourceJunctionMetrics(page, node).availableSurplus();
                     allCandidates.add(new SourceCandidate(page, node, stack, surplus, target != null && stack != null && target.matches(stack)));
                 }
@@ -135,7 +136,7 @@ public final class ClientDialogPages {
         @Override protected void drawRow(Kit k, SourceCandidate c, int x, int y, int w) {
             CoreModelRecipe.Stack resource = c.resource();
             if (resource != null) ClientRender.Ingredients.render(k.g, resource, x + 5, y + 2);
-            boolean hasSurplus = c.surplus() > 0.0001;
+            boolean hasSurplus = c.surplus() > EPS;
             String rate = (hasSurplus ? "+" : "") + ClientGuiFormat.formatRate(hasSurplus ? c.surplus() : 0, resource);
             int rateX = k.textRight(rate, x + w - 6, y + 6, hasSurplus ? Theme.POWER : Theme.FAINT);
             String name = resource != null ? resource.getDisplayName() : text("gui.gtcalcboard.cross_page_search.any_resource");

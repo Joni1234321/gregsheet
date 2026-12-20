@@ -11,7 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
-/** "All Pages": a column of pages to tick, and two tabs about the ticked ones. Totals is what they make and use together, Parts is every block needed to build their multiblocks. */
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+/** "All Pages": pages to tick, with Totals (what they make and use) and Parts (blocks to build their multiblocks). */
 public class ClientDialogAllPages extends ClientDialog.Popup {
     public enum Tab {
         TOTALS, PARTS;
@@ -217,7 +218,7 @@ public class ClientDialogAllPages extends ClientDialog.Popup {
             internal += c[0];
             total += c[1];
         }
-        if (internal <= 0.0001) return;
+        if (internal <= EPS) return;
         tooltip.add(line(tr("tooltip.internal_recirculation"), ClientGuiFormat.formatExactRate(internal, stack), Theme.INPUT));
         tooltip.add(line(tr("tooltip.total_recirculation_throughput"), ClientGuiFormat.formatExactRate(total, stack), Theme.POWER));
     }

@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 import com.google.gson.*;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** Turns a board page into the JSON the web dashboard reads. */
 public final class ClientWebJson {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -24,7 +25,7 @@ public final class ClientWebJson {
         viewport.addProperty("panY", panY);
         viewport.addProperty("zoom", zoom);
         root.add("viewport", viewport);
-        JsonArray nodes = new JsonArray(), connections = new JsonArray(), frames = new JsonArray(), notes = new JsonArray();
+        JsonArray nodes = new JsonArray(), connections = new JsonArray(), boxes = new JsonArray(), notes = new JsonArray();
         if (graph != null) {
             Set<String> wired = new HashSet<>();
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
@@ -33,7 +34,7 @@ public final class ClientWebJson {
             }
             for (CoreModelNode node : graph.getNodes()) nodes.add(node(node, graph, wired));
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) connections.add(connection(edge, graph));
-            for (CoreModelBox frame : graph.getFrames()) frames.add(frame(frame));
+            for (CoreModelBox box : graph.getBoxes()) boxes.add(box(box));
             for (CoreModelBox.Note note : graph.getStickyNotes()) {
                 JsonObject o = new JsonObject();
                 o.addProperty("id", note.id);
@@ -49,7 +50,7 @@ public final class ClientWebJson {
         }
         root.add("nodes", nodes);
         root.add("connections", connections);
-        root.add("frames", frames);
+        root.add("frames", boxes);
         root.add("stickyNotes", notes);
         if (graph != null) root.add("overview", overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph)));
         return root;
@@ -162,7 +163,7 @@ public final class ClientWebJson {
         link.addProperty("isCircular", flowResult != null && flowResult.isCircular(node.id));
         double demand = CoreSolver.portDemand(graph, node, 0, false);
         link.addProperty("demandRate", round3(demand));
-        link.addProperty("isStarved", demand > 0.0001 && node.getAllocatedInputRate() < demand - 0.0001);
+        link.addProperty("isStarved", demand > EPS && node.getAllocatedInputRate() < demand - EPS);
         link.addProperty("priority", CoreSolverWorkspace.getOutgoingMaxPriority(graph, node));
         if (srcPage != null && srcNode != null) {
             CoreSolverWorkspace.SourceJunctionMetrics m = CoreSolverWorkspace.calculateSourceJunctionMetrics(srcPage, srcNode);
@@ -234,15 +235,15 @@ public final class ClientWebJson {
         return to != null && !to.isJunction() ? Math.min(flow, CoreSolver.demand(graph, to, edge.inputIndex())) : flow;
     }
 
-    private static JsonObject frame(CoreModelBox frame) {
+    private static JsonObject box(CoreModelBox box) {
         JsonObject o = new JsonObject();
-        o.addProperty("id", frame.id);
-        o.addProperty("title", frame.title);
-        o.addProperty("color", frame.color);
-        o.addProperty("posX", frame.posX);
-        o.addProperty("posY", frame.posY);
-        o.addProperty("width", frame.width);
-        o.addProperty("height", frame.height);
+        o.addProperty("id", box.id);
+        o.addProperty("title", box.title);
+        o.addProperty("color", box.color);
+        o.addProperty("posX", box.posX);
+        o.addProperty("posY", box.posY);
+        o.addProperty("width", box.width);
+        o.addProperty("height", box.height);
         return o;
     }
 

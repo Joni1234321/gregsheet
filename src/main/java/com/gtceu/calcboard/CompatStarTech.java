@@ -193,7 +193,7 @@ public class CompatStarTech extends CompatGregtech {
     @Override public boolean canUseCoils(CoreModelNode node) { return !HellForge.isHellForge(node) && super.canUseCoils(node); }
     @Override public boolean isCoilMultiblock(ResourceLocation machineId) { return !HellForge.isHellForgeMachine(machineId) && super.isCoilMultiblock(machineId); }
 
-    /** Finds Star Technology add-on items (parallel hatches, reflectors, maintenance hatches) and adds the built-in traits. */
+    /** Star Technology add-on items (parallel hatches, reflectors, maintenance) and built-in traits. */
     public static class Crawler {
         private static final Set<ResourceLocation> STAR_T_MAINTENANCE_IDS = Ids.of("start_core:sterile_cleaning_maintenance_hatch", "start_core:auto_maintenance_hatch", "start_core:cleaning_maintenance_hatch");
 
@@ -274,7 +274,7 @@ public class CompatStarTech extends CompatGregtech {
         public static void setMetabolism(CoreModelNode node, int metabolism) { set(node, BACTERIA_METABOLISM, metabolism); }
     }
 
-    /** The Hellforge and Fornax's Infernal Rotary Engine: a heating fluid sets the crucible heat, and every 450 MK above the recipe's need doubles the parallel. */
+    /** Hellforge and Infernal Rotary Engine: every 450 MK above the recipe's heat doubles the parallel. */
     public static final class HellForge {
         public enum HeatingFluid {
             FLAMEWAKE_SOLVENT(900, 50), CINDERBREW_SOLVENT(1350, 10), EMBERHEART_NECTAR(1800, 75), COREFIRE_NECTAR(2250, 15), IGNIFEROUS_ELIXIR(2700, 100), INFERNUM_ELIXIR(3150, 20), BLAZING_PHLOGISTON(3600, 125), HELLFIRE_ESSENCE(4050, 25);
@@ -593,7 +593,7 @@ public class CompatStarTech extends CompatGregtech {
         }
     }
 
-    /** Helixes fitted to a threading multiblock, and the general points assigned to speed, efficiency, parallels and threads. */
+    /** Threading multiblock helixes and its points in speed, efficiency, parallels and threads. */
     public static class ThreadingConfig {
         public final Map<CoreModelTypes.ThreadingHelix, Integer> helixCounts = new EnumMap<>(CoreModelTypes.ThreadingHelix.class);
         private int maxHelixCapacity = 0;

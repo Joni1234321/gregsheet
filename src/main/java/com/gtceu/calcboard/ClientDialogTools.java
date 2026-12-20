@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** The smaller tool pop-ups: Settings, Batch Run and the Auto Connect filter. */
 public final class ClientDialogTools {
     /** Settings dialog: a sidebar of tabs for HUD, units, Balance, presets and the web dashboard. */
@@ -140,8 +141,8 @@ public final class ClientDialogTools {
             int btnX = x + w - 154;
             k.text(tr("ratio_desc"), x, y, Theme.MUTED);
             k.text(tr("auto_ratio_default_mode"), x, y + 18, Theme.TEXT);
-            String mode = tr(bm.isAutoRatioFractionalDefault() ? "auto_ratio_mode_fractional" : "auto_ratio_mode_integer");
-            k.button(mode, btnX, y + 14, 150, 18, changes(() -> bm.setAutoRatioFractionalDefault(!bm.isAutoRatioFractionalDefault())));
+            String mode = tr(bm.isBalanceFractionalDefault() ? "auto_ratio_mode_fractional" : "auto_ratio_mode_integer");
+            k.button(mode, btnX, y + 14, 150, 18, changes(() -> bm.setBalanceFractionalDefault(!bm.isBalanceFractionalDefault())));
             k.checkbox(tr("preserve_fractional_anchor"), x, y + 36, w, 18, bm.isPreserveFractionalAnchor(), changes(() -> bm.setPreserveFractionalAnchor(!bm.isPreserveFractionalAnchor())));
             k.text(tr("max_harmonize_scale_label"), x, y + 60, Theme.TEXT);
             k.button("-", x + w - 84, y + 56, 16, 16, () -> setScale(Math.max(1, bm.getMaxHarmonizeScale() - 1)));
@@ -153,7 +154,7 @@ public final class ClientDialogTools {
             }
             k.text(tr("surplus_tolerance_label"), x, y + 100, Theme.TEXT);
             double tol = bm.getHarmonizeSurplusTolerance();
-            String tolText = String.format(Locale.ROOT, "%.0f%% (%s)", tol * 100.0, tr(tol <= 0.0001 ? "exact_match_only" : "tolerance_allowed"));
+            String tolText = String.format(Locale.ROOT, "%.0f%% (%s)", tol * 100.0, tr(tol <= EPS ? "exact_match_only" : "tolerance_allowed"));
             k.button(tolText, btnX, y + 96, 150, 18, changes(bm::cycleHarmonizeSurplusTolerance));
             int hintY = y + 118;
             k.box(x, hintY, w - 4, 52, Theme.CARD, Theme.LINE);
@@ -211,7 +212,7 @@ public final class ClientDialogTools {
         @Override public boolean closesOnOutsideClick() { return true; }
     }
 
-    /** Dialog for finite batch runs: how long a given amount of an input lasts (input mode), or what it takes to make a given amount of an output (output mode). */
+    /** Batch Run: how long an amount of input lasts, or what it takes to make an amount of output. */
     public static class BatchRun extends ClientDialog.Popup {
         private static final int VISIBLE_CANDIDATE_COUNT = 3;
         private static final int ROW_HEIGHT = 18;
@@ -418,7 +419,7 @@ public final class ClientDialogTools {
         }
     }
 
-    /** Lists what auto-connect would wire, by resource, so common ones (water, oxygen, steam) can be left out before wiring. */
+    /** What auto-connect would wire, by resource, so common ones (water, steam...) can be left out. */
     public static class AutoConnect extends ClientDialog.Popup {
         private static final int ROW_H = 20;
         private List<ResourceEntry> entries = List.of();
@@ -450,15 +451,15 @@ public final class ClientDialogTools {
             for (CoreModelNode from : graph.getNodes()) {
                 for (int outIdx = 0; outIdx < from.outputs.size(); outIdx++) {
                     CoreModelRecipe.Stack out = from.outputs.get(outIdx);
-                    boolean fromFeedsReroute = !from.isJunction() && isOutputFeedingReroute(graph, from.id, outIdx);
+                    boolean fromFeedsJunction = !from.isJunction() && isOutputFeedingJunction(graph, from.id, outIdx);
                     for (CoreModelNode to : graph.getNodes()) {
-                        if (from == to || (fromFeedsReroute && !to.isJunction())) continue;
+                        if (from == to || (fromFeedsJunction && !to.isJunction())) continue;
                         for (int inIdx = 0; inIdx < to.inputs.size(); inIdx++) {
                             CoreModelRecipe.Stack in = to.inputs.get(inIdx);
                             if (!canConnectPort(graph, from, out, to, inIdx, in) || isPortConnected(graph, from.id, outIdx, to.id, inIdx)) continue;
                             if (!from.isJunction() && !to.isJunction()) {
-                                CoreModelNode feedingReroute = findFeedingRerouteNode(graph, to.id, inIdx);
-                                if (feedingReroute != null && isPortConnected(graph, from.id, outIdx, feedingReroute.id, 0)) continue;
+                                CoreModelNode feedingJunction = findFeedingJunction(graph, to.id, inIdx);
+                                if (feedingJunction != null && isPortConnected(graph, from.id, outIdx, feedingJunction.id, 0)) continue;
                             }
                             ResourceLocation key = out.id != null ? out.id : in.id;
                             if (key != null) byId.computeIfAbsent(key, k -> new ResourceEntry(out.copy())).wires++;
@@ -471,7 +472,7 @@ public final class ClientDialogTools {
             return list;
         }
 
-        /** True if the output already reaches that input, directly or through reroute nodes. */
+        /** True if the output already reaches that input, directly or through junctions. */
         private static boolean isPortConnected(CoreModelGraph graph, String fromNodeId, int outIdx, String toNodeId, int inIdx) {
             if (fromNodeId.equals(toNodeId)) return true;
             Set<String> visited = new HashSet<>();
@@ -482,22 +483,22 @@ public final class ClientDialogTools {
                     boolean fromHere = current == null ? edge.fromNodeId().equals(fromNodeId) && edge.outputIndex() == outIdx : edge.fromNodeId().equals(current);
                     if (!fromHere) continue;
                     if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx) return true;
-                    if (isReroute(graph, edge.toNodeId()) && visited.add(edge.toNodeId())) queue.add(edge.toNodeId());
+                    if (isJunctionNode(graph, edge.toNodeId()) && visited.add(edge.toNodeId())) queue.add(edge.toNodeId());
                 }
             } while ((current = queue.poll()) != null);
             return false;
         }
 
-        private static boolean isReroute(CoreModelGraph graph, String nodeId) {
+        private static boolean isJunctionNode(CoreModelGraph graph, String nodeId) {
             CoreModelNode node = graph.findNodeById(nodeId);
             return node != null && node.isJunction();
         }
 
-        private static boolean isOutputFeedingReroute(CoreModelGraph graph, String fromNodeId, int outIdx) { return graph.getConnections().stream().anyMatch(e -> e.fromNodeId().equals(fromNodeId) && e.outputIndex() == outIdx && isReroute(graph, e.toNodeId())); }
+        private static boolean isOutputFeedingJunction(CoreModelGraph graph, String fromNodeId, int outIdx) { return graph.getConnections().stream().anyMatch(e -> e.fromNodeId().equals(fromNodeId) && e.outputIndex() == outIdx && isJunctionNode(graph, e.toNodeId())); }
 
-        private static CoreModelNode findFeedingRerouteNode(CoreModelGraph graph, String toNodeId, int inIdx) {
+        private static CoreModelNode findFeedingJunction(CoreModelGraph graph, String toNodeId, int inIdx) {
             for (CoreModelGraph.ConnectionEdge edge : graph.getConnections()) {
-                if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx && isReroute(graph, edge.fromNodeId())) { return graph.findNodeById(edge.fromNodeId()); }
+                if (edge.toNodeId().equals(toNodeId) && edge.inputIndex() == inIdx && isJunctionNode(graph, edge.fromNodeId())) { return graph.findNodeById(edge.fromNodeId()); }
             }
             return null;
         }

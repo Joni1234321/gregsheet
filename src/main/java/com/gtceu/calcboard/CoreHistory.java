@@ -53,21 +53,21 @@ public class CoreHistory {
         public record Result(Command command, List<CoreModelNode> removedNodes) {}
         private Deleter() {}
 
-        public static Result delete(CoreModelGraph graph, Set<String> nodeIds, Set<String> noteIds, Set<String> frameIds) {
-            int count = nodeIds.size() + noteIds.size() + frameIds.size();
-            List<CoreModelBox> removedFrames = new ArrayList<>();
+        public static Result delete(CoreModelGraph graph, Set<String> nodeIds, Set<String> noteIds, Set<String> boxIds) {
+            int count = nodeIds.size() + noteIds.size() + boxIds.size();
+            List<CoreModelBox> removedBoxes = new ArrayList<>();
             Set<String> allTargetNodeIds = new HashSet<>(nodeIds);
             for (CoreModelNode n : graph.getNodes()) {
                 if (nodeIds.contains(n.id) && n.isCompoundNode()) {
                     addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(n.getCompoundGroupId()));
-                    CoreModelBox cFrame = graph.findCompoundFrame(n.getCompoundGroupId());
-                    if (cFrame != null && !frameIds.contains(cFrame.id)) { removedFrames.add(cFrame); }
+                    CoreModelBox cBox = graph.findCompoundBox(n.getCompoundGroupId());
+                    if (cBox != null && !boxIds.contains(cBox.id)) { removedBoxes.add(cBox); }
                 }
             }
-            for (CoreModelBox frame : graph.getFrames()) {
-                if (!frameIds.contains(frame.id)) continue;
-                if (!removedFrames.contains(frame)) removedFrames.add(frame);
-                if (frame.isCompoundFrame) addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(frame.compoundGroupId));
+            for (CoreModelBox box : graph.getBoxes()) {
+                if (!boxIds.contains(box.id)) continue;
+                if (!removedBoxes.contains(box)) removedBoxes.add(box);
+                if (box.isCompoundBox) addIds(allTargetNodeIds, graph.findCompoundSiblingNodes(box.compoundGroupId));
             }
             List<CoreModelNode> removedNodes = keep(graph.getNodes(), n -> allTargetNodeIds.contains(n.id));
             List<CoreModelGraph.ConnectionEdge> removedEdges = keep(graph.getConnections(), e -> allTargetNodeIds.contains(e.fromNodeId()) || allTargetNodeIds.contains(e.toNodeId()));
@@ -78,11 +78,11 @@ public class CoreHistory {
             }
             removedEdges.forEach(graph::removeConnection);
             removedNotes.forEach(graph::removeStickyNote);
-            removedFrames.forEach(graph::removeFrame);
+            removedBoxes.forEach(graph::removeBox);
             List<Command> commands = new ArrayList<>();
             if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) { commands.add(new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete nodes")); }
             if (!removedNotes.isEmpty()) { commands.add(new CoreHistory.RemoveNotes(removedNotes, "Delete notes")); }
-            if (!removedFrames.isEmpty()) { commands.add(new CoreHistory.RemoveFrames(removedFrames, "Delete frames")); }
+            if (!removedBoxes.isEmpty()) { commands.add(new CoreHistory.RemoveBoxes(removedBoxes, "Delete frames")); }
             Command command = commands.isEmpty() ? null : commands.size() == 1 ? commands.get(0) : new CoreHistory.Compound(commands, "Delete " + count + " components");
             return new Result(command, removedNodes);
         }
@@ -133,16 +133,16 @@ public class CoreHistory {
 
     private static void addMissing(CoreModelGraph graph, CoreModelNode node) { if (!graph.getNodes().contains(node)) graph.addNode(node); }
 
-    public static class AddFrames extends Placement<CoreModelBox> {
-        public AddFrames(List<CoreModelBox> frames, String description) { super(frames, description, true); }
-        public AddFrames(CoreModelBox frame, String description) { this(List.of(frame), description); }
-        AddFrames(List<CoreModelBox> frames, String description, boolean adds) { super(frames, description, adds); }
-        @Override void put(CoreModelGraph graph) { items.forEach(graph::addFrame); }
-        @Override void take(CoreModelGraph graph) { items.forEach(graph::removeFrame); }
+    public static class AddBoxes extends Placement<CoreModelBox> {
+        public AddBoxes(List<CoreModelBox> boxes, String description) { super(boxes, description, true); }
+        public AddBoxes(CoreModelBox box, String description) { this(List.of(box), description); }
+        AddBoxes(List<CoreModelBox> boxes, String description, boolean adds) { super(boxes, description, adds); }
+        @Override void put(CoreModelGraph graph) { items.forEach(graph::addBox); }
+        @Override void take(CoreModelGraph graph) { items.forEach(graph::removeBox); }
     }
 
-    public static class RemoveFrames extends AddFrames {
-        public RemoveFrames(List<CoreModelBox> frames, String description) { super(frames, description, false); }
+    public static class RemoveBoxes extends AddBoxes {
+        public RemoveBoxes(List<CoreModelBox> boxes, String description) { super(boxes, description, false); }
     }
 
     public static class AddNotes extends Placement<CoreModelBox.Note> {
@@ -237,22 +237,22 @@ public class CoreHistory {
         @Override public String getDescription() { return "Disconnect wire"; }
     }
 
-    /** Grouping into a module and expanding one: the module card on one side, its machines, wires, boxes and notes on the other. */
+    /** Grouping into a module and unpacking it: the card on one side, its contents on the other. */
     abstract static class ModuleSwap implements CoreHistory.Command {
         final CoreModelNode moduleNode;
         final List<CoreModelNode> innerNodes;
         final List<ConnectionEdge> innerEdges;
         final List<ConnectionEdge> moduleEdges;
-        final List<CoreModelBox> frames;
+        final List<CoreModelBox> boxes;
         final List<CoreModelBox.Note> notes;
         final CoreStoragePages.Page capturedSubPage;
 
-        ModuleSwap(CoreModelNode moduleNode, List<CoreModelNode> innerNodes, List<ConnectionEdge> innerEdges, List<ConnectionEdge> moduleEdges, List<CoreModelBox> frames, List<CoreModelBox.Note> notes, CoreStoragePages.Page capturedSubPage) {
+        ModuleSwap(CoreModelNode moduleNode, List<CoreModelNode> innerNodes, List<ConnectionEdge> innerEdges, List<ConnectionEdge> moduleEdges, List<CoreModelBox> boxes, List<CoreModelBox.Note> notes, CoreStoragePages.Page capturedSubPage) {
             this.moduleNode = moduleNode;
             this.innerNodes = new ArrayList<>(innerNodes);
             this.innerEdges = new ArrayList<>(innerEdges);
             this.moduleEdges = new ArrayList<>(moduleEdges);
-            this.frames = new ArrayList<>(frames);
+            this.boxes = new ArrayList<>(boxes);
             this.notes = new ArrayList<>(notes);
             this.capturedSubPage = capturedSubPage != null || moduleNode.getSubPageId() == null ? capturedSubPage : CoreStorage.PageRegistry.resolvePage(moduleNode.getSubPageId());
         }
@@ -262,7 +262,7 @@ public class CoreHistory {
             moduleEdges.forEach(graph::removeConnection);
             for (CoreModelNode n : innerNodes) addMissing(graph, n);
             innerEdges.forEach(graph::addConnection);
-            frames.forEach(graph::addFrame);
+            boxes.forEach(graph::addBox);
             notes.forEach(graph::addStickyNote);
         }
 
@@ -271,12 +271,12 @@ public class CoreHistory {
     }
 
     public static class ExpandModule extends ModuleSwap {
-        public ExpandModule(CoreModelNode moduleNode, List<CoreModelNode> expandedNodes, List<ConnectionEdge> restoredEdges, List<ConnectionEdge> moduleEdges, List<CoreModelBox> expandedFrames, List<CoreModelBox.Note> expandedNotes, CoreStoragePages.Page capturedSubPage) { super(moduleNode, expandedNodes, restoredEdges, moduleEdges, expandedFrames, expandedNotes, capturedSubPage); }
+        public ExpandModule(CoreModelNode moduleNode, List<CoreModelNode> expandedNodes, List<ConnectionEdge> restoredEdges, List<ConnectionEdge> moduleEdges, List<CoreModelBox> expandedBoxes, List<CoreModelBox.Note> expandedNotes, CoreStoragePages.Page capturedSubPage) { super(moduleNode, expandedNodes, restoredEdges, moduleEdges, expandedBoxes, expandedNotes, capturedSubPage); }
 
         @Override public void undo(CoreModelGraph graph) {
             innerNodes.forEach(graph::removeNode);
             innerEdges.forEach(graph::removeConnection);
-            frames.forEach(graph::removeFrame);
+            boxes.forEach(graph::removeBox);
             notes.forEach(graph::removeStickyNote);
             addMissing(graph, moduleNode);
             moduleEdges.forEach(graph::addConnection);
@@ -293,7 +293,7 @@ public class CoreHistory {
     }
 
     public static class GroupModule extends ModuleSwap {
-        public GroupModule(List<CoreModelNode> groupedNodes, CoreModelNode moduleNode, List<ConnectionEdge> originalEdges, List<ConnectionEdge> rewires) { super(moduleNode, groupedNodes, originalEdges, rewires, moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getFrames() : List.of(), moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getStickyNotes() : List.of(), null); }
+        public GroupModule(List<CoreModelNode> groupedNodes, CoreModelNode moduleNode, List<ConnectionEdge> originalEdges, List<ConnectionEdge> rewires) { super(moduleNode, groupedNodes, originalEdges, rewires, moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getBoxes() : List.of(), moduleNode.getSubGraph() != null ? moduleNode.getSubGraph().getStickyNotes() : List.of(), null); }
 
         @Override public void undo(CoreModelGraph graph) {
             showInside(graph);
@@ -305,7 +305,7 @@ public class CoreHistory {
             innerNodes.forEach(graph::removeNode);
             addMissing(graph, moduleNode);
             moduleEdges.forEach(graph::addConnection);
-            frames.forEach(graph::removeFrame);
+            boxes.forEach(graph::removeBox);
             notes.forEach(graph::removeStickyNote);
             restoreSubPage();
         }
@@ -332,12 +332,12 @@ public class CoreHistory {
     }
 
     /** Title and colour of a box. */
-    public record ModifyFrame(String frameId, String oldTitle, String newTitle, int oldColor, int newColor) implements TwoWay {
+    public record ModifyBox(String boxId, String oldTitle, String newTitle, int oldColor, int newColor) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
-            CoreModelBox frame = graph.findFrameById(frameId);
-            if (frame == null) return;
-            frame.setTitle(redo ? newTitle : oldTitle);
-            frame.color = redo ? newColor : oldColor;
+            CoreModelBox box = graph.findBoxById(boxId);
+            if (box == null) return;
+            box.setTitle(redo ? newTitle : oldTitle);
+            box.color = redo ? newColor : oldColor;
         }
 
         @Override public String getDescription() { return "Modify Frame Properties"; }
@@ -391,14 +391,14 @@ public class CoreHistory {
         @Override public String getDescription() { return "Arrange"; }
     }
 
-    /** Moves nodes, notes and frames by {dx, dy}. */
-    public record MoveComponents(Map<String, double[]> nodeDeltas, Map<String, double[]> noteDeltas, Map<String, double[]> frameDeltas)
+    /** Moves nodes, notes and Boxes by {dx, dy}. */
+    public record MoveComponents(Map<String, double[]> nodeDeltas, Map<String, double[]> noteDeltas, Map<String, double[]> boxDeltas)
 
             implements TwoWay {
         public MoveComponents {
             nodeDeltas = nodeDeltas != null ? new HashMap<>(nodeDeltas) : Map.of();
             noteDeltas = noteDeltas != null ? new HashMap<>(noteDeltas) : Map.of();
-            frameDeltas = frameDeltas != null ? new HashMap<>(frameDeltas) : Map.of();
+            boxDeltas = boxDeltas != null ? new HashMap<>(boxDeltas) : Map.of();
         }
         public MoveComponents(Map<String, double[]> nodeDeltas) { this(nodeDeltas, Map.of(), Map.of()); }
         @Override public void apply(CoreModelGraph graph, boolean redo) {
@@ -413,22 +413,22 @@ public class CoreHistory {
                 CoreModelBox.Note note = graph.findStickyNoteById(id);
                 if (note != null) note.moveBy(s * d[0], s * d[1]);
             });
-            frameDeltas.forEach((id, d) -> {
-                CoreModelBox frame = graph.findFrameById(id);
-                if (frame != null) frame.moveBy(s * d[0], s * d[1]);
+            boxDeltas.forEach((id, d) -> {
+                CoreModelBox box = graph.findBoxById(id);
+                if (box != null) box.moveBy(s * d[0], s * d[1]);
             });
         }
-        @Override public String getDescription() { return "Move " + (nodeDeltas.size() + noteDeltas.size() + frameDeltas.size()) + " components"; }
+        @Override public String getDescription() { return "Move " + (nodeDeltas.size() + noteDeltas.size() + boxDeltas.size()) + " components"; }
     }
 
-    public record ResizeFrame(String frameId, double oldX, double oldY, double oldW, double oldH, double newX, double newY, double newW, double newH, String description) implements TwoWay {
+    public record ResizeBox(String boxId, double oldX, double oldY, double oldW, double oldH, double newX, double newY, double newW, double newH, String description) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
-            CoreModelBox frame = graph.findFrameById(frameId);
-            if (frame == null) return;
-            frame.posX = redo ? newX : oldX;
-            frame.posY = redo ? newY : oldY;
-            frame.setWidth(redo ? newW : oldW);
-            frame.setHeight(redo ? newH : oldH);
+            CoreModelBox box = graph.findBoxById(boxId);
+            if (box == null) return;
+            box.posX = redo ? newX : oldX;
+            box.posY = redo ? newY : oldY;
+            box.setWidth(redo ? newW : oldW);
+            box.setHeight(redo ? newH : oldH);
         }
 
         @Override public String getDescription() { return description; }
@@ -458,7 +458,7 @@ public class CoreHistory {
         @Override public String getDescription() { return "Select alternative ingredient"; }
     }
 
-    /** Swap Ore on a module card: the swap on its page, the card's slots and the wires on the page the card sits on, as one undo step. */
+    /** Swap Ore on a module card, its slots and outer wires, as one undo step. */
     public record SwapModuleOre(String moduleId, Command onPage, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore, List<CoreModelRecipe.Stack> inputsAfter, List<CoreModelRecipe.Stack> outputsAfter, List<ConnectionEdge> edgesBefore, List<ConnectionEdge> edgesAfter) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelNode module = graph.findNodeById(moduleId);
@@ -504,7 +504,7 @@ public class CoreHistory {
             for (CoreModelNode n : layers) saved.computeIfAbsent(n.id, id -> n.serializeNBT());
         }
 
-        /** The step from {@code before} to now. {@code edgesBefore} is every wire before the change, or null when the change left the wires alone. */
+        /** The step from {@code before} to now. {@code edgesBefore} is every wire before, or null if wires did not change. */
         public static SetNodes since(CoreModelGraph graph, Map<String, CompoundTag> before, List<ConnectionEdge> edgesBefore, String description) {
             Map<String, CompoundTag> after = new LinkedHashMap<>();
             for (String id : before.keySet()) { if (graph.findNodeById(id) != null) after.put(id, graph.findNodeById(id).serializeNBT()); }

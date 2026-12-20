@@ -15,7 +15,7 @@ public final class CompatGregtechRecipes {
 
     // GregTech is read by reflection, so its members are looked up by name. Only the first of the names the object
     // has is used, even when it gives null.
-    /** The value of the first of these no-argument methods the object has, else of the first of these fields; null if none. */
+    /** The first of these methods the object has, else the first of these fields; null if none. */
     private static Object member(Object target, String[] methods, String... fields) {
         for (String name : methods) { if (Reflect.method(target.getClass(), name) != null) return Reflect.call(target, name); }
         for (String name : fields) { if (Reflect.field(target.getClass(), name) != null) return Reflect.get(target, name); }
@@ -223,7 +223,7 @@ public final class CompatGregtechRecipes {
             return is;
         }
 
-        /** A number read from the field if there is one, else from the first of the methods; {@code fallback} if neither gives one. */
+        /** A number from the field, else from the first method; {@code fallback} if neither. */
         private static double readNumber(Object target, String field, double fallback, String... methods) {
             Object val = Reflect.field(target.getClass(), field) != null ? Reflect.get(target, field) : callFirst(target, methods);
             return val instanceof Number n ? n.doubleValue() : fallback;
@@ -348,7 +348,7 @@ public final class CompatGregtechRecipes {
             return Reflect.call(Reflect.get(candidate, "recipeType"), "isLayered") instanceof Boolean b && b;
         }
 
-        /** The layer recipes: from GregTech's helper by recipe, by data tag, calculated from layer info, or from the recipe itself. */
+        /** Layer recipes: GregTech's helper, data tag, layer info, or the recipe itself. */
         private static List<Object> extractLayeredSteps(Object candidate) {
             List<Object> steps = asList(invokeHelper(GET_LAYERED_STEPS_RECIPE, candidate));
             if (!steps.isEmpty()) return steps;

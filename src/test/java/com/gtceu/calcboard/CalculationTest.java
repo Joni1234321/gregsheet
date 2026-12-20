@@ -180,7 +180,7 @@ public class CalculationTest {
     }
 
     @Test
-    public void testAutoRatioFromAnchorNode() {
+    public void testBalanceFromAnchorNode() {
         CoreModelGraph graph = new CoreModelGraph();
 
         CoreModelNode pyrolyse = CoreModelNode.create("Pyrolyse Oven", 320.0, 64.0, CoreModelTypes.Voltage.MV);
@@ -201,7 +201,7 @@ public class CalculationTest {
 
         graph.addConnection(pyrolyse.id, 0, distTower.id, 0);
 
-        graph.autoRatioFromAnchor(distTower);
+        graph.balanceFromAnchor(distTower);
 
         Assertions.assertEquals(7.0, pyrolyse.getMachineCount(), 0.001);
         Assertions.assertEquals(2.0, distTower.getMachineCount(), 0.001);
@@ -239,7 +239,7 @@ public class CalculationTest {
         graph.addConnection(nodeB.id, 0, nodeC.id, 0);
 
         nodeA.isBaseNode = true;
-        graph.autoRatioFromAnchor(nodeA);
+        graph.balanceFromAnchor(nodeA);
 
         Assertions.assertEquals(1.0, nodeA.getMachineCount());
         Assertions.assertEquals(1.0, nodeB.getMachineCount());
@@ -252,7 +252,7 @@ public class CalculationTest {
     }
 
     @Test
-    public void testBidirectionalAutoRatioFromMiddleAnchor() {
+    public void testBidirectionalBalanceFromMiddleAnchor() {
         CoreModelGraph graph = new CoreModelGraph();
 
         CoreModelNode producer = CoreModelNode.create("Producer", 20.0, 30.0, CoreModelTypes.Voltage.LV);
@@ -275,7 +275,7 @@ public class CalculationTest {
         graph.addConnection(producer.id, 0, middle.id, 0);
         graph.addConnection(middle.id, 0, consumer.id, 0);
 
-        graph.autoRatioFromAnchor(middle, false);
+        graph.balanceFromAnchor(middle, false);
 
         Assertions.assertEquals(4.0, middle.getMachineCount(), 0.001);
         Assertions.assertEquals(2.0, producer.getMachineCount(), 0.001);

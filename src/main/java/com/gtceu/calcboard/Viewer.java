@@ -8,7 +8,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-/** Picks the recipe viewer adapter: EMI, then JEI, then the vanilla fallback. The EMI and JEI adapters are loaded by name so their classes are never touched when the mod is missing. */
+/** Picks EMI, then JEI, then vanilla. EMI and JEI adapters load by name, so a missing mod is never touched. */
 public final class Viewer {
     private static final Adapter FALLBACK_ADAPTER = new Vanilla();
     private static volatile List<Adapter> adapters;
@@ -47,7 +47,7 @@ public final class Viewer {
         return false;
     }
 
-    /** Puts a recipe on the active page at x, y as one undo step: the multi-step cluster it starts when EMI finds one, else one machine. Returns the new machines in order, empty if the recipe could not be read. */
+    /** Puts a recipe on the page as one undo step (with its EMI cluster if any). Returns the new machines. */
     static List<CoreModelNode> placeRecipe(Object recipe, double x, double y) {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
         CoreModelRecipe.CompoundBuilder.CompoundCluster cluster = CoreUtil.ModCompat.isEmiLoaded() ? ViewerEmi.StepDetector.tryDetectAndBuild(recipe, null, x, y) : null;
@@ -71,9 +71,9 @@ public final class Viewer {
         }
         page.graph.addConnections(edges);
         CoreHistory.Command add = new CoreHistory.AddNodes(nodes, edges, "Add " + nodes.get(0).name);
-        if (cluster != null && cluster.frame() != null) {
-            page.graph.addFrame(cluster.frame());
-            add = new CoreHistory.Compound(List.of(add, new CoreHistory.AddFrames(cluster.frame(), "")), add.getDescription());
+        if (cluster != null && cluster.box() != null) {
+            page.graph.addBox(cluster.box());
+            add = new CoreHistory.Compound(List.of(add, new CoreHistory.AddBoxes(cluster.box(), "")), add.getDescription());
         }
         page.historyManager.record(add);
         return nodes;

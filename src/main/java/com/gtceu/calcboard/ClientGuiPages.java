@@ -44,7 +44,7 @@ public final class ClientGuiPages {
         private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d+");
         private record TreeItemRef(boolean isFolder, String idOrPath) {}
 
-        /** A visible row: a folder (page == null) or a page inside {@code node}; a module page sits {@code sub} levels under its page. */
+        /** A row: a folder (page == null) or a page; a module page sits {@code sub} levels under its page. */
         private record Row(FolderTreeNode node, CoreStoragePages.Page page, int sub) {
             int depth() { return page == null ? node.depth - 1 : node.depth + sub; }
             boolean isModule() { return page != null && page.isModuleSubPage(); }
@@ -486,7 +486,7 @@ public final class ClientGuiPages {
         /** Right-click on the empty part of the list. */
         private void openListMenu(double mouseX, double mouseY) { menu.clear().add(text("gui.gtcalcboard.browser.new_folder"), () -> newFolder("")).add(text("gui.gtcalcboard.browser.import_folder"), () -> screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT)).openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4); }
 
-        /** Moves the selected pages and the pages in the selected folders to the Archive. Those already there are deleted for good, after asking. */
+        /** Archives the selected pages and folders; those already archived are deleted, after asking. */
         private void deleteSelected() {
             Set<String> ids = new LinkedHashSet<>(selectedPageIds);
             for (String f : selectedFolderPaths) {
@@ -792,7 +792,7 @@ public final class ClientGuiPages {
             scrollX = Math.max(0, Math.min(maxScrollX, scrollX));
         }
 
-        /** The name after the tier slot, after "AE2" for a page tied to an AE2 pattern, cut with ".." to fit before maxX. Returns whether it was cut. */
+        /** The name after the tier, "AE2" first when linked to a pattern, cut with ".." to fit. True if cut. */
         private static boolean drawName(GuiGraphics graphics, Font font, Tab tab, int maxX, int y, int color) {
             int x = tab.x() + 4 + tierSlot(font) + 4;
             if (tab.ae2()) x = graphics.drawString(font, "AE2 ", x, y, ClientGui.Theme.INPUT, false);
@@ -1025,7 +1025,7 @@ public final class ClientGuiPages {
             return true;
         }
 
-        /** A new empty page in the open page's folder (Unsorted when there is none), opened in a new tab. The view of the page in use is kept. */
+        /** A new page in the open page's folder (else Unsorted), opened in a new tab. */
         public void addPage() {
             CoreStoragePages pm = CoreStorage.getInstance().pageManager;
             CoreStoragePages.Page cur = pm.rootOf(pm.getActivePage());

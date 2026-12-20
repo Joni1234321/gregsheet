@@ -26,7 +26,7 @@ final class ClientCheck {
         };
     }
 
-    /** Two LV Assembler recipes share one machine next to a Macerator of its own; pictures before and while hovering a tag, and the machine count the Overview uses. */
+    /** Two LV Assemblers share a machine next to a Macerator: pictures before and on tag hover, and the Overview count. */
     private static String shared(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode a = machine(g, "gtceu:lv_assembler", "Circuit Board", 0.2, 0, 0, "gtceu:copper_plate", "gtceu:resistor");
@@ -75,7 +75,7 @@ final class ClientCheck {
         }, (board, pictures) -> pictures.add(picture(out, "module")), report);
     }
 
-    /** A Macerator split into two Ore Washers: pictures as drawn, after a card moves (the wires must follow), in Right Angles with GT pipes, and with a wire hovered. */
+    /** A Macerator into two Ore Washers: as drawn, after a card moves, in Right Angles with GT pipes, and on wire hover. */
     private static String wires(Path out) throws Exception {
         CoreModelGraph g = new CoreModelGraph();
         CoreModelNode mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2, 0, 80, "minecraft:raw_iron", "gtceu:crushed_iron_ore");
@@ -115,7 +115,7 @@ final class ClientCheck {
     }
 
     // ---- Helpers ----
-    /** Puts the board on a temporary page and opens the calculator on it, runs the steps a few frames apart, then puts everything back however it ends. */
+    /** Opens the calculator on a temporary page, runs the steps a few frames apart, then puts everything back. */
     private static String onTempPage(String title, CoreModelGraph graph, Step setup, Step read, Shots shots, StringBuilder report) throws Exception {
         Minecraft mc = Minecraft.getInstance();
         var pages = CoreStorage.getInstance().pageManager;

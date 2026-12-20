@@ -94,7 +94,7 @@ public class ViewerEmi implements EmiPlugin {
         @Override public List<ClientTooltipComponent> getTooltip(EmiRecipe recipe, EmiCraftContext<ViewerEmiMenu> context) { return List.of(ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_title").getVisualOrderText()), ClientTooltipComponent.create(Component.translatable("gui.gtcalcboard.emi.add_button_desc1").getVisualOrderText())); }
     }
 
-    /** Runs indexing work only after EMI has finished baking its recipes, polling on a background thread so Minecraft's own threads never wait. */
+    /** Indexes only after EMI baked its recipes, polling on a background thread. */
     public static class Lifecycle {
         private static final List<Runnable> PENDING_ACTIONS = new CopyOnWriteArrayList<>();
         private static final AtomicBoolean WATCHER_RUNNING = new AtomicBoolean(false);
@@ -411,7 +411,7 @@ public class ViewerEmi implements EmiPlugin {
             screen.markSummaryDirty();
         }
 
-        /** A recipe favourite's recipe; for a stack favourite, EMI's default recipe for one of its stacks or the first recipe making it; else an empty node that outputs the stack. */
+        /** A favourite's recipe: its own, else EMI's default or first recipe for the stack, else an empty node. */
         private static CoreModelNode resolveRecipeNode(EmiFavorite fav) {
             if (fav.getRecipe() != null) return ViewerEmi.Converter.convert(fav.getRecipe());
             var rm = EmiApi.getRecipeManager();
@@ -494,7 +494,7 @@ public class ViewerEmi implements EmiPlugin {
             return path.startsWith("dynamo") || path.endsWith("dynamo") || path.startsWith("turbine") || path.endsWith("turbine") || path.endsWith("_generator") || GENERATOR_CATEGORY_PATHS.contains(path) || (("thermal".equals(ns) || "thermal_expansion".equals(ns) || "systeams".equals(ns)) && (path.endsWith("fuel") || path.endsWith("fuels")));
         }
 
-        /** The game recipe behind an EMI recipe: its backing recipe, else a recipe-like field or getter found by reflection, else the level's recipe with the same ID. */
+        /** The game recipe behind an EMI recipe: backing recipe, a field or getter, else the same id. */
         public static Object unwrapBackingRecipe(EmiRecipe recipe) {
             if (recipe == null) return null;
             Object backing = recipe.getBackingRecipe();

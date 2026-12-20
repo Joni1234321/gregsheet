@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 /**
  * Recipe preview card shown when hovering a search result: EMI's own recipe layout when EMI is present,
  * otherwise a simple card. EMI classes are only touched inside {@link EmiPreviewRendererImpl}, so the game
@@ -100,7 +101,7 @@ public class ClientSearchPreview {
 
     private static String title(String catName, String name) { return (catName.isEmpty() ? "" : "[" + catName + "] ") + name; }
 
-    /** Pushes the pose, then draws the card background and a title bar with the recipe type muted before the name. The type is left out when the title does not fit. The caller pops the pose. */
+    /** Pushes the pose and draws the card with a title bar (recipe type first if it fits). Caller pops. */
     private static void drawCard(GuiGraphics graphics, Font font, int[] b, String title) {
         int cardX = b[0], cardY = b[1], cardW = b[2], cardH = b[3];
         graphics.pose().pushPose();
@@ -137,7 +138,7 @@ public class ClientSearchPreview {
         return text;
     }
 
-    /** Where each ingredient goes: one column when the recipe has only inputs or only outputs, otherwise inputs on the left and outputs right of the arrow. */
+    /** One column for only inputs or only outputs, else inputs left and outputs right of the arrow. */
     private static List<Slot> slots(CoreModelNode rn, int[] b) {
         int cardX = b[0], cardW = b[2], contentY = b[1] + 22;
         List<CoreModelRecipe.Stack> ins = rn.inputs, outs = rn.outputs;
@@ -181,7 +182,7 @@ public class ClientSearchPreview {
         int footerY = cardY + cardH - 16 - (sr.isSupported() ? 0 : 24);
         graphics.fill(cardX, footerY - 2, cardX + cardW, footerY - 1, Theme.LINE);
         String energy = ChatFormatting.stripFormatting(CoreMods.getAdapterForNode(rn).formatEnergyStats(rn, CoreStorage.getInstance().getPowerDisplayMode()));
-        String stats = String.format(Locale.ROOT, "%.2f s", rn.getBaseDurationTicks() / 20.0) + (energy.isEmpty() ? "" : " · " + energy);
+        String stats = String.format(Locale.ROOT, "%.2f s", rn.getBaseDurationTicks() / TICKS_PER_SECOND) + (energy.isEmpty() ? "" : " · " + energy);
         graphics.drawString(font, font.plainSubstrByWidth(stats, cardW - 8), cardX + 6, footerY + 2, Theme.MUTED, false);
         if (!sr.isSupported()) drawUnsupportedWarning(graphics, font, b);
         graphics.pose().popPose();

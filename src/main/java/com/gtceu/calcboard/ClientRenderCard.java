@@ -7,6 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import com.gtceu.calcboard.ClientGui.Theme;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** Draws recipe cards, junctions and module pins on the board. */
 public class ClientRenderCard {
     private static final Map<ResourceLocation, ItemStack> MACHINE_ICON_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
@@ -38,7 +39,7 @@ public class ClientRenderCard {
         int cardW = widget.node.getCardWidth();
         int height = widget.getHeight();
         if (node.isJunction()) {
-            renderRerouteNode(widget, graphics, font, x, y, mouseX, mouseY);
+            renderJunction(widget, graphics, font, x, y, mouseX, mouseY);
             return;
         }
         boolean exporting = ClientRender.ExportScope.isActive();
@@ -57,7 +58,7 @@ public class ClientRenderCard {
         int activeMouseY = isCardHovered ? mouseY : -9999;
         TextCache textCache = widget.textCache;
         textCache.update(widget, graph, node);
-        renderCardFrame(graphics, node, x, y, cardW, height, isOperational, isCardHovered);
+        renderCardBorder(graphics, node, x, y, cardW, height, isOperational, isCardHovered);
         renderStrip(widget, graphics, font, node, x, y, cardW, textCache);
         renderHeaderButtons(widget, graphics, font, node, activeMouseX, activeMouseY, isCardHovered || (!exporting && ClientTutorial.INSTANCE.active));
         renderMachine(graphics, font, node, bounds, x, cardW, activeMouseX, activeMouseY);
@@ -91,7 +92,7 @@ public class ClientRenderCard {
         return widget.textCache.shared;
     }
 
-    /** "Shared 1/3 · build 2 · 90% busy": its place in the group, how many machines it needs, and how busy they are unless that is all the time. */
+    /** "Shared 1/3 · build 2 · 90% busy": place in group, machines needed, and how busy unless always. */
     static String sharedTagText(CoreModelGraph graph, CoreModelNode node) {
         List<CoreModelNode> group = graph.sharedGroup(node);
         double busy = graph.sharedBusy(group);
@@ -111,8 +112,8 @@ public class ClientRenderCard {
         graphics.drawString(font, sharedTag(widget), b[0] + 3, b[1] + 2, hover ? Theme.TEXT : Theme.MUTED, false);
     }
 
-    /** Flat card with a 1px edge. A thin top line marks modules, generators, fusion and the balance target. Short supply shows on the slot dots, not the edge. */
-    private static void renderCardFrame(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, boolean isOperational, boolean hovered) {
+    /** Flat card with a 1px edge. A top line marks modules, generators, fusion and the Balance target. */
+    private static void renderCardBorder(GuiGraphics graphics, CoreModelNode node, int x, int y, int cardW, int height, boolean isOperational, boolean hovered) {
         graphics.fill(x, y, x + cardW, y + height, isOperational ? Theme.CARD : Theme.PROBLEM_FILL);
         int accent = node.isBaseNode ? Theme.SELECTED : node.isModule() ? Theme.MODULE : node.isFusion() ? Theme.FUSION : node.isGenerator() ? Theme.POWER : 0;
         if (accent != 0) graphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, accent);
@@ -360,7 +361,7 @@ public class ClientRenderCard {
         graphics.pose().popPose();
     }
 
-    private static void renderRerouteNode(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
+    private static void renderJunction(ClientGuiCard widget, GuiGraphics graphics, Font font, int x, int y, int mouseX, int mouseY) {
         CoreModelNode node = widget.node;
         boolean isSelected = isNodeSelected(node);
         boolean isHovered = widget.isPointInside(mouseX, mouseY);
@@ -438,8 +439,8 @@ public class ClientRenderCard {
             double demand = graph != null ? CoreSolver.portDemand(graph, node, 0, false) : 0.0;
             double effectiveDemand = graph != null ? CoreSolver.portDemand(graph, node, 0, true) : demand;
             double alloc = node.getAllocatedInputRate();
-            if (effectiveDemand > 0.0001 && alloc < effectiveDemand - 0.0001) {
-                CoreModelRecipe.Stack rStack = node.getRerouteIngredient();
+            if (effectiveDemand > EPS && alloc < effectiveDemand - EPS) {
+                CoreModelRecipe.Stack rStack = node.getJunctionIngredient();
                 text = "\u26A0 " + ClientGuiFormat.formatRate(alloc, rStack) + " / " + ClientGuiFormat.formatRate(effectiveDemand, rStack);
             } else {
                 text = (srcPage.name != null && !srcPage.name.isEmpty()) ? srcPage.name : "Page";
@@ -492,7 +493,7 @@ public class ClientRenderCard {
         return !hasIncoming && hasOutgoing;
     }
 
-    /** What the card shows that takes work to find: its title, shared tag, and each slot's dot colour and tag. Rebuilt when marked dirty. */
+    /** Card parts that take work to find (title, shared tag, slot dots and tags). Rebuilt when marked dirty. */
     public static class TextCache {
         /** A slot's dot colour, and the rate tag shown beside it when nothing is wired to it (null for none). */
         public record PortView(String tag, int pinColor) {}

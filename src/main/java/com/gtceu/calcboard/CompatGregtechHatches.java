@@ -26,7 +26,7 @@ public final class CompatGregtechHatches {
     /** GTCEu's machine registry; null without GTCEu. */
     static Object machines() { return Reflect.getStatic(GT_REGISTRIES, "MACHINES"); }
 
-    /** A stand-in machine holder that answers every call with zero, false or null, so machines can be built off-world to read their stats. */
+    /** A machine holder that answers zero/false/null, to build machines off-world and read their stats. */
     static Object dummyHolder() {
         if (dummyHolder != null) return dummyHolder;
         if (HOLDER_CLS == null) return null;
@@ -249,7 +249,7 @@ public final class CompatGregtechHatches {
             return def != null ? extractStatsFromMachineDef(def, id) : null;
         }
 
-        /** Reads the hatch from its GTCEu part abilities and a throwaway machine built on the dummy holder; the known list fills gaps. Null when it is not an energy hatch at all. */
+        /** Reads an energy hatch from its abilities and a throwaway machine, then the known list. Null if not one. */
         private static EnergyHatchStats extractStatsFromMachineDef(Object def, ResourceLocation id) {
             Block block = extractBlockFromMachineDef(def);
             boolean inEnergy = isAbilityApplicable(ABILITY_INPUT_ENERGY, block);
@@ -292,7 +292,7 @@ public final class CompatGregtechHatches {
 
         private static int extractTierIndex(Object target) { return Reflect.call(target, "getTier") instanceof Number n ? n.intValue() : -1; }
 
-        /** From the machine, its fields or energy container, the definition, the known list, else 256A laser / 64A substation / 2A. */
+        /** From the machine, its definition or the known list, else 256A laser / 64A substation / 2A. */
         private static int resolveAmperage(Object def, Object machine, EnergyHatchStats knownSpec, boolean isLaser, boolean isSubstation) {
             int amp = 0;
             if (machine != null) {
@@ -380,7 +380,7 @@ public final class CompatGregtechHatches {
             return def != null && def.energyHatchSlotCount() > 0 ? def.energyHatchSlotCount() : 2;
         }
 
-        /** Two hatches of one tier run the machine a tier higher (GTCEu: 2A of a tier counts as the next tier); else the best hatch. */
+        /** Two hatches of one tier run the machine a tier higher, as in GregTech; else the best hatch. */
         public static CoreModelTypes.Voltage getPrimaryEnergyHatchTier(CoreModelNode node) {
             if (node == null) return null;
             List<CompatGregtechAddons.EnergyHatch> hatches = energyHatches(node);
@@ -426,7 +426,7 @@ public final class CompatGregtechHatches {
             return hasParallelHatch && node.getRecipeTier() != null && node.getTargetTier().ordinal() > node.getRecipeTier().ordinal();
         }
 
-        /** Sum of voltage x amps over the hatches; without hatches, 16A at the machine tier for a parallel-overclocked machine. */
+        /** Volts x amps over the hatches; without hatches, 16A at the machine tier for parallel machines. */
         public static long getMaxEUtCapacity(CoreModelNode node) {
             if (node == null) return Long.MAX_VALUE;
             List<CompatGregtechAddons.EnergyHatch> hatches = energyHatches(node);
@@ -521,7 +521,7 @@ public final class CompatGregtechHatches {
             return true;
         }
 
-        /** Kind, tier, size and abilities of a bus or hatch, mostly from its id; null for anything else (energy, maintenance...). */
+        /** Kind, tier, size and abilities of a bus or hatch, from its id; null for anything else. */
         public static GTHatchStats extractStatsFromMachineDef(Object machineDef, ResourceLocation id) {
             if (id == null) return null;
             GTHatchStats cached = STATS_CACHE.get(id);
@@ -600,14 +600,14 @@ public final class CompatGregtechHatches {
             }
         }
 
-        /** GTCEu's ItemBusPartMachine.getInventorySize: (1 + tier, at most 9) squared, so ULV 1, LV 4, MV 9, HV 16 ... UHV and up 100. */
+        /** GTCEu's ItemBusPartMachine.getInventorySize: (1 + tier, at most 9) squared: ULV 1, LV 4 ... UHV+ 100. */
         public static int getBusSlotCount(CoreModelTypes.Voltage tier) {
             if (tier == null) return 1;
             int side = 1 + Math.min(9, tier.ordinal());
             return side * side;
         }
 
-        /** GTCEu's FluidHatchPartMachine.getTankCapacity (its class can't be compiled against here): one tank of a 1x, 4x or 9x hatch is 8000, 2000 or 1000 mB, doubled per tier up to UHV. */
+        /** GTCEu's FluidHatchPartMachine.getTankCapacity: a 1x/4x/9x tank is 8000/2000/1000 mB, doubled per tier to UHV. */
         static long tankPerSlotMB(CoreModelTypes.Voltage tier, int tanks) { return (tanks >= 9 ? 1000L : tanks >= 4 ? 2000L : 8000L) << Math.min(9, tier.ordinal()); }
 
         private static int extractMultiHatchSlots(String path) {
@@ -632,7 +632,7 @@ public final class CompatGregtechHatches {
             return stats.hatchType().isFluid ? String.format(Locale.ROOT, "%s Fluid Hatch (%dx, %,d mB)", stats.tier().name, stats.slotCapacity(), stats.tankCapacityMB()) : String.format(Locale.ROOT, "%s Item Bus (%d Slots)", stats.tier().name, stats.slotCapacity());
         }
 
-        /** GTCEu's steam buses and hatches, every tier's buses and hatches, 4x/9x hatches from EV, and the ME parts. */
+        /** Steam, per-tier, 4x/9x (from EV) and ME buses and hatches. */
         private static void registerDefaultHatches(List<CoreCatalogAddon> collector) {
             steamPart(collector, "", true, true);
             steamPart(collector, "", true, false);

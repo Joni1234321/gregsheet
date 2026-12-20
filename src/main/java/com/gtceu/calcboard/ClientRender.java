@@ -17,6 +17,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import com.gtceu.calcboard.ClientGui.Theme;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 public final class ClientRender {
     private ClientRender() {}
 
@@ -46,7 +47,7 @@ public final class ClientRender {
         buffer.vertex(pose, x0, y1, 0.0f).color(r, g, b, a).endVertex();
     }
 
-    /** Draws the board: frames, notes, wires, then cards with selected cards on top. */
+    /** Draws the board: Boxes, notes, wires, then cards with selected cards on top. */
     public static class Canvas {
         public void renderCanvasScene(GuiGraphics graphics, ClientGuiScreen screen, CoreModelGraph graph, List<ClientGuiCard> nodeWidgets, Wires wireRenderer, ClientGuiInput canvasHandler, double panX, double panY, double zoom, int width, int height, double mouseX, double mouseY, float partialTicks) {
             if (graph == null) return;
@@ -64,7 +65,7 @@ public final class ClientRender {
             boolean showDebug = CoreStorage.getInstance().isShowDebugInfo();
             ClientGui.Profiler profiler = ClientGui.Profiler.INSTANCE;
             if (showDebug) profiler.startSection("Frames");
-            ClientRenderBox.renderFrames(graphics, graph, canvasMouseX, canvasMouseY, null, screen.selectionModel.selectedFrameIds, screenLeft, screenRight, screenTop, screenBottom);
+            ClientRenderBox.renderBoxes(graphics, graph, canvasMouseX, canvasMouseY, null, screen.selectionModel.selectedBoxIds, screenLeft, screenRight, screenTop, screenBottom);
             Notes.renderNotes(graphics, graph, canvasMouseX, canvasMouseY, screen.selectionModel.selectedNoteIds, screenLeft, screenRight, screenTop, screenBottom);
             if (showDebug) profiler.startSection("Wires");
             wireRenderer.renderWires(graphics, screen, graph, canvasMouseX, canvasMouseY, screenLeft, screenRight, screenTop, screenBottom, zoom, screen::findWidgetForNode);
@@ -145,12 +146,12 @@ public final class ClientRender {
         static int getBatchMultiplier(CoreModelNode node) {
             return BATCH_MULTIPLIER_CACHE.computeIfAbsent(node.id, id -> {
                 double cycleSec = node.role.getEffectiveDurationSeconds();
-                return cycleSec <= 0.0001 || cycleSec >= 1.0 ? 1 : (int) Math.ceil(1.0 / cycleSec);
+                return cycleSec <= EPS || cycleSec >= 1.0 ? 1 : (int) Math.ceil(1.0 / cycleSec);
             });
         }
 
         static float computeBufferAnimationPeriodMs(double chargeDurationSec) {
-            if (chargeDurationSec <= 0.0001) return (float) BASE_TRAVEL_PERIOD_MS;
+            if (chargeDurationSec <= EPS) return (float) BASE_TRAVEL_PERIOD_MS;
             return (float) Math.max(1000.0, chargeDurationSec * 1000.0);
         }
 
@@ -502,7 +503,7 @@ public final class ClientRender {
             boolean isInput = markerHandler.quickAddWireIsInput;
             CoreSolver.PortFlowStats stats = (graph != null && srcNode != null) ? (isInput ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx)) : null;
             // A missing (input) or spare (output) amount adds a supply or drain button below.
-            boolean twoButtons = stats != null && Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) > 0.0001;
+            boolean twoButtons = stats != null && Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) > EPS;
             int top = twoButtons ? 60 : 36;
             graphics.fill((int) (qx - 23), (int) (qy - top), (int) (qx + 1), (int) (qy - 11), Theme.PANEL);
             graphics.renderOutline((int) (qx - 23), (int) (qy - top), 24, top - 11, Theme.LINE);
@@ -565,11 +566,11 @@ public final class ClientRender {
         }
     }
 
-    /** Draws the wires with their priority badges and pulse dots, and keeps the hover index. The wires are worked out only when the board changes. */
+    /** Draws wires with priority badges and pulse dots, and keeps the hover index. Wires are worked out only on change. */
     public static class Wires {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
         record Wire(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, String source, float[] path, int n, float[] box, float[] mid, int color, float thickness, float sat, float fromEff, float badgeCode, boolean showPriority, String label, float labelX) {}
-        /** Where two wires cross: a piece cleared from the under wire, and the over wire drawn again across it. Both by index in the wire list. */
+        /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         record Gap(int over, int under, float[] overPiece, float[] underPiece) {}
         /** A dot where wires p and q from one output part ways. */
         record Dot(int p, int q, float x, float y) {}
@@ -621,7 +622,7 @@ public final class ClientRender {
             return new ResolvedWireEndpoints(from.x(), from.y(), to.x(), to.y(), from.dirX(), to.dirX());
         }
 
-        /** Works the wires out again when markDirty was called, the flows or a wire setting changed, or any wire's end moved (a card dragged or resized). */
+        /** Works the wires out again after markDirty, a flow or wire setting change, or a moved wire end. */
         private void update(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets) {
             CoreStorage storage = CoreStorage.getInstance();
             Stamp now = new Stamp(graph, CoreSolver.flow(graph), storage.getWireStyle(), storage.getPipeMod(), ClientGuiFormat.getActiveTimeUnit(), ClientGuiFormat.getActiveFluidUnitMode());
@@ -642,7 +643,7 @@ public final class ClientRender {
 
         /** One wire before its path: its ends, what it carries, and from where. Wires from the same output share a source. */
         private record Resolved(CoreModelGraph.ConnectionEdge edge, ResolvedWireEndpoints pts, CoreModelNode from, CoreModelNode to, CoreModelRecipe.Stack carried, String source, double rate) {}
-        /** Thicker with more flow, in five steps like GregTech's tiny to huge pipes, against the biggest flow of the same kind on the page. */
+        /** Five thickness steps, like GregTech's tiny to huge pipes, against the page's biggest flow of that kind. */
         private static float thicknessFor(double rate, double max) { return max <= 0 ? 1.5f : 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max))); }
 
         private void rebuild(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets) {
@@ -768,9 +769,9 @@ public final class ClientRender {
         static float calculateSaturationRatio(CoreModelGraph graph, CoreModelNode toNode, int inputIndex) {
             var stats = graph.getInputPortStats(toNode, inputIndex);
             if (stats == null || !stats.isConnected()) return 1.0f;
-            double targetReq = stats.effectiveRate() > 0.0001 ? stats.effectiveRate() : stats.requiredOrProducedRate();
-            if (targetReq <= 0.0001) return 1.0f;
-            if (stats.connectedRate() <= 0.0001) return 0.0f;
+            double targetReq = stats.effectiveRate() > EPS ? stats.effectiveRate() : stats.requiredOrProducedRate();
+            if (targetReq <= EPS) return 1.0f;
+            if (stats.connectedRate() <= EPS) return 0.0f;
             return (float) Math.min(1.0, stats.connectedRate() / targetReq);
         }
 
@@ -849,7 +850,7 @@ public final class ClientRender {
                     n = put(o, n, m, y1);
                     n = put(o, n, m, y2);
                 } else {
-                    // 45 degree slants into and out of the lane, as long as there is room before the stubs; straight up or down between them.
+                    // 45 degree slants in and out of the lane where there is room; straight between them.
                     float sy = Math.signum(y2 - y1), h = Math.min(Math.abs(y2 - y1) * 0.5f, Math.min((m - a) * d1, (b - m) * d1));
                     n = put(o, n, m - d1 * h, y1);
                     n = put(o, n, m, y1 + sy * h);
@@ -911,7 +912,7 @@ public final class ClientRender {
             return lane;
         }
 
-        /** Where two wires from different outputs cross, the more upright one bridges a gap in the other, as on a wiring diagram. */
+        /** Where wires from different outputs cross, the more upright one bridges the other. */
         static void addCrossingGaps(List<Wires.Wire> wires, List<Wires.Gap> out) {
             float[] hit = new float[2];
             for (int i = 0; i < wires.size(); i++) {

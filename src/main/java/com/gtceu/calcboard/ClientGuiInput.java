@@ -6,6 +6,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.common.MinecraftForge;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** High-level canvas interaction coordinator delegating events to the StateMachine. */
 public class ClientGuiInput {
     private final ClientGuiScreen screen;
@@ -47,7 +48,7 @@ public class ClientGuiInput {
     /** The node, box or note with this id, or null. */
     private static Object findMovable(CoreModelGraph graph, String id) {
         Object found = graph.findNodeById(id);
-        if (found == null) found = graph.findFrameById(id);
+        if (found == null) found = graph.findBoxById(id);
         if (found == null) found = graph.findStickyNoteById(id);
         return found;
     }
@@ -71,7 +72,7 @@ public class ClientGuiInput {
         final ClientGuiCanvas.PanZoom panZoom = new ClientGuiCanvas.PanZoom();
         final ClientGuiCanvas.Selection selection = new ClientGuiCanvas.Selection();
         final ClientGuiCanvas.QuickAdd quickAdd = new ClientGuiCanvas.QuickAdd();
-        final ClientGuiCanvas.Boxes frames = new ClientGuiCanvas.Boxes();
+        final ClientGuiCanvas.Boxes boxes = new ClientGuiCanvas.Boxes();
         final ClientGuiCanvas.Notes notes = new ClientGuiCanvas.Notes();
         final ClientGuiWires.Interaction wires = new ClientGuiWires.Interaction();
         final ClientGuiCanvas.ContextMenu contextMenu;
@@ -150,19 +151,19 @@ public class ClientGuiInput {
             if (Math.abs(handler.boxSelectCurX - handler.boxSelectStartX) <= 6 && Math.abs(handler.boxSelectCurY - handler.boxSelectStartY) <= 6) return;
             ClientGuiScreen screen = ctx.screen;
             handler.finishBoxSelection(screen, CalcBoard.Safety.isShiftDown());
-            boolean onlyNodes = screen.selectionModel.selectedNoteIds.isEmpty() && screen.selectionModel.selectedFrameIds.isEmpty();
-            if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) { screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), false); } else if ((!screen.selectionModel.selectedNodeIds.isEmpty() || !onlyNodes) && screen.nodeInspectorPanel.isPageSettingsMode()) { screen.nodeInspectorPanel.close(); }
+            boolean onlyNodes = screen.selectionModel.selectedNoteIds.isEmpty() && screen.selectionModel.selectedBoxIds.isEmpty();
+            if (screen.selectionModel.selectedNodeIds.size() == 1 && onlyNodes) { screen.selectNode(screen.selectionModel.selectedNodeIds.iterator().next(), false); } else if ((!screen.selectionModel.selectedNodeIds.isEmpty() || !onlyNodes) && screen.detailsPanel.isPageSettingsMode()) { screen.detailsPanel.close(); }
         }
     }
 
-    /** Dragging a box (frame) or a sticky note; its own handler does the work. */
+    /** Dragging a Box or a note; its own handler does the work. */
     public static final class ItemInteracting implements State {
         private final boolean note;
         ItemInteracting(boolean note) { this.note = note; }
         @Override public void onExit(Context ctx) { ctx.dragStartPositions.clear(); }
 
         @Override public boolean onMouseDrag(Context ctx, double canvasX, double canvasY, int button, double dx, double dy) {
-            boolean handled = note ? ctx.notes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions) : ctx.frames.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions);
+            boolean handled = note ? ctx.notes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions) : ctx.boxes.handleMouseDragged(canvasX, canvasY, ctx.screen, ctx.lastDragX, ctx.lastDragY, ctx.dragStartPositions);
             if (handled) {
                 ctx.lastDragX = canvasX;
                 ctx.lastDragY = canvasY;
@@ -172,7 +173,7 @@ public class ClientGuiInput {
 
         @Override public boolean onMouseUp(Context ctx, double canvasX, double canvasY, int button) {
             if (button != 0) return false;
-            boolean handled = note ? ctx.notes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions) : ctx.frames.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions);
+            boolean handled = note ? ctx.notes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions) : ctx.boxes.handleMouseReleased(canvasX, canvasY, button, ctx.screen, ctx.dragStartPositions);
             ctx.stateMachine.returnToIdle();
             return handled;
         }
@@ -198,11 +199,11 @@ public class ClientGuiInput {
             }
             if (handleHiddenPortsPopupClick(ctx, canvasX, canvasY, button) || handleNodeWidgetsClick(ctx, canvasX, canvasY, button)) { return true; }
             if (!isPointInsideAnyNode(screen, canvasX, canvasY) && ctx.wires.handleWireClick(canvasX, canvasY, button, screen)) { return true; }
-            boolean onFrame = ctx.frames.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions);
-            if (onFrame || ctx.notes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)) {
+            boolean onBox = ctx.boxes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions);
+            if (onBox || ctx.notes.handleMouseClicked(canvasX, canvasY, button, screen, ctx.dragStartPositions)) {
                 ctx.lastDragX = canvasX;
                 ctx.lastDragY = canvasY;
-                ctx.stateMachine.transitionTo(new ItemInteracting(!onFrame));
+                ctx.stateMachine.transitionTo(new ItemInteracting(!onBox));
                 return true;
             }
             commitActiveNodeWidgetEdits(screen);
@@ -298,9 +299,9 @@ public class ClientGuiInput {
                     CoreModelBox.Note note = graph.findStickyNoteById(id);
                     if (note != null) ctx.dragStartPositions.put(note.id, posOf(note));
                 }
-                for (String id : screen.selectionModel.selectedFrameIds) {
-                    CoreModelBox frame = graph.findFrameById(id);
-                    if (frame != null) ctx.dragStartPositions.put(frame.id, posOf(frame));
+                for (String id : screen.selectionModel.selectedBoxIds) {
+                    CoreModelBox box = graph.findBoxById(id);
+                    if (box != null) ctx.dragStartPositions.put(box.id, posOf(box));
                 }
             } else { captureNodePositions(ctx, widget.node, graph); }
             ctx.stateMachine.transitionTo(new NodeDragging());
@@ -311,8 +312,8 @@ public class ClientGuiInput {
             ctx.dragStartPositions.put(node.id, posOf(node));
             if (!node.isCompoundNode()) return;
             for (CoreModelNode sib : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) { ctx.dragStartPositions.put(sib.id, posOf(sib)); }
-            CoreModelBox compoundFrame = graph.findCompoundFrame(node.getCompoundGroupId());
-            if (compoundFrame != null) ctx.dragStartPositions.put(compoundFrame.id, posOf(compoundFrame));
+            CoreModelBox compoundBox = graph.findCompoundBox(node.getCompoundGroupId());
+            if (compoundBox != null) ctx.dragStartPositions.put(compoundBox.id, posOf(compoundBox));
         }
 
         /** Commits open count edits one by one, stopping at an editor that stays open. */
@@ -334,14 +335,14 @@ public class ClientGuiInput {
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true;
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false;
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
-                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireIsInput, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftAutoRatio); } else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
+                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireIsInput, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance); } else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
                     addWiredJunction(ctx, markerX, markerY, null, 0.0);
                     return true;
                 }
-                ctx.screen.actionHandler.addRerouteNodeAt(markerX, markerY);
-            } else if (canvasX >= markerX + 2 && canvasX <= markerX + 22) { ctx.screen.actionHandler.createFrameAt(markerX, markerY); } else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) { ctx.screen.actionHandler.createNoteAt(markerX, markerY); } else { return false; }
+                ctx.screen.actionHandler.addJunctionAt(markerX, markerY);
+            } else if (canvasX >= markerX + 2 && canvasX <= markerX + 22) { ctx.screen.actionHandler.createBoxAt(markerX, markerY); } else if (canvasX >= markerX + 25 && canvasX <= markerX + 45) { ctx.screen.actionHandler.createNoteAt(markerX, markerY); } else { return false; }
             marker.clearQuickAddMarker();
             return true;
         }
@@ -361,7 +362,7 @@ public class ClientGuiInput {
             double missing = stats != null ? Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) : 0.0;
             CoreModelTypes.Supply fixed = isInput ? CoreModelTypes.Supply.FIXED_RATE : CoreModelTypes.Supply.FIXED_DRAIN;
             CoreModelTypes.Supply endless = isInput ? CoreModelTypes.Supply.INFINITE : CoreModelTypes.Supply.VOID_SINK;
-            if (missing > 0.0001) {
+            if (missing > EPS) {
                 if (inSub1) addWiredJunction(ctx, markerX, markerY, fixed, missing);
                 else addWiredJunction(ctx, markerX, markerY, endless, 0.0);
                 return true;
@@ -375,23 +376,23 @@ public class ClientGuiInput {
         private void addWiredJunction(Context ctx, double markerX, double markerY, CoreModelTypes.Supply mode, double rate) {
             ClientGuiScreen screen = ctx.screen;
             ClientGuiCanvas.QuickAdd marker = ctx.quickAdd;
-            CoreModelNode reroute = CoreModelNode.createReroute(markerX - 16, markerY - 16);
-            if (marker.quickAddWireStack != null) reroute.bindRerouteIngredient(marker.quickAddWireStack);
+            CoreModelNode junction = CoreModelNode.createJunction(markerX - 16, markerY - 16);
+            if (marker.quickAddWireStack != null) junction.bindJunctionIngredient(marker.quickAddWireStack);
             if (mode != null) {
-                reroute.setSupplyMode(mode);
-                if (mode == CoreModelTypes.Supply.FIXED_RATE) reroute.setExternalSupplyRate(rate);
-                else if (mode == CoreModelTypes.Supply.FIXED_DRAIN) reroute.setExternalDrainRate(rate);
+                junction.setSupplyMode(mode);
+                if (mode == CoreModelTypes.Supply.FIXED_RATE) junction.setExternalSupplyRate(rate);
+                else if (mode == CoreModelTypes.Supply.FIXED_DRAIN) junction.setExternalDrainRate(rate);
             }
             CoreModelGraph graph = screen.getGraph();
-            graph.addNode(reroute);
+            graph.addNode(junction);
             String srcId = marker.quickAddWireSourceNode.id;
             int portIdx = marker.quickAddWirePortIdx;
-            if (marker.quickAddWireIsInput) { graph.addConnection(reroute.id, 0, srcId, portIdx); } else { graph.addConnection(srcId, portIdx, reroute.id, 0); }
+            if (marker.quickAddWireIsInput) { graph.addConnection(junction.id, 0, srcId, portIdx); } else { graph.addConnection(srcId, portIdx, junction.id, 0); }
             String label = mode == null ? "Add Junction Node" : "Add " + mode.name() + " Junction Node";
-            screen.recordCommand(new CoreHistory.AddNodes(List.of(reroute), List.of(), label));
+            screen.recordCommand(new CoreHistory.AddNodes(List.of(junction), List.of(), label));
             screen.rebuildWidgets();
             screen.markSummaryDirty();
-            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, null, reroute));
+            MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Graph.JunctionInserted(graph, null, junction));
             marker.clearQuickAddMarker();
         }
     }
@@ -450,7 +451,7 @@ public class ClientGuiInput {
             if (ctx.dragStartPositions.isEmpty()) return;
             Map<String, double[]> nodeDeltas = new HashMap<>();
             Map<String, double[]> noteDeltas = new HashMap<>();
-            Map<String, double[]> frameDeltas = new HashMap<>();
+            Map<String, double[]> boxDeltas = new HashMap<>();
             CoreModelGraph graph = ctx.screen.getGraph();
             for (Map.Entry<String, double[]> entry : ctx.dragStartPositions.entrySet()) {
                 Object item = findMovable(graph, entry.getKey());
@@ -459,10 +460,10 @@ public class ClientGuiInput {
                 double dx = now[0] - entry.getValue()[0];
                 double dy = now[1] - entry.getValue()[1];
                 if (Math.abs(dx) <= 0.001 && Math.abs(dy) <= 0.001) continue;
-                Map<String, double[]> target = item instanceof CoreModelNode ? nodeDeltas : item instanceof CoreModelBox ? frameDeltas : noteDeltas;
+                Map<String, double[]> target = item instanceof CoreModelNode ? nodeDeltas : item instanceof CoreModelBox ? boxDeltas : noteDeltas;
                 target.put(entry.getKey(), new double[]{dx, dy});
             }
-            if (!nodeDeltas.isEmpty() || !noteDeltas.isEmpty() || !frameDeltas.isEmpty()) { ctx.screen.recordCommand(new CoreHistory.MoveComponents(nodeDeltas, noteDeltas, frameDeltas)); }
+            if (!nodeDeltas.isEmpty() || !noteDeltas.isEmpty() || !boxDeltas.isEmpty()) { ctx.screen.recordCommand(new CoreHistory.MoveComponents(nodeDeltas, noteDeltas, boxDeltas)); }
             ctx.dragStartPositions.clear();
         }
     }

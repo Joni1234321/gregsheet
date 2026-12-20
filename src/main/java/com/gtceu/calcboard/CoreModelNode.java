@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 public class CoreModelNode {
     public String id;
     public String name;
@@ -59,7 +60,7 @@ public class CoreModelNode {
 
     public static CoreModelNode create(String name, double baseDurationTicks, double baseEUt, CoreModelTypes.Voltage recipeTier) { return create(CoreModelNodeLogic.Workstations.resolveLocationFromName(name), name, baseDurationTicks, baseEUt, recipeTier); }
 
-    public static CoreModelNode createReroute(double posX, double posY) {
+    public static CoreModelNode createJunction(double posX, double posY) {
         CoreModelNode node = new CoreModelNode(UUID.randomUUID().toString(), "Reroute", 0.0, 0.0, CoreModelTypes.Voltage.ULV);
         node.setRole(new Junction());
         node.setPos(posX, posY);
@@ -221,9 +222,9 @@ public class CoreModelNode {
     }
 
     /** Switching role also resets the card size: 32x32 for a junction, the default card for a machine. */
-    public void setReroute(boolean reroute) {
-        if (reroute && !isJunction()) setRole(new Junction());
-        else if (!reroute && isJunction()) setRole(new Machine());
+    public void setJunction(boolean junction) {
+        if (junction && !isJunction()) setRole(new Junction());
+        else if (!junction && isJunction()) setRole(new Machine());
     }
 
     public CoreModelTypes.Supply getSupplyMode() { return role instanceof Junction j ? j.supplyMode : CoreModelTypes.Supply.NONE; }
@@ -250,17 +251,17 @@ public class CoreModelNode {
     public void addExportTarget(CoreModelTypes.Ports.CrossPageTarget target) { if (role instanceof Junction j) j.addExportTarget(target); }
     public int getCustomParallel() { return role instanceof Machine m ? m.customParallel : 0; }
     public void setCustomParallel(int customParallel) { if (role instanceof Machine m) m.setCustomParallel(customParallel); }
-    public void bindRerouteIngredient(CoreModelRecipe.Stack stack) { if (role instanceof Junction j) j.bindIngredient(stack); }
-    public void unbindRerouteIngredient() { if (role instanceof Junction j) j.unbindIngredient(); }
+    public void bindJunctionIngredient(CoreModelRecipe.Stack stack) { if (role instanceof Junction j) j.bindIngredient(stack); }
+    public void unbindJunctionIngredient() { if (role instanceof Junction j) j.unbindIngredient(); }
 
-    public CoreModelRecipe.Stack getRerouteIngredient() {
+    public CoreModelRecipe.Stack getJunctionIngredient() {
         if (role instanceof Junction j && j.boundIngredient != null) return j.boundIngredient;
         return !outputs.isEmpty() ? outputs.get(0) : null;
     }
 
     public double getTargetBatchAmount() { return properties.get(CoreModelProps.TARGET_BATCH_AMOUNT); }
     public void setTargetBatchAmount(double amount) { properties.set(CoreModelProps.TARGET_BATCH_AMOUNT, Math.max(0.0, amount)); }
-    public boolean hasTargetBatch() { return getTargetBatchAmount() > 0.0001; }
+    public boolean hasTargetBatch() { return getTargetBatchAmount() > EPS; }
     // Junction settings live in the role; any other node keeps them in its properties.
     public boolean isJunctionBuffer() { return role instanceof Junction j ? j.isBuffer() : properties.get(CoreModelProps.JUNCTION_IS_BUFFER); }
 
@@ -449,7 +450,7 @@ public class CoreModelNode {
         List<CoreModelRecipe.Stack> outs = extractCore(false);
         List<CoreModelRecipe.Stack> changed = input ? ins : outs;
         if (target >= changed.size()) return;
-        changed.set(target, changed.get(target).withAmount(Math.max(0.0001, amount)));
+        changed.set(target, changed.get(target).withAmount(Math.max(EPS, amount)));
         baseSpec = respec(ins, outs);
         setManualOverride(true);
         syncProjectedPorts();

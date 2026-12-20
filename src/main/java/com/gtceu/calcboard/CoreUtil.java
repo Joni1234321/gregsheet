@@ -72,7 +72,12 @@ public final class CoreUtil {
     /** SI-prefixed numbers, EU/t and Amperes, with no client classes. */
     public static final class Numbers {
         private static final String[] SI_PREFIXES = {"", "k", "M", "G", "T", "P", "E", "Z", "Y"};
+        /** Rates and counts closer than this are equal; also the smallest machine count. */
+        public static final double EPS = 1e-4;
+        public static final double TICKS_PER_SECOND = 20.0;
         private Numbers() {}
+        /** Rounded to 4 decimals and at least {@link #EPS}: how fractional machine counts are kept. */
+        public static double round4(double v) { return Math.max(EPS, Math.round(v * 10000.0) / 10000.0); }
         private static String eNotation(String formatted) { return formatted.replace("e-0", "E-").replace("e+", "E+").replace("e-", "E-"); }
 
         /** SI prefixes (k..Y), or E-notation below 0.0001 and beyond Yotta. */

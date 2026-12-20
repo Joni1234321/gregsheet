@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 /** GTCEu overclocking formulas, power calculation (EU/t), parallel computation, and energy tooltips. */
 public final class CompatGregtechPower {
     private CompatGregtechPower() {}
@@ -366,7 +367,7 @@ public final class CompatGregtechPower {
         }
         if (isSteam(node)) {
             lines.add(Component.literal("§6♨ " + tr("gui.gtcalcboard.steam_machine_title")));
-            lines.add(line("§7Total Steam Consumption: §b♨ %,.1f L/s", node.getBaseEUt() * 2.0 * 20.0 * node.getMachineCount()));
+            lines.add(line("§7Total Steam Consumption: §b♨ %,.1f L/s", node.getBaseEUt() * 2.0 * TICKS_PER_SECOND * node.getMachineCount()));
             lines.add(line("§7Operating Mode: %s%s", node.getSteamMode().formatCode, node.getSteamMode().displayName));
             lines.add(durationLine(node, "%.4f", node.getEffectiveCyclesPerSecond()));
             lines.add(line("§8* Steam Ratio: 1 EU = 2 mB Steam (Speed: %s)", node.getSteamMode() == CoreModelTypes.SteamMode.LOW_PRESSURE ? "0.5x" : "1.0x"));
@@ -415,7 +416,7 @@ public final class CompatGregtechPower {
         lines.add(line("§7Total Consumption: §e%,.2f EU/t", totEUt));
         lines.add(line("§7Current: §e%,.4fA %s", amps, tier.name));
         if (node.isCompoundNode()) {
-            double totalCycleSec = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node) / 20.0;
+            double totalCycleSec = CoreModelNodeLogic.Performance.computeCompoundCycleDurationTicks(node) / TICKS_PER_SECOND;
             lines.add(line("§7Duration: §f%.4fs §7/ §f%.4fs §7(§f%,.4f cycles/s§7)", node.role.getEffectiveDurationSeconds(), totalCycleSec, node.getEffectiveCyclesPerSecond()));
         } else { lines.add(durationLine(node, "%.4f", node.getEffectiveCyclesPerSecond())); }
         if (CompatStarTech.HellForge.isHellForge(node)) {

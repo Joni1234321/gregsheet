@@ -42,7 +42,7 @@ public class MassBalanceSolverTest {
 
         // Solve with Node B as anchor = 2 machines
         nodeB.setMachineCount(2.0);
-        CoreSolverBalance.autoRatioFromAnchor(graph, nodeB, false);
+        CoreSolverBalance.balanceFromAnchor(graph, nodeB, false);
 
         // Node B (2 machines) produces 2000 SO3/s -> Node A needs to produce 4000 SO3/s
         // Node A produces 2000 SO3/s per machine -> Node A should be 2.0 machines

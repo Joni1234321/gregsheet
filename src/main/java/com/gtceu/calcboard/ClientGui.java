@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.*;
 import com.google.gson.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 public final class ClientGui {
     private ClientGui() {}
 
@@ -54,7 +55,7 @@ public final class ClientGui {
             this.virtualHeight = Math.max(240, (int) Math.floor((double) windowH / boardScale));
         }
 
-        public boolean isScaled() { return Math.abs(scaleRatio - 1.0) > 1e-4; }
+        public boolean isScaled() { return Math.abs(scaleRatio - 1.0) > EPS; }
         public double toVirtualX(double rawX) { return rawX / scaleRatio; }
         public double toVirtualY(double rawY) { return rawY / scaleRatio; }
         public double toGameX(double virtualX) { return virtualX * scaleRatio; }
@@ -92,14 +93,14 @@ public final class ClientGui {
             if (fraction.matches()) {
                 double numerator = Double.parseDouble(fraction.group(1));
                 double denominator = Double.parseDouble(fraction.group(2));
-                if (denominator > 0.00001 && numerator > 0.0) { return OptionalDouble.of(Math.max(0.0001, numerator / (denominator * resolveTimeFactor(fraction.group(3), defaultUnit)))); }
+                if (denominator > 0.00001 && numerator > 0.0) { return OptionalDouble.of(Math.max(EPS, numerator / (denominator * resolveTimeFactor(fraction.group(3), defaultUnit)))); }
             }
             Matcher standard = STANDARD_PATTERN.matcher(trimmed);
             if (!standard.matches()) return OptionalDouble.empty();
             double value = Double.parseDouble(standard.group(1));
             if (value <= 0.0) return OptionalDouble.empty();
             double multiplier = "b".equals(standard.group(2)) ? 1000.0 : 1.0;
-            return OptionalDouble.of(Math.max(0.0001, value * multiplier / resolveTimeFactor(standard.group(3), defaultUnit)));
+            return OptionalDouble.of(Math.max(EPS, value * multiplier / resolveTimeFactor(standard.group(3), defaultUnit)));
         }
 
         private static double resolveTimeFactor(String timeUnitStr, CoreModelTypes.RateUnit defaultUnit) {
@@ -234,7 +235,7 @@ public final class ClientGui {
             java.awt.Shape body = new java.awt.geom.RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, 2.5f * RES, 2.5f * RES);
             g.setColor(new java.awt.Color(0xF8F9FA));
             g.fill(body);
-            // The stripe: the tier colour, darker towards the left edge, clipped to the rounded body. Auto runs through LV to UV top to bottom.
+            // The tier-coloured stripe, darker to the left. Auto runs LV to UV top to bottom.
             g.setClip(body);
             if (tier == null) {
                 CoreModelTypes.Voltage[] all = CoreModelTypes.Voltage.values();
@@ -336,7 +337,7 @@ public final class ClientGui {
         private static int clampChannel(float c) { return Math.min(255, Math.max(0, Math.round(c * 255.0f))); }
     }
 
-    /** Real-time rendering and computation profiler for F3 Debug HUD. Tracks per-subsystem frame times using Exponential Moving Average (EMA). */
+    /** Render Profiler (debug setting): smoothed time per part of the board. */
     public static class Profiler {
         public static final Profiler INSTANCE = new Profiler();
         private final Map<String, SubsystemTimer> timers = new LinkedHashMap<>();
@@ -433,7 +434,7 @@ public final class ClientGui {
             renderMetricRow(graphics, font, x, curY + 3 + 2 * rowH, panelW, Component.translatable("gui.gtcalcboard.debug.slowest_frame").getString(), slowestMs, 8.0, 16.0);
         }
 
-        /** Green below {@code greenMs}, yellow below {@code yellowMs}, red above. Whole frames are judged against 60 FPS (16 ms). */
+        /** Green below greenMs, yellow below yellowMs, red above. Whole frames are judged against 60 FPS. */
         private void renderMetricRow(GuiGraphics graphics, Font font, int x, int y, int w, String label, double ms, double greenMs, double yellowMs) {
             int color = ms < greenMs ? Theme.POWER : ms < yellowMs ? Theme.CAUTION : Theme.PROBLEM;
             String valStr = String.format(Locale.ROOT, "%.2f ms", ms);
@@ -547,7 +548,7 @@ public final class ClientGui {
                 var widgets = nodes.stream().collect(java.util.stream.Collectors.toMap(n -> n.node.id, n -> n));
                 ImageBounds bounds = new ImageBounds();
                 for (ClientGuiCard node : nodes) { bounds.include(node.node.posX, node.node.posY, node.node.getCardWidth(), node.getHeight()); }
-                for (var frame : graph.getFrames()) { bounds.include(frame.posX, frame.posY, frame.width, frame.height); }
+                for (var box : graph.getBoxes()) { bounds.include(box.posX, box.posY, box.width, box.height); }
                 for (var note : graph.getStickyNotes()) { bounds.include(note.posX, note.posY, note.width, note.height); }
                 float[] path = new float[ClientRender.Connections.PATH_SIZE];
                 for (var edge : graph.getConnections()) {
@@ -617,7 +618,7 @@ public final class ClientGui {
                 double mouse = -Double.MAX_VALUE;
                 RenderSystem.enableDepthTest();
                 RenderSystem.depthFunc(GL11.GL_LEQUAL);
-                ClientRenderBox.renderFrames(graphics, graph, mouse, mouse, null, Set.of(), left, right, top, bottom);
+                ClientRenderBox.renderBoxes(graphics, graph, mouse, mouse, null, Set.of(), left, right, top, bottom);
                 ClientRender.Notes.renderNotes(graphics, graph, mouse, mouse, Set.of(), left, right, top, bottom);
                 new ClientRender.Wires().renderWires(graphics, screen, graph, mouse, mouse, left, right, top, bottom, ImageBounds.SCALE, n -> widgets.get(n.id));
 
@@ -771,25 +772,25 @@ public final class ClientGui {
         private File preferencesFile() { return new File(CoreStorage.getInstance().getSaveDirectory(), "client_preferences.json"); }
     }
 
-    /** Manages component selection state, bounding box marquee selection, and bulk operations (delete, copy, cut, paste, duplicate) for ClientGuiScreen. */
+    /** Selection, marquee selection, and delete / copy / cut / paste / duplicate. */
     public static class Selection {
         public final Set<String> selectedNodeIds = new HashSet<>();
         public final Set<String> selectedNoteIds = new HashSet<>();
-        public final Set<String> selectedFrameIds = new HashSet<>();
+        public final Set<String> selectedBoxIds = new HashSet<>();
         public final Set<ClientGui.PortRef> selectedPorts = new HashSet<>();
         private ClientGui.PortRef lastSelectedPort = null;
-        public boolean isSelected(String id) { return id != null && (selectedNodeIds.contains(id) || selectedNoteIds.contains(id) || selectedFrameIds.contains(id)); }
+        public boolean isSelected(String id) { return id != null && (selectedNodeIds.contains(id) || selectedNoteIds.contains(id) || selectedBoxIds.contains(id)); }
         public boolean isNodeSelected(String id) { return id != null && selectedNodeIds.contains(id); }
         public boolean isNoteSelected(String id) { return id != null && selectedNoteIds.contains(id); }
-        public boolean isFrameSelected(String id) { return id != null && selectedFrameIds.contains(id); }
+        public boolean isBoxSelected(String id) { return id != null && selectedBoxIds.contains(id); }
         public boolean isPortSelected(String nodeId, boolean isInput, int portIndex) { return nodeId != null && selectedPorts.contains(ClientGui.PortRef.of(nodeId, isInput, portIndex)); }
         public boolean isPortSelected(ClientGui.PortRef port) { return port != null && selectedPorts.contains(port); }
         public boolean hasSelectedPorts() { return !selectedPorts.isEmpty(); }
-        public boolean isEmpty() { return selectedNodeIds.isEmpty() && selectedNoteIds.isEmpty() && selectedFrameIds.isEmpty() && selectedPorts.isEmpty(); }
-        public int size() { return selectedNodeIds.size() + selectedNoteIds.size() + selectedFrameIds.size() + selectedPorts.size(); }
+        public boolean isEmpty() { return selectedNodeIds.isEmpty() && selectedNoteIds.isEmpty() && selectedBoxIds.isEmpty() && selectedPorts.isEmpty(); }
+        public int size() { return selectedNodeIds.size() + selectedNoteIds.size() + selectedBoxIds.size() + selectedPorts.size(); }
         public void select(String id, boolean multi) { addAfterClear(selectedNodeIds, id, multi); }
         public void selectNote(String id, boolean multi) { addAfterClear(selectedNoteIds, id, multi); }
-        public void selectFrame(String id, boolean multi) { addAfterClear(selectedFrameIds, id, multi); }
+        public void selectBox(String id, boolean multi) { addAfterClear(selectedBoxIds, id, multi); }
 
         private void addAfterClear(Set<String> set, String id, boolean multi) {
             if (!multi) clear();
@@ -804,7 +805,7 @@ public final class ClientGui {
 
         public void toggle(String id) { flip(selectedNodeIds, id); }
         public void toggleNote(String id) { flip(selectedNoteIds, id); }
-        public void toggleFrame(String id) { flip(selectedFrameIds, id); }
+        public void toggleBox(String id) { flip(selectedBoxIds, id); }
         private static void flip(Set<String> set, String id) { if (id != null && !set.remove(id)) set.add(id); }
 
         public void selectPort(String nodeId, boolean isInput, int portIndex, boolean multi) {
@@ -841,7 +842,7 @@ public final class ClientGui {
         public void clear() {
             selectedNodeIds.clear();
             selectedNoteIds.clear();
-            selectedFrameIds.clear();
+            selectedBoxIds.clear();
             selectedPorts.clear();
             lastSelectedPort = null;
         }
@@ -852,7 +853,7 @@ public final class ClientGui {
             if (graph != null) {
                 for (CoreModelNode n : graph.getNodes()) selectedNodeIds.add(n.id);
                 graph.getStickyNotes().forEach(note -> selectedNoteIds.add(note.id));
-                graph.getFrames().forEach(frame -> selectedFrameIds.add(frame.id));
+                graph.getBoxes().forEach(box -> selectedBoxIds.add(box.id));
             }
             ClientTutorial.INSTANCE.onSelectAll();
         }
@@ -862,7 +863,7 @@ public final class ClientGui {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return;
             int count = size();
-            CoreHistory.Deleter.Result result = CoreHistory.Deleter.delete(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+            CoreHistory.Deleter.Result result = CoreHistory.Deleter.delete(graph, selectedNodeIds, selectedNoteIds, selectedBoxIds);
             if (result.command() != null) screen.recordCommand(result.command());
             clear();
             screen.rebuildWidgets();
@@ -879,7 +880,7 @@ public final class ClientGui {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return;
             int count = size();
-            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedBoxIds);
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.copied_components", String.valueOf(count)));
         }
 
@@ -895,12 +896,12 @@ public final class ClientGui {
             List<CoreHistory.Command> commands = new ArrayList<>();
             if (!res.nodes().isEmpty() || !res.edges().isEmpty()) { commands.add(new CoreHistory.AddNodes(res.nodes(), res.edges(), "Paste nodes")); }
             if (!res.notes().isEmpty()) { commands.add(new CoreHistory.AddNotes(res.notes(), "Paste sticky notes")); }
-            if (!res.frames().isEmpty()) { commands.add(new CoreHistory.AddFrames(res.frames(), "Paste frames")); }
+            if (!res.boxes().isEmpty()) { commands.add(new CoreHistory.AddBoxes(res.boxes(), "Paste frames")); }
             recordAll(screen, commands, "Paste " + res.size() + " components");
             clear();
             res.nodes().forEach(n -> selectedNodeIds.add(n.id));
             res.notes().forEach(note -> selectedNoteIds.add(note.id));
-            res.frames().forEach(frame -> selectedFrameIds.add(frame.id));
+            res.boxes().forEach(box -> selectedBoxIds.add(box.id));
             screen.rebuildWidgets();
             screen.markSummaryDirty();
             ClientTutorial.INSTANCE.onPasted();
@@ -912,22 +913,22 @@ public final class ClientGui {
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return;
             int count = size();
-            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedBoxIds);
             List<CoreModelNode> removedNodes = graph.getNodes().stream().filter(n -> selectedNodeIds.contains(n.id)).toList();
             List<CoreModelGraph.ConnectionEdge> removedEdges = graph.getConnections().stream().filter(e -> selectedNodeIds.contains(e.fromNodeId()) || selectedNodeIds.contains(e.toNodeId())).toList();
             List<CoreModelBox.Note> removedNotes = graph.getStickyNotes().stream().filter(note -> selectedNoteIds.contains(note.id)).toList();
-            List<CoreModelBox> removedFrames = graph.getFrames().stream().filter(frame -> selectedFrameIds.contains(frame.id)).toList();
+            List<CoreModelBox> removedBoxes = graph.getBoxes().stream().filter(box -> selectedBoxIds.contains(box.id)).toList();
             for (CoreModelNode n : removedNodes) {
                 graph.removeNode(n.id);
                 if (n.isModule() && n.getSubPageId() != null) { CoreSolverModules.removeModuleSubPageSafely(n.getSubPageId()); }
             }
             removedEdges.forEach(graph::removeConnection);
             removedNotes.forEach(graph::removeStickyNote);
-            removedFrames.forEach(graph::removeFrame);
+            removedBoxes.forEach(graph::removeBox);
             List<CoreHistory.Command> commands = new ArrayList<>();
             if (!removedNodes.isEmpty() || !removedEdges.isEmpty()) { commands.add(new CoreHistory.RemoveNodes(removedNodes, removedEdges, "Cut nodes")); }
             if (!removedNotes.isEmpty()) { commands.add(new CoreHistory.RemoveNotes(removedNotes, "Cut sticky notes")); }
-            if (!removedFrames.isEmpty()) { commands.add(new CoreHistory.RemoveFrames(removedFrames, "Cut frames")); }
+            if (!removedBoxes.isEmpty()) { commands.add(new CoreHistory.RemoveBoxes(removedBoxes, "Cut frames")); }
             recordAll(screen, commands, "Cut " + count + " components");
             clear();
             screen.rebuildWidgets();
@@ -940,7 +941,7 @@ public final class ClientGui {
             if (isEmpty()) return;
             CoreModelGraph graph = screen.getGraph();
             if (graph == null) return;
-            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedFrameIds);
+            CoreStorageNodes.Clipboard.INSTANCE.copy(graph, selectedNodeIds, selectedNoteIds, selectedBoxIds);
             pasteSelection(screen, screen.toCanvasX(mouseX) + 30.0, screen.toCanvasY(mouseY) + 30.0);
         }
 

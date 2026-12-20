@@ -77,7 +77,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
     /** Mouse position in the scaled dialog space, and the dialog rectangle. */
     private record Frame(int mX, int mY, int x, int y, int w, int h) {}
 
-    /** A row of chips that scrolls sideways with the wheel, by dragging, or with the arrows at its ends. A chip is picked when the mouse is released, so that dragging does not pick one. */
+    /** Chips in a row that scrolls sideways. A chip is picked on release, so dragging does not pick one. */
     static final class ChipRow {
         /** problem chips are red: they can't run the recipe. The tooltip may be null. */
         record Chip(String label, boolean selected, boolean problem, Runnable pick, Supplier<List<Component>> tooltip) {}
@@ -454,7 +454,7 @@ public class ClientDialogMachine implements ClientDialog.Modal {
         return true;
     }
 
-    /** Click saves this machine as the preset for its recipe type, Shift/Alt-click applies it again, right click clears it. */
+    /** Click saves the preset for this recipe type, Shift/Alt-click applies it, right-click clears it. */
     private void handlePresetButtonClick(ResourceLocation catId) {
         CoreModelTypes.Presets presets = CoreModelTypes.Presets.INSTANCE;
         boolean hasPreset = presets.hasPreset(catId);

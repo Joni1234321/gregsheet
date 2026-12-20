@@ -37,6 +37,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Tighter formatting | No blank lines in Java files, short comments on one line, and the packing re-run at 200 characters wide. Code lines after this: 48240 |
 
+| One word per thing, named numbers, shorter comments | Code names use the screen words (Box, Junction, Balance, Details section; `Port` stays), see `dev/RENAMES.md` and `dev/rename-words.mjs`. Near-zero checks use `CoreUtil.Numbers.EPS`, tick conversions `TICKS_PER_SECOND`, fractional counts `round4`. The 140 comments over 120 characters were cut to one short line. No number changed: the snapshot tests pass unchanged |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:

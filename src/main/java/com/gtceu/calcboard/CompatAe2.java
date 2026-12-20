@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 /** Applied Energistics 2: pattern pages, pattern-to-page links, and the crafting time estimate. */
 public final class CompatAe2 {
     private CompatAe2() {}
@@ -99,7 +100,7 @@ public final class CompatAe2 {
             return batches;
         }
 
-        /** Steps overlap: a step can start once each step feeding it has finished one unit, and ends no earlier than one unit after its last feeder ends. The bottleneck is the longest step. */
+        /** Steps overlap: each starts once its feeders made one unit. The bottleneck is the longest step. */
         private static PlanResult buildPipelinedResult(List<PagePlanDemand> demands, List<PlanStep> steps, int coProcessors) {
             int n = steps.size();
             List<List<Integer>> predecessors = new ArrayList<>();
@@ -124,7 +125,7 @@ public final class CompatAe2 {
                 if (steps.get(i).totalDurationTicks() > (bottleneck == null ? 0.0 : bottleneck.totalDurationTicks())) bottleneck = steps.get(i);
             }
             long finalEtaTicks = (long) Math.ceil(pipelinedTotalTicks);
-            return new PlanResult(finalEtaTicks, formatEtaDuration(finalEtaTicks / 20.0), bottleneck != null ? bottleneck.stepName() : "", bottleneck != null ? bottleneck.boundPageId() : "", steps, coProcessors);
+            return new PlanResult(finalEtaTicks, formatEtaDuration(finalEtaTicks / TICKS_PER_SECOND), bottleneck != null ? bottleneck.stepName() : "", bottleneck != null ? bottleneck.boundPageId() : "", steps, coProcessors);
         }
 
         private static void computeStepTiming(int i, List<PlanStep> steps, List<List<Integer>> predecessors, double[] tStart, double[] tFinish, boolean[] done, boolean[] inStack) {
@@ -263,8 +264,8 @@ public final class CompatAe2 {
             for (int i = 0; i < inputs.size() + outputs.size(); i++) {
                 boolean isOutput = i >= inputs.size();
                 CoreModelRecipe.Stack stack = isOutput ? outputs.get(i - inputs.size()) : inputs.get(i);
-                CoreModelNode junction = CoreModelNode.createReroute(isOutput ? 560.0 : 60.0, 60.0 + (isOutput ? i - inputs.size() : i) * 45.0);
-                junction.bindRerouteIngredient(stack.copy());
+                CoreModelNode junction = CoreModelNode.createJunction(isOutput ? 560.0 : 60.0, 60.0 + (isOutput ? i - inputs.size() : i) * 45.0);
+                junction.bindJunctionIngredient(stack.copy());
                 if (isOutput) junction.setOutputPort(true);
                 junction.setTargetBatchAmount(stack.amount);
                 graph.addNode(junction);
@@ -541,7 +542,7 @@ public final class CompatAe2 {
             return hasIncoming && !hasOutgoing;
         }
 
-        private static boolean isOutputSlotFor(CoreModelGraph graph, CoreModelNode node, ResourceLocation outputId) { return node.isJunction() && node.getRerouteIngredient() != null && outputId.equals(node.getRerouteIngredient().id) && isOutputJunction(graph, node); }
+        private static boolean isOutputSlotFor(CoreModelGraph graph, CoreModelNode node, ResourceLocation outputId) { return node.isJunction() && node.getJunctionIngredient() != null && outputId.equals(node.getJunctionIngredient().id) && isOutputJunction(graph, node); }
 
         private static double machineOutputAmount(CoreModelNode node, ResourceLocation outputId) {
             if (node.isJunction()) return 0.0;
@@ -567,7 +568,7 @@ public final class CompatAe2 {
             if (outputId == null) return 1.0;
             for (CoreModelNode node : nodes(page)) {
                 if (isOutputSlotFor(page.graph, node, outputId)) {
-                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(0.0, node.getRerouteIngredient().amount);
+                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(0.0, node.getJunctionIngredient().amount);
                     if (amount > 0.0) return amount;
                 }
             }
@@ -584,10 +585,10 @@ public final class CompatAe2 {
             Map<ResourceLocation, Double> machineOutputs = new HashMap<>();
             for (CoreModelNode node : nodes(page)) {
                 if (node.isJunction()) {
-                    if (node.getRerouteIngredient() == null || !isOutputJunction(page.graph, node)) continue;
-                    ResourceLocation id = node.getRerouteIngredient().id;
+                    if (node.getJunctionIngredient() == null || !isOutputJunction(page.graph, node)) continue;
+                    ResourceLocation id = node.getJunctionIngredient().id;
                     if (id == null) continue;
-                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(1.0, node.getRerouteIngredient().amount);
+                    double amount = node.getTargetBatchAmount() > 0 ? node.getTargetBatchAmount() : Math.max(1.0, node.getJunctionIngredient().amount);
                     junctionOutputs.merge(id, amount, Double::sum);
                 } else {
                     for (CoreModelRecipe.Stack out : node.outputs) { if (out != null && out.id != null) machineOutputs.merge(out.id, Math.max(1.0, out.amount), Double::sum); }
@@ -612,7 +613,7 @@ public final class CompatAe2 {
             Set<ResourceLocation> inputs = new HashSet<>();
             for (CoreModelNode node : nodes(page)) {
                 if (node.isJunction()) {
-                    if (node.getRerouteIngredient() != null && !isOutputJunction(page.graph, node) && node.getRerouteIngredient().id != null) { inputs.add(node.getRerouteIngredient().id); }
+                    if (node.getJunctionIngredient() != null && !isOutputJunction(page.graph, node) && node.getJunctionIngredient().id != null) { inputs.add(node.getJunctionIngredient().id); }
                 } else {
                     for (CoreModelRecipe.Stack in : node.inputs) { if (in != null && in.id != null) inputs.add(in.id); }
                 }

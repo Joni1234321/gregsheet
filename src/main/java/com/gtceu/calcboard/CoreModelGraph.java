@@ -3,11 +3,12 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import net.minecraft.nbt.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** One board: nodes, wires, boxes and notes, and their saving. The maths is in CoreSolver and CoreSolverModules. */
 public class CoreModelGraph {
     private final List<CoreModelNode> nodes = new ArrayList<>();
     private final List<ConnectionEdge> connections = new ArrayList<>();
-    private final List<CoreModelBox> frames = new ArrayList<>();
+    private final List<CoreModelBox> boxes = new ArrayList<>();
     private final List<CoreModelBox.Note> stickyNotes = new ArrayList<>();
     private final Map<String, CoreModelNode> nodeMap = new HashMap<>();
     private final Map<PortKey, CoreSolver.PortFlowStats> portStatsCache = new HashMap<>();
@@ -56,7 +57,7 @@ public class CoreModelGraph {
         public static double sanitizeWeight(double w) { return Double.isFinite(w) && w >= 0.0 ? w : 1.0; }
         public ConnectionEdge(String fromNodeId, int outputIndex, String toNodeId, int inputIndex) { this(fromNodeId, outputIndex, toNodeId, inputIndex, 0.0, 0, 1.0); }
         public ConnectionEdge(String fromNodeId, int outputIndex, String toNodeId, int inputIndex, double fixedFlowLimit, int priority) { this(fromNodeId, outputIndex, toNodeId, inputIndex, fixedFlowLimit, priority, 1.0); }
-        public boolean hasFixedLimit() { return fixedFlowLimit > 0.0001; }
+        public boolean hasFixedLimit() { return fixedFlowLimit > EPS; }
         // The constructor clamps the priority.
         public ConnectionEdge withPriority(int pri) { return new ConnectionEdge(fromNodeId, outputIndex, toNodeId, inputIndex, fixedFlowLimit, pri, weight); }
 
@@ -68,7 +69,7 @@ public class CoreModelGraph {
             tag.putInt("inIdx", inputIndex);
             if (hasFixedLimit()) tag.putDouble("fixedLimit", fixedFlowLimit);
             if (priority != 0) tag.putInt("priority", priority);
-            if (Math.abs(weight - 1.0) > 0.0001) tag.putDouble("weight", weight);
+            if (Math.abs(weight - 1.0) > EPS) tag.putDouble("weight", weight);
             return tag;
         }
 
@@ -81,7 +82,7 @@ public class CoreModelGraph {
 
     public List<CoreModelNode> getNodes() { return Collections.unmodifiableList(nodes); }
     public List<ConnectionEdge> getConnections() { return Collections.unmodifiableList(connections); }
-    public List<CoreModelBox> getFrames() { return Collections.unmodifiableList(frames); }
+    public List<CoreModelBox> getBoxes() { return Collections.unmodifiableList(boxes); }
     public List<CoreModelBox.Note> getStickyNotes() { return Collections.unmodifiableList(stickyNotes); }
     public void addStickyNote(CoreModelBox.Note note) { if (!stickyNotes.contains(note)) stickyNotes.add(note); }
     public void removeStickyNote(CoreModelBox.Note note) { stickyNotes.remove(note); }
@@ -91,26 +92,26 @@ public class CoreModelGraph {
         return null;
     }
 
-    public void addFrame(CoreModelBox frame) { if (!frames.contains(frame)) frames.add(frame); }
+    public void addBox(CoreModelBox box) { if (!boxes.contains(box)) boxes.add(box); }
 
-    public void removeFrame(CoreModelBox frame) {
-        if (frame.isCompoundFrame && !frame.compoundGroupId.isEmpty()) { deleteCompoundGroup(frame.compoundGroupId); } else { frames.remove(frame); }
+    public void removeBox(CoreModelBox box) {
+        if (box.isCompoundBox && !box.compoundGroupId.isEmpty()) { deleteCompoundGroup(box.compoundGroupId); } else { boxes.remove(box); }
     }
 
-    public CoreModelBox findFrameById(String id) {
-        for (CoreModelBox f : frames) { if (f.id.equals(id)) return f; }
+    public CoreModelBox findBoxById(String id) {
+        for (CoreModelBox f : boxes) { if (f.id.equals(id)) return f; }
         return null;
     }
 
-    public CoreModelBox findFrameEnclosingNode(CoreModelNode node) {
+    public CoreModelBox findBoxEnclosingNode(CoreModelNode node) {
         double cx = node.posX + node.getCardWidth() / 2.0;
         double cy = node.posY + node.getDisplayHeight() / 2.0;
-        for (CoreModelBox frame : frames) { if (frame.containsNode(node.id) || frame.isPointInside(cx, cy)) return frame; }
+        for (CoreModelBox box : boxes) { if (box.containsNode(node.id) || box.isPointInside(cx, cy)) return box; }
         return null;
     }
 
     // ---------------------------------------------------------------- shared machines
-    /** The recipes taking turns in this node's machine, itself included, in board order; just itself when it is not shared. */
+    /** The recipes sharing this node's machine, itself included, in board order. */
     public List<CoreModelNode> sharedGroup(CoreModelNode node) {
         String group = node.properties.get(CoreModelProps.SHARED_GROUP);
         if (group.isEmpty() || node.isJunction()) return List.of(node);
@@ -146,10 +147,10 @@ public class CoreModelGraph {
     /** How much of the time those machines are working, 0 to 1. */
     public static double sharedLoad(double busy) { return busy / machinesToBuild(busy); }
 
-    /** Gives the other recipes in the source's group its machine, tier and machine settings (recipe values such as the circuit stay). */
+    /** Copies the source's machine, tier and settings to its shared group (circuits stay). */
     public void syncSharedHardware(CoreModelNode source) { for (CoreModelNode target : sharedGroup(source)) { if (target != source) copyHardware(source, target); } }
 
-    /** The machine a recipe runs in and its settings, for shared machines and compound layers. A new machine setting goes here. */
+    /** A recipe's machine and its settings, for shared machines and compound layers. New machine settings go here. */
     private static void copyHardware(CoreModelNode from, CoreModelNode to) {
         if (from.getMachineIcon() != null) to.setMachineIcon(from.getMachineIcon());
         to.setMultiblock(from.isMultiblock());
@@ -200,7 +201,7 @@ public class CoreModelGraph {
         nodeMap.remove(node.id);
         node.setParentGraph(null);
         connections.removeIf(edge -> edge.fromNodeId.equals(node.id) || edge.toNodeId.equals(node.id));
-        for (CoreModelBox f : frames) f.removeNode(node.id);
+        for (CoreModelBox f : boxes) f.removeNode(node.id);
         invalidatePortStatsCache();
     }
 
@@ -214,10 +215,10 @@ public class CoreModelGraph {
         return siblings;
     }
 
-    public CoreModelBox findCompoundFrame(String compoundGroupId) {
+    public CoreModelBox findCompoundBox(String compoundGroupId) {
         if (compoundGroupId.isEmpty()) return null;
-        for (CoreModelBox f : frames) {
-            if (f.isCompoundFrame && compoundGroupId.equals(f.compoundGroupId)) { return f; }
+        for (CoreModelBox f : boxes) {
+            if (f.isCompoundBox && compoundGroupId.equals(f.compoundGroupId)) { return f; }
         }
         return null;
     }
@@ -233,8 +234,8 @@ public class CoreModelGraph {
             n.setParentGraph(null);
         }
         connections.removeIf(edge -> siblingIds.contains(edge.fromNodeId) || siblingIds.contains(edge.toNodeId));
-        frames.removeIf(f -> f.isCompoundFrame && compoundGroupId.equals(f.compoundGroupId));
-        for (CoreModelBox f : frames) siblingIds.forEach(f::removeNode);
+        boxes.removeIf(f -> f.isCompoundBox && compoundGroupId.equals(f.compoundGroupId));
+        for (CoreModelBox f : boxes) siblingIds.forEach(f::removeNode);
         invalidatePortStatsCache();
     }
 
@@ -324,7 +325,7 @@ public class CoreModelGraph {
         for (CoreModelNode n : nodes) n.setParentGraph(null);
         nodes.clear();
         connections.clear();
-        frames.clear();
+        boxes.clear();
         stickyNotes.clear();
         nodeMap.clear();
         invalidatePortStatsCache();
@@ -337,7 +338,7 @@ public class CoreModelGraph {
         int i = indexOf(fromNodeId, outIdx, toNodeId, inIdx);
         if (i < 0) { connections.add(wanted); } else {
             ConnectionEdge edge = connections.get(i);
-            if (Math.abs(edge.fixedFlowLimit() - fixedFlowLimit) <= 0.0001 && edge.priority() == priority && Math.abs(edge.weight() - wanted.weight()) <= 0.0001) return;
+            if (Math.abs(edge.fixedFlowLimit() - fixedFlowLimit) <= EPS && edge.priority() == priority && Math.abs(edge.weight() - wanted.weight()) <= EPS) return;
             connections.set(i, wanted);
         }
         invalidatePortStatsCache();
@@ -374,7 +375,7 @@ public class CoreModelGraph {
         invalidatePortStatsCache();
     }
 
-    public void clearFrames() { frames.clear(); }
+    public void clearBoxes() { boxes.clear(); }
 
     public boolean cleanupInvalidConnections() {
         return removeConnectionIf(edge -> {
@@ -400,15 +401,15 @@ public class CoreModelGraph {
 
     private void copyWiresAndBoxes(CoreModelGraph other) {
         connections.addAll(other.connections);
-        for (CoreModelBox f : other.frames) frames.add(f.copy());
+        for (CoreModelBox f : other.boxes) boxes.add(f.copy());
         for (CoreModelBox.Note sn : other.stickyNotes) stickyNotes.add(sn.copy());
     }
 
     // ---------------------------------------------------------------- solver calls
-    public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor) { return CoreSolverBalance.autoRatioFromAnchor(this, anchor, true); }
-    public CoreSolverBalance.Result autoRatioFromAnchor(CoreModelNode anchor, boolean integerCounts) { return CoreSolverBalance.autoRatioFromAnchor(this, anchor, integerCounts); }
+    public CoreSolverBalance.Result balanceFromAnchor(CoreModelNode anchor) { return CoreSolverBalance.balanceFromAnchor(this, anchor, true); }
+    public CoreSolverBalance.Result balanceFromAnchor(CoreModelNode anchor, boolean integerCounts) { return CoreSolverBalance.balanceFromAnchor(this, anchor, integerCounts); }
     public Map<String, Double> computeNodeEfficiencies() { return CoreSolver.solve(this); }
-    public CoreSolverBalance.Result autoRatioHarmonized(CoreModelNode anchor) { return CoreSolverBalance.autoRatioHarmonized(this, anchor); }
+    public CoreSolverBalance.Result balanceHarmonized(CoreModelNode anchor) { return CoreSolverBalance.balanceHarmonized(this, anchor); }
     public double getEdgeFlow(ConnectionEdge edge) { return CoreSolver.edgeFlow(this, edge); }
     public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) { return cachedPortStats(node, true, inputIndex); }
     public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) { return cachedPortStats(node, false, outputIndex); }
@@ -436,7 +437,7 @@ public class CoreModelGraph {
     // ---------------------------------------------------------------- modules
     public CoreModelNode groupIntoModule(String moduleName) { return CoreSolverModules.groupIntoModule(this, null, moduleName); }
     public CoreModelNode groupIntoModule(Set<String> targetNodeIds, String moduleName) { return groupIntoModule(targetNodeIds, moduleName, null); }
-    public CoreModelNode groupIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryFrame) { return CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryFrame); }
+    public CoreModelNode groupIntoModule(Set<String> targetNodeIds, String moduleName, CoreModelBox primaryBox) { return CoreSolverModules.groupIntoModule(this, targetNodeIds, moduleName, primaryBox); }
     // ---------------------------------------------------------------- saving
     public CompoundTag serializeNBT() { return serializeNBT(0, 0, 1.0); }
     public CompoundTag serializeNBT(double panX, double panY, double zoom) { return serializeNBT(panX, panY, zoom, Collections.newSetFromMap(new IdentityHashMap<>()), 0); }
@@ -449,7 +450,7 @@ public class CoreModelGraph {
         visitedGraphs.add(this);
         tag.put("nodes", listTag(nodes, n -> n.serializeNBT(visitedGraphs, depth)));
         tag.put("connections", listTag(connections, ConnectionEdge::serializeNBT));
-        if (!frames.isEmpty()) tag.put("frames", listTag(frames, CoreModelBox::serializeNBT));
+        if (!boxes.isEmpty()) tag.put("frames", listTag(boxes, CoreModelBox::serializeNBT));
         if (!stickyNotes.isEmpty()) tag.put("stickyNotes", listTag(stickyNotes, CoreModelBox.Note::serializeNBT));
         return tag;
     }
@@ -479,7 +480,7 @@ public class CoreModelGraph {
     /** An old shared machine box becomes a shared group of its recipes, with normal cards and no box. */
     private void readBox(CoreModelBox box) {
         if (!box.legacySharedMachine) {
-            frames.add(box);
+            boxes.add(box);
             return;
         }
         List<CoreModelNode> members = new ArrayList<>();

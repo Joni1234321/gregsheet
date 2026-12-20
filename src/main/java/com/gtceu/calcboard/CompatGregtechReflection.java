@@ -40,7 +40,7 @@ public final class CompatGregtechReflection {
     private static List<Class<?>> classes(String... names) { return Arrays.stream(names).<Class<?>>map(Reflect::cls).filter(Objects::nonNull).toList(); }
     private static Object registry() { return Reflect.getStatic(GT_REGISTRIES, "MACHINES"); }
     public static Iterable<?> getMachinesRegistryIterable() { return Reflect.call(registry(), "values") instanceof Iterable<?> it ? it : null; }
-    /** The registry's get(ResourceLocation), else get(Object). Looked up by hand because both can take an id, and Reflect.call picks by argument count only. */
+    /** get(ResourceLocation), else get(Object). By hand: Reflect.call picks by argument count only. */
     private static Method registryGet;
 
     public static Object getMachineDefinition(ResourceLocation id) {
@@ -77,7 +77,7 @@ public final class CompatGregtechReflection {
 
     public record TurbineSpecs(Voltage tier, double baseEnergy) {}
 
-    /** Tier and base EU/t of a large turbine: tooltips first, then the machine tier, then the catalog by id and recipe type, then the name. */
+    /** Large turbine tier and EU/t: tooltips, machine tier, catalog, then name. */
     public static TurbineSpecs deductTurbineSpecs(Object def) {
         if (def == null) return new TurbineSpecs(Voltage.HV, 1024.0);
         Object raw = Reflect.call(def, "getPaginatedTooltips");

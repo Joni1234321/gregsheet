@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 /** Special lower-body views of the machine settings dialog, drawn with the dialog's Kit. */
 public final class ClientDialogMachineViews {
     private ClientDialogMachineViews() {}
@@ -171,7 +173,7 @@ public final class ClientDialogMachineViews {
                 k.tab(text("gui.gtcalcboard.mcf.oxidizer_amps", boosted ? slot.moduleType.boostAmps : slot.moduleType.baseAmps), oxX, rowY + 1, oxW, 11, boosted, () -> editSlot(node, idx, s -> s.oxidizerBoosted = !s.oxidizerBoosted));
                 if (slot.enabled && fuelHover) {
                     double demandPerTick = ((double) slot.moduleType.tier.voltage * (boosted ? 2.0 : 1.0)) / slot.fuel.energyPerMb;
-                    dialog.deferredTooltip = List.of(line(Theme.TEXT, slot.fuel.displayName), line(Theme.MUTED, text("gui.gtcalcboard.mcf.coolant_demand", String.format(Locale.ROOT, "%.2f mB/t (%.1f mB/s)", demandPerTick, demandPerTick * 20.0))));
+                    dialog.deferredTooltip = List.of(line(Theme.TEXT, slot.fuel.displayName), line(Theme.MUTED, text("gui.gtcalcboard.mcf.coolant_demand", String.format(Locale.ROOT, "%.2f mB/t (%.1f mB/s)", demandPerTick, demandPerTick * TICKS_PER_SECOND))));
                 }
             }
             k.g.disableScissor();
@@ -326,7 +328,7 @@ public final class ClientDialogMachineViews {
             int by = startY + 2;
             int ty = startY + 4;
             String durLabel = text("gui.gtcalcboard.config.override.duration");
-            String secStr = String.format(Locale.ROOT, "%.2fs", node.getBaseDurationTicks() / 20.0);
+            String secStr = String.format(Locale.ROOT, "%.2fs", node.getBaseDurationTicks() / TICKS_PER_SECOND);
             k.text(durLabel, startX + 4, ty, Theme.TEXT);
             int durBoxX = startX + 8 + k.font.width(durLabel);
             dialog.place(durationBox, durBoxX, by, DUR_BOX_W);
@@ -440,7 +442,7 @@ public final class ClientDialogMachineViews {
         }
 
         private void scaleSelectedAmount(double factor) {
-            overrideAmount(isInputSelected, selectedIngredientIndex, Math.max(0.0001, getSelectedStack().amount * factor));
+            overrideAmount(isInputSelected, selectedIngredientIndex, Math.max(EPS, getSelectedStack().amount * factor));
             syncAmountBox();
         }
 

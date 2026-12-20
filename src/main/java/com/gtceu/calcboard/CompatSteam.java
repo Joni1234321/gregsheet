@@ -46,7 +46,7 @@ public class CompatSteam implements CoreMods.Adapter {
         return Recipes.adaptBoilerRecipe(backing, details, catId);
     }
 
-    /** Dynamos scale RF/t with augments; boilers make no power. Both run faster with augments and slower with fuel augments. */
+    /** Dynamos scale RF/t with augments; boilers make none. Augments speed both up, fuel augments slow them. */
     @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         double scaleFactor = Math.max(1, node.getCombinedParallelMultiplier());
         double powerMult = Math.max(0.01, node.getCombinedEutMultiplier());

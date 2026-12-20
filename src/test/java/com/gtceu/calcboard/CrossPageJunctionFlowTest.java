@@ -13,8 +13,8 @@ public class CrossPageJunctionFlowTest {
     private CoreModelNode createJunction(String id, String name) {
         CoreModelNode node = CoreModelNode.create(ResourceLocation.tryParse("gtceu:junction"), name, 20, 0, CoreModelTypes.Voltage.LV);
         node.id = id;
-        node.setReroute(true);
-        node.bindRerouteIngredient(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:oak_log"), "Oak Log", 1));
+        node.setJunction(true);
+        node.bindJunctionIngredient(CoreModelRecipe.Stack.item(ResourceLocation.tryParse("minecraft:oak_log"), "Oak Log", 1));
         return node;
     }
 
@@ -177,7 +177,7 @@ public class CrossPageJunctionFlowTest {
         CoreModelNode producerJunc = createJunction("prod_junc", "Producer Junction");
         producerJunc.setSupplyMode(CoreModelTypes.Supply.FIXED_RATE);
         producerJunc.setExternalSupplyRate(4.0);
-        producerJunc.bindRerouteIngredient(sandStack.copy());
+        producerJunc.bindJunctionIngredient(sandStack.copy());
         pageA.graph.addNode(producerJunc);
 
         CoreStoragePages.Page pageB = new CoreStoragePages.Page("page_b", "Consumer Page", new CoreModelGraph());
@@ -191,8 +191,8 @@ public class CrossPageJunctionFlowTest {
 
         CoreSolverWorkspace.coordinate(List.of(pageA, pageB));
 
-        Assertions.assertNotNull(syncJunc.getRerouteIngredient());
-        Assertions.assertEquals("Sand", syncJunc.getRerouteIngredient().getDisplayName());
+        Assertions.assertNotNull(syncJunc.getJunctionIngredient());
+        Assertions.assertEquals("Sand", syncJunc.getJunctionIngredient().getDisplayName());
 
         CompoundTag tagA = CoreStorageNodes.serialize(producerJunc);
         CompoundTag tagB = CoreStorageNodes.serialize(syncJunc);
@@ -200,11 +200,11 @@ public class CrossPageJunctionFlowTest {
         CoreModelNode loadedProd = CoreStorageNodes.deserialize(tagA);
         CoreModelNode loadedSync = CoreStorageNodes.deserialize(tagB);
 
-        Assertions.assertNotNull(loadedProd.getRerouteIngredient());
-        Assertions.assertEquals("Sand", loadedProd.getRerouteIngredient().getDisplayName());
+        Assertions.assertNotNull(loadedProd.getJunctionIngredient());
+        Assertions.assertEquals("Sand", loadedProd.getJunctionIngredient().getDisplayName());
 
-        Assertions.assertNotNull(loadedSync.getRerouteIngredient());
-        Assertions.assertEquals("Sand", loadedSync.getRerouteIngredient().getDisplayName());
+        Assertions.assertNotNull(loadedSync.getJunctionIngredient());
+        Assertions.assertEquals("Sand", loadedSync.getJunctionIngredient().getDisplayName());
         Assertions.assertEquals(1, loadedSync.inputs.size());
         Assertions.assertEquals("Sand", loadedSync.inputs.get(0).getDisplayName());
         Assertions.assertEquals(1, loadedSync.outputs.size());

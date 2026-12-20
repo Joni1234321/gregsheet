@@ -295,7 +295,7 @@ public class ViewerJei implements IModPlugin {
         }
     }
 
-    /** Records the slots a JEI category lays out for a recipe, to read its inputs and outputs. JEI gets a proxy that forwards here, so builder methods from other JEI versions cannot break it. */
+    /** Records a JEI recipe's slots. JEI gets a proxy, so other JEI versions cannot break it. */
     public static class Layouts implements IRecipeLayoutBuilder {
         public static class EmptyFocusGroup implements IFocusGroup {
             public static final EmptyFocusGroup INSTANCE = new EmptyFocusGroup();
@@ -386,7 +386,7 @@ public class ViewerJei implements IModPlugin {
         @Override public void setShapeless(int x, int y) {}
         @Override public void createFocusLink(IIngredientAcceptor<?>... acceptors) {}
 
-        /** Outputs, or inputs with catalysts: one stack per slot, its first fluid else its first item, the rest as alternatives. */
+        /** One stack per slot (first fluid, else first item), the rest as alternatives. */
         List<CoreModelRecipe.Stack> extract(boolean outputs) {
             List<CoreModelRecipe.Stack> list = new ArrayList<>();
             for (CollectedSlot slot : slots) {

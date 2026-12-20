@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 public final class CoreModelRecipe {
     private CoreModelRecipe() {}
     /** An indexed recipe for search and filtering. */
@@ -158,7 +159,7 @@ public final class CoreModelRecipe {
             if (id != null) tag.putString("id", id.toString());
             if (displayName != null && !displayName.isEmpty()) tag.putString("name", displayName);
             tag.putDouble("amount", amount);
-            if (Math.abs(chance - 1.0) > 0.0001) tag.putDouble("chance", chance);
+            if (Math.abs(chance - 1.0) > EPS) tag.putDouble("chance", chance);
             if (Math.abs(tierChanceBoost) > 0.00001) tag.putDouble("tierChanceBoost", tierChanceBoost);
             if (!alternatives.isEmpty()) {
                 ListTag altList = new ListTag();
@@ -277,7 +278,7 @@ public final class CoreModelRecipe {
 
         public record CompoundCluster(
                 List<CoreModelNode> nodes,
-                CoreModelBox frame,
+                CoreModelBox box,
                 List<CoreModelGraph.ConnectionEdge> internalEdges
         ) {}
         private CompoundBuilder() {}
@@ -300,10 +301,10 @@ public final class CoreModelRecipe {
                 if (spec.outputs != null) spec.outputs.forEach(out -> node.addOutput(out.copy()));
                 createdNodes.add(node);
             }
-            CoreModelBox frame = CoreModelBox.createFromNodes("▦ " + baseMachineName + " (" + totalLayers + "-Layer)", createdNodes, CoreModelBox.COLOR_PURPLE);
-            frame.isCompoundFrame = true;
-            frame.setCompoundGroupId(groupId);
-            return new CompoundCluster(createdNodes, frame, new ArrayList<>());
+            CoreModelBox box = CoreModelBox.createFromNodes("▦ " + baseMachineName + " (" + totalLayers + "-Layer)", createdNodes, CoreModelBox.COLOR_PURPLE);
+            box.isCompoundBox = true;
+            box.setCompoundGroupId(groupId);
+            return new CompoundCluster(createdNodes, box, new ArrayList<>());
         }
 
         public static String formatRoman(int num) { return num >= 1 && num <= ROMAN.length ? ROMAN[num - 1] : String.valueOf(num); }

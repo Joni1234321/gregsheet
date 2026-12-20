@@ -15,7 +15,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
-/** Main GUI Screen for GregTech Calculator Board. Acts as the master orchestrator coordinating canvas rendering, dialog management, and editor actions. */
+/** The calculator screen: holds the board, pop-ups and actions. */
 public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public static double lastPanX = 0, lastPanY = 0;
     public static double lastZoom = 1.0;
@@ -37,7 +37,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public final ClientGuiDock dock = new ClientGuiDock(this);
     public final ClientGuiInput canvasHandler = new ClientGuiInput(this);
     public final ClientRender.Wires wireRenderer = new ClientRender.Wires();
-    public final ClientGuiWidgets.DetailsPanel nodeInspectorPanel = new ClientGuiWidgets.DetailsPanel(this);
+    public final ClientGuiWidgets.DetailsPanel detailsPanel = new ClientGuiWidgets.DetailsPanel(this);
     public final ClientGuiWidgets.StatusBar statusBar = new ClientGuiWidgets.StatusBar(this);
     public final ClientGuiWidgets.SelectionBar selectionToolbarWidget = new ClientGuiWidgets.SelectionBar(this);
     public final ClientDialog dialogManager = new ClientDialog(this);
@@ -80,7 +80,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         mc.setScreen(newScreen);
     }
 
-    /** Called by dev/hotpush/HotPushAgent before a push, from the agent's thread: saves the world like Save and Quit, so a push that crashes the game loses nothing. Found by name, so keep it here. */
+    /** Saves the world before a live push (dev/hotpush), so a crash loses nothing. Found by name: keep it here. */
     public static String beforeHotPush() throws Exception {
         var server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null) return "";
@@ -88,7 +88,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         return " World saved first.";
     }
 
-    /** Called by dev/hotpush/HotPushAgent for dev/check.ps1, from the agent's thread: runs a check (ClientCheck) and returns its report. Found by name, so keep it here. */
+    /** Runs a ClientCheck for dev/check.ps1 and returns its report. Found by name: keep it here. */
     public static String runCheck(String name, String outDir) throws Exception { return ClientCheck.run(name, java.nio.file.Path.of(outDir)); }
 
     /** Called by dev/hotpush/HotPushAgent after a push, from the agent's thread. Found by name, so keep it here. */
@@ -158,8 +158,8 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
             widgetByNode.put(node, nw);
             widgetByNodeId.put(node.id, nw);
         }
-        ClientGuiCard oldTarget = nodeInspectorPanel.targetWidget;
-        if (nodeInspectorPanel.isVisible() && oldTarget != null) { nodeInspectorPanel.setTargetWidget(widgetByNodeId.get(oldTarget.node.id)); }
+        ClientGuiCard oldTarget = detailsPanel.targetWidget;
+        if (detailsPanel.isVisible() && oldTarget != null) { detailsPanel.setTargetWidget(widgetByNodeId.get(oldTarget.node.id)); }
         markSummaryDirty();
     }
 
@@ -234,7 +234,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         dock.render(graphics, mouseX, mouseY, partialTicks);
         toolbarWidget.render(graphics, mouseX, mouseY);
         hotkeyHudWidget.render(graphics, mouseX, mouseY, partialTicks);
-        nodeInspectorPanel.render(graphics, mouseX, mouseY, partialTicks);
+        detailsPanel.render(graphics, mouseX, mouseY, partialTicks);
         statusBar.render(graphics, mouseX, mouseY, partialTicks);
         selectionToolbarWidget.render(graphics, font, mouseX, mouseY);
         ClientRender.Hud.renderCentralLoadingCard(graphics, font, width, height, dialogManager.isAnyModalOpen(), favoritesDockWidget);
@@ -245,7 +245,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         statusBar.renderTooltips(graphics, font, mouseX, mouseY);
         pageTabBar.renderTooltips(graphics, font, mouseX, mouseY);
         selectionToolbarWidget.renderTooltips(graphics, font, mouseX, mouseY);
-        nodeInspectorPanel.renderTooltips(graphics, font, mouseX, mouseY);
+        detailsPanel.renderTooltips(graphics, font, mouseX, mouseY);
     }
 
     /** Draws what follows on top of everything already drawn this frame. */
@@ -305,7 +305,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
         if (dialogManager.handleMouseClicked(vx, vy, button, width, height) || ClientTutorialUi.Overlay.mouseClicked(this, width, height, vx, vy, button) || ClientTutorial.NudgeToast.mouseClicked(vx, vy, button) || pageTabBar.mouseClicked(vx, vy, button) || dock.mouseClicked(vx, vy, button) || hotkeyHudWidget.mouseClicked(vx, vy, button)) { return true; }
-        if (nodeInspectorPanel.mouseClicked(vx, vy, button) || statusBar.mouseClicked(vx, vy, button) || toolbarWidget.mouseClicked(vx, vy, button) || selectionToolbarWidget.mouseClicked(vx, vy, button) || emptyStartClicked(vx, vy, button) || canvasHandler.mouseClicked(vx, vy, button)) { return true; }
+        if (detailsPanel.mouseClicked(vx, vy, button) || statusBar.mouseClicked(vx, vy, button) || toolbarWidget.mouseClicked(vx, vy, button) || selectionToolbarWidget.mouseClicked(vx, vy, button) || emptyStartClicked(vx, vy, button) || canvasHandler.mouseClicked(vx, vy, button)) { return true; }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
@@ -329,7 +329,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
         double vx = viewportTransform.toVirtualX(mouseX);
         double vy = viewportTransform.toVirtualY(mouseY);
         if (dialogManager.handleMouseScrolled(vx, vy, delta) || dock.mouseScrolled(vx, vy, delta) || pageTabBar.mouseScrolled(vx, vy, delta)) { return true; }
-        if (nodeInspectorPanel.mouseScrolled(vx, vy, delta) || toolbarWidget.mouseScrolled(vx, vy, delta) || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) { return true; }
+        if (detailsPanel.mouseScrolled(vx, vy, delta) || toolbarWidget.mouseScrolled(vx, vy, delta) || hotkeyHudWidget.mouseScrolled(vx, vy, delta)) { return true; }
         double canvasMouseX = toCanvasX(vx);
         double canvasMouseY = toCanvasY(vy);
         for (int i = nodeWidgets.size() - 1; i >= 0; i--) { if (nodeWidgets.get(i).mouseScrolled(canvasMouseX, canvasMouseY, delta)) return true; }
@@ -382,7 +382,7 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public int getHeaderBottomY() { return 44; }
     /** Where the board starts: right of the left dock, open or folded. */
     public int getCanvasLeft() { return dock.reservedWidth(); }
-    public int getSummaryRightOffset() { return nodeInspectorPanel.isVisible() ? nodeInspectorPanel.getPanelWidth() + 6 : 0; }
+    public int getSummaryRightOffset() { return detailsPanel.isVisible() ? detailsPanel.getPanelWidth() + 6 : 0; }
 
     public void recordCommand(CoreHistory.Command cmd) {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getActivePage();
@@ -398,12 +398,12 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     /** Selected machines plus every machine inside a selected Box. */
     public Set<String> getEffectiveSelectedNodeIds() {
         Set<String> result = new LinkedHashSet<>(selectionModel.selectedNodeIds);
-        Set<String> frameIds = selectionModel.selectedFrameIds;
+        Set<String> boxIds = selectionModel.selectedBoxIds;
         CoreModelGraph graph = getGraph();
-        if (graph == null || frameIds.isEmpty()) return result;
-        for (CoreModelBox frame : graph.getFrames()) {
-            if (!frameIds.contains(frame.id)) continue;
-            for (String nid : frame.containedNodeIds) { if (graph.findNodeById(nid) != null) result.add(nid); }
+        if (graph == null || boxIds.isEmpty()) return result;
+        for (CoreModelBox box : graph.getBoxes()) {
+            if (!boxIds.contains(box.id)) continue;
+            for (String nid : box.containedNodeIds) { if (graph.findNodeById(nid) != null) result.add(nid); }
         }
         return result;
     }
@@ -411,20 +411,20 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public void selectNode(String id, boolean multi) {
         selectionModel.select(id, multi);
         // Cards are small, so the Details panel is where a machine's settings live: it opens on click.
-        if (!multi && id != null) { nodeInspectorPanel.setTargetWidget(widgetByNodeId.get(id)); }
+        if (!multi && id != null) { detailsPanel.setTargetWidget(widgetByNodeId.get(id)); }
     }
 
     public void deselectNode(String id) {
         selectionModel.deselectNode(id);
-        if (nodeInspectorPanel.isVisible() && nodeInspectorPanel.targetWidget != null && id.equals(nodeInspectorPanel.targetWidget.node.id)) { nodeInspectorPanel.close(); }
+        if (detailsPanel.isVisible() && detailsPanel.targetWidget != null && id.equals(detailsPanel.targetWidget.node.id)) { detailsPanel.close(); }
     }
 
-    public void onNodeInspectorOpened() { dock.onDetailsOpened(); }
-    public void onNodeInspectorClosed() { dock.onDetailsClosed(); }
+    public void onDetailsOpened() { dock.onDetailsOpened(); }
+    public void onDetailsClosed() { dock.onDetailsClosed(); }
 
     public void clearSelection() {
         selectionModel.clear();
-        nodeInspectorPanel.close();
+        detailsPanel.close();
     }
 
     public void selectAll() { selectionModel.selectAll(this); }

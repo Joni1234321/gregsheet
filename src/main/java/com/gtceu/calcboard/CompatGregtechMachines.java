@@ -8,12 +8,13 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 public final class CompatGregtechMachines {
     private CompatGregtechMachines() {}
     private static boolean isSteamMode(CoreModelNode node) { return node.getSteamMode().isSteam(); }
     private static void addUnique(List<ResourceLocation> list, ResourceLocation id) { if (id != null && !list.contains(id)) list.add(id); }
 
-    /** Validates GTCEu operational constraints (reflector tiers, turbine fluid deficits, hatch slot capacities, fusion energy tiers). */
+    /** Checks GregTech limits: reflector tier, turbine deficit, hatch slots, fusion tier. */
     public static final class Validator {
         private Validator() {}
         // Slot kinds, in the order their deficit warnings are shown.
@@ -123,7 +124,7 @@ public final class CompatGregtechMachines {
             return valid;
         }
 
-        /** A distillation tower takes one single-slot output hatch per layer, so no multi-fluid hatches and no more hatches than outputs. */
+        /** A distillation tower: one single-slot output hatch per layer, no more hatches than outputs. */
         private static boolean validateDistillationTower(CoreModelNode node, List<Component> warnings) {
             if (!CompatGregtechAddons.Compatibility.isDistillationTower(node)) return true;
             boolean valid = true;
@@ -257,7 +258,7 @@ public final class CompatGregtechMachines {
         }
     }
 
-    /** Works out what a GTCEu machine can do from its class, recipe modifiers and definition, not from block items or recipe viewer pages. */
+    /** What a GregTech machine can do, from its class, modifiers and definition. */
     public static final class Analyzer {
         public record MachineCapabilities(
                 ResourceLocation id,
@@ -494,7 +495,7 @@ public final class CompatGregtechMachines {
             if (!isInput || !stack.isFluid() || stack.id == null) return defaultRate;
             if (isSteamMode(node) && "gtceu:steam".equals(stack.id.toString())) {
                 // GregTech steam machines burn 2 mB of steam per EU.
-                double perMachine = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), node.getSteamMode()) * 20.0 : node.getBaseEUt() * 2.0 * 20.0;
+                double perMachine = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), node.getSteamMode()) * 20.0 : node.getBaseEUt() * 2.0 * TICKS_PER_SECOND;
                 double steamRate = allMachines ? perMachine * node.getMachineCount() : perMachine;
                 if (steamRate >= 0.0) return steamRate;
             }

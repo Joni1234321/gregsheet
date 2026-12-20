@@ -8,7 +8,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
-/** EMI side of {@link CoreMods.ViewerBridge}: catalog scans over EMI's recipes. Registered by name, so it must not touch EMI unless it is loaded. */
+/** EMI catalog scans for CoreMods.ViewerBridge. Loaded by name: touch EMI only when loaded. */
 public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
     private static final ViewerEmiBridge INSTANCE = new ViewerEmiBridge();
     private static final Map<Item, String> ITEM_NAME_CACHE = new ConcurrentHashMap<>();
@@ -111,7 +111,7 @@ public final class ViewerEmiBridge implements CoreMods.ViewerBridge {
                 Collections.unmodifiableSet(candidateBlocks));
     }
 
-    /** The controller is the recipe's output item, else the last part of the recipe ID ("gtceu:multiblock/ebf" gives "gtceu:ebf"). */
+    /** The recipe's output item, else from its id ("gtceu:multiblock/ebf" gives "gtceu:ebf"). */
     private ControllerInfo resolveController(EmiRecipe recipe) {
         ResourceLocation id = null;
         String name = "";

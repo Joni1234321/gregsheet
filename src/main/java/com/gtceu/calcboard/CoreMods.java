@@ -258,7 +258,7 @@ public class CoreMods {
 
         default boolean canInstallAddon(CoreModelNode node, CoreCatalogAddon addon) { return isAddonCompatible(node, addon); }
 
-        /** One-per-machine kinds replace the old one; hatches, augments and magnets stack; anything else replaces the same item. */
+        /** One-per-machine kinds replace; hatches, augments and magnets stack; others replace the same item. */
         default void onAddonInstalled(CoreModelNode node, CoreCatalogAddon addon) {
             if (node == null || addon == null) return;
             CoreCatalogAddon.Category cat = addon.category;

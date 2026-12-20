@@ -170,7 +170,7 @@ public class ClientGuiDock {
         return t == Tab.OVERVIEW && selected > 0 ? text + " (" + selected + ")" : text;
     }
 
-    /** Draws the dock's tooltips. Returns true when the mouse is on the dock or something it opened, so the board shows none. */
+    /** Draws the dock's tooltips. True when the mouse is on the dock, so the board shows none. */
     public boolean renderTooltips(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.renderTooltips(graphics, font, mouseX, mouseY)) return true;
         if (!isMouseOver(mouseX, mouseY)) return false;

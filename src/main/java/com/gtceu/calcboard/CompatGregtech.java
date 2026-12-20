@@ -7,7 +7,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
-/** Mod adapter for GregTech CEu Modern (GTCEu): hardware addons, overclocks, multiblock parts lists and recipe conversion. Most work is handed to the other CompatGregtech* files. */
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+/** GregTech CEu Modern: addons, overclocks, parts lists, recipes; most work is in other CompatGregtech* files. */
 public class CompatGregtech implements CoreMods.Adapter {
     static {
         Properties.init();
@@ -286,7 +287,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         THREADED_SYNTHESIS
     }
 
-    /** Port projection for GregTech machines: adds the extra fluid inputs (steam, oxygen boost, coolant, lubricant, oxidizer) next to the recipe's own inputs. */
+    /** Extra fluid inputs of GregTech machines: steam, oxygen, coolant, lubricant, oxidizer. */
     public static final class Ports implements CoreMods.PortProjection {
         static final Ports INSTANCE = new Ports();
         private static final ResourceLocation STEAM_ID = ResourceLocation.tryParse("gtceu:steam");
@@ -295,7 +296,7 @@ public class CompatGregtech implements CoreMods.Adapter {
 
         @Override public List<CoreModelTypes.Ports.Projected> projectInputPorts(CoreModelNode node, CoreModelRecipe.Spec baseSpec) {
             List<CoreModelTypes.Ports.Projected> ports = new ArrayList<>();
-            double durSec = Math.max(0.05, node.getBaseDurationTicks() / 20.0);
+            double durSec = Math.max(0.05, node.getBaseDurationTicks() / TICKS_PER_SECOND);
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
                 projectMCFInputs(node, ports, durSec);
                 return Collections.unmodifiableList(ports);
@@ -381,7 +382,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         }
     }
 
-    /** GTCEu node badges: fusion, cleanroom, reflector, turbine deficit, energy hatch, coils, combustion boosts, Hell Forge. */
+    /** GregTech card badges (fusion, cleanroom, turbines, hatches, coils, boosts...). */
     public static final class Badges {
         private Badges() {}
 
@@ -566,7 +567,7 @@ public class CompatGregtech implements CoreMods.Adapter {
         }
     }
 
-    /** Fusion start energy and required reflector tier: from the recipe data, else the recipe's conditions, else the category name. */
+    /** Fusion start energy and reflector tier: recipe data, else conditions, else category name. */
     private static class FusionEnergyExtractor extends GtExtractor {
         @Override public boolean matches(Object backingRecipe, ResourceLocation categoryId) {
             if (categoryId != null) {

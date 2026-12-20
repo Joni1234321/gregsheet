@@ -1,6 +1,7 @@
 package com.gtceu.calcboard;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import java.util.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /**
  * Junctions linked across pages. A source junction shares its flow over its wires and its links to other pages; each
  * linked junction then supplies what it was given. Pages are worked out source first; pages that link in a circle get nothing over those links.
@@ -74,7 +75,7 @@ public final class CoreSolverWorkspace {
         return null;
     }
 
-    /** The links of a source junction to other pages, as extra wires with what each linked page asks for, for sharing its flow. */
+    /** A source junction's links to other pages, as extra wires asking what each page needs. */
     static Map<ConnectionEdge, Double> virtualDemands(CoreModelGraph graph, CoreModelNode junction) {
         if (junction.getExportTargets().isEmpty() && lastLinks.isEmpty()) return Map.of();
         String pageId = findPageIdForGraph(graph);
@@ -151,7 +152,7 @@ public final class CoreSolverWorkspace {
         return lastResult;
     }
 
-    /** Pages in an order where every source comes before the pages it feeds; pages in a circle keep their place at the end. */
+    /** Pages with every source before the pages it feeds; pages in a circle go last. */
     private static List<String> order(Set<String> pages, Map<String, Set<String>> next, Set<String> circular) {
         Map<String, Integer> waiting = new LinkedHashMap<>();
         for (String p : pages) waiting.put(p, 0);
@@ -254,21 +255,21 @@ public final class CoreSolverWorkspace {
             if (consumer == null) continue;
             consumer.asJunction().setAllocatedInputRate(share);
             allocated.put(consumer.id, share);
-            if (asked.get(t) > 0.0001 && share < asked.get(t) - 0.001) starved.add(consumer.id);
+            if (asked.get(t) > EPS && share < asked.get(t) - 0.001) starved.add(consumer.id);
         }
         node.asJunction().setAllocatedExportRate(exported);
     }
 
     private static void link(CoreModelNode source, CoreModelNode consumer, CoreModelTypes.Ports.CrossPageTarget target, Map<CoreModelTypes.Ports.CrossPageTarget, CoreModelNode> consumers) {
         consumers.put(target, consumer);
-        CoreModelRecipe.Stack item = source.getRerouteIngredient();
-        if (consumer.isLinkedJunction() && item != null && !item.equals(consumer.getRerouteIngredient())) consumer.bindRerouteIngredient(item.copy());
+        CoreModelRecipe.Stack item = source.getJunctionIngredient();
+        if (consumer.isLinkedJunction() && item != null && !item.equals(consumer.getJunctionIngredient())) consumer.bindJunctionIngredient(item.copy());
     }
 
     /** What a linked junction asks for: what follows it, or without limit when nothing but junctions follows it. */
     private static double demandOf(CoreModelGraph graph, CoreModelNode consumer) {
         double demand = CoreSolver.demand(graph, consumer, 0);
-        if (demand > 0.0001) return demand;
+        if (demand > EPS) return demand;
         return openEnded(graph, consumer, new HashSet<>()) ? Double.MAX_VALUE : 0.0;
     }
 

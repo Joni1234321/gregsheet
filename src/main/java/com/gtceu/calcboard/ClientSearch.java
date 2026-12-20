@@ -41,7 +41,7 @@ public class ClientSearch {
 
     public enum Scope { ALL, INPUT, OUTPUT }
     public enum MatchType { GENERAL, MOD_ID, TAG, CATEGORY, MACHINE }
-    /** A search word, with its variants worked out once: underscores as spaces, spaces as underscores, and trailing underscores cut. */
+    /** A search word with its _ and space variants worked out once. */
     public record QueryTerm(String text, MatchType type, Scope scope, boolean negated, String spaced, String under, String clean) {
         QueryTerm(String text, MatchType type, Scope scope, boolean negated) { this(text, type, scope, negated, text.replace('_', ' ').trim(), text.replace(' ', '_').trim(), text.replaceAll("_+$", "").trim()); }
     }
@@ -62,7 +62,7 @@ public class ClientSearch {
         return null;
     }
 
-    /** Finds a recipe that consumes inputId in the template's machine category or workstations, preferring recipes that share the template's other inputs (e.g. Lubricant vs Water). */
+    /** A recipe using inputId in the template's machine, preferring ones that share its other inputs. */
     public static CoreModelRecipe.Searchable findRecipeForInput(CoreModelNode templateNode, ResourceLocation inputId) {
         if (templateNode == null || inputId == null) return null;
         List<CoreModelRecipe.Searchable> allRecipes = Cache.getGlobalRecipes();
@@ -245,7 +245,7 @@ public class ClientSearch {
     private static ResourceLocation outputId(CoreModelRecipe.Searchable recipe, int i) { return recipe.outputIds() != null && i < recipe.outputIds().length ? recipe.outputIds()[i] : null; }
     private static String outputName(CoreModelRecipe.Searchable recipe, int i) { return recipe.outputNames() != null && i < recipe.outputNames().length ? recipe.outputNames()[i] : null; }
 
-    /** The output that matches the wire target (by id, then by name) or else the search query. Used to move that output to the front of the row's icons and title. */
+    /** The output matching the wire target (id, then name) or the query; shown first in the row. */
     public static MatchedOutputResult findMatchedOutput(CoreModelRecipe.Searchable recipe, ParsedQuery query, ResourceLocation contextId, String contextName) {
         if (recipe == null) return null;
         if (contextId != null && recipe.outputIds() != null) {
@@ -357,7 +357,7 @@ public class ClientSearch {
         return s;
     }
 
-    /** The recipes of the recipe viewer, looked up per machine category. Create a new one for every action, so it never holds on to recipes from before a reload. */
+    /** Recipe viewer recipes by machine. Make a new one per action, so none survive a reload. */
     public static final class Source implements CoreSolverOres.RecipeSource {
         private final List<CoreModelRecipe.Searchable> recipes = Cache.getGlobalRecipes();
         private final Map<ResourceLocation, List<CoreModelRecipe.Searchable>> byCategory = new HashMap<>();

@@ -6,10 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-public class AutoRatioBottleneckTest {
+public class BalanceBottleneckTest {
 
     @Test
-    public void testAutoRatioResolvesChanceAndUpstreamBottlenecks() {
+    public void testBalanceResolvesChanceAndUpstreamBottlenecks() {
         CoreModelGraph graph = new CoreModelGraph();
 
         ResourceLocation shardId = ResourceLocation.tryParse("gtceu:lightning_shard");
@@ -40,8 +40,8 @@ public class AutoRatioBottleneckTest {
         graph.addConnection(extractor.id, 0, autoclave.id, 0);
         graph.addConnection(autoclave.id, 0, formingPress.id, 0);
 
-        // Run autoRatioFromAnchor starting from Forming Press (Anchor Count = 1.0)
-        CoreSolverBalance.autoRatioFromAnchor(graph, formingPress, true);
+        // Run balanceFromAnchor starting from Forming Press (Anchor Count = 1.0)
+        CoreSolverBalance.balanceFromAnchor(graph, formingPress, true);
 
         // Forming Press requires 1.0 shard/s. Autoclave outputs 0.5 shard/s per machine.
         // Therefore, Autoclave must be scaled to AT LEAST 2 machines (1.0 / 0.5 = 2.0).
@@ -84,7 +84,7 @@ public class AutoRatioBottleneckTest {
         graph.addConnection(producer.id, 0, consumer.id, 0);
         graph.addConnection(producer.id, 1, consumer.id, 1);
 
-        CoreSolverBalance.autoRatioFromAnchor(graph, consumer, true);
+        CoreSolverBalance.balanceFromAnchor(graph, consumer, true);
 
         // Item A needs 1.0 / 0.50 = 2.0 machines.
         // Item B (the bottleneck) needs 1.0 / 0.45 = 2.222 machines -> Integer count = 3 machines!
@@ -96,7 +96,7 @@ public class AutoRatioBottleneckTest {
     }
 
     @Test
-    public void testComplexCascadeWithSharedRawMaterialAutoRatio() {
+    public void testComplexCascadeWithSharedRawMaterialBalance() {
         CoreModelGraph graph = new CoreModelGraph();
 
         ResourceLocation diamondId = ResourceLocation.tryParse("minecraft:diamond");
@@ -111,10 +111,10 @@ public class AutoRatioBottleneckTest {
         sieve.setMachineCount(10.0); // Initial arbitrary count
         graph.addNode(sieve);
 
-        // Diamond Reroute Junction
-        CoreModelNode reroute = CoreModelNode.createReroute(0.0, 0.0);
-        reroute.bindRerouteIngredient(CoreModelRecipe.Stack.item(diamondId, "Diamond", 1.0));
-        graph.addNode(reroute);
+        // Diamond junction
+        CoreModelNode junction = CoreModelNode.createJunction(0.0, 0.0);
+        junction.bindJunctionIngredient(CoreModelRecipe.Stack.item(diamondId, "Diamond", 1.0));
+        graph.addNode(junction);
 
         // Lapidary Stage 1 (Anchor): Diamond @ 1.875/s -> Steam1 @ 562.5/s
         CoreModelNode lap1 = CoreModelNode.create(ResourceLocation.tryParse("gtceu:lapidary_1"), "Lapidary Fuel 1", 20, 30, CoreModelTypes.Voltage.EV);
@@ -155,19 +155,19 @@ public class AutoRatioBottleneckTest {
         graph.addNode(turbine);
 
         // Connections
-        graph.addConnection(sieve.id, 0, reroute.id, 0);
-        graph.addConnection(reroute.id, 0, lap1.id, 0);
-        graph.addConnection(reroute.id, 0, lap2.id, 0);
-        graph.addConnection(reroute.id, 0, lap3.id, 0);
-        graph.addConnection(reroute.id, 0, lap4.id, 0);
+        graph.addConnection(sieve.id, 0, junction.id, 0);
+        graph.addConnection(junction.id, 0, lap1.id, 0);
+        graph.addConnection(junction.id, 0, lap2.id, 0);
+        graph.addConnection(junction.id, 0, lap3.id, 0);
+        graph.addConnection(junction.id, 0, lap4.id, 0);
 
         graph.addConnection(lap1.id, 0, lap2.id, 1);
         graph.addConnection(lap2.id, 0, lap3.id, 1);
         graph.addConnection(lap3.id, 0, lap4.id, 1);
         graph.addConnection(lap4.id, 0, turbine.id, 0);
 
-        // Run AutoRatio from Stage 1 (Anchor Count = 1.0)
-        CoreSolverBalance.autoRatioFromAnchor(graph, lap1, true);
+        // Run Balance from Stage 1 (Anchor Count = 1.0)
+        CoreSolverBalance.balanceFromAnchor(graph, lap1, true);
 
         // Stage 1 must remain 1.0
         Assertions.assertEquals(1.0, lap1.getMachineCount(), 1e-4);
@@ -336,7 +336,7 @@ public class AutoRatioBottleneckTest {
         graph.addConnection(cracker2.id, 0, end2.id, 0);
         graph.addConnection(cracker3.id, 0, end3.id, 0);
 
-        CoreSolverBalance.autoRatioFromAnchor(graph, end1, true);
+        CoreSolverBalance.balanceFromAnchor(graph, end1, true);
 
         // Assertions:
         Assertions.assertEquals(0.3, end1.getMachineCount(), 1e-4);

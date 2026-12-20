@@ -45,7 +45,7 @@ public class BalanceQualityTest {
             CoreModelGraph g = b.getValue().get();
             if (g.getNodes().isEmpty()) continue;
             CoreModelNode anchor = g.findBaseNode() != null ? g.findBaseNode() : g.getNodes().get(0);
-            g.autoRatioFromAnchor(anchor, false);
+            g.balanceFromAnchor(anchor, false);
             g.computeSummary();
             int starved = 0, wasteful = 0;
             StringBuilder which = new StringBuilder();

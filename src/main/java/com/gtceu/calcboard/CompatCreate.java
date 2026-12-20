@@ -14,7 +14,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import net.minecraft.core.*;
 import net.minecraft.resources.*;
-/** Create (and Create Crafts & Additions): kinetic generators, processing machines, steam boilers and sequenced assembly. */
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
+/** Create and Create Crafts & Additions: generators, machines, boilers and sequenced assembly. */
 public class CompatCreate extends Compat.KineticAdapter implements CoreMods.HardwareAddons, CoreMods.PartsProvider {
     public static final String MOD_ID = "create";
     public static final String MOD_ID_ADDITION = "createaddition";
@@ -725,7 +726,7 @@ public class CompatCreate extends Compat.KineticAdapter implements CoreMods.Hard
                         details.energyType = CoreModelTypes.Energy.KINETIC_SU;
                         double impact = CompatCreate.Stress.getImpact(CompatCreate.Stress.findBlock(ResourceLocation.tryParse("create:mechanical_press")), 8.0);
                         details.eut = impact * 32.0;
-                        details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(details.eut * (details.durationTicks / 20.0)));
+                        details.extraInputs.add(CoreModelRecipe.Stack.stressUnit(details.eut * (details.durationTicks / TICKS_PER_SECOND)));
                     }
                     case "diesel_combustion" -> {
                         details.durationTicks = duration > 0 ? duration : 20;

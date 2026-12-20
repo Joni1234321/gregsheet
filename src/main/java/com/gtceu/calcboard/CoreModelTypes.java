@@ -5,6 +5,8 @@ import java.util.*;
 import net.minecraftforge.eventbus.ListenerList;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraft.nbt.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
+import static com.gtceu.calcboard.CoreUtil.Numbers.TICKS_PER_SECOND;
 public final class CoreModelTypes {
     private CoreModelTypes() {}
 
@@ -14,7 +16,7 @@ public final class CoreModelTypes {
         return all[(e.ordinal() + 1) % all.length];
     }
 
-    /** How a shared machine pool frame is drawn. */
+    /** How a shared machine pool is drawn. */
     /** The board's own GUI scale, apart from the game's. */
     public enum GuiScale {
         AUTO(0, "gui.gtcalcboard.scale.auto"), SCALE_1X(1, "gui.gtcalcboard.scale.1x"), SCALE_2X(2, "gui.gtcalcboard.scale.2x"), SCALE_3X(3, "gui.gtcalcboard.scale.3x"), SCALE_4X(4, "gui.gtcalcboard.scale.4x");
@@ -277,7 +279,7 @@ public final class CoreModelTypes {
         }
 
         public record OverclockResult(double durationTicks, double eut, double batchesPerTick, int overclocks) {
-            public double getCyclesPerSecond() { return durationTicks <= 0 ? 20.0 * batchesPerTick : (20.0 / durationTicks) * batchesPerTick; }
+            public double getCyclesPerSecond() { return durationTicks <= 0 ? TICKS_PER_SECOND * batchesPerTick : (TICKS_PER_SECOND / durationTicks) * batchesPerTick; }
         }
     }
 
@@ -301,7 +303,7 @@ public final class CoreModelTypes {
             if (node.getEnergyType() == Energy.NONE) return Component.translatable("gui.gtcalcboard.energy_passive_stat").getString();
             if (node.getEnergyType() == Energy.HEAT_OR_SELF) return "§6♨";
             if (node.getSteamMode() != null && node.getSteamMode().isSteam()) {
-                double steamPerSec = node.getBaseEUt() * 2.0 * 20.0 * node.getMachineCount();
+                double steamPerSec = node.getBaseEUt() * 2.0 * TICKS_PER_SECOND * node.getMachineCount();
                 return String.format(java.util.Locale.ROOT, "§b♨ %,.0f mB/s", steamPerSec);
             }
             double totalEUt = node.getEffectiveTotalEUt();
@@ -443,7 +445,7 @@ public final class CoreModelTypes {
                 fixedLimit = Double.isFinite(fixedLimit) ? Math.max(0.0, fixedLimit) : 0.0;
             }
 
-            public boolean hasFixedLimit() { return fixedLimit > 0.0001; }
+            public boolean hasFixedLimit() { return fixedLimit > EPS; }
             public boolean hasLimit() { return hasFixedLimit(); }
         }
 
@@ -506,7 +508,7 @@ public final class CoreModelTypes {
             public Graph(CoreModelGraph graph) { this.graph = graph; }
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
 
-            /** Fired before flow graph solving starts (AutoRatio BFS, bottleneck solving). */
+            /** Fired before flow graph solving starts (Balance, bottleneck solving). */
             public static class PreSolve extends Graph {
                 private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
                 public PreSolve() { super(null); }
@@ -552,7 +554,7 @@ public final class CoreModelTypes {
                 @Override public ListenerList getListenerList() { return LISTENER_LIST; }
             }
 
-            /** Fired when a wire is split by inserting a reroute junction node. */
+            /** Fired when a wire is split by inserting a junction. */
             public static class JunctionInserted extends Graph {
                 private static ListenerList LISTENER_LIST = new ListenerList(Graph.LISTENER_LIST);
                 public final CoreModelGraph.ConnectionEdge originalEdge;
@@ -585,7 +587,7 @@ public final class CoreModelTypes {
             }
         }
 
-        /** Event fired when discovering hardware addons (hatches, coils, rotors, augments, traits). Allows third-party mods and KubeJS scripts to register custom machine addons. */
+        /** Fired when finding machine addons; other mods and KubeJS can add their own. */
         public static class AddonRegister extends Event {
             private static ListenerList LISTENER_LIST = new ListenerList();
             private final List<CoreCatalogAddon> registeredAddons = new ArrayList<>();
@@ -596,7 +598,7 @@ public final class CoreModelTypes {
             @Override public ListenerList getListenerList() { return LISTENER_LIST; }
         }
 
-        /** Forge event fired when CoreMods is initializing. Allows third-party mods to register custom CoreMods.Adapter implementations. */
+        /** Fired when CoreMods starts; other mods can add CoreMods.Adapter implementations. */
         public static class AdapterRegister extends Event {
             private static ListenerList LISTENER_LIST = new ListenerList();
             private final List<CoreMods.Adapter> registeredAdapters = new ArrayList<>();

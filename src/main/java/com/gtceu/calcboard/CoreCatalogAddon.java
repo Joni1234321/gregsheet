@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** A machine addon: coil, hatch, rotor, augment, trait or custom multiplier. The compat files subclass it per mod. */
 public class CoreCatalogAddon {
     public final String id;
@@ -213,8 +214,8 @@ public class CoreCatalogAddon {
         if (category != Category.CUSTOM) tag.putString("category", category.id);
         if (!description.isEmpty()) tag.putString("description", description);
         if (itemIcon != null) tag.putString("icon", itemIcon.toString());
-        if (Math.abs(durationMultiplier - 1.0) > 0.0001) tag.putDouble("durationMultiplier", durationMultiplier);
-        if (Math.abs(eutMultiplier - 1.0) > 0.0001) tag.putDouble("eutMultiplier", eutMultiplier);
+        if (Math.abs(durationMultiplier - 1.0) > EPS) tag.putDouble("durationMultiplier", durationMultiplier);
+        if (Math.abs(eutMultiplier - 1.0) > EPS) tag.putDouble("eutMultiplier", eutMultiplier);
         if (parallelMultiplier != 0) tag.putInt("parallelMultiplier", parallelMultiplier);
         if (powerConstant) tag.putBoolean("powerConstant", true);
         if (upgradeTierKit) tag.putBoolean("upgradeTierKit", true);

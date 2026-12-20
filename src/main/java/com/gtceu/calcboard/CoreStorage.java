@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
 import net.minecraft.nbt.*;
+import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /** Singleton Coordinator managing Board persistence, active session state, display settings, and pages. */
 public class CoreStorage {
     private static final CoreStorage INSTANCE = new CoreStorage();
@@ -95,7 +96,7 @@ public class CoreStorage {
         double[] steps = {0.0, 0.01, 0.02, 0.05, 0.10, 0.20};
         double next = steps[0];
         for (int i = 0; i < steps.length; i++) {
-            if (Math.abs(steps[i] - settings.harmonizeSurplusTolerance) < 1e-4) {
+            if (Math.abs(steps[i] - settings.harmonizeSurplusTolerance) < EPS) {
                 next = steps[(i + 1) % steps.length];
                 break;
             }
@@ -114,8 +115,8 @@ public class CoreStorage {
     public boolean isShowDebugInfo() { return settings.showDebugInfo; }
     public void setShowDebugInfo(boolean show) { settings.showDebugInfo = show; }
     public void toggleDebugInfo() { settings.showDebugInfo = !settings.showDebugInfo; }
-    public boolean isAutoRatioFractionalDefault() { return settings.autoRatioFractionalDefault; }
-    public void setAutoRatioFractionalDefault(boolean fractional) { settings.autoRatioFractionalDefault = fractional; }
+    public boolean isBalanceFractionalDefault() { return settings.balanceFractionalDefault; }
+    public void setBalanceFractionalDefault(boolean fractional) { settings.balanceFractionalDefault = fractional; }
     public boolean isPreserveFractionalAnchor() { return settings.preserveFractionalAnchor; }
     public void setPreserveFractionalAnchor(boolean preserve) { settings.preserveFractionalAnchor = preserve; }
     public CoreModelTypes.GuiScale getBoardGuiScale() { return settings.boardGuiScale; }
@@ -287,7 +288,7 @@ public class CoreStorage {
         CoreModelTypes.PipeMod pipeMod = CoreModelTypes.PipeMod.OFF;
         int gridSnapSize = 16;
         boolean showDebugInfo = false;
-        boolean autoRatioFractionalDefault = false;
+        boolean balanceFractionalDefault = false;
         boolean preserveFractionalAnchor = true;
         /** Kept as one set for good: the page list screen holds on to it. */
         final Set<String> collapsedFolders = new LinkedHashSet<>();
@@ -323,7 +324,7 @@ public class CoreStorage {
             tag.putString("pipeMod", pipeMod.name());
             tag.putInt("gridSnapSize", gridSnapSize);
             tag.putBoolean("showDebugInfo", showDebugInfo);
-            tag.putBoolean("autoRatioFractionalDefault", autoRatioFractionalDefault);
+            tag.putBoolean("autoRatioFractionalDefault", balanceFractionalDefault);
             tag.putBoolean("preserveFractionalAnchor", preserveFractionalAnchor);
             if (!collapsedFolders.isEmpty()) {
                 ListTag collapsedList = new ListTag();
@@ -357,7 +358,7 @@ public class CoreStorage {
             pipeMod = enumOf(t, "pipeMod", pipeMod);
             if (t.contains("gridSnapSize")) gridSnapSize = t.getInt("gridSnapSize");
             showDebugInfo = bool(t, "showDebugInfo", showDebugInfo);
-            autoRatioFractionalDefault = bool(t, "autoRatioFractionalDefault", autoRatioFractionalDefault);
+            balanceFractionalDefault = bool(t, "autoRatioFractionalDefault", balanceFractionalDefault);
             preserveFractionalAnchor = bool(t, "preserveFractionalAnchor", preserveFractionalAnchor);
             collapsedFolders.clear();
             ListTag collapsedList = t.getList("collapsedFolders", Tag.TAG_STRING);
