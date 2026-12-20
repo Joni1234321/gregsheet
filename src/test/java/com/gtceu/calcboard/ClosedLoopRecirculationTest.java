@@ -105,4 +105,28 @@ public class ClosedLoopRecirculationTest {
         Assertions.assertEquals(0.5, effMap.get(mixer.id), 0.01);
         Assertions.assertEquals(0.5, effMap.get(centrifuge.id), 0.01);
     }
+
+    @Test
+    @DisplayName("Balance settles a loop that sends 98% back, without a loop warning")
+    public void balanceSettlesNearlyClosedLoop() {
+        CoreModelGraph graph = new CoreModelGraph();
+        CoreModelNode source = CoreModelNode.create("Acid Source", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        source.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:acid"), "Acid", 10.0, 1.0));
+        CoreModelNode extractor = CoreModelNode.create("Extractor", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        extractor.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:acid"), "Acid", 100.0, 1.0));
+        extractor.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:slurry"), "Slurry", 100.0, 1.0));
+        CoreModelNode separator = CoreModelNode.create("Separator", 20.0, 30.0, CoreModelTypes.Voltage.LV);
+        separator.addInput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:slurry"), "Slurry", 100.0, 1.0));
+        separator.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:acid"), "Acid", 98.0, 1.0));
+        separator.addOutput(CoreModelRecipe.Stack.fluid(ResourceLocation.tryParse("gtceu:bromine"), "Bromine", 2.0, 1.0));
+        for (CoreModelNode n : new CoreModelNode[]{source, extractor, separator}) graph.addNode(n);
+        graph.addConnection(source.id, 0, extractor.id, 0);
+        graph.addConnection(extractor.id, 0, separator.id, 0);
+        graph.addConnection(separator.id, 0, extractor.id, 0);
+        CoreSolverBalance.Result result = graph.balanceFromAnchor(source, false);
+        Assertions.assertFalse(result.hasDivergence(), "loop warning on " + result.divergentNodeIds());
+        Assertions.assertEquals(5.0, extractor.getMachineCount(), 1e-3);
+        Assertions.assertEquals(5.0, separator.getMachineCount(), 1e-3);
+        Assertions.assertEquals(1.0, extractor.getEfficiency(), 1e-3);
+    }
 }

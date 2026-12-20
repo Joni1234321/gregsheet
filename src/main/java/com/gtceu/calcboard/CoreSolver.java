@@ -44,14 +44,14 @@ public final class CoreSolver {
     }
 
     public static Flow flow(CoreModelGraph g) {
-        if (g.flow == null) g.flow = new Flow(g, false);
+        if (g.flow == null) g.flow = new Flow(g, false).settle();
         return g.flow;
     }
 
     /** Works out every machine's speed from scratch and stores it on the machines. */
     public static Map<String, Double> solve(CoreModelGraph g) {
         g.cleanupInvalidConnections();
-        Flow f = new Flow(g, true);
+        Flow f = new Flow(g, true).settle();
         g.invalidatePortStatsCache();
         g.flow = f;
         return f.eff;
@@ -125,26 +125,36 @@ public final class CoreSolver {
         final boolean solving;
         final List<Loop> loops = new ArrayList<>();
         final Map<String, Loop> loopOf = new HashMap<>();
+        /** Wires Balance leaves out when it sizes producers: demand from inside a loop that cannot feed itself. */
+        final Set<ConnectionEdge> skip = new HashSet<>();
+        /** Producers whose void sinks get nothing while Balance sizes the machines after them, so those grow to use all of it. */
+        final Set<String> noVoid = new HashSet<>();
 
-        Flow(CoreModelGraph g, boolean solveSpeeds) {
+        /** Wires by slot; with solving, every machine at full speed until {@link #settle} or Balance moves them. */
+        Flow(CoreModelGraph g, boolean solving) {
             this.g = g;
-            this.solving = solveSpeeds;
+            this.solving = solving;
             for (ConnectionEdge e : g.getConnections()) {
                 ins.computeIfAbsent(new PortKey(e.toNodeId(), true, e.inputIndex()), k -> new ArrayList<>()).add(e);
                 outs.computeIfAbsent(new PortKey(e.fromNodeId(), false, e.outputIndex()), k -> new ArrayList<>()).add(e);
             }
-            for (CoreModelNode n : g.getNodes()) eff.put(n.id, solveSpeeds || n.isJunction() ? 1.0 : n.getEfficiency());
+            for (CoreModelNode n : g.getNodes()) eff.put(n.id, solving || n.isJunction() ? 1.0 : n.getEfficiency());
+        }
+
+        /** Wire flows, then (when solving) speeds again and again until they stop moving, then the loops. */
+        Flow settle() {
             for (int pass = 0; pass < 5000; pass++) {
                 computeWires();
-                if (!solveSpeeds || !updateSpeeds()) break;
+                if (!solving || !updateSpeeds()) break;
             }
-            if (solveSpeeds) {
+            if (solving) {
                 for (CoreModelNode n : g.getNodes()) {
                     double e = eff.get(n.id);
                     n.setEfficiency(e < 1e-9 ? 0.0 : e);
                 }
             }
             findLoops();
+            return this;
         }
 
         List<ConnectionEdge> ins(String id, int port) { return ins.getOrDefault(new PortKey(id, true, port), List.of()); }
@@ -153,7 +163,7 @@ public final class CoreSolver {
         double speed(CoreModelNode n) { return eff.getOrDefault(n.id, 1.0); }
 
         /** Every wire's flow from the current speeds; junctions pass on what came in last round until that stops changing. */
-        private void computeWires() {
+        void computeWires() {
             through.clear();
             for (int round = 0; round < 200; round++) {
                 Map<ConnectionEdge, Double> before = new HashMap<>(flow);
@@ -166,11 +176,14 @@ public final class CoreSolver {
                     if (!n.isJunction()) continue;
                     double in = supply(ins(n.id, 0));
                     Double old = through.put(n.id, in);
-                    if (old == null || Math.abs(old - in) > 1e-12) settled = false;
+                    if (old == null || !close(old, in)) settled = false;
                 }
-                if (settled && before.equals(flow)) return;
+                for (Map.Entry<ConnectionEdge, Double> e : flow.entrySet()) if (!close(before.getOrDefault(e.getKey(), Double.NaN), e.getValue())) settled = false;
+                if (settled) return;
             }
         }
+
+        static boolean close(double a, double b) { return Math.abs(a - b) <= 1e-9 * Math.max(1.0, Math.abs(b)); }
 
         /** A machine's new speed: its worst-fed input decides. Returns whether any speed moved. */
         private boolean updateSpeeds() {
@@ -191,7 +204,7 @@ public final class CoreSolver {
                 }
                 fed.put(n.id, ratios);
                 speed = Math.max(0.0, speed);
-                if (Math.abs(eff.get(n.id) - speed) > 1e-12) changed = true;
+                if (!close(eff.get(n.id), speed)) changed = true;
                 eff.put(n.id, speed);
             }
             // A layer of a compound recipe runs no faster than the layer before it.
@@ -253,19 +266,37 @@ public final class CoreSolver {
 
         double portDemand(CoreModelNode p, int out, boolean effective) { return portDemand(p, out, effective, new HashSet<>()); }
 
+        /** What a producer slot must send so that, shared by its split rules, every wire gets what it asks. Wires in {@link #skip} ask nothing. */
         private double portDemand(CoreModelNode p, int out, boolean effective, Set<String> visiting) {
-            double total = 0;
-            for (ConnectionEdge e : outs(p.id, out)) {
-                double d = demand(node(e.toNodeId()), e.inputIndex(), effective, visiting);
-                if (e.hasFixedLimit()) d = Math.min(d, e.fixedFlowLimit());
-                total += d / Math.max(1, ins(e.toNodeId(), e.inputIndex()).size());
+            List<ConnectionEdge> wires = outs(p.id, out);
+            Map<ConnectionEdge, Double> asked = new HashMap<>();
+            for (ConnectionEdge e : wires) asked.put(e, skip.contains(e) ? 0.0 : asked(e, effective, visiting));
+            double sum = 0;
+            for (ConnectionEdge e : wires) sum += want(e, asked);
+            if (wires.size() < 2 || gets(p, wires, asked, sum)) return sum;
+            double lo = sum, hi = Math.max(2 * sum, EPS);
+            for (int i = 0; i < 30 && !gets(p, wires, asked, hi); i++) { lo = hi; hi *= 2; }
+            if (!gets(p, wires, asked, hi)) return sum;
+            while (hi - lo > 1e-9 * hi) {
+                double mid = (lo + hi) / 2;
+                if (gets(p, wires, asked, mid)) hi = mid; else lo = mid;
             }
-            return total;
+            return hi;
         }
 
-        /** What a slot fed by several wires asks of one: what the others don't bring, at least an even part. */
-        double asked(ConnectionEdge e) {
-            double need = demand(node(e.toNodeId()), e.inputIndex(), true);
+        private static double want(ConnectionEdge e, Map<ConnectionEdge, Double> asked) { return e.hasFixedLimit() ? Math.min(asked.get(e), e.fixedFlowLimit()) : asked.get(e); }
+
+        /** Whether sharing this total by the split rules gives every wire what it asks. */
+        private boolean gets(CoreModelNode p, List<ConnectionEdge> wires, Map<ConnectionEdge, Double> asked, double total) {
+            Splitter s = new Splitter(wires, asked, Set.of(), mode(p));
+            s.run(total);
+            for (ConnectionEdge e : wires) if (s.alloc.getOrDefault(e, 0.0) < want(e, asked) * (1 - 1e-9) - 1e-6) return false;
+            return true;
+        }
+
+        /** What a slot fed by several wires asks of one: what the others do not bring (as of the last round), but at least an even part. */
+        double asked(ConnectionEdge e, boolean effective, Set<String> visiting) {
+            double need = demand(node(e.toNodeId()), e.inputIndex(), effective, visiting);
             List<ConnectionEdge> feeds = ins(e.toNodeId(), e.inputIndex());
             if (feeds.size() <= 1) return need;
             double others = 0;
@@ -273,9 +304,12 @@ public final class CoreSolver {
             return Math.max(need / feeds.size(), need - others);
         }
 
+        private static CoreModelTypes.SplitMode mode(CoreModelNode p) { return p.isJunction() ? p.getJunctionSplitMode() : CoreModelTypes.SplitMode.PROPORTIONAL; }
+
         /** Shares a producer slot's output over its wires, and over links to other pages for a junction. */
-        private void split(CoreModelNode p, int out, double total) {
+        void split(CoreModelNode p, int out, double total) {
             List<ConnectionEdge> wires = new ArrayList<>(outs(p.id, out));
+            if (noVoid.contains(p.id)) wires.removeIf(e -> node(e.toNodeId()).isVoidSink());
             Map<ConnectionEdge, Double> virtual = p.isJunction() ? CoreSolverWorkspace.virtualDemands(g, p) : Map.of();
             wires.addAll(virtual.keySet());
             for (ConnectionEdge e : wires) flow.put(e, 0.0);
@@ -290,8 +324,8 @@ public final class CoreSolver {
                 return Map.of(e, virtual.containsKey(e) ? Math.min(total, virtual.get(e)) : total);
             }
             Map<ConnectionEdge, Double> d = new HashMap<>();
-            for (ConnectionEdge e : wires) d.put(e, virtual.containsKey(e) ? virtual.get(e) : asked(e));
-            Splitter s = new Splitter(wires, d, virtual.keySet(), p.isJunction() ? p.getJunctionSplitMode() : CoreModelTypes.SplitMode.PROPORTIONAL);
+            for (ConnectionEdge e : wires) d.put(e, virtual.containsKey(e) ? virtual.get(e) : asked(e, true, new HashSet<>()));
+            Splitter s = new Splitter(wires, d, virtual.keySet(), mode(p));
             s.run(total);
             return s.alloc;
         }
@@ -317,7 +351,7 @@ public final class CoreSolver {
             boolean capped(ConnectionEdge e) {
                 if (virtual.contains(e)) return true;
                 CoreModelNode c = node(e.toNodeId());
-                return c != null && c.isFixedDrain() && g.getConnections().stream().noneMatch(w -> w.fromNodeId().equals(c.id));
+                return c != null && c.isFixedDrain() && outs(c.id, 0).isEmpty();
             }
 
             double weight(ConnectionEdge e) { return mode == CoreModelTypes.SplitMode.WEIGHTED ? CoreModelGraph.ConnectionEdge.sanitizeWeight(e.weight()) : 1.0; }

@@ -1,21 +1,21 @@
-power 171.619 180.000 0 0 tier LV machines 7 {M0=1, M1=1, M2=1, M3=2, M4=1, M5=1}
+power 180.000 180.000 0 0 tier LV machines 7 {M0=1, M1=1, M2=1, M3=2, M4=1, M5=1}
 rawInputs {FLUID:test:f=180.542, ITEM:test:b=1.95604, ITEM:test:d=0.738615}
-netOutputs {FLUID:test:e=138.462, ITEM:test:c=1.82626}
+netOutputs {FLUID:test:e=138.462, ITEM:test:c=2.45707}
 balanced {ITEM:test:a=0.144231}
-produced {FLUID:test:e=443.836, FLUID:test:f=64.2865, ITEM:test:a=0.144231, ITEM:test:c=1.82626, ITEM:test:d=0.384615}
-consumed {FLUID:test:f=244.828, ITEM:test:b=1.95604, ITEM:test:d=1.12323}
-voided {FLUID:test:e=305.375, ITEM:test:a=0.144231}
+produced {FLUID:test:e=515.929, FLUID:test:f=82.3097, ITEM:test:a=0.144231, ITEM:test:c=2.45707, ITEM:test:d=0.384615}
+consumed {FLUID:test:f=262.851, ITEM:test:b=1.95604, ITEM:test:d=1.12323}
+voided {FLUID:test:e=377.468, ITEM:test:a=0.144231}
 n0 machine eff 1.00000 count 0.500000
-  out0 14.2349 19.7531 1 14.2349 batch 400.000 133.333 1 400.000
-  out1 17.7936 0 1 17.7936 batch 500.000 200.000 1 500.000
+  out0 14.2349 14.2349 1 14.2349 batch 400.000 400.000 1 400.000
+  out1 17.7936 0 1 17.7936 batch 500.000 0 1 500.000
 n1 machine eff 1.00000 count 1.00000
   in0 0.571429 0 0 0 batch 4.00000 0 0 4.00000
   in1 1.00000 0 0 0 batch 7.00000 0 0 7.00000
   out0 100.000 0 0 100.000 batch 700.000 0 0 700.000
-n2 machine eff 0.720641 count 1.00000
-  in0 64.5161 46.4929 2 46.4929 batch 200.000 600.000 2 200.000
-  out0 1.62725 0 0 1.62725 batch 3.50000 0 0 3.50000
-  out1 185.972 0 0 185.972 batch 400.000 0 0 400.000
+n2 machine eff 1.00000 count 1.00000
+  in0 64.5161 64.5161 2 64.5161 batch 200.000 200.000 2 200.000
+  out0 2.25806 0 0 2.25806 batch 3.50000 0 0 3.50000
+  out1 258.065 0 0 258.065 batch 400.000 0 0 400.000
 n3 machine eff 1.00000 count 2.00000
   in0 179.104 179.104 1 179.104 batch 900.000 900.000 1 900.000
   in1 0.995025 0 0 0 batch 5.00000 0 0 5.00000
@@ -31,23 +31,23 @@ n5 machine eff 1.00000 count 1.00000
   out0 19.2308 0 0 19.2308 batch 300.000 0 0 300.000
   out1 19.2308 0 0 19.2308 batch 300.000 0 0 300.000
 n6 junction eff 1.00000 count 1.00000
-  in0 32.2581 Infinity 1 32.2581 batch 200.000 500.000 1 200.000
-  out0 32.2581 44.7630 1 32.2581 batch 200.000 66.6667 1 200.000
+  in0 50.2813 Infinity 1 50.2813 batch 50.2813 Infinity 1 50.2813
+  out0 50.2813 50.2813 1 50.2813 batch 50.2813 50.2813 1 50.2813
 n7 junction eff 1.00000 count 1.00000
-  in0 179.104 0 0 0 batch 900.000 0 0 900.000
-  out0 179.104 179.104 1 179.104 batch 900.000 900.000 1 900.000
+  in0 179.104 0 0 0 batch 179.104 0 0 0
+  out0 179.104 179.104 1 179.104 batch 179.104 179.104 1 179.104
 n8 junction eff 1.00000 count 1.00000
-  in0 0 0.384615 1 0 batch 8.00000 8.00000 1 8.00000
-  out0 0.384615 0 0 0.384615 batch 8.00000 0 0 8.00000
+  in0 0 0.384615 1 0 batch 0 0.384615 1 0
+  out0 0.384615 0 0 0.384615 batch 0.384615 0 0 0.384615
 n9 junction eff 1.00000 count 1.00000
-  in0 0 0.144231 1 0 batch 3.00000 3.00000 1 3.00000
-  out0 0.144231 0 0 0.144231 batch 3.00000 0 0 3.00000
+  in0 0 0.144231 1 0 batch 0 0.144231 1 0
+  out0 0.144231 0 0 0.144231 batch 0.144231 0 0 0.144231
 n10 junction eff 1.00000 count 1.00000
-  in0 0.128205 0 0 0 batch 2.00000 0 0 2.00000
-  out0 0.128205 0.128205 1 0.128205 batch 2.00000 2.00000 1 2.00000
+  in0 0.128205 0 0 0 batch 0.128205 0 0 0
+  out0 0.128205 0.128205 1 0.128205 batch 0.128205 0.128205 1 0.128205
 wire n0.0 -> n2.0 flow 14.2349
 wire n0.1 -> n6.0 flow 17.7936
-wire n6.0 -> n2.0 flow 32.2581
+wire n6.0 -> n2.0 flow 50.2813
 wire n7.0 -> n3.0 flow 179.104
 wire n4.0 -> n8.0 flow 0.384615
 wire n4.1 -> n9.0 flow 0.144231
@@ -65,11 +65,11 @@ balance whole anchor n0 divergent false
   n9 count 1.00000
   n10 count 1.00000
   in {FLUID:test:f=180.542, ITEM:test:b=1.95604, ITEM:test:d=0.738615}
-  out {FLUID:test:e=138.462, ITEM:test:c=1.82626}
+  out {FLUID:test:e=138.462, ITEM:test:c=2.45707}
 balance exact anchor n0 divergent false
   n0 count 0.500000
   n1 count 1.00000
-  n2 count 0.496400
+  n2 count 0.441300
   n3 count 2.00000
   n4 count 0.500000
   n5 count 1.00000
@@ -79,11 +79,11 @@ balance exact anchor n0 divergent false
   n9 count 1.00000
   n10 count 1.00000
   in {FLUID:test:f=180.542, ITEM:test:b=1.95604, ITEM:test:d=0.738615}
-  out {FLUID:test:e=138.462, ITEM:test:c=1.25768}
+  out {FLUID:test:e=138.462, ITEM:test:c=1.19549}
 balance noWaste anchor n0 divergent false
-  n0 count 1.00000
+  n0 count 8.00000
   n1 count 1.00000
-  n2 count 1.00000
+  n2 count 8.00000
   n3 count 2.00000
   n4 count 0.500000
   n5 count 1.00000
@@ -92,5 +92,5 @@ balance noWaste anchor n0 divergent false
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
-  in {FLUID:test:f=162.748, ITEM:test:b=1.95604, ITEM:test:d=0.738615}
-  out {FLUID:test:e=138.462, ITEM:test:c=2.32448}
+  in {ITEM:test:b=1.95604, ITEM:test:d=0.738615}
+  out {FLUID:test:e=138.462, FLUID:test:f=86.3623, ITEM:test:c=18.2635}

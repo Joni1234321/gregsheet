@@ -6,22 +6,22 @@ produced {FLUID:test:e=5.43478, ITEM:test:a=0, ITEM:test:b=16.1522, ITEM:test:c=
 consumed {FLUID:test:e=0, ITEM:test:a=1.91083, ITEM:test:b=3.05732}
 voided {FLUID:test:e=5.43478}
 n0 machine eff 1.00000 count 1.00000
-  out0 0.652174 1.01359 2 0.652174 batch 6.00000 4.23256 2 6.00000
-  out1 5.43478 0 1 5.43478 batch 50.0000 800.000 1 50.0000
+  out0 0.652174 1.01359 2 0.652174 batch 6.00000 9.32500 2 6.00000
+  out1 5.43478 0 1 5.43478 batch 50.0000 0 1 50.0000
 n1 machine eff 1.00000 count 3.00000
-  in0 3.05732 16.1522 2 3.05732 batch 8.00000 20.3000 2 8.00000
+  in0 3.05732 16.1522 2 3.05732 batch 8.00000 42.2649 2 8.00000
   in1 1.91083 0 0 0 batch 5.00000 0 0 5.00000
   out0 2.67516 0 0 2.67516 batch 7.00000 0 0 7.00000
 n2 machine eff 0 count 3.00000
-  in0 193.548 5.43478 1 0 batch 800.000 50.0000 1 800.000
-  in1 0.483871 0 1 0 batch 2.00000 1.20000 1 2.00000
+  in0 193.548 5.43478 1 0 batch 800.000 22.4638 1 800.000
+  in1 0.483871 0 1 0 batch 2.00000 0 1 2.00000
   out0 0 0 0 0 batch 7.00000 0 0 7.00000
 n3 junction eff 1.00000 count 1.00000
-  in0 193.548 5.43478 1 0 batch 800.000 50.0000 1 800.000
-  out0 5.43478 0 1 5.43478 batch 50.0000 800.000 1 50.0000
+  in0 193.548 5.43478 1 0 batch 193.548 5.43478 1 0
+  out0 5.43478 0 1 5.43478 batch 5.43478 0 1 5.43478
 n4 junction eff 1.00000 count 1.00000
-  in0 1.52866 15.5000 1 1.52866 batch 8.00000 0 0 8.00000
-  out0 15.5000 2.93388 1 15.5000 batch 15.5000 5.76744 1 15.5000
+  in0 2.40515 15.5000 1 2.40515 batch 2.40515 15.5000 1 2.40515
+  out0 15.5000 2.93388 1 15.5000 batch 15.5000 2.93388 1 15.5000
 wire n0.0 -> n1.0 flow 0.652174
 wire n0.1 -> n3.0 flow 5.43478
 wire n3.0 -> n2.0 flow 5.43478
@@ -30,24 +30,24 @@ wire n4.0 -> n1.0 flow 15.5000
 balance whole anchor n0 divergent false
   n0 count 1.00000
   n1 count 2.00000
-  n2 count 1.00000
+  n2 count 3.00000
   n3 count 1.00000
   n4 count 1.00000
   in {ITEM:test:a=1.27389}
   out {ITEM:test:b=14.1140, ITEM:test:c=1.78344}
 balance exact anchor n0 divergent false
   n0 count 1.00000
-  n1 count 1.24600
-  n2 count 0.0842000
+  n1 count 1.27990
+  n2 count 3.00000
   n3 count 1.00000
   n4 count 1.00000
-  in {ITEM:test:a=0.793631}
-  out {ITEM:test:b=14.8824, ITEM:test:c=1.11108}
+  in {ITEM:test:a=0.815223}
+  out {ITEM:test:b=14.8478, ITEM:test:c=1.14131}
 balance noWaste anchor n0 divergent false
-  n0 count 4.00000
-  n1 count 5.00000
+  n0 count 7.00000
+  n1 count 2.00000
   n2 count 1.00000
   n3 count 1.00000
   n4 count 1.00000
-  in {ITEM:test:a=2.99450}
-  out {ITEM:test:b=12.9588, ITEM:test:c=4.45860}
+  in {ITEM:test:a=0.941005}
+  out {ITEM:test:b=17.9319, ITEM:test:c=1.78344}

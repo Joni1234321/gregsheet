@@ -19,8 +19,8 @@ n3 machine eff 1.00000 count 1.00000
   in0 104.478 0 0 0 batch 700.000 0 0 700.000
   out0 0.597015 0 0 0.597015 batch 4.00000 0 0 4.00000
 n4 junction eff 1.00000 count 1.00000
-  in0 0 0.359712 1 0 batch 5.00000 5.00000 1 5.00000
-  out0 0.359712 0 0 0.359712 batch 5.00000 0 0 5.00000
+  in0 0 0.359712 1 0 batch 0 0.359712 1 0
+  out0 0.359712 0 0 0.359712 batch 0.359712 0 0 0.359712
 wire n2.0 -> n4.0 flow 0.359712
 balance whole anchor n0 divergent false
   n0 count 3.00000

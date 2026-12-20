@@ -88,101 +88,140 @@ public final class CoreSolverBalance {
     }
 
     /**
-     * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again with
-     * demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
+     * Unrounded counts for everything linked to the anchor. If they keep growing (a loop that cannot feed itself), it runs again from the
+     * counts it started with, with demand from inside a loop no longer sizing that loop's own producers, and the loop's machines get a warning.
      */
     static Map<String, Double> spread(CoreModelGraph graph, CoreModelNode anchor, Map<String, String> warnings, boolean[] clamped) {
+        Map<String, Double> start = new HashMap<>();
+        for (CoreModelNode n : graph.getNodes()) start.put(n.id, n.getMachineCount());
         Spread s = new Spread(graph, anchor, false, warnings, clamped);
         if (s.run()) return s.counts;
+        start.forEach((id, c) -> graph.findNodeById(id).setMachineCount(c));
         Spread again = new Spread(graph, anchor, true, warnings, clamped);
         again.run();
         for (String id : again.counts.keySet()) if (again.loop.containsKey(id) && !again.anchors.contains(id)) warnings.putIfAbsent(id, "recirculation_loop");
         return again.counts;
     }
 
-    /** One Balance run's view of the board: wires by slot, the counts so far, and the loops. */
+    /** One Balance run: the board's own flow rules ({@link CoreSolver.Flow}) at full speed, with the counts moved on the board until they settle. */
     private static final class Spread {
         final CoreModelGraph g;
+        final CoreSolver.Flow f;
         final Map<String, List<ConnectionEdge>> ins = new HashMap<>(), outs = new HashMap<>();
         final Map<String, Double> counts = new LinkedHashMap<>();
         final Map<String, Set<String>> loop = new HashMap<>();
         final Set<String> anchors, down, up = new LinkedHashSet<>();
-        final boolean ignoreLoops;
         final Map<String, String> warnings;
         final boolean[] clamped;
 
         Spread(CoreModelGraph g, CoreModelNode anchor, boolean ignoreLoops, Map<String, String> warnings, boolean[] clamped) {
             this.g = g;
-            this.ignoreLoops = ignoreLoops;
             this.warnings = warnings;
             this.clamped = clamped;
+            f = new CoreSolver.Flow(g, true);
             for (ConnectionEdge e : g.getConnections()) {
                 ins.computeIfAbsent(e.toNodeId() + ":" + e.inputIndex(), k -> new ArrayList<>()).add(e);
                 ins.computeIfAbsent(e.toNodeId(), k -> new ArrayList<>()).add(e);
-                outs.computeIfAbsent(e.fromNodeId() + ":" + e.outputIndex(), k -> new ArrayList<>()).add(e);
                 outs.computeIfAbsent(e.fromNodeId(), k -> new ArrayList<>()).add(e);
             }
             for (Set<String> part : CoreSolver.stronglyConnected(g)) { if (part.size() > 1 || outs(part.iterator().next()).stream().anyMatch(e -> part.contains(e.toNodeId()))) for (String id : part) loop.put(id, part); }
             anchors = groupOf(g, anchor);
+            if (ignoreLoops) for (ConnectionEdge e : g.getConnections()) if (loop.containsKey(e.fromNodeId()) && loop.get(e.fromNodeId()).contains(e.toNodeId()) && !anchors.contains(e.toNodeId())) f.skip.add(e);
             Set<String> suppliers = new HashSet<>();
             for (String id : anchors) feeders(id, null, suppliers, false);
             down = reach(anchors, true, id -> !anchors.contains(id) && !suppliers.contains(id));
             Set<String> from = new LinkedHashSet<>(anchors);
             from.addAll(down);
             up.addAll(reach(from, false, id -> !anchors.contains(id) && !down.contains(id)));
+            f.noVoid.addAll(from);
             for (String id : anchors) counts.put(id, g.findNodeById(id).getMachineCount());
         }
 
         List<ConnectionEdge> ins(String key) { return ins.getOrDefault(key, List.of()); }
         List<ConnectionEdge> outs(String key) { return outs.getOrDefault(key, List.of()); }
         CoreModelNode node(String id) { return g.findNodeById(id); }
-        double count(String id) { return counts.getOrDefault(id, node(id).getMachineCount()); }
 
-        /** Repeats both passes until nothing moves; false if the counts were still moving at the end. */
+        /**
+         * Sizes every machine after the anchor to what reaches it and every machine before it to what is asked of it, until nothing moves. A loop
+         * that feeds back slowly settles geometrically, so once the steps shrink by a steady ratio the counts jump to where that ends.
+         * False if the counts were still moving at the end.
+         */
         boolean run() {
+            List<String> ids = new ArrayList<>();
+            for (String id : down) if (!node(id).isJunction()) ids.add(id);
+            for (String id : up) if (!node(id).isJunction()) ids.add(id);
+            double[] step = null;
+            double ratio = 0;
             for (int pass = 0; pass < 500; pass++) {
+                double[] before = new double[ids.size()], now = new double[ids.size()];
+                for (int i = 0; i < ids.size(); i++) before[i] = node(ids.get(i)).getMachineCount();
+                f.computeWires();
                 double moved = 0;
-                for (String id : down) {
-                    CoreModelNode n = node(id);
-                    if (n.isJunction()) continue;
-                    double need = Double.MAX_VALUE;
-                    for (int in = 0; in < n.inputs.size(); in++) {
-                        // Each wire into a slot covers an even part of it; only the wires from the anchor's side size this machine.
-                        double supply = 0;
-                        int driven = 0;
-                        List<ConnectionEdge> wires = ins(id + ":" + in);
-                        for (ConnectionEdge e : wires) {
-                            Set<String> from = new HashSet<>();
-                            CoreModelNode p = node(e.fromNodeId());
-                            if (p.isJunction()) {
-                                feeders(p.id, 0, from, true);
-                                if (p.isExternalSupply() || p.isInfiniteSupply() || p.isBaseNode) from.add(p.id);
-                            } else { from.addAll(groupOf(g, p)); }
-                            if (from.stream().noneMatch(f -> anchors.contains(f) || down.contains(f))) continue;
-                            driven++;
-                            supply += reaching(e, id + ":" + in, new HashSet<>());
-                        }
-                        double single = n.calculateSingleMachineInputRate(n.inputs.get(in));
-                        if (driven > 0 && single > EPS) need = Math.min(need, supply * wires.size() / driven / single);
-                    }
-                    if (need != Double.MAX_VALUE && need > EPS) moved = Math.max(moved, put(n, need));
+                for (String id : ids) {
+                    double need = down.contains(id) ? reached(node(id)) : asked(node(id));
+                    if (need > EPS) moved = Math.max(moved, put(node(id), need));
                 }
-                for (String id : up) {
-                    CoreModelNode n = node(id);
-                    if (n.isJunction()) continue;
-                    double need = 0;
-                    for (int out = 0; out < n.outputs.size(); out++) {
-                        double single = n.calculateSingleMachineOutputRate(n.outputs.get(out));
-                        if (single > EPS) need = Math.max(need, demandOn(id, out, 1.0, new HashSet<>(), null) / single);
-                    }
-                    if (need > EPS) moved = Math.max(moved, put(n, need));
+                if (moved < 1e-9) return true;
+                double size = 0, last = 0;
+                for (int i = 0; i < ids.size(); i++) {
+                    now[i] = node(ids.get(i)).getMachineCount() - before[i];
+                    size += Math.abs(now[i]);
+                    if (step != null) last += Math.abs(step[i]);
                 }
-                if (moved < 1e-12) return true;
+                double r = last > 0 ? size / last : 0;
+                if (r > 0 && r < 0.999 && Math.abs(r - ratio) < 1e-3 * r) {
+                    for (int i = 0; i < ids.size(); i++) put(node(ids.get(i)), Math.max(1e-4, node(ids.get(i)).getMachineCount() + now[i] * r / (1 - r)));
+                    step = null;
+                    ratio = 0;
+                    continue;
+                }
+                step = now;
+                ratio = r;
             }
             return false;
         }
 
-        /** Sets a count (and its compound layers), at most the safety ceiling; returns how far it moved, relative to its size. */
+        /**
+         * A machine after the anchor: as many as its worst-fed slot can keep busy. Each wire into a slot covers an even part; only the wires from the
+         * anchor's side size it (an infinite source gives what is asked, so it sizes nothing). The producers before it are split again first, so a chain
+         * settles in one pass.
+         */
+        double reached(CoreModelNode n) {
+            double need = Double.MAX_VALUE;
+            for (int in = 0; in < n.inputs.size(); in++) {
+                double supply = 0;
+                int driven = 0;
+                List<ConnectionEdge> wires = ins(n.id + ":" + in);
+                for (ConnectionEdge e : wires) {
+                    Set<String> from = new HashSet<>();
+                    CoreModelNode p = node(e.fromNodeId());
+                    if (p.isJunction()) {
+                        feeders(p.id, 0, from, true);
+                        from.add(p.id);
+                    } else { from.addAll(groupOf(g, p)); }
+                    if (p.isInfiniteSupply() || from.stream().noneMatch(id -> anchors.contains(id) || down.contains(id))) continue;
+                    driven++;
+                    int out = p.isJunction() ? 0 : e.outputIndex();
+                    f.split(p, out, f.output(p, out));
+                    supply += f.flow.getOrDefault(e, 0.0);
+                }
+                double single = n.calculateSingleMachineInputRate(n.inputs.get(in));
+                if (driven > 0 && single > 1e-4) need = Math.min(need, supply * wires.size() / driven / single);
+            }
+            return need == Double.MAX_VALUE ? 0.0 : need;
+        }
+
+        /** A machine before the anchor: enough for its most asked-for output, shared by the split rules. */
+        double asked(CoreModelNode n) {
+            double need = 0;
+            for (int out = 0; out < n.outputs.size(); out++) {
+                double single = n.calculateSingleMachineOutputRate(n.outputs.get(out));
+                if (single > 1e-4) need = Math.max(need, f.portDemand(n, out, false) / single);
+            }
+            return need;
+        }
+
+        /** Sets a count on the board (and its compound layers), at most the safety ceiling; returns how far it moved, relative to its size. */
         double put(CoreModelNode n, double count) {
             if (count >= MAX_BALANCE_COUNT - EPS) {
                 warnings.put(n.id, n.outputs.stream().anyMatch(o -> n.calculateSingleMachineOutputRate(o) < EPS) ? "micro_yield_clamp" : "safety_clamp");
@@ -192,73 +231,13 @@ public final class CoreSolverBalance {
             double moved = 0;
             for (String id : groupOf(g, n)) {
                 Double old = counts.put(id, count);
+                node(id).setMachineCount(count);
                 moved = Math.max(moved, old == null ? 1.0 : Math.abs(old - count) / Math.max(1.0, count));
             }
             return moved;
         }
 
-        double supplyTo(String id, int in) {
-            double total = 0;
-            for (ConnectionEdge e : ins(id + ":" + in)) total += reaching(e, id + ":" + in, new HashSet<>());
-            return total;
-        }
-
-        /** The part of a wire's source that reaches the target slot, through junctions. */
-        double reaching(ConnectionEdge e, String target, Set<String> seen) {
-            CoreModelNode p = node(e.fromNodeId());
-            if (!p.isJunction()) {
-                if (e.outputIndex() >= p.outputs.size()) return 0.0;
-                return p.calculateSingleMachineOutputRate(p.outputs.get(e.outputIndex())) * count(p.id) * shareOf(p.id, e.outputIndex(), target);
-            }
-            if (!seen.add(p.id)) return 0.0;
-            double share = shareOf(p.id, 0, target), total = p.isExternalSupply() && p.getExternalSupplyRate() > 0.0 ? p.getExternalSupplyRate() * share : 0.0;
-            if (share > 1e-9) for (ConnectionEdge w : ins(p.id + ":0")) total += reaching(w, p.id + ":0", seen) * share;
-            return total;
-        }
-
-        /** A producer slot's share for one target: its part of what is asked, else an even part. */
-        double shareOf(String id, int out, String target) {
-            double all = demandOn(id, out, 1.0, new HashSet<>(), null);
-            if (all > 1e-9) return demandOn(id, out, 1.0, new HashSet<>(), target) / all;
-            List<ConnectionEdge> wires = outs(id + ":" + out).stream().filter(w -> !node(w.toNodeId()).isVoidSink()).toList();
-            return wires.stream().anyMatch(w -> target.equals(w.toNodeId() + ":" + w.inputIndex())) ? 1.0 / wires.size() : 0.0;
-        }
-
-        /**
-         * What consumers ask of a producer slot; through a junction its drain and export, less its own supply. A slot fed by several wires asks
-         * each for an even part. With a target ("node:slot"), only that slot's part.
-         */
-        double demandOn(String id, int out, double weight, Set<String> seen, String target) {
-            double total = 0;
-            for (ConnectionEdge e : outs(id + ":" + out)) {
-                CoreModelNode c = node(e.toNodeId());
-                if (ignoreLoops && loop.containsKey(id) && loop.get(id).contains(c.id) && !anchors.contains(c.id)) continue;
-                int feeds = Math.max(1, ins(c.id + ":" + e.inputIndex()).size());
-                boolean hit = target == null || target.equals(c.id + ":" + e.inputIndex());
-                if (!c.isJunction()) {
-                    if (e.inputIndex() >= c.inputs.size() || !hit) continue;
-                    double need = c.calculateSingleMachineInputRate(c.inputs.get(e.inputIndex())) * count(c.id);
-                    total += (e.hasFixedLimit() ? Math.min(need, e.fixedFlowLimit()) : need) * weight / feeds;
-                    continue;
-                }
-                double own = (c.isFixedDrain() ? c.getExternalDrainRate() : 0.0) + c.getAllocatedExportRate();
-                if (target != null && hit) {
-                    total += (demandOn(c.id, 0, 1.0, new HashSet<>(seen), null) + own) * weight / feeds;
-                    continue;
-                }
-                if (target == null) total += own * weight;
-                if (c.isInfiniteSupply() || c.isVoidSink() || !seen.add(c.id)) continue;
-                double next = weight / Math.max(1, ins(c.id + ":0").size());
-                if (c.isExternalSupply() && c.getExternalSupplyRate() > 0.0) {
-                    double after = demandOn(c.id, 0, 1.0, new HashSet<>(seen), null);
-                    next *= after > EPS ? Math.min(1.0, Math.max(0.0, after - c.getExternalSupplyRate()) / after) : 0.0;
-                }
-                if (next > 1e-5) total += demandOn(c.id, 0, next, seen, target);
-            }
-            return total;
-        }
-
-        /** Machines feeding a slot (any slot if in is null) through junctions; supply junctions if asked. */
+        /** Machines feeding a slot (any slot when in is null), looking through junctions; supply junctions count too when asked. */
         void feeders(String id, Integer in, Set<String> out, boolean junctionSources) {
             Deque<String> todo = new ArrayDeque<>(List.of(in == null ? id : id + ":" + in));
             Set<String> seen = new HashSet<>();
@@ -287,13 +266,14 @@ public final class CoreSolverBalance {
         }
     }
 
-    /** Whether a machine (or a draining junction) gets less than it needs at the current counts. */
+    /** Whether a machine (or a draining junction) gets less than it needs at the current counts, with every machine at full speed. */
     private static boolean hasUnmetDemand(CoreModelGraph graph, CoreModelNode n) {
-        Spread s = new Spread(graph, n, false, new HashMap<>(), new boolean[1]);
-        if (n.isJunction()) return n.isFixedDrain() && n.getExternalDrainRate() > 0.0 && s.supplyTo(n.id, 0) < n.getExternalDrainRate() - 2e-4;
+        CoreSolver.Flow f = new CoreSolver.Flow(graph, true);
+        f.computeWires();
+        if (n.isJunction()) return n.isFixedDrain() && n.getExternalDrainRate() > 0.0 && f.supply(f.ins(n.id, 0)) < n.getExternalDrainRate() - 2e-4;
         for (int in = 0; in < n.inputs.size(); in++) {
-            double need = n.calculateSingleMachineInputRate(n.inputs.get(in)) * n.getMachineCount();
-            if (!s.ins(n.id + ":" + in).isEmpty() && need > 1e-5 && s.supplyTo(n.id, in) < need * (1.0 - EPS) - EPS) return true;
+            double need = n.getInputSlotRate(in, false);
+            if (!f.ins(n.id, in).isEmpty() && need > 1e-5 && f.supply(f.ins(n.id, in)) < need * (1.0 - EPS) - EPS) return true;
         }
         return false;
     }

@@ -6,10 +6,10 @@ produced {FLUID:test:e=282.852, FLUID:test:f=125.000, ITEM:test:a=10.2381}
 consumed {FLUID:test:e=144.144, FLUID:test:f=9.00000, ITEM:test:b=7.14286, ITEM:test:c=2.88288}
 voided {FLUID:test:e=14.4000}
 n0 machine eff 1.00000 count 0.500000
-  out0 125.000 9.00000 1 125.000 batch 300.000 500.000 1 300.000
+  out0 125.000 9.00000 1 125.000 batch 300.000 21.6000 1 300.000
   out1 1.66667 0 0 1.66667 batch 4.00000 0 0 4.00000
 n1 machine eff 0.0382500 count 2.00000
-  in0 235.294 9.00000 1 9.00000 batch 500.000 300.000 1 500.000
+  in0 235.294 9.00000 1 9.00000 batch 500.000 19.1250 1 500.000
   out0 14.4000 0 0 14.4000 batch 800.000 0 0 800.000
   out1 16.2000 0 0 16.2000 batch 900.000 0 0 900.000
 n2 machine eff 1.00000 count 2.00000
@@ -20,8 +20,8 @@ n3 machine eff 1.00000 count 3.00000
   in0 7.14286 0 0 0 batch 5.00000 0 0 5.00000
   out0 8.57143 0 0 8.57143 batch 6.00000 0 0 6.00000
 n4 junction eff 1.00000 count 1.00000
-  in0 2.88288 0 0 0 batch 8.00000 0 0 8.00000
-  out0 2.88288 2.88288 1 2.88288 batch 8.00000 8.00000 1 8.00000
+  in0 2.88288 0 0 0 batch 2.88288 0 0 0
+  out0 2.88288 2.88288 1 2.88288 batch 2.88288 2.88288 1 2.88288
 wire n0.0 -> n1.0 flow 9.00000
 wire n4.0 -> n2.0 flow 2.88288
 balance whole anchor n2 divergent false

@@ -16,8 +16,8 @@ n2 machine eff 1.00000 count 0.500000
   in0 0.0411523 0 0 0 batch 1.00000 0 0 1.00000
   out0 8.23045 0 0 8.23045 batch 200.000 0 0 200.000
 n3 junction eff 1.00000 count 1.00000
-  in0 0 53.4351 1 0 batch 700.000 700.000 1 700.000
-  out0 53.4351 0 0 53.4351 batch 700.000 0 0 700.000
+  in0 0 53.4351 1 0 batch 0 53.4351 1 0
+  out0 53.4351 0 0 53.4351 batch 53.4351 0 0 53.4351
 wire n1.0 -> n3.0 flow 53.4351
 balance whole anchor n1 divergent false
   n0 count 1.00000

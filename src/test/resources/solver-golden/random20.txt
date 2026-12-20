@@ -1,31 +1,31 @@
 power 56.3765 195.000 0 0 tier LV machines 7 {M0=1, M1=1, M2=3, M3=2}
 rawInputs {}
-netOutputs {FLUID:test:e=3.50053, FLUID:test:f=8.16789, ITEM:test:b=0.654206, ITEM:test:c=0.250796}
+netOutputs {FLUID:test:e=3.50053, FLUID:test:f=8.16789, ITEM:test:b=0.654206, ITEM:test:c=0.406799}
 balanced {ITEM:test:d=0.186916}
-produced {FLUID:test:e=3.50053, FLUID:test:f=8.16789, ITEM:test:b=0.654206, ITEM:test:c=0.513062, ITEM:test:d=0.186916}
+produced {FLUID:test:e=3.50053, FLUID:test:f=8.16789, ITEM:test:b=0.654206, ITEM:test:c=0.669065, ITEM:test:d=0.186916}
 consumed {ITEM:test:c=0.0624443, ITEM:test:d=0.186916}
 voided {ITEM:test:c=0.199822}
 n0 machine eff 1.00000 count 1.00000
-  out0 0.186916 0.913192 3 0.186916 batch 2.00000 9.00000 3 2.00000
+  out0 0.186916 0.913192 3 0.186916 batch 2.00000 9.77115 3 2.00000
   out1 0.654206 0 0 0.654206 batch 7.00000 0 0 7.00000
 n1 machine eff 0.159857 count 0.500000
-  in0 0.364964 0.0583421 1 0.0583421 batch 5.00000 1.11111 1 5.00000
+  in0 0.364964 0.0583421 1 0.0583421 batch 5.00000 0.799287 1 5.00000
   out0 3.50053 0 0 3.50053 batch 300.000 0 0 300.000
   out1 8.16789 0 0 8.16789 batch 700.000 0 0 700.000
 n2 machine eff 0.159857 count 3.00000
-  in0 0.491803 0.0786184 1 0.0786184 batch 2.00000 0.444444 1 2.00000
-  out0 0.0786184 0 1 0.0786184 batch 2.00000 5.00000 1 2.00000
-  out1 0.0393092 0.0312221 1 0.0393092 batch 1.00000 5.00000 1 1.00000
+  in0 0.491803 0.0786184 1 0.0786184 batch 2.00000 0.319715 1 2.00000
+  out0 0.0786184 0 1 0.0786184 batch 2.00000 0 1 2.00000
+  out1 0.0393092 0.0312221 1 0.0393092 batch 1.00000 0.794271 1 1.00000
 n3 machine eff 0.159857 count 2.00000
-  in0 0.390625 0.0705313 2 0.0624443 batch 5.00000 6.00000 2 5.00000
-  in1 0.312500 0.0499554 1 0.0499554 batch 2.00000 0.444444 1 2.00000
+  in0 0.390625 0.0705313 2 0.0624443 batch 5.00000 0.902801 2 5.00000
+  in1 0.312500 0.0499554 1 0.0499554 batch 2.00000 0.319715 1 2.00000
   out0 0.199822 0 0 0.199822 batch 8.00000 0 0 8.00000
 n4 junction eff 1.00000 count 1.00000
-  in0 0.195313 Infinity 1 0.0312221 batch 5.00000 2.00000 1 5.00000
-  out0 0.0312221 3.00000 1 0.0312221 batch 5.00000 4.16667 1 5.00000
+  in0 0.351316 Infinity 1 0.0312221 batch 0.351316 Infinity 1 0.0312221
+  out0 0.0312221 3.00000 1 0.0312221 batch 0.0312221 3.00000 1 0.0312221
 n5 junction eff 1.00000 count 1.00000
-  in0 0.195313 0.0393092 1 0.0312221 batch 5.00000 1.00000 1 5.00000
-  out0 0.0393092 0.0348020 1 0.0393092 batch 1.00000 0.833333 1 1.00000
+  in0 0.359403 0.0393092 1 0.0312221 batch 0.359403 0.0393092 1 0.0312221
+  out0 0.0393092 0.0348020 1 0.0393092 batch 0.0393092 0.0348020 1 0.0393092
 wire n0.0 -> n1.0 flow 0.0583421
 wire n0.0 -> n2.0 flow 0.0786184
 wire n2.0 -> n4.0 flow 0.0786184
@@ -34,29 +34,29 @@ wire n2.1 -> n5.0 flow 0.0393092
 wire n5.0 -> n3.0 flow 0.0393092
 wire n0.0 -> n3.1 flow 0.0499554
 balance whole anchor n2 divergent false
-  n0 count 8.00000
+  n0 count 7.00000
   n1 count 0.500000
   n2 count 3.00000
-  n3 count 4.00000
+  n3 count 3.00000
   n4 count 1.00000
   n5 count 1.00000
   in {}
-  out {FLUID:test:e=21.8978, FLUID:test:f=51.0949, ITEM:test:b=5.23364, ITEM:test:c=0.491803, ITEM:test:d=0.129339}
+  out {FLUID:test:e=21.6152, FLUID:test:f=50.4355, ITEM:test:b=4.57944, ITEM:test:c=0.493018}
 balance exact anchor n2 divergent false
-  n0 count 7.74110
+  n0 count 6.68860
   n1 count 0.500000
   n2 count 3.00000
-  n3 count 3.77700
+  n3 count 2.51800
   n4 count 1.00000
   n5 count 1.00000
   in {}
-  out {FLUID:test:e=21.8978, FLUID:test:f=51.0949, ITEM:test:b=5.06427, ITEM:test:c=0.491803, ITEM:test:d=0.0983684}
+  out {FLUID:test:e=21.8978, FLUID:test:f=51.0949, ITEM:test:b=4.37572, ITEM:test:c=0.491806}
 balance noWaste anchor n2 divergent false
-  n0 count 18.0000
+  n0 count 12.0000
   n1 count 0.500000
-  n2 count 8.00000
-  n3 count 11.0000
+  n2 count 6.00000
+  n3 count 6.00000
   n4 count 1.00000
   n5 count 1.00000
   in {}
-  out {FLUID:test:e=21.8978, FLUID:test:f=51.0949, ITEM:test:b=11.7757, ITEM:test:c=1.49173, ITEM:test:d=0.448287}
+  out {FLUID:test:e=21.4852, FLUID:test:f=50.1320, ITEM:test:b=7.85047, ITEM:test:c=0.987154}

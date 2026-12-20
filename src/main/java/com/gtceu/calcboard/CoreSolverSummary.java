@@ -163,86 +163,21 @@ public final class CoreSolverSummary {
         }
     }
 
-    /** Per-cycle slot amounts: what one run of the recipe needs or makes, and what its wires bring or take per run. */
+    /** Per-cycle slot amounts: the rate numbers scaled to what one run of the recipe needs or makes. A junction has no cycle and keeps its rates. */
     public static CoreSolver.PortFlowStats getBatchInputPortStats(CoreModelGraph graph, CoreModelNode node, int in) {
-        if (node == null || in < 0 || (node.isJunction() ? in != 0 : in >= node.inputs.size())) return CoreSolver.PortFlowStats.NONE;
-        double need = node.role.isOperational(null) ? batchNeed(graph, node, in, new HashSet<>()) : 0.0, got = 0;
-        int count = 0;
-        for (ConnectionEdge e : graph.getConnections()) {
-            if (!e.toNodeId().equals(node.id) || e.inputIndex() != in) continue;
-            CoreModelNode p = graph.findNodeById(e.fromNodeId());
-            count++;
-            double made = p.role.isOperational(null) ? batchMade(graph, p, e.outputIndex(), new HashSet<>()) : 0.0;
-            if (made <= 0.00001) continue;
-            double asked = batchAsked(graph, p, e.outputIndex());
-            got += asked > EPS ? made * need / asked : made / outs(graph, p.id, e.outputIndex());
-        }
-        return new CoreSolver.PortFlowStats(need, got, count, count > 0);
+        CoreSolver.PortFlowStats s = getInputPortStats(graph, node, in);
+        return node.isJunction() || s == CoreSolver.PortFlowStats.NONE ? s : perCycle(node, s, node.inputs.get(in).amount);
     }
 
     public static CoreSolver.PortFlowStats getBatchOutputPortStats(CoreModelGraph graph, CoreModelNode node, int out) {
-        if (node == null || out < 0 || (node.isJunction() ? out != 0 : out >= node.outputs.size())) return CoreSolver.PortFlowStats.NONE;
-        double made = node.role.isOperational(null) ? batchMade(graph, node, out, new HashSet<>()) : 0.0, taken = 0;
-        int count = 0;
-        for (ConnectionEdge e : graph.getConnections()) {
-            if (!e.fromNodeId().equals(node.id) || e.outputIndex() != out) continue;
-            CoreModelNode c = graph.findNodeById(e.toNodeId());
-            if (c.isVoidSink()) continue;
-            count++;
-            double need = c.role.isOperational(null) ? batchNeed(graph, c, e.inputIndex(), new HashSet<>()) : 0.0;
-            if (need <= 0.00001) continue;
-            double into = batchInto(graph, c, e.inputIndex());
-            taken += into > EPS ? need * made / into : need / ins(graph, c.id, e.inputIndex());
-        }
-        return new CoreSolver.PortFlowStats(made, taken, count, count > 0);
+        CoreSolver.PortFlowStats s = getOutputPortStats(graph, node, out);
+        return node.isJunction() || s == CoreSolver.PortFlowStats.NONE ? s : perCycle(node, s, node.outputs.get(out).amount * node.outputs.get(out).chance);
     }
 
-    private static double batchMade(CoreModelGraph graph, CoreModelNode p, int out, Set<String> visiting) {
-        if (p == null || out < 0 || !visiting.add(p.id)) return 0.0;
-        try {
-            if (!p.isJunction()) return out < p.outputs.size() ? p.outputs.get(out).amount * p.outputs.get(out).chance : 0.0;
-            boolean fed = false;
-            double in = 0;
-            for (ConnectionEdge e : graph.getConnections()) {
-                if (!e.toNodeId().equals(p.id) || e.inputIndex() != 0) continue;
-                fed = true;
-                in += batchMade(graph, graph.findNodeById(e.fromNodeId()), e.outputIndex(), visiting);
-            }
-            if (p.isInfiniteSupply()) return batchAsked(graph, p, out);
-            if (p.isExternalSupply() && p.getExternalSupplyRate() > 0.0) return in + p.getExternalSupplyRate();
-            if (p.isFixedDrain() && p.getExternalDrainRate() > 0.0) return Math.max(0.0, in - p.getExternalDrainRate());
-            return fed ? in : batchAsked(graph, p, out);
-        } finally { visiting.remove(p.id); }
+    private static CoreSolver.PortFlowStats perCycle(CoreModelNode node, CoreSolver.PortFlowStats s, double amount) {
+        double per = node.role.isOperational(null) ? amount : 0.0, scale = s.requiredOrProducedRate() > 1e-12 ? per / s.requiredOrProducedRate() : 0.0;
+        return new CoreSolver.PortFlowStats(per, s.connectedRate() * scale, s.connectionCount(), s.isConnected());
     }
-
-    private static double batchNeed(CoreModelGraph graph, CoreModelNode c, int in, Set<String> visiting) {
-        if (c == null || in < 0 || !visiting.add(c.id)) return 0.0;
-        try {
-            if (!c.isJunction()) return in < c.inputs.size() ? c.inputs.get(in).amount : 0.0;
-            if (c.isVoidSink()) return batchInto(graph, c, in);
-            double total = 0;
-            for (ConnectionEdge e : graph.getConnections()) if (e.fromNodeId().equals(c.id) && e.outputIndex() == 0) total += batchNeed(graph, graph.findNodeById(e.toNodeId()), e.inputIndex(), visiting);
-            return total;
-        } finally { visiting.remove(c.id); }
-    }
-
-    private static double batchAsked(CoreModelGraph graph, CoreModelNode p, int out) {
-        double total = 0;
-        for (ConnectionEdge e : graph.getConnections()) {
-            CoreModelNode c = graph.findNodeById(e.toNodeId());
-            if (e.fromNodeId().equals(p.id) && e.outputIndex() == out && !c.isVoidSink()) total += batchNeed(graph, c, e.inputIndex(), new HashSet<>());
-        }
-        return total;
-    }
-
-    private static double batchInto(CoreModelGraph graph, CoreModelNode c, int in) {
-        double total = 0;
-        for (ConnectionEdge e : graph.getConnections()) if (e.toNodeId().equals(c.id) && e.inputIndex() == in) total += batchMade(graph, graph.findNodeById(e.fromNodeId()), e.outputIndex(), new HashSet<>());
-        return total;
-    }
-
-    private static int outs(CoreModelGraph g, String id, int out) { return Math.max(1, (int) g.getConnections().stream().filter(e -> e.fromNodeId().equals(id) && e.outputIndex() == out).count()); }
-    private static int ins(CoreModelGraph g, String id, int in) { return Math.max(1, (int) g.getConnections().stream().filter(e -> e.toNodeId().equals(id) && e.inputIndex() == in).count()); }
 
     public record Balance(double totalEUt, double totalSU, double totalFE, CoreModelTypes.Voltage highestVoltageTier, int totalMachineCount, Map<String, Integer> machineBreakdown, Map<CoreModelRecipe.Stack, Double> rawInputs, Map<CoreModelRecipe.Stack, Double> netOutputs, Map<CoreModelRecipe.Stack, Double> fullyBalanced, Map<CoreModelRecipe.Stack, Double> totalProduction, Map<CoreModelRecipe.Stack, Double> totalConsumption, Map<CoreModelRecipe.Stack, Double> voidedOutputs, long totalFusionStartupEU, Map<Integer, Integer> fusionTierCounts, Map<Integer, Long> fusionTierStartupEU, double peakEUt) {
         public static final Balance EMPTY = new Balance(0, 0, 0, CoreModelTypes.Voltage.ULV, 0, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), 0L, Map.of(), Map.of(), 0);

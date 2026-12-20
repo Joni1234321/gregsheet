@@ -6,7 +6,7 @@ produced {FLUID:test:f=82.1918, ITEM:test:a=1.33333, ITEM:test:b=2.35230, ITEM:t
 consumed {FLUID:test:e=20.5479, ITEM:test:a=2.30894, ITEM:test:c=0.402299}
 voided {ITEM:test:b=0.888889, ITEM:test:d=1.43836}
 n0 machine eff 1.00000 count 2.00000
-  out0 1.33333 6.79245 1 1.33333 batch 1.00000 6.00000 1 1.00000
+  out0 1.33333 6.79245 1 1.33333 batch 1.00000 5.09434 1 1.00000
 n1 machine eff 1.00000 count 1.00000
   in0 0.402299 0 0 0 batch 7.00000 0 0 7.00000
   out0 0.287356 0 0 0.287356 batch 5.00000 0 0 5.00000
@@ -19,7 +19,7 @@ n3 machine eff 1.00000 count 2.00000
   out0 1.46341 0 0 1.46341 batch 6.00000 0 0 6.00000
   out1 0.731707 0 0 0.731707 batch 3.00000 0 0 3.00000
 n4 machine eff 0.196296 count 3.00000
-  in0 6.79245 1.33333 1 1.33333 batch 6.00000 1.00000 1 6.00000
+  in0 6.79245 1.33333 1 1.33333 batch 6.00000 1.17778 1 6.00000
   out0 0.888889 0 0 0.888889 batch 4.00000 0 0 4.00000
   out1 0.888889 0 0 0.888889 batch 4.00000 0 0 4.00000
 wire n0.0 -> n4.0 flow 1.33333

@@ -7,10 +7,10 @@ consumed {FLUID:gtceu:distilled_water=0, FLUID:gtceu:steam=1299.97, FLUID:minecr
 voided {}
 n0 machine eff 1.00000 count 5.00000
   in0 180.000 0 0 0 batch 288.000 0 0 288.000
-  out0 162.500 0 1 162.500 batch 260.000 100.000 1 260.000
+  out0 162.500 0 1 162.500 batch 260.000 0 1 260.000
 n1 machine eff 0 count 16.2500
   in0 1.62500 0 1 0 batch 1.00000 0 1 1.00000
-  in1 162.500 162.500 1 0 batch 100.000 260.000 1 100.000
+  in1 162.500 162.500 1 0 batch 100.000 100.000 1 100.000
   out0 0 6.77083 1 0 batch 1.00000 0 1 1.00000
   out1 0 0 0 0 batch 0.333300 0 0 0.333300
   out2 0 0 0 0 batch 1.00000 0 0 1.00000
