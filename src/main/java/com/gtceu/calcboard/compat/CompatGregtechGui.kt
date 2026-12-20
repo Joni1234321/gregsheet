@@ -31,6 +31,8 @@ import net.minecraftforge.api.distmarker.*
 @OnlyIn(Dist.CLIENT)
 class CompatGregtechGui : CompatGui.Handler {
     val ROMAN = arrayOf("", "I", "II", "III", "IV", "V", "VI")
+    /** Room for a header row's name. */
+    val LABEL_W = 60
     override fun getModId() = "gtceu"
 
     override fun drawHeader(dialog: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
@@ -42,10 +44,7 @@ class CompatGregtechGui : CompatGui.Handler {
             node.isFusion || CompatGregtechHardware.Fusion.isFusion(node) -> fusionHeader(dialog, k, node, x, y, w)
             HellForge.isHellForge(node) -> hellForgeHeader(dialog, k, node, x, y, w)
             isCoilMultiblock(node) -> coilHeader(dialog, k, node, x, y, w)
-            else -> {
-                CompatGui.titleLine(k, text("gui.gtcalcboard.config.multiblock_controller_title"), parallelSummary(node), x, y, w)
-                controllerRow(dialog, k, node, x, y + 18, w, 16)
-            }
+            else -> controllerRow(dialog, k, node, x, y + 12, w, 16)
         }
     }
 
@@ -60,10 +59,11 @@ class CompatGregtechGui : CompatGui.Handler {
     fun requiredCoilTemp(node: CoreModelNode) = node.properties.get(CompatGregtech.Properties.EBF_TEMPERATURE).takeIf { it > 0 } ?: node.recipeTemperature
     fun coilTemp(coil: CoreCatalogAddon) = (coil as? CompatGregtechAddons.Coil)?.coilTemperature ?: 1800
 
-    fun parallelSummary(node: CoreModelNode): String {
-        val byDefault = CoreMods.getAdapterForNode(node).getDefaultParallel(node)
-        val base = byDefault <= 1 && node.totalParallel > 1
-        return text(if (base) "gui.gtcalcboard.config.parallel_base" else "gui.gtcalcboard.config.parallel_default", node.totalParallel, if (base) node.parallel else Math.max(1, byDefault))
+    /** A header row: its name on the left, then its chips, then note on the right. */
+    fun labeledRow(d: ClientDialogMachine, k: Kit, row: Int, label: String, chips: List<Chip>, note: String, x: Int, y: Int, w: Int, h: Int, minW: Int) {
+        k.text(label, x, y + (h - 8) / 2, Theme.MUTED)
+        val noteW = if (note.isEmpty()) 0 else k.textRight(note, x + w, y + (h - 8) / 2, Theme.MUTED).let { x + w - it + 6 }
+        d.headerChips[row].draw(d, k, chips, x + LABEL_W, y, w - LABEL_W - noteW, h, minW)
     }
 
     // ---- controllers ----
@@ -86,7 +86,7 @@ class CompatGregtechGui : CompatGui.Handler {
     /** Controller chips, with the parallel hatch button on the right when the machine takes one. */
     fun controllerRow(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int, h: Int) {
         val hatch = supportsParallelHatch(node)
-        d.headerChips[0].draw(d, k, controllerChips(node, { null }) { selectController(d, node, it) }, x, y, if (hatch) w - 128 else w, h, 64)
+        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.controller"), controllerChips(node, { null }) { selectController(d, node, it) }, "", x, y, if (hatch) w - 128 else w, h, 64)
         if (!hatch) return
         val bx = x + w - 120
         val equipped = node.addons.firstOrNull { it.category === Category.PARALLEL }
@@ -150,16 +150,14 @@ class CompatGregtechGui : CompatGui.Handler {
     // ---- fusion ----
     fun fusionHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         val startEU = node.properties.get(CompatGregtech.Properties.FUSION_START_EU)
-        k.text(text("gui.gtcalcboard.config.multiblock_controller_title") + " & " + text("gui.gtcalcboard.config.reflector_tier_title"), x, y + 2, Theme.TEXT)
-        k.textRight(if (startEU > 0) text("gui.gtcalcboard.config.fusion_start", compact(startEU)) else parallelSummary(node), x + w, y + 2, Theme.MUTED)
         val minTier = node.minFusionVoltageTier
-        d.headerChips[0].draw(d, k, controllerChips(node, { id -> CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id).let { tier -> if (minTier == null || tier == null || tier >= minTier) null else text("gui.gtcalcboard.config.fusion_req_tooltip", minTier.name) } }) { id ->
+        labeledRow(d, k, 0, text("gui.gtcalcboard.config.row.controller"), controllerChips(node, { id -> CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id).let { tier -> if (minTier == null || tier == null || tier >= minTier) null else text("gui.gtcalcboard.config.fusion_req_tooltip", minTier.name) } }) { id ->
             node.machineIcon = id
             CompatGregtechMachines.Workstations.extractVoltageTierFromIcon(id)?.let { node.targetTier = it }
-        }, x, y + 12, w, 12, 68)
+        }, "", x, y + 3, w, 15, 68)
         val installed = node.installedReflectorTier
         val required = node.properties.get(CompatGregtech.Properties.REQUIRED_REFLECTOR_TIER)
-        d.headerChips[1].draw(d, k, CompatGregtechHardware.Reflectors.getAvailableReflectorTiers().map { t ->
+        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.reflector"), CompatGregtechHardware.Reflectors.getAvailableReflectorTiers().map { t ->
             val weak = required > 0 && t < required
             Chip(if (t == 0) text("gui.gtcalcboard.reflector.none") else "T$t", toggle(t == installed), toggle(weak), { CompatGregtechHardware.Reflectors.installReflector(node, t) }) {
                 val refl = if (t == 0) null else CompatGregtechHardware.Reflectors.getReflectorForTier(t)
@@ -167,32 +165,28 @@ class CompatGregtechGui : CompatGui.Handler {
                 val desc = if (t == 0) text("gui.gtcalcboard.reflector.none_desc") else refl?.getDescription() ?: text("gui.gtcalcboard.addon.reflector_desc", t)
                 chipTooltip(name, desc, chipState(if (weak) text("gui.gtcalcboard.config.reflector_req_tooltip", required) else null, toggle(t == installed), text("gui.gtcalcboard.reflector_met"), "gui.gtcalcboard.action.click_to_equip"))
             }
-        }, x, y + 26, w, 12, 48)
+        }, if (startEU > 0) text("gui.gtcalcboard.config.fusion_start", compact(startEU)) else "", x, y + 21, w, 15, 48)
     }
 
     // ---- coils ----
     fun coilHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
-        k.text(text("gui.gtcalcboard.config.multiblock_controller_title") + " & " + text("gui.gtcalcboard.config.coil_tier_title"), x, y + 2, Theme.TEXT)
-        k.textRight(parallelSummary(node), x + w, y + 2, Theme.MUTED)
-        controllerRow(d, k, node, x, y + 12, w, 12)
+        controllerRow(d, k, node, x, y + 3, w, 15)
         val installed = Coils.getInstalledCoilTemperature(node)
         val required = requiredCoilTemp(node)
-        d.headerChips[1].draw(d, k, Coils.getAllCoils().map { coil ->
+        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.coil"), Coils.getAllCoils().map { coil ->
             val current = toggle(coilTemp(coil) == installed)
             val weak = required > 0 && coilTemp(coil) < required
             Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) { chipTooltip(coil.getName(), coil.getDescription(), chipState(if (weak) text("gui.gtcalcboard.config.coil_req_tooltip", required) else null, current, text("gui.gtcalcboard.coil_met"), "gui.gtcalcboard.action.click_to_equip")) }
-        }, x, y + 26, w, 12, 54)
+        }, "", x, y + 21, w, 15, 54)
     }
 
     // ---- Star Technology Hellforge: heating fluids ----
     fun hellForgeHeader(d: ClientDialogMachine, k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
         HellForge.ensureDefaultHeat(node)
-        k.text(text("gui.gtcalcboard.config.multiblock_controller_title") + " & " + text("gui.gtcalcboard.hellforge.crucible_heat"), x, y + 2, Theme.TEXT)
-        k.textRight(text("gui.gtcalcboard.hellforge.parallel_summary", node.totalParallel, HellForge.computeInfernalParallel(node)), x + w, y + 2, Theme.MUTED)
-        controllerRow(d, k, node, x, y + 12, w, 12)
+        controllerRow(d, k, node, x, y + 3, w, 15)
         val current = HellForge.getOperatingTemperature(node)
         val required = HellForge.getRequiredTemperature(node)
-        d.headerChips[1].draw(d, k, HellForge.ALL_FLUIDS.map { fluid ->
+        labeledRow(d, k, 1, text("gui.gtcalcboard.config.row.heat"), HellForge.ALL_FLUIDS.map { fluid ->
             val temp = fluid.maxTempMK
             val weak = required > 0 && temp < required
             Chip(fmt("%,d MK", temp), toggle(temp == current), toggle(weak), { HellForge.setOperatingTemperature(node, temp) }) {
@@ -201,7 +195,7 @@ class CompatGregtechGui : CompatGui.Handler {
                 tt.add(chipState(if (weak) text("gui.gtcalcboard.node_warning.hellforge_temp_deficit", temp, required) else null, toggle(temp == current), text("gui.gtcalcboard.hellforge.active_fluid"), "gui.gtcalcboard.action.click_to_select"))
                 tt
             }
-        }, x, y + 26, w, 12, 58)
+        }, text("gui.gtcalcboard.hellforge.parallel_summary", node.totalParallel, HellForge.computeInfernalParallel(node)), x, y + 21, w, 15, 58)
     }
 
     // ---- combustion engines ----

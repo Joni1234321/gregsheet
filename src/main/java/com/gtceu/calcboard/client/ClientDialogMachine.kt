@@ -47,6 +47,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** The text boxes drawn last frame: only these take clicks and keys. */
     val boxes = ArrayList<EditBox>()
     @JvmField var selectedCategory: Category? = null
+    val energyRow = ClientDialogAddons.EnergyRow(this)
     val activeAddonsView = ClientDialogAddons.ActiveAddons(this)
     val addonCatalogView = ClientDialogAddons.CatalogView(this)
     val customAddonBuilderView = ClientDialogAddons.CustomAddon(this)
@@ -80,7 +81,11 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     /** Chips in a row that scrolls sideways. A chip is picked on release, so dragging does not pick one. */
     class ChipRow {
         /** problem chips are red: they can't run the recipe. The tooltip may be null. */
-        data class Chip(val label: String, val selected: Toggle, val problem: Toggle, val pick: Runnable, val tooltip: Supplier<List<Component>>?)
+        data class Chip(val label: String, val selected: Toggle, val problem: Toggle, val pick: Runnable, val tooltip: Supplier<List<Component>>?) {
+            /** Set to draw the tier label instead of the text. */
+            var tier: CoreModelTypes.Voltage? = null
+        }
+
         var scroll = 0.0
         var max = 0.0
         /** Scroll to the selected chip at the next draw. */
@@ -88,7 +93,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         fun scrollBy(by: Double) { scroll = clamp(scroll + by, 0.0, max) }
 
         fun draw(d: ClientDialogMachine, k: Kit, chips: List<Chip>, x: Int, y: Int, w: Int, h: Int, minW: Int) {
-            val widths = chips.map { Math.max(minW, k.font.width(it.label) + 12) }
+            val widths = chips.map { Math.max(minW, (it.tier?.let { t -> ClientGui.TierLabel.width(t) } ?: k.font.width(it.label)) + 12) }
             val total = widths.sum() + 4 * (widths.size - 1)
             val arrows = total > w
             val left = x + (if (arrows) 14 else 0)
@@ -115,7 +120,8 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 val to = Math.min(cx + widths[i], left + areaW)
                 if (to > from) {
                     val hov = k.hit(from, y, to - from, h) { d.press(this, c.pick) }
-                    if (c.problem == Toggle.ON) {
+                    if (c.tier != null) { ClientDialogDetails.Sections.tierChip(k.g, k.font, c.tier, cx, y, widths[i], h, c.selected, if (hov) Toggle.ON else Toggle.OFF, Toggle.OFF) }
+                    else if (c.problem == Toggle.ON) {
                         k.box(cx, y, widths[i], h, if (hov) Theme.CARD_LINE else Theme.CARD, if (c.selected == Toggle.ON) Theme.SELECTED else Theme.PROBLEM)
                         k.textCenter(c.label, cx + widths[i] / 2, y + (h - 8) / 2, Theme.PROBLEM)
                     }
@@ -227,14 +233,24 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         k.box(x, y, w, 23, Theme.BAR, Theme.LINE)
         drawTitleBar(k, f, node)
         k.box(x + 6, y + 26, w - 12, 40, Theme.CARD, Theme.LINE)
-        CompatGui.getHandlerForNode(node).drawHeader(this, k, node, innerX, y + 26, innerW)
-        k.panel(x + 6, y + 70, w - 12, 54)
-        activeAddonsView.draw(k, node, innerX, y + 70, innerW)
-        k.box(x + 6, y + 128, w - 12, 20, Theme.CARD, Theme.LINE)
-        categoryChips.draw(this, k, addonCatalogView.categories(node).map { cat -> ChipRow.Chip(text(if (cat == null) "gui.gtcalcboard.addon_cat.all" else cat.translatableKey), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, y + 130, innerW, 16, 0)
-        k.box(x + 6, y + 152, w - 12, f.h - 158, Theme.SLOT, Theme.LINE)
-        val bodyY = y + 156
-        val bodyH = f.h - 166
+        CompatGui.getHandlerForNode(node).drawHeader(this, k, node, innerX, y + 26, innerW - RESULT_W - 8)
+        k.g.fill(innerX + innerW - RESULT_W - 4, y + 30, innerX + innerW - RESULT_W - 3, y + 62, Theme.LINE)
+        drawResult(k, node, innerX + innerW - RESULT_W, y + 28, RESULT_W)
+        var top = y + 70
+        if (energyRow.options(node).isNotEmpty()) {
+            k.box(x + 6, top, w - 12, 40, Theme.CARD, Theme.LINE)
+            energyRow.draw(k, node, innerX, top, innerW)
+            top += 44
+        }
+        k.panel(x + 6, top, w - 12, 26)
+        activeAddonsView.draw(k, node, innerX, top, innerW)
+        top += 30
+        k.box(x + 6, top, w - 12, 20, Theme.CARD, Theme.LINE)
+        categoryChips.draw(this, k, addonCatalogView.categories(node).map { cat -> ChipRow.Chip(text(if (cat == null) "gui.gtcalcboard.addon_cat.all" else cat.translatableKey), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
+        top += 24
+        k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
+        val bodyY = top + 4
+        val bodyH = f.h - (top - y) - 14
         // The lower body: a special view for some categories, else the add-on catalog.
         when {
             selectedCategory === Category.CUSTOM -> customAddonBuilderView.draw(k, node, innerX, bodyY, innerW)
@@ -252,6 +268,18 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, it, context.mouseX, context.mouseY, screenWidth, screenHeight)
             g.pose().popPose()
         }
+    }
+
+    /** What the settings give: tier, overclocks and parallel, then time and power; the recipe's own numbers on hover. */
+    fun drawResult(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
+        val oc = node.overclockResult
+        val tier = node.targetTier.takeIf { node.energyType == CoreModelTypes.Energy.ELECTRIC_EU }
+        val tx = if (tier == null) x else x + ClientGui.TierLabel.draw(k.g, tier, x, y + 1) + 4
+        k.text(text("gui.gtcalcboard.config.result_line", oc.overclocks, node.totalParallel), tx, y + 2, Theme.MUTED)
+        k.text(fmt("%.2f s", node.role.effectiveDurationSeconds), x, y + 13, Theme.TEXT)
+        val power = (if (node.isGenerator) 1.0 else -1.0) * Math.abs(node.role.singleMachinePower)
+        k.text(ClientDialogDetails.Sections.formatPower(node, power), x, y + 24, ClientDialogDetails.Sections.powerColor(power))
+        if (k.hover(x, y, w, 34)) deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.result_title")), line(Theme.MUTED, text("gui.gtcalcboard.config.result_recipe", fmt("%.2f s", node.baseDurationTicks / CoreUtil.Numbers.TICKS_PER_SECOND), fmt("%,.0f EU/t", node.baseEUt), node.recipeTier.name)), line(Theme.MUTED, text("gui.gtcalcboard.config.result_overclocks", oc.overclocks)), line(Theme.MUTED, parallelSummary(node)))
     }
 
     /** Machine name, then from the right: close, font scale, block mode toggle, switch recipe, category preset. */
@@ -310,6 +338,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** Call after anything that may have changed the machine; clicks do it by themselves. */
     fun changed() {
+        node?.markOverclockDirty()
         addonCatalogView.invalidateCache()
         syncCompoundIfApplicable()
         parent.markSummaryDirty()
@@ -575,9 +604,18 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     companion object {
         const val DIALOG_WIDTH = 500
         const val DIALOG_HEIGHT = 295
+        /** Width of the result block on the right of the header. */
+        const val RESULT_W = 132
         var currentFontScale = FontScale.NORMAL
         /** One tooltip or message line in a Theme colour. */
         fun line(color: Int, text: String): MutableComponent = Component.literal(text).withStyle { it.withColor(color) }
+
+        /** "4x parallel (default 1x)", or the base parallel when only add-ons raise it. */
+        fun parallelSummary(node: CoreModelNode): String {
+            val byDefault = CoreMods.getAdapterForNode(node).getDefaultParallel(node)
+            val base = byDefault <= 1 && node.totalParallel > 1
+            return text(if (base) "gui.gtcalcboard.config.parallel_base" else "gui.gtcalcboard.config.parallel_default", node.totalParallel, if (base) node.parallel else Math.max(1, byDefault))
+        }
 
         fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {
             val scale = currentFontScale.scale

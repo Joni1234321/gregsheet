@@ -1,4 +1,6 @@
 package com.gtceu.calcboard.client
+import com.gtceu.calcboard.compat.CompatGregtechAddons
+import com.gtceu.calcboard.compat.CompatGregtechHatches
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Build
 import com.gtceu.calcboard.core.CoreModelTypes.PipeMod
@@ -44,7 +46,8 @@ object ClientCheck {
             "nonrecipe" -> nonrecipe(out)
             "search" -> search(out)
             "machine" -> machine(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe, search"
+            "multiblock" -> multiblock(out)
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe, search, machine, multiblock"
         }
     }
 
@@ -425,6 +428,36 @@ object ClientCheck {
         }) { board, pictures ->
             pictures.add(picture(out, "machine"))
             onGame { board.dialogManager.searchDialog!!.hide() }
+        }
+    }
+
+    /** An EBF's machine settings: pictures with no energy hatch and with 2x HV 2A, and the result numbers for each. */
+    fun multiblock(out: Path): String {
+        val report = StringBuilder()
+        val stats = { n: CoreModelNode -> "tier ${n.targetTier}, ${n.overclockResult.overclocks} OC, ${fmt("%.2f s", n.role.effectiveDurationSeconds)}, ${fmt("%.0f EU/t", n.overclockResult.eut)}, hatches ${CompatGregtechHatches.EnergyCalculator.energyHatches(n).joinToString { it.getName() }.ifEmpty { "none" }}\n" }
+        return onTempPage("Check: multiblock", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("ebf") }, { board ->
+            val search = board.dialogManager.searchDialog!!
+            search.pick(search.rows[0])
+            search.hide()
+            val node = board.graph.nodes.first()
+            for (h in CompatGregtechHatches.EnergyCalculator.energyHatches(node)) CoreMods.getAdapterForNode(node).handleUninstallAddon(node, h)
+            board.dialogManager.openMachineConfigDialog(node)
+            report.append("Before: ${stats(node)}")
+        }) { board, pictures ->
+            val node = get { board.graph.nodes.first() }
+            Thread.sleep(300)
+            pictures.add(picture(out, "before"))
+            onGame {
+                val dialog = board.dialogManager.machineConfigDialog!!
+                val opts = dialog.energyRow.options(node)
+                report.append("Energy options: ${opts.size}, tiers ${opts.map { it.tier }.distinct().joinToString(" ")}\n")
+                dialog.energyRow.set(node, opts.first { it.tier == Voltage.HV && it.kind == CompatGregtechAddons.EnergyHatch.Kind.NORMAL }, 2)
+                dialog.changed()
+                report.append("After 2x HV: ${stats(node)}Expected: tier EV (two hatches of one tier add one)\n")
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "after"))
+            onGame { board.dialogManager.machineConfigDialog!!.close() }
         }
     }
 

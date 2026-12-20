@@ -3,10 +3,12 @@ import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.*
+import com.gtceu.calcboard.compat.CompatGregtechAddons.EnergyHatch
 import com.gtceu.calcboard.compat.CompatGregtechAddons.Hatch.HatchType
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreCatalogAddon.Category
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.clamp
 import com.gtceu.calcboard.core.CoreUtil.fmt
@@ -45,58 +47,123 @@ object ClientDialogAddons {
     /** The text, cut with dots at the end when it is wider than maxW. */
     fun ellipsize(font: Font, text: String?, maxW: Int): String = if (font.width(text) > maxW) font.plainSubstrByWidth(text, max(16, maxW - font.width("..."))) + "..." else text.orEmpty()
     fun countAddons(node: CoreModelNode, cat: Category) = node.addons.count { it.category == cat }
+    /** Room for a row's name on the left. */
+    const val LABEL_W = 60
 
-    // ---- Installed add-ons tray ----
+    // ---- Energy hatches ----
+    /** Energy hatches as one choice: tier, amps and how many. A pick replaces the hatches already there. */
+    class EnergyRow(val dialog: ClientDialogMachine) {
+        val tiers = ClientDialogMachine.ChipRow()
+        val amps = ClientDialogMachine.ChipRow()
+        /** One hatch per tier, amps and kind that this machine takes, lowest first; built again after each change. */
+        var cache: List<EnergyHatch>? = null
+        fun options(node: CoreModelNode) = cache ?: CoreCatalogAddon.Catalog.getInstance().getAllAddons().filterIsInstance<EnergyHatch>().filter { it.isCompatibleWith(node) }.sortedWith(compareBy<EnergyHatch>({ it.tier }, { it.amperage }, { it.kind })).distinctBy { Triple(it.tier, it.amperage, it.kind) }.also { cache = it }
+        fun ampsLabel(h: EnergyHatch) = "${h.amperage}A" + if (h.kind == EnergyHatch.Kind.LASER) " " + text("gui.gtcalcboard.config.energy_laser") else ""
+
+        fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
+            val opts = options(node)
+            val installed = CompatGregtechHatches.EnergyCalculator.energyHatches(node)
+            val first = installed.firstOrNull()
+            val count = max(1, installed.size)
+            val tier = first?.tier ?: node.targetTier ?: node.recipeTier
+            val atTier = opts.filter { it.tier == tier }
+            k.text(text("gui.gtcalcboard.config.row.energy"), x, y + 6, Theme.MUTED)
+            tiers.draw(dialog, k, opts.map { it.tier }.distinct().map { t ->
+                ClientDialogMachine.ChipRow.Chip(t.name, if (first?.tier == t) Toggle.ON else Toggle.OFF, Toggle.OFF, {
+                    val same = opts.filter { it.tier == t }
+                    set(node, same.firstOrNull { it.amperage == first?.amperage && it.kind == first?.kind } ?: same.firstOrNull { it.kind == EnergyHatch.Kind.NORMAL } ?: same.first(), count)
+                }, null).apply { this.tier = t }
+            }, x + 60, y + 3, w - 60, 15, 26)
+            k.text(text("gui.gtcalcboard.config.row.amps"), x, y + 25, Theme.MUTED)
+            amps.draw(dialog, k, atTier.map { h -> ClientDialogMachine.ChipRow.Chip(ampsLabel(h), if (first != null && h.amperage == first.amperage && h.kind == first.kind) Toggle.ON else Toggle.OFF, Toggle.OFF, { set(node, h, count) }) { listOf(line(Theme.TEXT, h.getName()), line(Theme.MUTED, h.getDescription())) } }, x + 60, y + 22, 150, 15, 30)
+            val maxCount = CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node)
+            var cx = k.text(text("gui.gtcalcboard.config.row.hatches"), x + 218, y + 25, Theme.MUTED) + 6
+            for (n in ((1..maxCount).take(4) + (if (maxCount > 4) listOf(maxCount) else listOf())).distinct()) {
+                val nw = k.font.width("$n") + 10
+                k.tab("$n", cx, y + 22, nw, 15, if (installed.size == n) Toggle.ON else Toggle.OFF) { set(node, first ?: atTier.firstOrNull { it.kind == EnergyHatch.Kind.NORMAL } ?: atTier.firstOrNull(), n) }
+                cx += nw + 3
+            }
+            if (node.isGenerator) return
+            val runs = CompatGregtechHatches.EnergyCalculator.getPrimaryEnergyHatchTier(node)
+            if (runs == null) {
+                if (CompatGregtechHatches.EnergyCalculator.requiresEnergyHatch(node)) k.textRight("⚠ " + text("gui.gtcalcboard.config.energy_none"), x + w, y + 25, Theme.OUTPUT)
+                return
+            }
+            if (k.closeBox(x + w - 14, y + 22) { set(node, null, 0) }) dialog.deferredTooltip = listOf(line(Theme.TEXT, text("gui.gtcalcboard.config.energy_remove")))
+            val lx = x + w - 20 - ClientGui.TierLabel.width(runs)
+            ClientGui.TierLabel.draw(k.g, runs, lx, y + 24)
+            k.textRight(text("gui.gtcalcboard.config.energy_runs_at"), lx - 4, y + 25, Theme.MUTED)
+        }
+
+        /** Takes out every energy hatch, then puts in count of pick. */
+        fun set(node: CoreModelNode, pick: EnergyHatch?, count: Int) {
+            val adapter = CoreMods.getAdapterForNode(node)
+            for (h in CompatGregtechHatches.EnergyCalculator.energyHatches(node)) adapter.handleUninstallAddon(node, h)
+            if (pick != null) repeat(count) { adapter.handleInstallAddon(node, pick, Toggle.OFF) }
+        }
+    }
+
+    // ---- Installed add-ons ----
+    /** One chip per installed add-on (energy hatches have their own row); a click takes it out. */
     class ActiveAddons(val dialog: ClientDialogMachine) {
-        companion object { const val PITCH = 36 }
         var scrollOffset = 0
         fun resetScroll() { scrollOffset = 0 }
 
         fun draw(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
-            val active = node.addons
-            val visible = w / PITCH
-            val maxScroll = max(0, active.size - visible)
-            scrollOffset = clamp(scrollOffset, 0, maxScroll)
-            if (k.hover(x, y, w, 54)) dialog.wheel = DoubleConsumer { delta -> scrollOffset -= Math.signum(delta).toInt() }
-            k.text(text("gui.gtcalcboard.config.active_addons", active.size), x, y + 4, Theme.TEXT)
+            val active = node.addons.filter { it.category != Category.ENERGY_HATCH }
+            val label = text("gui.gtcalcboard.config.installed", active.size)
+            k.text(label, x, y + 9, Theme.MUTED)
+            val left = x + max(LABEL_W, k.font.width(label) + 8)
             if (active.isEmpty()) {
-                k.text(text("gui.gtcalcboard.config.no_addons_installed"), x, y + 26, Theme.FAINT)
+                k.text(text("gui.gtcalcboard.config.no_addons_installed"), left, y + 9, Theme.FAINT)
                 return
             }
-            k.button(text("gui.gtcalcboard.config.clear_all"), x + w - 68, y + 2, 68, 13, Kit.Style.DANGER) { clearAll(node) }
-            if (maxScroll > 0) {
-                val navX = x + w - 144
-                k.button("◀", navX, y + 2, 16, 13) { scrollOffset-- }
-                k.textCenter("${scrollOffset + 1}/${maxScroll + 1}", navX + 34, y + 5, Theme.MUTED)
-                k.button("▶", navX + 52, y + 2, 16, 13) { scrollOffset++ }
+            val right = x + w - 66
+            k.button(text("gui.gtcalcboard.config.clear_all"), right + 6, y + 6, 60, 14, Kit.Style.DANGER) { clearAll(node) }
+            val plain = text("gui.gtcalcboard.addon.subtitle.default")
+            val chips = active.map { a -> Pair(ellipsize(k.font, a.getName(), 130), ClientDialogMachine.addonBadge(node, a).takeIf { it != plain }.orEmpty()) }
+            val widths = chips.map { (name, badge) -> 34 + k.font.width(name) + (if (badge.isEmpty()) 0 else k.font.width(badge) + 6) }
+            val arrows = widths.sum() + 4 * widths.size > right - left
+            if (!arrows) scrollOffset = 0
+            scrollOffset = clamp(scrollOffset, 0, active.size - 1)
+            if (k.hover(left, y, right - left, 26)) dialog.wheel = DoubleConsumer { delta -> scrollOffset = clamp(scrollOffset - Math.signum(delta).toInt(), 0, active.size - 1) }
+            var cx = left
+            val end = if (arrows) right - 16 else right
+            if (arrows) {
+                k.button("◀", left, y + 3, 12, 20, if (scrollOffset > 0) Runnable { scrollOffset-- } else null)
+                cx += 16
             }
-            for (i in scrollOffset until min(active.size, scrollOffset + visible)) {
+            var i = scrollOffset
+            while (i < active.size && cx + widths[i] <= end) {
                 val addon = active[i]
-                val sx = x + (i - scrollOffset) * PITCH
-                val sy = y + 18
-                val hover = k.hit(sx, sy, 34, 32) { remove(node, addon) }
-                k.box(sx, sy, 34, 32, if (hover) Theme.CARD_LINE else Theme.SLOT, if (hover) Theme.PROBLEM else Theme.SLOT_LINE)
-                val sample = addon.renderItemStack
-                renderItem(k, sample, sx + 9, sy + 4)
-                if (sample.count > 1) k.g.renderItemDecorations(k.font, sample, sx + 9, sy + 4)
-                k.textCenter(k.font.plainSubstrByWidth(ClientDialogMachine.addonBadge(node, addon), 32), sx + 17, sy + 22, Theme.MUTED)
+                val (name, badge) = chips[i]
+                val cw = widths[i]
+                val hover = k.hit(cx, y + 3, cw, 20) { remove(node, addon) }
+                k.box(cx, y + 3, cw, 20, if (hover) Theme.CARD_LINE else Theme.CARD, if (hover) Theme.PROBLEM else Theme.CARD_LINE)
+                renderItem(k, addon.renderItemStack, cx + 2, y + 5)
+                val nx = k.text(name, cx + 20, y + 9, Theme.TEXT)
+                if (badge.isNotEmpty()) k.text(badge, nx + 6, y + 9, Theme.MUTED)
+                k.text("✕", cx + cw - 10, y + 9, if (hover) Theme.PROBLEM else Theme.FAINT)
                 if (hover) {
                     dialog.deferredTooltip = baseTooltip(node, addon, Toggle.ON).apply {
                         add(line(Theme.PROBLEM, text("gui.gtcalcboard.addon.click_remove")))
                         ClientDialogMachine.addDebugInfo(this, addon)
                     }
                 }
+                cx += cw + 4
+                i++
             }
+            if (arrows) k.button("▶", right - 12, y + 3, 12, 20, if (i < active.size) Runnable { scrollOffset++ } else null)
         }
 
         fun clearAll(node: CoreModelNode) {
             val adapter = CoreMods.getAdapterForNode(node)
-            for (a in ArrayList(node.addons)) adapter.handleUninstallAddon(node, a)
+            for (a in node.addons.filter { it.category != Category.ENERGY_HATCH }) adapter.handleUninstallAddon(node, a)
             if (CompatStarTech.Threading.hasThreading(node)) {
                 CompatStarTech.Threading.getThreadingConfig(node).helixCounts.clear()
                 CompatStarTech.Threading.getThreadingConfig(node).reset()
             }
-            node.addons.clear()
+            node.addons.removeIf { it.category != Category.ENERGY_HATCH }
             resetRotor(node)
             if (node.isGenerator) node.autoCalculateTurbineParallel()
             scrollOffset = 0
@@ -113,7 +180,7 @@ object ClientDialogAddons {
 
     // ---- Catalog cards ----
     /** One catalog card, worked out once per page. name is the list or grid name, subtitle is empty in list view. */
-    class CardData(val addon: CoreCatalogAddon, val sample: ItemStack, val name: String, val badge: String, val subtitle: String, val installed: Toggle, val count: Int, val thermalFull: Toggle, val maxSlots: Int, val sameTypeTotal: Int)
+    class CardData(val addon: CoreCatalogAddon, val sample: ItemStack, val name: String, val tier: Voltage?, val badge: String, val subtitle: String, val installed: Toggle, val count: Int, val thermalFull: Toggle, val maxSlots: Int, val sameTypeTotal: Int)
 
     fun buildCardData(font: Font, node: CoreModelNode, addon: CoreCatalogAddon, cardW: Int, list: Toggle): CardData {
         val count = node.addons.count { it.id == addon.id }
@@ -124,31 +191,33 @@ object ClientDialogAddons {
         }
         else { count > 0 }
         val thermalFull = addon.category == Category.THERMAL_AUGMENT && !addon.isThermalUpgradeKit && node.addons.count { it.category == Category.THERMAL_AUGMENT && !it.isThermalUpgradeKit } >= 3
-        val badge = ClientDialogMachine.addonBadge(node, addon)
-        val name = if (list == Toggle.ON) ellipsize(font, addon.getName(), cardW - 60 - font.width(badge)) else ellipsize(font, addon.getName().replace("Turbine Rotor", "Rotor").replace("Reflector", "Refl.").replace("Maintenance", "Maint.").replace("Advanced", "Adv.").replace("Borealic", "Boreal.").replace("Complex", "Compl."), cardW - 36)
+        val tier = (addon as? CompatGregtechAddons.Hatch)?.tier ?: (addon as? EnergyHatch)?.tier
+        val badge = if (tier != null) (addon as? EnergyHatch)?.takeIf { it.amperage > 2 }?.let { "${it.amperage}A" }.orEmpty() else ClientDialogMachine.addonBadge(node, addon).takeIf { it != text("gui.gtcalcboard.addon.subtitle.default") }.orEmpty()
+        val name = if (list == Toggle.ON) ellipsize(font, addon.getName(), cardW - 60 - font.width(badge) - (tier?.let { ClientGui.TierLabel.width(it) + 4 } ?: 0)) else ellipsize(font, addon.getName().replace("Turbine Rotor", "Rotor").replace("Reflector", "Refl.").replace("Maintenance", "Maint.").replace("Advanced", "Adv.").replace("Borealic", "Boreal.").replace("Complex", "Compl."), cardW - 36)
         val subtitle = if (list == Toggle.ON) "" else ellipsize(font, ClientDialogMachine.addonSubtitle(node, addon), cardW - 28)
         val (maxSlots, sameTypeTotal) = when (addon.category) {
             Category.HATCH_BUS -> Pair(maxHatchSlots(node, addon), installedHatchesOfType(node, addon))
             Category.ENERGY_HATCH -> Pair(CompatGregtechHatches.EnergyCalculator.getMaxAllowedEnergyHatches(node), countAddons(node, addon.category))
             else -> Pair(0, 0)
         }
-        return CardData(addon, addon.renderItemStack, name, badge, subtitle, if (installed) Toggle.ON else Toggle.OFF, count, if (thermalFull) Toggle.ON else Toggle.OFF, maxSlots, sameTypeTotal)
+        return CardData(addon, addon.renderItemStack, name, tier, badge, subtitle, if (installed) Toggle.ON else Toggle.OFF, count, if (thermalFull) Toggle.ON else Toggle.OFF, maxSlots, sameTypeTotal)
     }
 
     fun renderCard(k: Kit, card: CardData, list: Toggle, bx: Int, by: Int, cardW: Int, cardH: Int, hover: Toggle) {
         val right = bx + cardW - 4
         if (list == Toggle.ON) {
-            renderItem(k, card.sample, bx + 2, by + 2)
-            k.text(card.name, bx + 22, by + 6, if (card.installed == Toggle.ON) Theme.POWER else Theme.TEXT)
-            k.textRight(card.badge, right - 28, by + 6, Theme.MUTED)
-            if (card.installed == Toggle.ON) { k.textRight(if (hover == Toggle.ON) "✕" else if (card.count > 1) "${card.count}x" else "✔", right, by + 6, if (hover == Toggle.ON) Theme.PROBLEM else Theme.POWER) }
-            else { k.textRight("+", right, by + 6, if (hover == Toggle.ON) Theme.POWER else Theme.MUTED) }
+            renderItem(k, card.sample, bx + 2, by + 1)
+            k.text(card.name, bx + 22, by + 5, if (card.installed == Toggle.ON) Theme.POWER else Theme.TEXT)
+            val bx2 = k.textRight(card.badge, right - 28, by + 5, Theme.MUTED)
+            if (card.tier != null) ClientGui.TierLabel.draw(k.g, card.tier, bx2 - 4 - ClientGui.TierLabel.width(card.tier), by + 4)
+            if (card.installed == Toggle.ON) { k.textRight(if (hover == Toggle.ON) "✕" else if (card.count > 1) "${card.count}x" else "✔", right, by + 5, if (hover == Toggle.ON) Theme.PROBLEM else Theme.POWER) }
+            else { k.textRight("+", right, by + 5, if (hover == Toggle.ON) Theme.POWER else Theme.MUTED) }
             return
         }
         renderItem(k, card.sample, bx + 4, by + (cardH - 16) / 2)
         renderStatusMark(k, card, right, by + 4, hover)
         k.text(card.name, bx + 24, by + 5, Theme.TEXT)
-        k.text(card.badge, bx + 24, by + 19, Theme.MUTED)
+        k.text(card.badge, if (card.tier == null) bx + 24 else bx + 28 + ClientGui.TierLabel.draw(k.g, card.tier, bx + 24, by + 18), by + 19, Theme.MUTED)
         k.text(card.subtitle, bx + 24, by + 33, Theme.FAINT)
     }
 
@@ -231,7 +300,7 @@ object ClientDialogAddons {
         for (a in CoreCatalogAddon.Catalog.getInstance().getAllAddons()) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
         val list = arrayListOf<Category?>(null)
         for (cat in CoreCatalogAddon.getRelevantCategories(node)) {
-            if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || list.contains(cat)) continue
+            if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat == Category.ENERGY_HATCH || list.contains(cat)) continue
             if (cat == Category.THREADING || cat == Category.MCF_MODULE || cat == Category.BACTERIA_STATS || (cat == Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) || activeCategories.contains(cat)) { list.add(cat) }
         }
         list.add(Category.MANUAL_OVERRIDE)
@@ -297,12 +366,12 @@ object ClientDialogAddons {
                 val list = CoreStorage.getInstance().isAddonCatalogListView
                 val gridW = width - 8
                 val cols = if (list) 1 else max(3, (gridW + 4) / 124)
-                val rowSpacing = if (list) 22 else 54
+                val rowSpacing = if (list) 20 else 54
                 val visibleRows = max(if (list) 4 else 2, (height - 22) / rowSpacing)
                 val maxRows = Math.ceil(totalCards.toDouble() / cols).toInt()
                 val cardsPerPage = cols * visibleRows
                 val totalPages = max(1, Math.ceil(totalCards.toDouble() / cardsPerPage).toInt())
-                return Grid(if (list) Toggle.ON else Toggle.OFF, cols, if (list) gridW else (gridW - (cols - 1) * 4) / cols, if (list) 20 else 50, rowSpacing, visibleRows, maxRows, max(0, maxRows - visibleRows), cardsPerPage, totalPages, max(50, width - 100 - (if (totalPages > 1) 76 else 0) - 48))
+                return Grid(if (list) Toggle.ON else Toggle.OFF, cols, if (list) gridW else (gridW - (cols - 1) * 4) / cols, if (list) 18 else 50, rowSpacing, visibleRows, maxRows, max(0, maxRows - visibleRows), cardsPerPage, totalPages, max(50, width - 100 - (if (totalPages > 1) 76 else 0) - 48))
             }
         }
 
@@ -332,6 +401,7 @@ object ClientDialogAddons {
             cachedFilteredCatalog = null
             cachedFilterCategories = null
             pageCardCache = null
+            dialog.energyRow.cache = null
         }
 
         fun categories(node: CoreModelNode) = cachedFilterCategories ?: categoriesForFilter(node).also { cachedFilterCategories = it }
@@ -352,7 +422,7 @@ object ClientDialogAddons {
             }
             val matches = { s: String? -> s != null && (s.lowercase().contains(q) || s.lowercase().contains(qClean) || s.lowercase().contains(qUnder)) }
             for (addon in CoreCatalogAddon.Catalog.getInstance().getAllAddons()) {
-                if (!inCategory(addon, sel, rel) || !addon.isCompatibleWith(node)) continue
+                if (addon.category == Category.ENERGY_HATCH || !inCategory(addon, sel, rel) || !addon.isCompatibleWith(node)) continue
                 if (q.isEmpty() || matches(addon.getName()) || matches(addon.getDescription()) || matches(addon.id)) filtered.add(addon)
             }
             // Reset cards first, then by category priority, tier or temperature, parallel, name and id

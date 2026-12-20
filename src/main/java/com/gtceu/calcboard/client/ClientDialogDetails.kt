@@ -162,6 +162,20 @@ object ClientDialogDetails {
 
     /** Drawing helpers shared by the sections and ClientDialogDetails, and the machine sections. */
     object Sections {
+        /** Made power is green, used power orange. */
+        fun powerColor(power: Double) = if (power > 0) Theme.POWER else if (power < 0) Theme.OUTPUT else Theme.MUTED
+
+        /** "+512 EU/t" made, "-120 EU/t" used, in the machine's own unit. */
+        fun formatPower(node: CoreModelNode, power: Double): String {
+            val unit = when (node.energyType) {
+                CoreModelTypes.Energy.NONE -> return tr("energy_passive_stat")
+                CoreModelTypes.Energy.KINETIC_SU -> "SU"
+                CoreModelTypes.Energy.ELECTRIC_FE -> "FE/t"
+                else -> "EU/t"
+            }
+            return fmt(if (power > 0) "+%,.0f %s" else "%,.0f %s", power, unit)
+        }
+
         /** A tier choice: the tier label in the middle of a chip. Null is "Auto". Locked choices are dimmed. */
         fun tierChip(g: GuiGraphics, font: Font, tier: Voltage?, x: Int, y: Int, w: Int, h: Int, cur: Toggle, hov: Toggle, locked: Toggle) {
             val lit = hov == Toggle.ON && locked == Toggle.OFF
@@ -497,24 +511,11 @@ object ClientDialogDetails {
                 // Power is stored as an amount: generators make it (+, green), everything else uses it (-, orange).
                 val sign = if (node.isGenerator) 1.0 else -1.0
                 val power = sign * Math.abs(node.role.singleMachinePower)
-                statRow(k, x, y + 6, w, tr("inspector.single_power"), formatPower(power), powerColor(power))
+                statRow(k, x, y + 6, w, tr("inspector.single_power"), formatPower(node, power), powerColor(power))
                 val totalPower = sign * Math.abs(node.role.totalPower)
-                statRow(k, x, y + 20, w, tr("inspector.total_power"), formatPower(totalPower), powerColor(totalPower))
+                statRow(k, x, y + 20, w, tr("inspector.total_power"), formatPower(node, totalPower), powerColor(totalPower))
                 statRow(k, x, y + 34, w, tr("inspector.duration"), fmt("%.2f s", node.role.effectiveDurationSeconds), Theme.TEXT)
                 return null
-            }
-
-            fun powerColor(power: Double) = if (power > 0) Theme.POWER else if (power < 0) Theme.OUTPUT else Theme.MUTED
-
-            fun formatPower(power: Double): String {
-                val type = node.energyType
-                if (type == CoreModelTypes.Energy.NONE) return tr("energy_passive_stat")
-                val unit = when (type) {
-                    CoreModelTypes.Energy.KINETIC_SU -> "SU"
-                    CoreModelTypes.Energy.ELECTRIC_FE -> "FE/t"
-                    else -> "EU/t"
-                }
-                return fmt(if (power > 0) "+%,.0f %s" else "%,.0f %s", power, unit)
             }
 
             companion object {
