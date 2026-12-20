@@ -42,7 +42,8 @@ object ClientCheck {
             "tasks" -> tasks(out)
             "tiles" -> tiles(out)
             "nonrecipe" -> nonrecipe(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe"
+            "search" -> search(out)
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe, search"
         }
     }
 
@@ -392,6 +393,19 @@ object ClientCheck {
             report.append("Outputs: ${rows(summary.netOutputs)} (expected Crushed Iron Ore 0.40/s)\n")
             report.append("Used inside: ${rows(summary.usedInside())} (expected none)\n")
         }) { _, pictures -> pictures.add(picture(out, "nonrecipe")) }
+    }
+
+    /** Recipe search for "benzene": each row's time, power and tier label. */
+    fun search(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: search", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("benzene") }, { board ->
+            val dialog = board.dialogManager.searchDialog!!
+            for (sr in dialog.filteredRecipes.take(6)) report.append("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]\n")
+            report.append("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "search"))
+            onGame { board.dialogManager.searchDialog!!.hide() }
+        }
     }
 
     /** A source or drain junction of one item at a fixed 0.4/s. */

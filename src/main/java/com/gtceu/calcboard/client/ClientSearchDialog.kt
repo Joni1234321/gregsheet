@@ -5,6 +5,7 @@ import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.clamp
@@ -50,7 +51,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var selectedTab: String? = null
     var tabScroll = 0
     /** Time and power per result row, worked out once when the row is first shown. */
-    val rowInfo = IdentityHashMap<CoreModelRecipe.Searchable, String>()
+    val rowInfo = IdentityHashMap<CoreModelRecipe.Searchable, RowInfo>()
+    /** A row's "20 s · 2 EU/t" and the tier its power needs (null without power). */
+    class RowInfo(val text: String, val tier: Voltage?)
     val filterDialog = ClientSearchFilter()
     var visible = Toggle.OFF
     var hasTargetSpawnPos = Toggle.OFF
@@ -278,12 +281,12 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) = filterDialog.kit.release() || kit.release()
     fun destroy() { ClientSearch.Cache.unregisterFavoritesListener(refreshIfVisible) }
 
-    /** "20 s · 2 EU/t" for a result row; empty when the recipe has neither. */
-    fun rowInfo(sr: CoreModelRecipe.Searchable): String = rowInfo.computeIfAbsent(sr) { k ->
-        val node = (try { Spawner.convertRecipeToNode(k.recipe) } catch (e: RuntimeException) { null }) ?: return@computeIfAbsent ""
+    /** "20 s · 2 EU/t" and the tier for a result row; empty text when the recipe has neither. */
+    fun rowInfo(sr: CoreModelRecipe.Searchable): RowInfo = rowInfo.computeIfAbsent(sr) { k ->
+        val node = (try { Spawner.convertRecipeToNode(k.recipe) } catch (e: RuntimeException) { null }) ?: return@computeIfAbsent RowInfo("", null)
         val seconds = node.baseDurationTicks / TICKS_PER_SECOND
         val power = abs(node.baseEUt)
-        listOfNotNull(if (seconds > 0) (if (seconds == Math.rint(seconds)) seconds.toLong().toString() else fmt("%.2f", seconds)) + " s" else null, if (power > 0) (if (node.isGenerator) "+" else "") + CoreUtil.Numbers.formatCompactNumber(power) + " " + node.energyType.unitLabel else null).joinToString(" · ")
+        RowInfo(listOfNotNull(if (seconds > 0) (if (seconds == Math.rint(seconds)) seconds.toLong().toString() else fmt("%.2f", seconds)) + " s" else null, if (power > 0) (if (node.isGenerator) "+" else "") + CoreUtil.Numbers.formatCompactNumber(power) + " " + node.energyType.unitLabel else null).joinToString(" · "), if (power > 0) node.recipeTier else null)
     }
 
     override fun renderModal(context: ClientDialog.ModalContext) {
@@ -395,12 +398,16 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val second = ArrayList<String>()
         val cat = sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }
         if (selectedTab == null && cat.isNotEmpty()) second.add(cat)
-        rowInfo(sr).let { if (it.isNotEmpty()) second.add(it) }
+        val info = rowInfo(sr)
+        if (info.text.isNotEmpty()) second.add(info.text)
         matched?.name?.let { if (it.isNotEmpty() && !it.equals(name, ignoreCase = true)) second.add(it) }
         val starX = x + w - 20
         val starY = y + 7
         val textX = x - 1 + maxOf(58, iconW + 4)
-        val maxTextW = starX - 4 - textX
+        /** The tier label sits right of the text, left of the star, level with the name. */
+        val tierX = if (info.tier != null) starX - 4 - ClientGui.TierLabel.width(info.tier) else starX
+        if (info.tier != null) ClientGui.TierLabel.draw(k.g, info.tier, tierX, y + 4)
+        val maxTextW = tierX - 4 - textX
         if (maxTextW > 20) {
             k.text(k.fit((if (sr.isSupported == Toggle.ON) "" else "[" + text("gui.gtcalcboard.search.badge.unsupported") + "] ") + name, maxTextW), textX, y + 5, if (isDefault) Theme.SELECTED else Theme.TEXT)
             k.text(k.fit(second.joinToString(" · "), maxTextW), textX, y + 17, Theme.MUTED)
