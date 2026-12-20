@@ -80,10 +80,14 @@ public class ClientRenderCard {
         if (graph == null || !graph.isShared(widget.node)) return null;
         return new int[]{(int) widget.node.posX + 4, (int) widget.node.posY + widget.getHeight(), font.width(sharedTagText(graph, widget.node)) + 6, 11};
     }
-    /** "Shared 1/3 · 45%": its place in the group and how busy the one machine is. */
+    /** "Shared 1/3 · build 2 · 90% busy": its place in the group, how many machines it needs, and how busy they are unless that is all the time. */
     static String sharedTagText(CoreModelGraph graph, CoreModelNode node) {
         List<CoreModelNode> group = graph.sharedGroup(node);
-        return Component.translatable("gui.gtcalcboard.shared.tag", group.indexOf(node) + 1, group.size(), String.valueOf(Math.round(graph.sharedBusy(group) * 100.0))).getString();
+        double busy = graph.sharedBusy(group);
+        long load = Math.round(CoreModelGraph.sharedLoad(busy) * 100.0);
+        int build = CoreModelGraph.machinesToBuild(busy);
+        return (load >= 100 ? Component.translatable("gui.gtcalcboard.shared.tag", group.indexOf(node) + 1, group.size(), build)
+                : Component.translatable("gui.gtcalcboard.shared.tag_busy", group.indexOf(node) + 1, group.size(), build, load)).getString();
     }
     private static void renderSharedTag(ClientGuiCard widget, GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         int[] b = sharedTagBounds(widget, font);

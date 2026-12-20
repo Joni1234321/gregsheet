@@ -577,7 +577,7 @@ public final class ClientDialogDetails {
                 List<CoreModelNode> group = graph.sharedGroup(node);
                 double busy = graph.sharedBusy(group);
                 k.text(tr("inspector.shared", group.size()), x, y, Theme.TEXT);
-                k.text(tr("inspector.shared_busy", String.format(Locale.ROOT, "%.0f%%", busy * 100.0), CoreModelGraph.machinesToBuild(busy)), x, y + 11, Theme.MUTED);
+                k.text(tr("inspector.shared_busy", CoreModelGraph.machinesToBuild(busy), String.format(Locale.ROOT, "%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)), x, y + 11, Theme.MUTED);
                 k.button(tr("menu.unshare"), x, y + 24, w, 16, () -> screen.actionHandler.unshare(List.of(node)));
                 return null;
             }

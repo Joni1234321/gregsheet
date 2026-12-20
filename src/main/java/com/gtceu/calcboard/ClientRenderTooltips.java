@@ -110,8 +110,8 @@ public final class ClientRenderTooltips {
             List<CoreModelNode> group = graph.sharedGroup(widget.node);
             double busy = graph.sharedBusy(group);
             Tip tip = new Tip().line(tr("gui.gtcalcboard.shared.title", widget.node.getMachineDisplayName()));
-            for (CoreModelNode n : group) { tip.value(n.name != null && !n.name.isBlank() ? n.name : n.getMachineDisplayName(), String.format(Locale.ROOT, "%.0f%%", n.getMachineCount() * 100.0)); }
-            tip.line(tr("gui.gtcalcboard.shared.busy", String.format(Locale.ROOT, "%.0f%%", busy * 100.0), CoreModelGraph.machinesToBuild(busy)));
+            for (CoreModelNode n : group) { tip.value(n.name != null && !n.name.isBlank() ? n.name : n.getMachineDisplayName(), "×" + ClientGuiFormat.formatExactNumber(n.getMachineCount())); }
+            tip.line(tr("gui.gtcalcboard.shared.busy", CoreModelGraph.machinesToBuild(busy), String.format(Locale.ROOT, "%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)));
             tip.hint(tr("gui.gtcalcboard.shared.hint"));
             return show(graphics, font, screen, tip, mouseX, mouseY);
         }

@@ -553,7 +553,8 @@ function drawNodeCard(n) {
 
 /** "Shared 1/3 · 45%" under a card whose recipe takes turns in one machine with others. */
 function drawSharedTag(n, x, y) {
-    const text = `Shared ${n.shared.index}/${n.shared.size} · ${Math.round(n.shared.busy * 100)}%`;
+    const build = Math.max(1, Math.ceil(n.shared.busy - 0.00001)), load = Math.round(n.shared.busy / build * 100);
+    const text = `Shared ${n.shared.index}/${n.shared.size} · build ${build}` + (load < 100 ? ` · ${load}% busy` : "");
     ctx.font = font(9.5);
     const w = ctx.measureText(text).width + 8;
     ctx.fillStyle = C.slot;

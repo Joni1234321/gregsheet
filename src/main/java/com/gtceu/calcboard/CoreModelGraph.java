@@ -118,6 +118,8 @@ public class CoreModelGraph {
     }
     /** Whole machines needed for that much work. */
     public static int machinesToBuild(double busy) { return Math.max(1, (int) Math.ceil(busy - 0.00001)); }
+    /** How much of the time those machines are working, 0 to 1. */
+    public static double sharedLoad(double busy) { return busy / machinesToBuild(busy); }
     /** Gives the other recipes in the source's group its machine, tier and machine settings (recipe values such as the circuit stay). */
     public void syncSharedHardware(CoreModelNode source) {
         for (CoreModelNode target : sharedGroup(source)) {

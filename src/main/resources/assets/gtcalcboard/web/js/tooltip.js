@@ -190,7 +190,7 @@ function updateTooltip(sx, sy) {
             <div class="tooltip-row"><span class="tooltip-label">Machines</span><span class="tooltip-val">${formatCount(m.machineCount ?? 1).slice(1)}</span></div>
             <div class="tooltip-row"><span class="tooltip-label">Power</span><span class="tooltip-val">${formatPower(m.eut || 0)}</span></div>
             <div class="tooltip-row"><span class="tooltip-label">Time</span><span class="tooltip-val">${trimZeros(String(m.durationSec || 0))} s${m.parallel > 1 ? " · " + m.parallel + " parallel" : ""}</span></div>
-            ${n.shared ? `<div class="tooltip-row"><span class="tooltip-label">Shared machine</span><span class="tooltip-val">${n.shared.size} recipes · ${Math.round(n.shared.busy * 100)}% busy · build ${Math.max(1, Math.ceil(n.shared.busy - 0.00001))}</span></div>` : ""}
+            ${n.shared ? `<div class="tooltip-row"><span class="tooltip-label">Shared machine</span><span class="tooltip-val">${n.shared.size} recipes · build ${Math.max(1, Math.ceil(n.shared.busy - 0.00001))} · ${Math.round(n.shared.busy / Math.max(1, Math.ceil(n.shared.busy - 0.00001)) * 100)}% busy</span></div>` : ""}
             ${m.overclockMode && m.overclockMode !== "STANDARD" ? `<div class="tooltip-row"><span class="tooltip-label">Overclock</span><span class="tooltip-val">${escapeHtml(m.overclockMode.replace(/_/g, " ").toLowerCase())}</span></div>` : ""}
         </div>
     `;
