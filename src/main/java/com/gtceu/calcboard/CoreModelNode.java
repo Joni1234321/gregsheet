@@ -519,11 +519,17 @@ public class CoreModelNode {
     public void syncProjectedPorts() {
         markPortsDirty();
         ensurePortsProjected();
-        inputs.clear();
-        for (CoreModelTypes.Ports.Projected p : projectedInputs) inputs.add(p.stack().copy());
-        outputs.clear();
-        for (CoreModelTypes.Ports.Projected p : projectedOutputs) outputs.add(p.stack().copy());
+        refill(inputs, projectedInputs);
+        refill(outputs, projectedOutputs);
         markOverclockDirty();
+    }
+
+    /** The recipe only knows each slot's first ingredient, so a slot keeps the alternative it had picked. */
+    private static void refill(List<CoreModelRecipe.Stack> ports, List<CoreModelTypes.Ports.Projected> projected) {
+        List<CoreModelRecipe.Stack> old = new ArrayList<>(ports);
+        ports.clear();
+        for (CoreModelTypes.Ports.Projected p : projected) ports.add(p.stack().copy());
+        for (int i = 0; i < Math.min(old.size(), ports.size()); i++) ports.get(i).selectAlternative(old.get(i).id);
     }
 
     public void hideInputPort(int index) { portVisibility.hideInputPort(index, inputs.size()); }

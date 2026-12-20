@@ -3,6 +3,7 @@ import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.*;
@@ -18,25 +19,23 @@ public class ClientGuiActions {
         CoreStoragePages.Page activePage = CoreStorage.getInstance().pageManager.getActivePage();
         if (activePage == null || activePage.defaultVoltageTier == null) return;
         CoreModelTypes.Voltage targetTier = activePage.defaultVoltageTier;
-        List<CoreHistory.ChangeTiers.NodeTierSnapshot> prevSnapshots = new ArrayList<>();
-        List<CoreHistory.ChangeTiers.NodeTierSnapshot> newSnapshots = new ArrayList<>();
+        Map<String, CompoundTag> before = new LinkedHashMap<>();
+        int changed = 0;
         for (CoreModelNode node : screen.getGraph().getNodes()) {
             if (!isTierCandidate(node)) continue;
             CoreModelTypes.Voltage effectiveTier = resolveEffectiveTier(node, targetTier);
             if (!needsTierChange(node, effectiveTier)) continue;
-            var prev = CoreHistory.ChangeTiers.NodeTierSnapshot.of(node);
+            CoreHistory.SetNodes.save(before, node);
             if (node.isMultiblock()) { CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, effectiveTier); } else { Provisioning.provisionSingleblock(node, effectiveTier); }
-            var next = CoreHistory.ChangeTiers.NodeTierSnapshot.of(node);
             if (node.isCompoundNode() && node.parentGraph != null) { node.parentGraph.syncCompoundParameters(node); }
-            prevSnapshots.add(prev);
-            newSnapshots.add(next);
+            changed++;
         }
-        if (newSnapshots.isEmpty()) return;
-        screen.recordCommand(new CoreHistory.ChangeTiers(prevSnapshots, newSnapshots, targetTier));
+        if (changed == 0) return;
+        screen.recordCommand(CoreHistory.SetNodes.since(screen.getGraph(), before, null, "Apply " + targetTier.name + " to " + changed + " machines"));
         screen.rebuildWidgets();
         screen.markSummaryDirty();
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F);
-        ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.page_settings.apply_success_toast", targetTier.name, newSnapshots.size()));
+        ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.page_settings.apply_success_toast", targetTier.name, changed));
     }
 
     private static boolean isTierCandidate(CoreModelNode node) { return node.getEnergyType() == CoreModelTypes.Energy.ELECTRIC_EU && !node.isModule(); }
@@ -122,21 +121,13 @@ public class ClientGuiActions {
 
     public void switchMachineWorkstation(CoreModelNode node, ResourceLocation newWs, String newMachineDisplayName) {
         if (node == null || newWs == null || Objects.equals(node.getMachineIcon(), newWs)) return;
-        ResourceLocation oldIcon = node.getMachineIcon();
-        boolean oldMb = node.isMultiblock();
-        int oldPar = node.getParallel();
-        CoreModelTypes.SteamMode oldSteam = node.getSteamMode();
-        CoreModelTypes.Voltage oldTier = node.getTargetTier();
-        String oldName = node.name;
-        List<CoreCatalogAddon> oldAddons = new ArrayList<>(node.getAddons());
+        var before = CoreHistory.SetNodes.save(List.of(node));
         CoreModelNodeLogic.HardwareSync.reconcileForMachine(node, newWs);
         ClientTutorial.INSTANCE.onMachineSwitched(node, newWs);
         String machineDisplayName = newMachineDisplayName != null && !newMachineDisplayName.isBlank() ? newMachineDisplayName : CoreModelNodeLogic.Workstations.getWorkstationDisplayName(newWs);
-        String newName = oldName;
+        CoreModelGraph graph = screen.getGraph();
         if (!node.hasCustomName) {
-            newName = computeSwitchedNodeName(oldName, machineDisplayName);
-            node.setName(newName);
-            CoreModelGraph graph = screen.getGraph();
+            node.setName(computeSwitchedNodeName(node.name, machineDisplayName));
             if (node.isCompoundNode() && graph != null) {
                 graph.syncCompoundParameters(node);
                 for (CoreModelNode sibling : graph.findCompoundSiblingNodes(node.getCompoundGroupId())) {
@@ -144,7 +135,7 @@ public class ClientGuiActions {
                 }
             }
         }
-        screen.recordCommand(new CoreHistory.SetMachineIcon(node, oldIcon, newWs, oldMb, oldPar, oldSteam, oldTier, oldName, newName, oldAddons));
+        screen.recordCommand(CoreHistory.SetNodes.since(graph, before, null, "Switch machine to " + machineDisplayName));
         screen.markSummaryDirty();
         screen.rebuildWidgets();
         rebindMachineConfig(node);
@@ -271,10 +262,10 @@ public class ClientGuiActions {
             ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.share_same_machine"));
             return;
         }
-        var before = CoreHistory.SetSharedGroup.capture(members);
+        var before = CoreHistory.SetNodes.save(members);
         for (CoreModelNode n : members) n.properties.set(CoreModelProps.SHARED_GROUP, group);
         graph.syncSharedHardware(first);
-        screen.recordCommand(new CoreHistory.SetSharedGroup(before, CoreHistory.SetSharedGroup.capture(members), "Share one machine"));
+        screen.recordCommand(CoreHistory.SetNodes.since(graph, before, null, "Share one machine"));
         graph.invalidatePortStatsCache();
         screen.rebuildWidgets();
         screen.markSummaryDirty();
@@ -294,9 +285,9 @@ public class ClientGuiActions {
         CoreModelGraph graph = screen.getGraph();
         List<CoreModelNode> shared = nodes.stream().filter(n -> !n.properties.get(CoreModelProps.SHARED_GROUP).isEmpty()).toList();
         if (graph == null || shared.isEmpty()) return;
-        var before = CoreHistory.SetSharedGroup.capture(shared);
+        var before = CoreHistory.SetNodes.save(shared);
         for (CoreModelNode n : shared) n.properties.set(CoreModelProps.SHARED_GROUP, "");
-        screen.recordCommand(new CoreHistory.SetSharedGroup(before, CoreHistory.SetSharedGroup.capture(shared), "Unshare"));
+        screen.recordCommand(CoreHistory.SetNodes.since(graph, before, null, "Unshare"));
         graph.invalidatePortStatsCache();
         screen.rebuildWidgets();
         screen.markSummaryDirty();

@@ -147,23 +147,24 @@ public class CoreModelGraph {
     public static double sharedLoad(double busy) { return busy / machinesToBuild(busy); }
 
     /** Gives the other recipes in the source's group its machine, tier and machine settings (recipe values such as the circuit stay). */
-    public void syncSharedHardware(CoreModelNode source) {
-        for (CoreModelNode target : sharedGroup(source)) {
-            if (target == source) continue;
-            if (source.getMachineIcon() != null) target.setMachineIcon(source.getMachineIcon());
-            target.setMultiblock(source.isMultiblock());
-            target.getAddons().clear();
-            for (CoreCatalogAddon addon : source.getAddons()) target.getAddons().add(addon.copy());
-            target.setTargetTier(source.getTargetTier());
-            target.setSteamMode(source.getSteamMode());
-            target.setOverclockMode(source.getOverclockMode());
-            target.setParallel(source.getParallel());
-            target.setRotorName(source.getRotorName());
-            target.setRotorEfficiency(source.getRotorEfficiency());
-            target.setRotorPower(source.getRotorPower());
-            target.setBoilerThrottle(source.getBoilerThrottle());
-            target.markOverclockDirty();
-        }
+    public void syncSharedHardware(CoreModelNode source) { for (CoreModelNode target : sharedGroup(source)) { if (target != source) copyHardware(source, target); } }
+
+    /** The machine a recipe runs in and its settings, for shared machines and compound layers. A new machine setting goes here. */
+    private static void copyHardware(CoreModelNode from, CoreModelNode to) {
+        if (from.getMachineIcon() != null) to.setMachineIcon(from.getMachineIcon());
+        to.setMultiblock(from.isMultiblock());
+        to.getAddons().clear();
+        for (CoreCatalogAddon addon : from.getAddons()) to.getAddons().add(addon.copy());
+        to.setTargetTier(from.getTargetTier());
+        to.setSteamMode(from.getSteamMode());
+        to.setOverclockMode(from.getOverclockMode());
+        to.setParallel(from.getParallel());
+        to.setCustomParallel(from.getCustomParallel());
+        to.setRotorName(from.getRotorName());
+        to.setRotorEfficiency(from.getRotorEfficiency());
+        to.setRotorPower(from.getRotorPower());
+        to.setBoilerThrottle(from.getBoilerThrottle());
+        to.markOverclockDirty();
     }
 
     public void addNode(CoreModelNode node) {
@@ -259,19 +260,11 @@ public class CoreModelGraph {
         int sibLayerIndex = sibling.getCompoundLayerIndex();
         int sibTotalLayers = sibling.getCompoundTotalLayers();
         String sibMasterId = sibling.getCompoundMasterNodeId();
-        sibling.setMachineIcon(sourceNode.getMachineIcon());
-        sibling.setMultiblock(sourceNode.isMultiblock());
         sibling.setGenerator(sourceNode.isGenerator());
-        sibling.getAddons().clear();
-        for (CoreCatalogAddon addon : sourceNode.getAddons()) sibling.getAddons().add(addon.copy());
         sibling.properties.copyFrom(sourceNode.properties);
         sibling.setCompoundMetadata(groupId, sibLayerIndex, sibTotalLayers, sibMasterId);
         sibling.setMachineCount(sourceNode.getMachineCount());
-        sibling.setTargetTier(sourceNode.getTargetTier());
-        sibling.setOverclockMode(sourceNode.getOverclockMode());
-        sibling.setParallel(sourceNode.getParallel());
-        sibling.setCustomParallel(sourceNode.getCustomParallel());
-        sibling.setSteamMode(sourceNode.getSteamMode());
+        copyHardware(sourceNode, sibling);
     }
 
     private void repairCompoundGroupIndices(List<CoreModelNode> siblings, String groupId) {
@@ -514,11 +507,13 @@ public class CoreModelGraph {
     }
 
     /** Puts another recipe on a node, keeping the wires whose ingredient (same id, fluid or not) is still there. */
-    public CoreHistory.SwitchRecipe switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate) {
+    public CoreHistory.SetNodes switchNodeRecipe(CoreModelNode targetNode, CoreModelNode newRecipeTemplate) {
         String nodeId = targetNode.id;
         Predicate<ConnectionEdge> touches = e -> e.fromNodeId().equals(nodeId) || e.toNodeId().equals(nodeId);
-        var oldSnapshot = CoreHistory.SwitchRecipe.RecipeSnapshot.of(targetNode);
-        List<ConnectionEdge> oldEdges = new ArrayList<>(connections.stream().filter(touches).toList());
+        var before = CoreHistory.SetNodes.save(List.of(targetNode));
+        List<ConnectionEdge> edgesBefore = List.copyOf(connections);
+        List<ConnectionEdge> oldEdges = edgesBefore.stream().filter(touches).toList();
+        List<CoreModelRecipe.Stack> oldInputs = new ArrayList<>(targetNode.inputs), oldOutputs = new ArrayList<>(targetNode.outputs);
         targetNode.setName(newRecipeTemplate.getRawName());
         targetNode.setBaseDurationTicks(newRecipeTemplate.getBaseDurationTicks());
         targetNode.setBaseEUt(newRecipeTemplate.getBaseEUt());
@@ -529,11 +524,10 @@ public class CoreModelGraph {
         targetNode.setBaseSpec(incomingSpec);
         CoreModelNodeLogic.HardwareSync.reconcileForRecipe(targetNode, newRecipeTemplate);
         targetNode.syncProjectedPorts();
-        var newSnapshot = CoreHistory.SwitchRecipe.RecipeSnapshot.of(targetNode);
         List<ConnectionEdge> newEdges = new ArrayList<>();
         for (ConnectionEdge edge : oldEdges) {
             boolean incoming = edge.toNodeId().equals(nodeId);
-            List<CoreModelRecipe.Stack> oldPorts = incoming ? oldSnapshot.inputs() : oldSnapshot.outputs();
+            List<CoreModelRecipe.Stack> oldPorts = incoming ? oldInputs : oldOutputs;
             int oldIdx = incoming ? edge.inputIndex() : edge.outputIndex();
             if (oldIdx < 0 || oldIdx >= oldPorts.size()) continue;
             int newIdx = findMatchingPortIndex(incoming ? targetNode.inputs : targetNode.outputs, oldPorts.get(oldIdx));
@@ -543,7 +537,7 @@ public class CoreModelGraph {
         connections.removeIf(touches);
         for (ConnectionEdge e : newEdges) { if (!connections.contains(e)) connections.add(e); }
         invalidatePortStatsCache();
-        return new CoreHistory.SwitchRecipe(nodeId, oldSnapshot, newSnapshot, oldEdges, newEdges);
+        return CoreHistory.SetNodes.since(this, before, edgesBefore, "Switch recipe to " + targetNode.getRawName());
     }
 
     private static int findMatchingPortIndex(List<CoreModelRecipe.Stack> ports, CoreModelRecipe.Stack target) {

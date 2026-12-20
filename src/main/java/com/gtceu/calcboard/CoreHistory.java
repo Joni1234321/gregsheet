@@ -2,7 +2,7 @@ package com.gtceu.calcboard;
 import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
-import java.util.function.UnaryOperator;
+import net.minecraft.nbt.CompoundTag;
 /** Manages the per-page Undo and Redo command history using a lightweight vector/delta model. */
 public class CoreHistory {
     private static final int MAX_HISTORY = 100;
@@ -133,22 +133,6 @@ public class CoreHistory {
 
     private static void addMissing(CoreModelGraph graph, CoreModelNode node) { if (!graph.getNodes().contains(node)) graph.addNode(node); }
 
-    private static <T> List<T> copyEach(List<T> list, UnaryOperator<T> copy) {
-        List<T> out = new ArrayList<>(list.size());
-        for (T t : list) out.add(copy.apply(t));
-        return out;
-    }
-
-    private static void setAddons(CoreModelNode node, List<CoreCatalogAddon> addons) {
-        node.getAddons().clear();
-        for (CoreCatalogAddon a : addons) node.getAddons().add(a.copy());
-    }
-
-    private static void setPorts(List<CoreModelRecipe.Stack> ports, List<CoreModelRecipe.Stack> stacks) {
-        ports.clear();
-        for (CoreModelRecipe.Stack s : stacks) ports.add(s.copy());
-    }
-
     public static class AddFrames extends Placement<CoreModelBox> {
         public AddFrames(List<CoreModelBox> frames, String description) { super(frames, description, true); }
         public AddFrames(CoreModelBox frame, String description) { this(List.of(frame), description); }
@@ -215,37 +199,6 @@ public class CoreHistory {
             super.take(graph);
             capturedSubPages.forEach(CoreStorage.getInstance().pageManager::removePage);
         }
-    }
-
-    public record ChangeTiers(List<NodeTierSnapshot> previousSnapshots, List<NodeTierSnapshot> newSnapshots, CoreModelTypes.Voltage targetTier)
-
-            implements TwoWay {
-        public record NodeTierSnapshot(String nodeId, CoreModelTypes.Voltage targetTier, ResourceLocation machineIcon, List<CoreCatalogAddon> addons) {
-            public static NodeTierSnapshot of(CoreModelNode node) { return new NodeTierSnapshot(node.id, node.getTargetTier(), node.getMachineIcon(), copyEach(node.getAddons(), CoreCatalogAddon::copy)); }
-
-            public void applyTo(CoreModelNode node) {
-                setAddons(node, addons);
-                CoreMods.Adapter adapter = CoreMods.getAdapterForNode(node);
-                if (adapter != null) adapter.onAddonsUpdated(node);
-                node.setTargetTier(targetTier);
-                if (machineIcon != null) node.setMachineIcon(machineIcon);
-                node.markOverclockDirty();
-            }
-        }
-        public ChangeTiers {
-            previousSnapshots = List.copyOf(previousSnapshots);
-            newSnapshots = List.copyOf(newSnapshots);
-        }
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            for (NodeTierSnapshot snap : redo ? newSnapshots : previousSnapshots) {
-                CoreModelNode node = graph.findNodeById(snap.nodeId());
-                if (node == null) continue;
-                snap.applyTo(node);
-                if (node.isCompoundNode()) graph.syncCompoundParameters(node);
-            }
-            graph.invalidatePortStatsCache();
-        }
-        @Override public String getDescription() { return "Batch apply " + (targetTier != null ? targetTier.name : "tier") + " to " + newSnapshots.size() + " nodes"; }
     }
 
     /** Several commands as one step (Balance, auto-connect, Max Flow...). */
@@ -390,46 +343,6 @@ public class CoreHistory {
         @Override public String getDescription() { return "Modify Frame Properties"; }
     }
 
-    /** Shares or unshares machines: their group, and the machine settings that sharing copies between them. */
-    public record SetSharedGroup(Map<String, SharedState> before, Map<String, SharedState> after, String description) implements TwoWay {
-        public record SharedState(String group, ResourceLocation icon, boolean multiblock, List<CoreCatalogAddon> addons, CoreModelTypes.Voltage tier, CoreModelTypes.SteamMode steam, CoreModelTypes.Overclock overclock, int parallel, String rotorName, int rotorEfficiency, int rotorPower, int boilerThrottle) {
-            static SharedState of(CoreModelNode n) { return new SharedState(n.properties.get(CoreModelProps.SHARED_GROUP), n.getMachineIcon(), n.isMultiblock(), copyEach(n.getAddons(), CoreCatalogAddon::copy), n.getTargetTier(), n.getSteamMode(), n.getOverclockMode(), n.getParallel(), n.getRotorName(), n.getRotorEfficiency(), n.getRotorPower(), n.getBoilerThrottle()); }
-
-            void restore(CoreModelNode n) {
-                n.properties.set(CoreModelProps.SHARED_GROUP, group);
-                n.setMachineIcon(icon);
-                n.setMultiblock(multiblock);
-                n.getAddons().clear();
-                for (CoreCatalogAddon addon : addons) n.getAddons().add(addon.copy());
-                n.setTargetTier(tier);
-                n.setSteamMode(steam);
-                n.setOverclockMode(overclock);
-                n.setParallel(parallel);
-                n.setRotorName(rotorName);
-                n.setRotorEfficiency(rotorEfficiency);
-                n.setRotorPower(rotorPower);
-                n.setBoilerThrottle(boilerThrottle);
-                n.markOverclockDirty();
-            }
-        }
-
-        public static Map<String, SharedState> capture(Collection<CoreModelNode> nodes) {
-            Map<String, SharedState> map = new LinkedHashMap<>();
-            for (CoreModelNode n : nodes) map.put(n.id, SharedState.of(n));
-            return map;
-        }
-
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            (redo ? after : before).forEach((id, state) -> {
-                CoreModelNode node = graph.findNodeById(id);
-                if (node != null) state.restore(node);
-            });
-            graph.invalidatePortStatsCache();
-        }
-
-        @Override public String getDescription() { return description; }
-    }
-
     public record ModifyNote(String noteId, String oldTitle, String newTitle, String oldContent, String newContent, int oldColor, int newColor)
 
             implements TwoWay {
@@ -466,6 +379,7 @@ public class CoreHistory {
             if (node == null || val == null) return;
             setter.set(graph, node, val);
             if (node.isCompoundNode()) graph.syncCompoundParameters(node);
+            if (graph.isShared(node)) graph.syncSharedHardware(node);
         }
 
         @Override public String getDescription() { return "Modify " + label; }
@@ -544,90 +458,6 @@ public class CoreHistory {
         @Override public String getDescription() { return "Select alternative ingredient"; }
     }
 
-    /** Switches a node's machine and the settings that come with it. */
-    public static class SetMachineIcon implements TwoWay {
-        private record State(ResourceLocation icon, boolean multiblock, int parallel, CoreModelTypes.SteamMode steamMode,
-                             CoreModelTypes.Voltage tier, String name, List<CoreCatalogAddon> addons) {}
-        private final String nodeId;
-        private final State before;
-        private final State after;
-
-        public SetMachineIcon(CoreModelNode node, ResourceLocation oldIcon, ResourceLocation newIcon, boolean oldMultiblock, int oldParallel, CoreModelTypes.SteamMode oldSteamMode, CoreModelTypes.Voltage oldTier, String oldName, String newName, List<CoreCatalogAddon> oldAddons) {
-            nodeId = node.id;
-            before = new State(oldIcon, oldMultiblock, oldParallel, oldSteamMode, oldTier, oldName, oldAddons != null ? copyEach(oldAddons, CoreCatalogAddon::copy) : List.of());
-            after = new State(newIcon, node.isMultiblock(), node.getParallel(), node.getSteamMode(), node.getTargetTier(), newName, copyEach(node.getAddons(), CoreCatalogAddon::copy));
-        }
-
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            CoreModelNode node = graph.findNodeById(nodeId);
-            if (node == null) return;
-            State s = redo ? after : before;
-            node.setMachineIcon(s.icon());
-            node.setMultiblock(s.multiblock());
-            setAddons(node, s.addons());
-            node.setParallel(s.parallel());
-            node.setSteamMode(s.steamMode());
-            node.setTargetTier(s.tier());
-            if (s.name() != null) node.setName(s.name());
-            node.markOverclockDirty();
-            node.role.markDirty();
-            if (node.isCompoundNode()) graph.syncCompoundParameters(node);
-        }
-
-        @Override public String getDescription() { return "Switch machine icon to " + (after.icon() != null ? after.icon().getPath() : "none"); }
-    }
-
-    /** Changes every machine, junction and module pin of an ore line at once, as a single undo step. */
-    public record SwapOre(Map<String, NodeState> before, Map<String, NodeState> after, List<ConnectionEdge> edgesBefore, List<ConnectionEdge> edgesAfter)
-
-            implements TwoWay {
-        /** Everything a swap can change on one node. */
-        public interface NodeState {
-            void restore(CoreModelNode node);
-
-            static NodeState of(CoreModelNode node) {
-                if (node.isJunction()) { return new JunctionState(node.getRawName(), copyOf(node.getRerouteIngredient()), node.getTargetBatchAmount()); }
-                CoreModelNodeLogic.PortVisibility visibility = new CoreModelNodeLogic.PortVisibility();
-                visibility.copyFrom(node.portVisibility);
-                return new MachineState(SwitchRecipe.RecipeSnapshot.of(node), visibility);
-            }
-        }
-        private record MachineState(SwitchRecipe.RecipeSnapshot recipe, CoreModelNodeLogic.PortVisibility visibility) implements NodeState {
-            @Override public void restore(CoreModelNode node) {
-                recipe.applyTo(node);
-                // Ports are rebuilt from the recipe, which forgets which alternative was picked.
-                int count = Math.min(node.inputs.size(), recipe.inputs().size());
-                for (int i = 0; i < count; i++) node.inputs.get(i).selectAlternative(recipe.inputs().get(i).id);
-                node.portVisibility.copyFrom(visibility);
-            }
-        }
-        private record JunctionState(String name, CoreModelRecipe.Stack ingredient, double targetBatch) implements NodeState {
-            @Override public void restore(CoreModelNode node) {
-                if (ingredient == null) node.unbindRerouteIngredient();
-                else node.bindRerouteIngredient(ingredient.copy());
-                node.setName(name);
-                node.setTargetBatchAmount(targetBatch);
-            }
-        }
-        public SwapOre {
-            before = new LinkedHashMap<>(before);
-            after = new LinkedHashMap<>(after);
-            edgesBefore = new ArrayList<>(edgesBefore);
-            edgesAfter = new ArrayList<>(edgesAfter);
-        }
-        @Override public void apply(CoreModelGraph graph, boolean redo) {
-            (redo ? after : before).forEach((id, state) -> {
-                CoreModelNode node = graph.findNodeById(id);
-                if (node != null) state.restore(node);
-            });
-            graph.clearConnections();
-            graph.addConnections(redo ? edgesAfter : edgesBefore);
-            graph.invalidatePortStatsCache();
-        }
-        @Override public String getDescription() { return "Swap ore"; }
-        private static CoreModelRecipe.Stack copyOf(CoreModelRecipe.Stack stack) { return stack != null ? stack.copy() : null; }
-    }
-
     /** Swap Ore on a module card: the swap on its page, the card's slots and the wires on the page the card sits on, as one undo step. */
     public record SwapModuleOre(String moduleId, Command onPage, List<CoreModelRecipe.Stack> inputsBefore, List<CoreModelRecipe.Stack> outputsBefore, List<CoreModelRecipe.Stack> inputsAfter, List<CoreModelRecipe.Stack> outputsAfter, List<ConnectionEdge> edgesBefore, List<ConnectionEdge> edgesAfter) implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
@@ -649,79 +479,57 @@ public class CoreHistory {
         @Override public String getDescription() { return "Swap ore in module"; }
     }
 
-    /** Switches a node to another recipe in place, keeping the wires whose ingredient still fits. */
-    public record SwitchRecipe(String nodeId, RecipeSnapshot oldRecipe, RecipeSnapshot newRecipe, List<ConnectionEdge> oldEdges, List<ConnectionEdge> newEdges)
+    /**
+     * Any change to the machine, settings or recipe of some nodes, as one undo step: each node's saved data before and after,
+     * put back on the node with the same id, which keeps its place on the board. With wires given, the wires touching those nodes are put back too.
+     */
+    public record SetNodes(Map<String, CompoundTag> before, Map<String, CompoundTag> after, List<ConnectionEdge> edgesBefore, List<ConnectionEdge> edgesAfter, String description) implements TwoWay {
+        public SetNodes {
+            before = new LinkedHashMap<>(before);
+            after = new LinkedHashMap<>(after);
+            edgesBefore = edgesBefore != null ? touching(edgesBefore, before.keySet()) : null;
+            edgesAfter = edgesAfter != null ? touching(edgesAfter, before.keySet()) : null;
+        }
 
-            implements TwoWay {
-        public record RecipeSnapshot(
-                String name,
-                double baseDurationTicks,
-                double baseEUt,
-                CoreModelTypes.Voltage recipeTier,
-                ResourceLocation recipeCategoryId,
-                List<CoreModelRecipe.Stack> inputs,
-                List<CoreModelRecipe.Stack> outputs,
-                ResourceLocation machineIcon,
-                boolean isMultiblock,
-                CoreModelTypes.Voltage targetTier,
-                List<CoreCatalogAddon> addons,
-                List<ResourceLocation> availableWorkstations,
-                int parallel,
-                int customParallel,
-                CoreModelTypes.SteamMode steamMode,
-                CoreModelTypes.Overclock overclockMode,
-                boolean isGenerator,
-                CoreModelProps.Store properties,
-                CoreModelRecipe.Spec baseSpec
-        ) {
-            public static RecipeSnapshot of(CoreModelNode node) { return new RecipeSnapshot(node.getRawName(), node.getBaseDurationTicks(), node.getBaseEUt(), node.getRecipeTier(), node.getRecipeCategoryId(), copyEach(node.inputs, CoreModelRecipe.Stack::copy), copyEach(node.outputs, CoreModelRecipe.Stack::copy), node.getMachineIcon(), node.isMultiblock(), node.getTargetTier(), copyEach(node.getAddons(), CoreCatalogAddon::copy), new ArrayList<>(node.getAvailableWorkstations()), node.getParallel(), node.getCustomParallel(), node.getSteamMode(), node.getOverclockMode(), node.isGenerator(), node.properties.copy(), node.getBaseSpec()); }
-            public void applyTo(CoreModelNode node) {
-                CoreMods.Adapter oldAdapter = CoreMods.getAdapterForNode(node);
-                if (baseSpec != null) { node.setBaseSpec(baseSpec); } else {
-                    node.setBaseSpecOnly(null);
-                    setPorts(node.inputs, inputs);
-                    setPorts(node.outputs, outputs);
-                    node.markPortsDirty();
-                }
-                node.setName(name);
-                node.setBaseDurationTicks(baseDurationTicks);
-                node.setBaseEUt(baseEUt);
-                node.setRecipeTier(recipeTier);
-                node.setRecipeCategoryId(recipeCategoryId);
-                node.setMachineIcon(machineIcon);
-                node.setMultiblock(isMultiblock);
-                node.setTargetTier(targetTier);
-                node.setParallel(parallel);
-                node.setCustomParallel(customParallel);
-                node.setSteamMode(steamMode);
-                node.setOverclockMode(overclockMode);
-                node.setGenerator(isGenerator);
-                node.getAvailableWorkstations().clear();
-                node.getAvailableWorkstations().addAll(availableWorkstations);
-                setAddons(node, addons);
-                node.properties.copyFrom(properties);
-                CoreMods.Adapter newAdapter = CoreMods.getAdapterForNode(node);
-                if (oldAdapter != null && oldAdapter != newAdapter) {
-                    oldAdapter.onDetach(node);
-                    if (newAdapter != null) newAdapter.onAttach(node);
-                }
-                if (baseSpec != null) node.syncProjectedPorts();
-                else node.markPortsDirty();
-                node.markOverclockDirty();
-                node.role.markDirty();
-            }
+        /** The nodes' data as it is now, a compound machine's other layers included. */
+        public static Map<String, CompoundTag> save(Collection<CoreModelNode> nodes) {
+            Map<String, CompoundTag> saved = new LinkedHashMap<>();
+            for (CoreModelNode n : nodes) save(saved, n);
+            return saved;
         }
-        public SwitchRecipe {
-            oldEdges = new ArrayList<>(oldEdges);
-            newEdges = new ArrayList<>(newEdges);
+
+        /** Adds the node, and a compound machine's other layers, unless they are saved already. */
+        public static void save(Map<String, CompoundTag> saved, CoreModelNode node) {
+            List<CoreModelNode> layers = node.isCompoundNode() && node.parentGraph != null ? node.parentGraph.findCompoundSiblingNodes(node.getCompoundGroupId()) : List.of(node);
+            for (CoreModelNode n : layers) saved.computeIfAbsent(n.id, id -> n.serializeNBT());
         }
+
+        /** The step from {@code before} to now. {@code edgesBefore} is every wire before the change, or null when the change left the wires alone. */
+        public static SetNodes since(CoreModelGraph graph, Map<String, CompoundTag> before, List<ConnectionEdge> edgesBefore, String description) {
+            Map<String, CompoundTag> after = new LinkedHashMap<>();
+            for (String id : before.keySet()) { if (graph.findNodeById(id) != null) after.put(id, graph.findNodeById(id).serializeNBT()); }
+            return new SetNodes(before, after, edgesBefore, edgesBefore != null ? graph.getConnections() : null, description);
+        }
+
+        private static List<ConnectionEdge> touching(List<ConnectionEdge> edges, Set<String> ids) { return edges.stream().filter(e -> ids.contains(e.fromNodeId()) || ids.contains(e.toNodeId())).toList(); }
+
         @Override public void apply(CoreModelGraph graph, boolean redo) {
-            CoreModelNode node = graph.findNodeById(nodeId);
-            if (node != null) (redo ? newRecipe : oldRecipe).applyTo(node);
-            graph.removeConnectionIf(e -> e.fromNodeId().equals(nodeId) || e.toNodeId().equals(nodeId));
-            (redo ? newEdges : oldEdges).forEach(graph::addConnection);
+            for (CompoundTag tag : (redo ? after : before).values()) {
+                CoreModelNode node = graph.findNodeById(tag.getString("id"));
+                CoreModelNode saved = node != null ? CoreModelNode.deserializeNBT(tag) : null;
+                if (saved == null) continue;
+                double x = node.posX, y = node.posY;
+                node.copyFieldsFrom(saved, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
+                node.setPos(x, y);
+            }
+            List<ConnectionEdge> edges = redo ? edgesAfter : edgesBefore;
+            if (edges != null) {
+                graph.removeConnectionIf(e -> before.containsKey(e.fromNodeId()) || before.containsKey(e.toNodeId()));
+                graph.addConnections(edges);
+            }
             graph.invalidatePortStatsCache();
         }
-        @Override public String getDescription() { return "Switch recipe for " + newRecipe.name(); }
+
+        @Override public String getDescription() { return description; }
     }
 }

@@ -1,8 +1,8 @@
 package com.gtceu.calcboard;
-import com.gtceu.calcboard.CoreHistory.SwapOre.NodeState;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import com.gtceu.calcboard.CoreSolverOres.Items.*;
 import java.util.*;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 /**
  * Changes a whole ore processing line from one ore to another.
@@ -29,7 +29,7 @@ public final class CoreSolverOres {
     /**
      * @param leftBehind nodes that lost a wire because they could not follow the new ore
      */
-    public record Result(CoreHistory.SwapOre command, int changedMachines, Set<String> leftBehind) {}
+    public record Result(CoreHistory.SetNodes command, int changedMachines, Set<String> leftBehind) {}
     /**
      * Swap Ore on a module card. Nothing changes when a machine on its page can't follow: {@code blockedBy} names it.
      * @param cutOutside cards on the outer page that lost a wire because they don't take the new item
@@ -41,7 +41,7 @@ public final class CoreSolverOres {
     private record SlotMoves(int[] inputs, int[] outputs) {}
     private final CoreModelGraph graph;
     private final RecipeSource recipes;
-    private final Map<String, NodeState> before = new LinkedHashMap<>();
+    private final Map<String, CompoundTag> before = new LinkedHashMap<>();
     private final Map<String, SlotMoves> changed = new LinkedHashMap<>();
     private final Deque<Change> pending = new ArrayDeque<>();
     private List<ConnectionEdge> oldEdges = List.of();
@@ -103,7 +103,7 @@ public final class CoreSolverOres {
         }
         int machines = (int) changed.keySet().stream().filter(id -> isPlainMachine(graph.findNodeById(id))).count();
         if (machines == 0) {
-            new CoreHistory.SwapOre(before, Map.of(), oldEdges, oldEdges).undo(graph);
+            new CoreHistory.SetNodes(before, Map.of(), oldEdges, oldEdges, "").undo(graph);
             return null;
         }
         Set<String> leftBehind = new LinkedHashSet<>();
@@ -111,9 +111,7 @@ public final class CoreSolverOres {
         graph.clearConnections();
         graph.addConnections(newEdges);
         graph.invalidatePortStatsCache();
-        Map<String, NodeState> after = new LinkedHashMap<>();
-        for (String id : before.keySet()) after.put(id, NodeState.of(graph.findNodeById(id)));
-        return new Result(new CoreHistory.SwapOre(before, after, oldEdges, newEdges), machines, leftBehind);
+        return new Result(CoreHistory.SetNodes.since(graph, before, oldEdges, "Swap ore"), machines, leftBehind);
     }
 
     // ---------------------------------------------------------------- modules
@@ -374,7 +372,7 @@ public final class CoreSolverOres {
         if (target != null && !Objects.equals(from.id, to.id)) { pending.add(new Change(target, edge.inputIndex(), from.copy(), to.copy())); }
     }
 
-    private void remember(CoreModelNode node) { before.computeIfAbsent(node.id, id -> NodeState.of(node)); }
+    private void remember(CoreModelNode node) { CoreHistory.SetNodes.save(before, node); }
 
     private static void moveVisibility(CoreModelNode node, int[] inputs, int[] outputs) {
         CoreModelNodeLogic.PortVisibility old = new CoreModelNodeLogic.PortVisibility();
