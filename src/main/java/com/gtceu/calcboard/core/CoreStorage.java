@@ -1,7 +1,10 @@
 package com.gtceu.calcboard.core;
+import com.gtceu.calcboard.CalcBoardMod;
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle;
-import java.io.File;
+import java.io.*;
 import java.nio.file.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
@@ -163,6 +166,7 @@ public class CoreStorage {
                 CompoundTag extTag = entry.getValue().serialize();
                 if (extTag != null) rootTag.put(entry.getKey(), extTag);
             }
+            Backups.beforeSave(file, rootTag.getList("pages", Tag.TAG_COMPOUND).size());
             // Write a temp file first, so a crash mid-save never leaves a broken board file.
             File tempFile = new File(file.getParentFile(), file.getName() + ".tmp");
             NbtIo.writeCompressed(rootTag, tempFile);
@@ -178,6 +182,7 @@ public class CoreStorage {
         try {
             if (file == null || !file.exists()) return false;
             CompoundTag rootTag = NbtIo.readCompressed(file);
+            Backups.pagesOnDisk.put(file, rootTag.getList("pages", Tag.TAG_COMPOUND).size());
             settings.deserializeNBT(rootTag);
             if (rootTag.contains("categoryPresets", Tag.TAG_COMPOUND)) { CoreModelTypes.Presets.INSTANCE.deserializeNBT(rootTag.getCompound("categoryPresets")); }
             else { CoreModelTypes.Presets.INSTANCE.clearAll(); }
@@ -193,6 +198,16 @@ public class CoreStorage {
             e.printStackTrace();
             return false;
         }
+    }
+
+    /** Saves the board, backs it up, and loads the backup in its place. The backup is read first, since backing up may prune it. */
+    public void restoreBackup(File backup) throws IOException {
+        saveForCurrentContext();
+        File board = getDefaultSaveFile();
+        byte[] data = Files.readAllBytes(backup.toPath());
+        Backups.copy(board, Backups.pagesOnDisk.remove(board));
+        Files.write(board.toPath(), data);
+        reloadForCurrentContext();
     }
 
     public File getSaveDirectory() {
@@ -213,6 +228,43 @@ public class CoreStorage {
             } catch (Throwable ignored) {}
         }
         return new File(getSaveDirectory(), "calcboard_save.nbt");
+    }
+
+    /** Copies of a board file in a "backups" folder beside it, named by time and page count: before the first save over it in a game session, before a save that drops pages, and before a restore. Keeps the newest KEEP. */
+    public static final class Backups {
+        public static final int KEEP = 20;
+        private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS", Locale.ROOT);
+        private static final Set<File> backedUp = new HashSet<>();
+        /** Page count of each board file as last read or written. */
+        static final Map<File, Integer> pagesOnDisk = new ConcurrentHashMap<>();
+
+        static synchronized void beforeSave(File board, int pages) {
+            Integer before = pagesOnDisk.put(board, pages);
+            if (backedUp.add(board) || before != null && pages < before) copy(board, before);
+        }
+
+        /** Never throws: a failed backup must not stop a save. */
+        static void copy(File board, Integer pages) {
+            if (!board.exists()) return;
+            try {
+                File dir = new File(board.getParentFile(), "backups");
+                dir.mkdirs();
+                Files.copy(board.toPath(), new File(dir, LocalDateTime.now().format(NAME) + (pages == null ? "" : "_" + pages + "p") + ".nbt").toPath(), StandardCopyOption.REPLACE_EXISTING);
+                List<File> all = list(board);
+                for (File old : all.subList(Math.min(KEEP, all.size()), all.size())) old.delete();
+            } catch (Exception e) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] Board backup failed: {}", e.toString()); }
+        }
+
+        /** The backups of a board file, newest first. */
+        public static List<File> list(File board) {
+            File[] files = new File(board.getParentFile(), "backups").listFiles((dir, name) -> name.matches("\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d-\\d{3}(_\\d+p)?\\.nbt"));
+            return files == null ? List.of() : Arrays.stream(files).sorted(Comparator.comparing(File::getName).reversed()).toList();
+        }
+
+        /** "2026-12-20 14:03:05" from a backup's name. */
+        public static String when(File backup) { return backup.getName().substring(0, 10) + " " + backup.getName().substring(11, 19).replace('-', ':'); }
+        /** The page count in a backup's name, or -1 when it was not known. */
+        public static int pages(File backup) { return backup.getName().length() > 27 ? Integer.parseInt(backup.getName().substring(24, backup.getName().length() - 5)) : -1; }
     }
 
     /** Lets an optional part (AE2) keep its own data in the board save without the core knowing about it. */

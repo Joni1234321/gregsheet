@@ -10,6 +10,7 @@ import com.gtceu.calcboard.core.CoreStorageBlueprints.Disk.SavedBlueprintEntry;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -17,9 +18,9 @@ import net.minecraft.sounds.*;
 import net.minecraft.world.item.ItemStack;
 import static com.gtceu.calcboard.core.CoreUtil.*;
 import static com.gtceu.calcboard.client.ClientGui.Safety.*;
-/** The Blueprints pop-up: Files, Import and Export, for one page or a whole folder. */
+/** The Blueprints pop-up: Files, Import and Export, for one page or a whole folder, and Backups of the board file. */
 public class ClientDialogBlueprints extends ClientDialog.Popup {
-    public enum Tab { FILES, IMPORT, EXPORT }
+    public enum Tab { FILES, IMPORT, EXPORT, BACKUPS }
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm");
     private static final int ROW_H = 20;
     private Tab tab = Tab.FILES;
@@ -28,6 +29,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
     private final EditBox titleBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.dialog.bp_title_label"), 64);
     private final EditBox descBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.dialog.export_bp_desc_hint"), 120);
     private List<SavedBlueprintEntry> files = List.of();
+    private List<File> backups = List.of();
     /** What the Import and Export tabs show; the import is null until there is something to import. */
     private Subject importing, exporting;
 
@@ -90,6 +92,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
         scroll.toTop();
         searchBox.setFocused(false);
         if (t == Tab.FILES) files = Disk.listSavedBlueprints();
+        if (t == Tab.BACKUPS) backups = CoreStorage.Backups.list(CoreStorage.getInstance().getDefaultSaveFile());
         if (t == Tab.IMPORT && importing == null) importing = Subject.fromClipboard();
         if (t == Tab.EXPORT) {
             if (exporting == null) {
@@ -120,6 +123,7 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             case FILES -> drawFiles(k, x + 10, y + 46, w - 20);
             case IMPORT -> drawImport(k, x + 10, y + 46, w - 20);
             case EXPORT -> drawExport(k, x + 10, y + 46, w - 20);
+            case BACKUPS -> drawBackups(k, x + 10, y + 46, w - 20);
         }
         hint(k, dlg("bp_hint_" + lower(tab.name())));
     }
@@ -264,6 +268,29 @@ public class ClientDialogBlueprints extends ClientDialog.Popup {
             if (k.hover(ix, y, 16, 16)) k.tooltip = List.of(ClientDialog.line(stack.getDisplayName(), ClientGuiFormat.formatRate(stack.amount, stack), Theme.TEXT));
             ix += 20;
         }
+    }
+
+    private void drawBackups(Kit k, int x, int y, int w) {
+        int listH = buttonY() - 6 - y;
+        k.list(scroll, backups, x, y, w, listH, ROW_H, (file, i, rx, ry, rw) -> {
+            k.rightHit(rx, ry, rw, ROW_H, () -> openMenu(menu -> menu.add(dlg("btn_open_folder"), () -> Util.getPlatform().openFile(file.getParentFile()))));
+            k.row(rx, ry, rw, ROW_H, Toggle.OFF, () -> parent.dialogManager.openConfirm(dlg("backup_load_title"), dlg("backup_load_desc"), dlg("backup_load"), () -> restore(file)));
+            int sizeX = k.textRight(fmt("%.0f KB", Math.ceil(file.length() / 1024.0)), rx + rw - 6, ry + 6, Theme.FAINT);
+            if (CoreStorage.Backups.pages(file) >= 0) k.textRight(count(CoreStorage.Backups.pages(file), "page"), sizeX - 12, ry + 6, Theme.MUTED);
+            k.text(CoreStorage.Backups.when(file), rx + 6, ry + 6, Theme.TEXT);
+        });
+        if (backups.isEmpty()) k.textCenter(dlg("backup_empty"), x + w / 2, y + listH / 2 - 4, Theme.MUTED);
+    }
+
+    /** Loads a backup in place of the board (backing the board up first) and reopens the screen on it. */
+    private void restore(File backup) {
+        try { CoreStorage.getInstance().restoreBackup(backup); } catch (Exception e) {
+            notice("backup_load_fail");
+            return;
+        }
+        ClientGui.Prefs.INSTANCE.applyPreferencesTo(CoreStorage.getInstance());
+        notice("backup_loaded", CoreStorage.Backups.when(backup));
+        ClientGuiScreen.openScreen(parent);
     }
 
     // ---------------------------------------------------------------- actions
