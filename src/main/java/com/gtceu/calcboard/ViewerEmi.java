@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientSearch.ParsedQuery;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import dev.emi.emi.api.*;
@@ -591,14 +592,14 @@ public class ViewerEmi implements EmiPlugin {
             used[match] = true;
         }
 
-        public static List<Chances.SlotChance> extractSlotChances(EmiRecipe recipe, boolean isInput) {
+        public static List<Chances.SlotChance> extractSlotChances(EmiRecipe recipe, Side side) {
             var list = new ArrayList<Chances.SlotChance>();
             if (recipe == null) return list;
             Object backing = Details.unwrapBackingRecipe(recipe);
             if (backing == null) return list;
-            String key = isInput ? "inputs" : "outputs";
+            String key = side == Side.INPUT ? "inputs" : "outputs";
             if (CoreUtil.ModCompat.isGTLoaded() && CompatGregtechRecipes.Handler.isGTRecipe(backing)) {
-                for (String k : new String[]{key, isInput ? "tickInputs" : "tickOutputs"}) {
+                for (String k : new String[]{key, side == Side.INPUT ? "tickInputs" : "tickOutputs"}) {
                     var stacks = CompatGregtechRecipes.Ingredients.extractGTRecipeContents(backing, k);
                     if (stacks == null) continue;
                     for (CoreModelRecipe.Stack is : stacks) { if (is != null && is.id != null) list.add(new SlotChance(is.id, is.chance, is.tierChanceBoost)); }
@@ -606,7 +607,7 @@ public class ViewerEmi implements EmiPlugin {
                 if (!list.isEmpty()) return list;
             }
             // Create: getRollableResults() gives ProcessingOutputs with a stack and a chance.
-            if (!isInput && Reflect.call(backing, "getRollableResults") instanceof List<?> rollables) {
+            if (side == Side.OUTPUT && Reflect.call(backing, "getRollableResults") instanceof List<?> rollables) {
                 for (Object po : rollables) {
                     if (Reflect.call(po, "getStack") instanceof ItemStack is && Reflect.call(po, "getChance") instanceof Number n) {
                         ResourceLocation id = ForgeRegistries.ITEMS.getKey(is.getItem());
@@ -920,7 +921,7 @@ public class ViewerEmi implements EmiPlugin {
                 tickInputs = CompatGregtechRecipes.Ingredients.extractTickIngredients(backing, "tickInputs", details.durationTicks);
                 tickOutputs = CompatGregtechRecipes.Ingredients.extractTickIngredients(backing, "tickOutputs", details.durationTicks);
             }
-            var inputChances = Chances.extractSlotChances(recipe, true);
+            var inputChances = Chances.extractSlotChances(recipe, Side.INPUT);
             boolean[] usedInputChances = new boolean[inputChances.size()];
             for (int i = 0; i < recipe.getInputs().size(); i++) {
                 CoreModelRecipe.Stack in = convertInput(node, recipe.getInputs().get(i), tickInputs);
@@ -929,7 +930,7 @@ public class ViewerEmi implements EmiPlugin {
                 node.addInput(in);
             }
             addMissingTickIngredients(tickInputs, node.inputs, node::addInput);
-            var outputChances = Chances.extractSlotChances(recipe, false);
+            var outputChances = Chances.extractSlotChances(recipe, Side.OUTPUT);
             boolean[] usedOutputChances = new boolean[outputChances.size()];
             for (int i = 0; i < recipe.getOutputs().size(); i++) {
                 EmiStack outStack = recipe.getOutputs().get(i);

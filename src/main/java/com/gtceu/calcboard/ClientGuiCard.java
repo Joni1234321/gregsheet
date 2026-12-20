@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
@@ -63,17 +64,17 @@ public class ClientGuiCard {
     public int calculateAutoHeight() { return getLayoutBounds().autoHeight; }
     public int getHeight() { return getLayoutBounds().cardHeight; }
 
-    public float portX(boolean isInput, int index) {
-        var port = getLayoutBounds().findPort(isInput, index);
+    public float portX(Side side, int index) {
+        var port = getLayoutBounds().findPort(side, index);
         if (port != null) return port.anchorX();
-        boolean onRight = isInput == node.isFlipped;
+        boolean onRight = (side == Side.INPUT) == node.isFlipped;
         if (node.isJunction()) return (float) (node.posX + (onRight ? 32 : 0));
         return (float) (node.posX + (onRight ? node.getCardWidth() - 6 : 6));
     }
 
-    public float portY(boolean isInput, int index) {
+    public float portY(Side side, int index) {
         var bounds = getLayoutBounds();
-        var port = bounds.findPort(isInput, index);
+        var port = bounds.findPort(side, index);
         if (port != null) return port.anchorY();
         if (node.isJunction()) return (float) (node.posY + 16);
         return bounds.contentStartY + index * 18 + 8;
@@ -83,49 +84,49 @@ public class ClientGuiCard {
     public int getHoveredInputPortIndex(double canvasMouseX, double canvasMouseY) { return getLayoutBounds().getHoveredInputPortIndex(canvasMouseX, canvasMouseY); }
     public int getHoveredOutputPortIndex(double canvasMouseX, double canvasMouseY) { return getLayoutBounds().getHoveredOutputPortIndex(canvasMouseX, canvasMouseY); }
 
-    public boolean isPortOverlapping(boolean isInput, int index, double minX, double minY, double maxX, double maxY) {
-        double[] b = getLayoutBounds().getPortBounds(isInput, index);
+    public boolean isPortOverlapping(Side side, int index, double minX, double minY, double maxX, double maxY) {
+        double[] b = getLayoutBounds().getPortBounds(side, index);
         return b != null && b[0] < maxX && b[2] > minX && b[1] < maxY && b[3] > minY;
     }
 
     /** Right-clicking a slot offers its options. Junctions have none, so there it only cuts the wires. */
-    public void handlePortRightClick(boolean isInput, int portIndex) {
-        if (parent != null && parent.openPortMenu(this, isInput, portIndex)) return;
-        hidePortAndDisconnectWires(isInput, portIndex);
+    public void handlePortRightClick(Side side, int portIndex) {
+        if (parent != null && parent.openPortMenu(this, side, portIndex)) return;
+        hidePortAndDisconnectWires(side, portIndex);
     }
 
-    public void hidePortAndDisconnectWires(boolean isInput, int portIndex) {
-        if (parent != null && parent.getGraph() != null) { disconnectPortWires(parent.getGraph(), isInput, portIndex); }
+    public void hidePortAndDisconnectWires(Side side, int portIndex) {
+        if (parent != null && parent.getGraph() != null) { disconnectPortWires(parent.getGraph(), side, portIndex); }
         if (!node.isJunction()) {
-            if (isInput) { node.hideInputPort(portIndex); }
+            if (side == Side.INPUT) { node.hideInputPort(portIndex); }
             else { node.hideOutputPort(portIndex); }
         }
         invalidateCache();
         playClickSound(0.9F);
     }
 
-    public boolean isPortWired(boolean isInput, int portIndex) { return parent != null && parent.getGraph() != null && !findPortWires(parent.getGraph(), isInput, portIndex).isEmpty(); }
+    public boolean isPortWired(Side side, int portIndex) { return parent != null && parent.getGraph() != null && !findPortWires(parent.getGraph(), side, portIndex).isEmpty(); }
 
     /** Cuts the wires of one slot as a single undo step and keeps the slot visible. */
-    public void cutPortWires(boolean isInput, int portIndex) {
+    public void cutPortWires(Side side, int portIndex) {
         if (parent == null || parent.getGraph() == null) return;
         var cuts = new ArrayList<CoreHistory.Command>();
-        for (CoreModelGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), isInput, portIndex)) { cuts.add(new CoreHistory.DisconnectWire(edge)); }
+        for (CoreModelGraph.ConnectionEdge edge : disconnectPortWires(parent.getGraph(), side, portIndex)) { cuts.add(new CoreHistory.DisconnectWire(edge)); }
         if (cuts.isEmpty()) return;
         parent.recordCommand(new CoreHistory.Compound(cuts, "Cut wires"));
         invalidateCache();
     }
 
-    private List<CoreModelGraph.ConnectionEdge> disconnectPortWires(CoreModelGraph graph, boolean isInput, int portIndex) {
-        var wires = findPortWires(graph, isInput, portIndex);
+    private List<CoreModelGraph.ConnectionEdge> disconnectPortWires(CoreModelGraph graph, Side side, int portIndex) {
+        var wires = findPortWires(graph, side, portIndex);
         wires.forEach(graph::removeConnection);
         return wires;
     }
 
-    private List<CoreModelGraph.ConnectionEdge> findPortWires(CoreModelGraph graph, boolean isInput, int portIndex) {
+    private List<CoreModelGraph.ConnectionEdge> findPortWires(CoreModelGraph graph, Side side, int portIndex) {
         var wires = new ArrayList<CoreModelGraph.ConnectionEdge>();
         for (CoreModelGraph.ConnectionEdge e : graph.getConnections()) {
-            boolean matches = isInput ? e.toNodeId().equals(node.id) && e.inputIndex() == portIndex : e.fromNodeId().equals(node.id) && e.outputIndex() == portIndex;
+            boolean matches = side == Side.INPUT ? e.toNodeId().equals(node.id) && e.inputIndex() == portIndex : e.fromNodeId().equals(node.id) && e.outputIndex() == portIndex;
             if (matches) wires.add(e);
         }
         return wires;
@@ -248,13 +249,13 @@ public class ClientGuiCard {
             int inPort = widget.getHoveredInputPortIndex(mouseX, mouseY);
             if (inPort >= 0) {
                 if (Screen.hasShiftDown()) { scaleLoopOnShiftClick(widget, inPort); }
-                else { widget.handlePortRightClick(true, inPort); }
+                else { widget.handlePortRightClick(Side.INPUT, inPort); }
                 return true;
             }
             int outPort = widget.getHoveredOutputPortIndex(mouseX, mouseY);
             if (outPort >= 0) {
                 if (isVoidToggleModifier()) { widget.toggleOutputPortVoid(outPort); }
-                else { widget.handlePortRightClick(false, outPort); }
+                else { widget.handlePortRightClick(Side.OUTPUT, outPort); }
                 return true;
             }
             return false;
@@ -429,7 +430,7 @@ public class ClientGuiCard {
             widget.invalidateCache();
             if (parent != null) {
                 ResourceLocation newAlt = in.id;
-                if (oldAlt != null && !oldAlt.equals(newAlt)) { parent.recordCommand(new CoreHistory.SelectAlternative(node.id, inIdx, true, oldAlt, newAlt)); }
+                if (oldAlt != null && !oldAlt.equals(newAlt)) { parent.recordCommand(new CoreHistory.SelectAlternative(node.id, inIdx, Side.INPUT, oldAlt, newAlt)); }
                 parent.getGraph().cleanupInvalidConnections();
                 parent.markSummaryDirty();
             }

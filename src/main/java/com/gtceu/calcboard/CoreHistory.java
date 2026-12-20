@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
@@ -446,13 +447,13 @@ public class CoreHistory {
     }
 
     /** Picks an alternative ingredient on a slot. */
-    public record SelectAlternative(String nodeId, int slotIndex, boolean isInput, ResourceLocation oldAlternativeId, ResourceLocation newAlternativeId)
+    public record SelectAlternative(String nodeId, int slotIndex, Side side, ResourceLocation oldAlternativeId, ResourceLocation newAlternativeId)
 
             implements TwoWay {
         @Override public void apply(CoreModelGraph graph, boolean redo) {
             CoreModelNode node = graph.findNodeById(nodeId);
             if (node == null) return;
-            List<CoreModelRecipe.Stack> list = isInput ? node.inputs : node.outputs;
+            List<CoreModelRecipe.Stack> list = side == Side.INPUT ? node.inputs : node.outputs;
             if (slotIndex >= 0 && slotIndex < list.size()) list.get(slotIndex).selectAlternative(redo ? newAlternativeId : oldAlternativeId);
         }
         @Override public String getDescription() { return "Select alternative ingredient"; }

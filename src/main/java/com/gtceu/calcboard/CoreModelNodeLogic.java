@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelNode.PortOrigin;
 import java.util.*;
 import java.util.stream.*;
@@ -431,50 +432,50 @@ public final class CoreModelNodeLogic {
     /** Flow rates of a node's inputs and outputs. */
     public static final class Rates {
         private Rates() {}
-        private static List<CoreModelRecipe.Stack> slots(CoreModelNode node, boolean input) { return input ? node.inputs : node.outputs; }
-        private static double chance(CoreModelNode node, int index, boolean input) { return input ? getEffectiveInputChance(node, index) : getEffectiveOutputChance(node, index); }
+        private static List<CoreModelRecipe.Stack> slots(CoreModelNode node, Side side) { return side == Side.INPUT ? node.inputs : node.outputs; }
+        private static double chance(CoreModelNode node, int index, Side side) { return side == Side.INPUT ? getEffectiveInputChance(node, index) : getEffectiveOutputChance(node, index); }
 
         /** Rate of one slot at the given cycles per second, after the mod adapter's adjustments. */
-        private static double slotRate(CoreModelNode node, int index, boolean input, double cps, boolean effective, boolean nominal) {
-            CoreModelRecipe.Stack s = slots(node, input).get(index);
-            double r = s.isStressUnit() ? computeStressRate(node, s, effective, nominal) : s.amount * chance(node, index, input) * cps;
-            return CoreMods.getAdapterForNode(node).computeEffectiveIngredientRate(node, s, input, r);
+        private static double slotRate(CoreModelNode node, int index, Side side, double cps, boolean effective, boolean nominal) {
+            CoreModelRecipe.Stack s = slots(node, side).get(index);
+            double r = s.isStressUnit() ? computeStressRate(node, s, effective, nominal) : s.amount * chance(node, index, side) * cps;
+            return CoreMods.getAdapterForNode(node).computeEffectiveIngredientRate(node, s, side, r);
         }
 
         /** All slots summed per ingredient. Junctions report their external drain or supply instead. */
-        private static Map<CoreModelRecipe.Stack, Double> sumRates(CoreModelNode node, boolean input, boolean effective, boolean postEvent) {
+        private static Map<CoreModelRecipe.Stack, Double> sumRates(CoreModelNode node, Side side, boolean effective, boolean postEvent) {
             var rates = new LinkedHashMap<CoreModelRecipe.Stack, Double>();
-            if (node.isJunction() && (effective || !input)) {
-                double rate = input ? (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0) : (node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0);
+            if (node.isJunction() && (effective || side == Side.OUTPUT)) {
+                double rate = side == Side.INPUT ? (node.isFixedDrain() ? node.getExternalDrainRate() : 0.0) : (node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0);
                 if (rate > 0.0 && node.getJunctionIngredient() != null) rates.put(node.getJunctionIngredient(), rate);
                 return rates;
             }
             double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
-            var slots = slots(node, input);
-            for (int i = 0; i < slots.size(); i++) { rates.merge(slots.get(i), slotRate(node, i, input, cps, effective, false), Double::sum); }
+            var slots = slots(node, side);
+            for (int i = 0; i < slots.size(); i++) { rates.merge(slots.get(i), slotRate(node, i, side, cps, effective, false), Double::sum); }
             if (postEvent) {
-                try { MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PostCalculation(node, input ? rates : Collections.emptyMap(), input ? Collections.emptyMap() : rates)); } catch (Throwable ignored) {}
+                try { MinecraftForge.EVENT_BUS.post(new CoreModelTypes.Events.Node.PostCalculation(node, side == Side.INPUT ? rates : Collections.emptyMap(), side == Side.INPUT ? Collections.emptyMap() : rates)); } catch (Throwable ignored) {}
             }
             return rates;
         }
 
-        public static Map<CoreModelRecipe.Stack, Double> calculateInputRates(CoreModelNode node) { return sumRates(node, true, false, true); }
-        public static Map<CoreModelRecipe.Stack, Double> calculateOutputRates(CoreModelNode node) { return sumRates(node, false, false, true); }
-        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates(CoreModelNode node, boolean postEvent) { return sumRates(node, true, true, postEvent); }
-        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates(CoreModelNode node, boolean postEvent) { return sumRates(node, false, true, postEvent); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateInputRates(CoreModelNode node) { return sumRates(node, Side.INPUT, false, true); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateOutputRates(CoreModelNode node) { return sumRates(node, Side.OUTPUT, false, true); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveInputRates(CoreModelNode node, boolean postEvent) { return sumRates(node, Side.INPUT, true, postEvent); }
+        public static Map<CoreModelRecipe.Stack, Double> calculateEffectiveOutputRates(CoreModelNode node, boolean postEvent) { return sumRates(node, Side.OUTPUT, true, postEvent); }
 
         public static double getInputSlotRate(CoreModelNode node, int index, boolean effective) {
             if (index < 0 || index >= node.inputs.size()) return 0.0;
             if (node.isJunction()) return node.isFixedDrain() ? node.getExternalDrainRate() : 0.0;
             double cps = effective ? node.getEffectiveCyclesPerSecond() : node.getNominalCyclesPerSecond();
-            return slotRate(node, index, true, cps, effective, !effective);
+            return slotRate(node, index, Side.INPUT, cps, effective, !effective);
         }
 
         public static double getOutputSlotRate(CoreModelNode node, int index, boolean effective) {
             if (index < 0 || index >= node.outputs.size()) return 0.0;
             if (node.isJunction()) return node.isExternalSupply() ? node.getExternalSupplyRate() : 0.0;
             double cps = effective ? node.getEffectiveCyclesPerSecond() : node.role.getCyclesPerSecond();
-            return slotRate(node, index, false, cps, effective, false);
+            return slotRate(node, index, Side.OUTPUT, cps, effective, false);
         }
 
         public static double getEffectiveInputChance(CoreModelNode node, int inputIndex) {
@@ -493,24 +494,24 @@ public final class CoreModelNodeLogic {
 
         public static double calculateSingleMachineOutputRate(CoreModelNode node, CoreModelRecipe.Stack out) {
             if (out == null || !node.role.isOperational(null)) return 0.0;
-            return singleMachineRate(node, out, false);
+            return singleMachineRate(node, out, Side.OUTPUT);
         }
 
         public static double calculateSingleMachineInputRate(CoreModelNode node, CoreModelRecipe.Stack in) {
             if (in == null) return 0.0;
-            return singleMachineRate(node, in, true);
+            return singleMachineRate(node, in, Side.INPUT);
         }
 
-        private static double singleMachineRate(CoreModelNode node, CoreModelRecipe.Stack s, boolean input) {
+        private static double singleMachineRate(CoreModelNode node, CoreModelRecipe.Stack s, Side side) {
             double baseRate;
             if (s.isStressUnit()) { baseRate = node.getEnergyType() == CoreModelTypes.Energy.KINETIC_SU ? node.role.getSingleMachinePower() : s.amount * node.getTotalParallel(); }
             else {
                 double singleCps = Performance.computeSingleMachineCyclesPerSecond(node) * node.getTotalParallel();
-                int idx = findSlot(slots(node, input), s);
-                double effChance = idx >= 0 ? chance(node, idx, input) : s.getEffectiveChance(node.getTierDelta());
+                int idx = findSlot(slots(node, side), s);
+                double effChance = idx >= 0 ? chance(node, idx, side) : s.getEffectiveChance(node.getTierDelta());
                 baseRate = s.amount * effChance * singleCps;
             }
-            return CoreMods.getAdapterForNode(node).computeSingleMachineIngredientRate(node, s, input, baseRate);
+            return CoreMods.getAdapterForNode(node).computeSingleMachineIngredientRate(node, s, side, baseRate);
         }
 
         /** The slot holding this exact stack, else the first equal one. */

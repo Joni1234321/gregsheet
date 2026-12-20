@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -197,8 +198,8 @@ public class ViewerJei implements IModPlugin {
                 if (gtIns != null) inputs.addAll(gtIns);
                 if (gtOuts != null) outputs.addAll(gtOuts);
             }
-            if (inputs.isEmpty()) inputs.addAll(collector.extract(false));
-            if (outputs.isEmpty()) outputs.addAll(collector.extract(true));
+            if (inputs.isEmpty()) inputs.addAll(collector.extract(Side.OUTPUT));
+            if (outputs.isEmpty()) outputs.addAll(collector.extract(Side.INPUT));
             if (inputs.isEmpty() || outputs.isEmpty()) ViewerJei.Converter.extractVanillaRecipeContents(recipe, inputs, outputs);
             StringBuilder inSb = new StringBuilder();
             StringBuilder outSb = new StringBuilder();
@@ -360,10 +361,10 @@ public class ViewerJei implements IModPlugin {
         @Override public void createFocusLink(IIngredientAcceptor<?>... acceptors) {}
 
         /** One stack per slot (first fluid, else first item), the rest as alternatives. */
-        List<CoreModelRecipe.Stack> extract(boolean outputs) {
+        List<CoreModelRecipe.Stack> extract(Side side) {
             var list = new ArrayList<CoreModelRecipe.Stack>();
             for (CollectedSlot slot : slots) {
-                boolean wanted = outputs ? slot.role == RecipeIngredientRole.OUTPUT : slot.role == RecipeIngredientRole.INPUT || slot.role == RecipeIngredientRole.CATALYST;
+                boolean wanted = side == Side.OUTPUT ? slot.role == RecipeIngredientRole.OUTPUT : slot.role == RecipeIngredientRole.INPUT || slot.role == RecipeIngredientRole.CATALYST;
                 if (!wanted) continue;
                 CoreModelRecipe.Stack stack = null;
                 if (!slot.fluidStacks.isEmpty()) {
@@ -463,8 +464,8 @@ public class ViewerJei implements IModPlugin {
                 addAll(outputs, CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "outputs"));
                 addAll(outputs, CompatGregtechRecipes.Ingredients.extractTickIngredients(recipe, "tickOutputs", details.durationTicks));
             }
-            if (inputs.isEmpty()) inputs.addAll(collector.extract(false));
-            if (outputs.isEmpty()) outputs.addAll(collector.extract(true));
+            if (inputs.isEmpty()) inputs.addAll(collector.extract(Side.OUTPUT));
+            if (outputs.isEmpty()) outputs.addAll(collector.extract(Side.INPUT));
             if (isGT) {
                 syncSlotChances(inputs, CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "inputs"));
                 syncSlotChances(outputs, CompatGregtechRecipes.Ingredients.extractGTRecipeContents(recipe, "outputs"));

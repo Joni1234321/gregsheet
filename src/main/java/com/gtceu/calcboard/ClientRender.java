@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import java.util.*;
@@ -508,16 +509,16 @@ public final class ClientRender {
             if (!(canvasMouseX >= qx - 23 && canvasMouseX <= qx + 1 && canvasMouseY >= qy - 62 && canvasMouseY <= qy + 12)) return;
             CoreModelNode srcNode = markerHandler.quickAddWireSourceNode;
             int portIdx = markerHandler.quickAddWirePortIdx;
-            boolean isInput = markerHandler.quickAddWireIsInput;
-            CoreSolver.PortFlowStats stats = (graph != null && srcNode != null) ? (isInput ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx)) : null;
+            Side side = markerHandler.quickAddWireSide;
+            CoreSolver.PortFlowStats stats = (graph != null && srcNode != null) ? (side == Side.INPUT ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx)) : null;
             // A missing (input) or spare (output) amount adds a supply or drain button below.
             boolean twoButtons = stats != null && Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) > EPS;
             int top = twoButtons ? 60 : 36;
             graphics.fill((int) (qx - 23), (int) (qy - top), (int) (qx + 1), (int) (qy - 11), Theme.PANEL);
             graphics.renderOutline((int) (qx - 23), (int) (qy - top), 24, top - 11, Theme.LINE);
             double lowerY = qy - 34;
-            if (twoButtons) { hudButton(graphics, font, qx - 21, lowerY, canvasMouseX, canvasMouseY, isInput ? "↑" : "↓", isInput ? Theme.INPUT : Theme.OUTPUT); }
-            hudButton(graphics, font, qx - 21, twoButtons ? qy - 58 : lowerY, canvasMouseX, canvasMouseY, isInput ? "∞" : "✕", isInput ? Theme.INPUT : Theme.VOIDED);
+            if (twoButtons) { hudButton(graphics, font, qx - 21, lowerY, canvasMouseX, canvasMouseY, side == Side.INPUT ? "↑" : "↓", side == Side.INPUT ? Theme.INPUT : Theme.OUTPUT); }
+            hudButton(graphics, font, qx - 21, twoButtons ? qy - 58 : lowerY, canvasMouseX, canvasMouseY, side == Side.INPUT ? "∞" : "✕", side == Side.INPUT ? Theme.INPUT : Theme.VOIDED);
         }
 
         private static void hudButton(GuiGraphics graphics, Font font, double bx, double by, double mx, double my, String icon, int color) { ClientRenderBox.drawBtn(graphics, font, icon, (int) bx, (int) by, 20, 20, mx, my, color, color); }
@@ -610,14 +611,14 @@ public final class ClientRender {
         ) {}
         private record PortAnchor(float x, float y, float dirX) {}
 
-        private static PortAnchor resolvePortAnchor(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets, CoreModelNode node, int portIndex, boolean isInput) {
-            if (node == null) { return new PortAnchor(0, 0, isInput ? -1.0f : 1.0f); }
+        private static PortAnchor resolvePortAnchor(CoreModelGraph graph, Function<CoreModelNode, ClientGuiCard> widgets, CoreModelNode node, int portIndex, Side side) {
+            if (node == null) { return new PortAnchor(0, 0, side == Side.INPUT ? -1.0f : 1.0f); }
             // Inputs point left and outputs right, mirrored when the card is flipped.
-            float dir = isInput == node.isFlipped ? 1.0f : -1.0f;
+            float dir = (side == Side.INPUT) == node.isFlipped ? 1.0f : -1.0f;
             ClientGuiCard widget = widgets.apply(node);
-            if (widget != null) { return isInput ? new PortAnchor(widget.portX(true, portIndex), widget.portY(true, portIndex), dir) : new PortAnchor(widget.portX(false, portIndex), widget.portY(false, portIndex), dir); }
+            if (widget != null) { return new PortAnchor(widget.portX(side, portIndex), widget.portY(side, portIndex), dir); }
             if (node.isJunction()) { return new PortAnchor((float) (node.posX + (dir > 0 ? 32 : 0)), (float) (node.posY + 16.0), dir); }
-            float x = isInput ? (float) node.posX : (float) (node.posX + node.getCardWidth());
+            float x = side == Side.INPUT ? (float) node.posX : (float) (node.posX + node.getCardWidth());
             return new PortAnchor(x, (float) (node.posY + 20.0), dir);
         }
 
@@ -625,8 +626,8 @@ public final class ClientRender {
             CoreModelNode fromNode = graph.findNodeById(edge.fromNodeId());
             CoreModelNode toNode = graph.findNodeById(edge.toNodeId());
             if (fromNode == null || toNode == null) return null;
-            PortAnchor from = resolvePortAnchor(graph, widgets, fromNode, edge.outputIndex(), false);
-            PortAnchor to = resolvePortAnchor(graph, widgets, toNode, edge.inputIndex(), true);
+            PortAnchor from = resolvePortAnchor(graph, widgets, fromNode, edge.outputIndex(), Side.OUTPUT);
+            PortAnchor to = resolvePortAnchor(graph, widgets, toNode, edge.inputIndex(), Side.INPUT);
             return new ResolvedWireEndpoints(from.x(), from.y(), to.x(), to.y(), from.dirX(), to.dirX());
         }
 
@@ -787,24 +788,24 @@ public final class ClientRender {
         /** Wire(s) following the mouse while dragging from a slot; all selected slots drag together. */
         private static void renderActiveWireDragging(ClientGuiScreen screen, CoreModelGraph graph, ClientGuiCard wireStart, double canvasMouseX, double canvasMouseY) {
             var canvasHandler = screen.canvasHandler;
-            boolean isInput = canvasHandler.ctx.wires.wireStartIsInput;
+            Side side = canvasHandler.ctx.wires.wireStartSide;
             int portIdx = canvasHandler.ctx.wires.wireStartPortIdx;
-            if (screen.selectionModel.isPortSelected(wireStart.node.id, isInput, portIdx) && screen.selectionModel.selectedPorts.size() > 1) {
+            if (screen.selectionModel.isPortSelected(wireStart.node.id, side, portIdx) && screen.selectionModel.selectedPorts.size() > 1) {
                 for (ClientGui.PortRef p : screen.selectionModel.selectedPorts) {
                     CoreModelNode pNode = graph.findNodeById(p.nodeId());
-                    if (pNode != null) { addDragWire(screen, graph, pNode, p.portIndex(), p.isInput(), canvasMouseX, canvasMouseY, Theme.SELECTED, 2.5f); }
+                    if (pNode != null) { addDragWire(screen, graph, pNode, p.portIndex(), p.side(), canvasMouseX, canvasMouseY, Theme.SELECTED, 2.5f); }
                 }
                 return;
             }
             int color = Screen.hasShiftDown() ? Theme.POWER : Theme.SELECTED;
-            addDragWire(screen, graph, wireStart.node, portIdx, isInput, canvasMouseX, canvasMouseY, color, 3.0f);
+            addDragWire(screen, graph, wireStart.node, portIdx, side, canvasMouseX, canvasMouseY, color, 3.0f);
         }
 
-        private static void addDragWire(ClientGuiScreen screen, CoreModelGraph graph, CoreModelNode node, int portIdx, boolean isInput, double canvasMouseX, double canvasMouseY, int color, float thickness) {
-            PortAnchor anchor = resolvePortAnchor(graph, screen::findWidgetForNode, node, portIdx, isInput);
+        private static void addDragWire(ClientGuiScreen screen, CoreModelGraph graph, CoreModelNode node, int portIdx, Side side, double canvasMouseX, double canvasMouseY, int color, float thickness) {
+            PortAnchor anchor = resolvePortAnchor(graph, screen::findWidgetForNode, node, portIdx, side);
             float mx = (float) canvasMouseX;
             float my = (float) canvasMouseY;
-            if (isInput) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); }
+            if (side == Side.INPUT) { Connections.addWireToBatch(mx, my, anchor.x(), anchor.y(), 1.0f, anchor.dirX(), color, thickness); }
             else { Connections.addWireToBatch(anchor.x(), anchor.y(), mx, my, anchor.dirX(), -1.0f, color, thickness); }
         }
     }

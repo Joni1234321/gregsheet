@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientDialog.Kit;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.function.*;
@@ -221,7 +222,7 @@ public final class ClientDialogTools {
         private static final int CHIP_W = 88;
         private static final int CHIP_H = 30;
         private static final int COL_W = (480 - 30) / 2;
-        private boolean isInputMode = true;
+        private Side modeSide = Side.INPUT;
         private CoreModelRecipe.Stack selectedIngredient;
         private final EditBox amountEditBox = ClientGuiDock.newField(Component.empty(), 32);
         private CoreSolver.Batch.Result currentResult = CoreSolver.Batch.Result.empty();
@@ -247,9 +248,9 @@ public final class ClientDialogTools {
             amountEditBox.setResponder(text -> recalculate());
         }
 
-        public void open(CoreModelRecipe.Stack preselected, boolean isInput) {
+        public void open(CoreModelRecipe.Stack preselected, Side side) {
             visible = true;
-            isInputMode = isInput;
+            modeSide = side;
             resetScroll();
             var candidates = getCandidates(getEffectiveSummary());
             CoreModelRecipe.Stack match = findMatchingStack(candidates, preselected);
@@ -281,12 +282,12 @@ public final class ClientDialogTools {
                 return;
             }
             double parsedAmount = ClientGuiFormat.parseBatchAmount(amountEditBox.getValue(), selectedIngredient.isFluid());
-            currentResult = CoreSolver.Batch.calculate(summary, selectedIngredient, parsedAmount, isInputMode);
+            currentResult = CoreSolver.Batch.calculate(summary, selectedIngredient, parsedAmount, modeSide);
         }
 
-        private void switchMode(boolean inputMode) {
-            if (isInputMode == inputMode) return;
-            isInputMode = inputMode;
+        private void switchMode(Side side) {
+            if (modeSide == side) return;
+            modeSide = side;
             resetScroll();
             var candidates = getCandidates(getEffectiveSummary());
             if (findMatchingStack(candidates, selectedIngredient) == null) {
@@ -306,8 +307,8 @@ public final class ClientDialogTools {
 
         @Override protected void draw(Kit k, int x, int y) {
             frame(k, x, y, tr("title"));
-            k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, isInputMode, () -> switchMode(true));
-            k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, !isInputMode, () -> switchMode(false));
+            k.tab(tr("tab_input"), x + 12, y + 26, TAB_W, 18, modeSide == Side.INPUT, () -> switchMode(Side.INPUT));
+            k.tab(tr("tab_output"), x + 18 + TAB_W, y + 26, TAB_W, 18, modeSide == Side.OUTPUT, () -> switchMode(Side.OUTPUT));
             CoreSolverSummary.Balance summary = getEffectiveSummary();
             drawCandidates(k, x + 12, y + 62, getCandidates(summary), summary);
             k.text(tr("amount_label"), x + 322, y + 48, Theme.MUTED);
@@ -324,7 +325,7 @@ public final class ClientDialogTools {
         private void drawCandidates(Kit k, int areaX, int stripY, List<CoreModelRecipe.Stack> candidates, CoreSolverSummary.Balance summary) {
             k.text(tr("select_resource"), areaX, stripY - 14, Theme.MUTED);
             if (candidates.isEmpty()) {
-                k.text(tr(isInputMode ? "no_inputs" : "no_outputs"), areaX + 4, stripY + 10, Theme.FAINT);
+                k.text(tr(modeSide == Side.INPUT ? "no_inputs" : "no_outputs"), areaX + 4, stripY + 10, Theme.FAINT);
                 return;
             }
             boolean paged = candidates.size() > VISIBLE_CANDIDATE_COUNT;
@@ -344,7 +345,7 @@ public final class ClientDialogTools {
             }
         }
 
-        private double rateOf(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack stack) { return (isInputMode ? summary.rawInputs() : summary.netOutputs()).getOrDefault(stack, 0.0); }
+        private double rateOf(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack stack) { return (modeSide == Side.INPUT ? summary.rawInputs() : summary.netOutputs()).getOrDefault(stack, 0.0); }
 
         private void drawDuration(Kit k, int x, int y) {
             double seconds = currentResult.durationSeconds();
@@ -413,7 +414,7 @@ public final class ClientDialogTools {
 
         private List<CoreModelRecipe.Stack> getCandidates(CoreSolverSummary.Balance summary) {
             if (summary == null) return List.of();
-            return new ArrayList<>((isInputMode ? summary.rawInputs() : summary.netOutputs()).keySet());
+            return new ArrayList<>((modeSide == Side.INPUT ? summary.rawInputs() : summary.netOutputs()).keySet());
         }
 
         private CoreModelRecipe.Stack findMatchingStack(List<CoreModelRecipe.Stack> candidates, CoreModelRecipe.Stack target) {

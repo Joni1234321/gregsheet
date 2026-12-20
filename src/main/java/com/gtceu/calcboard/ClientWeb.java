@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.google.gson.*;
 import com.sun.net.httpserver.*;
 import java.io.*;
@@ -291,12 +292,12 @@ public final class ClientWeb {
         CoreStoragePages.Page page = CoreStorage.getInstance().pageManager.getPage(params.getOrDefault("page", "")).orElse(null);
         CoreModelNode node = page != null ? page.graph.findNodeById(params.getOrDefault("node", "")) : null;
         if (node == null) return null;
-        boolean fromInput = "in".equals(params.get("side"));
-        List<CoreModelRecipe.Stack> stacks = fromInput ? node.inputs : node.outputs;
+        Side side = "in".equals(params.get("side")) ? Side.INPUT : Side.OUTPUT;
+        List<CoreModelRecipe.Stack> stacks = side == Side.INPUT ? node.inputs : node.outputs;
         int port;
         try { port = Integer.parseInt(params.getOrDefault("port", "")); } catch (NumberFormatException e) { return null; }
         if (port < 0 || port >= stacks.size()) return null;
-        return new ClientSearchDialog.ContextualWireTarget(node, port, fromInput, stacks.get(port), 0, 0, false);
+        return new ClientSearchDialog.ContextualWireTarget(node, port, side, stacks.get(port), 0, 0, false);
     }
 
     /** Up to six different ids, each marked fluid or item so the page asks for the right icon. */
@@ -522,8 +523,8 @@ public final class ClientWeb {
             double x = finite(edit.get("x"));
             double y = finite(edit.get("y"));
             CoreModelNode source = edit.has("node") ? node(graph, text(edit, "node")) : null;
-            boolean fromInput = source != null && "in".equals(text(edit, "side"));
-            int port = source == null ? -1 : index(edit, "port", (fromInput ? source.inputs : source.outputs).size());
+            Side side = source != null && "in".equals(text(edit, "side")) ? Side.INPUT : Side.OUTPUT;
+            int port = source == null ? -1 : index(edit, "port", (side == Side.INPUT ? source.inputs : source.outputs).size());
             CoreModelNode node = ClientSearchDialog.Spawner.convertRecipeToNode(recipe.recipe());
             if (node == null) throw new EditException("The game could not turn this recipe into a machine.");
             node.posX = x;
@@ -533,10 +534,10 @@ public final class ClientWeb {
             ClientWebIcons.Prewarmer.INSTANCE.enqueue(node);
             List<CoreModelGraph.ConnectionEdge> edges = new java.util.ArrayList<>();
             if (source != null) {
-                CoreModelRecipe.Stack stack = (fromInput ? source.inputs : source.outputs).get(port);
-                int match = fromInput ? ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack) : ClientSearchDialog.Spawner.findMatchedInputIndex(node, stack);
+                CoreModelRecipe.Stack stack = (side == Side.INPUT ? source.inputs : source.outputs).get(port);
+                int match = side == Side.INPUT ? ClientSearchDialog.Spawner.findMatchedOutputIndex(node, stack) : ClientSearchDialog.Spawner.findMatchedInputIndex(node, stack);
                 if (match >= 0) {
-                    CoreModelGraph.ConnectionEdge edge = fromInput ? new CoreModelGraph.ConnectionEdge(node.id, match, source.id, port) : new CoreModelGraph.ConnectionEdge(source.id, port, node.id, match);
+                    CoreModelGraph.ConnectionEdge edge = side == Side.INPUT ? new CoreModelGraph.ConnectionEdge(node.id, match, source.id, port) : new CoreModelGraph.ConnectionEdge(source.id, port, node.id, match);
                     CoreModelNode from = graph.findNodeById(edge.fromNodeId());
                     CoreModelNode to = graph.findNodeById(edge.toNodeId());
                     ClientGuiWires.Single.bindJunctionStacks(from, to, edge.outputIndex(), edge.inputIndex());

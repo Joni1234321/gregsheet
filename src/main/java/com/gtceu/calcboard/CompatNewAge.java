@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
 import net.minecraft.core.registries.Registries;
@@ -147,15 +148,15 @@ public class CompatNewAge implements CoreMods.Adapter {
     }
 
     /** The SU input of a generator coil follows its magnets and RPM, scaled like the default rate. */
-    private static double coilSuRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate, boolean singleMachine) {
-        if (node == null || stack == null || !isInput || !stack.isStressUnit() || !isGeneratorCoil(node)) return defaultRate;
+    private static double coilSuRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate, boolean singleMachine) {
+        if (node == null || stack == null || side == Side.OUTPUT || !stack.isStressUnit() || !isGeneratorCoil(node)) return defaultRate;
         double baseAmount = stack.amount;
         double scale = baseAmount > EPS ? defaultRate / baseAmount : singleMachine ? node.getTotalParallel() : node.getMachineCount() * node.getTotalParallel() * node.getEfficiency();
         return calculateGeneratorCoilSuRequired(node) * scale;
     }
 
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return coilSuRate(node, stack, isInput, defaultRate, false); }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return coilSuRate(node, stack, isInput, defaultRate, true); }
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, false); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return coilSuRate(node, stack, side, defaultRate, true); }
 
     @Override public CoreModelTypes.Overclock.OverclockResult computeOverclock(CoreModelNode node, CoreModelTypes.Voltage targetTier, boolean isGenerator) {
         int rpm = node.getRpm();

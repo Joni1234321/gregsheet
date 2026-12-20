@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.screens.Screen;
@@ -26,7 +27,7 @@ public class ClientGuiSummary {
     private CoreModelRecipe.Stack hoveredActionStack = null;
     private boolean hoveredActionIsRestore = false;
     private String hoveredSection = null;
-    private boolean hoveredStackIsInput = false;
+    private Side hoveredStackSide = Side.OUTPUT;
     private boolean hoveredStackIsVoid = false;
     private CoreSolverSummary.Balance lastSummary = null;
     /** Machines lit up on the board by the row under the mouse. Clicking the row moves the view to them. */
@@ -138,11 +139,11 @@ public class ClientGuiSummary {
         ClientGui.Scissor.enableScissor(graphics, x + 1, area.top, x + w - 1, area.top + area.height);
         curY = area.top - (int) scrollY;
         if (!problems.isEmpty()) curY = renderProblemsSection(area, curY);
-        curY = renderStackSection(area, curY, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs(), -1, Theme.INPUT, false, false, true);
-        curY = renderStackSection(area, curY, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs(), 1, Theme.OUTPUT, false, true, false);
+        curY = renderStackSection(area, curY, "inputs", "gui.gtcalcboard.raw_inputs", "gui.gtcalcboard.summary.no_inputs", summary.rawInputs(), -1, Theme.INPUT, false, false, Side.INPUT);
+        curY = renderStackSection(area, curY, "outputs", "gui.gtcalcboard.net_outputs", "gui.gtcalcboard.summary.no_outputs", summary.netOutputs(), 1, Theme.OUTPUT, false, true, Side.OUTPUT);
         // Rows here can't open the batch calculator: nothing enters or leaves the page.
-        curY = renderStackSection(area, curY, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1, Theme.MUTED, true, false, false);
-        if (summary.hasVoidedOutputs()) { curY = renderStackSection(area, curY, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs(), 1, Theme.VOIDED, true, true, false); }
+        curY = renderStackSection(area, curY, "inside", "gui.gtcalcboard.summary.used_inside", "gui.gtcalcboard.summary.none_inside", summary.usedInside(), 1, Theme.MUTED, true, false, Side.OUTPUT);
+        if (summary.hasVoidedOutputs()) { curY = renderStackSection(area, curY, "voided", "gui.gtcalcboard.voided_outputs", null, summary.voidedOutputs(), 1, Theme.VOIDED, true, true, Side.OUTPUT); }
         curY = renderMachinesSection(area, curY, summary);
         graphics.disableScissor();
         updateHighlight();
@@ -185,7 +186,7 @@ public class ClientGuiSummary {
         return curY + 13;
     }
 
-    private void renderSummaryRow(Area area, String key, int y, CoreModelRecipe.Stack stack, double rate, int rateColor, boolean isVoidSection, boolean hasActionButton, boolean isInput) {
+    private void renderSummaryRow(Area area, String key, int y, CoreModelRecipe.Stack stack, double rate, int rateColor, boolean isVoidSection, boolean hasActionButton, Side side) {
         GuiGraphics graphics = area.graphics();
         Font font = area.font();
         int x = area.x(), panelW = area.width(), mouseX = area.mouseX(), mouseY = area.mouseY();
@@ -211,7 +212,7 @@ public class ClientGuiSummary {
             hoveredStack = stack;
             hoveredRowSection = key;
             hoveredRate = rate;
-            hoveredStackIsInput = isInput;
+            hoveredStackSide = side;
             hoveredStackIsVoid = isVoidSection;
         }
     }
@@ -305,7 +306,7 @@ public class ClientGuiSummary {
             return true;
         }
         if (hoveredStack != null && !hoveredStackIsVoid && button == 1) {
-            screen.dialogManager.openBatchRunCalculator(hoveredStack, hoveredStackIsInput);
+            screen.dialogManager.openBatchRunCalculator(hoveredStack, hoveredStackSide);
             click(1.0F);
             return true;
         }
@@ -370,7 +371,7 @@ public class ClientGuiSummary {
         return curY + 14;
     }
 
-    private int renderStackSection(Area area, int curY, String key, String labelKey, String emptyKey, Map<CoreModelRecipe.Stack, Double> stacks, double sign, int rateColor, boolean noBatchRun, boolean hasActionButton, boolean isInput) {
+    private int renderStackSection(Area area, int curY, String key, String labelKey, String emptyKey, Map<CoreModelRecipe.Stack, Double> stacks, double sign, int rateColor, boolean noBatchRun, boolean hasActionButton, Side side) {
         curY = renderSectionHeader(area, curY, key, rateColor, labelKey, stacks.size(), ClientGuiFormat.getActiveTimeUnit().suffix);
         if (foldedSections.contains(key)) return curY;
         if (stacks.isEmpty() && emptyKey != null) {
@@ -378,7 +379,7 @@ public class ClientGuiSummary {
             curY += 14;
         }
         for (var entry : stacks.entrySet()) {
-            if (area.shows(curY)) { renderSummaryRow(area, key, curY, entry.getKey(), sign * entry.getValue(), rateColor, noBatchRun, hasActionButton, isInput); }
+            if (area.shows(curY)) { renderSummaryRow(area, key, curY, entry.getKey(), sign * entry.getValue(), rateColor, noBatchRun, hasActionButton, side); }
             curY += 18;
         }
         return curY + 2;

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -338,7 +339,7 @@ public class ClientGuiInput {
             if (handleQuickAddFlyoutClick(ctx, markerX, markerY, canvasX, canvasY)) return true;
             if (canvasY < markerY - 10 || canvasY > markerY + 10) return false;
             if (canvasX >= markerX - 44 && canvasX <= markerX - 24) {
-                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireIsInput, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance); }
+                if (marker.hasQuickAddWireContext()) { ctx.screen.dialogManager.searchDialog.openForContextualWire(marker.quickAddWireSourceNode, marker.quickAddWirePortIdx, marker.quickAddWireSide, marker.quickAddWireStack, markerX, markerY, marker.quickAddWireShiftBalance); }
                 else { ctx.screen.dialogManager.searchDialog.openAt(markerX, markerY); }
             } else if (canvasX >= markerX - 21 && canvasX <= markerX - 1) {
                 if (marker.hasQuickAddWireContext()) {
@@ -363,12 +364,12 @@ public class ClientGuiInput {
             if (!inSub1 && !inSub2) return false;
             CoreModelNode srcNode = marker.quickAddWireSourceNode;
             int portIdx = marker.quickAddWirePortIdx;
-            boolean isInput = marker.quickAddWireIsInput;
+            Side side = marker.quickAddWireSide;
             CoreModelGraph graph = ctx.screen.getGraph();
-            CoreSolver.PortFlowStats stats = graph == null || srcNode == null ? null : isInput ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx);
+            CoreSolver.PortFlowStats stats = graph == null || srcNode == null ? null : side == Side.INPUT ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx);
             double missing = stats != null ? Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) : 0.0;
-            CoreModelTypes.Supply fixed = isInput ? CoreModelTypes.Supply.FIXED_RATE : CoreModelTypes.Supply.FIXED_DRAIN;
-            CoreModelTypes.Supply endless = isInput ? CoreModelTypes.Supply.INFINITE : CoreModelTypes.Supply.VOID_SINK;
+            CoreModelTypes.Supply fixed = side == Side.INPUT ? CoreModelTypes.Supply.FIXED_RATE : CoreModelTypes.Supply.FIXED_DRAIN;
+            CoreModelTypes.Supply endless = side == Side.INPUT ? CoreModelTypes.Supply.INFINITE : CoreModelTypes.Supply.VOID_SINK;
             if (missing > EPS) {
                 if (inSub1) addWiredJunction(ctx, markerX, markerY, fixed, missing);
                 else addWiredJunction(ctx, markerX, markerY, endless, 0.0);
@@ -394,7 +395,7 @@ public class ClientGuiInput {
             graph.addNode(junction);
             String srcId = marker.quickAddWireSourceNode.id;
             int portIdx = marker.quickAddWirePortIdx;
-            if (marker.quickAddWireIsInput) { graph.addConnection(junction.id, 0, srcId, portIdx); }
+            if (marker.quickAddWireSide == Side.INPUT) { graph.addConnection(junction.id, 0, srcId, portIdx); }
             else { graph.addConnection(srcId, portIdx, junction.id, 0); }
             String label = mode == null ? "Add Junction Node" : "Add " + mode.name() + " Junction Node";
             screen.recordCommand(new CoreHistory.AddNodes(List.of(junction), List.of(), label));

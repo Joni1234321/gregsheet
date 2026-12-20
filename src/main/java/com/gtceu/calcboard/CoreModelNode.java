@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelRoles.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -323,25 +324,25 @@ public class CoreModelNode {
     public List<List<PortOrigin>> getModuleInputOrigins() { return portOrigins().inputOrigins; }
     public List<List<PortOrigin>> getModuleOutputOrigins() { return portOrigins().outputOrigins; }
     private CoreModelNodeLogic.PortOrigins portOrigins() { return role instanceof SubPage s ? s.portOriginManager : new CoreModelNodeLogic.PortOrigins(); }
-    public void addInput(CoreModelRecipe.Stack stack) { addStack(stack, true); }
-    public void addOutput(CoreModelRecipe.Stack stack) { addStack(stack, false); }
+    public void addInput(CoreModelRecipe.Stack stack) { addStack(stack, Side.INPUT); }
+    public void addOutput(CoreModelRecipe.Stack stack) { addStack(stack, Side.OUTPUT); }
 
     /** With hardware slots on the card the stack goes into the base recipe and the slots are rebuilt from it. */
-    private void addStack(CoreModelRecipe.Stack stack, boolean input) {
+    private void addStack(CoreModelRecipe.Stack stack, Side side) {
         if (stack == null) return;
-        if (hasAuxiliaryPorts(input ? getProjectedInputs() : getProjectedOutputs())) {
-            var ins = extractCore(true);
-            var outs = extractCore(false);
-            (input ? ins : outs).add(stack);
+        if (hasAuxiliaryPorts(side == Side.INPUT ? getProjectedInputs() : getProjectedOutputs())) {
+            var ins = extractCore(Side.INPUT);
+            var outs = extractCore(Side.OUTPUT);
+            (side == Side.INPUT ? ins : outs).add(stack);
             baseSpec = new CoreModelRecipe.Spec(baseSpec != null ? baseSpec.recipeId() : id, baseSpec != null ? baseSpec.categoryId() : getRecipeCategoryId(), getBaseDurationTicks(), getBaseEUt(), ins, outs);
             syncProjectedPorts();
             return;
         }
-        (input ? inputs : outputs).add(stack);
+        (side == Side.INPUT ? inputs : outputs).add(stack);
         if (baseSpec != null) {
-            var grown = new ArrayList<CoreModelRecipe.Stack>(input ? baseSpec.baseInputs() : baseSpec.baseOutputs());
+            var grown = new ArrayList<CoreModelRecipe.Stack>(side == Side.INPUT ? baseSpec.baseInputs() : baseSpec.baseOutputs());
             grown.add(stack);
-            baseSpec = input ? respec(grown, baseSpec.baseOutputs()) : respec(baseSpec.baseInputs(), grown);
+            baseSpec = side == Side.INPUT ? respec(grown, baseSpec.baseOutputs()) : respec(baseSpec.baseInputs(), grown);
         }
         markPortsDirty();
     }
@@ -363,15 +364,15 @@ public class CoreModelNode {
     private static boolean hasAuxiliaryPorts(List<CoreModelTypes.Ports.Projected> ports) { return ports.stream().anyMatch(CoreModelTypes.Ports.Projected::isAuxiliary); }
 
     public CoreModelRecipe.Spec getBaseSpec() {
-        if (baseSpec == null) { baseSpec = new CoreModelRecipe.Spec(id, getRecipeCategoryId(), getBaseDurationTicks(), getBaseEUt(), extractCore(true), extractCore(false)); }
+        if (baseSpec == null) { baseSpec = new CoreModelRecipe.Spec(id, getRecipeCategoryId(), getBaseDurationTicks(), getBaseEUt(), extractCore(Side.INPUT), extractCore(Side.OUTPUT)); }
         return baseSpec;
     }
 
     /** The base-recipe stacks: from the spec, else the core projected slots, else the plain slot list. */
-    private List<CoreModelRecipe.Stack> extractCore(boolean input) {
-        if (baseSpec != null) return new ArrayList<>(input ? baseSpec.baseInputs() : baseSpec.baseOutputs());
-        List<CoreModelTypes.Ports.Projected> projected = input ? projectedInputs : projectedOutputs;
-        if (projected.isEmpty()) return new ArrayList<>(input ? inputs : outputs);
+    private List<CoreModelRecipe.Stack> extractCore(Side side) {
+        if (baseSpec != null) return new ArrayList<>(side == Side.INPUT ? baseSpec.baseInputs() : baseSpec.baseOutputs());
+        List<CoreModelTypes.Ports.Projected> projected = side == Side.INPUT ? projectedInputs : projectedOutputs;
+        if (projected.isEmpty()) return new ArrayList<>(side == Side.INPUT ? inputs : outputs);
         var list = new ArrayList<CoreModelRecipe.Stack>();
         for (CoreModelTypes.Ports.Projected p : projected) if (p.isCore()) list.add(p.stack());
         return list;
@@ -433,13 +434,13 @@ public class CoreModelNode {
         markOverclockDirty();
     }
 
-    public void overrideInputAmount(int portIndex, double amount) { overrideAmount(portIndex, amount, true); }
-    public void overrideOutputAmount(int portIndex, double amount) { overrideAmount(portIndex, amount, false); }
+    public void overrideInputAmount(int portIndex, double amount) { overrideAmount(portIndex, amount, Side.INPUT); }
+    public void overrideOutputAmount(int portIndex, double amount) { overrideAmount(portIndex, amount, Side.OUTPUT); }
 
     /** Sets a base-recipe amount (at least 0.0001) by slot index; hardware slots can't be overridden. */
-    private void overrideAmount(int portIndex, double amount, boolean input) {
+    private void overrideAmount(int portIndex, double amount, Side side) {
         if (portIndex < 0) return;
-        List<CoreModelTypes.Ports.Projected> projected = input ? getProjectedInputs() : getProjectedOutputs();
+        List<CoreModelTypes.Ports.Projected> projected = side == Side.INPUT ? getProjectedInputs() : getProjectedOutputs();
         int target = portIndex;
         if (portIndex < projected.size()) {
             CoreModelTypes.Ports.Projected port = projected.get(portIndex);
@@ -448,9 +449,9 @@ public class CoreModelNode {
         }
         captureOriginalRecipeSpec();
         getBaseSpec();
-        var ins = extractCore(true);
-        var outs = extractCore(false);
-        List<CoreModelRecipe.Stack> changed = input ? ins : outs;
+        var ins = extractCore(Side.INPUT);
+        var outs = extractCore(Side.OUTPUT);
+        List<CoreModelRecipe.Stack> changed = side == Side.INPUT ? ins : outs;
         if (target >= changed.size()) return;
         changed.set(target, changed.get(target).withAmount(Math.max(EPS, amount)));
         baseSpec = respec(ins, outs);

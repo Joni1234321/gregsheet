@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.*;
 import net.minecraft.client.Minecraft;
@@ -259,7 +260,7 @@ public class ClientDialog {
         pageSettingsDialog = show(pageSettingsDialog, () -> new ClientDialogPages.Settings(screen), d -> d.open(page));
     }
 
-    public void openBatchRunCalculator(CoreModelRecipe.Stack preselected, boolean isInput) { batchRunDialog = show(batchRunDialog, () -> new ClientDialogTools.BatchRun(screen), d -> d.open(preselected, isInput)); }
+    public void openBatchRunCalculator(CoreModelRecipe.Stack preselected, Side side) { batchRunDialog = show(batchRunDialog, () -> new ClientDialogTools.BatchRun(screen), d -> d.open(preselected, side)); }
     public void openCrossPageSourceSearchDialog(CoreModelNode consumerNode, String initialPageId, String initialNodeId, java.util.function.BiConsumer<String, String> onSelect) { crossPageSourceSearchDialog = show(crossPageSourceSearchDialog, () -> new ClientDialogPages.SourceSearch(screen), d -> d.open(consumerNode, initialPageId, initialNodeId, onSelect)); }
     /** A mouse position that is over nothing. */
     private static final int OFF_SCREEN = -10_000;

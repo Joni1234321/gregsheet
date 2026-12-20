@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
@@ -28,7 +29,7 @@ public class CoreModelGraph {
         return (snap == Snapshot.EMPTY && !nodes.isEmpty() ? captureSnapshot() : snap).getNodeSnapshot(nodeId);
     }
 
-    public record PortKey(String nodeId, boolean isInput, int portIndex) {}
+    public record PortKey(String nodeId, Side side, int portIndex) {}
 
     public void invalidatePortStatsCache() {
         portStatsCache.clear();
@@ -413,15 +414,15 @@ public class CoreModelGraph {
     public Map<String, Double> computeNodeEfficiencies() { return CoreSolver.solve(this); }
     public CoreSolverBalance.Result balanceHarmonized(CoreModelNode anchor) { return CoreSolverBalance.balanceHarmonized(this, anchor); }
     public double getEdgeFlow(ConnectionEdge edge) { return CoreSolver.edgeFlow(this, edge); }
-    public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) { return cachedPortStats(node, true, inputIndex); }
-    public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) { return cachedPortStats(node, false, outputIndex); }
+    public CoreSolver.PortFlowStats getInputPortStats(CoreModelNode node, int inputIndex) { return cachedPortStats(node, Side.INPUT, inputIndex); }
+    public CoreSolver.PortFlowStats getOutputPortStats(CoreModelNode node, int outputIndex) { return cachedPortStats(node, Side.OUTPUT, outputIndex); }
 
-    private CoreSolver.PortFlowStats cachedPortStats(CoreModelNode node, boolean input, int index) {
+    private CoreSolver.PortFlowStats cachedPortStats(CoreModelNode node, Side side, int index) {
         if (node == null) return new CoreSolver.PortFlowStats(0, 0, 0, false);
-        PortKey key = new PortKey(node.id, input, index);
+        PortKey key = new PortKey(node.id, side, index);
         CoreSolver.PortFlowStats stats = portStatsCache.get(key);
         if (stats == null) {
-            stats = input ? CoreSolverSummary.getInputPortStats(this, node, index) : CoreSolverSummary.getOutputPortStats(this, node, index);
+            stats = side == Side.INPUT ? CoreSolverSummary.getInputPortStats(this, node, index) : CoreSolverSummary.getOutputPortStats(this, node, index);
             portStatsCache.put(key, stats);
         }
         return stats;

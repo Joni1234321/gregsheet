@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.field;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.panelHeader;
 import static com.gtceu.calcboard.ClientDialogDetails.Sections.statRow;
@@ -120,9 +121,9 @@ public final class ClientDialogDetails {
             var graph = screen.getGraph();
             if (graph == null) return;
             // Source junctions show when the stock runs out, others when the target is reached.
-            boolean isInput = ClientRenderCard.isInputSourceJunction(graph, node);
-            String badge = isInput ? "DT: " + ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateDepletionTime(graph, node, targetAmount, CoreSolverSummary.Eta.calculateNetOutflowRate(graph, node))) : "ET: " + ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateETA(graph, node, targetAmount, CoreSolverSummary.Eta.calculateNetInflowRate(graph, node, 0)));
-            k.textRight(badge, x + CONTENT_W - 6, y + 20, isInput ? Theme.INPUT : Theme.POWER);
+            boolean source = ClientRenderCard.isInputSourceJunction(graph, node);
+            String badge = source ? "DT: " + ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateDepletionTime(graph, node, targetAmount, CoreSolverSummary.Eta.calculateNetOutflowRate(graph, node))) : "ET: " + ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateETA(graph, node, targetAmount, CoreSolverSummary.Eta.calculateNetInflowRate(graph, node, 0)));
+            k.textRight(badge, x + CONTENT_W - 6, y + 20, source ? Theme.INPUT : Theme.POWER);
         }
     }
 

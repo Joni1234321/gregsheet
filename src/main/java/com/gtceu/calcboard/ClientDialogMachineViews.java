@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import static com.gtceu.calcboard.ClientDialog.text;
 import static com.gtceu.calcboard.ClientDialogMachine.line;
 import com.gtceu.calcboard.ClientDialog.Kit;
@@ -201,7 +202,7 @@ public final class ClientDialogMachineViews {
         private final EditBox durationBox;
         private final EditBox powerBox;
         private final EditBox amountBox;
-        private boolean isInputSelected = true;
+        private Side selectedSide = Side.INPUT;
         private int selectedIngredientIndex = 0;
         private int inputScroll = 0;
         private int outputScroll = 0;
@@ -222,8 +223,8 @@ public final class ClientDialogMachineViews {
         };
 
         private final Btn[] amountButtons = {
-                new Btn("-1", 16, () -> stepAmount(isInputSelected, selectedIngredientIndex, -1.0)),
-                new Btn("+1", 16, () -> stepAmount(isInputSelected, selectedIngredientIndex, 1.0)),
+                new Btn("-1", 16, () -> stepAmount(selectedSide, selectedIngredientIndex, -1.0)),
+                new Btn("+1", 16, () -> stepAmount(selectedSide, selectedIngredientIndex, 1.0)),
                 new Btn("/2", 16, () -> scaleSelectedAmount(0.5)),
                 new Btn("x2", 16, () -> scaleSelectedAmount(2.0)),
         };
@@ -233,7 +234,7 @@ public final class ClientDialogMachineViews {
             Font font = Minecraft.getInstance().font;
             this.durationBox = numberBox(font, DUR_BOX_W, 8, "gui.gtcalcboard.config.override.duration", false, val -> node.overrideDurationTicks(val));
             this.powerBox = numberBox(font, PWR_BOX_W, 10, "gui.gtcalcboard.config.override.power", true, val -> node.overrideBaseEUt(val, node.isGenerator()));
-            this.amountBox = numberBox(font, AMT_BOX_W, 10, "gui.gtcalcboard.config.override.amount", false, val -> { if (selectedIngredientIndex >= 0 && !isSelectedAuxiliary()) overrideAmount(isInputSelected, selectedIngredientIndex, val); });
+            this.amountBox = numberBox(font, AMT_BOX_W, 10, "gui.gtcalcboard.config.override.amount", false, val -> { if (selectedIngredientIndex >= 0 && !isSelectedAuxiliary()) overrideAmount(selectedSide, selectedIngredientIndex, val); });
         }
 
         /** A number box that applies what is typed, if it is a number above zero (or zero itself when allowed). */
@@ -261,7 +262,7 @@ public final class ClientDialogMachineViews {
         }
 
         private void selectDefaultIngredient() {
-            isInputSelected = !node.inputs.isEmpty();
+            selectedSide = node.inputs.isEmpty() ? Side.OUTPUT : Side.INPUT;
             selectedIngredientIndex = node.inputs.isEmpty() && node.outputs.isEmpty() ? -1 : 0;
         }
 
@@ -284,15 +285,15 @@ public final class ClientDialogMachineViews {
         }
 
         private CoreModelRecipe.Stack getSelectedStack() {
-            List<CoreModelRecipe.Stack> list = isInputSelected ? node.inputs : node.outputs;
+            List<CoreModelRecipe.Stack> list = selectedSide == Side.INPUT ? node.inputs : node.outputs;
             return selectedIngredientIndex >= 0 && selectedIngredientIndex < list.size() ? list.get(selectedIngredientIndex) : null;
         }
 
-        private boolean isAux(boolean isInput, int idx) { return isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx); }
-        private boolean isSelectedAuxiliary() { return selectedIngredientIndex >= 0 && isAux(isInputSelected, selectedIngredientIndex); }
+        private boolean isAux(Side side, int idx) { return side == Side.INPUT ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx); }
+        private boolean isSelectedAuxiliary() { return selectedIngredientIndex >= 0 && isAux(selectedSide, selectedIngredientIndex); }
 
-        private void overrideAmount(boolean isInput, int idx, double amount) {
-            if (isInput) node.overrideInputAmount(idx, amount);
+        private void overrideAmount(Side side, int idx, double amount) {
+            if (side == Side.INPUT) node.overrideInputAmount(idx, amount);
             else node.overrideOutputAmount(idx, amount);
         }
 
@@ -306,8 +307,8 @@ public final class ClientDialogMachineViews {
         void draw(Kit k, int startX, int startY, int width, int height) {
             renderHeaderControls(k, startX, startY, width);
             int colW = (width - 8) / 2;
-            renderIngredientList(k, startX, startY + 24, colW, height - 52, true);
-            renderIngredientList(k, startX + colW + 8, startY + 24, colW, height - 52, false);
+            renderIngredientList(k, startX, startY + 24, colW, height - 52, Side.INPUT);
+            renderIngredientList(k, startX + colW + 8, startY + 24, colW, height - 52, Side.OUTPUT);
             renderBottomBar(k, startX, startY + height - 26, width);
         }
 
@@ -333,21 +334,21 @@ public final class ClientDialogMachineViews {
             buttons(k, powerButtons, genX + GEN_W + 4, by);
         }
 
-        private void renderIngredientList(Kit k, int x, int y, int width, int height, boolean isInput) {
-            String title = text(isInput ? "gui.gtcalcboard.config.override.inputs" : "gui.gtcalcboard.config.override.outputs");
-            k.text(title, x + 2, y + 2, isInput ? Theme.INPUT : Theme.OUTPUT);
-            List<CoreModelRecipe.Stack> list = isInput ? node.inputs : node.outputs;
+        private void renderIngredientList(Kit k, int x, int y, int width, int height, Side side) {
+            String title = text(side == Side.INPUT ? "gui.gtcalcboard.config.override.inputs" : "gui.gtcalcboard.config.override.outputs");
+            k.text(title, x + 2, y + 2, side == Side.INPUT ? Theme.INPUT : Theme.OUTPUT);
+            List<CoreModelRecipe.Stack> list = side == Side.INPUT ? node.inputs : node.outputs;
             if (list.isEmpty()) {
-                k.text(text(isInput ? "gui.gtcalcboard.config.override.no_inputs" : "gui.gtcalcboard.config.override.no_outputs"), x + 4, y + 18, Theme.FAINT);
+                k.text(text(side == Side.INPUT ? "gui.gtcalcboard.config.override.no_inputs" : "gui.gtcalcboard.config.override.no_outputs"), x + 4, y + 18, Theme.FAINT);
                 return;
             }
             int visible = (height - 14) / 19;
             int maxScroll = Math.max(0, list.size() - visible);
-            int scroll = Math.min(maxScroll, isInput ? inputScroll : outputScroll);
+            int scroll = Math.min(maxScroll, side == Side.INPUT ? inputScroll : outputScroll);
             if (k.hover(x, y, width, height)) {
                 dialog.wheel = delta -> {
                     int to = Math.max(0, Math.min(maxScroll, scroll - (int) Math.signum(delta)));
-                    if (isInput) inputScroll = to;
+                    if (side == Side.INPUT) inputScroll = to;
                     else outputScroll = to;
                 };
             }
@@ -356,8 +357,8 @@ public final class ClientDialogMachineViews {
                 int index = idx;
                 int ry = y + 14 + (idx - scroll) * 19;
                 CoreModelRecipe.Stack stack = list.get(idx);
-                boolean isAux = isAux(isInput, idx);
-                boolean hover = k.row(x, ry, width, 18, isInputSelected == isInput && selectedIngredientIndex == idx, () -> select(isInput, index));
+                boolean isAux = isAux(side, idx);
+                boolean hover = k.row(x, ry, width, 18, selectedSide == side && selectedIngredientIndex == idx, () -> select(side, index));
                 k.g.renderOutline(x, ry, width, 18, Theme.CARD_LINE);
                 ClientRender.Ingredients.render(k.g, stack, x + 1, ry + 1);
                 String amount = stack.isFluid() ? String.format(Locale.ROOT, "%.0f mB", stack.amount) : formatNumber(stack.amount) + "x";
@@ -367,8 +368,8 @@ public final class ClientDialogMachineViews {
                     k.box(x + width - 36, ry + 2, 32, 14, Theme.SLOT, Theme.SLOT_LINE);
                     k.textCenter(text("gui.gtcalcboard.config.override.auto"), x + width - 20, ry + 5, Theme.FAINT);
                 } else {
-                    k.button("-", x + width - 36, ry + 2, 14, 14, () -> stepAmount(isInput, index, -1.0));
-                    k.button("+", x + width - 18, ry + 2, 14, 14, () -> stepAmount(isInput, index, 1.0));
+                    k.button("-", x + width - 36, ry + 2, 14, 14, () -> stepAmount(side, index, -1.0));
+                    k.button("+", x + width - 18, ry + 2, 14, 14, () -> stepAmount(side, index, 1.0));
                 }
                 if (hover && k.mouseX <= x + width - 40) {
                     var tooltip = new ArrayList<Component>(List.of(line(Theme.TEXT, stack.getDisplayName()), line(Theme.FAINT, String.valueOf(stack.id)), line(Theme.MUTED, amount)));
@@ -415,22 +416,22 @@ public final class ClientDialogMachineViews {
             setQuietly(powerBox, formatNumber(eut));
         }
 
-        private void select(boolean isInput, int idx) {
-            isInputSelected = isInput;
+        private void select(Side side, int idx) {
+            selectedSide = side;
             selectedIngredientIndex = idx;
             syncAmountBox();
         }
 
         /** +/- one item, or 100 mB for fluids; also selects that ingredient. Only offered for non-auxiliary stacks. */
-        private void stepAmount(boolean isInput, int idx, double step) {
-            CoreModelRecipe.Stack stack = (isInput ? node.inputs : node.outputs).get(idx);
+        private void stepAmount(Side side, int idx, double step) {
+            CoreModelRecipe.Stack stack = (side == Side.INPUT ? node.inputs : node.outputs).get(idx);
             double delta = stack.isFluid() ? step * 100.0 : step;
-            overrideAmount(isInput, idx, Math.max(stack.isFluid() ? 1.0 : 0.01, stack.amount + delta));
-            select(isInput, idx);
+            overrideAmount(side, idx, Math.max(stack.isFluid() ? 1.0 : 0.01, stack.amount + delta));
+            select(side, idx);
         }
 
         private void scaleSelectedAmount(double factor) {
-            overrideAmount(isInputSelected, selectedIngredientIndex, Math.max(EPS, getSelectedStack().amount * factor));
+            overrideAmount(selectedSide, selectedIngredientIndex, Math.max(EPS, getSelectedStack().amount * factor));
             syncAmountBox();
         }
 

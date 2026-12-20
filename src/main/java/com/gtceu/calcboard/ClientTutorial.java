@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.*;
 import net.minecraft.client.Minecraft;
@@ -393,10 +394,10 @@ public class ClientTutorial {
         return currentStep == Step.STEP_4_SHIFT_WIRING && toTurbine;
     }
 
-    public boolean isPortGlowing(String nodeId, boolean isInput, int portIdx) {
+    public boolean isPortGlowing(String nodeId, Side side, int portIdx) {
         if (!waiting() || nodeId == null) return false;
-        boolean firstOutput = !isInput && portIdx == 0;
-        boolean firstInput = isInput && portIdx == 0;
+        boolean firstOutput = side == Side.OUTPUT && portIdx == 0;
+        boolean firstInput = side == Side.INPUT && portIdx == 0;
         if (fastTrackActive && fastTrackStepIndex == 1 && firstOutput && nodeId.equals(boilerNodeId)) return true;
         if (inChapter("ch1_solver", 3)) {
             CoreStoragePages.Page tutPage = getTutorialPage();
@@ -413,7 +414,7 @@ public class ClientTutorial {
         if ("ch2_wiring".equals(activeChapterId)) {
             CoreStoragePages.Page tutPage = getTutorialPage();
             if (tutPage != null) {
-                String name = activeChapterStepIndex == 2 && !isInput && portIdx == 1 ? "Air Separator" : activeChapterStepIndex == 3 && firstInput ? "Plate Extruder" : null;
+                String name = activeChapterStepIndex == 2 && side == Side.OUTPUT && portIdx == 1 ? "Air Separator" : activeChapterStepIndex == 3 && firstInput ? "Plate Extruder" : null;
                 CoreModelNode target = name != null ? findNode(tutPage.graph, name) : null;
                 if (target != null && target.id.equals(nodeId)) return true;
             }

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CompatGregtechMultiblocks.Mcf.ModuleType;
 import java.util.*;
 import net.minecraft.nbt.CompoundTag;
@@ -167,8 +168,8 @@ public class CompatGregtech implements CoreMods.Adapter {
     @Override public boolean hasNativePerfectOverclock(ResourceLocation machineId) { return CompatGregtechMachines.Overclock.hasNativePerfectOverclock(machineId, null); }
     @Override public CoreModelTypes.Energy getEnergyType(CoreModelNode node) { return CompatGregtechPower.getEnergyType(node); }
     @Override public void onSteamModeChanged(CoreModelNode node, CoreModelTypes.SteamMode oldMode, CoreModelTypes.SteamMode newMode) { CompatGregtechMachines.Lifecycle.onSteamModeChanged(node, oldMode, newMode); }
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, isInput, defaultRate, true); }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, isInput, defaultRate, false); }
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, true); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatGregtechMachines.Lifecycle.ingredientRate(node, stack, side, defaultRate, false); }
     @Override public boolean isBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isBoilerRecipe(node); }
     @Override public boolean isLiquidBoilerRecipe(CoreModelNode node) { return CompatGregtechPower.Boilers.isLiquidBoilerRecipe(node); }
 

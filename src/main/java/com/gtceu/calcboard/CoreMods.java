@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.*;
@@ -215,8 +216,8 @@ public class CoreMods {
         default void autoTuneParallel(CoreModelNode node) {}
         default boolean supportsSteamMode(CoreModelNode node) { return false; }
         default void onSteamModeChanged(CoreModelNode node, CoreModelTypes.SteamMode oldMode, CoreModelTypes.SteamMode newMode) {}
-        default double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return defaultRate; }
-        default double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return defaultRate; }
+        default double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return defaultRate; }
+        default double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return defaultRate; }
         default int getMaxParallelCapacity(CoreModelNode node) { return 1; }
         default double computeEffectiveOutputChance(CoreModelNode node, int outputIndex, double defaultChance) { return defaultChance; }
         default double computeEffectiveInputChance(CoreModelNode node, int inputIndex, double defaultChance) { return defaultChance; }

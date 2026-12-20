@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -264,19 +265,19 @@ public class ClientRenderCard {
 
     /** Slots down both edges, each with its wire dot on the card edge, and a rate tag outside the card when unwired. */
     private static void renderSlots(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, TextCache textCache, int mx, int my) {
-        for (int idx : node.getVisibleInputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(true, idx), textCache.inputs.get(idx), mx, my); }
-        for (int idx : node.getVisibleOutputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(false, idx), textCache.outputs.get(idx), mx, my); }
+        for (int idx : node.getVisibleInputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(Side.INPUT, idx), textCache.inputs.get(idx), mx, my); }
+        for (int idx : node.getVisibleOutputIndices()) { renderSlot(widget, graphics, font, node, bounds.findPort(Side.OUTPUT, idx), textCache.outputs.get(idx), mx, my); }
     }
 
     private static void renderSlot(ClientGuiCard widget, GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.PortBounds port, TextCache.PortView view, int mx, int my) {
         if (port == null) return;
         int idx = port.portIndex();
-        boolean isInput = port.isInput();
-        CoreModelRecipe.Stack stack = (isInput ? node.inputs : node.outputs).get(idx);
+        Side side = port.side();
+        CoreModelRecipe.Stack stack = (side == Side.INPUT ? node.inputs : node.outputs).get(idx);
         boolean exporting = ClientRender.ExportScope.isActive();
-        boolean glowing = !exporting && ClientTutorial.INSTANCE.isPortGlowing(node.id, isInput, idx);
-        boolean selected = !exporting && Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.selectionModel.isPortSelected(node.id, isInput, idx);
-        boolean voided = !isInput && node.portVisibility.isOutputPortVoided(idx);
+        boolean glowing = !exporting && ClientTutorial.INSTANCE.isPortGlowing(node.id, side, idx);
+        boolean selected = !exporting && Minecraft.getInstance().screen instanceof ClientGuiScreen bs && bs.selectionModel.isPortSelected(node.id, side, idx);
+        boolean voided = side == Side.OUTPUT && node.portVisibility.isOutputPortVoided(idx);
         boolean hover = port.hitBox().contains(mx, my);
         var slot = port.slotBounds();
         int sx = slot.x() + 1, sy = slot.y() + 1;
@@ -284,7 +285,7 @@ public class ClientRenderCard {
         int edge = selected ? Theme.SELECTED : voided ? Theme.VOIDED : glowing ? ClientTutorial.getGlowBorderColor(Theme.SELECTED) : hover ? Theme.HOVER_LINE : Theme.SLOT_LINE;
         graphics.renderOutline(sx - (selected || glowing ? 1 : 0), sy - (selected || glowing ? 1 : 0), selected || glowing ? 18 : 16, selected || glowing ? 18 : 16, edge);
         ClientRender.Ingredients.render(graphics, stack, sx, sy);
-        if (isInput && stack.hasAlternatives()) { renderAlternativeBadge(graphics, font, sx, sy); }
+        if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(graphics, font, sx, sy); }
         int ax = Math.round(port.anchorX());
         int ay = Math.round(port.anchorY());
         int pin = hover ? Theme.TEXT : view != null ? view.pinColor() : Theme.WIRE_ITEM;
@@ -292,7 +293,7 @@ public class ClientRenderCard {
         graphics.fill(ax - 2, ay - 2, ax + 2, ay + 2, pin);
         if (view != null && view.tag() != null) {
             boolean outRight = ax > slot.x();
-            int color = view.pinColor() == Theme.VOIDED ? Theme.VOIDED : isInput ? Theme.INPUT : Theme.OUTPUT;
+            int color = view.pinColor() == Theme.VOIDED ? Theme.VOIDED : side == Side.INPUT ? Theme.INPUT : Theme.OUTPUT;
             int w = font.width(view.tag()) + 6;
             int tx = outRight ? ax + 5 : ax - 5 - w;
             graphics.fill(tx, ay - 6, tx + w, ay + 6, Theme.CANVAS);
@@ -342,8 +343,8 @@ public class ClientRenderCard {
         graphics.drawString(font, count, -font.width(count) / 2, -4, Theme.TEXT, false);
         graphics.pose().popPose();
         var bounds = widget.getLayoutBounds();
-        for (int idx : node.getVisibleInputIndices()) lodDot(graphics, bounds.findPort(true, idx));
-        for (int idx : node.getVisibleOutputIndices()) lodDot(graphics, bounds.findPort(false, idx));
+        for (int idx : node.getVisibleInputIndices()) lodDot(graphics, bounds.findPort(Side.INPUT, idx));
+        for (int idx : node.getVisibleOutputIndices()) lodDot(graphics, bounds.findPort(Side.OUTPUT, idx));
     }
 
     private static void lodDot(GuiGraphics graphics, ClientGuiLayout.Bounds.PortBounds port) {

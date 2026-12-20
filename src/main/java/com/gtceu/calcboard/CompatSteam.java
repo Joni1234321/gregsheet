@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.util.*;
 import java.util.function.DoubleSupplier;
@@ -97,8 +98,8 @@ public class CompatSteam implements CoreMods.Adapter {
         return lines;
     }
 
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate); }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return CompatThermal.waterSteamRate(node, stack, isInput, defaultRate); }
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatThermal.waterSteamRate(node, stack, side, defaultRate); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return CompatThermal.waterSteamRate(node, stack, side, defaultRate); }
 
     /** Boiler and steam dynamo recipes, the boiler/dynamo switch, and Systeams' config values read by reflection. */
     public static class Recipes {

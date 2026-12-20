@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.function.*;
@@ -134,15 +135,15 @@ public class CompatThermal implements CoreMods.Adapter {
     static boolean isSteamFluid(ResourceLocation id) { return id != null && (STEAM_FLUID_IDS.contains(id) || id.getPath().equals("steam")); }
 
     /** Water in and steam out follow the fuel augments. Also used by Systeams. */
-    static double waterSteamRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
+    static double waterSteamRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) {
         if (node == null || stack == null || !stack.isFluid()) return defaultRate;
         ResourceLocation id = stack.id;
-        boolean scaled = isInput ? id != null && (WATER_FLUID_IDS.contains(id) || id.getPath().equals("water")) : isSteamFluid(id);
+        boolean scaled = side == Side.INPUT ? id != null && (WATER_FLUID_IDS.contains(id) || id.getPath().equals("water")) : isSteamFluid(id);
         return scaled ? defaultRate * Math.max(0.01, node.getCombinedDurationMultiplier()) : defaultRate;
     }
 
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return waterSteamRate(node, stack, isInput, defaultRate); }
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) { return waterSteamRate(node, stack, isInput, defaultRate); }
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return waterSteamRate(node, stack, side, defaultRate); }
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) { return waterSteamRate(node, stack, side, defaultRate); }
 
     /** Finds Thermal augments and KubeJS upgrade kits that carry AugmentData. */
     public static class Crawler {

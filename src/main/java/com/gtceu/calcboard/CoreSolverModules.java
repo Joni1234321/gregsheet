@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import static com.gtceu.calcboard.CoreUtil.Numbers.EPS;
 /**
@@ -247,19 +248,19 @@ public final class CoreSolverModules {
     public static void syncModulePortsFromSubGraph(CoreModelNode moduleNode, CoreModelGraph subGraph) {
         if (moduleNode == null || subGraph == null) return;
         CoreSolverSummary.Balance summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(subGraph);
-        var inputs = slotOrder(moduleNode.inputs, summary.rawInputs(), subGraph, true);
-        var outputs = slotOrder(moduleNode.outputs, summary.netOutputs(), subGraph, false);
+        var inputs = slotOrder(moduleNode.inputs, summary.rawInputs(), subGraph, Side.INPUT);
+        var outputs = slotOrder(moduleNode.outputs, summary.netOutputs(), subGraph, Side.OUTPUT);
         moduleNode.inputs.clear();
         moduleNode.getModuleInputOrigins().clear();
         for (CoreModelRecipe.Stack s : inputs) {
             moduleNode.addInput(port(s, summary.rawInputs().get(s)));
-            moduleNode.getModuleInputOrigins().add(origins(subGraph, s, true));
+            moduleNode.getModuleInputOrigins().add(origins(subGraph, s, Side.INPUT));
         }
         moduleNode.outputs.clear();
         moduleNode.getModuleOutputOrigins().clear();
         for (CoreModelRecipe.Stack s : outputs) {
             moduleNode.addOutput(port(s, summary.netOutputs().get(s)));
-            moduleNode.getModuleOutputOrigins().add(origins(subGraph, s, false));
+            moduleNode.getModuleOutputOrigins().add(origins(subGraph, s, Side.OUTPUT));
         }
         moduleNode.setContainedMachineCount(summary.totalMachineCount());
         moduleNode.setBaseEUt(Math.max(1.0, Math.abs(summary.totalEUt())));
@@ -295,11 +296,11 @@ public final class CoreSolverModules {
     }
 
     /** Items already on the card first, then new ones in the order the page's machines list them. */
-    private static List<CoreModelRecipe.Stack> slotOrder(List<CoreModelRecipe.Stack> current, Map<CoreModelRecipe.Stack, Double> rates, CoreModelGraph subGraph, boolean inputs) {
+    private static List<CoreModelRecipe.Stack> slotOrder(List<CoreModelRecipe.Stack> current, Map<CoreModelRecipe.Stack, Double> rates, CoreModelGraph subGraph, Side side) {
         var order = new LinkedHashSet<CoreModelRecipe.Stack>();
         for (CoreModelRecipe.Stack s : current) { if (rates.containsKey(s)) order.add(s); }
         for (CoreModelNode n : subGraph.getNodes()) {
-            for (CoreModelRecipe.Stack s : inputs ? n.inputs : n.outputs) { if (rates.containsKey(s)) order.add(s); }
+            for (CoreModelRecipe.Stack s : side == Side.INPUT ? n.inputs : n.outputs) { if (rates.containsKey(s)) order.add(s); }
         }
         order.addAll(rates.keySet());
         return new ArrayList<>(order);
@@ -313,16 +314,16 @@ public final class CoreSolverModules {
     }
 
     /** The machine slots behind a module slot, so Unpack can rewire them. */
-    private static List<CoreModelNode.PortOrigin> origins(CoreModelGraph subGraph, CoreModelRecipe.Stack stack, boolean input) {
+    private static List<CoreModelNode.PortOrigin> origins(CoreModelGraph subGraph, CoreModelRecipe.Stack stack, Side side) {
         var origins = new ArrayList<CoreModelNode.PortOrigin>();
         for (CoreModelNode n : subGraph.getNodes()) {
             if (n.isJunction()) continue;
-            List<CoreModelRecipe.Stack> slots = input ? n.inputs : n.outputs;
+            List<CoreModelRecipe.Stack> slots = side == Side.INPUT ? n.inputs : n.outputs;
             for (int i = 0; i < slots.size(); i++) {
                 if (!stack.equals(slots.get(i))) continue;
-                if (!input && n.portVisibility.isOutputPortVoided(i)) continue;
-                double rate = input ? n.getInputSlotRate(i, false) : n.getOutputSlotRate(i, false);
-                var stats = input ? CoreSolverSummary.getInputPortStats(subGraph, n, i) : CoreSolverSummary.getOutputPortStats(subGraph, n, i);
+                if (side == Side.OUTPUT && n.portVisibility.isOutputPortVoided(i)) continue;
+                double rate = side == Side.INPUT ? n.getInputSlotRate(i, false) : n.getOutputSlotRate(i, false);
+                var stats = side == Side.INPUT ? CoreSolverSummary.getInputPortStats(subGraph, n, i) : CoreSolverSummary.getOutputPortStats(subGraph, n, i);
                 double wired = stats != null ? stats.connectedRate() : 0.0;
                 if (rate - wired > EPS) origins.add(new CoreModelNode.PortOrigin(n.id, i));
             }

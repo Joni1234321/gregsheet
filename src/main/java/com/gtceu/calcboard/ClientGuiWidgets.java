@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
@@ -168,7 +169,7 @@ public final class ClientGuiWidgets {
 
     /** Dropdown under a machine card listing its hidden slots; clicking one shows it again. */
     public static class HiddenPortsPopup {
-        private record HiddenPortEntry(boolean isInput, int portIndex, CoreModelRecipe.Stack stack) {}
+        private record HiddenPortEntry(Side side, int portIndex, CoreModelRecipe.Stack stack) {}
         private static final int WIDTH = 170;
         private final ClientGuiCard widget;
         private final Kit kit = new Kit();
@@ -181,8 +182,8 @@ public final class ClientGuiWidgets {
         private List<HiddenPortEntry> hiddenPorts() {
             var list = new ArrayList<HiddenPortEntry>();
             CoreModelNode node = widget.node;
-            for (int idx : node.portVisibility.getHiddenInputIndices()) { if (idx >= 0 && idx < node.inputs.size()) list.add(new HiddenPortEntry(true, idx, node.inputs.get(idx))); }
-            for (int idx : node.portVisibility.getHiddenOutputIndices()) { if (idx >= 0 && idx < node.outputs.size()) list.add(new HiddenPortEntry(false, idx, node.outputs.get(idx))); }
+            for (int idx : node.portVisibility.getHiddenInputIndices()) { if (idx >= 0 && idx < node.inputs.size()) list.add(new HiddenPortEntry(Side.INPUT, idx, node.inputs.get(idx))); }
+            for (int idx : node.portVisibility.getHiddenOutputIndices()) { if (idx >= 0 && idx < node.outputs.size()) list.add(new HiddenPortEntry(Side.OUTPUT, idx, node.outputs.get(idx))); }
             return list;
         }
 
@@ -205,7 +206,7 @@ public final class ClientGuiWidgets {
             int rowY = py + 20;
             for (HiddenPortEntry entry : ports) {
                 if (k.hit(px + 3, rowY, WIDTH - 6, 18, () -> unhide(entry))) Theme.hoverBox(graphics, px + 3, rowY, WIDTH - 6, 18);
-                k.text(text(entry.isInput ? "gui.gtcalcboard.input" : "gui.gtcalcboard.output"), px + 6, rowY + 5, entry.isInput ? Theme.INPUT : Theme.OUTPUT);
+                k.text(text(entry.side == Side.INPUT ? "gui.gtcalcboard.input" : "gui.gtcalcboard.output"), px + 6, rowY + 5, entry.side == Side.INPUT ? Theme.INPUT : Theme.OUTPUT);
                 ClientRender.Ingredients.render(graphics, entry.stack, px + 44, rowY + 1);
                 k.text(k.font.plainSubstrByWidth(entry.stack.getDisplayName(), WIDTH - 70), px + 64, rowY + 5, Theme.TEXT);
                 rowY += 20;
@@ -214,7 +215,7 @@ public final class ClientGuiWidgets {
 
         private void unhide(HiddenPortEntry entry) {
             CoreModelNode node = widget.node;
-            if (entry.isInput) { node.portVisibility.unhideInputPort(entry.portIndex); }
+            if (entry.side == Side.INPUT) { node.portVisibility.unhideInputPort(entry.portIndex); }
             else { node.portVisibility.unhideOutputPort(entry.portIndex); }
             widget.invalidateCache();
             if (widget.parent != null) widget.parent.markSummaryDirty();

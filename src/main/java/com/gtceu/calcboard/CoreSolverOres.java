@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import com.gtceu.calcboard.CoreSolverOres.Items.*;
 import java.util.*;
@@ -53,13 +54,13 @@ public final class CoreSolverOres {
     }
 
     /** The ore slot behind a clicked slot, or null. An output leads to its machine's ore input or its target. */
-    public static OreSlot findOreSlot(CoreModelGraph graph, CoreModelNode node, boolean isInput, int portIndex) {
+    public static OreSlot findOreSlot(CoreModelGraph graph, CoreModelNode node, Side side, int portIndex) {
         if (!isPlainMachine(node)) return null;
-        List<CoreModelRecipe.Stack> ports = isInput ? node.inputs : node.outputs;
+        List<CoreModelRecipe.Stack> ports = side == Side.INPUT ? node.inputs : node.outputs;
         if (portIndex < 0 || portIndex >= ports.size()) return null;
         OreItem ore = oreOf(ports.get(portIndex));
         if (ore == null) return null;
-        if (isInput) return new OreSlot(node, portIndex);
+        if (side == Side.INPUT) return new OreSlot(node, portIndex);
         int ownInput = findOreInput(node, ore.material());
         if (ownInput >= 0) return new OreSlot(node, ownInput);
         return graph != null ? findConsumer(graph, node, portIndex, ore.material()) : null;
@@ -116,8 +117,8 @@ public final class CoreSolverOres {
 
     // ---------------------------------------------------------------- modules
     /** A machine on a module's page taking the ore on a module slot, or null. */
-    public static OreSlot findModuleOreSlot(CoreModelNode module, boolean isInput, int portIndex) {
-        List<CoreModelRecipe.Stack> ports = isInput ? module.inputs : module.outputs;
+    public static OreSlot findModuleOreSlot(CoreModelNode module, Side side, int portIndex) {
+        List<CoreModelRecipe.Stack> ports = side == Side.INPUT ? module.inputs : module.outputs;
         CoreModelGraph page = module.isModule() ? CoreSolverModules.pageGraph(module) : null;
         OreItem ore = page != null && portIndex >= 0 && portIndex < ports.size() ? oreOf(ports.get(portIndex)) : null;
         if (ore == null) return null;
@@ -178,7 +179,7 @@ public final class CoreSolverOres {
         int output = outOf ? movedSlot(outputsBefore, edge.outputIndex(), module.outputs, change) : edge.outputIndex();
         if (input < 0 || output < 0) return null;
         boolean renamed = into ? !inputsBefore.get(edge.inputIndex()).matches(module.inputs.get(input)) : !outputsBefore.get(edge.outputIndex()).matches(module.outputs.get(output));
-        if (renamed && !accepts(outer.findNodeById(edge.toNodeId()), input, stackAt(outer.findNodeById(edge.fromNodeId()), false, output))) return null;
+        if (renamed && !accepts(outer.findNodeById(edge.toNodeId()), input, stackAt(outer.findNodeById(edge.fromNodeId()), Side.OUTPUT, output))) return null;
         return new ConnectionEdge(edge.fromNodeId(), output, edge.toNodeId(), input, edge.fixedFlowLimit(), edge.priority(), edge.weight());
     }
 
@@ -242,8 +243,8 @@ public final class CoreSolverOres {
     }
 
     private boolean carriesOre(ConnectionEdge edge, String material) {
-        CoreModelRecipe.Stack stack = stackAt(graph.findNodeById(edge.fromNodeId()), false, edge.outputIndex());
-        if (stack == null) stack = stackAt(graph.findNodeById(edge.toNodeId()), true, edge.inputIndex());
+        CoreModelRecipe.Stack stack = stackAt(graph.findNodeById(edge.fromNodeId()), Side.OUTPUT, edge.outputIndex());
+        if (stack == null) stack = stackAt(graph.findNodeById(edge.toNodeId()), Side.INPUT, edge.inputIndex());
         return isOre(stack, material);
     }
 
@@ -271,7 +272,7 @@ public final class CoreSolverOres {
                 CoreModelNode target = graph.findNodeById(edge.toNodeId());
                 if (target == null) continue;
                 if (isRelay(target)) { if (seen.add(target.id)) queue.add(target); }
-                else if (isPlainMachine(target) && isOre(stackAt(target, true, edge.inputIndex()), material)) { return new OreSlot(target, edge.inputIndex()); }
+                else if (isPlainMachine(target) && isOre(stackAt(target, Side.INPUT, edge.inputIndex()), material)) { return new OreSlot(target, edge.inputIndex()); }
             }
         }
         return null;
@@ -296,7 +297,7 @@ public final class CoreSolverOres {
     // ---------------------------------------------------------------- changing nodes
     private Change createRootChange(OreSlot root, String material) {
         OreSlot slot = root;
-        CoreModelRecipe.Stack from = stackAt(root.machine(), true, root.inputIndex());
+        CoreModelRecipe.Stack from = stackAt(root.machine(), Side.INPUT, root.inputIndex());
         if (isRelay(root.machine())) { slot = from != null && oreOf(from) != null ? toMachineSlot(root, oreOf(from).material()) : null; }
         ResourceLocation newId = slot != null ? findOreItem(slot, material) : null;
         return newId != null ? new Change(root.machine(), root.inputIndex(), from.copy(), createStack(newId, from)) : null;
@@ -326,7 +327,7 @@ public final class CoreSolverOres {
     private void relabel(Change change) {
         CoreModelNode node = change.node();
         remember(node);
-        CoreModelRecipe.Stack own = stackAt(node, true, 0);
+        CoreModelRecipe.Stack own = stackAt(node, Side.INPUT, 0);
         CoreModelRecipe.Stack from = own != null ? own.copy() : change.from();
         CoreModelRecipe.Stack bound = createStack(change.to().id, from);
         double targetBatch = node.getTargetBatchAmount();
@@ -476,13 +477,13 @@ public final class CoreSolverOres {
         int output = from != null ? slotAfter(from.outputs(), edge.outputIndex()) : edge.outputIndex();
         if (source == null || target == null || output < 0) return null;
         int input = to != null ? slotAfter(to.inputs(), edge.inputIndex()) : edge.inputIndex();
-        CoreModelRecipe.Stack item = stackAt(source, false, output);
+        CoreModelRecipe.Stack item = stackAt(source, Side.OUTPUT, output);
         if (!accepts(target, input, item)) {
             input = -1;
             for (int i = 0; to != null && i < target.inputs.size() && input < 0; i++) { if (accepts(target, i, item)) input = i; }
         }
         if (input < 0) return null;
-        CoreModelRecipe.Stack slot = stackAt(target, true, input);
+        CoreModelRecipe.Stack slot = stackAt(target, Side.INPUT, input);
         if (item != null && slot != null && !Objects.equals(slot.id, item.id) && slot.alternatives.contains(item.id)) {
             remember(target);
             slot.selectAlternative(item.id);
@@ -493,7 +494,7 @@ public final class CoreSolverOres {
     private static boolean accepts(CoreModelNode target, int input, CoreModelRecipe.Stack item) {
         if (input < 0) return false;
         if (target.isJunction() && target.getJunctionIngredient() == null) return true;
-        CoreModelRecipe.Stack slot = stackAt(target, true, input);
+        CoreModelRecipe.Stack slot = stackAt(target, Side.INPUT, input);
         return item != null && slot != null && isSameIngredient(slot, item);
     }
 
@@ -539,10 +540,10 @@ public final class CoreSolverOres {
         return -1;
     }
 
-    private static CoreModelRecipe.Stack stackAt(CoreModelNode node, boolean isInput, int index) {
+    private static CoreModelRecipe.Stack stackAt(CoreModelNode node, Side side, int index) {
         if (node == null) return null;
         if (node.isJunction()) return node.getJunctionIngredient();
-        List<CoreModelRecipe.Stack> ports = isInput ? node.inputs : node.outputs;
+        List<CoreModelRecipe.Stack> ports = side == Side.INPUT ? node.inputs : node.outputs;
         return index >= 0 && index < ports.size() ? ports.get(index) : null;
     }
 

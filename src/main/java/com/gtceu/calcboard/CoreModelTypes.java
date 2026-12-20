@@ -378,6 +378,9 @@ public final class CoreModelTypes {
         public boolean isSteam() { return this != NONE; }
     }
 
+    /** Which side of a machine a slot is on. */
+    public enum Side { INPUT, OUTPUT }
+
     /** Where a junction gets its supply from, or whether it drains. */
     public enum Supply {
         NONE("gui.gtcalcboard.junction.supply_mode.none", false), INFINITE("gui.gtcalcboard.junction.supply_mode.infinite", true), FIXED_RATE("gui.gtcalcboard.junction.supply_mode.fixed_rate", true), VOID_SINK("gui.gtcalcboard.junction.supply_mode.void_sink", false), FIXED_DRAIN("gui.gtcalcboard.junction.supply_mode.fixed_drain", false), LINKED_JUNCTION("gui.gtcalcboard.junction.supply_mode.linked_junction", true);

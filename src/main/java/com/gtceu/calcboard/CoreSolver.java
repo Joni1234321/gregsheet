@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreModelGraph.ConnectionEdge;
 import com.gtceu.calcboard.CoreModelGraph.PortKey;
 import java.util.*;
@@ -135,8 +136,8 @@ public final class CoreSolver {
             this.g = g;
             this.solving = solving;
             for (ConnectionEdge e : g.getConnections()) {
-                ins.computeIfAbsent(new PortKey(e.toNodeId(), true, e.inputIndex()), k -> new ArrayList<>()).add(e);
-                outs.computeIfAbsent(new PortKey(e.fromNodeId(), false, e.outputIndex()), k -> new ArrayList<>()).add(e);
+                ins.computeIfAbsent(new PortKey(e.toNodeId(), Side.INPUT, e.inputIndex()), k -> new ArrayList<>()).add(e);
+                outs.computeIfAbsent(new PortKey(e.fromNodeId(), Side.OUTPUT, e.outputIndex()), k -> new ArrayList<>()).add(e);
             }
             for (CoreModelNode n : g.getNodes()) eff.put(n.id, solving || n.isJunction() ? 1.0 : n.getEfficiency());
         }
@@ -157,8 +158,8 @@ public final class CoreSolver {
             return this;
         }
 
-        List<ConnectionEdge> ins(String id, int port) { return ins.getOrDefault(new PortKey(id, true, port), List.of()); }
-        List<ConnectionEdge> outs(String id, int port) { return outs.getOrDefault(new PortKey(id, false, port), List.of()); }
+        List<ConnectionEdge> ins(String id, int port) { return ins.getOrDefault(new PortKey(id, Side.INPUT, port), List.of()); }
+        List<ConnectionEdge> outs(String id, int port) { return outs.getOrDefault(new PortKey(id, Side.OUTPUT, port), List.of()); }
         CoreModelNode node(String id) { return g.findNodeById(id); }
         double speed(CoreModelNode n) { return eff.getOrDefault(n.id, 1.0); }
 
@@ -604,17 +605,17 @@ public final class CoreSolver {
     public static final class Batch {
         private Batch() {}
 
-        public static Result calculate(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack ref, double amount, boolean isInputRef) {
-            if (summary == null || ref == null || !(amount > 0) || Double.isInfinite(amount)) return Result.empty(summary, ref, amount, isInputRef, 0.0);
-            double rate = findReferenceRate(summary, ref, isInputRef);
-            if (!(rate > 1e-9) || Double.isInfinite(rate)) return Result.empty(summary, ref, amount, isInputRef, Double.POSITIVE_INFINITY);
+        public static Result calculate(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack ref, double amount, Side refSide) {
+            if (summary == null || ref == null || !(amount > 0) || Double.isInfinite(amount)) return Result.empty(summary, ref, amount, refSide, 0.0);
+            double rate = findReferenceRate(summary, ref, refSide);
+            if (!(rate > 1e-9) || Double.isInfinite(rate)) return Result.empty(summary, ref, amount, refSide, Double.POSITIVE_INFINITY);
             double seconds = amount / rate;
-            return new Result(ref, amount, isInputRef, seconds, Math.round(seconds * TICKS_PER_SECOND), scale(summary.rawInputs(), seconds, isInputRef ? ref : null, amount), scale(summary.netOutputs(), seconds, isInputRef ? null : ref, amount), scale(summary.voidedOutputs(), seconds, null, 0.0), seconds * 20.0 * summary.totalEUt(), seconds * 20.0 * summary.totalFE(), seconds * summary.totalSU(), tier(summary), summary.totalMachineCount());
+            return new Result(ref, amount, refSide, seconds, Math.round(seconds * TICKS_PER_SECOND), scale(summary.rawInputs(), seconds, refSide == Side.INPUT ? ref : null, amount), scale(summary.netOutputs(), seconds, refSide == Side.INPUT ? null : ref, amount), scale(summary.voidedOutputs(), seconds, null, 0.0), seconds * 20.0 * summary.totalEUt(), seconds * 20.0 * summary.totalFE(), seconds * summary.totalSU(), tier(summary), summary.totalMachineCount());
         }
 
-        public static double findReferenceRate(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack ref, boolean isInputRef) {
+        public static double findReferenceRate(CoreSolverSummary.Balance summary, CoreModelRecipe.Stack ref, Side refSide) {
             if (summary == null || ref == null) return 0.0;
-            Map<CoreModelRecipe.Stack, Double> pool = isInputRef ? summary.rawInputs() : summary.netOutputs();
+            Map<CoreModelRecipe.Stack, Double> pool = refSide == Side.INPUT ? summary.rawInputs() : summary.netOutputs();
             if (pool.containsKey(ref)) return pool.get(ref);
             for (var e : pool.entrySet()) if (matches(e.getKey(), ref)) return e.getValue();
             return 0.0;
@@ -634,9 +635,9 @@ public final class CoreSolver {
             return Collections.unmodifiableMap(out);
         }
 
-        public record Result(CoreModelRecipe.Stack referenceIngredient, double referenceAmount, boolean isInputReference, double durationSeconds, long durationTicks, Map<CoreModelRecipe.Stack, Double> requiredInputs, Map<CoreModelRecipe.Stack, Double> producedOutputs, Map<CoreModelRecipe.Stack, Double> voidedOutputs, double totalEnergyEU, double totalEnergyFE, double totalEnergySU, CoreModelTypes.Voltage highestVoltageTier, int totalMachineCount) {
-            public static Result empty() { return empty(null, null, 0.0, true, 0.0); }
-            static Result empty(CoreSolverSummary.Balance s, CoreModelRecipe.Stack ref, double amount, boolean isInputRef, double seconds) { return new Result(ref, amount, isInputRef, seconds, Double.isInfinite(seconds) ? Long.MAX_VALUE : 0L, Map.of(), Map.of(), Map.of(), 0.0, 0.0, 0.0, tier(s), s != null ? s.totalMachineCount() : 0); }
+        public record Result(CoreModelRecipe.Stack referenceIngredient, double referenceAmount, Side referenceSide, double durationSeconds, long durationTicks, Map<CoreModelRecipe.Stack, Double> requiredInputs, Map<CoreModelRecipe.Stack, Double> producedOutputs, Map<CoreModelRecipe.Stack, Double> voidedOutputs, double totalEnergyEU, double totalEnergyFE, double totalEnergySU, CoreModelTypes.Voltage highestVoltageTier, int totalMachineCount) {
+            public static Result empty() { return empty(null, null, 0.0, Side.INPUT, 0.0); }
+            static Result empty(CoreSolverSummary.Balance s, CoreModelRecipe.Stack ref, double amount, Side refSide, double seconds) { return new Result(ref, amount, refSide, seconds, Double.isInfinite(seconds) ? Long.MAX_VALUE : 0L, Map.of(), Map.of(), Map.of(), 0.0, 0.0, 0.0, tier(s), s != null ? s.totalMachineCount() : 0); }
             public boolean isInfinite() { return Double.isInfinite(durationSeconds) || Double.isNaN(durationSeconds); }
             public boolean hasVoidedOutputs() { return !voidedOutputs.isEmpty(); }
         }

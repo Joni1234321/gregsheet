@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CompatGregtechParts.IoKind;
 import com.gtceu.calcboard.CoreModelTypes.Voltage;
 import com.gtceu.calcboard.CoreUtil.Reflect;
@@ -490,8 +491,8 @@ public final class CompatGregtechMachines {
         }
 
         /** Steam and combustion boost fluid input rates, which do not come from the recipe; for all machines or for one. */
-        static double ingredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate, boolean allMachines) {
-            if (!isInput || !stack.isFluid() || stack.id == null) return defaultRate;
+        static double ingredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate, boolean allMachines) {
+            if (side == Side.OUTPUT || !stack.isFluid() || stack.id == null) return defaultRate;
             if (isSteamMode(node) && "gtceu:steam".equals(stack.id.toString())) {
                 // GregTech steam machines burn 2 mB of steam per EU.
                 double perMachine = node.isMultiblock() || CoreCatalogMultiblocks.isSteamMultiblock(node.getMachineIcon()) ? CoreCatalogMultiblocks.getSteamMultiblockConsumption(node.getMachineIcon(), node.getSteamMode()) * 20.0 : node.getBaseEUt() * 2.0 * TICKS_PER_SECOND;

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.*;
@@ -435,10 +436,10 @@ public class ClientGuiScreen extends AbstractContainerScreen<ViewerEmiMenu> {
     public void duplicateSelection() { selectionModel.duplicateSelection(this, lastMouseX, lastMouseY); }
     public void flipSelectedNodes() { actionHandler.flipSelectedNodes(lastMouseX, lastMouseY); }
 
-    public boolean openPortMenu(ClientGuiCard widget, boolean isInput, int portIndex) {
+    public boolean openPortMenu(ClientGuiCard widget, Side side, int portIndex) {
         ClientGuiCanvas.ContextMenu menu = canvasHandler.ctx.contextMenu;
         if (menu == null || widget.node.isJunction()) return false;
-        menu.openForPort(lastMouseX, lastMouseY, widget, isInput, portIndex);
+        menu.openForPort(lastMouseX, lastMouseY, widget, side, portIndex);
         return true;
     }
 

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -142,36 +143,36 @@ public final class ClientGuiCanvas {
             show(screenX, screenY);
         }
 
-        public void openForPort(double screenX, double screenY, ClientGuiCard widget, boolean isInput, int portIndex) {
+        public void openForPort(double screenX, double screenY, ClientGuiCard widget, Side side, int portIndex) {
             CoreModelNode node = widget.node;
             CoreModelGraph graph = screen.getGraph();
             items.clear();
-            add(isInput ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", null, () -> openSearchFromSlot(widget, isInput, portIndex));
+            add(side == Side.INPUT ? "gui.gtcalcboard.menu.find_maker" : "gui.gtcalcboard.menu.find_user", null, () -> openSearchFromSlot(widget, side, portIndex));
             addSeparator();
-            CoreSolver.PortFlowStats portStats = isInput && graph != null ? graph.getInputPortStats(node, portIndex) : null;
+            CoreSolver.PortFlowStats portStats = side == Side.INPUT && graph != null ? graph.getInputPortStats(node, portIndex) : null;
             if (portStats != null && portStats.isSteadyStateRecirculating()) { addSteadyState(node.id); }
-            if (!isInput) {
+            if (side == Side.OUTPUT) {
                 add(node.portVisibility.isOutputPortVoided(portIndex) ? "gui.gtcalcboard.menu.unvoid_port" : "gui.gtcalcboard.menu.void_port", "Shift+R-Click", () -> widget.toggleOutputPortVoid(portIndex));
                 add("gui.gtcalcboard.menu.target_rate", "Ctrl+L-Click", () -> screen.dialogManager.openTargetOutputRateDialog(node, portIndex));
             }
-            if (isInput && portIndex >= 0 && portIndex < node.inputs.size() && node.inputs.get(portIndex).hasAlternatives()) { add("gui.gtcalcboard.menu.cycle_alternative", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1)); }
+            if (side == Side.INPUT && portIndex >= 0 && portIndex < node.inputs.size() && node.inputs.get(portIndex).hasAlternatives()) { add("gui.gtcalcboard.menu.cycle_alternative", "Wheel", () -> ClientGuiCard.Interaction.handleInputPortScroll(widget, portIndex, -1)); }
             CoreModelNode module = node.isModule() ? node : null;
-            CoreSolverOres.OreSlot oreSlot = module != null ? CoreSolverOres.findModuleOreSlot(node, isInput, portIndex) : CoreSolverOres.findOreSlot(graph, node, isInput, portIndex);
+            CoreSolverOres.OreSlot oreSlot = module != null ? CoreSolverOres.findModuleOreSlot(node, side, portIndex) : CoreSolverOres.findOreSlot(graph, node, side, portIndex);
             if (oreSlot != null) { add("gui.gtcalcboard.menu.swap_ore", null, () -> screen.dialogManager.openSwapOreDialog(oreSlot, module)); }
-            if (widget.isPortWired(isInput, portIndex)) { add("gui.gtcalcboard.menu.cut_port_wires", null, () -> widget.cutPortWires(isInput, portIndex)); }
-            addDanger("gui.gtcalcboard.menu.hide_port", null, () -> widget.hidePortAndDisconnectWires(isInput, portIndex));
+            if (widget.isPortWired(side, portIndex)) { add("gui.gtcalcboard.menu.cut_port_wires", null, () -> widget.cutPortWires(side, portIndex)); }
+            addDanger("gui.gtcalcboard.menu.hide_port", null, () -> widget.hidePortAndDisconnectWires(side, portIndex));
             show(screenX, screenY);
         }
 
         /** Searches recipes for one slot. The pick lands beside the card, already wired. */
-        private void openSearchFromSlot(ClientGuiCard widget, boolean isInput, int portIndex) {
+        private void openSearchFromSlot(ClientGuiCard widget, Side side, int portIndex) {
             if (screen.dialogManager.searchDialog == null) return;
             CoreModelNode node = widget.node;
-            List<CoreModelRecipe.Stack> stacks = isInput ? node.inputs : node.outputs;
+            List<CoreModelRecipe.Stack> stacks = side == Side.INPUT ? node.inputs : node.outputs;
             if (portIndex < 0 || portIndex >= stacks.size()) return;
-            double x = isInput ? node.posX - 40 : node.posX + widget.node.getCardWidth() + 40;
-            double y = isInput ? widget.portY(true, portIndex) : widget.portY(false, portIndex);
-            screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, isInput, stacks.get(portIndex), x, y, false);
+            double x = side == Side.INPUT ? node.posX - 40 : node.posX + widget.node.getCardWidth() + 40;
+            double y = widget.portY(side, portIndex);
+            screen.dialogManager.searchDialog.openForContextualWire(node, portIndex, side, stacks.get(portIndex), x, y, false);
         }
 
         public void openForBox(double screenX, double screenY, CoreModelBox box) {
@@ -767,7 +768,7 @@ public final class ClientGuiCanvas {
         // Quick Add Contextual Wire Binding
         public CoreModelNode quickAddWireSourceNode = null;
         public int quickAddWirePortIdx = -1;
-        public boolean quickAddWireIsInput = false;
+        public Side quickAddWireSide = Side.OUTPUT;
         public CoreModelRecipe.Stack quickAddWireStack = null;
         public boolean quickAddWireShiftBalance = false;
 
@@ -792,21 +793,21 @@ public final class ClientGuiCanvas {
 
         public void clearQuickAddMarker() {
             hasQuickAddMarker = false;
-            setWire(null, -1, false, null, false);
+            setWire(null, -1, Side.OUTPUT, null, false);
         }
 
-        public void triggerContextualMarker(double canvasX, double canvasY, CoreModelNode srcNode, int portIdx, boolean isInput, CoreModelRecipe.Stack stack, boolean shiftBalance) {
+        public void triggerContextualMarker(double canvasX, double canvasY, CoreModelNode srcNode, int portIdx, Side side, CoreModelRecipe.Stack stack, boolean shiftBalance) {
             hasQuickAddMarker = true;
             quickAddMarkerCanvasX = canvasX;
             quickAddMarkerCanvasY = canvasY;
             quickAddMarkerTime = System.currentTimeMillis();
-            setWire(srcNode, portIdx, isInput, stack, shiftBalance);
+            setWire(srcNode, portIdx, side, stack, shiftBalance);
         }
 
-        private void setWire(CoreModelNode srcNode, int portIdx, boolean isInput, CoreModelRecipe.Stack stack, boolean shiftBalance) {
+        private void setWire(CoreModelNode srcNode, int portIdx, Side side, CoreModelRecipe.Stack stack, boolean shiftBalance) {
             quickAddWireSourceNode = srcNode;
             quickAddWirePortIdx = portIdx;
-            quickAddWireIsInput = isInput;
+            quickAddWireSide = side;
             quickAddWireStack = stack;
             quickAddWireShiftBalance = shiftBalance;
         }
@@ -853,8 +854,8 @@ public final class ClientGuiCanvas {
                 double ratio = nodeArea > 0 ? (interW * interH / nodeArea) : 1.0;
                 if (ratio >= 0.35 || n.isJunction()) { screen.selectNode(n.id, true); }
                 else {
-                    boolean inputMatched = selectPorts(screen, n, w, true, n.getVisibleInputIndices(), minX, minY, maxX, maxY);
-                    boolean outputMatched = selectPorts(screen, n, w, false, n.getVisibleOutputIndices(), minX, minY, maxX, maxY);
+                    boolean inputMatched = selectPorts(screen, n, w, Side.INPUT, n.getVisibleInputIndices(), minX, minY, maxX, maxY);
+                    boolean outputMatched = selectPorts(screen, n, w, Side.OUTPUT, n.getVisibleOutputIndices(), minX, minY, maxX, maxY);
                     if (!inputMatched && !outputMatched && ratio > 0.15) screen.selectNode(n.id, true);
                 }
             }
@@ -890,11 +891,11 @@ public final class ClientGuiCanvas {
             graphics.renderOutline(minX, minY, maxX - minX, maxY - minY, Theme.SELECTED);
         }
 
-        private boolean selectPorts(ClientGuiScreen screen, CoreModelNode n, ClientGuiCard w, boolean isInput, List<Integer> indices, double minX, double minY, double maxX, double maxY) {
+        private boolean selectPorts(ClientGuiScreen screen, CoreModelNode n, ClientGuiCard w, Side side, List<Integer> indices, double minX, double minY, double maxX, double maxY) {
             boolean matched = false;
             for (int idx : indices) {
-                if (w.isPortOverlapping(isInput, idx, minX, minY, maxX, maxY)) {
-                    screen.selectionModel.selectPort(n.id, isInput, idx, true);
+                if (w.isPortOverlapping(side, idx, minX, minY, maxX, maxY)) {
+                    screen.selectionModel.selectPort(n.id, side, idx, true);
                     matched = true;
                 }
             }

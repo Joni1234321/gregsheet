@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -126,7 +127,7 @@ public final class ClientRenderTooltips {
             return show(graphics, font, screen, tip, mouseX, mouseY);
         }
 
-        private static boolean renderWidgetHoverAction(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) { return renderWidgetHeaderButtons(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || JunctionTip.renderJunctionTooltip(graphics, font, screen, widget, graph, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredInputPortIndex(cx, cy), true, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredOutputPortIndex(cx, cy), false, mouseX, mouseY) || renderMachineIconTooltip(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCountBoxTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCircuitBadgeTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || renderInactiveHeaderTooltip(screen, graphics, font, widget, graph, cx, cy, mouseX, mouseY); }
+        private static boolean renderWidgetHoverAction(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, CoreModelGraph graph, double cx, double cy, int mouseX, int mouseY) { return renderWidgetHeaderButtons(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || JunctionTip.renderJunctionTooltip(graphics, font, screen, widget, graph, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredInputPortIndex(cx, cy), Side.INPUT, mouseX, mouseY) || NodePort.renderPortTooltip(graphics, font, screen, widget, widget.getHoveredOutputPortIndex(cx, cy), Side.OUTPUT, mouseX, mouseY) || renderMachineIconTooltip(screen, graphics, font, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCountBoxTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || NodeControls.renderCircuitBadgeTooltip(graphics, font, screen, widget, cx, cy, mouseX, mouseY) || renderInactiveHeaderTooltip(screen, graphics, font, widget, graph, cx, cy, mouseX, mouseY); }
 
         private static boolean renderWidgetHeaderButtons(ClientGuiScreen screen, GuiGraphics graphics, Font font, ClientGuiCard widget, double cx, double cy, int mouseX, int mouseY) {
             var b = widget.getLayoutBounds();
@@ -254,55 +255,55 @@ public final class ClientRenderTooltips {
         }
 
         /** Tooltip for a recipe card slot: amounts, how well it is fed or used, chance, and the controls. */
-        static boolean renderPortTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, int idx, boolean isInput, int mouseX, int mouseY) {
+        static boolean renderPortTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCard widget, int idx, Side side, int mouseX, int mouseY) {
             CoreModelNode node = widget.node;
-            List<CoreModelRecipe.Stack> stacks = isInput ? node.inputs : node.outputs;
+            List<CoreModelRecipe.Stack> stacks = side == Side.INPUT ? node.inputs : node.outputs;
             if (idx < 0 || idx >= stacks.size()) { return false; }
             CoreModelRecipe.Stack stack = stacks.get(idx);
             CoreModelGraph graph = screen.getGraph();
             boolean isBatch = ClientGuiFormat.getActiveTimeUnit().isRecipeBatchMode();
             CoreSolver.PortFlowStats stats;
             if (graph == null) { stats = new CoreSolver.PortFlowStats(0, 0, 0, false); }
-            else if (isInput) { stats = isBatch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx); }
+            else if (side == Side.INPUT) { stats = isBatch ? graph.getBatchInputPortStats(node, idx) : graph.getInputPortStats(node, idx); }
             else { stats = isBatch ? graph.getBatchOutputPortStats(node, idx) : graph.getOutputPortStats(node, idx); }
             Rates rates = new Rates(stack);
-            String kind = tr(isInput ? "gui.gtcalcboard.input" : "gui.gtcalcboard.output");
-            if (isInput ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx)) {
-                CoreModelTypes.Ports.Projected proj = isInput ? node.getProjectedInput(idx) : node.getProjectedOutput(idx);
-                kind = tr(isInput ? "gui.gtcalcboard.port.auxiliary_input" : "gui.gtcalcboard.port.auxiliary_output");
+            String kind = tr(side == Side.INPUT ? "gui.gtcalcboard.input" : "gui.gtcalcboard.output");
+            if (side == Side.INPUT ? node.isAuxiliaryInputPort(idx) : node.isAuxiliaryOutputPort(idx)) {
+                CoreModelTypes.Ports.Projected proj = side == Side.INPUT ? node.getProjectedInput(idx) : node.getProjectedOutput(idx);
+                kind = tr(side == Side.INPUT ? "gui.gtcalcboard.port.auxiliary_input" : "gui.gtcalcboard.port.auxiliary_output");
                 if (proj != null && proj.sourceAddonId() != null && !proj.sourceAddonId().isEmpty()) kind += " - " + proj.sourceAddonId();
             }
-            Tip tip = new Tip().line(stack.getDisplayName()).line(isInput ? Theme.INPUT : Theme.OUTPUT, kind);
-            if (!isInput && node.portVisibility.isOutputPortVoided(idx)) { tip.line(Theme.VOIDED, tr("gui.gtcalcboard.tooltip.voided_port")); }
-            tip.value(tr(isInput ? "gui.gtcalcboard.tooltip.demand" : "gui.gtcalcboard.tooltip.production"), rates.of(stats.requiredOrProducedRate()));
-            if (isInput) { appendInputPortStats(tip, stats, rates, graph, node, idx); }
+            Tip tip = new Tip().line(stack.getDisplayName()).line(side == Side.INPUT ? Theme.INPUT : Theme.OUTPUT, kind);
+            if (side == Side.OUTPUT && node.portVisibility.isOutputPortVoided(idx)) { tip.line(Theme.VOIDED, tr("gui.gtcalcboard.tooltip.voided_port")); }
+            tip.value(tr(side == Side.INPUT ? "gui.gtcalcboard.tooltip.demand" : "gui.gtcalcboard.tooltip.production"), rates.of(stats.requiredOrProducedRate()));
+            if (side == Side.INPUT) { appendInputPortStats(tip, stats, rates, graph, node, idx); }
             else { appendOutputPortStats(tip, stats, rates); }
-            appendChanceInfo(tip, node, stack, idx, isInput);
+            appendChanceInfo(tip, node, stack, idx, side);
             if (CoreStorage.getInstance().isShowDebugInfo()) {
-                tip.debug("Port", (isInput ? "Input #" : "Output #") + idx);
+                tip.debug("Port", (side == Side.INPUT ? "Input #" : "Output #") + idx);
                 if (stack.id != null) tip.debug("ID", stack.id);
             }
-            if (isInput && stack.hasAlternatives()) { tip.keys(tr("gui.gtcalcboard.tooltip.scroll_cycle"), tr("gui.gtcalcboard.tooltip.tag_alts", String.valueOf(stack.alternatives.indexOf(stack.id) + 1), String.valueOf(stack.alternatives.size()))); }
+            if (side == Side.INPUT && stack.hasAlternatives()) { tip.keys(tr("gui.gtcalcboard.tooltip.scroll_cycle"), tr("gui.gtcalcboard.tooltip.tag_alts", String.valueOf(stack.alternatives.indexOf(stack.id) + 1), String.valueOf(stack.alternatives.size()))); }
             // The controls show only while Shift is held, so the tooltip stays short and covers less of the board.
             if (!rates.showExact) { return show(graphics, font, screen, tip.keys("Shift", tr("gui.gtcalcboard.tooltip.shift_more")), mouseX, mouseY); }
             tip.keys("Drag", tr("gui.gtcalcboard.tooltip.drag_connect"));
             tip.keys("Shift+Drag", tr("gui.gtcalcboard.tooltip.shift_auto_ratio"));
-            if (!isInput) tip.keys("Ctrl+Click", tr("gui.gtcalcboard.tooltip.port_target_rate"));
+            if (side == Side.OUTPUT) tip.keys("Ctrl+Click", tr("gui.gtcalcboard.tooltip.port_target_rate"));
             tip.keys("Right-Click", tr("gui.gtcalcboard.tooltip.slot_menu"));
-            if (!isInput) tip.keys("Ctrl/Alt+Right-Click", tr("gui.gtcalcboard.tooltip.alt_right_click_void"));
+            if (side == Side.OUTPUT) tip.keys("Ctrl/Alt+Right-Click", tr("gui.gtcalcboard.tooltip.alt_right_click_void"));
             tip.hint(tr("gui.gtcalcboard.tooltip.recipes_uses"));
             return show(graphics, font, screen, tip, mouseX, mouseY);
         }
 
         /** Chance line, shown only for chanced slots; per-tier boosts show the base and boosted chance. */
-        private static void appendChanceInfo(Tip tip, CoreModelNode node, CoreModelRecipe.Stack stack, int idx, boolean isInput) {
-            double effChance = isInput ? node.getEffectiveInputChance(idx) : node.getEffectiveOutputChance(idx);
+        private static void appendChanceInfo(Tip tip, CoreModelNode node, CoreModelRecipe.Stack stack, int idx, Side side) {
+            double effChance = side == Side.INPUT ? node.getEffectiveInputChance(idx) : node.getEffectiveOutputChance(idx);
             boolean boosted = Math.abs(stack.tierChanceBoost) > 0.00001;
             if (effChance >= 1.0 && stack.chance >= 1.0 && !boosted) { return; }
             if (effChance <= 0.0) {
                 String reason = "";
-                if (!isInput && node.getSteamMode() != null && node.getSteamMode().isSteam()) { reason = " (Steam Mode: No Byproducts)"; }
-                else if (!isInput && CompatGregtechPower.isMaceratorNode(node)) {
+                if (side == Side.OUTPUT && node.getSteamMode() != null && node.getSteamMode().isSteam()) { reason = " (Steam Mode: No Byproducts)"; }
+                else if (side == Side.OUTPUT && CompatGregtechPower.isMaceratorNode(node)) {
                     var reqTier = (node.getRecipeTier() != null && node.getRecipeTier().ordinal() > CoreModelTypes.Voltage.HV.ordinal()) ? node.getRecipeTier() : CoreModelTypes.Voltage.HV;
                     reason = " (Requires " + reqTier.name + "+)";
                 }
@@ -415,15 +416,15 @@ public final class ClientRenderTooltips {
         private static void renderFlyoutTooltip(GuiGraphics graphics, Font font, ClientGuiScreen screen, ClientGuiCanvas.QuickAdd markerHandler, boolean inSub1, boolean inSub2, int mouseX, int mouseY) {
             CoreModelNode srcNode = markerHandler.quickAddWireSourceNode;
             int portIdx = markerHandler.quickAddWirePortIdx;
-            boolean isInput = markerHandler.quickAddWireIsInput;
+            Side side = markerHandler.quickAddWireSide;
             CoreModelGraph graph = screen.getGraph();
             CoreModelRecipe.Stack stack = markerHandler.quickAddWireStack;
             String stackName = stack != null ? stack.getDisplayName() : "Ingredient";
-            CoreSolver.PortFlowStats stats = (graph != null && srcNode != null) ? (isInput ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx)) : null;
+            CoreSolver.PortFlowStats stats = (graph != null && srcNode != null) ? (side == Side.INPUT ? graph.getInputPortStats(srcNode, portIdx) : graph.getOutputPortStats(srcNode, portIdx)) : null;
             double missing = stats != null ? Math.max(0.0, stats.requiredOrProducedRate() - stats.connectedRate()) : 0.0;
             boolean twoButtons = missing > EPS;
-            if (twoButtons && inSub1) { show(graphics, font, screen, tr(isInput ? "gui.gtcalcboard.tooltip.quick_supply" : "gui.gtcalcboard.tooltip.quick_drain", stackName, ClientGuiFormat.formatRate(missing, stack != null && stack.isFluid())), mouseX, mouseY); }
-            else if (twoButtons ? inSub2 : inSub1) { show(graphics, font, screen, tr(isInput ? "gui.gtcalcboard.tooltip.quick_infinite" : "gui.gtcalcboard.tooltip.quick_void_sink", stackName), mouseX, mouseY); }
+            if (twoButtons && inSub1) { show(graphics, font, screen, tr(side == Side.INPUT ? "gui.gtcalcboard.tooltip.quick_supply" : "gui.gtcalcboard.tooltip.quick_drain", stackName, ClientGuiFormat.formatRate(missing, stack != null && stack.isFluid())), mouseX, mouseY); }
+            else if (twoButtons ? inSub2 : inSub1) { show(graphics, font, screen, tr(side == Side.INPUT ? "gui.gtcalcboard.tooltip.quick_infinite" : "gui.gtcalcboard.tooltip.quick_void_sink", stackName), mouseX, mouseY); }
         }
     }
 

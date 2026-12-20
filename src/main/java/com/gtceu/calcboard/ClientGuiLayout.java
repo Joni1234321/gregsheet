@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientGuiLayout.Bounds.*;
 import java.util.*;
 public final class ClientGuiLayout {
@@ -11,9 +12,9 @@ public final class ClientGuiLayout {
     }
 
     /** The single slot on the left or right edge of a 32x32 junction. */
-    private static List<PortBounds> sidePort(boolean input, int x, int y, boolean onRight) {
+    private static List<PortBounds> sidePort(Side side, int x, int y, boolean onRight) {
         RectBounds box = new RectBounds(onRight ? x + 22 : x - 4, y + 6, 14, 20);
-        return List.of(new PortBounds(0, input, box, box, onRight ? x + 32 : x, y + 16));
+        return List.of(new PortBounds(0, side, box, box, onRight ? x + 32 : x, y + 16));
     }
 
     private static Bounds smallSquare(int x, int y, int size) {
@@ -33,8 +34,8 @@ public final class ClientGuiLayout {
         boolean isFlipped = node.isFlipped;
         Bounds b = smallSquare(x, y, JUNCTION_SIZE);
         if (node.hasTargetBatch() || targetBatchEditing) { b.targetBatchBadgeBounds = new RectBounds(x - 16, y + 18, 64, 28); }
-        b.inputPorts = sidePort(true, x, y, isFlipped);
-        b.outputPorts = sidePort(false, x, y, !isFlipped);
+        b.inputPorts = sidePort(Side.INPUT, x, y, isFlipped);
+        b.outputPorts = sidePort(Side.OUTPUT, x, y, !isFlipped);
         if (node.isLinkedJunction()) { b.linkedBadgeBounds = new RectBounds(x - 12, y - 13, 56, 12); }
         return b;
     }
@@ -80,8 +81,8 @@ public final class ClientGuiLayout {
         b.contentStartY = y + STRIP_HEIGHT;
         var visInputs = node.getVisibleInputIndices();
         var visOutputs = node.getVisibleOutputIndices();
-        b.inputPorts = cardPorts(visInputs, true, node.isFlipped, x, cardW, b.contentStartY);
-        b.outputPorts = cardPorts(visOutputs, false, !node.isFlipped, x, cardW, b.contentStartY);
+        b.inputPorts = cardPorts(visInputs, Side.INPUT, node.isFlipped, x, cardW, b.contentStartY);
+        b.outputPorts = cardPorts(visOutputs, Side.OUTPUT, !node.isFlipped, x, cardW, b.contentStartY);
         b.cardBounds = new RectBounds(x, y, cardW, h);
         b.resizeHandleBounds = new RectBounds(x + cardW - 8, y + h - 8, 8, 8);
         if (node.portVisibility.getTotalHiddenCount() > 0) {
@@ -92,14 +93,14 @@ public final class ClientGuiLayout {
     }
 
     /** One 16px slot per row on one edge. The wire meets the card edge, level with the slot. */
-    private static List<PortBounds> cardPorts(List<Integer> visible, boolean input, boolean onRight, int x, int cardW, int startY) {
+    private static List<PortBounds> cardPorts(List<Integer> visible, Side side, boolean onRight, int x, int cardW, int startY) {
         int slotX = onRight ? x + cardW - 19 : x + 3;
         int hitX = onRight ? x + cardW - 20 : x - 6;
         float anchorX = onRight ? x + cardW : x;
         var ports = new ArrayList<PortBounds>(visible.size());
         for (int r = 0; r < visible.size(); r++) {
             int rowY = startY + r * ROW_HEIGHT;
-            ports.add(new PortBounds(visible.get(r), input, new RectBounds(hitX, rowY - 1, 26, 18), new RectBounds(slotX - 1, rowY - 1, 18, 18), anchorX, rowY + 8));
+            ports.add(new PortBounds(visible.get(r), side, new RectBounds(hitX, rowY - 1, 26, 18), new RectBounds(slotX - 1, rowY - 1, 18, 18), anchorX, rowY + 8));
         }
         return ports;
     }
@@ -113,7 +114,7 @@ public final class ClientGuiLayout {
 
         public record PortBounds(
                 int portIndex,
-                boolean isInput,
+                Side side,
                 RectBounds hitBox,
                 RectBounds slotBounds,
                 float anchorX,
@@ -141,13 +142,13 @@ public final class ClientGuiLayout {
             return port != null ? port.portIndex() : -1;
         }
 
-        public PortBounds findPort(boolean isInput, int index) {
-            for (PortBounds port : isInput ? inputPorts : outputPorts) { if (port.portIndex() == index) return port; }
+        public PortBounds findPort(Side side, int index) {
+            for (PortBounds port : side == Side.INPUT ? inputPorts : outputPorts) { if (port.portIndex() == index) return port; }
             return null;
         }
 
-        public double[] getPortBounds(boolean isInput, int index) {
-            PortBounds port = findPort(isInput, index);
+        public double[] getPortBounds(Side side, int index) {
+            PortBounds port = findPort(side, index);
             if (port == null) return null;
             RectBounds sb = port.slotBounds();
             return new double[]{sb.x(), sb.y(), sb.x() + sb.width(), sb.y() + sb.height()};

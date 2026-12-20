@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.*;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -449,9 +450,9 @@ public final class ClientGui {
     }
 
     /** Identifies one slot of a machine. */
-    public record PortRef(String nodeId, boolean isInput, int portIndex) {
+    public record PortRef(String nodeId, Side side, int portIndex) {
         public PortRef { Objects.requireNonNull(nodeId, "nodeId cannot be null"); }
-        public static PortRef of(String nodeId, boolean isInput, int portIndex) { return new PortRef(nodeId, isInput, portIndex); }
+        public static PortRef of(String nodeId, Side side, int portIndex) { return new PortRef(nodeId, side, portIndex); }
     }
 
     /** Pure geometry and allocation policy, independent of the window's GUI scale. */
@@ -789,7 +790,7 @@ public final class ClientGui {
         public boolean isNodeSelected(String id) { return id != null && selectedNodeIds.contains(id); }
         public boolean isNoteSelected(String id) { return id != null && selectedNoteIds.contains(id); }
         public boolean isBoxSelected(String id) { return id != null && selectedBoxIds.contains(id); }
-        public boolean isPortSelected(String nodeId, boolean isInput, int portIndex) { return nodeId != null && selectedPorts.contains(ClientGui.PortRef.of(nodeId, isInput, portIndex)); }
+        public boolean isPortSelected(String nodeId, Side side, int portIndex) { return nodeId != null && selectedPorts.contains(ClientGui.PortRef.of(nodeId, side, portIndex)); }
         public boolean isPortSelected(ClientGui.PortRef port) { return port != null && selectedPorts.contains(port); }
         public boolean hasSelectedPorts() { return !selectedPorts.isEmpty(); }
         public boolean isEmpty() { return selectedNodeIds.isEmpty() && selectedNoteIds.isEmpty() && selectedBoxIds.isEmpty() && selectedPorts.isEmpty(); }
@@ -814,17 +815,17 @@ public final class ClientGui {
         public void toggleBox(String id) { flip(selectedBoxIds, id); }
         private static void flip(Set<String> set, String id) { if (id != null && !set.remove(id)) set.add(id); }
 
-        public void selectPort(String nodeId, boolean isInput, int portIndex, boolean multi) {
+        public void selectPort(String nodeId, Side side, int portIndex, boolean multi) {
             if (!multi) clear();
             if (nodeId != null) {
-                lastSelectedPort = ClientGui.PortRef.of(nodeId, isInput, portIndex);
+                lastSelectedPort = ClientGui.PortRef.of(nodeId, side, portIndex);
                 selectedPorts.add(lastSelectedPort);
             }
         }
 
-        public void togglePort(String nodeId, boolean isInput, int portIndex) {
+        public void togglePort(String nodeId, Side side, int portIndex) {
             if (nodeId == null) return;
-            ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, isInput, portIndex);
+            ClientGui.PortRef ref = ClientGui.PortRef.of(nodeId, side, portIndex);
             if (selectedPorts.remove(ref)) { if (ref.equals(lastSelectedPort)) lastSelectedPort = null; }
             else {
                 selectedPorts.add(ref);
@@ -832,14 +833,14 @@ public final class ClientGui {
             }
         }
 
-        public void selectPortRange(String nodeId, boolean isInput, int targetPortIndex) {
+        public void selectPortRange(String nodeId, Side side, int targetPortIndex) {
             if (nodeId == null) return;
-            if (lastSelectedPort != null && lastSelectedPort.nodeId().equals(nodeId) && lastSelectedPort.isInput() == isInput) {
+            if (lastSelectedPort != null && lastSelectedPort.nodeId().equals(nodeId) && lastSelectedPort.side() == side) {
                 int start = Math.min(lastSelectedPort.portIndex(), targetPortIndex);
                 int end = Math.max(lastSelectedPort.portIndex(), targetPortIndex);
-                for (int i = start; i <= end; i++) { selectedPorts.add(ClientGui.PortRef.of(nodeId, isInput, i)); }
+                for (int i = start; i <= end; i++) { selectedPorts.add(ClientGui.PortRef.of(nodeId, side, i)); }
             }
-            else { selectPort(nodeId, isInput, targetPortIndex, true); }
+            else { selectPort(nodeId, side, targetPortIndex, true); }
         }
 
         public void clearPorts() {

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
 import java.util.*;
@@ -183,14 +184,14 @@ public final class CompatGregtechRecipes {
                 if (dataObj != null && dataObj != unwrapped) mapObj = findMapOnObject(dataObj, fieldName);
             }
             if (mapObj instanceof Map<?, ?> map) {
-                boolean isInput = fieldName.toLowerCase(Locale.ROOT).contains("input");
+                Side side = fieldName.toLowerCase(Locale.ROOT).contains("input") ? Side.INPUT : Side.OUTPUT;
                 for (Object contentList : map.values()) {
                     if (!(contentList instanceof List<?> list)) continue;
                     for (Object contentObj : list) {
                         CoreModelRecipe.Stack is = parseGTContent(contentObj);
                         if (is == null || is.id == null) continue;
-                        if (isInput && CoreUtil.RecipeConversion.isIgnoredInput(is.id, is.chance)) continue;
-                        if (!isInput && CoreUtil.RecipeConversion.isDummyConditionMarker(is.id)) continue;
+                        if (side == Side.INPUT && CoreUtil.RecipeConversion.isIgnoredInput(is.id, is.chance)) continue;
+                        if (side == Side.OUTPUT && CoreUtil.RecipeConversion.isDummyConditionMarker(is.id)) continue;
                         result.add(is);
                     }
                 }

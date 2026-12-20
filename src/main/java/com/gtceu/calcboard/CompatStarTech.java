@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.google.gson.*;
 import com.gtceu.calcboard.CompatGregtechTurbines.Plasma;
 import com.gtceu.calcboard.CoreUtil.Reflect;
@@ -179,16 +180,16 @@ public class CompatStarTech extends CompatGregtech {
     @Override public boolean isThreadingAvailable(CoreModelNode node) { return Threading.isThreadingAvailable(node); }
     @Override public boolean hasThreading(CoreModelNode node) { return Threading.hasThreading(node); }
     @Override public void setThreadingActive(CoreModelNode node, boolean active) { Threading.setThreadingActive(node, active); }
-    private static boolean isBoosterInput(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput) { return isInput && Turbines.isBoosterFluid(stack) && Turbines.supportsBoost(node); }
+    private static boolean isBoosterInput(CoreModelNode node, CoreModelRecipe.Stack stack, Side side) { return side == Side.INPUT && Turbines.isBoosterFluid(stack) && Turbines.supportsBoost(node); }
 
-    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-        if (isBoosterInput(node, stack, isInput)) { return node.role.isOperational(null) ? Turbines.getBoosterRatePerSec(node, stack.id) * node.getMachineCount() : 0.0; }
-        return super.computeEffectiveIngredientRate(node, stack, isInput, defaultRate);
+    @Override public double computeEffectiveIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) {
+        if (isBoosterInput(node, stack, side)) { return node.role.isOperational(null) ? Turbines.getBoosterRatePerSec(node, stack.id) * node.getMachineCount() : 0.0; }
+        return super.computeEffectiveIngredientRate(node, stack, side, defaultRate);
     }
 
-    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, boolean isInput, double defaultRate) {
-        if (isBoosterInput(node, stack, isInput)) return node.role.isOperational(null) ? Turbines.getBoosterRatePerSec(node, stack.id) : 0.0;
-        return super.computeSingleMachineIngredientRate(node, stack, isInput, defaultRate);
+    @Override public double computeSingleMachineIngredientRate(CoreModelNode node, CoreModelRecipe.Stack stack, Side side, double defaultRate) {
+        if (isBoosterInput(node, stack, side)) return node.role.isOperational(null) ? Turbines.getBoosterRatePerSec(node, stack.id) : 0.0;
+        return super.computeSingleMachineIngredientRate(node, stack, side, defaultRate);
     }
 
     @Override public boolean canUseCoils(CoreModelNode node) { return !HellForge.isHellForge(node) && super.canUseCoils(node); }

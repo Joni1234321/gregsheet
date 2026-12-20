@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -622,7 +623,7 @@ public class ClientGuiActions {
                 ResourceLocation oldAlt = in.id;
                 in.selectAlternative(out.id);
                 ResourceLocation newAlt = in.id;
-                if (!Objects.equals(oldAlt, newAlt)) { subCommands.add(new CoreHistory.SelectAlternative(to.id, inIdx, true, oldAlt, newAlt)); }
+                if (!Objects.equals(oldAlt, newAlt)) { subCommands.add(new CoreHistory.SelectAlternative(to.id, inIdx, Side.INPUT, oldAlt, newAlt)); }
             }
             CoreModelGraph.ConnectionEdge edge = new CoreModelGraph.ConnectionEdge(from.id, outIdx, targetNode.id, targetInIdx);
             if (!index.containsEdge(edge)) {

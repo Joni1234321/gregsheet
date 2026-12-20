@@ -566,7 +566,7 @@ public class ClientSearch {
             }
             boolean hasContext = contextualWireTarget != null && contextualWireTarget.sourceStack() != null;
             CoreModelRecipe.Stack target = hasContext ? contextualWireTarget.sourceStack() : null;
-            boolean wantProducers = hasContext && contextualWireTarget.sourceIsInput();
+            boolean wantProducers = hasContext && contextualWireTarget.sourceSide() == CoreModelTypes.Side.INPUT;
             String targetIdPath = hasContext && target.id != null ? target.id.getPath().toLowerCase(Locale.ROOT) : null;
             String targetName = hasContext && target.getDisplayName() != null ? target.getDisplayName().toLowerCase(Locale.ROOT) : null;
             ClientSearchFilter.Config filterConfig = ClientSearchFilter.Config.getInstance();

@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.CompatGregtechAddons.Hatch.HatchType;
 import com.gtceu.calcboard.CoreUtil.Reflect;
 import java.lang.reflect.*;
@@ -641,12 +642,12 @@ public final class CompatGregtechHatches {
 
         /** Steam, per-tier, 4x/9x (from EV) and ME buses and hatches. */
         private static void registerDefaultHatches(List<CoreCatalogAddon> collector) {
-            steamPart(collector, "", true, true);
-            steamPart(collector, "", true, false);
-            steamPart(collector, "", false, true);
+            steamPart(collector, "", true, Side.INPUT);
+            steamPart(collector, "", true, Side.OUTPUT);
+            steamPart(collector, "", false, Side.INPUT);
             for (boolean bus : new boolean[] {true, false}) {
-                for (boolean input : new boolean[] {true, false}) {
-                    for (String prefix : new String[] {"lp_", "hp_"}) steamPart(collector, prefix, bus, input);
+                for (Side side : Side.values()) {
+                    for (String prefix : new String[] {"lp_", "hp_"}) steamPart(collector, prefix, bus, side);
                 }
             }
             registerDefaultHatch(collector, "gtceu:steam_hatch", "Steam Input Hatch", "Steam Fluid Hatch (16,000 mB)", HatchType.FLUID_INPUT, CoreModelTypes.Voltage.ULV, 1, 16000L, false, "STEAM_IMPORT_FLUIDS");
@@ -671,14 +672,14 @@ public final class CompatGregtechHatches {
         }
 
         /** A steam bus (4 slots) or hatch (8000 mB low pressure, else 16000 mB); prefix is "", "lp_" or "hp_". */
-        private static void steamPart(List<CoreCatalogAddon> collector, String prefix, boolean bus, boolean input) {
-            String dir = input ? "Input" : "Output";
+        private static void steamPart(List<CoreCatalogAddon> collector, String prefix, boolean bus, Side side) {
+            String dir = side == Side.INPUT ? "Input" : "Output";
             String label = (prefix.isEmpty() ? "" : prefix.substring(0, 2).toUpperCase(Locale.ROOT) + " ") + "Steam " + dir + (bus ? " Bus" : " Hatch");
             String id = "gtceu:" + prefix + "steam_" + dir.toLowerCase(Locale.ROOT) + (bus ? "_bus" : "_hatch");
-            if (bus) { registerDefaultHatch(collector, id, label, "Steam Item Bus (4 Slots)", input ? HatchType.ITEM_INPUT : HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, input ? "STEAM_IMPORT_ITEMS" : "STEAM_EXPORT_ITEMS"); }
+            if (bus) { registerDefaultHatch(collector, id, label, "Steam Item Bus (4 Slots)", side == Side.INPUT ? HatchType.ITEM_INPUT : HatchType.ITEM_OUTPUT, CoreModelTypes.Voltage.ULV, 4, 0L, false, side == Side.INPUT ? "STEAM_IMPORT_ITEMS" : "STEAM_EXPORT_ITEMS"); }
             else {
                 long tank = prefix.equals("lp_") ? 8000L : 16000L;
-                registerDefaultHatch(collector, id, label, String.format(Locale.ROOT, "Steam Fluid Hatch (%,d mB)", tank), input ? HatchType.FLUID_INPUT : HatchType.FLUID_OUTPUT, CoreModelTypes.Voltage.ULV, 1, tank, false, input ? "STEAM_IMPORT_FLUIDS" : "STEAM_EXPORT_FLUIDS");
+                registerDefaultHatch(collector, id, label, String.format(Locale.ROOT, "Steam Fluid Hatch (%,d mB)", tank), side == Side.INPUT ? HatchType.FLUID_INPUT : HatchType.FLUID_OUTPUT, CoreModelTypes.Voltage.ULV, 1, tank, false, side == Side.INPUT ? "STEAM_IMPORT_FLUIDS" : "STEAM_EXPORT_FLUIDS");
             }
         }
 

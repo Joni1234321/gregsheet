@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import java.util.*;
 import java.util.function.BiFunction;
 import net.minecraft.nbt.CompoundTag;
@@ -115,14 +116,14 @@ public final class CompatGregtechAddons {
     /** GTCEu input/output hatches and buses, multi-fluid hatches, ME dual hatches and AE2 pattern providers. */
     public static class Hatch extends CoreCatalogAddon {
         public enum HatchType {
-            ITEM_INPUT("item_input", true, false), ITEM_OUTPUT("item_output", false, false), FLUID_INPUT("fluid_input", true, true), FLUID_OUTPUT("fluid_output", false, true), DUAL_INPUT("dual_input", true, true), DUAL_OUTPUT("dual_output", false, true), ME_PATTERN_PROVIDER("me_pattern_provider", true, true), GENERIC_HATCH("generic_hatch", false, false);
+            ITEM_INPUT("item_input", Side.INPUT, false), ITEM_OUTPUT("item_output", Side.OUTPUT, false), FLUID_INPUT("fluid_input", Side.INPUT, true), FLUID_OUTPUT("fluid_output", Side.OUTPUT, true), DUAL_INPUT("dual_input", Side.INPUT, true), DUAL_OUTPUT("dual_output", Side.OUTPUT, true), ME_PATTERN_PROVIDER("me_pattern_provider", Side.INPUT, true), GENERIC_HATCH("generic_hatch", Side.OUTPUT, false);
             public final String id;
-            public final boolean isInput;
+            public final Side side;
             public final boolean isFluid;
 
-            HatchType(String id, boolean isInput, boolean isFluid) {
+            HatchType(String id, Side side, boolean isFluid) {
                 this.id = id;
-                this.isInput = isInput;
+                this.side = side;
                 this.isFluid = isFluid;
             }
 

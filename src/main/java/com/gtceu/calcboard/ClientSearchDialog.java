@@ -1,4 +1,5 @@
 package com.gtceu.calcboard;
+import com.gtceu.calcboard.CoreModelTypes.Side;
 import com.gtceu.calcboard.ClientGui.Theme;
 import java.util.*;
 import java.util.function.Supplier;
@@ -18,7 +19,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
     private final EditBox searchBox;
     private final ClientDialog.Kit kit = new ClientDialog.Kit();
     private final ClientDialog.Scroll scroll = new ClientDialog.Scroll();
-    public record ContextualWireTarget(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack,
+    public record ContextualWireTarget(CoreModelNode sourceNode, int sourcePortIdx, Side sourceSide, CoreModelRecipe.Stack sourceStack,
                                        double canvasX, double canvasY, boolean shiftBalance) {}
     private final ClientSearch.Query queryEngine = new ClientSearch.Query();
     private boolean showFavoritesOnly = false;
@@ -81,9 +82,9 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         ClientSearch.Cache.registerFavoritesListener(refreshIfVisible);
     }
 
-    public void openForContextualWire(CoreModelNode sourceNode, int sourcePortIdx, boolean sourceIsInput, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftBalance) {
-        this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceIsInput, sourceStack, canvasX, canvasY, shiftBalance);
-        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack != null ? sourceStack.getDisplayName() : "null", sourceIsInput);
+    public void openForContextualWire(CoreModelNode sourceNode, int sourcePortIdx, Side sourceSide, CoreModelRecipe.Stack sourceStack, double canvasX, double canvasY, boolean shiftBalance) {
+        this.contextualWireTarget = new ContextualWireTarget(sourceNode, sourcePortIdx, sourceSide, sourceStack, canvasX, canvasY, shiftBalance);
+        CalcBoardMod.LOGGER.info("[GTCalcBoard] [UI] ClientSearchDialog opened (Contextual Drag & Search for stack: '{}', isInput: {}).", sourceStack != null ? sourceStack.getDisplayName() : "null", sourceSide);
         showAt(canvasX, canvasY);
     }
 
@@ -216,7 +217,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         ContextualWireTarget target = contextualWireTarget;
         double spawnX, spawnY;
         if (target != null) {
-            spawnX = target.sourceIsInput() ? target.canvasX() - CoreModelNode.DEFAULT_CARD_WIDTH : target.canvasX();
+            spawnX = target.sourceSide() == Side.INPUT ? target.canvasX() - CoreModelNode.DEFAULT_CARD_WIDTH : target.canvasX();
             spawnY = target.canvasY() - 30;
         } else if (hasTargetSpawnPos) {
             spawnX = targetSpawnCanvasX - 80;
@@ -229,7 +230,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         var nodes = Viewer.placeRecipe(sr.recipe(), spawnX, spawnY);
         if (nodes.isEmpty()) { CalcBoardMod.LOGGER.warn("[GTCalcBoard] [UI] Failed to convert recipe to CoreModelNode: {}", sr.displayName()); }
         else if (target != null) {
-            Spawner.linkContextualWire(parent, target, target.sourceIsInput() ? nodes.get(nodes.size() - 1) : nodes.get(0));
+            Spawner.linkContextualWire(parent, target, target.sourceSide() == Side.INPUT ? nodes.get(nodes.size() - 1) : nodes.get(0));
             contextualWireTarget = null;
         }
         parent.rebuildWidgets();
@@ -370,7 +371,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         ContextualWireTarget target = contextualWireTarget;
         if (target == null) return ClientDialog.text("gui.gtcalcboard.hotkey_hud.add");
         String stackName = target.sourceStack() != null ? target.sourceStack().getDisplayName() : "Item";
-        return ClientDialog.text(target.sourceIsInput() ? "gui.gtcalcboard.search.producers_for" : "gui.gtcalcboard.search.consumers_for", stackName);
+        return ClientDialog.text(target.sourceSide() == Side.INPUT ? "gui.gtcalcboard.search.producers_for" : "gui.gtcalcboard.search.consumers_for", stackName);
     }
 
     /** No results: the loading bar while recipes are still being read, else "no matching recipes". */
@@ -481,7 +482,7 @@ public class ClientSearchDialog implements ClientDialog.Modal {
         /** Wires the new node to the slot the search was started from, with Balance when Shift was held. */
         public static void linkContextualWire(ClientGuiScreen parent, ContextualWireTarget target, CoreModelNode node) {
             CoreModelNode sourceNode = target.sourceNode();
-            boolean forward = !target.sourceIsInput(); // from the source's output into the new node
+            boolean forward = target.sourceSide() == Side.OUTPUT; // from the source's output into the new node
             int idx = forward ? findMatchedInputIndex(node, target.sourceStack()) : findMatchedOutputIndex(node, target.sourceStack());
             if (idx < 0) return;
             CoreModelGraph graph = parent.getGraph();
