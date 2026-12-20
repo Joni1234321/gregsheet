@@ -260,12 +260,7 @@ public class ClientGuiInput {
                 ClientGuiCard widget = nodeWidgets.get(i);
                 if (!widget.isPointInside(canvasX, canvasY)) continue;
                 if (button == 0) screen.actionHandler.bringNodeToFront(widget.node);
-                if (ctx.wires.handlePortClick(widget, canvasX, canvasY, button, screen)) {
-                    ctx.dragStartMouseX = canvasX;
-                    ctx.dragStartMouseY = canvasY;
-                    if (ctx.wires.isDraggingWire()) ctx.stateMachine.transitionTo(new WireConnecting());
-                    return true;
-                }
+                // The resize handle comes first: its corner overlaps the last output tile.
                 if (button == 0 && widget.getLayoutBounds().resizeHandleBounds.contains(canvasX, canvasY)) {
                     ctx.resizingNode = widget;
                     ctx.resizeStartX = canvasX;
@@ -275,6 +270,12 @@ public class ClientGuiInput {
                     ctx.origCardWidth = widget.node.getCardWidth();
                     ctx.origCardHeight = widget.node.getCardHeight();
                     ctx.stateMachine.transitionTo(new NodeResizing());
+                    return true;
+                }
+                if (ctx.wires.handlePortClick(widget, canvasX, canvasY, button, screen)) {
+                    ctx.dragStartMouseX = canvasX;
+                    ctx.dragStartMouseY = canvasY;
+                    if (ctx.wires.isDraggingWire()) ctx.stateMachine.transitionTo(new WireConnecting());
                     return true;
                 }
                 if (button == 0 && widget.checkHeaderDoubleClick(canvasX, canvasY)) return true;

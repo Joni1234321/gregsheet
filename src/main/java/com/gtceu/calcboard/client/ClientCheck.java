@@ -165,8 +165,8 @@ final class ClientCheck {
         CoreModelNode boiler = machine(g, "gtceu:bronze_large_boiler", "Steam", 1, 0, 0, "minecraft:coal", "gtceu:tiny_ash_dust");
         boiler.addOutput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 16000));
         CoreModelNode turbine = machine(g, "gtceu:lv_steam_turbine", "Steam Turbine", 2, 0, 420, "minecraft:stick", "minecraft:stick");
-        turbine.inputs.clear();
-        turbine.outputs.clear();
+        turbine.clearInputs();
+        turbine.clearOutputs();
         turbine.addInput(CoreModelRecipe.Stack.fluid(id("gtceu:steam"), "Steam", 640));
         turbine.setGenerator(CoreModelTypes.PowerFlow.GENERATOR);
         var takers = new ArrayList<CoreModelNode>();
@@ -202,7 +202,7 @@ final class ClientCheck {
         CoreModelNode a = machine(g, "gtceu:lv_electrolyzer", "Loop A", 1, 0, 180, "gtceu:iron_dust", "minecraft:iron_ingot");
         a.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1));
         CoreModelNode b = machine(g, "gtceu:lv_macerator", "Loop B", 1, W + 80, 180, "minecraft:iron_ingot", "gtceu:iron_dust");
-        b.inputs.clear();
+        b.clearInputs();
         b.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "minecraft:iron_ingot", 2));
         CoreModelNode starved = machine(g, "gtceu:lv_centrifuge", "After the loop", 1, 2 * W + 160, 260, "gtceu:tiny_ash_dust", "gtceu:tiny_carbon_dust");
         g.addConnection(a.id, 0, b.id, 0);

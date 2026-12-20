@@ -826,7 +826,7 @@ function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor) {
     drawText(truncateText(ctx, small, room), textX, y + 17.5, smallColor, 8, 400, align);
 }
 
-/** The power tile, last on the input side: a yellow bolt, "128 EU/t" over "Power · 4A", or the steam it burns. Like ClientRenderCard.powerTile. */
+/** The power tile, last on the input side: a yellow bolt, "128 EU/t" over "Power · 4A", the steam it burns, or for a generator the EU over its steam. Like ClientRenderCard.powerTile. */
 function drawPowerTile(n, tile, steamPort) {
     const p = n.powerTile, [tx, ty, tw, th] = tile, x = n.posX + tx, y = n.posY + ty, iconLeft = !n.isFlipped;
     const maker = n.metrics && n.metrics.isGenerator;
@@ -841,8 +841,9 @@ function drawPowerTile(n, tile, steamPort) {
     ctx.beginPath();
     for (const [i, [px, py]] of [[10, 3], [5, 9], [8, 9], [6, 14], [11, 7], [8, 7]].entries()) ctx[i ? "lineTo" : "moveTo"](sx + px, sy + py);
     ctx.fill();
-    const big = steamPort ? formatRate(steamPort.ratePerSec, "FLUID") : (maker ? "+" : "") + compactNumber(p.eut) + " EU/t";
-    const small = steamPort ? stripFormatting(steamPort.displayName || "Steam") : "Power · " + trimZeros(p.amps.toFixed(2)) + "A";
+    const eu = (maker ? "+" : "") + compactNumber(p.eut) + " EU/t", steam = steamPort && formatRate(steamPort.ratePerSec, "FLUID");
+    const big = steamPort && !maker ? steam : eu;
+    const small = steamPort ? (maker ? steam + " " : "") + stripFormatting(steamPort.displayName || "Steam") : "Power · " + trimZeros(p.amps.toFixed(2)) + "A";
     tileText(x, y, tw, iconLeft, big, maker ? C.power : C.wirePower, small, C.muted);
 }
 

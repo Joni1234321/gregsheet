@@ -163,7 +163,7 @@ public final class ClientWebJson {
         if (!node.isJunction()) o.addProperty("middleY", layout.countBoxBounds.y() - 34 - card.y());
         if (node.hasPowerTile()) {
             JsonObject power = new JsonObject();
-            power.addProperty("port", node.steamSlot());
+            power.addProperty("port", node.powerSlot());
             power.add("tile", rect(layout.powerTileBounds, card));
             power.addProperty("eut", round3(Math.abs(node.getEffectiveTotalEUt())));
             power.addProperty("amps", round3(Math.abs(node.getEffectiveTotalEUt()) / or(node.getTargetTier(), CoreModelTypes.Voltage.LV).voltage));

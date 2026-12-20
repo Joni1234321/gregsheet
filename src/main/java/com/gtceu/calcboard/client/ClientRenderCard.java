@@ -271,7 +271,7 @@ public class ClientRenderCard {
     /** The slot tiles down both edges, each with its wire dot on the card edge, and the power tile when it is no slot. */
     private static void renderTiles(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds bounds, TextCache textCache, CoreSolver.Reason reason, int mx, int my) {
         var power = bounds.powerTileBounds;
-        if (!power.isEmpty() && bounds.findPort(Side.INPUT, node.steamSlot()) == null) powerTile(graphics, font, node, power, textCache, Theme.alpha(Theme.WIRE_POWER, 0x88));
+        if (!power.isEmpty() && bounds.findPort(Side.INPUT, node.powerSlot()) == null) powerTile(graphics, font, node, power, textCache, Theme.alpha(Theme.WIRE_POWER, 0x88));
         for (var port : bounds.ports(Side.INPUT)) renderTile(graphics, font, node, port, textCache, reason, mx, my);
         for (var port : bounds.ports(Side.OUTPUT)) renderTile(graphics, font, node, port, textCache, reason, mx, my);
     }
@@ -289,7 +289,7 @@ public class ClientRenderCard {
         TextCache.PortView view = (side == Side.INPUT ? textCache.inputs : textCache.outputs).get(idx);
         var t = port.slotBounds();
         Toggle iconLeft = port.anchorX() <= t.x() ? Toggle.ON : Toggle.OFF;
-        boolean power = side == Side.INPUT && idx == node.steamSlot();
+        boolean power = side == Side.INPUT && idx == node.powerSlot();
         int tint = power ? Theme.WIRE_POWER : view != null ? view.tint() : 0;
         int edge = selected ? Theme.SELECTED : glowing ? ClientTutorial.getGlowBorderColor(Theme.SELECTED) : port.hitBox().contains(mx, my) ? Theme.HOVER_LINE : tint != 0 ? Theme.alpha(tint, 0x88) : Theme.SLOT_LINE;
         if (power) { powerTile(graphics, font, node, t, textCache, edge); }
@@ -338,7 +338,7 @@ public class ClientRenderCard {
 
     private static final String[] BOLT = {"....XX", "...XX.", "..XX..", ".XXXXX", "XXXXX.", "..XX..", ".XX...", "XX...."};
 
-    /** The power tile, last on the input side like GTNH Planner's: a yellow bolt, "128 EU/t" over "Power · 4A", or the steam it burns. */
+    /** The power tile, last on the input side like GTNH Planner's: a yellow bolt, "128 EU/t" over "Power · 4A", the steam it burns, or for a generator the EU it makes over its steam. */
     private static void powerTile(GuiGraphics graphics, Font font, CoreModelNode node, ClientGuiLayout.Bounds.RectBounds t, TextCache textCache, int edge) {
         tileBox(graphics, t, Theme.WIRE_POWER, edge);
         Toggle iconLeft = node.facing == Facing.NORMAL ? Toggle.ON : Toggle.OFF;
@@ -590,17 +590,19 @@ public class ClientRenderCard {
             inputs.clear();
             outputs.clear();
             for (int idx : node.getVisibleInputIndices()) inputs.put(idx, inputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
-            int steam = node.steamSlot();
-            if (steam >= 0) {
-                power = ClientGuiFormat.formatRate(widget.getInputRate(steam), node.inputs.get(steam));
-                powerNote = node.inputs.get(steam).getDisplayName();
-                powerColor = Theme.WIRE_POWER;
+            // A generator's tile shows the EU it makes over the steam it burns; a steam machine's the steam; an EU machine's the EU and amps.
+            int slot = node.powerSlot();
+            double eut = Math.abs(node.getEffectiveTotalEUt());
+            String eu = (node.isGenerator() ? "+" : "") + CoreUtil.Numbers.formatCompactNumber(eut) + " EU/t";
+            if (slot >= 0) {
+                String steam = ClientGuiFormat.formatRate(widget.getInputRate(slot), node.inputs.get(slot));
+                power = node.isGenerator() ? eu : steam;
+                powerNote = (node.isGenerator() ? steam + " " : "") + node.inputs.get(slot).getDisplayName();
             } else if (node.hasPowerTile()) {
-                double eut = Math.abs(node.getEffectiveTotalEUt());
-                power = (node.isGenerator() ? "+" : "") + CoreUtil.Numbers.formatCompactNumber(eut) + " EU/t";
+                power = eu;
                 powerNote = text("gui.gtcalcboard.summary.power") + " · " + CoreUtil.Numbers.formatAmps(eut / or(node.getTargetTier(), CoreModelTypes.Voltage.LV).voltage, null);
-                powerColor = node.isGenerator() ? Theme.POWER : Theme.WIRE_POWER;
             }
+            powerColor = node.isGenerator() ? Theme.POWER : Theme.WIRE_POWER;
             for (int idx : node.getVisibleOutputIndices()) outputs.put(idx, outputView(widget, graph, node, idx, isOperational ? Toggle.ON : Toggle.OFF));
             this.dirty = Toggle.OFF;
         }

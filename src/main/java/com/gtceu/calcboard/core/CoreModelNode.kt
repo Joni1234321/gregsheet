@@ -195,16 +195,16 @@ class CoreModelNode {
     val autoCardHeight: Int
         get() {
             if (isJunction) return 32
-            val rows = max(visibleInputIndices.size - (if (steamSlot() in visibleInputIndices) 1 else 0) + (if (hasPowerTile()) 1 else 0), visibleOutputIndices.size)
+            val rows = max(visibleInputIndices.size - (if (powerSlot() in visibleInputIndices) 1 else 0) + (if (hasPowerTile()) 1 else 0), visibleOutputIndices.size)
             return CARD_HEAD + max(rows * TILE_PITCH, MIDDLE_HEIGHT) + 2 + (if (portVisibility.totalHiddenCount > 0) 12 else 0) + (if (hasReasonBar()) 11 else 0)
         }
 
     /** Whether the card ends in a bar saying why the machine runs below full speed ([CoreSolver.reason]). */
     fun hasReasonBar() = !isJunction && efficiency < CoreSolver.FULL_SPEED
-    /** The steam slot of a machine in steam mode, which is the card's power tile; -1 when there is none. */
-    fun steamSlot() = getProjectedInputs().take(inputs.size).indexOfFirst { it.sourceAddonId == CoreModelTypes.Ports.STEAM_MODE }
+    /** The input slot that is the card's power tile: the steam of a machine in steam mode or of a generator; -1 when there is none. */
+    fun powerSlot() = getProjectedInputs().take(inputs.size).indexOfFirst { takesPower(it) }
     /** Whether the card's input side ends in a power tile, like GTNH Planner's: it burns steam, or makes or takes EU. */
-    fun hasPowerTile() = !isJunction && (steamSlot() >= 0 || energyType == CoreModelTypes.Energy.ELECTRIC_EU && baseEUt > 0)
+    fun hasPowerTile() = !isJunction && (powerSlot() >= 0 || energyType == CoreModelTypes.Energy.ELECTRIC_EU && baseEUt > 0)
 
     /** How tall the card is drawn: its own height, or taller if it was stretched. */
     val displayHeight: Int get() = max(autoCardHeight, getCardHeight())
@@ -519,7 +519,8 @@ class CoreModelNode {
     fun getProjectedOutput(index: Int) = getProjectedOutputs().getOrNull(index)
     fun isAuxiliaryInputPort(index: Int) = getProjectedInput(index)?.isAuxiliary == true
     /** A slot that takes power and is no recipe part: a steam machine's steam, or steam into a generator. */
-    fun isPowerInput(index: Int) = getProjectedInput(index)?.let { it.sourceAddonId == CoreModelTypes.Ports.STEAM_MODE || isGenerator && it.stack.isFluid && it.stack.id?.path == "steam" } == true
+    fun isPowerInput(index: Int) = getProjectedInput(index)?.let { takesPower(it) } == true
+    fun takesPower(port: CoreModelTypes.Ports.Projected) = port.sourceAddonId == CoreModelTypes.Ports.STEAM_MODE || isGenerator && port.stack.isFluid && port.stack.id?.path == "steam"
     fun isAuxiliaryOutputPort(index: Int) = getProjectedOutput(index)?.isAuxiliary == true
 
     /** Re-projects the slots and makes the plain slot lists match them. */

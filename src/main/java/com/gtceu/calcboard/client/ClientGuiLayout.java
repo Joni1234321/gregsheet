@@ -67,13 +67,13 @@ public final class ClientGuiLayout {
         if (!node.isModule()) { b.nameBtnBounds = new RectBounds(x + 18, y + 2, Math.min(titleW + 14, cardW - 22 - (showsTier(node) ? ClientGui.TierLabel.width(node.getTargetTier()) + 4 : 0)), 15); }
         b.reasonBarBounds = new RectBounds(x, y + h - foot, cardW, foot);
         Toggle inputsRight = node.facing == Facing.FLIPPED ? Toggle.ON : Toggle.OFF;
-        int steam = node.steamSlot();
+        int steam = node.powerSlot();
         var visInputs = node.getVisibleInputIndices().stream().filter(i -> i != steam).toList();
         var visOutputs = node.getVisibleOutputIndices();
         b.inputPorts = tiles(visInputs, Side.INPUT, inputsRight, x, cardW, top);
         if (node.hasPowerTile()) {
             b.powerTileBounds = tileAt(inputsRight, x, cardW, top + visInputs.size() * TILE_PITCH);
-            // The steam slot of a steam machine is its power tile.
+            // The steam a steam machine or a generator burns is its power tile.
             if (node.getVisibleInputIndices().contains(steam)) { b.inputPorts.add(port(steam, Side.INPUT, inputsRight, x, cardW, b.powerTileBounds)); }
         }
         b.outputPorts = tiles(visOutputs, Side.OUTPUT, inputsRight.other(), x, cardW, top);
