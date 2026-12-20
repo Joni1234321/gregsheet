@@ -628,9 +628,11 @@ public final class ClientDialogDetails {
 
             private Component stats(Kit k, int x, int y, int w) {
                 field(k, x, y, w, 48, null);
-                double power = node.role.getSingleMachinePower();
+                // Power is stored as an amount: generators make it (+, green), everything else uses it (-, orange).
+                double sign = node.isGenerator() ? 1 : -1;
+                double power = sign * Math.abs(node.role.getSingleMachinePower());
                 statRow(k, x, y + 6, w, tr("inspector.single_power"), formatPower(power), powerColor(power));
-                double totalPower = node.role.getTotalPower();
+                double totalPower = sign * Math.abs(node.role.getTotalPower());
                 statRow(k, x, y + 20, w, tr("inspector.total_power"), formatPower(totalPower), powerColor(totalPower));
                 statRow(k, x, y + 34, w, tr("inspector.duration"), String.format(Locale.ROOT, "%.2f s", node.role.getEffectiveDurationSeconds()), Theme.TEXT);
                 return null;
@@ -646,8 +648,7 @@ public final class ClientDialogDetails {
                     case ELECTRIC_FE -> "FE/t";
                     default -> "EU/t";
                 };
-                if (power > 0 || node.isGenerator()) return String.format(Locale.ROOT, "+%,.0f %s", Math.abs(power), unit);
-                return String.format(Locale.ROOT, "%,.0f %s", power, unit);
+                return String.format(Locale.ROOT, power > 0 ? "+%,.0f %s" : "%,.0f %s", power, unit);
             }
         }
     }
