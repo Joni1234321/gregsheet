@@ -36,6 +36,7 @@ public final class ClientDialogTools {
                 check("collapse_summary", CoreStorage::isSummaryOverlayCollapsed, CoreStorage::setSummaryOverlayCollapsed),
                 new Check(() -> tr("wire_style") + ": " + bm().getWireStyle().getDisplayName(),
                         () -> bm().getWireStyle() != CoreModelTypes.WireStyle.CURVED, () -> bm().cycleWireStyle()),
+                new Check(() -> tr("pipes") + ": " + bm().getPipeMod().getDisplayName(), () -> bm().getPipeMod() != CoreModelTypes.PipeMod.OFF, () -> bm().cyclePipeMod()),
                 check("grid_snap", CoreStorage::isGridSnapEnabled, CoreStorage::setGridSnapEnabled),
                 check("show_debug_info", CoreStorage::isShowDebugInfo, CoreStorage::setShowDebugInfo));
         private final Cycle[] cycles = {
@@ -57,7 +58,7 @@ public final class ClientDialogTools {
                 });
         private final Check pause = check("singleplayer_pause", CoreStorage::isPauseGameInSingleplayer, CoreStorage::setPauseGameInSingleplayer);
         public Settings(ClientGuiScreen parent) {
-            super(parent, 510, 275);
+            super(parent, 510, 300);
             maxScaleInput.setFilter(s -> s.matches("\\d*"));
             maxScaleInput.setResponder(s -> {
                 if (s.isEmpty() || Integer.parseInt(s) <= 0) return;

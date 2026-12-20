@@ -204,6 +204,8 @@ public final class ClientRenderTooltips {
                 tip.line(tr("gui.gtcalcboard.tooltip.wire_weight", formatWeight(edge.weight())));
             }
             if (edge.hasFixedLimit()) { tip.value(tr("gui.gtcalcboard.junction.fixed_limit"), ClientGuiFormat.formatRate(edge.fixedFlowLimit(), stack)); }
+            CompatPipes.Fit pipe = CompatPipes.fit(stack, flow);
+            if (pipe != null) tip.value(CoreStorage.getInstance().getPipeMod().getDisplayName(), pipe.text());
             tip.hint(tr("gui.gtcalcboard.tooltip.wire_scroll_priority_hint"));
             show(graphics, font, screen, tip, mouseX, mouseY);
         }

@@ -379,7 +379,8 @@ function drawConnections() {
         if (!pts) continue;
         const selected = isWireSelected(c);
         const type = wireType(c);
-        const base = wireThickness(c.flowRate, max[type === "FLUID"] || 0);
+        // With Pipes on in the game, the pipe size the flow needs.
+        const base = c.pipe ? 1 + 0.5 * c.pipe.step : wireThickness(c.flowRate, max[type === "FLUID"] || 0);
         const color = selected ? SELECTED_COLOR : portColor({ type });
         const width = selected ? Math.max(2.5, base + 0.5) : base;
         ctx.beginPath();
@@ -395,7 +396,9 @@ function drawConnections() {
     for (const w of drawn) {
         if (zoom >= WIRE_LABEL_ZOOM || w.selected) {
             const mid = pointAlong(w.pts, 0.5);
-            drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, w.type), w.selected);
+            const pipe = w.c.pipe;
+            const extra = pipe ? (w.selected ? " · " + pipe.text : pipe.count > 1 ? " ×" + pipe.count : "") : "";
+            drawWireLabel(mid.x, mid.y, formatRate(w.c.flowRate, w.type) + extra, w.selected);
         }
     }
 }

@@ -97,6 +97,8 @@ public class CoreStorage {
     }
     public CoreModelTypes.WireStyle getWireStyle() { return settings.wireStyle; }
     public void cycleWireStyle() { settings.wireStyle = settings.wireStyle.next(); }
+    public CoreModelTypes.PipeMod getPipeMod() { return settings.pipeMod; }
+    public void cyclePipeMod() { settings.pipeMod = settings.pipeMod.next(); }
     public boolean isGridSnapEnabled() { return settings.gridSnapEnabled; }
     public void setGridSnapEnabled(boolean enabled) { settings.gridSnapEnabled = enabled; }
     public int getGridSnapSize() { return settings.gridSnapSize; }
@@ -259,6 +261,7 @@ public class CoreStorage {
         double harmonizeSurplusTolerance = 0.02;
         boolean gridSnapEnabled = false;
         CoreModelTypes.WireStyle wireStyle = CoreModelTypes.WireStyle.CURVED;
+        CoreModelTypes.PipeMod pipeMod = CoreModelTypes.PipeMod.OFF;
         int gridSnapSize = 16;
         boolean showDebugInfo = false;
         boolean autoRatioFractionalDefault = false;
@@ -292,6 +295,7 @@ public class CoreStorage {
             tag.putDouble("harmonizeSurplusTolerance", harmonizeSurplusTolerance);
             tag.putBoolean("gridSnapEnabled", gridSnapEnabled);
             tag.putString("wireStyle", wireStyle.name());
+            tag.putString("pipeMod", pipeMod.name());
             tag.putInt("gridSnapSize", gridSnapSize);
             tag.putBoolean("showDebugInfo", showDebugInfo);
             tag.putBoolean("autoRatioFractionalDefault", autoRatioFractionalDefault);
@@ -326,6 +330,7 @@ public class CoreStorage {
             if (t.contains("harmonizeSurplusTolerance")) harmonizeSurplusTolerance = t.getDouble("harmonizeSurplusTolerance");
             gridSnapEnabled = bool(t, "gridSnapEnabled", gridSnapEnabled);
             wireStyle = enumOf(t, "wireStyle", wireStyle);
+            pipeMod = enumOf(t, "pipeMod", pipeMod);
             if (t.contains("gridSnapSize")) gridSnapSize = t.getInt("gridSnapSize");
             showDebugInfo = bool(t, "showDebugInfo", showDebugInfo);
             autoRatioFractionalDefault = bool(t, "autoRatioFractionalDefault", autoRatioFractionalDefault);

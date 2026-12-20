@@ -201,7 +201,16 @@ public final class ClientWebJson {
             if (out.isFluid()) unit = "L/s";
             else if (out.isStressUnit()) unit = "su";
         }
-        o.addProperty("flowRate", round3(validOut ? flowRate(graph, edge, from) : 0.0));
+        double rate = validOut ? flowRate(graph, edge, from) : 0.0;
+        o.addProperty("flowRate", round3(rate));
+        CompatPipes.Fit pipe = validOut ? CompatPipes.fit(from.outputs.get(edge.outputIndex()), rate) : null;
+        if (pipe != null) {
+            JsonObject p = new JsonObject();
+            p.addProperty("step", pipe.step());
+            p.addProperty("count", pipe.count());
+            p.addProperty("text", pipe.text());
+            o.add("pipe", p);
+        }
         o.addProperty("unit", unit);
         o.addProperty("priority", edge.priority());
         o.addProperty("weight", edge.weight());

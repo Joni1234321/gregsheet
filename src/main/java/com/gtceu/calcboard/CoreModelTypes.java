@@ -390,6 +390,14 @@ public final class CoreModelTypes {
         public String getDisplayName() { return Component.translatable(translationKey).getString(); }
         public WireStyle next() { return nextOf(this); }
     }
+    /** The mod whose pipes a wire's tooltip and thickness follow (CompatPipes). */
+    public enum PipeMod {
+        OFF("gui.gtcalcboard.pipes.off"), GT("gui.gtcalcboard.pipes.gt"), PIPEZ("gui.gtcalcboard.pipes.pipez"), AE2("gui.gtcalcboard.pipes.ae2");
+        private final String translationKey;
+        PipeMod(String translationKey) { this.translationKey = translationKey; }
+        public String getDisplayName() { return Component.translatable(translationKey).getString(); }
+        public PipeMod next() { return nextOf(this); }
+    }
     public static final class Ports {
         private Ports() {}
         /** A slot as shown on the card: a base-recipe slot or one added by hardware (steam, coolant...). */

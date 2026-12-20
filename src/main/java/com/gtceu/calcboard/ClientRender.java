@@ -676,7 +676,9 @@ public final class ClientRender {
                 int base = carried != null && carried.isFluid() ? Theme.WIRE_FLUID : Theme.WIRE_ITEM;
                 boolean hovered = edge.equals(hoveredEdge);
                 int color;
-                float thickness = thicknessFor(wire.rate(), carried != null && carried.isFluid() ? maxFluid : maxItem);
+                CompatPipes.Fit pipe = CompatPipes.fit(carried, wire.rate());
+                // With Pipes on, the pipe size the flow needs; else the flow against the biggest of its kind on the page.
+                float thickness = pipe != null ? 1.0f + 0.5f * pipe.step() : thicknessFor(wire.rate(), carried != null && carried.isFluid() ? maxFluid : maxItem);
                 if (hovered) {
                     color = Theme.TEXT;
                     thickness = Math.max(2.0f, thickness + 0.5f);
@@ -691,7 +693,7 @@ public final class ClientRender {
                 drawn.add(new Drawn(Arrays.copyOf(path, 2 * n), n, box.clone(), color, thickness, wire.source()));
                 if ((showRates || hovered) && carried != null) {
                     float mx = mid[0], my = mid[1];
-                    String rate = ClientGuiFormat.formatRate(wire.rate(), carried);
+                    String rate = ClientGuiFormat.formatRate(wire.rate(), carried) + (pipe != null && pipe.count() > 1 ? " ×" + pipe.count() : "");
                     // With a priority badge at the midpoint, the rate sits just right of it.
                     float lx = showPriority ? mx + 9 + Minecraft.getInstance().font.width(rate) / 2.0f : mx;
                     labels.add(new WireLabel(lx, my, rate, hovered));
